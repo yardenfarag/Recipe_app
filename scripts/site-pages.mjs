@@ -14,6 +14,8 @@
 // Each guide starts with a front matter block of `key: value` lines: title, description (the card
 // text and meta description), order, and updated (YYYY-MM-DD). A translation leaves out order and
 // adds sourceUpdated: the English guide's `updated` date it was translated from.
+// An English guide can add `androidSoon: true` for a feature that is on iPhone and the web but not
+// yet in the Android store build. Its card and page then say so, in every language.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -58,6 +60,7 @@ const GUIDE_PLACEHOLDERS = [
   'ALTERNATES',
   'UPDATED',
   'UPDATED_LINE',
+  'AVAILABILITY',
   'STRUCTURED_DATA',
   'LANG_BANNER',
   'LANG_MENU',
@@ -173,7 +176,9 @@ export function loadGuides(contentDir, lang = DEFAULT_LANGUAGE) {
     .filter((guide) => translations.has(guide.slug))
     .map((guide) => {
       const translation = translations.get(guide.slug);
-      return { ...translation, meta: { ...translation.meta, order: guide.meta.order } };
+      const meta = { ...translation.meta, order: guide.meta.order };
+      if (guide.meta.androidSoon) meta.androidSoon = guide.meta.androidSoon;
+      return { ...translation, meta };
     });
 }
 
@@ -344,11 +349,12 @@ function allSlugs(site) {
 
 // The id keeps old links like /#save-tiktok-recipes working: the page script follows them here.
 function renderGuides(site, lang) {
+  const t = translator(site, lang);
   return guideLinks(site, lang, allSlugs(site))
     .map(
       ({ guide, href, foreign }) => `<a class="card guide reveal" id="${guide.slug}" href="${href}"${foreign}>
             <h3>${escapeHtml(guide.meta.title)}</h3>
-            <p>${escapeHtml(guide.meta.description)}</p>
+            <p>${escapeHtml(guide.meta.description)}</p>${androidSoonChip(t, guide)}
           </a>`,
     )
     .join('\n          ');
@@ -488,6 +494,20 @@ function formatDate(isoDate, lang) {
 }
 
 // "Updated {date}", with the date as a <time> wherever the language puts it.
+// A feature that Android phones only get with the next store build (see androidSoon above).
+function isAndroidSoon(guide) {
+  return guide.meta.androidSoon === 'true';
+}
+
+function androidSoonChip(t, guide) {
+  return isAndroidSoon(guide) ? `
+            <span class="soon">${escapeHtml(t('availability.chip'))}</span>` : '';
+}
+
+function availabilityNote(t, guide) {
+  return isAndroidSoon(guide) ? `<p class="soon-note">${escapeHtml(t('availability.note'))}</p>` : '';
+}
+
 function updatedLine(t, guide) {
   const time = `<time datetime="${guide.meta.updated}">${escapeHtml(formatDate(guide.meta.updated, guide.lang))}</time>`;
   return escapeHtml(t('guides.updated')).replace('{date}', time);
@@ -557,6 +577,7 @@ export function buildGuidePage(templateHtml, site, guide) {
     ALTERNATES: renderAlternates(site, page),
     UPDATED: guide.meta.updated,
     UPDATED_LINE: updatedLine(t, guide),
+    AVAILABILITY: availabilityNote(t, guide),
     STRUCTURED_DATA: guideStructuredData(guide, url),
     LANG_BANNER: renderLanguageBanner(site, page),
     LANG_MENU: renderLanguageMenu(site, page),
