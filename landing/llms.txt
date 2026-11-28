@@ -10,10 +10,10 @@ Pinch: Recipe Library is the app at pinch-app.io. It isn't related to other apps
 - Write out the amounts and steps that are only said out loud or shown on screen.
 - Save recipes from recipe websites, cookbook page photos, handwritten recipe cards, and PDFs.
 - Import the recipes shared in a WhatsApp chat: the exported chat is read on the device, and only the recipes you pick are imported.
-- Plan the week: Pinch fills breakfast, lunch and dinner (and snacks, if you want them) from your recipes and the Cooking Hub, following your diet, allergies and dislikes. Planning is free.
+- Plan the week: Pinch fills breakfast, lunch and dinner (and snacks, if you want them) from your recipes and the Cooking Hub, following your diet, allergies and dislikes. Planning is free. On iPhone and the web now; Android gets it with the next app update.
 - Build one shopping list from several recipes or the week's plan: same ingredients merge into one line, grouped by aisle, and what's already in the pantry stays off.
-- Fill the pantry from photos of the fridge, freezer and cupboards, then see which saved recipes you can cook with what you have.
-- Share the shopping list and pantry with up to 8 people in a household, with live updates. Recipes and credits stay personal.
+- Fill the pantry from photos of the fridge, freezer and cupboards, then see which saved recipes you can cook with what you have. On iPhone and the web now; Android gets it with the next app update.
+- Share the shopping list and pantry with up to 8 people in a household, with live updates. Recipes and credits stay personal. On iPhone and the web now; Android gets it with the next app update.
 - Remix a recipe with AI (healthier, vegetarian, vegan, gluten-free, dairy-free, halal, kosher and more), swap an ingredient, scale servings, switch metric and US units, or translate it.
 - Calories, protein, carbs and fat per serving on every recipe.
 - Cook mode with step-by-step instructions, timers and steps read aloud, next to the source video.
@@ -22,7 +22,7 @@ Pinch: Recipe Library is the app at pinch-app.io. It isn't related to other apps
 
 ## Price
 
-- Free: 10 recipe credits every month.
+- Free: 10 recipe credits every month. Each saved recipe uses one; planning, the shopping list, pantry scans and remixes use none.
 - No subscription. Extra credit packs are one-time purchases: 10 credits for $1.99, 30 for $4.99, 100 for $7.99 (US prices). Bought credits never expire.
 
 ## Platforms and languages

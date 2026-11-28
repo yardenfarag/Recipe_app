@@ -2,7 +2,7 @@
 title: How to save a recipe from a cookbook photo or handwritten card
 description: Take a photo of a cookbook page, a handwritten recipe card or a screenshot, and Pinch turns it into a digital recipe with ingredients, steps and a shopping list.
 order: 6
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 Grandma's handwritten cards, a splattered cookbook, a magazine page, a screenshot from a friend: the recipes you love most often aren't online. Typing them out takes forever.
@@ -46,7 +46,7 @@ Your photo recipe works like any other recipe in Pinch:
 
 ## What it costs
 
-Each recipe you save uses one recipe credit, and every account gets **10 free a month**. If Pinch can't read a recipe from the photo, you don't pay.
+Each recipe you save uses one recipe credit, and every account gets **10 free recipe credits every month**. If Pinch can't read a recipe from the photo, you don't pay.
 
 ## Common questions
 

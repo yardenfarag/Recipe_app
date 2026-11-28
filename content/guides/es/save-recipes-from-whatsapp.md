@@ -1,8 +1,8 @@
 ---
 title: Cómo guardar las recetas de un chat de WhatsApp
 description: Exporta un grupo de WhatsApp de la familia o de amigos y lleva todos los enlaces de recetas, las recetas escritas y las fotos de recetas que tiene a un solo lugar, sin repasar años de mensajes.
-updated: 2026-11-27
-sourceUpdated: 2026-11-27
+updated: 2026-11-28
+sourceUpdated: 2026-11-28
 ---
 
 La sopa de lentejas de mamá está en algún lugar del grupo de la familia, entre felicitaciones de cumpleaños y 400 fotos del perro. Una amiga mandó un TikTok buenísimo la primavera pasada. Tu tía escribió su receta de bizcocho en tres mensajes. Encontrar cualquiera de ellas es pasarse un buen rato deslizando hacia arriba.
@@ -36,7 +36,7 @@ Pinch lee el chat **en tu dispositivo**. Los mensajes, los nombres y las fotos q
 
 ## Cuánto cuesta
 
-Cada receta que importas gasta un crédito de recetas, y todas las cuentas tienen **10 gratis al mes**. Pinch te muestra cuántos créditos gastarán las recetas que elegiste. Si eliges más de los que tienes, Pinch las importa en orden y se detiene cuando se acaban tus créditos. Las demás siguen en la lista para más tarde, y puedes comprar más créditos que no caducan, sin suscripción.
+Cada receta que importas gasta un crédito de recetas, y todas las cuentas tienen **10 créditos de recetas gratis cada mes**. Pinch te muestra cuántos créditos gastarán las recetas que elegiste. Si eliges más de los que tienes, Pinch las importa en orden y se detiene cuando se acaban tus créditos. Las demás siguen en la lista para más tarde, y puedes comprar más créditos que no caducan, sin suscripción.
 
 Los chats muy grandes pueden llegar al límite diario de importaciones. Si pasa, las demás siguen en la lista y puedes continuar al día siguiente.
 

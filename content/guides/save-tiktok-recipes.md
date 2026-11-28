@@ -2,7 +2,7 @@
 title: How to save a recipe from TikTok
 description: Four ways to save a recipe from a TikTok video, from TikTok Favorites to turning the video into a written recipe with ingredients, steps, and a shopping list.
 order: 1
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 You found the perfect pasta on TikTok. Two weeks later you want to cook it, and it is gone: buried in your likes, or the caption just says "recipe in bio."
@@ -51,7 +51,7 @@ Once it is saved you can:
 - **Add it to your week's plan.** See [how to plan a week of meals](/guides/weekly-meal-plan/).
 - **Sort it into a collection** with recipes saved from Instagram, YouTube, and recipe websites.
 
-A free Pinch account includes 10 recipe credits a month, and you can buy more credits that never expire.
+Every Pinch account gets 10 free recipe credits every month, one for each recipe you save, and credits you buy never expire.
 
 > **Tip:** Keep your TikTok favorites for inspiration, and save the recipes you actually plan to cook to Pinch. That way your "to cook" list stays short and every recipe in it is ready to use.
 

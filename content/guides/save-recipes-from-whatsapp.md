@@ -2,7 +2,7 @@
 title: How to save the recipes from a WhatsApp chat
 description: Export a WhatsApp family or friends group and bring every recipe link, written recipe and recipe photo in it into one recipe Library, without scrolling back through years of messages.
 order: 5
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 Mom's lentil soup is somewhere in the family group, between birthday wishes and 400 photos of the dog. A friend sent a great TikTok last spring. Your aunt typed out her cake recipe in three messages. Finding any of them means scrolling for ages.
@@ -36,7 +36,7 @@ Pinch reads the chat **on your device**. The messages, names and photos that are
 
 ## What it costs
 
-Each recipe you import uses one recipe credit, and every account gets **10 free a month**. Pinch shows how many credits the recipes you picked will use. If you pick more than you have, Pinch imports them in order and stops when your credits run out. The rest stay on the list for later, and you can buy more credits that never expire, with no subscription.
+Each recipe you import uses one recipe credit, and every account gets **10 free recipe credits every month**. Pinch shows how many credits the recipes you picked will use. If you pick more than you have, Pinch imports them in order and stops when your credits run out. The rest stay on the list for later, and you can buy more credits that never expire, with no subscription.
 
 Very large chats may hit the daily import limit. If that happens, the rest stay on the list, so you can carry on the next day.
 

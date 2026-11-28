@@ -6,10 +6,10 @@
   },
   "meta": {
     "title": "Pinch: Recipe Library | Guarda recetas de TikTok, Instagram y YouTube",
-    "description": "Comparte un video de cocina de TikTok, Instagram o YouTube y Pinch te escribe la receta y la lista de la compra. Sin suscripción: 10 recetas gratis cada mes.",
+    "description": "Comparte un video de cocina de TikTok, Instagram o YouTube y Pinch te escribe la receta y la lista de la compra. Sin suscripción: 10 créditos de recetas gratis cada mes, uno por receta.",
     "ogDescription": "Convierte un video de cocina en ingredientes, pasos y lista de la compra.",
     "ogImageAlt": "Pinch: un video de pasta de TikTok convertido en una ficha de receta guardada. ¿Lo viste en TikTok? Ahora es tu cena.",
-    "appDescription": "Comparte un video de cocina de TikTok, Instagram o YouTube y Pinch te escribe la receta y la lista de la compra. Sin suscripción: 10 recetas gratis cada mes.",
+    "appDescription": "Comparte un video de cocina de TikTok, Instagram o YouTube y Pinch te escribe la receta y la lista de la compra. Sin suscripción: 10 créditos de recetas gratis cada mes, uno por receta.",
     "disambiguation": "La app de recetas de pinch-app.io que convierte videos de cocina de TikTok, Instagram y YouTube en recetas escritas. Aparece como Pinch: Recipe Library en el App Store y en Google Play. No tiene relación con otras apps o sitios llamados Pinch."
   },
   "stores": {
@@ -17,13 +17,17 @@
     "googlePlay": "Disponible en Google Play",
     "web": "Continuar en la web"
   },
+  "availability": {
+    "chip": "iPhone y web · pronto en Android",
+    "note": "Ya está en iPhone y en la web. Llega a Android con la próxima actualización de la app."
+  },
   "hero": {
     "tagline": "Míralo. Guárdalo. Cocínalo.",
     "title": "Guarda recetas de <span>TikTok, Instagram y YouTube</span>",
     "lede": "Comparte un video de cocina y obtén los ingredientes, los pasos y la lista de la compra.",
     "ledeMore": "Sin pausar, sin rebobinar, sin suscripción.",
     "trustLabel": "Por qué Pinch",
-    "trust": ["10 recetas gratis cada mes", "Sin suscripción", "iPhone, Android y cualquier navegador"],
+    "trust": ["10 créditos de recetas gratis cada mes", "Sin suscripción", "iPhone, Android y cualquier navegador"],
     "shotAlt": "Una receta guardada en Pinch: pasta con limón y ajo, con su video de origen, las porciones y los ingredientes."
   },
   "features": {
@@ -118,7 +122,7 @@
     "updated": "Actualizada el {date}",
     "more": "Más guías de recetas",
     "ctaTitle": "Guarda tu próxima receta con Pinch",
-    "ctaSub": "10 créditos de recetas gratis cada mes. Sin suscripción, y los créditos extra no caducan.",
+    "ctaSub": "10 créditos de recetas gratis cada mes. Sin suscripción, y los créditos que compras no caducan.",
     "homeLabel": "Inicio de Pinch: Recipe Library"
   },
   "faq": {
@@ -146,11 +150,11 @@
       },
       {
         "q": "¿Pinch puede planificar mis comidas de la semana?",
-        "a": "Sí. Toca Planificar mi semana y Pinch completa el desayuno, la comida y la cena con tus recetas guardadas y el Cooking Hub, siguiendo tu dieta y dejando fuera tus alergias. Planificar es gratis. Enviar a la lista pone en tu lista de la compra lo que necesitas y deja fuera lo que ya tienes."
+        "a": "Sí. Toca Planificar mi semana y Pinch completa el desayuno, la comida y la cena con tus recetas guardadas y el Cooking Hub, siguiendo tu dieta y dejando fuera tus alergias. Planificar es gratis. Enviar a la lista pone en tu lista de la compra lo que necesitas y deja fuera lo que ya tienes. Ya está en iPhone y en la web, y llega a Android con la próxima actualización de la app."
       },
       {
         "q": "¿Puedo compartir mi lista de la compra con mi familia?",
-        "a": "Sí. Crea un hogar en Ajustes e invita a quienes viven contigo con un enlace o un código QR. Toda la casa comparte una sola lista de la compra y una sola despensa, y todos ven los cambios al momento. Las recetas y los créditos siguen siendo tuyos. Un hogar admite hasta 8 personas."
+        "a": "Sí. Crea un hogar en Ajustes e invita a quienes viven contigo con un enlace o un código QR. Toda la casa comparte una sola lista de la compra y una sola despensa, y todos ven los cambios al momento. Las recetas y los créditos siguen siendo tuyos. Un hogar admite hasta 8 personas. Ya está en iPhone y en la web, y llega a Android con la próxima actualización de la app."
       },
       {
         "q": "¿Puedo importar recetas de un chat de WhatsApp?",
@@ -158,7 +162,7 @@
       },
       {
         "q": "¿Pinch es gratis?",
-        "a": "Sí. Una cuenta gratis incluye 10 créditos de recetas cada mes. Si necesitas más, puedes comprar créditos de recetas en la app. No caducan y no hay suscripción."
+        "a": "Sí. Cada cuenta recibe 10 créditos de recetas gratis cada mes, y cada receta que guardas usa uno. Planificar la semana, la lista de la compra y los remixes no gastan créditos. Si necesitas más, puedes comprar créditos en la app. No caducan y no hay suscripción."
       },
       {
         "q": "¿Puedo usar Pinch sin la app?",
@@ -181,7 +185,7 @@
   },
   "cta": {
     "title": "Tu próxima cena ya está en tu feed.",
-    "sub": "10 créditos de recetas gratis cada mes. Los créditos extra no caducan."
+    "sub": "10 créditos de recetas gratis cada mes. Los créditos que compras no caducan."
   },
   "footer": {
     "home": "Inicio",

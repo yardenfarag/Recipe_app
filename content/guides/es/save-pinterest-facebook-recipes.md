@@ -1,8 +1,8 @@
 ---
 title: Cómo guardar recetas de Pinterest y Facebook
 description: Guarda un pin de Pinterest o un reel o una publicación de Facebook como receta escrita, con ingredientes, pasos y lista de la compra, en lugar de rebuscar después entre tableros y publicaciones guardadas.
-updated: 2026-11-27
-sourceUpdated: 2026-11-27
+updated: 2026-11-28
+sourceUpdated: 2026-11-28
 ---
 
 Los tableros de Pinterest y los guardados de Facebook se llenan rápido. Un pin te lleva a un blog con tres ventanas emergentes y la historia de la vida del autor antes de los ingredientes. Un reel enseña la receta una vez, deprisa, y al día siguiente ya no está en tu feed.
@@ -41,7 +41,7 @@ Tu receta funciona como cualquier otra en Pinch:
 
 ## Cuánto cuesta
 
-Cada receta que guardas gasta un crédito de recetas, y todas las cuentas tienen **10 gratis al mes**. Si Pinch no encuentra una receta, no pagas. Si guardas dos veces el mismo enlace, se abre la receta que ya tienes, sin coste.
+Cada receta que guardas gasta un crédito de recetas, y todas las cuentas tienen **10 créditos de recetas gratis cada mes**. Si Pinch no encuentra una receta, no pagas. Si guardas dos veces el mismo enlace, se abre la receta que ya tienes, sin coste.
 
 ## Preguntas frecuentes
 

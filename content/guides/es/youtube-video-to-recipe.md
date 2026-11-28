@@ -1,8 +1,8 @@
 ---
 title: Cómo convertir un video de cocina de YouTube en una receta
 description: Convierte cualquier video de cocina o Short de YouTube en una receta escrita con ingredientes, pasos y lista de la compra, para cocinar sin pausar ni retroceder.
-updated: 2026-11-27
-sourceUpdated: 2026-11-27
+updated: 2026-11-28
+sourceUpdated: 2026-11-28
 ---
 
 Los videos de cocina de YouTube son geniales para verlos, pero cuesta cocinar con ellos. Pausas para alcanzar a oír «dos cucharadas de mantequilla», retrocedes para ver la temperatura del horno y pierdes el hilo cada vez que tienes las manos sucias.
@@ -38,7 +38,7 @@ Para cocinar con las manos libres, toca **Cocinar** y entra al modo cocina, paso
 
 ## Cuánto cuesta
 
-Cada cuenta de Pinch tiene **10 recetas gratis al mes**. Si necesitas más, puedes comprar créditos de recetas que no caducan, sin suscripción.
+Cada cuenta de Pinch tiene **10 créditos de recetas gratis cada mes**, uno por cada receta que guardas. Si necesitas más, puedes comprar créditos que no caducan, sin suscripción.
 
 Si Pinch no encuentra una receta en un video, te devuelve el crédito. Si una receta llega a medias, puedes completar tú lo que falta, y esa importación no te cuesta nada.
 

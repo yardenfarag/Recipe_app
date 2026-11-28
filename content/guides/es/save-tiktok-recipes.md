@@ -1,8 +1,8 @@
 ---
 title: Cómo guardar una receta de TikTok
 description: Cuatro formas de guardar una receta de un video de TikTok, desde los Favoritos de TikTok hasta convertir el video en una receta escrita con ingredientes, pasos y lista de la compra.
-updated: 2026-11-27
-sourceUpdated: 2026-11-27
+updated: 2026-11-28
+sourceUpdated: 2026-11-28
 ---
 
 Encontraste la pasta perfecta en TikTok. Dos semanas después quieres cocinarla y ya no aparece: está enterrada entre tus «me gusta», o la descripción solo dice «receta en la bio».
@@ -51,7 +51,7 @@ Una vez guardada, puedes:
 - **Añadirla al plan de tu semana.** Mira [cómo planificar las comidas de la semana](/guides/weekly-meal-plan/).
 - **Ordenarla en una colección** con recetas guardadas de Instagram, YouTube y webs de recetas.
 
-Una cuenta gratis de Pinch incluye 10 créditos de recetas al mes, y puedes comprar más créditos que no caducan.
+Cada cuenta de Pinch recibe 10 créditos de recetas gratis cada mes, uno por cada receta que guardas, y los créditos que compras no caducan.
 
 > **Consejo:** Deja tus favoritos de TikTok para inspirarte y guarda en Pinch las recetas que de verdad piensas cocinar. Así tu lista de «por cocinar» sigue siendo corta y cada receta está lista para usar.
 

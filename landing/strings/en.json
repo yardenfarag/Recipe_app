@@ -6,10 +6,10 @@
   },
   "meta": {
     "title": "Pinch: Recipe Library | Save Recipes from TikTok, Instagram & YouTube",
-    "description": "Share a cooking video from TikTok, Instagram, or YouTube and Pinch writes out the recipe and your shopping list. No subscription: 10 free recipes every month.",
+    "description": "Share a cooking video from TikTok, Instagram, or YouTube and Pinch writes out the recipe and your shopping list. No subscription: 10 free recipe credits every month, one per recipe.",
     "ogDescription": "Turn a cooking video into ingredients, steps, and a shopping list.",
     "ogImageAlt": "Pinch: a TikTok pasta video turned into a saved recipe card. Saw it on TikTok? Now it's dinner.",
-    "appDescription": "Share a cooking video from TikTok, Instagram, or YouTube and Pinch writes out the recipe and your shopping list. No subscription: 10 free recipes every month.",
+    "appDescription": "Share a cooking video from TikTok, Instagram, or YouTube and Pinch writes out the recipe and your shopping list. No subscription: 10 free recipe credits every month, one per recipe.",
     "disambiguation": "The recipe app at pinch-app.io that turns TikTok, Instagram, and YouTube cooking videos into written recipes. Listed as Pinch: Recipe Library on the App Store and Google Play. Not related to other apps or sites named Pinch."
   },
   "stores": {
@@ -17,13 +17,17 @@
     "googlePlay": "Get it on Google Play",
     "web": "Continue on the web"
   },
+  "availability": {
+    "chip": "iPhone and web · Android soon",
+    "note": "On iPhone and the web now. Android gets it with the next app update."
+  },
   "hero": {
     "tagline": "See it. Snap it. Cook it.",
     "title": "Save recipes from <span>TikTok, Instagram &amp; YouTube</span>",
     "lede": "Share a cooking video and get the ingredients, steps, and shopping list.",
     "ledeMore": "No pausing, no rewinding, no subscription.",
     "trustLabel": "Why Pinch",
-    "trust": ["10 free recipes every month", "No subscription", "iPhone, Android and any browser"],
+    "trust": ["10 free recipe credits every month", "No subscription", "iPhone, Android and any browser"],
     "shotAlt": "A recipe saved in Pinch: lemon garlic pasta, with its source video, servings, and ingredients."
   },
   "features": {
@@ -118,7 +122,7 @@
     "updated": "Updated {date}",
     "more": "More recipe guides",
     "ctaTitle": "Save your next recipe with Pinch",
-    "ctaSub": "10 free recipe credits every month. No subscription, and extra credits never expire.",
+    "ctaSub": "10 free recipe credits every month. No subscription, and credits you buy never expire.",
     "homeLabel": "Pinch: Recipe Library home"
   },
   "faq": {
@@ -146,11 +150,11 @@
       },
       {
         "q": "Can Pinch plan my meals for the week?",
-        "a": "Yes. Tap Plan my week and Pinch fills breakfast, lunch and dinner from your saved recipes and the Cooking Hub, following your diet and leaving out your allergies. Planning is free. Send to list puts what you need on your shopping list and leaves off what you already have."
+        "a": "Yes. Tap Plan my week and Pinch fills breakfast, lunch and dinner from your saved recipes and the Cooking Hub, following your diet and leaving out your allergies. Planning is free. Send to list puts what you need on your shopping list and leaves off what you already have. On iPhone and the web now, and on Android with the next app update."
       },
       {
         "q": "Can I share my shopping list with my family?",
-        "a": "Yes. Set up a household in Settings and invite the people you live with by link or QR code. You share one shopping list and one pantry, and everyone sees changes as they happen. Recipes and credits stay yours. A household can have up to 8 people."
+        "a": "Yes. Set up a household in Settings and invite the people you live with by link or QR code. You share one shopping list and one pantry, and everyone sees changes as they happen. Recipes and credits stay yours. A household can have up to 8 people. On iPhone and the web now, and on Android with the next app update."
       },
       {
         "q": "Can I import recipes from a WhatsApp chat?",
@@ -158,7 +162,7 @@
       },
       {
         "q": "Is Pinch free?",
-        "a": "Yes. A free account includes 10 recipe credits every month. If you need more, you can buy recipe credits in the app. They never expire, and there's no subscription."
+        "a": "Yes. Every account gets 10 free recipe credits every month, and each recipe you save uses one. Planning your week, the shopping list and remixes don't use credits. If you need more, you can buy credits in the app. They never expire, and there's no subscription."
       },
       {
         "q": "Can I use Pinch without the app?",
@@ -181,7 +185,7 @@
   },
   "cta": {
     "title": "Your next dinner is already in your feed.",
-    "sub": "10 free recipe credits every month. Extra credits never expire."
+    "sub": "10 free recipe credits every month. Credits you buy never expire."
   },
   "footer": {
     "home": "Home",

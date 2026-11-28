@@ -2,7 +2,7 @@
 title: How to turn a YouTube cooking video into a recipe
 description: Turn any YouTube cooking video or Short into a written recipe with ingredients, steps and a shopping list, so you can cook without pausing and rewinding.
 order: 3
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 YouTube cooking videos are great to watch and hard to cook from. You pause to catch "two tablespoons of butter," rewind to see the oven temperature, and lose your place every time your hands are messy.
@@ -38,7 +38,7 @@ For hands-free cooking, tap **Cook** for step-by-step cook mode. It shows one bi
 
 ## What it costs
 
-Every Pinch account gets **10 free recipes a month**. If you need more, you can buy recipe credits that never expire, with no subscription.
+Every Pinch account gets **10 free recipe credits every month**, one for each recipe you save. If you need more, you can buy credits that never expire, with no subscription.
 
 If Pinch can't find a recipe in a video, you get the credit back. If a recipe comes in half-finished, you can fill in the rest yourself, and that import is free.
 

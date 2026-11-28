@@ -2,7 +2,7 @@
 title: How to save recipes from Pinterest and Facebook
 description: Save a Pinterest pin or a Facebook reel or post as a written recipe with ingredients, steps and a shopping list, instead of digging through boards and saved posts later.
 order: 4
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 Pinterest boards and Facebook saves fill up fast. A pin leads to a blog with three pop-ups and a life story before the ingredients. A reel shows the recipe once, quickly, and is gone from your feed the next day.
@@ -41,7 +41,7 @@ Your recipe works like any other in Pinch:
 
 ## What it costs
 
-Each recipe you save uses one recipe credit, and every account gets **10 free a month**. If Pinch can't find a recipe, you don't pay. Saving the same link twice opens the recipe you already have, at no cost.
+Each recipe you save uses one recipe credit, and every account gets **10 free recipe credits every month**. If Pinch can't find a recipe, you don't pay. Saving the same link twice opens the recipe you already have, at no cost.
 
 ## Common questions
 

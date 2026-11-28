@@ -1,8 +1,8 @@
 ---
 title: Cómo digitalizar recetas de libros de cocina o escritas a mano con una foto
 description: Toma una foto de una página de un libro de cocina, de una receta escrita a mano o de una captura de pantalla, y Pinch la convierte en una receta digital con ingredientes, pasos y lista de la compra.
-updated: 2026-11-27
-sourceUpdated: 2026-11-27
+updated: 2026-11-28
+sourceUpdated: 2026-11-28
 ---
 
 Las recetas escritas a mano de la abuela, un libro de cocina lleno de salpicaduras, una página de revista, una captura de pantalla que te mandó un amigo: muchas veces las recetas que más quieres no están en internet. Teclearlas lleva una eternidad.
@@ -46,7 +46,7 @@ Tu receta sacada de una foto funciona como cualquier otra receta de Pinch:
 
 ## Cuánto cuesta
 
-Cada receta que guardas gasta un crédito de recetas, y todas las cuentas tienen **10 gratis al mes**. Si Pinch no logra leer una receta en la foto, no pagas.
+Cada receta que guardas gasta un crédito de recetas, y todas las cuentas tienen **10 créditos de recetas gratis cada mes**. Si Pinch no logra leer una receta en la foto, no pagas.
 
 ## Preguntas frecuentes
 
