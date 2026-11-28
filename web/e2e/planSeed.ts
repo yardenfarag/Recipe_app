@@ -39,3 +39,11 @@ export async function readMealPlan(): Promise<PlanRow[]> {
   if (!response.ok) throw new Error(`Could not read the meal plan (${response.status}): ${await response.text()}`);
   return response.json();
 }
+
+/** Puts meals in the test account's plan (cooked meals only, no leftovers). */
+export async function addPlanMeals(meals: { plan_date: string; meal: string; recipe_id: string }[]): Promise<void> {
+  const { url, headers, userId } = await asTestUser();
+  const rows = meals.map((meal) => ({ user_id: userId, servings: 2, locked: false, leftover_of: null, cooked_at: null, ...meal }));
+  const saved = await fetch(`${url}/rest/v1/meal_plan_entries`, { method: "POST", headers: { ...headers, Prefer: "return=minimal" }, body: JSON.stringify(rows) });
+  if (!saved.ok) throw new Error(`Could not add to the meal plan (${saved.status}): ${await saved.text()}`);
+}

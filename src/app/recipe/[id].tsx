@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { RecipeTranslatingScreen } from '@/components/recipe/RecipeTranslatingScreen';
 import { SavedFlight } from '@/components/recipe/SnapReveal';
+import { usePlanGap } from '@/hooks/usePlanGap';
 import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
@@ -71,6 +72,8 @@ export default function RecipeDetailScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { colors } = useThemePreference();
   const recipeRef = useRef<Recipe | null>(null);
+  // A new Snap fills a gap in this week's plan (PIN-195): "Add to Thursday · Dinner" under the Saved strip.
+  const planGap = usePlanGap(recipe, justSaved === '1' && savedMoment === 'landed');
   const persistQueue = useRef(Promise.resolve());
   const { user } = useAuth();
 
@@ -399,41 +402,57 @@ export default function RecipeDetailScreen() {
         onRevealed={handleRevealed}
         topNotice={
           autoSavedNotice && savedMoment === 'landed' ? (
-            <Animated.View
-              entering={justSaved === '1' ? FadeInDown.duration(260) : undefined}
-              accessibilityLiveRegion="polite"
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                paddingStart: 16,
-                paddingEnd: 4,
-                paddingVertical: 4,
-                borderRadius: Radii.card,
-                backgroundColor: colors.primarySoft,
-              }}
-            >
-              <KitIcon icon="checkmark-circle" size={18} color={colors.primaryText} />
-              <Text variant="bodySmall" weight="semibold" tone="primary" style={{ flex: 1, minWidth: 0 }}>
-                {t('recipe.autoSaved')}
-              </Text>
-              <Button
-                variant="link"
-                trackId="recipe.auto_saved.remove"
-                busy={removing}
-                onPress={() => void removeAutoSaved()}
+            <View style={{ gap: 8 }}>
+              <Animated.View
+                entering={justSaved === '1' ? FadeInDown.duration(260) : undefined}
+                accessibilityLiveRegion="polite"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  paddingStart: 16,
+                  paddingEnd: 4,
+                  paddingVertical: 4,
+                  borderRadius: Radii.card,
+                  backgroundColor: colors.primarySoft,
+                }}
               >
-                {t('recipe.autoSavedRemove')}
-              </Button>
-              <IconButton
-                icon="close"
-                iconSize={18}
-                color={colors.primaryText}
-                label={t('common.close')}
-                trackId="recipe.auto_saved.dismiss"
-                onPress={() => setAutoSavedNotice(false)}
-              />
-            </Animated.View>
+                <KitIcon icon="checkmark-circle" size={18} color={colors.primaryText} />
+                <Text variant="bodySmall" weight="semibold" tone="primary" style={{ flex: 1, minWidth: 0 }}>
+                  {t('recipe.autoSaved')}
+                </Text>
+                <Button
+                  variant="link"
+                  trackId="recipe.auto_saved.remove"
+                  busy={removing}
+                  onPress={() => void removeAutoSaved()}
+                >
+                  {t('recipe.autoSavedRemove')}
+                </Button>
+                <IconButton
+                  icon="close"
+                  iconSize={18}
+                  color={colors.primaryText}
+                  label={t('common.close')}
+                  trackId="recipe.auto_saved.dismiss"
+                  onPress={() => setAutoSavedNotice(false)}
+                />
+              </Animated.View>
+              {planGap.slot ? (
+                <Animated.View entering={FadeInDown.duration(260)}>
+                  <Button
+                    trackId="recipe.plan_gap.add"
+                    variant="secondary"
+                    icon="calendar-outline"
+                    fullWidth
+                    busy={planGap.adding}
+                    onPress={() => void planGap.add()}
+                  >
+                    {t('plan.add.addTo', { slot: planGap.slot })}
+                  </Button>
+                </Animated.View>
+              ) : null}
+            </View>
           ) : null
         }
         recipe={recipe}

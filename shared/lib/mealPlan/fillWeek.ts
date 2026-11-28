@@ -30,7 +30,7 @@ import { addDays, dayOfWeek } from './week';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Diets a recipe either fits or doesn't: one that is known not to fit is never suggested. */
-const STRICT_DIETS = new Set(['vegetarian', 'vegan', 'pescatarian', 'halal', 'kosher', 'gluten_free', 'dairy_free']);
+export const STRICT_DIETS: ReadonlySet<string> = new Set(['vegetarian', 'vegan', 'pescatarian', 'halal', 'kosher', 'gluten_free', 'dairy_free']);
 
 /** Too common to be a reason ("Uses your salt") or a link between two meals. */
 const BASICS = new Set(

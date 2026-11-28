@@ -10,6 +10,7 @@ import { fetchPantryItems } from "@shared/lib/supabase/pantry";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useHousehold, useHouseholdLive } from "@/lib/household/HouseholdProvider";
+import { rememberPantry } from "@/lib/pantry/pantryCache";
 
 /** The kitchen profile's add/remove rules (trim, no duplicates, the cap), on a bare list. */
 const withStaple = (staples: string[], name: string) => addPantryStaple({ ...EMPTY_KITCHEN_PROFILE, pantryStaples: staples }, name).pantryStaples;
@@ -41,6 +42,10 @@ export function usePantryStaples() {
     if (!userId) return () => undefined;
     let cancelled = false;
     fetchPantryItems()
+      .then((items) => {
+        rememberPantry(userId, items);
+        return items;
+      })
       .catch(() => [])
       .then((items) => {
         if (!cancelled) setHome({ userId, names: pantryHomeNames(items) });

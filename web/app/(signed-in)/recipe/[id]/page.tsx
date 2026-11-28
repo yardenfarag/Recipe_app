@@ -96,7 +96,7 @@ function SavedRecipeView({ display, onToggleFavorite }: { display: RecipeDisplay
     <>
       {/* A Snap saved for the cook (`?justSaved=1`): "Saved to your Library", with Remove. */}
       <Suspense fallback={null}>
-        <AutoSavedNotice ready={phase === "landed"} arriving={justSaved} />
+        <AutoSavedNotice ready={phase === "landed"} arriving={justSaved} recipe={display.recipe} />
       </Suspense>
       <div
         ref={setRoot}

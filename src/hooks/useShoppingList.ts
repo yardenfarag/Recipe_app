@@ -44,6 +44,29 @@ function removedMeanwhile(err: unknown): boolean {
 }
 
 /**
+ * Adds a recipe's ingredients to a signed-in person's list from a screen that doesn't show the list (Tonight's pick,
+ * PIN-195), so that screen doesn't read the list on every visit. Appended like addFromRecipe. The List tab reads the
+ * list again when it comes into view.
+ */
+export async function addRecipeIngredientsToList(
+  userId: string,
+  ingredients: { name: string; quantity: number; unit: string }[],
+  recipeId: string,
+): Promise<void> {
+  const previous = await fetchShoppingList();
+  const { items } = appendToShoppingList(
+    previous,
+    ingredients.map((ing) => ({
+      name: ing.name,
+      quantity: Number.isFinite(ing.quantity) && ing.quantity > 0 ? ing.quantity : null,
+      unit: ing.unit?.trim() ? ing.unit : null,
+      sourceRecipeId: recipeId,
+    })),
+  );
+  await syncMergedShoppingList(userId, previous, sortShoppingListItems(items));
+}
+
+/**
  * Loads the shopping list for guest (AsyncStorage) or signed-in (Supabase)
  * users. Adds always append (duplicates allowed); combine is opt-in.
  *
