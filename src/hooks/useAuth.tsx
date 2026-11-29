@@ -13,6 +13,7 @@ import {
 import { logAuth } from '@/lib/interactionLog';
 import { migrateGuestDataToSupabase } from '@/lib/migrateGuestData';
 import { clearPurchasesUser, configurePurchases } from '@/lib/purchases';
+import { forgetPantryCopy } from '@/lib/savedPantry';
 import { createAuthActivityTracker } from '@shared/lib/authActivity';
 import { runSingleFlight } from '@shared/lib/singleFlight';
 import { supabase } from '@/lib/supabase/client';
@@ -114,6 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         setMigrationStatus('idle');
         setMigrationError(null);
+        // The copy of the pantry Tonight's pick reads (PIN-195) doesn't outlast the session on this phone.
+        void forgetPantryCopy().catch(() => undefined);
       }
     });
 

@@ -197,6 +197,33 @@ export type CookableRecipe = {
   missing: string[];
 };
 
+/** How much of one recipe is at home. */
+export type PantryMatch = Omit<CookableRecipe, 'recipe'>;
+
+/**
+ * Matches recipes against what's at home (`homeNames`, from pantryHomeNames): ingredients counted (not water and
+ * salt), how many are at home, and the missing ones. The names are prepared once, so matching many recipes is quick.
+ */
+export function pantryMatcher(homeNames: string[]): (recipe: Pick<Recipe, 'ingredients'>) => PantryMatch {
+  const home = homeNames.map(foodWords).filter((words) => words.length > 0);
+  const assumed = new Set(ASSUMED.map((name) => foodWords(name).join(' ')));
+  return (recipe) => {
+    let have = 0;
+    let total = 0;
+    const missing: string[] = [];
+    for (const ingredient of recipe.ingredients ?? []) {
+      const name = ingredient.name;
+      if (!name?.trim()) continue;
+      const words = foodWords(name);
+      if (words.length === 0 || assumed.has(words.join(' '))) continue;
+      total += 1;
+      if (home.some((h) => homeCovers(h, words))) have += 1;
+      else missing.push(name);
+    }
+    return { total, have, missing };
+  };
+}
+
 /**
  * Saved recipes ranked by how much of them is already at home: fewest missing first, then the largest share at
  * home. Recipes missing more than `maxMissing` ingredients, or with less than half at home, are left out.
@@ -207,22 +234,10 @@ export function rankCookable(
   options: { maxMissing?: number; limit?: number } = {},
 ): CookableRecipe[] {
   const maxMissing = options.maxMissing ?? 4;
-  const home = homeNames.map(foodWords).filter((words) => words.length > 0);
-  const assumed = ASSUMED.map(foodWords);
+  const match = pantryMatcher(homeNames);
   const ranked: CookableRecipe[] = [];
   for (const recipe of recipes) {
-    const ingredients = (recipe.ingredients ?? []).map((ing) => ing.name).filter((name) => name?.trim());
-    let have = 0;
-    let total = 0;
-    const missing: string[] = [];
-    for (const name of ingredients) {
-      const words = foodWords(name);
-      if (words.length === 0) continue;
-      if (assumed.some((a) => a.join(' ') === words.join(' '))) continue;
-      total += 1;
-      if (home.some((h) => homeCovers(h, words))) have += 1;
-      else missing.push(name);
-    }
+    const { total, have, missing } = match(recipe);
     if (total === 0 || missing.length > maxMissing || have * 2 < total) continue;
     ranked.push({ recipe, total, have, missing });
   }

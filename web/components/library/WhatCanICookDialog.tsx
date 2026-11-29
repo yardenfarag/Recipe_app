@@ -19,6 +19,7 @@ import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { ErrorState, LoadingState } from "@/components/ui/States";
 import { addToShoppingList } from "@/lib/list/shoppingListSync";
 import { ingredientToListItem } from "@/lib/list/shoppingListView";
+import { rememberPantry } from "@/lib/pantry/pantryCache";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
 
@@ -50,6 +51,7 @@ function Body({ recipes }: { recipes: Recipe[] }) {
     // "Always have" belongs to the household (ADR 034).
     Promise.all([fetchPantryItems(), fetchHousehold().then((household) => household.staples).catch(() => [])])
       .then(([items, staples]) => {
+        rememberPantry(user.id, items);
         if (!cancelled) setHome({ items, staples });
       })
       .catch(() => {

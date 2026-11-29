@@ -1,12 +1,14 @@
 "use client";
 
-import { Play, Plus, Shuffle } from "lucide-react";
+import { CircleCheck, House, ListPlus, Play, Plus, RefreshCw, Shuffle } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import { recipeSource } from "@shared/lib/recipeSource";
+import { showToast } from "@shared/lib/toast";
+import { pickPantryLine, type PickPantry } from "@shared/lib/tonightsPick";
 import type { CookedRecipe } from "@shared/lib/supabase/recipes";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -14,8 +16,15 @@ import { CookieMark } from "@/components/CookieMark";
 import { PhotoTile, Tile, TileBadge, TileLabel, tileClasses } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { cookAlongVideoFor } from "@/lib/cook/cookAlongVideo";
+import { ingredientToListItem } from "@/lib/list/shoppingListView";
+import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import { servingsText } from "@/lib/recipe/servingsText";
+import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
 import { useShoppingList } from "@/lib/list/useShoppingList";
+
+type ShoppingList = ReturnType<typeof useShoppingList>;
+
+const NO_PANTRY: PickPantry = { kind: "none" };
 
 const onPhotoButton =
   "inline-flex h-12 items-center justify-center gap-2 rounded-btn bg-on-scrim/15 text-[15px] font-semibold text-on-scrim backdrop-blur-sm transition-colors hover:bg-on-scrim/25 active:bg-on-scrim/30";
@@ -30,26 +39,39 @@ export function KitchenTiles({
   planned = false,
   onAnother,
   cooked,
+  pantry = NO_PANTRY,
 }: {
   pick: Recipe | null;
   /** The pick is tonight's dinner from the meal plan, not a suggestion. */
   planned?: boolean;
   onAnother: (() => void) | null;
   cooked: CookedRecipe[];
+  /** What's at home (PIN-195), for "7 of 9 at home" on the pick. */
+  pantry?: PickPantry;
 }) {
   const { t } = useTranslation();
+  // One list for the List tile and the pick's "Add 2 to the list", so what the pick adds shows in the tile.
+  const list = useShoppingList();
   return (
     <section
       aria-label={t("web.library.kitchenTiles")}
       className="grid grid-cols-2 gap-3 md:grid-cols-3 md:grid-rows-[190px_190px_auto] md:gap-4 lg:grid-cols-4 lg:grid-rows-[190px_190px]"
     >
       {pick ? (
-        <TonightTile recipe={pick} planned={planned} onAnother={onAnother} className="col-span-2 h-[300px] md:col-start-1 md:row-span-2 md:row-start-1 md:h-auto" />
+        <TonightTile
+          key={pick.id}
+          recipe={pick}
+          planned={planned}
+          onAnother={onAnother}
+          pantry={pantry}
+          onAddToList={list.add}
+          className="col-span-2 h-[300px] md:col-start-1 md:row-span-2 md:row-start-1 md:h-auto"
+        />
       ) : (
         <Tile tone="element" className="col-span-2 h-[300px] md:col-start-1 md:row-span-2 md:row-start-1 md:h-auto" />
       )}
       <SnapTile className="hidden md:col-span-3 md:row-start-3 md:flex lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1" />
-      <ListTile className="md:col-start-3 md:row-start-2 lg:col-start-4" />
+      <ListTile list={list} className="md:col-start-3 md:row-start-2 lg:col-start-4" />
       <CookedTile cooked={cooked} className="md:col-start-3 md:row-start-1 lg:col-start-4" />
     </section>
   );
@@ -70,11 +92,88 @@ export function KitchenTilesSkeleton() {
   );
 }
 
+const onPhotoPill =
+  "relative z-10 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-on-scrim/15 px-3.5 text-[13px] font-semibold text-on-scrim backdrop-blur-sm transition-colors hover:bg-on-scrim/25 active:bg-on-scrim/30 disabled:opacity-60 md:h-9";
+
+/**
+ * The pantry line on tonight's pick (PIN-195): "7 of 9 at home" with "Add 2 to the list", or "Update your pantry"
+ * when the last scan is old.
+ */
+function PickPantryRow({ recipe, pantry, onAddToList }: { recipe: Recipe; pantry: PickPantry; onAddToList: ShoppingList["add"] }) {
+  const { t } = useTranslation();
+  const { system } = useMeasurementSystem();
+  const { units } = useUnitSystem();
+  const [state, setState] = useState<"idle" | "adding" | "added">("idle");
+  const line = useMemo(() => pickPantryLine(recipe, pantry), [recipe, pantry]);
+  if (!line) return null;
+
+  if (line.kind === "stale") {
+    return (
+      <div className="flex">
+        <Link href="/pantry/scan" data-track="library.tonight.update_pantry" className={onPhotoPill}>
+          <RefreshCw aria-hidden className="h-3.5 w-3.5" />
+          {t("web.library.updatePantry")}
+        </Link>
+      </div>
+    );
+  }
+
+  const missing = line.missing;
+  async function addMissing() {
+    if (state !== "idle") return;
+    const wanted = new Set(missing);
+    // In the cook's spoons-or-grams and Metric-or-US choice, as the other ways onto the list.
+    const items = recipe.ingredients.filter((ingredient) => wanted.has(ingredient.name)).map((ingredient) => ingredientToListItem(ingredient, system, recipe.id, units));
+    if (items.length === 0) return;
+    setState("adding");
+    try {
+      await onAddToList(items, "merge");
+      setState("added");
+      showToast(t("pantry.cook.added", { count: items.length }));
+    } catch {
+      setState("idle");
+      showToast(t("addToList.failed"), "error");
+    }
+  }
+
+  const done = missing.length === 0 || state === "added";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <p className="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-on-scrim md:text-[15px]">
+        {done ? <CircleCheck aria-hidden className="h-4 w-4 shrink-0" /> : <House aria-hidden className="h-4 w-4 shrink-0" />}
+        {missing.length === 0 ? t("pantry.cook.allThere") : t("pantry.cook.have", { have: line.have, total: line.total })}
+      </p>
+      {missing.length > 0 && state !== "added" ? (
+        <button type="button" data-track="library.tonight.add_missing" disabled={state === "adding"} aria-busy={state === "adding"} onClick={() => void addMissing()} className={onPhotoPill}>
+          <ListPlus aria-hidden className="h-4 w-4" />
+          {t("web.library.addMissingCount", { count: missing.length })}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Tonight's pick: the photo, the name, how long and where it came from, and the ways to start. */
-function TonightTile({ recipe, planned, onAnother, className }: { recipe: Recipe; planned: boolean; onAnother: (() => void) | null; className?: string }) {
+function TonightTile({
+  recipe,
+  planned,
+  onAnother,
+  pantry,
+  onAddToList,
+  className,
+}: {
+  recipe: Recipe;
+  planned: boolean;
+  onAnother: (() => void) | null;
+  pantry: PickPantry;
+  onAddToList: ShoppingList["add"];
+  className?: string;
+}) {
   const { t } = useTranslation();
   const headingId = useId();
   const title = recipe.display_title ?? recipe.title;
+  // The pantry line takes a row: on a phone a long name keeps to two lines then, so the buttons still fit.
+  const hasPantryLine = useMemo(() => pickPantryLine(recipe, pantry) != null, [recipe, pantry]);
   const video = cookAlongVideoFor({ original_url: recipe.original_url, platform: recipe.platform, source_video_url: recipe.source_video_url });
 
   const source = recipeSource(recipe);
@@ -120,7 +219,8 @@ function TonightTile({ recipe, planned, onAnother, className }: { recipe: Recipe
       <h2
         id={headingId}
         className={cn(
-          "line-clamp-3 font-bold text-balance text-on-scrim",
+          hasPantryLine ? "line-clamp-2 md:line-clamp-3" : "line-clamp-3",
+          "font-bold text-balance text-on-scrim",
           "leading-[0.98] tracking-[-0.03em] rtl:leading-[1.15] rtl:tracking-normal",
           long ? "text-[28px] md:text-4xl xl:text-5xl" : "text-[40px] md:text-5xl xl:text-[64px]",
         )}
@@ -129,6 +229,7 @@ function TonightTile({ recipe, planned, onAnother, className }: { recipe: Recipe
         <bdi>{title}</bdi>
       </h2>
       <p className="text-[13px] text-on-scrim-muted md:text-[15px]">{meta.join(" · ")}</p>
+      <PickPantryRow recipe={recipe} pantry={pantry} onAddToList={onAddToList} />
       <div className="relative z-10 mt-1 flex gap-2 md:flex-wrap md:gap-2.5">
         <Link
           href={`${recipeHref}?cook=1`}
@@ -231,10 +332,10 @@ function CookedTile({ cooked, className }: { cooked: CookedRecipe[]; className?:
  * A ticked item stays, struck through, until the page is opened again, so the rows don't jump under the finger.
  * On a phone it is a one-line summary that opens the list.
  */
-function ListTile({ className }: { className?: string }) {
+function ListTile({ list, className }: { list: ShoppingList; className?: string }) {
   const { t } = useTranslation();
   const headingId = useId();
-  const { items, loading, toggleChecked } = useShoppingList();
+  const { items, loading, toggleChecked } = list;
   const [pinned, setPinned] = useState<string[] | null>(null);
   // The first three waiting items, fixed when the list arrives (the React pattern for state from loaded data).
   if (!loading && pinned === null) setPinned(items.filter((item) => !item.checked).slice(0, 3).map((item) => item.id));

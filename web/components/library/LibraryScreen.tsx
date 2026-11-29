@@ -21,11 +21,12 @@ import { collectLibraryTags } from "@shared/lib/recipeTags";
 import { showToast } from "@shared/lib/toast";
 import { upsertRecipeTranslation } from "@shared/lib/supabase/recipeTranslations";
 import { deleteRecipe, renameRecipe } from "@shared/lib/supabase/recipes";
-import { COOK_TONIGHT_LIMITS } from "@shared/lib/tonightsPick";
+import { COOK_TONIGHT_LIMITS, pickHomeNames, pickPantry } from "@shared/lib/tonightsPick";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 import { isCollectionNameTaken, isRecipeNameTaken } from "@shared/lib/uniqueNames";
 import type { Recipe } from "@shared/types/recipe";
 
+import { useAuth } from "@/components/AuthProvider";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
 import { WhatCanICookDialog } from "@/components/library/WhatCanICookDialog";
 import { KitchenTiles, KitchenTilesSkeleton } from "@/components/library/KitchenTiles";
@@ -44,12 +45,14 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
 import { useCreditBalance } from "@/lib/credits/balance";
+import { useHousehold } from "@/lib/household/HouseholdProvider";
 import { formatCount } from "@/lib/credits/format";
 import { useCollections } from "@/lib/library/useCollections";
 import { useCookedThisWeek } from "@/lib/library/useCookedThisWeek";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
 import { useRecipes } from "@/lib/library/useRecipes";
 import { useTonightsPick } from "@/lib/library/useTonightsPick";
+import { useCachedPantry } from "@/lib/pantry/pantryCache";
 import { useTonightPlanned } from "@/lib/plan/useTonightPlanned";
 import { usePhoneLayout } from "@/lib/usePhoneLayout";
 
@@ -278,7 +281,15 @@ export function LibraryScreen() {
     setQuick([]);
   }, [setSearch]);
 
-  const { pick: suggested, another } = useTonightsPick(recipes);
+  // What's at home (PIN-195), from the pantry another page already read in this tab: the Library never reads it
+  // itself, so a visit costs no extra request. Without it, tonight's pick is as before.
+  const { user } = useAuth();
+  const pantryItems = useCachedPantry(user?.id);
+  const staples = useHousehold().household?.staples;
+  const [pantryNow] = useState(() => new Date());
+  const pickHome = useMemo(() => pickPantry(pantryItems, staples ?? [], pantryNow), [pantryItems, staples, pantryNow]);
+  const homeNames = useMemo(() => pickHomeNames(pickHome), [pickHome]);
+  const { pick: suggested, another } = useTonightsPick(recipes, homeNames);
   // A dinner planned for today wins over the suggestion (PIN-77).
   const planned = useTonightPlanned(recipes);
   const pick = planned ?? suggested;
@@ -373,7 +384,7 @@ export function LibraryScreen() {
 
       {/* The tiles step aside while searching, so what was typed and what it found sit together. */}
       {libraryEmpty || error || searching ? null : (
-        <div className="mt-5 md:mt-7">{loading ? <KitchenTilesSkeleton /> : <KitchenTiles pick={pick} planned={planned != null} onAnother={planned ? null : another} cooked={cooked} />}</div>
+        <div className="mt-5 md:mt-7">{loading ? <KitchenTilesSkeleton /> : <KitchenTiles pick={pick} planned={planned != null} onAnother={planned ? null : another} cooked={cooked} pantry={pickHome} />}</div>
       )}
 
       <section aria-labelledby="library-heading" className="mt-6 flex flex-col gap-4 md:mt-7 md:gap-[18px]">

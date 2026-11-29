@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from '@/hooks/useAuth';
+import { readPantryCopy, savePantryCopy } from '@/lib/savedPantry';
 import { fetchPantryItems } from '@shared/lib/supabase/pantry';
 import type { PantryItem } from '@shared/types/pantry';
 
@@ -19,6 +20,8 @@ function notify() {
 export function setPantryCache(userId: string, items: PantryItem[]): void {
   cache = { userId, items };
   notify();
+  // Kept on the phone for Tonight's pick (PIN-195); without it, the pick is as before.
+  void savePantryCopy(userId, items).catch(() => undefined);
 }
 
 /** The cached pantry of this account, if one was read in this session. */
@@ -124,4 +127,53 @@ export function usePantry(active = true) {
   );
 
   return { items, status, reload, replace, userId };
+}
+
+/**
+ * What's at home for Tonight's pick (PIN-195), without reading the pantry: what another screen read in this session,
+ * or the copy kept on the phone from last time. `ready` turns true once that copy has been looked at, so the pick
+ * isn't chosen (and kept for the day) before the pantry is known. `items` is null when there is none.
+ */
+export function useSavedPantry(): { items: PantryItem[] | null; ready: boolean } {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [items, setItems] = useState<PantryItem[] | null>(() => cachedPantry(userId));
+  const [looked, setLooked] = useState<string | null>(() => (cachedPantry(userId) ? userId : null));
+
+  useEffect(() => {
+    const listener = () => {
+      const next = cachedPantry(userId);
+      if (next) setItems(next);
+    };
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const known = cachedPantry(userId);
+    if (known) {
+      setItems(known);
+      setLooked(userId);
+      return;
+    }
+    let active = true;
+    readPantryCopy(userId)
+      .catch(() => null)
+      .then((saved) => {
+        if (!active) return;
+        // A read that landed meanwhile is newer than the copy.
+        const next = cachedPantry(userId) ?? saved;
+        setItems(next);
+        setLooked(userId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const current = userId ? items : null;
+  return { items: current, ready: !userId || looked === userId };
 }

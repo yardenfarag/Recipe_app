@@ -7,6 +7,7 @@ import type { PantryItem, PantryPlace } from "@shared/types/pantry";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useHouseholdLive } from "@/lib/household/HouseholdProvider";
+import { rememberPantry } from "@/lib/pantry/pantryCache";
 
 type Loaded = { userId: string; items: PantryItem[] | null };
 
@@ -45,6 +46,11 @@ export function usePantry() {
 
   const current = loaded && loaded.userId === userId ? loaded : null;
   const items = current?.items ?? null;
+
+  // Tonight's pick shows what's at home from the last pantry read (PIN-195).
+  useEffect(() => {
+    if (userId && items) rememberPantry(userId, items);
+  }, [items, userId]);
 
   const reload = useCallback(async () => {
     if (!userId) return;

@@ -350,6 +350,8 @@ test("pantry: page, scan, review, phone code and What can I cook", async ({ brow
       await resetPantry(
         PANTRY_ITEMS[language].map(([name, place, aisle], index) => ({
           name,
+          // A scan keeps the English name too; the lists are in the same order.
+          name_en: PANTRY_ITEMS.en[index][0].toLowerCase(),
           place,
           aisle,
           last_seen_at: new Date(Date.now() - (index % 3) * 86_400_000 * 2).toISOString(),
@@ -394,6 +396,11 @@ test("pantry: page, scan, review, phone code and What can I cook", async ({ brow
       await page.getByRole("dialog").waitFor();
       await page.waitForTimeout(500);
       await page.screenshot({ path: `${OUT}/pantry-cook-${tag}.png` });
+      // Tonight's pick with what's at home (PIN-195), now that the pantry was read.
+      await page.keyboard.press("Escape");
+      await page.getByTestId("tonights-pick").getByText(language === "en" ? "at home" : "בבית").waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/pantry-pick-${tag}.png` });
       await context.close();
     }
   }
