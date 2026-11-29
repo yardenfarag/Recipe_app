@@ -1,5 +1,5 @@
 /**
- * In-memory queue for interaction events (screen views and taps).
+ * In-memory queue for interaction events (screen views, taps, auth events and saved settings).
  *
  * Logging must never slow the UI: `push` is a synchronous array append, no
  * React state, no storage, no network. Events go out in batches, either after
@@ -11,7 +11,7 @@
  * in web/lib/activity/activityLog.ts (ADR 020).
  */
 
-export type InteractionKind = 'screen' | 'tap' | 'auth';
+export type InteractionKind = 'screen' | 'tap' | 'auth' | 'setting';
 
 export type InteractionEvent = {
   kind: InteractionKind;
@@ -142,6 +142,19 @@ export function createInteractionQueue(options: InteractionQueueOptions) {
         screen: currentScreen,
         at: new Date(now()).toISOString(),
         ...(properties ? { properties } : null),
+      });
+    },
+    /**
+     * A choice the person saved: `setting('theme', 'dark')`, `setting('haptics', false)`. The value is a fixed id, a
+     * number or a switch, never something they typed. The admin People page shows it in their flow (shared/lib/userFlow.ts).
+     */
+    setting(name: string, value?: string | number | boolean) {
+      enqueue({
+        kind: 'setting',
+        name: sanitizeEventName(name),
+        screen: currentScreen,
+        at: new Date(now()).toISOString(),
+        ...(value === undefined ? null : { properties: { value } }),
       });
     },
     flush,

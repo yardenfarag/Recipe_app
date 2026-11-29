@@ -168,10 +168,10 @@ function SessionTimeline({ sessionId, load }: { sessionId: string; load: typeof 
           <span
             className={cn(
               "min-w-0 flex-1 break-words",
-              event.kind === "tap" ? "text-text" : event.kind === "auth" ? "font-bold text-warning" : "font-bold text-primary-text",
+              event.kind === "tap" ? "text-text" : event.kind === "auth" ? "font-bold text-warning" : event.kind === "setting" ? "font-bold text-accent-text" : "font-bold text-primary-text",
             )}
           >
-            {event.kind === "screen" ? `→ ${event.name}` : event.kind === "auth" ? `auth ${event.name}` : `   tap ${event.name}`}
+            {event.kind === "screen" ? `→ ${event.name}` : event.kind === "auth" ? `auth ${event.name}` : event.kind === "setting" ? `   set ${event.name}` : `   tap ${event.name}`}
             {Object.keys(event.properties).length ? ` ${JSON.stringify(event.properties)}` : ""}
           </span>
         </li>

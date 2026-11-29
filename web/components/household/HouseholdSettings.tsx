@@ -24,6 +24,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { TextField } from "@/components/ui/TextField";
 import { Tile, TileBadge } from "@/components/ui/Tile";
+import { logSetting } from "@/lib/activity/activityLog";
 import { useHousehold } from "@/lib/household/HouseholdProvider";
 import { formatDay, householdErrorText } from "@/lib/household/householdText";
 import { HOUSEHOLD_SEEN_KEY, useLocalFlag } from "@/lib/household/localFlags";
@@ -307,6 +308,8 @@ function YourName({ household }: { household: Household }) {
     setBusy(true);
     try {
       apply(await setMyDisplayName(value.trim()));
+      // Never the name itself: it is typed.
+      logSetting("household_name");
       setDraft(null);
       showToast(t("household.manage.saved"));
     } catch (caught) {

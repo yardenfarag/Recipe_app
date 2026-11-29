@@ -83,6 +83,13 @@ describe("PeoplePage", () => {
     expect(screen.queryByText("admin@example.com")).toBeNull();
     expect(screen.getByText("cook@example.com")).toBeDefined();
   });
+
+  it("opens an account's details and flow", async () => {
+    const personSheet = vi.fn((userId: string | null) => (userId ? <p>sheet for {userId}</p> : null));
+    renderPage({ personSheet });
+    fireEvent.click(await screen.findByRole("button", { name: "Open cook@example.com: details and flow" }));
+    expect(await screen.findByText("sheet for u2")).toBeDefined();
+  });
 });
 
 describe("CreditGrantCard", () => {

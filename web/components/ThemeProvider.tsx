@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { ThemePackId } from "@shared/constants/themes";
 
 import { accountPreferences, useAccountPreferences } from "@/lib/accountPreferences";
+import { logSetting } from "@/lib/activity/activityLog";
 import { THEME_STORAGE, parsePack, parsePreference, resolveScheme, type Scheme, type ThemePreference } from "@/lib/theme";
 
 interface ThemeState {
@@ -97,12 +98,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setPreferenceState(next);
     setScheme(resolveScheme(next));
     accountPreferences().save({ scheme: next });
+    logSetting("theme", next);
   }, []);
 
   const setPack = useCallback((next: ThemePackId) => {
     write(THEME_STORAGE.pack, next);
     setPackState(next);
     accountPreferences().save({ pack: next });
+    logSetting("theme_pack", next);
   }, []);
 
   const value = useMemo(

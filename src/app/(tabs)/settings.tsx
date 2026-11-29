@@ -59,6 +59,7 @@ import {
 import type { FoodAvatarId } from '@shared/lib/foodAvatars';
 import { chooseFoodAvatar, uploadAvatar } from '@shared/lib/supabase/profile';
 import { fetchRecipeBackup, restoreRecipeBackup } from '@shared/lib/supabase/recipeBackup';
+import { logSetting } from '@/lib/interactionLog';
 
 const RESTORE_ERROR_KEYS = {
   not_json: 'settings.restoreNotBackup',
@@ -299,6 +300,7 @@ export default function SettingsScreen() {
     setAvatarBusy(id);
     try {
       await chooseFoodAvatar(user.id, id);
+      logSetting('avatar', id);
       await refresh();
       setAvatarPickerOpen(false);
     } catch {
@@ -354,6 +356,7 @@ export default function SettingsScreen() {
         asset.uri.split('.').pop()?.toLowerCase() ??
         'jpg';
       await uploadAvatar(user.id, asset.base64, fileExt);
+      logSetting('avatar', 'photo');
       await refresh();
       setAvatarPickerOpen(false);
     } catch (err) {

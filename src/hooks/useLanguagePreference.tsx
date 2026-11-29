@@ -16,6 +16,7 @@ import {
   type AppLanguageCode,
 } from '@shared/lib/appLanguages';
 import { parseAppLanguage } from '@shared/lib/userPreferences';
+import { logSetting } from '@/lib/interactionLog';
 
 const STORAGE_KEY = 'pinch:appLanguage';
 
@@ -76,6 +77,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setDeviceLanguage(next);
     void AsyncStorage.setItem(STORAGE_KEY, next).catch(() => {});
     accountPreferences.save({ language: next });
+    logSetting('language', next);
   }, []);
 
   const value = useMemo(

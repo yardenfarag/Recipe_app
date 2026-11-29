@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { Tile, TileLabel } from "@/components/ui/Tile";
+import { logSetting } from "@/lib/activity/activityLog";
 import { signOut } from "@/lib/auth";
 import { squareAvatarFromFile } from "@/lib/settings/avatarImage";
 import { downloadRecipeBackup } from "@/lib/settings/recipeBackupDownload";
@@ -45,6 +46,7 @@ export function AccountSettings() {
     setSavingFood(id);
     try {
       announceAvatar(user.id, await chooseFoodAvatar(user.id, id));
+      logSetting("avatar", id);
       await refresh();
       setPickerOpen(false);
     } catch {
@@ -64,6 +66,7 @@ export function AccountSettings() {
         return;
       }
       announceAvatar(user.id, await uploadAvatar(user.id, base64, "jpg"));
+      logSetting("avatar", "photo");
       await refresh();
     } catch {
       showToast(t("settings.uploadFailedTitle"), "error");

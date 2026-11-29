@@ -99,6 +99,22 @@ test.describe("an admin", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("opens a person's flow from the People page", async ({ page }) => {
+    await signIn(page, users.admin);
+    await page.goto("/app/admin/users");
+    await expect(page.locator("#main h1:visible")).toHaveText("People");
+    await main(page).getByRole("searchbox", { name: "Search email" }).fill(users.admin.email);
+    await main(page).getByRole("button", { name: `Open ${users.admin.email}: details and flow` }).click();
+    const sheet = page.getByRole("dialog", { name: users.admin.email });
+    await expect(sheet.getByRole("tab", { name: "Flow" })).toHaveAttribute("aria-selected", "true");
+    // With sessions or without (this one may not be sent yet), the flow card is there.
+    await expect(sheet.getByRole("heading", { name: "Their flow" })).toBeVisible();
+    await sheet.getByRole("tab", { name: "Everything" }).click();
+    await expect(sheet.getByRole("heading", { name: "Everything they did" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  });
+
   test("grants credits to a user", async ({ page }) => {
     await signIn(page, users.admin);
     await page.goto("/app/admin/users");

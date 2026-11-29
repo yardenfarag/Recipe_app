@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
 import { hapticsSupported, useHapticsPreference } from '@/lib/haptics';
+import { logSetting } from '@/lib/interactionLog';
 
 export default function AppearanceSettingsScreen() {
   const { t } = useTranslation();
@@ -27,7 +28,10 @@ export default function AppearanceSettingsScreen() {
             label={t('settings.haptics')}
             hint={t('settings.hapticsHint')}
             value={hapticsOn}
-            onToggle={() => setHapticsOn(!hapticsOn)}
+            onToggle={() => {
+              setHapticsOn(!hapticsOn);
+              logSetting('haptics', !hapticsOn);
+            }}
           />
         </Tile>
       ) : null}

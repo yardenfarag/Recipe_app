@@ -7,6 +7,7 @@ import { fetchContributeToHub, setContributeToHub } from "@shared/lib/supabase/c
 import { fetchCloudKitchenProfile, saveCloudKitchenProfile } from "@shared/lib/supabase/kitchen";
 
 import { useAuth } from "@/components/AuthProvider";
+import { logKitchenChanges, logSetting } from "@/lib/activity/activityLog";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "failed";
 
@@ -28,6 +29,8 @@ export function useKitchenSettings() {
   const [status, setStatus] = useState<SaveStatus>("idle");
   const pending = useRef<KitchenProfile | null>(null);
   const saving = useRef(false);
+  /** The profile as the account last held it, to log what each save changed (admin flow). */
+  const saved = useRef<KitchenProfile | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -38,6 +41,7 @@ export function useKitchenSettings() {
         // The mobile app treats an unreadable flag as "on", the column's default.
         fetchContributeToHub(userId).catch(() => true),
       ]);
+      saved.current = profile;
       setLoaded({ userId, profile, contributeToHub });
     } catch {
       setLoadFailed(true);
@@ -60,6 +64,8 @@ export function useKitchenSettings() {
       pending.current = null;
       try {
         await saveCloudKitchenProfile(userId, next);
+        logKitchenChanges(saved.current, next);
+        saved.current = next;
       } catch {
         failed = true;
       }
@@ -84,6 +90,7 @@ export function useKitchenSettings() {
       setStatus("saving");
       try {
         await setContributeToHub(userId, next);
+        logSetting("contribute_to_hub", next);
         setStatus("saved");
       } catch {
         setLoaded((current) => (current ? { ...current, contributeToHub: !next } : current));
