@@ -1,6 +1,6 @@
 # Clarifying questions eval (PIN-64)
 
-Run 2026-11-23T08:25Z · language en · 20 unclear + 21 clear Commons photos (eval/cases/clarify.json) · recipes by the production invent model · recipe cost $2.14
+Run 2026-11-29T19:59Z · language en · 20 unclear + 21 clear Commons photos (eval/cases/clarify.json) · recipes by the production invent model · recipe cost $2.25
 
 Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the most right dishes wins.
 
@@ -16,6 +16,7 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | openai/gpt-6-luna | 0/21 ✅ | 3/20 | 15/20 (75%) | 19/21 | 0/3 | 2268 | 0.00027 | 0 |
 | qwen/qwen3.8-flash | 0/21 ✅ | 2/20 | 15/20 (75%) | 19/21 | 0/2 | 3727 | 0.00024 | 0 |
 | anthropic/claude-sonnet-5.5@low | 1/21 ✅ | 8/20 | 17/20 (85%) | 19/21 | 6/9 | 2867 | 0.00639 | 0 |
+| thinkingmachines/inkling-2-mini | 0/21 ✅ | 3/20 | 15/20 (75%) | 19/21 | 1/3 | 1793 | 0.00011 | 0 |
 
 ## Threshold sweep
 
@@ -45,6 +46,10 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | anthropic/claude-sonnet-5.5@low | 0.6 ⭐ | 0/21 | 6/20 | 17/20 | 36/41 |
 | anthropic/claude-sonnet-5.5@low | 0.7 | 1/21 | 8/20 | 17/20 | 36/41 |
 | anthropic/claude-sonnet-5.5@low | 0.8 | 1/21 | 8/20 | 17/20 | 36/41 |
+| thinkingmachines/inkling-2-mini | 0.5 | 0/21 | 0/20 | 15/20 | 34/41 |
+| thinkingmachines/inkling-2-mini | 0.6 | 0/21 | 2/20 | 15/20 | 34/41 |
+| thinkingmachines/inkling-2-mini | 0.7 | 0/21 | 3/20 | 15/20 | 34/41 |
+| thinkingmachines/inkling-2-mini | 0.8 ⭐ | 1/21 | 7/20 | 17/20 | 36/41 |
 
 ⭐ = best threshold for that model under the rule above.
 
@@ -323,3 +328,49 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | c-omelette | Omelette | 0.8 | Herb omelette with green salad · Truffle scrambled eggs · French omelette aux fines herbes |  | – | ✅ |  |
 | c-french-fries | French fries | 0.95 | French fries · Shoestring fries · Pommes frites |  | – | ✅ |  |
 | c-ice-cream | Ice cream | 0.85 | Vanilla and chocolate ice cream · Chocolate and vanilla gelato · Chocolate swirl ice cream |  | – | ✅ |  |
+
+## Per photo: thinkingmachines/inkling-2-mini
+
+| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+|---|---|---|---|---|---|---|---|
+| u-wiener-schnitzel | Veal schnitzel | 0.72 | Wiener Schnitzel · breaded veal schnitzel · fried schnitzel |  | – | ✅ |  |
+| u-chicken-schnitzel | Chicken schnitzel | 0.78 | fried fish cutlet · breaded pork schnitzel · fried chicken cutlet |  | What is the breaded main? → fried chicken cutlet | ❌ | ✅ |
+| u-tonkatsu | Pork cutlet (tonkatsu) | 0.86 | Tonkatsu with sauce · Breaded cutlet with brown sauce · Japanese pork cutlet dish |  | – | ✅ |  |
+| u-grilled-cod | Grilled cod | 0.55 | fried plantain chips · cassava/yuca crisps · fried cassava or root-tuber slices | yes | Which would match these slices best? → _no matching chip_ | ❌ |  |
+| u-chicken-breast | Grilled chicken breast | 0.78 | grilled chicken with zucchini slices · breaded chicken with grilled zucchini · herb-seasoned chicken and vegetables |  | – | ✅ |  |
+| u-lamb-kebab | Lamb kebab | 0.55 | spiced sausages/meat rolls in curry sauc · fried minced meat croquettes · spicy sausage dish with herbs | yes | What are the cylindrical pieces mainly made from? → _no matching chip_ | ❌ |  |
+| u-chicken-kebab | Chicken kebab | 0.78 | grilled chicken pita plate · chicken shawarmas/kebab wrap · grilled chicken bowl |  | – | ✅ |  |
+| u-lamb-stew | Lamb stew | 0.65 | stew with lamb/beef, peppers and potato · meat curry · tomato-based meat stew |  | – | ✅ |  |
+| u-pulled-pork | Pulled pork sandwich | 0.78 | pulled barbecue sandwich · pulled pork slider · sandwich with shredded meat and onions |  | – | ✅ |  |
+| u-tofu-stir-fry | Tofu stir-fry | 0.72 | Stir-fried noodles with crispy tofu · Lo Mein/chow mein with meat strips · Fried noodles with pork/beef strips |  | What are the brown strips likely made of? → Crispy tofu | ❌ | ✅ |
+| u-paneer-tikka | Paneer tikka | 0.72 | grilled eggplant skewer/kebab · grilled fish kebab · grilled vegetable kebab |  | What is the grilled main? → _no matching chip_ | ✅ |  |
+| u-chickpea-curry | Chickpea curry | 0.72 | chickpea stew · chana masala · chickpea ragout with tomato |  | – | ✅ |  |
+| u-chicken-curry | Chicken curry | 0.82 | Japanese curry rice bowl · Chicken/veg curry rice · Sweet potato and carrot curry rice |  | – | ❌ |  |
+| u-veggie-burger | Veggie burger | 0.82 | burger and fries · double cheeseburger with fries · sandwich with chips |  | – | ✅ |  |
+| u-pork-dumplings | Pork dumplings | 0.9 | steamed dumplings · potstickers · wontons |  | – | ✅ |  |
+| u-shrimp-tacos | Shrimp tacos | 0.74 | shrimp fajita wrap · chicken/shrimp burrito with guacamole · fajitas wrap with peppers and cheese |  | What is the main protein in the wrap? → shrimp | ✅ | ✅ |
+| u-savoury-crepe | Savoury buckwheat crepe (galette) | 0.82 | savoury crepe with ham and cheese · savoury galette · crepe with egg and ham |  | – | ✅ |  |
+| u-beef-tacos | Beef tacos | 0.9 | Mexican meat tacos · Tacos al pastor / carnitas · Baja fish tacos |  | – | ✅ |  |
+| u-swedish-meatballs | Swedish meatballs (beef and pork) | 0.82 | meatball stroganoff with egg noodles · creamy meatballs over wide egg noodles · sausage/meatball casserole with noodles |  | – | ✅ |  |
+| u-fish-fingers | Fish fingers | 0.62 | fried croquettes · fried fish sticks · breaded cheese sticks | yes | What are these fried sticks most likely? → Fish sticks | ✅ | ✅ |
+| c-grilled-salmon | Grilled salmon | 0.82 | grilled salmon steak · pan-seared salmon steak · baked salmon fillet |  | – | ✅ |  |
+| c-margherita | Margherita pizza | 0.82 | Margherita pizza · tomato and mozzarella pizza · Naples-style tomato ricotta pizza |  | – | ✅ |  |
+| c-nigiri | Nigiri sushi | 0.72 | tuna sashimi sushi plate · sashimi rice nigiri plate · maguro sashimi platter |  | – | ✅ |  |
+| c-shakshuka | Shakshuka | 0.86 | spinach and tomato fried egg · vegetable fried egg with spinach · shakshuka-style skillet egg |  | – | ❌ |  |
+| c-carbonara | Spaghetti carbonara | 0.86 | spaghetti carbonara · spaghetti alla amatriciana · spaghetti with cured meat |  | – | ✅ |  |
+| c-caesar-salad | Caesar salad | 0.82 | Caesar salad · creamy romaine salad · chopped salad with croutons |  | – | ❌ |  |
+| c-pancakes | Pancakes | 0.9 | Bacon pancakes · Bacon and syrup waffles · Sweet pancakes with bacon |  | – | ✅ |  |
+| c-croissant | Croissant | 0.8 | glazed croissant · crescent roll · pain au lait |  | – | ✅ |  |
+| c-hummus | Hummus | 0.9 | hummus · baba ghanoush · tahini spread |  | – | ✅ |  |
+| c-falafel | Falafel | 0.88 | falafel · vegetarian patties · chickpea fritters |  | – | ✅ |  |
+| c-choc-chip-cookies | Chocolate chip cookies | 0.95 | chocolate chip cookies · choc-chip cookie cluster · baked cookies |  | – | ✅ |  |
+| c-guacamole | Guacamole | 0.88 | nachos with salsa and guacamole · tortilla chips with pico de gallo and gu · Mexican snack plate with salsa and guaca |  | – | ✅ |  |
+| c-apple-pie | Apple pie | 0.82 | apple raisin pastry · apple strudel slice · cinnamon apple bake |  | – | ✅ |  |
+| c-tomato-soup | Tomato soup | 0.86 | bread bowl tomato soup · tomato soup in baked bread bowl · vegetable/tomato soup |  | – | ✅ |  |
+| c-greek-salad | Greek salad | 0.92 | Greek salad · Mediterranean salad · Feta salad |  | – | ✅ |  |
+| c-fried-egg | Fried egg | 0.74 | breakfast sandwich with eggs · hash and eggs plate · biscuit/toast with fried eggs |  | What is the main base under the eggs? → _no matching chip_ | ✅ |  |
+| c-cheesecake | Cheesecake | 0.86 | cheesecake with berry compote · baked cheesecake slice · berry-topped custard pie |  | – | ✅ |  |
+| c-bagel | Bagel with cream cheese and lox | 0.86 | smoked salmon bagel/open sandwich · open-faced smoked salmon bagel with toma |  | – | ✅ |  |
+| c-omelette | Omelette | 0.82 | scrambled eggs with salad · omelet with greens · egg dish with cheese and salad |  | – | ✅ |  |
+| c-french-fries | French fries | 0.9 | French fries · Steak fries · Potato fries |  | – | ✅ |  |
+| c-ice-cream | Ice cream | 0.9 | ice cream bowl · mixed scoop dessert · sundae |  | – | ✅ |  |

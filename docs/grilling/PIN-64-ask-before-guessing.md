@@ -153,6 +153,27 @@ Note: this eval ran before #126 moved the content gate from Mistral Small to Ink
 
 ---
 
+## Eval with Inkling 2 Mini, English and Hebrew (2026-11-29)
+
+Full tables: `eval/results/clarify.md` (English, Inkling added; the other models' calls are the cached 2026-11-23 ones) and `eval/results/clarify-he.md` (Hebrew: Inkling, Luna, Sonnet). Same 41 photos. New spend about $1.80. The photo recipe model (Sonnet 5.5) is unchanged since 15 Oct, so the cached recipes without questions still count.
+
+Right dish on the 20 unclear photos, at each model's best threshold (clear photos asked in brackets):
+
+| Gate model | English (no questions: 15/20) | Hebrew (no questions: 16/20) | Useful questions at 0.7, en / he | Gate $ per photo |
+|---|---|---|---|---|
+| Sonnet 5.5@low, t=0.6 | **17/20** (0/21) | **19/20** (0/21) | 6/9 / 9/9 | $0.0065 |
+| GPT-6 Luna | 16/20 at 0.8 (1/21) | 17/20 at 0.6 (1/21) | 0/3 / 4/7 | $0.00027 |
+| Inkling 2 Mini | 17/20 at 0.8 (1/21), 15/20 at 0.7 | 16/20 at any threshold | 1/3 / 1/6 | $0.00011 |
+
+- **Sonnet at 0.6 is best in both languages** and never asked about a clear photo. In Hebrew, every question it asked helped.
+- **Inkling doesn't help in Hebrew.** Its questions are often off-topic or garbled: "What is the main ingredient in the sauce? Tomatoes · Tahini · Yogurt" for a chicken kebab, and made-up words like "יקילי/גוואקמולי" and "פבלוס" for guacamole. In English it helps only at 0.8, and only on 2 photos.
+- Luna sits in between, and had 1 invalid JSON reply in Hebrew (in production the fallback model would retry it).
+- 20 unclear photos is a small set: one photo is 5 points.
+
+**Recommendation:** give the clarify gate its own task kind (`content_gate_clarify`) on Sonnet 5.5@low with threshold 0.6, and keep Inkling for the plain food check. Only Guess-mode photos from apps that send `can_clarify` pay the extra ~$0.006, next to the ~$0.022 the photo recipe already costs. If that's too expensive, Luna at 0.6 is the cheap option, with smaller gains.
+
+---
+
 ## Smoke test after merging master (2026-11-29)
 
 Local Supabase (fresh `db reset`), the merged `invent-recipe` on the PIN-34 `serve()` code, real model calls, the eval's Wiener schnitzel and Margherita photos. About $0.24 in all.
@@ -182,5 +203,5 @@ The second call, sent as the app will send it (gate skipped, as the log shows):
 ## Still open
 
 - Yarden to confirm both apps (`src/` and `web/`) are in scope for v1 (D3).
-- Which model runs the gate when questions are on (see the local test and the 2026-11-29 smoke test). Inkling 2 Mini, today's gate, needs an eval run first.
+- Which model runs the gate when questions are on (see the local test and the 2026-11-29 smoke test). The 2026-11-29 eval recommends Sonnet 5.5@low at 0.6 as its own task kind; Yarden decides.
 - How the answers travel back to the server.
