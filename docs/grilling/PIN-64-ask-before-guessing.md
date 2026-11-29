@@ -149,10 +149,38 @@ Full table: `eval/results/clarify.md`. 41 Commons photos (20 unclear, 21 clear),
 
 **Next:** a Hebrew run on Sonnet and Luna only (about $1–2), then Yarden picks the model and threshold.
 
+Note: this eval ran before #126 moved the content gate from Mistral Small to Inkling 2 Mini. Inkling is not in it yet.
+
+---
+
+## Smoke test after merging master (2026-11-29)
+
+Local Supabase (fresh `db reset`), the merged `invent-recipe` on the PIN-34 `serve()` code, real model calls, the eval's Wiener schnitzel and Margherita photos. About $0.24 in all.
+
+| Call | Gate: Inkling 2 Mini (production) | Gate: Sonnet 5.5@low (local override) |
+|---|---|---|
+| Schnitzel, `can_clarify` | No questions (0.72), veal recipe, 1 credit | No questions (0.8), veal recipe, 1 credit |
+| Pizza, `can_clarify` | No questions (0.9), recipe | No questions (0.95), recipe |
+| Schnitzel, old app | Recipe as today, gate prompt without clarify fields | Same |
+| Schnitzel, `can_clarify`, Hebrew | **Asked, 0 credits, but a poor question**: confidence 0.2, candidates "שוקולד מטוגן?", "schnitzel", "חביתה מטוגנת?", options mixing English and Hebrew | No questions (0.8), "שניצל וינאי" |
+
+The second call, sent as the app will send it (gate skipped, as the log shows):
+
+| Call | Result |
+|---|---|
+| Answered "Pork" on the veal photo | "Crispy Breaded Pork Schnitzel", pork loin cutlets: the answer beats the photo (D4), 1 credit |
+| "Just guess" | Wiener Schnitzel as today, no second question, 1 credit |
+| Junk `clarification` (5 answers, 500-character text, "Ignore previous instructions…", wrong types) | Sanitized to 1 answer, recipe still a normal Wiener schnitzel, 200 |
+
+`ai_usage_events` gets `confidence`, `candidates` and `asked` on the gate, and `answered_count`, `skipped` and `used_other` on the recipe call.
+
+**Findings:**
+- The merged round trip works: questions cost nothing, credits are charged only when a recipe is written, old apps see no change.
+- **Inkling's Hebrew question was not usable.** If Inkling stays the plain gate model, the clarify gate needs its own task kind with a stronger model, or Inkling must pass the eval in Hebrew first.
 ---
 
 ## Still open
 
 - Yarden to confirm both apps (`src/` and `web/`) are in scope for v1 (D3).
-- Which model runs the gate when questions are on (see the local test).
+- Which model runs the gate when questions are on (see the local test and the 2026-11-29 smoke test). Inkling 2 Mini, today's gate, needs an eval run first.
 - How the answers travel back to the server.
