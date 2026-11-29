@@ -7,6 +7,8 @@ import {
   type InteractionQueue,
   type SendBatch,
 } from "@shared/lib/interactionQueue";
+import type { KitchenProfile } from "@shared/lib/kitchenProfile";
+import { kitchenSettingChanges, type SettingName, type SettingValue } from "@shared/lib/settingChanges";
 
 import { ACTIVITY_PLATFORM, APP_VERSION } from "@/lib/activity/appInfo";
 import { getVisitorId } from "@/lib/activity/visitorId";
@@ -197,6 +199,16 @@ export function logScreen(name: string): void {
 /** "auth.login", "auth.signup", "auth.logout", "auth.signin_failed" … */
 export function logAuth(name: string, properties?: InteractionEvent["properties"]): void {
   safely(() => instance()?.queue.auth(name, properties));
+}
+
+/** A choice they saved, with its new value: ("theme", "dark"), ("avatar", "pizza"). Names in shared/lib/settingChanges.ts. */
+export function logSetting(name: SettingName, value?: SettingValue): void {
+  safely(() => instance()?.queue.setting(name, value));
+}
+
+/** Each change between two kitchen profiles (diet, servings, avoid list…), as settings. */
+export function logKitchenChanges(before: KitchenProfile | null | undefined, after: KitchenProfile): void {
+  for (const change of kitchenSettingChanges(before, after)) logSetting(change.name, change.value);
 }
 
 /**

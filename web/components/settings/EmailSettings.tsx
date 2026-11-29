@@ -10,6 +10,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { SettingsCard, SwitchRow } from "@/components/settings/controls";
 import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 import { ErrorState, LoadingState } from "@/components/ui/States";
+import { logSetting } from "@/lib/activity/activityLog";
 
 /**
  * Tips and reminders by email, on or off (PIN-189). The same switch as the mobile app's and the unsubscribe link in
@@ -53,6 +54,7 @@ export function EmailSettings() {
     setLoaded({ userId, prefs: { ...before, emailOptOut: !on } });
     try {
       await saveMessagePreference(userId, "emailOptOut", !on);
+      logSetting("emails", on);
     } catch {
       setLoaded({ userId, prefs: before });
       showToast(t("messages.saveFailed"), "error");

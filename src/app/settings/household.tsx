@@ -42,6 +42,7 @@ import {
   type Household,
   type HouseholdMember,
 } from '@shared/types/household';
+import { logSetting } from '@/lib/interactionLog';
 
 /**
  * Settings → Household (docs/adr/034-households.md): the people you live with share one shopping list, one pantry and
@@ -523,6 +524,8 @@ function MyNameTile({ household }: { household: Household }) {
     setSaving(true);
     try {
       apply(await setMyDisplayName(trimmed));
+      // Never the name itself: it is typed.
+      logSetting('household_name');
       setDirty(false);
       showToast(t('household.manage.saved'));
     } catch {

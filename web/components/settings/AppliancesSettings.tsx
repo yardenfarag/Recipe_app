@@ -13,6 +13,7 @@ import { SettingsCard, SubHeading } from "@/components/settings/controls";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { ConfirmDialog } from "@/components/ui/Dialog";
+import { logSetting } from "@/lib/activity/activityLog";
 import { cn } from "@/lib/cn";
 import { ownedAppliances, useOwnedAppliances } from "@/lib/settings/ownedAppliances";
 
@@ -45,7 +46,11 @@ export function AppliancesSettings() {
     }
   }, []);
 
-  const toggle = (key: ApplianceKey) => ownedAppliances().save(toggleAppliance(kitchen, key));
+  const save = (next: ApplianceKey[]) => {
+    ownedAppliances().save(next);
+    logSetting("appliances", next.length);
+  };
+  const toggle = (key: ApplianceKey) => save(toggleAppliance(kitchen, key));
 
   return (
     <div id={APPLIANCES_SECTION_ID} className="scroll-mt-24">
@@ -72,7 +77,7 @@ export function AppliancesSettings() {
               size="sm"
               variant="outline"
               className="self-start sm:self-auto"
-              onClick={() => ownedAppliances().save([...ticked])}
+              onClick={() => save([...ticked])}
               trackId="settings.appliances.none"
             >
               {t("myAppliances.noneOfThese")}
@@ -108,7 +113,10 @@ export function AppliancesSettings() {
         confirmLabel={t("myAppliances.clearConfirm")}
         trackId="settings.appliances.clear_dialog"
         confirmVariant="primary"
-        onConfirm={() => ownedAppliances().clear()}
+        onConfirm={() => {
+          ownedAppliances().clear();
+          logSetting("appliances", "off");
+        }}
       />
     </div>
   );

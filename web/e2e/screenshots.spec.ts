@@ -1,7 +1,7 @@
 import { test, type Browser, type Page } from "@playwright/test";
 
 import { createUser, resetLibrary, resetTestUserLanguage, uniqueEmail, type SeedRecipe } from "./admin";
-import { createAdminPagesUsers, deleteAdminPagesUsers } from "./adminSeed";
+import { createAdminPagesUsers, deleteAdminPagesUsers, seedMemberFlow } from "./adminSeed";
 import { signInWithPassword } from "./helpers";
 import { addListItemsAs, householdOf, newAccount, setFoodAvatar, type Account } from "./householdSeed";
 import { resetHub } from "./hubSeed";
@@ -671,6 +671,28 @@ test("admin pages", async ({ browser }) => {
       await page.locator("#main h1:visible").first().waitFor();
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `${OUT}/admin-${name}.png`, fullPage: true });
+    }
+
+    // One person's flow, opened from the People page, on a laptop and on a phone.
+    await seedMemberFlow(users.member);
+    for (const [viewport, size] of [["desktop", { width: 1366, height: 860 }], ["phone", { width: 390, height: 844 }]] as const) {
+      await page.setViewportSize(size);
+      await page.goto("/app/admin/users");
+      await page.getByRole("searchbox", { name: "Search email" }).fill(users.member.email);
+      await page.getByRole("button", { name: `Open ${users.member.email}: details and flow` }).click();
+      const sheet = page.getByRole("dialog", { name: users.member.email });
+      await sheet.getByRole("heading", { name: "Habits" }).waitFor();
+      await page.waitForTimeout(600);
+      await sheet.screenshot({ path: `${OUT}/admin-person-flow-${viewport}.png` });
+      // The older session too, scrolled to the end of the sheet.
+      for (const closed of await sheet.locator("details:not([open]) > summary").all()) await closed.click();
+      await sheet.evaluate((el) => {
+        const scroller = [el, ...el.querySelectorAll("*")].find((node) => node.scrollHeight > node.clientHeight + 4 && getComputedStyle(node).overflowY !== "visible");
+        scroller?.scrollTo({ top: scroller.scrollHeight });
+      });
+      await page.waitForTimeout(300);
+      await sheet.screenshot({ path: `${OUT}/admin-person-flow-${viewport}-end.png` });
+      await page.keyboard.press("Escape");
     }
     await context.close();
   } finally {

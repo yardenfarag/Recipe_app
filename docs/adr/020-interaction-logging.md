@@ -10,7 +10,7 @@
 
 ## Decision
 
-- **Own table, no new vendor.** `interaction_events` in Supabase, next to `product_events`. Each row has a `kind` (`screen`, `tap` or `auth`), a fixed `name`, the current `screen`, a `session_id`, the user (from the JWT) or the guest install id, the platform and the app version.
+- **Own table, no new vendor.** `interaction_events` in Supabase, next to `product_events`. Each row has a `kind` (`screen`, `tap`, `auth`, or `setting` since 2026-11-29, see below), a fixed `name`, the current `screen`, a `session_id`, the user (from the JWT) or the guest install id, the platform and the app version.
 - **Named taps through one Pressable.** `@/components/ui/Pressable` wraps React Native's Pressable. Every press logs `trackId` (e.g. `recipe.save`), and a long press logs `<trackId>.long`. Lint blocks importing `Pressable`, `TouchableOpacity` or `TouchableHighlight` from `react-native`. Other actions, such as a Switch or a gesture, call `logTap()`.
 - **Screens by route pattern.** `ScreenViewLogger` logs `/recipe/[id]`, not `/recipe/<uuid>`.
 - **Auth from one place.** Logins and signups come from the auth state listener. A new account (created within the last 2 minutes) counts as a signup. The `provider` is stored as `method`. Failures are logged in `friendlyAuthError` with Supabase's error code only. Logout is logged and flushed before the session ends, so it stays with the account.
@@ -33,6 +33,12 @@ The Next.js app in `web/` logs into the same table, through the same queue (`sha
 - **One visitor id.** The visitor id is `localStorage['pinch:install-id']`, the key the landing page (`landing/track.js`) and the Expo web app use. Rows before sign-in carry it, rows after carry the account, and both share the session id. Product events carry it signed in or not (as PR #73 did for mobile). Once the app is served at `pinch-app.io/app`, a landing-page visit joins the app activity through it; on `next.pinch-app.io` it is a different origin, so the two ids differ until the switch.
 - **Auth.** Logins and signups follow the same rules on both apps (`shared/lib/authActivity.ts`). A sign-in in one tab reaches the others through supabase-js; only a visible tab logs it. Sign-out logs `auth.logout` and sends it (waiting at most 2 s) before the session ends.
 - **Off in unit tests** (`NODE_ENV=test`) and on the server.
+
+## Saved settings and the People flow (2026-11-29)
+
+A tap says a control was pressed, not what it was set to or whether the save worked. So there is a fourth kind, `setting`: after a choice is saved, both apps log `logSetting(name, value)`, for example `theme` = `dark`, `avatar` = `pizza`, `haptics` = `false`. The names are in `shared/lib/settingChanges.ts`. Values are fixed ids, counts or switches, never typed text: the avoid list and swaps log how many items, and the household name logs no value. A kitchen-profile save logs only what changed since the last save (`kitchenSettingChanges`).
+
+`admin_user_flow(user, before, sessions)` returns one person's latest sessions with every event, plus the guest rows of a session they signed into partway, so the steps before signing up show too. The admin People page opens an account in a sheet whose **Flow** tab tells each session in words (`shared/lib/userFlow.ts`): the screens in order, what they did on each with repeats counted, their settings, and the recipes saved and credits bought during it. A habits summary sits above it: time of day, device, typical session length, the places and actions they use most.
 
 ## Considered options
 

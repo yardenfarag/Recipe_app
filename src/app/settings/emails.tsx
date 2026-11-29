@@ -16,6 +16,7 @@ import {
   type MessagePreferences,
 } from '@shared/lib/supabase/emailPreferences';
 import { showToast } from '@shared/lib/toast';
+import { logSetting } from '@/lib/interactionLog';
 
 /**
  * Emails & notifications (PIN-189): tips and reminders by email, and reminder pushes, each with its own switch.
@@ -56,6 +57,7 @@ export default function EmailSettingsScreen() {
     setPrefs({ ...before, [key]: optOut });
     try {
       await saveMessagePreference(userId, key, optOut);
+      logSetting(key === 'pushOptOut' ? 'push' : 'emails', !optOut);
     } catch {
       setPrefs(before);
       showToast(t('messages.saveFailed'), 'error');

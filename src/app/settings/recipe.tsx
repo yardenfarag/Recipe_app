@@ -44,6 +44,7 @@ import {
   tickedAppliances,
   toggleAppliance,
 } from '@shared/lib/ownedAppliances';
+import { logKitchenChanges, logSetting } from '@/lib/interactionLog';
 
 export default function RecipeSettingsScreen() {
   const { t } = useTranslation();
@@ -58,6 +59,8 @@ export default function RecipeSettingsScreen() {
   const [error, setError] = useState<string | null>(null);
   const pendingRef = useRef<KitchenProfile | null>(null);
   const savingRef = useRef(false);
+  /** The profile as last saved, to log what each save changed (admin flow). */
+  const savedRef = useRef<KitchenProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,6 +68,7 @@ export default function RecipeSettingsScreen() {
       const next = user
         ? await fetchCloudKitchenProfile(user.id)
         : await loadGuestKitchenProfile();
+      savedRef.current = next;
       setProfile(next);
       if (user) {
         try {
@@ -99,6 +103,8 @@ export default function RecipeSettingsScreen() {
         pendingRef.current = null;
         if (user) await saveCloudKitchenProfile(user.id, toSave);
         else await saveGuestKitchenProfile(toSave);
+        logKitchenChanges(savedRef.current, toSave);
+        savedRef.current = toSave;
       }
     } catch {
       setError(t('settings.kitchenSaveFailed'));
@@ -308,7 +314,7 @@ export default function RecipeSettingsScreen() {
             onToggle={() => {
               const next = !contributeToHub;
               setContributeToHubState(next);
-              void setContributeToHub(user.id, next).catch(() => {
+              void setContributeToHub(user.id, next).then(() => logSetting('contribute_to_hub', next), () => {
                 setContributeToHubState(!next);
                 setError(t('settings.kitchenSaveFailed'));
                 announce(t('settings.kitchenSaveFailed'), { liveRegion: true });
@@ -403,6 +409,11 @@ function MyAppliancesEditor() {
     if (status === 'failed') announce(t('settings.kitchenSaveFailed'), { liveRegion: true });
   }, [status, t]);
 
+  function saveAppliances(next: ApplianceKey[]) {
+    ownedAppliances.save(next);
+    logSetting('appliances', next.length);
+  }
+
   async function stopChecking() {
     const ok = await askConfirm({
       trackId: 'my_appliances.clear_dialog',
@@ -410,7 +421,10 @@ function MyAppliancesEditor() {
       message: t('myAppliances.clearBody'),
       confirmLabel: t('myAppliances.clearConfirm'),
     });
-    if (ok) ownedAppliances.clear();
+    if (ok) {
+      ownedAppliances.clear();
+      logSetting('appliances', 'off');
+    }
   }
 
   return (
@@ -452,7 +466,7 @@ function MyAppliancesEditor() {
             trackId="settings.appliances.none"
             variant="secondary"
             size="sm"
-            onPress={() => ownedAppliances.save([...ticked])}
+            onPress={() => saveAppliances([...ticked])}
           >
             {t('myAppliances.noneOfThese')}
           </Button>
@@ -476,7 +490,7 @@ function MyAppliancesEditor() {
                 key={key}
                 appliance={key}
                 checked={ticked.has(key)}
-                onToggle={() => ownedAppliances.save(toggleAppliance(kitchen, key))}
+                onToggle={() => saveAppliances(toggleAppliance(kitchen, key))}
               />
             ))}
           </View>

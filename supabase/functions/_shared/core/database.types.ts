@@ -2154,6 +2154,10 @@ export type Database = {
         Returns: string
       }
       admin_user_detail: { Args: { p_user_id: string }; Returns: Json }
+      admin_user_flow: {
+        Args: { p_before?: string; p_sessions?: number; p_user_id: string }
+        Returns: Json
+      }
       app_version_parts: { Args: { v: string }; Returns: number[] }
       backfill_recipe_cards: { Args: never; Returns: number }
       call_edge_function: {
