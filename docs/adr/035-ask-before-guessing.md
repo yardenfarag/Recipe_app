@@ -1,4 +1,4 @@
-# ADR 031: Ask a few questions before guessing a recipe from a photo
+# ADR 035: Ask a few questions before guessing a recipe from a photo
 
 **Status:** Proposed
 **Date:** 2026-11-22

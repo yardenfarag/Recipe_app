@@ -36,7 +36,7 @@ export type ClassifyContentInput = {
 
 /**
  * Ask clarifying questions only below this confidence, and only when the model wrote some
- * (ADR 031, PIN-64). Starting value; eval/clarify.ts picks the final one.
+ * (ADR 035, PIN-64). Starting value; eval/clarify.ts picks the final one.
  */
 export const CLARIFY_CONFIDENCE_THRESHOLD = 0.7;
 export const MAX_DISH_CANDIDATES = 3;
@@ -153,7 +153,7 @@ export function parseDishClarification(data: Record<string, unknown>): DishClari
 }
 
 /**
- * ADR 031 D1: ask only when the gate is unsure *and* the candidates would make different recipes.
+ * ADR 035 D1: ask only when the gate is unsure *and* the candidates would make different recipes.
  * The model signals the second by writing questions. With no usable confidence we guess as today.
  * `threshold` is for the eval's sweep; production uses the default.
  */
@@ -179,7 +179,7 @@ export type InventGatePlan = {
   onlyToAsk: boolean;
 };
 
-/** ADR 031 D2, D5: only photos, only from an app that can show questions, and only once. */
+/** ADR 035 D2, D5: only photos, only from an app that can show questions, and only once. */
 export function mayAskClarifyingQuestions(opts: {
   platform: string;
   canClarify: boolean;
@@ -189,7 +189,7 @@ export function mayAskClarifyingQuestions(opts: {
 }
 
 /**
- * Whether invent-recipe runs the content gate, and with clarifying questions (ADR 031).
+ * Whether invent-recipe runs the content gate, and with clarifying questions (ADR 035).
  * A photo from an app that can show questions is checked even after an earlier food check
  * (the Extract → "Guess instead?" offer, D7), unless its questions are already done.
  * Every other request is planned exactly as before PIN-64.

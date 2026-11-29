@@ -1,5 +1,5 @@
 /**
- * Clarifying questions before Guess the recipe from a photo (PIN-64, ADR 031).
+ * Clarifying questions before Guess the recipe from a photo (PIN-64, ADR 035).
  *
  * This file exists twice and must stay byte-identical:
  *   shared/lib/clarifyingQuestions.ts                                (apps)

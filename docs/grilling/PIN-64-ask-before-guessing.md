@@ -3,7 +3,7 @@
 **Ticket:** [PIN-64](https://linear.app/pinch-recipe/issue/PIN-64/ask-up-to-3-quick-questions-before-guessing-a-recipe-when-the-dish-is)
 **Started:** 2026-11-22
 **Who decides:** Harel, reviewed by Yarden
-**Status:** All decisions made (2026-11-22). Written up as [ADR 031](../adr/031-ask-before-guessing.md). This file keeps the reasons.
+**Status:** All decisions made (2026-11-22). Written up as [ADR 035](../adr/035-ask-before-guessing.md). This file keeps the reasons.
 
 This file is the plain-English record of what we decided and why. If you forget how the questions work or why we chose something, start here.
 

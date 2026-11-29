@@ -41,7 +41,7 @@ The first, free model call on a Snap or Guess. It decides whether the input is f
 _Avoid_: Classifier, filter
 
 **Clarifying question**:
-A short multiple-choice question Pinch asks before guessing a recipe from a photo, when the dish is unclear and the candidates would make different recipes. At most 3, each with "Other" and "Just guess". Asking is free. See ADR 031.
+A short multiple-choice question Pinch asks before guessing a recipe from a photo, when the dish is unclear and the candidates would make different recipes. At most 3, each with "Other" and "Just guess". Asking is free. See ADR 035.
 _Avoid_: Follow-up, quiz
 
 **Appliance**:

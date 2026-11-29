@@ -2,7 +2,7 @@
 
 Run 2026-11-23T08:25Z · language en · 20 unclear + 21 clear Commons photos (eval/cases/clarify.json) · recipes by the production invent model · recipe cost $2.14
 
-Rule (ADR 031 D6): clear photos ask at most 10%; among thresholds that pass, the most right dishes wins.
+Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the most right dishes wins.
 
 **Without questions** (today): right dish on 15/20 unclear (75%) and 19/21 clear (90%).
 

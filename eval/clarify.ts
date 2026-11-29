@@ -1,4 +1,4 @@
-// PIN-64 clarifying-questions eval (ADR 031 D6). For each candidate gate model, runs the production
+// PIN-64 clarifying-questions eval (ADR 035 D6). For each candidate gate model, runs the production
 // content gate with questions on over hand-labelled Commons photos, answers the questions the way the
 // label says a user would, writes the recipe with the production invent model, and scores it in code.
 //   npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts fetch --clarify
@@ -56,7 +56,7 @@ export type CaseResult = {
 };
 
 export const THRESHOLDS = [0.5, 0.6, 0.7, 0.8] as const;
-/** ADR 031 D6: clear photos may ask at most this often. */
+/** ADR 035 D6: clear photos may ask at most this often. */
 export const MAX_CLEAR_ASK_RATE = 0.1;
 
 // The gate shortlist, plus Luna and Qwen Flash (Yarden's picks: cheap, and they read images) and Sonnet as the bar.
@@ -283,7 +283,7 @@ function report(byModel: Map<string, CaseResult[]>, cases: ClarifyCase[], langua
     '',
     `Run ${new Date().toISOString().slice(0, 16)}Z · language ${language} · ${unclear} unclear + ${clear} clear Commons photos (eval/cases/clarify.json) · recipes by the production invent model · recipe cost $${inventCost.toFixed(2)}`,
     '',
-    `Rule (ADR 031 D6): clear photos ask at most ${MAX_CLEAR_ASK_RATE * 100}%; among thresholds that pass, the most right dishes wins.`,
+    `Rule (ADR 035 D6): clear photos ask at most ${MAX_CLEAR_ASK_RATE * 100}%; among thresholds that pass, the most right dishes wins.`,
     '',
     `**Without questions** (today): right dish on ${baseline}/${unclear} unclear (${pct(baseline, unclear)}) and ${baselineClear}/${clear} clear (${pct(baselineClear, clear)}).`,
     '',

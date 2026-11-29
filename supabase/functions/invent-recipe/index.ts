@@ -69,7 +69,7 @@ import { fetchWebRecipeMeta } from '../_shared/extraction/webRecipe.ts';
 import { pageReadLogger, type PageReadEvent } from '../_shared/extraction/pageReader.ts';
 import { fetchYouTubeMeta } from '../_shared/extraction/sources/youtube.ts';
 
-/** `needs_clarification` is sent only to apps that send `can_clarify: true` (ADR 031). */
+/** `needs_clarification` is sent only to apps that send `can_clarify: true` (ADR 035). */
 type JobStatus = 'full' | 'partial' | 'failed' | 'coming_soon' | 'needs_clarification';
 
 /**

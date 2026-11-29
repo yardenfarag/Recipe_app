@@ -66,7 +66,7 @@ function languageInstruction(language: string): string {
 }
 
 /**
- * The user's answers to clarifying questions, for the photo prompt (ADR 031 D4, D5). They are
+ * The user's answers to clarifying questions, for the photo prompt (ADR 035 D4, D5). They are
  * facts that win over the photo, and they arrive from the app, so each one is JSON-quoted and
  * framed as data. Empty when there are no answers, so the prompt is exactly as before.
  */
