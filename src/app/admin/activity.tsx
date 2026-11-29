@@ -233,7 +233,7 @@ function SessionTimeline({ sessionId }: { sessionId: string }) {
               fontWeight: event.kind === 'tap' ? '400' : '700',
             }}
           >
-            {event.kind === 'screen' ? `→ ${event.name}` : event.kind === 'auth' ? `🔑 ${event.name}` : `   tap ${event.name}`}
+            {event.kind === 'screen' ? `→ ${event.name}` : event.kind === 'auth' ? `🔑 ${event.name}` : event.kind === 'setting' ? `   ⚙ ${event.name}` : `   tap ${event.name}`}
             {Object.keys(event.properties).length ? ` ${JSON.stringify(event.properties)}` : ''}
           </Text>
         </View>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Pinch",
     "slug": "pinch",
-    "version": "1.0.10",
+    "version": "1.0.12",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -29,6 +29,7 @@
       ]
     },
     "android": {
+      "googleServicesFile": "./google-services.json",
       "package": "com.pinch.myapp",
       "backgroundColor": "#F4F1F8",
       "permissions": [
@@ -55,6 +56,11 @@
               "scheme": "https",
               "host": "pinch-app.io",
               "pathPrefix": "/r/"
+            },
+            {
+              "scheme": "https",
+              "host": "pinch-app.io",
+              "pathPrefix": "/app/join/"
             }
           ],
           "category": [
@@ -94,6 +100,12 @@
       "expo-localization",
       "expo-apple-authentication",
       [
+        "expo-notifications",
+        {
+          "color": "#B24F6D"
+        }
+      ],
+      [
         "expo-web-browser",
         {
           "experimentalLauncherActivity": false
@@ -105,7 +117,8 @@
           "androidIntentFilters": [
             "text/*",
             "image/*",
-            "application/pdf"
+            "application/pdf",
+            "application/zip"
           ],
           "iosActivationRules": {
             "NSExtensionActivationSupportsText": true,
@@ -135,7 +148,8 @@
             "extraProguardRules": "-keepattributes SourceFile,LineNumberTable\n-keepattributes *Annotation*\n-keep class com.swmansion.reanimated.** { *; }\n-keep class com.facebook.react.turbomodule.** { *; }"
           }
         }
-      ]
+      ],
+      "./plugins/with-optional-portrait"
     ],
     "experiments": {
       "baseUrl": "/app",

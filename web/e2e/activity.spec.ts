@@ -49,12 +49,12 @@ test("a visit is logged as the new web app, joined across sign-in, once per acti
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
   await expect(page.getByRole("link", { name: title })).toBeVisible();
   await page.goto("/app/hub");
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
   const search = page.getByRole("searchbox").first();
   if (await search.count()) await search.fill(secret);
   await page.getByRole("link", { name: /Library/ }).filter({ visible: true }).first().click();
   await page.getByRole("link", { name: title }).click();
-  await expect(page.locator("#main h1")).toHaveText(title);
+  await expect(page.locator("#main h1:visible")).toHaveText(title);
   await flushLog(page);
 
   await expect
@@ -94,7 +94,7 @@ test("signing out logs auth.logout under the account before the session ends", a
   const userId = await testUserId();
   await page.goto("/app/auth?mode=signin");
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
   await page.goto("/app/settings/account");
   await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/app\/auth/);
@@ -103,7 +103,7 @@ test("signing out logs auth.logout under the account before the session ends", a
     .toBe(1);
 });
 
-test("product events: an import, its save and Share Pinch, each once, with the visitor id and no recipe title", async ({ page, context }) => {
+test("product events: an import, its automatic save and Share Pinch, each once, with the visitor id and no recipe title", async ({ page, context }) => {
   const since = new Date(Date.now() - 1000).toISOString();
   const userId = await testUserId();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -117,9 +117,9 @@ test("product events: an import, its save and Share Pinch, each once, with the v
 
   await page.getByLabel("Recipe URL").fill("https://example.com/secret-lemon-pasta");
   await page.getByRole("button", { name: "Snap", exact: true }).click();
-  await expect(page.locator("#main h1")).toHaveText("Secret Lemon Pasta");
-  await page.getByRole("button", { name: "Save recipe" }).click();
-  await expect(page.getByRole("link", { name: "Secret Lemon Pasta" })).toBeVisible();
+  // Saved for the cook as it comes in (no Save to tap), and opened.
+  await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}\?justSaved=1$/);
+  await expect(page.locator("#main h1:visible")).toHaveText("Secret Lemon Pasta");
 
   // No share sheet in a desktop browser: the link is copied.
   await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
@@ -133,7 +133,7 @@ test("product events: an import, its save and Share Pinch, each once, with the v
   expect(visitorId).toBeTruthy();
   const byName = Object.fromEntries(rows.map((row) => [row.name, row]));
   expect(byName.recipe_extracted.properties).toMatchObject({ source: "url", mode: "extract" });
-  expect(byName.recipe_saved.properties).toMatchObject({ from: "extract" });
+  expect(byName.recipe_saved.properties).toMatchObject({ from: "extract", save: "auto" });
   expect(byName.app_shared.properties).toMatchObject({ outcome: "copied", platform: "web" });
   for (const row of rows) {
     expect(row.guest_install_id).toBe(visitorId);

@@ -29,11 +29,18 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("@/lib/hub/useHubRecipe", () => ({ useHubRecipe: () => state }));
+vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "he", setLanguage: vi.fn() }) }));
+type Toggle = { showingOriginal: boolean; setShowOriginal: (original: boolean) => void; language: string } | null;
 vi.mock("@/components/recipe/RecipeView", () => ({
-  RecipeView: ({ back, actions }: { back: { href: string; label: string } | null; actions: ReactNode }) => (
+  RecipeView: ({ back, actions, languageToggle }: { back: { href: string; label: string } | null; actions: ReactNode; languageToggle?: Toggle }) => (
     <div>
       {back ? <a href={back.href}>{back.label}</a> : null}
       {actions}
+      {languageToggle ? (
+        <button type="button" onClick={() => languageToggle.setShowOriginal(!languageToggle.showingOriginal)}>
+          {`toggle ${languageToggle.language} ${languageToggle.showingOriginal ? "original" : "translated"}`}
+        </button>
+      ) : null}
     </div>
   ),
 }));
@@ -45,6 +52,8 @@ const ready = (overrides: Partial<Extract<HubRecipeState, { status: "ready" }>> 
     display: { title: "Hub Soup" },
     libraryRecipeId: null,
     addToLibrary: vi.fn().mockResolvedValue("recipe-9"),
+    setShowOriginal: null,
+    showingOriginal: false,
     ...overrides,
   }) as unknown as HubRecipeState;
 
@@ -70,7 +79,7 @@ describe("Hub recipe page for a guest", () => {
     renderPage();
     expect(screen.getByText("Sign in or create a free account to save it.", { exact: false })).toBeDefined();
     expect(screen.queryByRole("link", { name: "Back to Hub" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add to library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Library" }));
     expect(push).toHaveBeenCalledWith(`/auth?mode=signin&next=${encodeURIComponent("/hub/card-1?save=1")}`);
   });
 
@@ -92,7 +101,7 @@ describe("Hub recipe page", () => {
   it("adds the recipe to the library and opens it", async () => {
     state = ready();
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Add to library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Library" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/recipe/recipe-9"));
     expect(document.title).toBe("Hub Soup · Pinch");
   });
@@ -100,14 +109,14 @@ describe("Hub recipe page", () => {
   it("opens the saved copy when the cook already has it", () => {
     state = ready({ libraryRecipeId: "recipe-3" });
     renderPage();
-    expect(screen.queryByRole("button", { name: "Add to library" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Open in library" }).getAttribute("href")).toBe("/recipe/recipe-3");
+    expect(screen.queryByRole("button", { name: "Add to Library" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open in Library" }).getAttribute("href")).toBe("/recipe/recipe-3");
   });
 
   it("says so when adding fails, and stays on the page", async () => {
     state = ready({ addToLibrary: vi.fn().mockRejectedValue(new Error("card_not_found")) });
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Add to library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Library" }));
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining("Couldn’t add recipe"));
     expect(push).not.toHaveBeenCalled();
   });
@@ -119,10 +128,23 @@ describe("Hub recipe page", () => {
     expect(screen.getByRole("link", { name: "Back to Hub" }).getAttribute("href")).toBe("/hub?q=soup");
   });
 
+  it("offers the original language only for a card shown in a translation (PIN-77)", () => {
+    state = ready();
+    const { unmount } = renderPage();
+    expect(screen.queryByRole("button", { name: /^toggle/ })).toBeNull();
+    unmount();
+
+    const setShowOriginal = vi.fn();
+    state = ready({ setShowOriginal });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "toggle he translated" }));
+    expect(setShowOriginal).toHaveBeenCalledWith(true);
+  });
+
   it("a recipe that left the Hub says so, with a way back", () => {
     state = { status: "missing" };
     renderPage();
-    expect(screen.getByRole("heading", { name: "This hub recipe is no longer available." })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "This Hub recipe is no longer available." })).toBeDefined();
     expect(screen.getByRole("link", { name: "Back to Hub" }).getAttribute("href")).toBe("/hub");
   });
 });

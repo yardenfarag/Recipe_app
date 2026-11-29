@@ -38,10 +38,11 @@ export const LOCKABLE_FIELDS = [
 export type LockedField = (typeof LOCKABLE_FIELDS)[number];
 
 /**
- * What a save can recalculate in the background (ADR 018): every lockable field, plus the
- * metric/spoons amounts of changed ingredient rows. Matches the recipes_recalc_pending_known CHECK.
+ * What a save can fill in the background (ADR 018): every lockable field, the metric/spoons
+ * amounts of changed ingredient rows, and `image`, a drawn picture for a recipe saved without a
+ * photo. Matches the recipes_recalc_pending_known CHECK (the server's PENDING_FIELDS).
  */
-export const RECALC_FIELDS = [...LOCKABLE_FIELDS, 'ingredient_amounts'] as const;
+export const RECALC_FIELDS = [...LOCKABLE_FIELDS, 'ingredient_amounts', 'image'] as const;
 export type RecalcField = (typeof RECALC_FIELDS)[number];
 
 /**
@@ -94,6 +95,8 @@ export interface Recipe {
   original_url?: string;
   platform?: Platform;
   image_url?: string;
+  /** image_url is a picture Pinch drew, not a photo of the dish: the apps mark it "AI image". */
+  image_generated?: boolean;
   /**
    * Optional playable video for cook-along when `platform` is `web`
    * (e.g. a YouTube embed found on the recipe page).
@@ -115,6 +118,8 @@ export interface Recipe {
   /** Gemini reasoning for the time estimate — stored for QA, not shown in MVP UI. */
   time_reasoning?: string;
   /** Short lowercase labels (cuisine, meal, dish type, etc.) for browsing / trends. */
+  /** Kitchen-profile diets it fits as written (PIN-77). null or absent = not checked yet. */
+  diets?: string[] | null;
   tags?: string[];
   missing_fields?: string[];
   migrated_from_guest?: boolean;
@@ -147,6 +152,11 @@ export interface Recipe {
     nutrition?: RecipeNutrition | null;
     /** Absent in snapshots saved before PIN-26. */
     appliances?: RecipeAppliance[] | null;
+    /**
+     * The language this text is in, saved back to `source_language` on revert. Absent in snapshots saved before
+     * PIN-188: read it with keptOriginalLanguage().
+     */
+    language?: string;
   };
   /**
    * Kitchen appliances (ADR 017). null or absent = not analysed (show nothing); [] = none needed.

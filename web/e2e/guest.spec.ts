@@ -24,21 +24,21 @@ test("a guest reads a Hub recipe, saves it, signs in, and it lands in their libr
   const [card] = await resetHub([{ name: "Guest Gnocchi" }]);
 
   await page.goto(`/app/hub/${card.id}`);
-  await expect(page.locator("#main h1")).toHaveText(card.title);
+  await expect(page.locator("#main h1:visible")).toHaveText(card.title);
   // No app navigation for a guest: only a way in.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText("Sign in or create a free account to save it.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add to library" }).click();
+  await page.getByRole("button", { name: "Add to Library" }).click();
   await expect(page).toHaveURL(/\/app\/auth\?mode=signin&next=/);
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
 
   // Back on the recipe, it saves itself and opens the saved copy.
   await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}$/);
-  await expect(page.locator("#main h1")).toHaveText(card.title);
+  await expect(page.locator("#main h1:visible")).toHaveText(card.title);
   await page.goto("/app");
-  await expect(page.locator("#main article").filter({ hasText: card.title })).toHaveCount(1);
+  await expect(page.locator("#main article:visible").filter({ hasText: card.title })).toHaveCount(1);
 });
 
 test("the guest bar's Sign in comes back to the same recipe, without saving", async ({ page }) => {
@@ -47,7 +47,7 @@ test("the guest bar's Sign in comes back to the same recipe, without saving", as
   await page.getByRole("link", { name: "Sign in" }).click();
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
   await expect(page).toHaveURL(new RegExp(`/app/hub/${card.id}$`));
-  await expect(page.getByRole("button", { name: "Add to library" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to Library" })).toBeVisible();
   // Signed in now: the full app navigation is there.
   await expect(page.getByRole("navigation", { name: "Main" }).filter({ visible: true })).toHaveCount(1);
 });

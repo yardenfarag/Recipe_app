@@ -57,7 +57,9 @@ describe("SnapScreen", () => {
 
   it("shows the balance and what an import costs", () => {
     wrap();
-    expect(screen.getByText("12 credits available · 7 free + 5 purchased")).toBeDefined();
+    // Just the balance: how it splits into free and bought is on the credits page.
+    expect(screen.getByText("12 credits available")).toBeDefined();
+    expect(screen.queryByText(/ free \+ /)).toBeNull();
     expect(screen.getByText(/Use one credit for each successful Snap/)).toBeDefined();
   });
 
@@ -95,7 +97,7 @@ describe("SnapScreen", () => {
     mocks.fetchRecipeByUrl.mockResolvedValue({ id: "r7", title: "Soup" });
     wrap();
     fireEvent.change(linkField(), { target: { value: VIDEO } });
-    const open = await screen.findByRole("link", { name: "Open in library" }, { timeout: 2000 });
+    const open = await screen.findByRole("link", { name: "Open in Library" }, { timeout: 2000 });
     expect(open.getAttribute("href")).toBe("/recipe/r7");
     fireEvent.click(screen.getByRole("button", { name: "Snap" }));
     expect(mocks.push).toHaveBeenCalledWith("/recipe/r7");

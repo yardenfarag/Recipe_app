@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { FREE_MONTHLY_EXTRACT_LIMIT } from "@shared/lib/quotas";
 import { importErrorText } from "@shared/lib/serverErrors";
-import { requestSettledWithoutRecipe, snapOutcome } from "@shared/lib/snapOutcome";
+import { requestSettledWithoutRecipe, snapOutcome, type SnapMessageKey } from "@shared/lib/snapOutcome";
 import {
   extractionOutcomeIsUncertain,
   extractRecipe,
@@ -23,13 +23,16 @@ import { applyKitchenOnExtract } from "@shared/lib/supabase/kitchenAutoApply";
 import { type RecipeEntrySource, recipePlatformProperty } from "@shared/lib/productEvents";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { showToast } from "@shared/lib/toast";
+import { joinErrorSentences } from "@shared/lib/translateAppError";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import { captureRecipeExtracted } from "@/lib/analytics";
 import { webSalesOn } from "@/lib/credits/salesSwitch";
 import { signInPathFor } from "@/lib/nextPath";
-import { setSnapDraft } from "@/lib/snap/draft";
+import { autoSaveRecipe } from "@/lib/snap/autoSave";
+import { clearSnapDraft, setSnapDraft } from "@/lib/snap/draft";
+import { setImportDraft } from "@/lib/editor/importDraft";
 import { acknowledgeRequest, webExtractionContext } from "@/lib/snap/requestIds";
 
 /** Snap a recipe that is written down, or Guess the recipe for a dish. */
@@ -49,7 +52,30 @@ export type SnapBanner = {
   tone: "error" | "info" | "credits" | "partial";
   title?: string;
   message: string;
+  /**
+   * A link that couldn't be read: the banner offers ways on (try again, a screenshot, Guess the recipe) instead of a
+   * dead end. A failed first try used to be where new people gave up.
+   */
+  failedUrl?: string;
+  /** A partial import kept for the editor: the banner offers "Fill it in myself" (`/recipe/edit?from=import`). */
+  fillIn?: boolean;
 } | null;
+
+/** Failures where another try, a screenshot or a guess may still get the recipe (not "not food" or a bad link). */
+const RECOVERABLE_MESSAGES = new Set<SnapMessageKey>([
+  "snap.videoTooLong",
+  "snap.timedOut",
+  "snap.gateFailed",
+  "snap.notFound",
+  "snap.genericError",
+]);
+
+/** The link to offer ways on for, when a Snap of a link failed in a way worth another route. */
+function recoverableUrl(job: SnapJob, messageKey?: SnapMessageKey): string | undefined {
+  if (job.intent !== "extract" || job.source.type !== "url") return undefined;
+  if (messageKey && !RECOVERABLE_MESSAGES.has(messageKey)) return undefined;
+  return job.source.url;
+}
 
 /** No written recipe was found, but a dish was: offer to guess one. */
 export type InventOffer = { source: SnapSource; dishGuess?: string; allowExtract: boolean };
@@ -135,6 +161,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
             setBanner({
               tone: outcome.tone,
               message: outcome.serverMessage ? importErrorText(result, t, language, outcome.messageKey) : t(outcome.messageKey),
+              failedUrl: outcome.tone === "error" ? recoverableUrl(next, outcome.messageKey) : undefined,
             });
             break;
           case "offer_invent":
@@ -147,12 +174,14 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
             router.push(`/recipe/${outcome.recipe.id}`);
             break;
           case "partial":
-            // Nothing to keep: the editor to fill it in isn't on the web yet (PIN-137), and a partial import is free.
+            // Free (ADR 019), and kept for the editor, where the cook adds what the source left out (as on mobile).
+            setImportDraft(outcome.recipe);
             if (result.request_id && !extractionOutcomeIsUncertain(result.code)) await acknowledgeRequest(key, result.request_id);
             setBanner({
               tone: "partial",
               title: t("snap.partialTitle"),
-              message: t(outcome.missingIngredients ? "web.snap.partialMissingIngredients" : "web.snap.partialMissingSteps"),
+              message: t(outcome.missingIngredients ? "snap.partialMissingIngredients" : "snap.partialMissingSteps"),
+              fillIn: true,
             });
             break;
           case "preview": {
@@ -168,12 +197,26 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
               pending: result.request_id ? { key, requestId: result.request_id } : undefined,
             });
             leaving = true;
-            router.push("/recipe/preview");
+            // Saved straight away: many people left the preview without saving and lost the recipe. If the save
+            // fails, the draft is still stored and the preview keeps its Save button.
+            const savedId = await autoSaveRecipe(kitchen.recipe);
+            if (savedId) {
+              clearSnapDraft();
+              // As on mobile: the recipe is kept as written, and the cook is told their kitchen wasn't applied.
+              if (kitchen.failed) showToast(joinErrorSentences(t("recipe.kitchenAutoApplyFailedTitle"), t("recipe.kitchenAutoApplyFailed")), "error");
+              router.push(`/recipe/${savedId}?justSaved=1`);
+            } else {
+              router.push("/recipe/preview");
+            }
             break;
           }
         }
       } catch {
-        setBanner({ tone: "error", message: t(next.intent === "invent" ? "snap.inventFailed" : "snap.genericError") });
+        setBanner({
+          tone: "error",
+          message: t(next.intent === "invent" ? "snap.inventFailed" : "snap.genericError"),
+          failedUrl: recoverableUrl(next),
+        });
       } finally {
         running.current = false;
         // Leaving for another page keeps the progress showing until it opens, instead of flashing the form.

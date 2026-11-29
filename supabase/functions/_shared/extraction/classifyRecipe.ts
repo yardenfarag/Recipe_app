@@ -13,7 +13,7 @@ export type ClassifiableRecipe = {
 
 export type RecipeClassifyStatus = 'full' | 'partial' | 'failed';
 
-export function classifyGeminiRecipe(r: ClassifiableRecipe): {
+export function classifyLlmRecipe(r: ClassifiableRecipe): {
   status: RecipeClassifyStatus;
   missingFields: string[];
 } {
@@ -42,8 +42,8 @@ export function recipeRepairIsUpgrade(
   before: ClassifiableRecipe,
   after: ClassifiableRecipe,
 ): boolean {
-  const beforeClass = classifyGeminiRecipe(before);
-  const afterClass = classifyGeminiRecipe(after);
+  const beforeClass = classifyLlmRecipe(before);
+  const afterClass = classifyLlmRecipe(after);
   if (afterClass.status === 'failed') return false;
   if (beforeClass.status !== 'full' && afterClass.status === 'full') return true;
 
@@ -54,6 +54,22 @@ export function recipeRepairIsUpgrade(
   if (beforeIng === 0 && afterIng > 0) return true;
   if (beforeIns === 0 && afterIns > 0) return true;
   return false;
+}
+
+/**
+ * A repair fills what is missing and nothing else (PIN-186). A list the draft already had comes back exactly as
+ * the cook has it, whatever the model returned for it: the app saves the repaired recipe over the old one, so a
+ * shorter or reworded list from the model would replace the cook's steps or ingredients.
+ */
+export function keepDraftLists<T extends { ingredients: unknown[]; instructions: unknown[] }>(
+  draft: Pick<T, 'ingredients' | 'instructions'>,
+  repaired: T,
+): T {
+  return {
+    ...repaired,
+    ingredients: draft.ingredients.length > 0 ? draft.ingredients : repaired.ingredients,
+    instructions: draft.instructions.length > 0 ? draft.instructions : repaired.instructions,
+  };
 }
 
 export function filledFieldsSummary(

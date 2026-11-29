@@ -7,7 +7,7 @@
 
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 
-import { planRecipeEdit, type RecipeBeforeEdit, type RecipeEditPlanInput } from './recipeEditPlan.ts';
+import { imageRecalc, planRecipeEdit, type RecipeBeforeEdit, type RecipeEditPlanInput } from './recipeEditPlan.ts';
 import {
   RECALC_FIELDS,
   type RecipeEditBlockReason as Reason,
@@ -516,4 +516,14 @@ Deno.test('a cook-note-only edit is checked but recalculates nothing', async () 
     assertEquals(calls(), 1);
     assertEquals(plan.outcome === 'save' && plan.recalculate, []);
   });
+});
+
+Deno.test('Pinch draws a picture only when the owner asks for one (PIN-169)', () => {
+  assertEquals(imageRecalc('generate'), { draw: true, cancel: false });
+  // Saved without a photo (older app builds always send keep): nothing is drawn, and a drawing an
+  // earlier save started is left alone.
+  assertEquals(imageRecalc('keep'), { draw: false, cancel: false });
+  // A photo put in or taken out stops a drawing an earlier save started.
+  assertEquals(imageRecalc('replace'), { draw: false, cancel: true });
+  assertEquals(imageRecalc('remove'), { draw: false, cancel: true });
 });

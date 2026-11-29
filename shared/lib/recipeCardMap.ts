@@ -8,6 +8,7 @@ export function recipeCardToExtracted(card: RecipeCard): ExtractedRecipe {
     original_url: card.original_url,
     platform: card.platform,
     image_url: card.image_url ?? undefined,
+    image_generated: Boolean(card.image_url && card.image_generated),
     source_video_url: card.source_video_url ?? undefined,
     ingredients: card.ingredients ?? [],
     instructions: card.instructions ?? [],
@@ -32,6 +33,7 @@ export function recipeCardToListRecipe(card: RecipeCard): Recipe {
     original_url: card.original_url,
     platform: card.platform as Platform,
     image_url: card.image_url ?? undefined,
+    image_generated: Boolean(card.image_url && card.image_generated),
     source_video_url: card.source_video_url ?? undefined,
     ingredients: card.ingredients ?? [],
     instructions: card.instructions ?? [],
@@ -47,5 +49,6 @@ export function recipeCardToListRecipe(card: RecipeCard): Recipe {
     source_language: card.source_language ?? 'en',
     appliances: card.appliances ?? null,
     created_at: card.created_at,
+    ...(card.display_title ? { display_title: card.display_title } : {}),
   };
 }

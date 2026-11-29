@@ -1,10 +1,13 @@
 import { test, type Browser, type Page } from "@playwright/test";
 
 import { createUser, resetLibrary, resetTestUserLanguage, uniqueEmail, type SeedRecipe } from "./admin";
-import { createAdminPagesUsers, deleteAdminPagesUsers } from "./adminSeed";
+import { createAdminPagesUsers, deleteAdminPagesUsers, seedMemberFlow } from "./adminSeed";
 import { signInWithPassword } from "./helpers";
+import { addListItemsAs, householdOf, newAccount, setFoodAvatar, type Account } from "./householdSeed";
 import { resetHub } from "./hubSeed";
-import { resetShoppingList } from "./listSeed";
+import { resetShoppingList, setPantryStaples } from "./listSeed";
+import { PHOTOS, resetPantry, stubScanPantry } from "./pantrySeed";
+import { resetMealPlan } from "./planSeed";
 import { setRecipeVideo } from "./cookSeed";
 import { writeAccountPrefs } from "./prefsSeed";
 import { resetShares, stubRecipeShare } from "./shareSeed";
@@ -79,7 +82,7 @@ async function open(browser: Browser, viewport: keyof typeof VIEWPORTS, prefs: P
   await writeAccountPrefs({ locale: prefs.language, prefs: { scheme: prefs.scheme, pack: prefs.pack ?? "mist", measurement: "original" } });
   const page = await context.newPage();
   await page.goto(path);
-  await page.locator("#main h1").waitFor();
+  await page.locator("#main h1:visible").waitFor();
   await page.waitForTimeout(300);
   return { page, context };
 }
@@ -134,22 +137,36 @@ const picture = (hue: number) =>
 
 const LIBRARY: SeedRecipe[] = [
   { title: "Creamy lemon pasta with garlic and parmesan", is_favorite: true, estimated_time_minutes: 25, effort_level: "Easy", cost_estimate: "$", tags: ["pasta", "dinner"], image_url: picture(40) },
-  { title: "Chocolate lava cake", estimated_time_minutes: 90, effort_level: "Hard", cost_estimate: "$$", tags: ["dessert"], image_url: picture(15) },
-  { title: "Green salad", estimated_time_minutes: 10, effort_level: "Easy", cost_estimate: "$", tags: ["salad"] },
+  { title: "Chocolate lava cake", estimated_time_minutes: 90, effort_level: "Hard", cost_estimate: "$$", tags: ["dessert"], image_url: picture(15), platform: "instagram" },
+  { title: "Green salad", estimated_time_minutes: 10, effort_level: "Easy", cost_estimate: "$", tags: ["salad"], platform: "photo", cookedDaysAgo: 1 },
   { title: "Slow-cooked beef ragu", estimated_time_minutes: 195, effort_level: "Medium", cost_estimate: "$$$", tags: ["pasta", "dinner"], image_url: picture(0) },
-  { title: "Shakshuka", is_favorite: true, estimated_time_minutes: 30, effort_level: "Easy", cost_estimate: "$", tags: ["breakfast"], image_url: picture(8) },
-  { title: "Miso soup", estimated_time_minutes: 15, effort_level: "Easy", tags: ["soup"], image_url: picture(100) },
-  { title: "Pad thai", estimated_time_minutes: 35, effort_level: "Medium", cost_estimate: "$$", tags: ["dinner"], image_url: picture(30) },
+  {
+    title: "Shakshuka",
+    is_favorite: true,
+    estimated_time_minutes: 30,
+    effort_level: "Easy",
+    cost_estimate: "$",
+    servings: 4,
+    tags: ["breakfast"],
+    image_url: picture(8),
+    platform: "tiktok",
+    original_url: "https://www.tiktok.com/@lazy.chef/video/7312345678901234567",
+  },
+  { title: "Miso soup", estimated_time_minutes: 15, effort_level: "Easy", tags: ["soup"], image_url: picture(100), platform: "youtube", cookedDaysAgo: 2 },
+  { title: "Pad thai", estimated_time_minutes: 35, effort_level: "Medium", cost_estimate: "$$", tags: ["dinner"], image_url: picture(30), cookedDaysAgo: 4 },
   { title: "Banana bread", estimated_time_minutes: 70, effort_level: "Easy", cost_estimate: "$", tags: ["dessert", "breakfast"] },
   { title: "Falafel wrap", estimated_time_minutes: 45, effort_level: "Medium", tags: ["dinner"], image_url: picture(70) },
 ];
 
 test("library", async ({ browser }) => {
+  test.setTimeout(120_000);
   await resetLibrary(LIBRARY.map((recipe, index) => ({ ...recipe, createdSecondsAgo: index + 1 })));
+  // Something on the list, so its tile has rows to tick.
+  await resetShoppingList([{ name: "eggs", checked: true }, { name: "crushed tomatoes" }, { name: "feta" }, { name: "parsley" }, { name: "pita" }]);
   for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
     for (const [language, scheme] of [["en", "light"], ["en", "dark"], ["he", "light"]] as const) {
       const { page, context } = await open(browser, viewport, { language, scheme });
-      await page.locator("#main article").first().waitFor();
+      await page.locator("#main article:visible").first().waitFor();
       await page.screenshot({ path: `${OUT}/library-${viewport}-${language}-${scheme}.png`, fullPage: viewport !== "desktop" });
       await context.close();
     }
@@ -157,7 +174,7 @@ test("library", async ({ browser }) => {
   // Filters open, and the list layout, on desktop and phone.
   for (const viewport of ["desktop", "phone"] as const) {
     const { page, context } = await open(browser, viewport, { language: "en", scheme: "light" }, "/app?sort=title_asc&tag=dinner");
-    await page.locator("#main article").first().waitFor();
+    await page.locator("#main article:visible").first().waitFor();
     await page.getByRole("radio", { name: "Show as list" }).click();
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${OUT}/library-list-filters-${viewport}.png`, fullPage: true });
@@ -213,6 +230,7 @@ const SHAKSHUKA: SeedRecipe = {
 };
 
 test("recipe page", async ({ browser }) => {
+  test.setTimeout(120_000);
   const [pasta, shakshuka] = await resetLibrary([
     { ...RECIPE, createdSecondsAgo: 1 },
     { ...SHAKSHUKA, createdSecondsAgo: 2 },
@@ -272,6 +290,145 @@ test("snap, list, hub and settings", async ({ browser }) => {
   }
 });
 
+const PANTRY_ITEMS = {
+  en: [
+    ["Milk", "fridge", "dairy"],
+    ["Eggs", "fridge", "dairy"],
+    ["White cheese", "fridge", "dairy"],
+    ["Tahini", "fridge", "pantry"],
+    ["Grapes", "fridge", "produce"],
+    ["Cauliflower", "fridge", "produce"],
+    ["Frozen peas", "freezer", "frozen"],
+    ["Pita", "freezer", "bakery"],
+    ["Rice", "cupboard", "pantry"],
+    ["Brown sugar", "cupboard", "pantry"],
+    ["Sweet paprika", "cupboard", "spices"],
+    ["Canned chickpeas", "cupboard", "pantry"],
+    ["Coconut oil", "cupboard", "pantry"],
+    ["Avocado", "other", "produce"],
+  ],
+  he: [
+    ["חלב", "fridge", "dairy"],
+    ["ביצים", "fridge", "dairy"],
+    ["גבינה לבנה", "fridge", "dairy"],
+    ["טחינה", "fridge", "pantry"],
+    ["ענבים", "fridge", "produce"],
+    ["כרובית", "fridge", "produce"],
+    ["אפונה קפואה", "freezer", "frozen"],
+    ["פיתות", "freezer", "bakery"],
+    ["אורז", "cupboard", "pantry"],
+    ["סוכר חום", "cupboard", "pantry"],
+    ["פפריקה מתוקה", "cupboard", "spices"],
+    ["חומוס משומר", "cupboard", "pantry"],
+    ["שמן קוקוס", "cupboard", "pantry"],
+    ["אבוקדו", "other", "produce"],
+  ],
+} as const;
+
+const SCAN_ANSWERS = {
+  en: [
+    { items: [{ name: "Milk", aisle: "dairy", brand: "Tnuva" }, { name: "Eggs", aisle: "dairy" }, { name: "Tahini", aisle: "pantry", brand: "Har Bracha" }, { name: "Grapes", aisle: "produce" }, { name: "Leftovers in a red tub", confidence: "low" as const, container_unknown: true }] },
+    { quality: "too_dark", items: [{ name: "White cheese", aisle: "dairy", confidence: "low" as const }] },
+    { items: [{ name: "Sweet paprika", aisle: "spices", brand: "Carrefour" }, { name: "Brown sugar", aisle: "pantry", brand: "Sugat" }, { name: "Flour", aisle: "pantry", confidence: "low" as const }] },
+  ],
+  he: [
+    { items: [{ name: "חלב", aisle: "dairy", brand: "תנובה" }, { name: "ביצים", aisle: "dairy" }, { name: "טחינה", aisle: "pantry", brand: "הר ברכה" }, { name: "ענבים", aisle: "produce" }, { name: "שאריות בקופסה אדומה", confidence: "low" as const, container_unknown: true }] },
+    { quality: "too_dark", items: [{ name: "גבינה לבנה", aisle: "dairy", confidence: "low" as const }] },
+    { items: [{ name: "פפריקה מתוקה", aisle: "spices", brand: "Carrefour" }, { name: "סוכר חום", aisle: "pantry", brand: "סוגת" }, { name: "קמח", aisle: "pantry", confidence: "low" as const }] },
+  ],
+};
+
+test("pantry: page, scan, review, phone code and What can I cook", async ({ browser }) => {
+  test.setTimeout(300_000);
+  await resetLibrary([
+    { ...RECIPE, title: "Shakshuka", ingredients: [{ name: "eggs", quantity: 4, unit: "" }, { name: "sweet paprika", quantity: 1, unit: "tsp" }, { name: "crushed tomatoes", quantity: 400, unit: "g" }] },
+  ]);
+  for (const viewport of ["phone", "tablet", "desktop"] as const) {
+    for (const [language, scheme] of [["en", "light"], ["he", "light"], ["en", "dark"], ["he", "dark"]] as const) {
+      if (viewport === "tablet" && scheme === "dark") continue;
+      const tag = `${viewport}-${language}-${scheme}`;
+      await resetPantry(
+        PANTRY_ITEMS[language].map(([name, place, aisle], index) => ({
+          name,
+          // A scan keeps the English name too; the lists are in the same order.
+          name_en: PANTRY_ITEMS.en[index][0].toLowerCase(),
+          place,
+          aisle,
+          last_seen_at: new Date(Date.now() - (index % 3) * 86_400_000 * 2).toISOString(),
+        })),
+      );
+
+      // The Pantry page.
+      let { page, context } = await open(browser, viewport, { language, scheme }, "/app/settings/pantry");
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${OUT}/pantry-${tag}.png`, fullPage: true });
+      await context.close();
+
+      // A scan: three photos, one too dark.
+      ({ page, context } = await open(browser, viewport, { language, scheme }, "/app/pantry/scan?place=fridge"));
+      await stubScanPantry(page, SCAN_ANSWERS[language]);
+      await page.locator('#main input[type="file"]').first().setInputFiles(PHOTOS);
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: `${OUT}/pantry-scan-${tag}.png`, fullPage: true });
+      await page.locator('#main [data-track="pantry.scan.review"]').click();
+      await page.locator("#main h1:visible").waitFor();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${OUT}/pantry-review-${tag}.png`, fullPage: true });
+      await context.close();
+
+      // The phone code (computers only), connected.
+      if (viewport !== "phone") {
+        ({ page, context } = await open(browser, viewport, { language, scheme }, "/app/pantry/scan"));
+        await page.route("**/functions/v1/photo-handoff", async (route) => {
+          const body = route.request().postDataJSON() as { action: string };
+          if (body.action === "create") await route.fulfill({ json: { status: "ok", handoff: { id: "00000000-0000-4000-8000-000000000001", token: "abcdefghijklmnopqrstuvwxyz012345", expires_at: new Date(Date.now() + 900_000).toISOString() } } });
+          else await route.fulfill({ json: { status: "ok", state: "connected" } });
+        });
+        await page.getByRole("button", { name: language === "en" ? "Use your phone’s camera" : "צילום מהטלפון" }).click();
+        await page.waitForTimeout(2600);
+        await page.screenshot({ path: `${OUT}/pantry-phone-code-${tag}.png` });
+        await context.close();
+      }
+
+      // What can I cook.
+      ({ page, context } = await open(browser, viewport, { language, scheme }, "/app"));
+      await page.getByRole("button", { name: language === "en" ? "What can I cook?" : "מה אפשר לבשל?" }).filter({ visible: true }).first().click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${OUT}/pantry-cook-${tag}.png` });
+      // Tonight's pick with what's at home (PIN-195), now that the pantry was read.
+      await page.keyboard.press("Escape");
+      await page.getByTestId("tonights-pick").getByText(language === "en" ? "at home" : "בבית").waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/pantry-pick-${tag}.png` });
+      await context.close();
+    }
+  }
+
+  // The page the QR code opens, on a phone.
+  for (const [language, scheme] of [["en", "light"], ["he", "dark"]] as const) {
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: VIEWPORTS.phone, deviceScaleFactor: 2, colorScheme: scheme });
+    await context.addInitScript((p: Prefs) => {
+      localStorage.setItem("pinch:appLanguage", p.language);
+      localStorage.setItem("pinch.themePreference", p.scheme);
+    }, { language, scheme });
+    const page = await context.newPage();
+    await page.route("**/functions/v1/photo-handoff", async (route) => {
+      const body = route.request().postDataJSON() as { action: string };
+      if (body.action === "open") await route.fulfill({ json: { status: "ok", purpose: "pantry", place: "fridge", language, expires_at: new Date(Date.now() + 600_000).toISOString() } });
+      else await route.fulfill({ json: { status: "ok", photo: { id: null, scan_id: "s", place: "fridge", quality: "ok", truncated: false, from_phone: true, created_at: new Date().toISOString(), items: [{ name: "x", name_en: "x", brand: "", aisle: "other", confidence: "high", container_unknown: false }, { name: "y", name_en: "y", brand: "", aisle: "other", confidence: "high", container_unknown: false }] } } });
+    });
+    await page.goto("/app/phone#abcdefghijklmnopqrstuvwxyz012345");
+    await page.locator("main h1").waitFor();
+    await page.locator('input[type="file"][multiple]').setInputFiles(PHOTOS);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}/pantry-phone-page-${language}-${scheme}.png`, fullPage: true });
+    await context.close();
+  }
+  await resetPantry([]);
+  await resetLibrary([]);
+});
+
 test("snap, waiting for an import", async ({ browser }) => {
   test.setTimeout(120_000);
   for (const viewport of ["phone", "desktop"] as const) {
@@ -297,7 +454,7 @@ test("hub recipe, as a guest", async ({ browser }) => {
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: VIEWPORTS[viewport], deviceScaleFactor: viewport === "desktop" ? 1 : 2 });
     const page = await context.newPage();
     await page.goto(`/app/hub/${card.id}`);
-    await page.locator("#main h1").waitFor();
+    await page.locator("#main h1:visible").waitFor();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/hub-guest-${viewport}.png`, fullPage: true });
     await context.close();
@@ -347,7 +504,7 @@ test("editor, credits, recipe actions and cook mode", async ({ browser }) => {
       // The open dialogs: Remix, Translate and More.
       for (const [name, open_] of [
         ["remix", (p: Page) => p.getByRole("group", { name: /^(Actions for|פעולות)/ }).getByRole("button").first().click()],
-        ["more", (p: Page) => p.getByRole("group", { name: /^(Actions for|פעולות)/ }).getByRole("button").last().click()],
+        ["more", (p: Page) => p.getByRole("button", { name: /^(More options|אפשרויות נוספות)$/ }).filter({ visible: true }).first().click()],
       ] as const) {
         const { page, context } = await open(browser, viewport, prefs, `/app/recipe/${pasta}`);
         await open_(page);
@@ -359,7 +516,7 @@ test("editor, credits, recipe actions and cook mode", async ({ browser }) => {
       // Cook mode, on the second step.
       {
         const { page, context } = await open(browser, viewport, prefs, `/app/recipe/${pasta}`);
-        await page.getByRole("button", { name: /^(Cook mode|מצב בישול)$/ }).first().click();
+        await page.getByRole("button", { name: /^(Start cooking|מתחילים לבשל)$/ }).filter({ visible: true }).first().click();
         await page.keyboard.press(language === "he" ? "ArrowLeft" : "ArrowRight");
         await page.waitForTimeout(500);
         await page.screenshot({ path: `${OUT}/cook-mode-${viewport}-${language}-${scheme}.png` });
@@ -375,7 +532,7 @@ test("editor, credits, recipe actions and cook mode", async ({ browser }) => {
       {
         const { page, context } = await open(browser, viewport, prefs, `/app/recipe/${potatoes}`);
         await context.route(/youtube|ytimg|googlevideo/, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<html></html>" }));
-        await page.locator("[aria-expanded]").filter({ hasText: "YouTube" }).first().click();
+        await page.getByRole("button", { name: /^(Cook along|מבשלים עם הסרטון)/ }).filter({ visible: true }).first().click();
         await page.waitForTimeout(500);
         await page.screenshot({ path: `${OUT}/cook-along-${viewport}-${language}-${scheme}.png` });
         await context.close();
@@ -391,7 +548,7 @@ test("shared recipe, as a guest", async ({ browser }) => {
     const page = await context.newPage();
     await stubRecipeShare(page);
     await page.goto(`/app/s/${share.token}`);
-    await page.locator("#main h1").waitFor();
+    await page.locator("#main h1:visible").waitFor();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/share-guest-${viewport}.png`, fullPage: true });
     await context.close();
@@ -417,7 +574,7 @@ test("welcome and onboarding", async ({ browser }) => {
   for (const viewport of ["desktop", "tablet", "phone"] as const) {
     for (const language of ["en", "he"] as const) {
       const { page, context } = await openSignedOut(browser, viewport, language, "/app/welcome");
-      await page.locator("h1").first().waitFor();
+      await page.locator("h1:visible").first().waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/welcome-${viewport}-${language}.png`, fullPage: true });
       await context.close();
@@ -437,7 +594,7 @@ test("welcome and onboarding", async ({ browser }) => {
         await page.evaluate((lang) => localStorage.setItem("pinch:appLanguage", lang), language);
         await page.reload();
       }
-      await page.locator("h1").first().waitFor();
+      await page.locator("h1:visible").first().waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/onboarding-${viewport}-${language}.png`, fullPage: true });
       await context.close();
@@ -511,12 +668,320 @@ test("admin pages", async ({ browser }) => {
     await page.locator("#main").waitFor();
     for (const name of ["dashboard", "insights", "users", "usage", "activity", "messages"]) {
       await page.goto(`/app/admin/${name}`);
-      await page.locator("#main h1").first().waitFor();
+      await page.locator("#main h1:visible").first().waitFor();
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `${OUT}/admin-${name}.png`, fullPage: true });
+    }
+
+    // One person's flow, opened from the People page, on a laptop and on a phone.
+    await seedMemberFlow(users.member);
+    for (const [viewport, size] of [["desktop", { width: 1366, height: 860 }], ["phone", { width: 390, height: 844 }]] as const) {
+      await page.setViewportSize(size);
+      await page.goto("/app/admin/users");
+      await page.getByRole("searchbox", { name: "Search email" }).fill(users.member.email);
+      await page.getByRole("button", { name: `Open ${users.member.email}: details and flow` }).click();
+      const sheet = page.getByRole("dialog", { name: users.member.email });
+      await sheet.getByRole("heading", { name: "Habits" }).waitFor();
+      await page.waitForTimeout(600);
+      await sheet.screenshot({ path: `${OUT}/admin-person-flow-${viewport}.png` });
+      // The older session too, scrolled to the end of the sheet.
+      for (const closed of await sheet.locator("details:not([open]) > summary").all()) await closed.click();
+      await sheet.evaluate((el) => {
+        const scroller = [el, ...el.querySelectorAll("*")].find((node) => node.scrollHeight > node.clientHeight + 4 && getComputedStyle(node).overflowY !== "visible");
+        scroller?.scrollTo({ top: scroller.scrollHeight });
+      });
+      await page.waitForTimeout(300);
+      await sheet.screenshot({ path: `${OUT}/admin-person-flow-${viewport}-end.png` });
+      await page.keyboard.press("Escape");
     }
     await context.close();
   } finally {
     await deleteAdminPagesUsers(users);
   }
+});
+
+const PACKS = ["mist", "fruity", "cat", "wizard", "dracula", "sunny", "starry"] as const;
+
+// The Night Market kit (PIN-160) in every theme pack, light and dark, English and Hebrew: 28 pictures of the page
+// at /admin/kit, plus the phone width in Mist.
+test("kit, every theme pack", async ({ browser }) => {
+  test.setTimeout(900_000);
+  const users = await createAdminPagesUsers();
+  try {
+    for (const viewport of ["desktop", "phone"] as const) {
+      const context = await browser.newContext({
+        baseURL: test.info().project.use.baseURL,
+        viewport: VIEWPORTS[viewport],
+        deviceScaleFactor: viewport === "desktop" ? 1 : 2,
+      });
+      const page = await context.newPage();
+      await page.goto("/app/auth?mode=signin");
+      await signInWithPassword(page, users.admin.email, users.admin.password);
+      await page.locator("#main").waitFor();
+      for (const pack of viewport === "desktop" ? PACKS : (["mist"] as const)) {
+        for (const scheme of ["light", "dark"] as const) {
+          for (const language of ["en", "he"] as const) {
+            // The account's choices win over this browser's once loaded (PIN-154), so both are set.
+            await writeAccountPrefs({ locale: language, prefs: { scheme, pack, measurement: "original" } }, users.admin.email, users.admin.password);
+            await page.evaluate(
+              ([l, s, p]) => {
+                localStorage.setItem("pinch:appLanguage", l);
+                localStorage.setItem("pinch.themePreference", s);
+                localStorage.setItem("pinch.themePack", p);
+              },
+              [language, scheme, pack],
+            );
+            await page.goto("/app/admin/kit");
+            await page.locator("#main h1:visible").first().waitFor();
+            await page.waitForTimeout(500);
+            await page.screenshot({ path: `${OUT}/kit-${viewport}-${pack}-${scheme}-${language}.png`, fullPage: true });
+          }
+        }
+      }
+      await context.close();
+    }
+  } finally {
+    await deleteAdminPagesUsers(users);
+  }
+});
+
+// Every theme pack on the main screens, in light and dark (PIN-164). Languages and widths alternate, so each pack is
+// seen in English and Hebrew and at desktop, tablet and phone width without photographing every combination; Mist
+// has every combination in the tests above.
+test("every theme pack on the main screens", async ({ browser }) => {
+  test.setTimeout(1_200_000);
+  const [pasta] = await resetLibrary([{ ...RECIPE, createdSecondsAgo: 1 }, ...LIBRARY.map((recipe, index) => ({ ...recipe, createdSecondsAgo: index + 2 }))]);
+  await resetShoppingList([{ name: "eggs", checked: true }, { name: "crushed tomatoes" }, { name: "feta" }, { name: "parsley" }, { name: "pita" }]);
+  await resetHub([
+    { name: "Crispy smashed potatoes", platform: "tiktok", save_count: 41, tags: ["dinner"] },
+    { name: "Miso ramen", platform: "youtube", save_count: 22, tags: ["soup"] },
+    { name: "Lemon olive oil cake", platform: "instagram", save_count: 9, tags: ["dessert"] },
+  ]);
+  const screens = [
+    ["library", "/app"],
+    ["recipe", `/app/recipe/${pasta}`],
+    ["snap", "/app/add"],
+    ["hub", "/app/hub"],
+    ["list", "/app/list"],
+    ["appearance", "/app/settings/appearance"],
+    ["credits", "/app/settings/credits"],
+    ["cookbook", "/app/cookbook"],
+  ] as const;
+  const widths = ["desktop", "tablet", "phone"] as const;
+  let group = 0;
+  for (const pack of PACKS) {
+    for (const scheme of ["light", "dark"] as const) {
+      group += 1;
+      for (const [index, [name, path]] of screens.entries()) {
+        // Shifted by one for each pack and scheme, so a screen isn't always in the same language or width.
+        const language = (index + group) % 2 === 0 ? "en" : "he";
+        const viewport = widths[(index + group) % 3];
+        const { page, context } = await open(browser, viewport, { language, scheme, pack }, path);
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${OUT}/packs-${name}-${pack}-${scheme}-${viewport}-${language}.png`, fullPage: true });
+        await context.close();
+      }
+    }
+  }
+});
+
+test("emails setting, and the unsubscribe page from an email link", async ({ browser }) => {
+  test.setTimeout(180_000);
+  for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
+    for (const [language, scheme] of [["en", "light"], ["he", "light"], ["en", "dark"]] as const) {
+      if (viewport === "tablet" && scheme === "dark") continue;
+      const { page, context } = await open(browser, viewport, { language, scheme }, "/app/settings/emails");
+      await page.getByRole("switch").waitFor();
+      await page.screenshot({ path: `${OUT}/settings-emails-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await context.close();
+
+      // A guest opens the link. The function's answer is stubbed: this is about the page.
+      const guest = await browser.newContext({
+        baseURL: test.info().project.use.baseURL,
+        viewport: VIEWPORTS[viewport],
+        deviceScaleFactor: viewport === "desktop" ? 1 : 2,
+        colorScheme: scheme,
+      });
+      await guest.addInitScript((p: Prefs) => {
+        localStorage.setItem("pinch:appLanguage", p.language);
+        localStorage.setItem("pinch.themePreference", p.scheme);
+      }, { language, scheme });
+      const guestPage = await guest.newPage();
+      await guestPage.route("**/functions/v1/email-preferences", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "ok", opt_out: true }) }),
+      );
+      const link = `u=10000000-0000-4000-8000-00000000aa01&t=${"a".repeat(64)}&l=${language}`;
+      await guestPage.goto(`/app/unsubscribe?${link}`);
+      await guestPage.getByRole("status").waitFor();
+      await guestPage.waitForTimeout(300);
+      await guestPage.screenshot({ path: `${OUT}/unsubscribe-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await guestPage.goto("/app/unsubscribe");
+      await guestPage.getByRole("status").waitFor();
+      await guestPage.screenshot({ path: `${OUT}/unsubscribe-invalid-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await guest.close();
+    }
+  }
+});
+
+test("household: settings, invite, join page and the shared list", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const baseURL = test.info().project.use.baseURL;
+  for (const language of ["en", "he"] as const) {
+    const he = language === "he";
+    // Fresh accounts in the screenshot's language: households stay out of the shared test account.
+    const alone = await newAccount("e2e-shot-alone", language);
+    const dana = await newAccount("e2e-shot-dana", language);
+    const avi = await newAccount("e2e-shot-avi", language);
+    const noa = await newAccount("e2e-shot-noa", language);
+    const token = await householdOf(he ? "משפחת כהן" : "The Cohens", [
+      { account: dana, displayName: he ? "דנה" : "Dana" },
+      { account: avi, displayName: he ? "אבי" : "Avi" },
+      { account: noa, displayName: he ? "נועה" : "Noa" },
+    ]);
+    // Pictures as real people would have them (Noa keeps her initial), so the avatars show as they will.
+    await setFoodAvatar(dana, "avocado");
+    await setFoodAvatar(avi, "pizza");
+    await addListItemsAs(dana, he ? ["בצל", "חלב"] : ["onion", "milk"]);
+    await addListItemsAs(avi, he ? ["לחם", "שמן זית"] : ["bread", "olive oil"]);
+
+    // Sign each account in once; every screenshot reuses its session.
+    const sessions = new Map<Account, Awaited<ReturnType<Awaited<ReturnType<Browser["newContext"]>>["storageState"]>>>();
+    for (const account of [alone, dana]) {
+      const context = await browser.newContext({ baseURL });
+      const page = await context.newPage();
+      await page.goto("/app/auth?mode=signin");
+      await signInWithPassword(page, account.email, account.password);
+      await page.locator("#main").waitFor();
+      sessions.set(account, await context.storageState());
+      await context.close();
+    }
+
+    for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
+      for (const scheme of ["light", "dark"] as const) {
+        const tag = `${viewport}-${language}-${scheme}`;
+        const as = async (account: Account | null, path: string) => {
+          // The account's saved choices win over the browser's (PIN-154), so the theme goes on the account too.
+          if (account) await writeAccountPrefs({ locale: language, prefs: { scheme, pack: "mist", measurement: "original" } }, account.email, account.password);
+          const context = await browser.newContext({
+            baseURL,
+            viewport: VIEWPORTS[viewport],
+            deviceScaleFactor: viewport === "desktop" ? 1 : 2,
+            storageState: account ? sessions.get(account) : undefined,
+            colorScheme: scheme,
+          });
+          await context.addInitScript((p: Prefs) => {
+            localStorage.setItem("pinch:appLanguage", p.language);
+            localStorage.setItem("pinch.themePreference", p.scheme);
+            localStorage.setItem("pinch.themePack", "mist");
+          }, { language, scheme });
+          const page = await context.newPage();
+          await page.goto(path);
+          await page.locator("#main h1:visible").waitFor();
+          await page.waitForTimeout(400);
+          return { page, context };
+        };
+
+        let shot = await as(alone, "/app/settings/household");
+        await shot.page.getByRole("radiogroup").waitFor();
+        await shot.page.screenshot({ path: `${OUT}/household-setup-${tag}.png`, fullPage: true });
+        await shot.context.close();
+
+        shot = await as(dana, "/app/settings/household");
+        // One remove button per screen size is shown; wait for the visible one.
+        await shot.page.locator("[data-track='household.member.remove']:visible").first().waitFor();
+        await shot.page.screenshot({ path: `${OUT}/household-members-${tag}.png`, fullPage: true });
+        await shot.page.locator("[data-track='household.invite']").click();
+        await shot.page.locator("#household-invite-link").waitFor();
+        await shot.page.waitForTimeout(300);
+        await shot.page.screenshot({ path: `${OUT}/household-invite-${tag}.png` });
+        await shot.context.close();
+
+        shot = await as(dana, "/app/list");
+        await shot.page.locator("[data-testid='added-by']").first().waitFor();
+        await shot.page.screenshot({ path: `${OUT}/household-list-${tag}.png`, fullPage: true });
+        await shot.context.close();
+
+        shot = await as(null, `/app/join/${token}`);
+        await shot.page.locator("[data-track='household.join.sign_up']").waitFor();
+        await shot.page.screenshot({ path: `${OUT}/household-join-guest-${tag}.png`, fullPage: true });
+        await shot.context.close();
+
+        shot = await as(alone, `/app/join/${token}`);
+        await shot.page.locator("[data-track='household.join.join']").waitFor();
+        await shot.page.screenshot({ path: `${OUT}/household-join-${tag}.png`, fullPage: true });
+        await shot.context.close();
+      }
+    }
+  }
+});
+
+test("meal plan: whole week, day by day, Plan my week and Send to list", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const dish = (title: string, hue: number, tags: string[], ingredients: string[], minutes = 25): SeedRecipe => ({
+    title,
+    image_url: picture(hue),
+    tags,
+    servings: 2,
+    estimated_time_minutes: minutes,
+    effort_level: "Easy",
+    cost_estimate: "$",
+    ingredients: ingredients.map((name) => ({ name, quantity: 1, unit: "" })),
+    instructions: [{ step: 1, text: "Cook it." }],
+  });
+  await resetLibrary([
+    dish("Overnight oats with berries", 20, ["breakfast"], ["oats", "milk", "berries"], 5),
+    dish("Banana oat pancakes", 35, ["breakfast", "pancakes"], ["banana", "eggs", "oats"], 20),
+    dish("Spinach and feta omelette", 90, ["breakfast"], ["eggs", "spinach", "feta"], 10),
+    dish("Menemen", 10, ["breakfast", "eggs"], ["eggs", "tomatoes", "peppers"], 20),
+    dish("Red lentil soup", 25, ["soup", "lunch"], ["red lentils", "carrots", "cumin"], 40),
+    dish("Greek salad", 120, ["salad", "lunch"], ["cucumber", "tomatoes", "feta"], 10),
+    dish("Caprese sandwich", 0, ["sandwich", "lunch"], ["mozzarella", "tomatoes", "basil"], 10),
+    dish("Coconut chickpea curry", 45, ["dinner", "curry"], ["chickpeas", "spinach", "coconut milk"], 35),
+    dish("Tomato and basil pasta", 5, ["dinner", "pasta"], ["spaghetti", "tomatoes", "basil"], 20),
+    dish("Black bean tacos", 280, ["dinner", "tacos"], ["black beans", "tortillas", "lime"], 25),
+    dish("Mushroom risotto", 60, ["dinner", "risotto"], ["arborio rice", "mushrooms", "parmesan"], 45),
+    dish("Falafel bowls", 160, ["dinner"], ["chickpeas", "tahini", "cucumber"], 45),
+    dish("Miso noodle soup", 200, ["soup", "dinner"], ["miso", "noodles", "spring onions"], 25),
+    dish("Pumpkin oat bites", 30, ["snack", "bites"], ["pumpkin", "oats", "dates"], 30),
+  ]);
+  await resetMealPlan({ snacksPerDay: 1 });
+  await setPantryStaples(["eggs", "spinach", "tomatoes"]);
+
+  // Fill the week once, as the cook would.
+  const filling = await open(browser, "desktop", { language: "en", scheme: "light" }, "/app/plan");
+  await filling.page.locator("[data-track='plan.empty.plan']").click();
+  await filling.page.locator("[data-track='plan.fill.fill']").click();
+  await filling.page.getByRole("dialog").waitFor({ state: "hidden" });
+  await filling.context.close();
+
+  for (const viewport of ["phone", "tablet", "desktop"] as const) {
+    for (const [language, scheme] of [["en", "light"], ["he", "light"], ["en", "dark"], ["he", "dark"]] as const) {
+      if (viewport === "tablet" && scheme === "dark") continue;
+      const tag = `${viewport}-${language}-${scheme}`;
+      let { page, context } = await open(browser, viewport, { language, scheme }, "/app/plan");
+      await page.locator("#main article:visible").first().waitFor();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${OUT}/plan-${tag}.png`, fullPage: true });
+      if (viewport === "desktop") {
+        await page.locator("[data-track='plan.view.days']").click();
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${OUT}/plan-days-${tag}.png`, fullPage: true });
+      }
+      await page.locator("[data-track='plan.open_fill']").click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/plan-fill-${tag}.png` });
+      await context.close();
+
+      ({ page, context } = await open(browser, viewport, { language, scheme }, "/app/plan"));
+      await page.locator("#main article:visible").first().waitFor();
+      await page.locator("[data-track='plan.open_send']").click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/plan-send-${tag}.png` });
+      await context.close();
+    }
+  }
+  await resetMealPlan();
+  await setPantryStaples([]);
 });

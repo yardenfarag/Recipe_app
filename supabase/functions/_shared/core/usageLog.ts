@@ -1,10 +1,10 @@
 import { type Db, toJson } from './supabaseAdmin.ts';
 
 import {
-  estimateGeminiCostUsd,
+  estimateLlmCostUsd,
   estimateScrapeCreatorsCostUsd,
-  sumGeminiUsages,
-  type GeminiUsageSnapshot,
+  sumLlmUsages,
+  type LlmUsageSnapshot,
 } from '../llm/pricing.ts';
 
 export interface UsageEventInput {
@@ -24,22 +24,34 @@ export interface UsageEventInput {
     /** A Hub card's diet check after publish, and its admin backfill (PIN-83). */
     | 'hub_diets'
     | 'hub_diets_backfill'
+    /** The admin backfill of Library recipes' diets, for the meal plan (PIN-77). */
+    | 'recipe_diets_backfill'
+    /** A Library recipe's diet check when it is saved: an extract with no Hub card, or a written or edited recipe (PIN-77). */
+    | 'recipe_diets'
+    /** An extracted recipe translated into every app language in the background, for its Hub card and the cook's copy (PIN-77). */
+    | 'recipe_translations'
     /** The admin backfill of protein, carbs and fat on cards and recipes saved before PIN-80. */
     | 'nutrition_backfill'
     /** The admin redo of cached translations made before TRANSLATION_VERSION (PIN-53). */
     | 'translation_backfill'
     /** The check before a card becomes a public Hub page: ok, rejected or failed (PIN-153). */
     | 'hub_moderation'
+    /** Whether an extracted recipe became a Hub card: published, existing or skipped (with a reason). */
+    | 'hub_publish'
     /** save-recipe-edit's Jev call: ok, blocked or jev_failed (PIN-79). */
     | 'recipe_edit_check'
     /** save-recipe-edit's background recalculation (PIN-79). */
     | 'recipe_edit_recalc'
     /** A blocked recipe page read through the page-reading service: ok, blocked or error (PIN-152). */
-    | 'page_read';
+    | 'page_read'
+    /** An AI picture for a Hub card published without a photo: ok or failed. */
+    | 'recipe_image'
+    /** One photo of a pantry scan: ok, not_kitchen, daily_limit or error (PIN-181). */
+    | 'pantry_scan';
   platform?: string | null;
   status: string;
   extractionSource?: string | null;
-  usages?: GeminiUsageSnapshot[];
+  usages?: LlmUsageSnapshot[];
   /** A call that reports its own cost (Jev) instead of token counts. */
   pricedCall?: { model: string; costUsd: number; promptTokens: number };
   scrapecreatorsCredits?: number;
@@ -57,11 +69,11 @@ export async function logUsageEvent(
 ): Promise<string | null> {
   if (!admin) return null;
 
-  const summed = sumGeminiUsages(input.usages ?? []);
+  const summed = sumLlmUsages(input.usages ?? []);
   const scrapecreatorsCredits = input.scrapecreatorsCredits ?? 0;
   const scrapecreatorsCostUsd = estimateScrapeCreatorsCostUsd(scrapecreatorsCredits);
   const priced = input.pricedCall;
-  const llmCostUsd = summed.geminiCostUsd + (priced?.costUsd ?? 0);
+  const llmCostUsd = summed.llmCostUsd + (priced?.costUsd ?? 0);
   const totalCostUsd = llmCostUsd + scrapecreatorsCostUsd + Math.max(0, input.pageReaderCostUsd ?? 0);
 
   // One entry per model call, so the admin dashboard can attribute cost and
@@ -73,7 +85,7 @@ export async function logUsageEvent(
       prompt_tokens: u.promptTokenCount,
       output_tokens: u.candidatesTokenCount,
       thinking_tokens: u.thoughtsTokenCount,
-      cost_usd: roundUsd(estimateGeminiCostUsd(u)),
+      cost_usd: roundUsd(estimateLlmCostUsd(u)),
       cost_source: typeof u.costUsd === 'number' ? 'openrouter' : 'rate_table',
     })),
     ...(priced

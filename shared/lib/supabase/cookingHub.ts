@@ -1,6 +1,9 @@
 import { supabase } from './client';
 import { sqlNullable } from './dbTypes';
+import { hubAvoidIsEmpty, type HubAvoid } from '../hubAvoid';
 import { isHubPlatform } from '../recipeCardKey';
+import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
+import { fetchRecipeCardTitles } from './recipeCardTranslations';
 import type { HubPlatform, RecipeCard } from '../../types/recipeCard';
 
 const PAGE_SIZE = 40;
@@ -18,6 +21,17 @@ export interface FetchHubCardsOptions {
   includeCount?: boolean;
   /** Kitchen-profile diets; cards that fit more of them come first (PIN-83). */
   diets?: string[];
+  /** The cook's avoid list (hubAvoidOf): allergies go last, dislikes lower (PIN-180). */
+  avoid?: HubAvoid;
+  /**
+   * The app language: cards written in another one get `display_title` from their translation into it (PIN-77).
+   * Search matches both the card as written and its translated titles, in the database.
+   */
+  language?: string;
+}
+
+function orNull<T>(list: T[] | undefined): T[] | null {
+  return list && list.length > 0 ? list : null;
 }
 
 function sanitizeSearch(value: string): string {
@@ -49,36 +63,76 @@ export async function fetchHubCards(
       : null;
   const tags = options.tags && options.tags.length > 0 ? options.tags : null;
 
-  // hub_cards does the filtering, the diet-first ordering and the paging (PIN-83).
-  // It returns one extra row so the page can tell if more exist.
-  const rowsQuery = supabase.rpc('hub_cards', {
-    p_diets: sqlNullable(options.diets && options.diets.length > 0 ? options.diets : null),
+  const shared = {
+    p_diets: sqlNullable(orNull(options.diets)),
     p_platform: sqlNullable(platform),
     p_search: sqlNullable(search || null),
     p_tags: sqlNullable(tags),
     p_sort: sort,
     p_offset: offset,
     p_limit: limit + 1,
-  });
+  };
+  const avoid = options.avoid && !hubAvoidIsEmpty(options.avoid) ? options.avoid : null;
+
+  // hub_cards_for_cook does the filtering, the ordering for the cook (diets first, PIN-83; allergies last and
+  // dislikes lower, PIN-180) and the paging. It returns one extra row so the page can tell if more exist.
+  const rowsQuery = async () => {
+    const result = await supabase.rpc('hub_cards_for_cook', {
+      ...shared,
+      p_allergens: sqlNullable(orNull(avoid?.allergens)),
+      p_dislikes: sqlNullable(orNull(avoid?.dislikes)),
+      p_allergy_words: sqlNullable(orNull(avoid?.allergyWords)),
+      p_dislike_words: sqlNullable(orNull(avoid?.dislikeWords)),
+    });
+    // A database without it yet (the app can ship before the migration runs): the diet-first list.
+    if (result.error?.code === 'PGRST202') return supabase.rpc('hub_cards', shared);
+    return result;
+  };
 
   const [rowsResult, total] = await Promise.all([
-    rowsQuery,
+    rowsQuery(),
     includeCount ? countHubCards({ platform, search, tags }) : Promise.resolve(null),
   ]);
   if (rowsResult.error) throw rowsResult.error;
 
   const rows = ((rowsResult.data ?? []) as unknown as RecipeCard[]).map(mapCard);
   const hasMore = rows.length > limit;
-  const cards = hasMore ? rows.slice(0, limit) : rows;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const cards = options.language ? await withCardTitles(page, options.language) : page;
   return { cards, hasMore, total };
 }
 
-/** Total cards for the current filters. Diets only change the order, so they don't count here. */
+/**
+ * Cards with their titles in `language` where a translation into it exists, in one query. If that query fails the
+ * cards keep their own titles: the list still works.
+ */
+export async function withCardTitles(cards: RecipeCard[], language: string): Promise<RecipeCard[]> {
+  const other = cards.filter((card) => resolveRecipeSourceLanguage(card) !== language);
+  if (other.length === 0) return cards;
+  const titles = await fetchRecipeCardTitles(
+    language,
+    other.map((card) => card.id),
+  ).catch(() => ({}) as Record<string, string>);
+  return cards.map((card) => (titles[card.id] ? { ...card, display_title: titles[card.id] } : card));
+}
+
+/**
+ * Total cards for the current filters. Diets and the avoid list only change the order, so they don't count here.
+ * hub_cards_count searches the translated titles too, like the list; a database without it counts title matches.
+ */
 async function countHubCards(filters: {
   platform: HubPlatform | null;
   search: string;
   tags: string[] | null;
 }): Promise<number | null> {
+  const counted = await supabase.rpc('hub_cards_count', {
+    p_platform: sqlNullable(filters.platform),
+    p_search: sqlNullable(filters.search || null),
+    p_tags: sqlNullable(filters.tags),
+  });
+  if (!counted.error) return typeof counted.data === 'number' ? counted.data : null;
+  if (counted.error.code !== 'PGRST202') throw counted.error;
+
   let query = supabase.from('recipe_cards').select('id', { count: 'exact', head: true });
   if (filters.platform) query = query.eq('platform', filters.platform);
   if (filters.search) query = query.ilike('title', `%${filters.search}%`);

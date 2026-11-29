@@ -1,19 +1,32 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
-import { Pressable } from '@/components/ui/Pressable';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Edge } from 'react-native-safe-area-context';
 
 import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
+import { Button } from '@/components/ui/Button';
+import { Text } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { saveAfterSignInPath } from '@/lib/authReturnPath';
+import { cachedTranslationContent } from '@shared/lib/cachedTranslation';
 import { recipeCardToExtracted } from '@shared/lib/recipeCardMap';
+import { isRecipeLanguageCode } from '@shared/lib/recipeLanguages';
+import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
 import { claimHubCard, fetchHubCard, fetchLibraryRecipeForCard } from '@shared/lib/supabase/cookingHub';
+import { fetchRecipeCardTranslation } from '@shared/lib/supabase/recipeCardTranslations';
 import { translateAppError } from '@shared/lib/translateAppError';
+import type { RecipeTranslationContent } from '@shared/types/recipe';
 import type { RecipeCard } from '@shared/types/recipeCard';
+
+/** A card's translation into `language`, if the server made one (PIN-77). A card is never translated from here. */
+async function cardTranslation(card: RecipeCard, language: string): Promise<RecipeTranslationContent | null> {
+  if (resolveRecipeSourceLanguage(card) === language) return null;
+  return fetchRecipeCardTranslation(card.id, language).catch(() => null);
+}
 
 export default function HubRecipeScreen() {
   const { t } = useTranslation();
@@ -24,9 +37,12 @@ export default function HubRecipeScreen() {
   const saveAfterAuth = useRef(save === '1');
   const { session, loading: authLoading } = useAuth();
   const { colors } = useThemePreference();
+  const { language, ready: languageReady } = useLanguagePreference();
   const navigation = useNavigation();
 
   const [card, setCard] = useState<RecipeCard | null>(null);
+  /** The card in the app language, when the server has translated it; shown instead of its own words. */
+  const [translation, setTranslation] = useState<{ language: string; content: RecipeTranslationContent } | null>(null);
   const [existingRecipeId, setExistingRecipeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -51,6 +67,9 @@ export default function HubRecipeScreen() {
           setLoading(false);
           return;
         }
+        const translated = await cardTranslation(next, language);
+        if (cancelled) return;
+        setTranslation(translated ? { language, content: translated } : null);
         setCard(next);
         if (session?.user) {
           try {
@@ -70,17 +89,26 @@ export default function HubRecipeScreen() {
         if (!cancelled) setLoading(false);
       }
     }
-    void load();
+    // Waits for the saved app language, so a translated card doesn't show in its own words first.
+    if (languageReady) void load();
     return () => {
       cancelled = true;
     };
-  }, [id, session?.user, t]);
+  }, [id, language, languageReady, session?.user, t]);
+
+  const recipe = useMemo(() => (card ? recipeCardToExtracted(card) : null), [card]);
+  // Units in the app language and the card's own grams/spoons, as a saved recipe's cached translation is shown.
+  const localized = useMemo(
+    () => (recipe && translation ? cachedTranslationContent(recipe, translation.language, translation.content) : null),
+    [recipe, translation],
+  );
+  const localizedLanguage = localized && translation && isRecipeLanguageCode(translation.language) ? translation.language : null;
 
   useEffect(() => {
     navigation.setOptions({
-      title: card?.title?.trim() || t('hub.recipeTitle'),
+      title: localized?.title?.trim() || card?.title?.trim() || t('hub.recipeTitle'),
     });
-  }, [card?.title, navigation, t]);
+  }, [card?.title, localized?.title, navigation, t]);
 
   const addToLibrary = useCallback(async () => {
     if (!card || claiming) return;
@@ -102,7 +130,7 @@ export default function HubRecipeScreen() {
     } catch (err) {
       Alert.alert(
         t('hub.addFailedTitle'),
-        translateAppError(err instanceof Error ? err.message : t('common.tryAgain'), t),
+        translateAppError(err, t),
       );
     } finally {
       setClaiming(false);
@@ -119,72 +147,63 @@ export default function HubRecipeScreen() {
   // The stack header (root layout) already has the back button and the title.
   const screenEdges: Edge[] = ['bottom'];
 
-  if (loading || authLoading) {
+  if (loading || authLoading || !languageReady) {
     return (
       <Screen edges={screenEdges}>
-        <View className="flex-1 items-center justify-center">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} />
         </View>
       </Screen>
     );
   }
 
-  if (loadError || !card) {
+  if (loadError || !card || !recipe) {
     return (
       <Screen edges={screenEdges}>
         <View
-          className="flex-1 items-center justify-center gap-4 px-6"
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 24 }}
           accessibilityLiveRegion="polite"
         >
-          <Text className="text-center text-base" style={{ color: colors.textSecondary }}>
+          <Text variant="body" tone="muted" align="center">
             {loadError ?? t('hub.notFound')}
           </Text>
-          <Pressable trackId="hub_recipe.back_to_hub"
-            onPress={() => router.replace('/hub')}
-            accessibilityRole="button"
-            className="rounded-full px-5 py-3 active:opacity-80"
-            style={{ backgroundColor: colors.primary }}
-          >
-            <Text className="text-sm font-bold" style={{ color: colors.onPrimary }}>
-              {t('hub.backToHub')}
-            </Text>
-          </Pressable>
+          {/* dismissTo, not replace: replace put a second set of tabs on top of the first one. */}
+          <Button trackId="hub_recipe.back_to_hub" icon="chevron-back" onPress={() => router.dismissTo('/hub')}>
+            {t('hub.backToHub')}
+          </Button>
         </View>
       </Screen>
     );
   }
 
-  const recipe = recipeCardToExtracted(card);
-
   return (
     <Screen edges={screenEdges}>
-      <View className="px-5 pb-3 pt-2">
-        <Pressable trackId={existingRecipeId ? 'hub_recipe.open_in_library' : 'hub_recipe.add_to_library'}
+      <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 8 }}>
+        <Button
+          trackId={existingRecipeId ? 'hub_recipe.open_in_library' : 'hub_recipe.add_to_library'}
           onPress={() =>
             existingRecipeId
               ? router.replace(`/recipe/${existingRecipeId}`)
               : void addToLibrary()
           }
-          disabled={claiming}
-          accessibilityRole="button"
+          busy={claiming}
+          size="lg"
+          fullWidth
+          icon={existingRecipeId ? 'book-outline' : 'add'}
           accessibilityLabel={existingRecipeId ? t('hub.openInLibrary') : t('hub.addToLibrary')}
-          accessibilityState={{ disabled: claiming, busy: claiming }}
-          className="min-h-12 items-center justify-center rounded-3xl px-5 active:opacity-80 disabled:opacity-60"
-          style={{ backgroundColor: colors.primary }}
         >
-          {claiming ? (
-            <ActivityIndicator color={colors.onPrimary} />
-          ) : (
-            <Text className="text-sm font-bold" style={{ color: colors.onPrimary }}>
-              {existingRecipeId ? t('hub.openInLibrary') : t('hub.addToLibrary')}
-            </Text>
-          )}
-        </Pressable>
-        <Text className="mt-2 text-center text-xs leading-4" style={{ color: colors.textSecondary }}>
+          {existingRecipeId ? t('hub.openInLibrary') : t('hub.addToLibrary')}
+        </Button>
+        <Text variant="caption" tone="muted" align="center">
           {t('hub.attribution')}
         </Text>
       </View>
-      <RecipeView recipe={recipe} allowAdaptations={false} />
+      <RecipeView
+        recipe={recipe}
+        allowAdaptations={false}
+        localizedContent={localizedLanguage ? localized : null}
+        localizedLanguage={localizedLanguage}
+      />
     </Screen>
   );
 }

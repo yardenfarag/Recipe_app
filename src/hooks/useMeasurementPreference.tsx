@@ -12,6 +12,7 @@ import {
 import { accountPreferences, useAccountPreferences } from '@/hooks/useAccountPreferences';
 import type { MeasurementSystem } from '@shared/lib/convertMeasurement';
 import { parseMeasurementSystem } from '@shared/lib/userPreferences';
+import { logSetting } from '@/lib/interactionLog';
 
 const STORAGE_KEY = 'pinch:measurementSystem';
 
@@ -60,6 +61,7 @@ export function MeasurementProvider({ children }: { children: ReactNode }) {
     setDeviceSystem(next);
     void AsyncStorage.setItem(STORAGE_KEY, next).catch(() => {});
     accountPreferences.save({ measurement: next });
+    logSetting('measurement', next);
   }, []);
 
   const value = useMemo(() => ({ system, setSystem }), [system, setSystem]);

@@ -18,7 +18,7 @@ import { fetchImageAsBase64 } from './persistThumbnail.ts';
 import {
   CONTENT_GATE_DAILY_LIMIT,
   GUEST_CONTENT_GATE_DAILY_LIMIT,
-  type GeminiUsageSnapshot,
+  type LlmUsageSnapshot,
 } from '../llm/pricing.ts';
 
 export { CONTENT_GATE_DAILY_LIMIT, GUEST_CONTENT_GATE_DAILY_LIMIT };
@@ -59,7 +59,7 @@ export type ContentGateOk = {
   status: 'ok';
   kind: ContentKind;
   dishGuess: string;
-  usage: GeminiUsageSnapshot | null;
+  usage: LlmUsageSnapshot | null;
   /** Only when `clarify` was asked for and the content is food. */
   clarification?: DishClarification;
 };
@@ -216,7 +216,7 @@ export async function classifyContent(
 ): Promise<{
   kind: ContentKind;
   dishGuess: string;
-  usage: GeminiUsageSnapshot | null;
+  usage: LlmUsageSnapshot | null;
   clarification?: DishClarification;
 }> {
   let imageBase64 = input.imageBase64?.trim() || null;

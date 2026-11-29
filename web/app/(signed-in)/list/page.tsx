@@ -6,11 +6,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from "react-i18next";
 
 import { resolveCulinaryLanguage } from "@shared/lib/culinaryUnits";
+import { isShared, memberWhoAdded } from "@shared/lib/household";
+import { placeForAisle } from "@shared/lib/pantry";
+import { shoppingAisleForName } from "@shared/lib/shoppingAisles";
 import { getDuplicateNameCounts, normalizeShoppingName } from "@shared/lib/shoppingListMerge";
+import { upsertPantryItems } from "@shared/lib/supabase/pantry";
 import { showToast } from "@shared/lib/toast";
-import { translateAppError } from "@shared/lib/translateAppError";
+import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 import type { ShoppingListItem } from "@shared/types/shoppingList";
 
+import { useAuth } from "@/components/AuthProvider";
+import { HouseholdStrip, ShopTogetherCard } from "@/components/household/HouseholdStrip";
 import { useLanguage } from "@/components/LanguageProvider";
 import { AddFromRecipesDialog } from "@/components/list/AddFromRecipesDialog";
 import { AddItemForm } from "@/components/list/AddItemForm";
@@ -20,7 +26,9 @@ import { ConfirmDialog } from "@/components/ui/Dialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { Tile, TileBadge, TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
+import { useHousehold } from "@/lib/household/HouseholdProvider";
 import { displayOrder, groupShoppingList, neighbourId } from "@/lib/list/shoppingListView";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
 import { useShoppingList, type ItemPatch } from "@/lib/list/useShoppingList";
@@ -29,7 +37,7 @@ type Notice = { message: string; action?: { label: string; trackId: string; run:
 type Confirm = { kind: "checked" } | { kind: "all" } | { kind: "combine"; name: string; count: number } | null;
 
 const menuItemClass =
-  "relative flex h-10 cursor-pointer select-none items-center gap-3 rounded-xl px-3 text-[15px] text-text outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-element";
+  "relative flex h-10 cursor-pointer select-none items-center gap-3 rounded-xl px-3 text-[15px] text-text outline-none pointer-coarse:h-11 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-element";
 
 /**
  * The shopping list: what to buy, grouped the way a shop is laid out (aisles in columns on a wide screen), with
@@ -42,7 +50,10 @@ export default function ListPage() {
   const unitLanguage = resolveCulinaryLanguage(language);
   const { items, loading, error, refresh, add, combineDuplicates, toggleChecked, updateItem, removeItem, restoreItem, clearChecked, clearAll } =
     useShoppingList();
-  const { keepStaple, dropStaple } = usePantryStaples();
+  const { keepStaple, dropStaple, isStaple } = usePantryStaples();
+  const { user } = useAuth();
+  const { household } = useHousehold();
+  const shared = isShared(household);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [fromRecipesOpen, setFromRecipesOpen] = useState(false);
@@ -88,16 +99,34 @@ export default function ListPage() {
   );
 
   const failed = useCallback(
-    (titleKey: string) => (caught: unknown) => showToast(`${t(titleKey)}: ${translateAppError(caught, t)}`, "info"),
+    (titleKey: string) => (caught: unknown) => showToast(joinErrorSentences(t(titleKey), translateAppError(caught, t)), "error"),
     [t],
   );
 
   const toggle = useCallback(
     (item: ShoppingListItem) => {
       passFocusOn(item, true);
-      toggleChecked(item.id).catch(failed("list.updateFailed"));
+      const bought = !item.checked;
+      toggleChecked(item.id)
+        .then(() => {
+          // Just bought, and not at home yet: offer to put it in the pantry (PIN-181). One tap, never automatic.
+          if (!bought || !user || isStaple(item.name)) return;
+          const aisle = shoppingAisleForName(item.name);
+          setNotice({
+            message: t("pantry.bought.prompt", { name: item.name }),
+            action: {
+              label: t("pantry.bought.add"),
+              trackId: "shopping_list.notice.add_to_pantry",
+              run: async () => {
+                await upsertPantryItems(user.id, [{ name: item.name, place: placeForAisle(aisle), aisle, source: "shopping_list" }]);
+                showToast(t("pantry.bought.added", { name: item.name }));
+              },
+            },
+          });
+        })
+        .catch(failed("list.updateFailed"));
     },
-    [failed, passFocusOn, toggleChecked],
+    [failed, isStaple, passFocusOn, t, toggleChecked, user],
   );
 
   const save = useCallback(
@@ -130,7 +159,7 @@ export default function ListPage() {
   const keepAtHome = useCallback(
     (item: ShoppingListItem) => {
       passFocusOn(item, false);
-      keepStaple(item.name).catch(() => showToast(t("settings.kitchenSaveFailed"), "info"));
+      keepStaple(item.name).catch(() => showToast(t("settings.kitchenSaveFailed"), "error"));
       removeItem(item.id)
         .then(() =>
           setNotice({
@@ -190,6 +219,8 @@ export default function ListPage() {
     onCombine: (target: ShoppingListItem) =>
       setConfirm({ kind: "combine", name: target.name, count: duplicateCounts.get(normalizeShoppingName(target.name)) ?? 0 }),
     onMove: move,
+    // Read defensively: the column arrives with the households migration (ADR 034).
+    addedBy: shared ? memberWhoAdded(household, (item as ShoppingListItem & { addedBy?: string | null }).addedBy) : null,
     checkboxRef: (element: HTMLButtonElement | null) => {
       // A row that moves group is a new element; the newest one wins. Removed ids are left (a few bytes).
       if (element) checkboxes.current.set(item.id, element);
@@ -212,14 +243,20 @@ export default function ListPage() {
             </Button>
             <Menu.Root>
               <Menu.Trigger asChild>
-                <IconButton label={t("a11y.moreOptions")} trackId="shopping_list.more" icon={<MoreHorizontal className="h-5 w-5" />} disabled={items.length === 0} />
+                <IconButton
+                  variant="tile"
+                  label={t("a11y.moreOptions")}
+                  trackId="shopping_list.more"
+                  icon={<MoreHorizontal className="h-5 w-5" />}
+                  disabled={items.length === 0}
+                />
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content
                   align="end"
                   sideOffset={6}
                   collisionPadding={12}
-                  className="z-50 min-w-52 animate-pop-in rounded-2xl border border-frosted-border bg-surface p-1.5 shadow-lift"
+                  className="z-50 min-w-52 animate-pop-in rounded-2xl border border-border bg-surface p-1.5 shadow-lift"
                 >
                   <Menu.Item className={menuItemClass} data-track="shopping_list.clear_checked" disabled={checkedCount === 0} onSelect={() => setConfirm({ kind: "checked" })}>
                     <Eraser aria-hidden className="h-[18px] w-[18px] text-muted" />
@@ -242,6 +279,7 @@ export default function ListPage() {
       ) : (
         <div className={cn("flex w-full max-w-2xl flex-col gap-4", wide && "xl:max-w-5xl")}>
           <div className="flex max-w-2xl flex-col gap-3">
+            {household && shared ? <HouseholdStrip household={household} /> : null}
             <AddItemForm ref={nameRef} items={items} onAdd={addManual} />
 
             {error && items.length > 0 ? (
@@ -274,7 +312,7 @@ export default function ListPage() {
           ) : (
             <>
               {groups.length > 0 ? (
-                <div className={cn(wide && "xl:columns-2 xl:gap-5")}>
+                <div className={cn(wide && "xl:columns-2 xl:gap-4")}>
                   {groups.map((group) => (
                     <Group key={group.aisle} title={t(`list.aisles.${group.aisle}`)} count={group.items.length}>
                       {group.items.map((item) => (
@@ -306,6 +344,8 @@ export default function ListPage() {
               <p className="hidden px-1 text-xs text-muted pointer-fine:block">{t("web.list.keyboardHint")}</p>
             </>
           )}
+
+          {loading || shared ? null : <ShopTogetherCard household={household} className="max-w-2xl" />}
         </div>
       )}
 
@@ -315,7 +355,7 @@ export default function ListPage() {
         open={confirm?.kind === "checked"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={t("list.clearCheckedTitle")}
-        description={t(checkedCount === 1 ? "list.clearCheckedBodyOne" : "list.clearCheckedBodyOther", { count: checkedCount })}
+        description={t("list.clearCheckedBody", { count: checkedCount })}
         confirmLabel={t("list.clearChecked")}
         trackId="shopping_list.clear_checked_dialog"
         onConfirm={() => clearChecked().catch(failed("list.clearFailed"))}
@@ -324,7 +364,7 @@ export default function ListPage() {
         open={confirm?.kind === "all"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={t("list.deleteAllTitle")}
-        description={t(items.length === 1 ? "list.deleteAllBodyOne" : "list.deleteAllBodyOther", { count: items.length })}
+        description={t("list.deleteAllBody", { count: items.length })}
         confirmLabel={t("list.deleteAll")}
         trackId="shopping_list.clear_all_dialog"
         onConfirm={() => clearAll().catch(failed("list.deleteFailed"))}
@@ -362,19 +402,20 @@ function Group({
 }) {
   const { t } = useTranslation();
   return (
-    <section className={cn("mb-4 break-inside-avoid rounded-3xl border border-frosted-border bg-surface p-2 shadow-soft", muted && "bg-surface-soft shadow-none")}>
-      <div className="flex min-h-10 items-center justify-between gap-3 px-3 pt-1">
-        <h2 className="flex items-center gap-2 text-base font-bold text-text">
+    // The checked group is an outline with no fill, so what is left to buy stands out.
+    <Tile as="section" className={cn("mb-4 break-inside-avoid p-2 sm:p-3", muted && "bg-transparent")}>
+      <div className="flex min-h-11 items-center justify-between gap-3 ps-3 pe-1">
+        <TileLabel as="h2" className="flex min-w-0 items-center gap-2.5">
           {title}
-          <span aria-hidden className="grid h-6 min-w-6 place-items-center rounded-full bg-primary-soft px-2 text-xs font-bold text-primary tabular-nums">
+          <TileBadge aria-hidden className="tabular-nums">
             {count}
-          </span>
-          <span className="sr-only">, {t(count === 1 ? "a11y.itemCountOne" : "a11y.itemCountOther", { count })}</span>
-        </h2>
+          </TileBadge>
+          <span className="sr-only">, {t("a11y.itemCount", { count })}</span>
+        </TileLabel>
         {action}
       </div>
       <ul className="mt-1 flex flex-col">{children}</ul>
-    </section>
+    </Tile>
   );
 }
 
@@ -408,7 +449,14 @@ function NoticeBar({ notice, onDismiss, onError }: { notice: Notice; onDismiss: 
           {notice.action.label}
         </Button>
       ) : null}
-      <IconButton label={t("common.dismiss")} trackId="shopping_list.notice.dismiss" icon={<X className="h-4 w-4" />} tooltip={false} onClick={onDismiss} className="h-8 w-8" />
+      <IconButton
+        label={t("common.dismiss")}
+        trackId="shopping_list.notice.dismiss"
+        icon={<X className="h-4 w-4" />}
+        tooltip={false}
+        onClick={onDismiss}
+        className="h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11"
+      />
     </div>
   );
 }

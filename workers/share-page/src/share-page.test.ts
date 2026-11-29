@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_THEME_PACK, ThemePacks } from '../../../shared/constants/themes';
+
 import { handleAppLinkRequest } from './appLinks';
 import { handleShareRequest } from './index';
 import {
@@ -131,11 +133,114 @@ describe('render', () => {
     expect(renderSharePage(recipe, TOKEN)).not.toMatch(/setTimeout\(function \(\) \{ window\.location\.href = 'pinch:/);
   });
 
+  describe('"Open in Pinch" on an iPhone', () => {
+    /** Runs the page's open-app script in a fake iPhone browser and taps the button. */
+    function tapOpenInPinch() {
+      const script = /<script>\n(\(function \(\) \{[\s\S]*?\}\)\(\);)\n<\/script>/.exec(renderSharePage(recipe, TOKEN))?.[1];
+      if (!script) throw new Error('no open-app script on the page');
+      const listeners: Record<string, (() => void)[]> = {};
+      const listen = (prefix: string) => (type: string, listener: () => void) => {
+        (listeners[prefix + type] ??= []).push(listener);
+      };
+      let onTap: ((event: { preventDefault: () => void }) => void) | undefined;
+      const button = { setAttribute: () => {}, addEventListener: (_type: string, listener: typeof onTap) => (onTap = listener) };
+      const fakeDocument = {
+        hidden: false,
+        hasFocus: () => true,
+        querySelectorAll: (selector: string) => (selector === '[data-open-app]' ? [button] : []),
+        addEventListener: listen('document:'),
+      };
+      const fakeWindow = { location: { href: '' }, addEventListener: listen('window:') };
+      const fakeNavigator = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5 };
+      new Function('window', 'document', 'navigator', script)(fakeWindow, fakeDocument, fakeNavigator);
+      onTap?.({ preventDefault: () => {} });
+      const fire = (name: string) => listeners[name]?.forEach((listener) => listener());
+      return { location: fakeWindow.location, document: fakeDocument, fire };
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('opens the app, then the App Store only when nothing happened (no app)', () => {
+      vi.useFakeTimers();
+      const page = tapOpenInPinch();
+      expect(page.location.href).toBe(`pinch://s/${TOKEN}`);
+      vi.advanceTimersByTime(2000);
+      expect(page.location.href).toBe(APP_STORE_URL);
+    });
+
+    it.each([
+      ['the page loses focus (iOS asks "Open in Pinch?")', 'window:blur'],
+      ['the page is put away', 'window:pagehide'],
+    ])('stays out of the App Store when %s', (_case, event) => {
+      vi.useFakeTimers();
+      const page = tapOpenInPinch();
+      page.fire(event);
+      vi.advanceTimersByTime(5000);
+      expect(page.location.href).toBe(`pinch://s/${TOKEN}`);
+    });
+
+    it('stays out of the App Store when the app comes to the front', () => {
+      vi.useFakeTimers();
+      const page = tapOpenInPinch();
+      page.document.hidden = true;
+      page.fire('document:visibilitychange');
+      page.document.hidden = false; // back in Safari before the timer runs
+      vi.advanceTimersByTime(5000);
+      expect(page.location.href).toBe(`pinch://s/${TOKEN}`);
+    });
+  });
+
   it('writes the page in the chosen language and direction', () => {
     const html = renderSharePage(recipe, TOKEN, 'he');
     expect(html).toContain('<html lang="he" dir="rtl">');
     expect(html).toContain('מרכיבים');
     expect(html).toContain('Crispy &lt;Chili&gt; Oil Noodles');
+  });
+});
+
+describe('Night Market look (ADR 031)', () => {
+  it('takes its colours from the default theme pack, in light and dark', () => {
+    const html = renderSharePage(recipe, TOKEN);
+    const pack = ThemePacks[DEFAULT_THEME_PACK];
+    expect(html).toContain(`--bg:${pack.light.background}`);
+    expect(html).toContain(`--primary:${pack.light.primary}`);
+    expect(html).toContain(`@media (prefers-color-scheme:dark){:root{--bg:${pack.dark.background}`);
+    expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${pack.dark.background}" />`);
+  });
+
+  it('loads Inter and Space Grotesk from the site itself', () => {
+    const html = renderSharePage(recipe, TOKEN);
+    expect(html).toContain('src:url(/fonts/inter-latin-wght-normal.woff2)');
+    expect(html).toContain('font-family:"Space Grotesk"');
+    expect(html).not.toContain('fonts.googleapis.com');
+  });
+
+  it('shows the facts as tiles, value over label', () => {
+    const html = renderSharePage({ ...recipe, calories: 900 }, TOKEN);
+    expect(html).toContain(
+      '<ul class="facts"><li><b>15 min</b><span>Total time</span></li><li><b>2</b><span>Servings</span></li><li><b>3</b><span>Ingredients</span></li><li><b>~450</b><span>Cal / serving</span></li></ul>',
+    );
+  });
+
+  it('puts each ingredient amount in its own column', () => {
+    const html = renderSharePage(recipe, TOKEN);
+    expect(html).toContain(
+      '<li><label><input type="checkbox" /><span class="amount"><bdi dir="ltr">⅓</bdi></span><span class="name" dir="auto">tbsp chili oil</span></label></li>',
+    );
+    expect(html).toContain('<span class="amount"></span><span class="name" dir="auto">salt</span>');
+  });
+
+  it('leaves out the photo tile when there is no photo', () => {
+    expect(renderSharePage(recipe, TOKEN)).toContain('<figure class="photo">');
+    expect(renderSharePage({ ...recipe, image_url: undefined }, TOKEN)).not.toContain('class="photo"');
+  });
+
+  it('sizes the headline by the length of the title', () => {
+    expect(renderSharePage({ ...recipe, title: 'Shakshuka' }, TOKEN)).toContain('class="tile details t-s"');
+    expect(renderSharePage(recipe, TOKEN)).toContain('class="tile details t-m"');
+    expect(renderSharePage({ ...recipe, title: 'A'.repeat(40) }, TOKEN)).toContain('class="tile details"');
   });
 });
 
@@ -170,6 +275,7 @@ describe('handleAppLinkRequest', () => {
               components: [
                 { '/': '/s/*', comment: 'Shared recipes' },
                 { '/': '/r/*', comment: 'Public Hub recipes' },
+                { '/': '/app/join/*', comment: 'Household invites (ADR 034)' },
               ],
             },
           ],

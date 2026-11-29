@@ -11,7 +11,7 @@ test.afterEach(async () => {
 test.beforeEach(async ({ page }) => {
   await page.goto("/app/auth?mode=signin");
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
 });
 
 test.describe("desktop", () => {
@@ -19,11 +19,11 @@ test.describe("desktop", () => {
 
   test("the five sections navigate with real links, and Back works", async ({ page }) => {
     const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-    await nav.getByRole("link", { name: "Hub" }).click();
-    await expect(page).toHaveURL(/\/app\/hub$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cooking Hub");
-    await expect(page).toHaveTitle("Hub · Pinch");
-    await expect(nav.getByRole("link", { name: "Hub" })).toHaveAttribute("aria-current", "page");
+    await nav.getByRole("link", { name: "Plan" }).click();
+    await expect(page).toHaveURL(/\/app\/plan$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/This week|Next week/);
+    await expect(page).toHaveTitle("Plan · Pinch");
+    await expect(nav.getByRole("link", { name: "Plan" })).toHaveAttribute("aria-current", "page");
 
     await nav.getByRole("link", { name: "List" }).click();
     await expect(page).toHaveURL(/\/app\/list$/);
@@ -41,7 +41,7 @@ test.describe("desktop", () => {
 
   test("the whole shell works from the keyboard", async ({ page }) => {
     await page.goto("/app/hub");
-    await expect(page.locator("#main h1")).toBeVisible();
+    await expect(page.locator("#main h1:visible")).toBeVisible();
 
     // The first Tab reaches the skip link, which jumps past the navigation.
     await page.keyboard.press("Tab");
@@ -49,16 +49,19 @@ test.describe("desktop", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#main$/);
 
-    // Tab order follows the screen: logo, Snap, then the sections.
+    // Tab order follows the rail: logo, Library, Plan, Snap, List.
     await page.goto("/app/hub");
-    await expect(page.locator("#main h1")).toBeVisible();
+    await expect(page.locator("#main h1:visible")).toBeVisible();
     await page.keyboard.press("Tab"); // skip link
     await page.keyboard.press("Tab"); // logo
     await page.keyboard.press("Tab");
-    // The sidebar's Snap (an empty Library has its own "Snap a recipe" button further down).
-    await expect(page.getByRole("link", { name: "Snap a recipe" }).filter({ visible: true }).first()).toBeFocused();
-    await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Library", exact: true }).filter({ visible: true })).toBeFocused();
+    await page.keyboard.press("Tab"); // Plan
+    await page.keyboard.press("Tab");
+    // The rail's Snap (an empty Library has its own "Snap a recipe" button further down).
+    await expect(page.getByRole("link", { name: "Snap a recipe" }).filter({ visible: true }).first()).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/app$/);
 
@@ -99,12 +102,12 @@ test.describe("desktop", () => {
     await page.getByRole("menuitemradio", { name: "עברית" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.locator("#main h1")).toHaveText("המתכונים שלכם");
+    await expect(page.locator("#main h1:visible")).toHaveText("המתכונים שלכם");
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-pack", "dracula");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.locator("#main h1")).toHaveText("המתכונים שלכם");
+    await expect(page.locator("#main h1:visible")).toHaveText("המתכונים שלכם");
 
   });
 });
@@ -118,7 +121,7 @@ test.describe("phone", () => {
     await bar.getByRole("link", { name: "Snap" }).tap();
     await expect(page).toHaveURL(/\/app\/add$/);
     await bar.getByRole("link", { name: "List" }).tap();
-    await expect(page.locator("#main h1")).toHaveText("List");
+    await expect(page.locator("#main h1:visible")).toHaveText("List");
     await expect(bar.getByRole("link", { name: "List" })).toHaveAttribute("aria-current", "page");
   });
 });

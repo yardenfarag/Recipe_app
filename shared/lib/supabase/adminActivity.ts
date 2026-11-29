@@ -18,7 +18,7 @@ export type ActivitySession = {
 
 export type ActivityEvent = {
   id: number;
-  kind: 'screen' | 'tap' | 'auth';
+  kind: 'screen' | 'tap' | 'auth' | 'setting';
   name: string;
   screen: string | null;
   properties: Record<string, unknown>;
@@ -26,7 +26,7 @@ export type ActivityEvent = {
 };
 
 export type ActivityTopItem = {
-  kind: 'screen' | 'tap' | 'auth';
+  kind: 'screen' | 'tap' | 'auth' | 'setting';
   name: string;
   count: number;
   people: number;

@@ -4,7 +4,7 @@ import { normalizeStoredNutrition } from '../_shared/recipes/nutrition.ts';
 import { corsHeaders, jsonResponse } from '../_shared/core/cors.ts';
 import { FetchError } from '../_shared/core/errors.ts';
 import { fetchErrorInfo } from '../_shared/extraction/fetchErrorMessage.ts';
-import { classifyGeminiRecipe } from '../_shared/extraction/classifyRecipe.ts';
+import { classifyLlmRecipe } from '../_shared/extraction/classifyRecipe.ts';
 import {
   buildContentGateInput,
   runContentGate,
@@ -12,11 +12,12 @@ import {
 } from '../_shared/extraction/contentGate.ts';
 import {
   beginTextExtraction,
+  type DishPhotoAnswer,
   extractRecipeFromImage,
   extractRecipeWithLadder,
   type ExtractInput,
-  GeminiRecipe,
-} from '../_shared/extraction/gemini.ts';
+  LlmRecipe,
+} from '../_shared/extraction/recipeExtraction.ts';
 import { fetchFacebookMeta, resolveFacebookShareLink } from '../_shared/extraction/sources/facebook.ts';
 import { fetchPinterestMeta, resolvePinterestShortLink } from '../_shared/extraction/sources/pinterest.ts';
 import { fetchInstagramMeta } from '../_shared/extraction/sources/instagram.ts';
@@ -41,6 +42,7 @@ import {
 } from '../_shared/extraction/platform.ts';
 import type { PlatformMeta } from '../_shared/extraction/platformMeta.ts';
 import { keepUploadedPhoto, persistSocialThumbnail } from '../_shared/extraction/persistThumbnail.ts';
+import { resolvePhotoCover } from '../_shared/extraction/photoCover.ts';
 import {
   type DecodedPdf,
   decodePdfBase64,
@@ -52,6 +54,16 @@ import {
   readPdfText,
   scannedPageCount,
 } from '../_shared/extraction/pdfRecipe.ts';
+import {
+  extractRecipeFromText,
+  readRecipeText,
+  TEXT_RECIPE_ORIGIN,
+  textGateInput,
+  textGateOutcome,
+  textMetadata,
+  textRejectMessage,
+  type TextRejectCode,
+} from '../_shared/extraction/textRecipe.ts';
 import { reserveDailyAiUsage } from '../_shared/core/dailyAiUsage.ts';
 import {
   CONTENT_GATE_DAILY_LIMIT,
@@ -92,10 +104,13 @@ import { formatMaxVideoDurationLabel, isVideoTooLong } from '../_shared/extracti
 import { fetchWebRecipeMeta } from '../_shared/extraction/webRecipe.ts';
 import { pageReadLogger, type PageReadEvent } from '../_shared/extraction/pageReader.ts';
 import { fetchYouTubeMeta } from '../_shared/extraction/sources/youtube.ts';
+import { labelExtractedRecipe } from '../_shared/recipes/enrich/recipeDietsOnSave.ts';
+import { translateExtractedRecipe } from '../_shared/recipes/enrich/recipeTranslationsOnSave.ts';
 import {
-  fillRecipeCardDiets,
   findRecipeCard,
   hubCardToExtractRecipe,
+  type HubPublishDecision,
+  logHubDecision,
   publishRecipeCard,
   touchRecipeCardHit,
   userContributesToHub,
@@ -105,6 +120,9 @@ declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | unde
 
 // Response contract consumed by the app (mirrors ExtractionResult in ADR 004).
 type ExtractionStatus = 'full' | 'partial' | 'failed' | 'coming_soon';
+
+/** What the request sent: a link's platform, `photo` (a photo or a PDF), or `text` (a written recipe, ADR 032). */
+type InputPlatform = Platform | 'text';
 
 /**
  * Supabase answers 504 when a request sends nothing for 150 s, and the app then can't tell
@@ -119,9 +137,11 @@ const MIN_APPLIANCES_MS = 8_000;
 const MIN_THUMBNAIL_COPY_MS = 15_000;
 
 /**
- * POST { url | image_base64 | pdf_base64, guest_install_id? } -> { status, platform, recipe?, message?, cached?, ... }
+ * POST { url | image_base64 | pdf_base64 | text, guest_install_id? } -> { status, platform, recipe?, message?, cached?, ... }
  *
  * A PDF (PIN-72) imports like a photo: platform `photo`, one credit, never published to the Hub.
+ * A written recipe (`text`, ADR 032: a WhatsApp message) answers with platform `text`, costs one credit, and is saved
+ * as a written recipe with no link (textRecipe.ts). It is read only when no url, photo or PDF was sent.
  *
  * Detects the platform, rejects anything not yet live (ADR 003), then for
  * YouTube: returns an existing saved recipe when the URL is already in the
@@ -147,6 +167,7 @@ serve('extract-recipe', async (req) => {
   let imageBase64: string | null = null;
   let imageMime = 'image/jpeg';
   let pdf: DecodedPdf | null = null;
+  let recipeText: string | null = null;
   let guestInstallId: string | null = null;
   let requestId: string = crypto.randomUUID();
   let forceExtract = false;
@@ -176,6 +197,12 @@ serve('extract-recipe', async (req) => {
       if (!decoded.ok) return pdfRejectResponse(decoded.code);
       pdf = decoded.pdf;
     }
+    if (!imageBase64 && !pdf && !url) {
+      // Too short or too long is turned away here, before sign-in, credits or any model call.
+      const read = readRecipeText(body.text);
+      if (read && !read.ok) return textRejectResponse(read.code);
+      if (read) recipeText = read.text;
+    }
     const rawInstall = body.guest_install_id ?? body.guestInstallId;
     if (typeof rawInstall === 'string' && rawInstall.trim().length >= 8) {
       guestInstallId = rawInstall.trim().slice(0, 128);
@@ -189,14 +216,18 @@ serve('extract-recipe', async (req) => {
     return jsonResponse({ error: 'Invalid JSON body' }, 400);
   }
 
-  if (!url && !imageBase64 && !pdf) {
-    return jsonResponse({ error: 'Missing "url", "image_base64" or "pdf_base64" in request body' }, 400);
+  if (!url && !imageBase64 && !pdf && recipeText === null) {
+    return jsonResponse({ error: 'Missing "url", "image_base64", "pdf_base64" or "text" in request body' }, 400);
   }
 
-  const platform: Platform = imageBase64 || pdf ? 'photo' : detectPlatform(url);
+  const platform: InputPlatform = recipeText !== null
+    ? 'text'
+    : imageBase64 || pdf
+    ? 'photo'
+    : detectPlatform(url);
 
   // ADR 003 — staged rollout: reject non-live platforms with a clear message.
-  if (platform !== 'photo' && !LIVE_PLATFORMS.includes(platform)) {
+  if (platform !== 'photo' && platform !== 'text' && !LIVE_PLATFORMS.includes(platform)) {
     return jsonResponse({
       status: 'coming_soon' as ExtractionStatus,
       platform,
@@ -219,7 +250,7 @@ serve('extract-recipe', async (req) => {
     url = await resolvePinterestShortLink(url);
   }
 
-  const contentId = platform === 'photo' ? null : extractVideoIdForPlatform(url, platform);
+  const contentId = platform === 'photo' || platform === 'text' ? null : extractVideoIdForPlatform(url, platform);
 
   if (platform === 'youtube' && !contentId) {
     return jsonResponse({
@@ -260,14 +291,14 @@ serve('extract-recipe', async (req) => {
     } = await authedClient.auth.getUser();
     userId = user?.id ?? null;
 
-    if (userId && admin && platform !== 'photo') {
+    if (userId && admin && platform !== 'photo' && platform !== 'text') {
       const existing = await findExistingRecipeForUser(authedClient, url, platform, contentId);
       if (existing) {
         return await savedRecipeResponse({ admin, existing, platform, userId, started });
       }
     }
 
-    if (admin && !forceExtract && platform !== 'photo') {
+    if (admin && !forceExtract && platform !== 'photo' && platform !== 'text') {
       const hubCard = await findRecipeCard(admin, platform, url, contentId);
       if (hubCard) {
         return await recipeCardHitResponse({
@@ -358,7 +389,9 @@ serve('extract-recipe', async (req) => {
   }
 
   // Every uploaded photo is kept, whatever the outcome, until the account is deleted.
-  const uploadedPhoto = keepUploadedPhoto(platform, imageBase64, imageMime, userId);
+  const uploadedPhoto = platform === 'text'
+    ? Promise.resolve(undefined)
+    : keepUploadedPhoto(platform, imageBase64, imageMime, userId);
 
   try {
     console.log('[extract-recipe] start', {
@@ -366,23 +399,29 @@ serve('extract-recipe', async (req) => {
       url: url || null,
       hasImage: Boolean(imageBase64),
       pdfPages: pdfText?.pageCount ?? null,
+      textChars: recipeText?.length ?? null,
       contentId,
       userId: Boolean(userId),
     });
 
-    let gemini: GeminiRecipe;
-    let source: 'description' | 'comments' | 'captions' | 'video' | 'web' | 'photo';
-    let usages: import('../_shared/llm/pricing.ts').GeminiUsageSnapshot[] = [];
+    let llmRecipe: LlmRecipe;
+    /** `text`: a written recipe, logged as read from text and saved as written (TEXT_RECIPE_ORIGIN). */
+    let source: 'description' | 'comments' | 'captions' | 'video' | 'web' | 'photo' | 'text';
+    let usages: import('../_shared/llm/pricing.ts').LlmUsageSnapshot[] = [];
     let usedInstagramVideoDownload = false;
     let videoSkippedReason: 'too_long' | 'out_of_time' | undefined;
     let scrapeCredits = 0;
     let imageUrl: string | null = null;
+    let imageGenerated = false;
+    /** A Snapped photo: where the dish is in it, for the cover (photoCover.ts). */
+    let dishPhoto: DishPhotoAnswer | null = null;
+    let coverMetadata: Record<string, unknown> = {};
     let sourceVideoUrl: string | null = null;
     let originalUrl: string | null = null;
     let durationSeconds: number | undefined;
     let meta: PlatformMeta | null = null;
 
-    if (platform !== 'photo') {
+    if (platform !== 'photo' && platform !== 'text') {
       meta = await fetchPlatformMeta(
         platform,
         url,
@@ -444,16 +483,21 @@ serve('extract-recipe', async (req) => {
 
     // PIN-70: a pin that links to a recipe site came back as that page, so the ladder reads it as one.
     // Everything saved, logged and returned keeps the link's own platform.
-    const ladderPlatform: Platform = meta?.readAs === 'web' ? 'web' : platform;
+    // A photo, a PDF or a written text has no link, so no ladder.
+    const ladderPlatform: Platform | null = platform === 'photo' || platform === 'text'
+      ? null
+      : meta?.readAs === 'web'
+      ? 'web'
+      : platform;
 
     const tooLongNoText =
-      ladderPlatform !== 'photo' &&
+      ladderPlatform !== null &&
       ladderPlatform !== 'web' &&
       isVideoTooLong(meta?.durationSeconds) &&
       !hasTextSources(meta ?? { topComments: [] });
 
     const ladderInput: ExtractInput | null =
-      platform === 'photo'
+      ladderPlatform === null
         ? null
         : {
             platform: ladderPlatform,
@@ -525,7 +569,7 @@ serve('extract-recipe', async (req) => {
         admin,
         userId,
         guestInstallId,
-        input: buildContentGateInput({
+        input: recipeText !== null ? textGateInput(recipeText) : buildContentGateInput({
           imageBase64,
           mimeType: imageMime,
           platform,
@@ -544,6 +588,7 @@ serve('extract-recipe', async (req) => {
           status: 'daily_limit',
           tokensCharged: 0,
           durationMs: Date.now() - started,
+          metadata: textMetadata(recipeText),
         });
         return jsonResponse(
           {
@@ -565,6 +610,7 @@ serve('extract-recipe', async (req) => {
           tokensCharged: 0,
           durationMs: Date.now() - started,
           errorMessage: gate.error.slice(0, 500),
+          metadata: textMetadata(recipeText),
         });
         return jsonResponse(
           {
@@ -589,7 +635,7 @@ serve('extract-recipe', async (req) => {
         usages: gate.usage ? [gate.usage] : [],
         tokensCharged: 0,
         durationMs: Date.now() - started,
-        metadata: { kind: gate.kind, dish_guess: gate.dishGuess, job: 'extract' },
+        metadata: { kind: gate.kind, dish_guess: gate.dishGuess, job: 'extract', ...textMetadata(recipeText) },
       });
     }
 
@@ -600,6 +646,35 @@ serve('extract-recipe', async (req) => {
       extractRoute = appliedExtractRoute(decision);
       skipText = skipsTextStep(extractRoute, ladderInput);
       await logExtractGate(admin, { decision, userId, platform, requestId, skipText, forceExtract });
+    }
+
+    // A written text the food check turned away costs nothing. `no_recipe` (food talk, no recipe in it) leaves the
+    // credit untouched like a failed find; `force_extract` reads it anyway.
+    const textGate = recipeText !== null ? textGateOutcome(gateKind, forceExtract) : 'extract';
+    if (textGate !== 'extract') {
+      if (textGate === 'no_recipe') {
+        await logUsageEvent(admin, {
+          userId,
+          action: 'extract',
+          platform,
+          status: 'failed',
+          tokensCharged: 0,
+          durationMs: Date.now() - started,
+          errorMessage: 'content_gate: no_recipe',
+          metadata: { request_id: requestId, ...textMetadata(recipeText) },
+        });
+      }
+      return jsonResponse({
+        status: 'failed' as ExtractionStatus,
+        platform,
+        code: textGate,
+        ...(textGate === 'no_recipe' && dishGuess ? { dish_guess: dishGuess } : {}),
+        message: textGate === 'not_food'
+          ? "That doesn't look like a recipe. Try a message with the ingredients and steps."
+          : "Couldn't find a recipe in this message. Try one with the ingredients and steps.",
+        tokens_charged: 0,
+        ...quotaFields((await canStartExtract(admin, userId)).snapshot),
+      });
     }
 
     if (gateKind === 'unrelated') {
@@ -662,6 +737,8 @@ serve('extract-recipe', async (req) => {
         ? `photo|${imageBase64}`
         : pdf
         ? `pdf|${pdf.base64}`
+        : recipeText !== null
+        ? `text|${recipeText}`
         : `${platform}|${meta?.contentId ?? contentId ?? url}`,
       platform,
       started,
@@ -673,7 +750,7 @@ serve('extract-recipe', async (req) => {
 
     if (pdf && pdfText) {
       const fromPdf = await extractRecipeFromPdf({ pdf, text: pdfText, deadlineAt: ladderDeadlineAt });
-      gemini = fromPdf.recipe;
+      llmRecipe = fromPdf.recipe;
       usages = fromPdf.usages;
       source = 'photo';
       originalUrl = null;
@@ -682,16 +759,30 @@ serve('extract-recipe', async (req) => {
       if (fromPdf.fileSkipped) videoSkippedReason = 'out_of_time';
       console.log('[extract-recipe] pdf done', {
         route: fromPdf.route,
-        foundRecipe: gemini.found_recipe,
-        ingredients: gemini.ingredients?.length ?? 0,
-        instructions: gemini.instructions?.length ?? 0,
+        foundRecipe: llmRecipe.found_recipe,
+        ingredients: llmRecipe.ingredients?.length ?? 0,
+        instructions: llmRecipe.instructions?.length ?? 0,
+      });
+    } else if (platform === 'text') {
+      const fromText = await extractRecipeFromText({ text: recipeText!, deadlineAt: ladderDeadlineAt });
+      llmRecipe = fromText.recipe;
+      usages = fromText.usages;
+      source = 'text';
+      originalUrl = null;
+      // Same answer as a video cut short: refunded, and the app says to try again.
+      if (fromText.timedOut) videoSkippedReason = 'out_of_time';
+      console.log('[extract-recipe] text done', {
+        foundRecipe: llmRecipe.found_recipe,
+        ingredients: llmRecipe.ingredients?.length ?? 0,
+        instructions: llmRecipe.instructions?.length ?? 0,
       });
     } else if (platform === 'photo' && imageBase64) {
       const fromImage = await extractRecipeFromImage({
         imageBase64,
         mimeType: imageMime,
       });
-      gemini = fromImage.recipe;
+      llmRecipe = fromImage.recipe;
+      dishPhoto = fromImage.dishPhoto;
       if (fromImage.usage) usages = [fromImage.usage];
       source = 'photo';
       originalUrl = null;
@@ -701,7 +792,7 @@ serve('extract-recipe', async (req) => {
         skipText,
         deadlineAt: ladderDeadlineAt,
       });
-      gemini = ladder.recipe;
+      llmRecipe = ladder.recipe;
       source = ladder.source;
       usages = ladder.usages;
       usedInstagramVideoDownload = ladder.usedInstagramVideoDownload === true;
@@ -717,14 +808,14 @@ serve('extract-recipe', async (req) => {
       durationSeconds = meta?.durationSeconds;
       console.log('[extract-recipe] ladder done', {
         source,
-        foundRecipe: gemini.found_recipe,
-        title: gemini.title?.slice(0, 80),
-        ingredients: gemini.ingredients?.length ?? 0,
-        instructions: gemini.instructions?.length ?? 0,
+        foundRecipe: llmRecipe.found_recipe,
+        title: llmRecipe.title?.slice(0, 80),
+        ingredients: llmRecipe.ingredients?.length ?? 0,
+        instructions: llmRecipe.instructions?.length ?? 0,
       });
     }
 
-    const { status, missingFields } = classify(gemini);
+    const { status, missingFields } = classify(llmRecipe);
 
     if (status === 'failed') {
       const rejectedAsTooLong = videoSkippedReason === 'too_long';
@@ -776,6 +867,7 @@ serve('extract-recipe', async (req) => {
           ...extractRouteMetadata(extractGate, extractRoute, requestId),
           ...videoMetadata(durationSeconds, usedInstagramVideoDownload),
           ...pdfMetadata(pdf, pdfText, pdfRoute),
+          ...textMetadata(recipeText),
         },
       });
 
@@ -797,10 +889,14 @@ serve('extract-recipe', async (req) => {
           ? `This video is longer than ${formatMaxVideoDurationLabel()}. Try a shorter clip, or a post with the recipe written in the caption.`
           : ranOutOfTime && pdf
           ? 'This PDF took too long to read. Your credit was not used. Try again in a moment.'
+          : ranOutOfTime && platform === 'text'
+          ? 'This message took too long to read. Your credit was not used. Try again in a moment.'
           : ranOutOfTime
           ? 'This video took too long to read. Your credit was not used. Try again in a moment, or use a post with the recipe in the caption.'
           : pdf
           ? "Couldn't find a recipe in this PDF. Try one with the recipe's ingredients and steps."
+          : platform === 'text'
+          ? "Couldn't find a recipe in this message. Try one with the ingredients and steps."
           : platform === 'photo'
             ? "Couldn't find a recipe in this photo. Try a clearer picture of the ingredients and steps."
             : platform === 'web'
@@ -827,6 +923,21 @@ serve('extract-recipe', async (req) => {
     // appliances, so don't spend a model call on them here.
     const isPartial = status === 'partial';
 
+    // A Snapped photo's cover: the photo, the dish cut out of it, or a drawing (photoCover.ts).
+    // A drawing takes ~10 s, so it runs alongside the appliance call.
+    const cover = platform === 'photo' && imageBase64 && dishPhoto
+      ? resolvePhotoCover({
+        admin,
+        answer: dishPhoto,
+        imageBase64,
+        mimeType: imageMime,
+        userId,
+        recipe: { title: llmRecipe.title, ingredients: llmRecipe.ingredients },
+        partial: isPartial,
+        msLeft: deadlineAt - Date.now() - 3_000,
+      })
+      : null;
+
     // ADR 017: never throws; a failure saves as "not analysed" (null).
     // Two sequential calls share what's left before the deadline; too little left, and the
     // recipe saves as "not analysed", which the editor's Save fills in later.
@@ -835,33 +946,44 @@ serve('extract-recipe', async (req) => {
       ? { appliances: null, metadata: {} }
       : appliancesMs < MIN_APPLIANCES_MS
       ? { appliances: null, metadata: { appliances_skipped: 'out_of_time' } }
-      : await appliancesForRecipe(gemini, usages, {
+      : await appliancesForRecipe(llmRecipe, usages, {
           timeoutMs: Math.min(15_000, Math.floor(appliancesMs / 2)),
         });
 
+    if (cover) {
+      const result = await cover;
+      if (result.imageUrl !== undefined) imageUrl = result.imageUrl;
+      imageGenerated = result.generated;
+      if (result.usage) usages.push(result.usage);
+      coverMetadata = result.metadata;
+    }
+
     const recipe = fitRecipeToLimits({
-      title: gemini.title,
-      source_language: normalizeLanguageCode(gemini.source_language),
+      title: llmRecipe.title,
+      source_language: normalizeLanguageCode(llmRecipe.source_language),
       original_url: originalUrl,
-      platform,
+      // A written text has no link or platform: it's saved as a written recipe (ADR 018/032).
+      platform: platform === 'text' ? TEXT_RECIPE_ORIGIN.platform : platform,
       image_url: imageUrl,
+      // The apps save the recipe as it comes back, so a drawn cover keeps its "AI image" mark.
+      ...(imageGenerated ? { image_generated: true } : {}),
       source_video_url: sourceVideoUrl,
-      ingredients: gemini.ingredients,
-      instructions: gemini.instructions,
-      servings: gemini.servings > 0 ? gemini.servings : 1,
+      ingredients: llmRecipe.ingredients,
+      instructions: llmRecipe.instructions,
+      servings: llmRecipe.servings > 0 ? llmRecipe.servings : 1,
       calories: normalizeStoredCalories(
-        gemini.calories ?? null,
-        gemini.servings > 0 ? gemini.servings : 1,
+        llmRecipe.calories ?? null,
+        llmRecipe.servings > 0 ? llmRecipe.servings : 1,
       ),
-      nutrition: normalizeStoredNutrition(gemini, gemini.servings > 0 ? gemini.servings : 1),
-      estimated_time_minutes: gemini.estimated_time_minutes ?? null,
-      cost_estimate: gemini.cost_estimate ?? null,
-      effort_level: gemini.effort_level ?? null,
+      nutrition: normalizeStoredNutrition(llmRecipe, llmRecipe.servings > 0 ? llmRecipe.servings : 1),
+      estimated_time_minutes: llmRecipe.estimated_time_minutes ?? null,
+      cost_estimate: llmRecipe.cost_estimate ?? null,
+      effort_level: llmRecipe.effort_level ?? null,
       extraction_status: status,
-      extraction_source: source,
-      calories_reasoning: gemini.calories_reasoning?.trim() || null,
-      time_reasoning: gemini.time_reasoning?.trim() || null,
-      tags: normalizeRecipeTags(gemini.tags),
+      extraction_source: source === 'text' ? TEXT_RECIPE_ORIGIN.extraction_source : source,
+      calories_reasoning: llmRecipe.calories_reasoning?.trim() || null,
+      time_reasoning: llmRecipe.time_reasoning?.trim() || null,
+      tags: normalizeRecipeTags(llmRecipe.tags),
       missing_fields: missingFields,
       appliances,
     });
@@ -1020,18 +1142,35 @@ serve('extract-recipe', async (req) => {
         ...extractRouteMetadata(extractGate, extractRoute, requestId),
         ...videoMetadata(durationSeconds, usedInstagramVideoDownload),
         ...pdfMetadata(pdf, pdfText, pdfRoute),
+        ...textMetadata(recipeText),
         ...applianceMetadata,
+        ...coverMetadata,
       },
     });
 
-    if (status === 'full' && admin) {
+    if (admin) {
       // Publishing to the Hub includes a moderation check (PIN-153) and then the diet check
       // (PIN-83), each a model call. Both run after the response, so they never slow the
-      // extract down; the user's own recipe doesn't depend on either.
+      // extract down; the user's own recipe doesn't depend on either. Every full or partial
+      // extraction logs whether it went to the Hub and why not (a `hub_publish` row).
       const publishToHub = async () => {
-        if (userId && !(await userContributesToHub(admin, userId))) return;
-        const card = await publishRecipeCard(admin, recipe, meta?.contentId ?? contentId, { userId });
-        if (card?.needsDiets) await fillRecipeCardDiets(admin, card.id, recipe, userId ?? null);
+        const publishStarted = Date.now();
+        const decision: HubPublishDecision = userId && !(await userContributesToHub(admin, userId))
+          ? { status: 'skipped', reason: 'opted_out' }
+          : await publishRecipeCard(admin, recipe, meta?.contentId ?? contentId, { userId });
+        await logHubDecision(admin, decision, {
+          userId,
+          guestInstallId,
+          platform,
+          durationMs: Date.now() - publishStarted,
+        });
+        // The card's diet check (or one of its own when there is no card) also labels the cook's copy, and the
+        // recipe is translated into every app language for the card and the cook's copy (PIN-77). Side by side:
+        // neither needs the other, and both must finish within the background time limit.
+        await Promise.all([
+          labelExtractedRecipe(admin, decision, recipe, userId ?? null, status === 'full'),
+          translateExtractedRecipe(admin, decision, recipe, userId ?? null, status === 'full'),
+        ]);
       };
       const publishing = publishToHub().catch((error) =>
         console.error('[extract-recipe] hub publish failed', error)
@@ -1090,6 +1229,7 @@ serve('extract-recipe', async (req) => {
       metadata: {
         ...compensationMetadata(creditReservation, guestReservation, compensationPending),
         ...pdfMetadata(pdf, pdfText, pdfRoute),
+        ...textMetadata(recipeText),
       },
     });
 
@@ -1121,6 +1261,8 @@ serve('extract-recipe', async (req) => {
             ? 'Something went wrong while reading this page. Please try again.'
             : platform === 'pinterest'
             ? 'Something went wrong while reading this pin. Please try again.'
+            : platform === 'text'
+            ? 'Something went wrong while reading this message. Please try again.'
             : 'Something went wrong while reading the video. Please try again.',
         guest_extracts_remaining: guestRemaining,
       },
@@ -1204,7 +1346,7 @@ async function logExtractGate(
   opts: {
     decision: ExtractGateDecision;
     userId: string;
-    platform: Platform;
+    platform: InputPlatform;
     requestId: string;
     skipText: boolean;
     forceExtract: boolean;
@@ -1279,6 +1421,17 @@ function pdfRejectResponse(code: PdfRejectCode): Response {
   });
 }
 
+/** A text turned away before sign-in or any model call (too short, too long). Nothing was charged. */
+function textRejectResponse(code: TextRejectCode): Response {
+  return jsonResponse({
+    status: 'failed' as ExtractionStatus,
+    platform: 'text',
+    code,
+    message: textRejectMessage(code),
+    tokens_charged: 0,
+  });
+}
+
 function compensationMetadata(
   signedIn: CreditReservation | null,
   guest: GuestExtractionReservation | null,
@@ -1293,7 +1446,7 @@ function compensationMetadata(
 }
 
 function compensationPendingResponse(
-  platform: Platform,
+  platform: InputPlatform,
   guestRemaining: number | null,
   signedInReservation: CreditReservation | null,
 ): Response {
@@ -1311,12 +1464,12 @@ function compensationPendingResponse(
   );
 }
 
-/** Buckets a Gemini result into full/failed/partial per the ADR 004 rules. */
-function classify(r: GeminiRecipe): {
+/** Buckets a model result into full/failed/partial per the ADR 004 rules. */
+function classify(r: LlmRecipe): {
   status: Exclude<ExtractionStatus, 'coming_soon'>;
   missingFields: string[];
 } {
-  return classifyGeminiRecipe(r);
+  return classifyLlmRecipe(r);
 }
 
 function quotaBlockMessage(code: string): string {
@@ -1405,7 +1558,7 @@ async function reserveExtractCredits(opts: {
   guestInstallId: string | null;
   requestId: string;
   scope: string;
-  platform: Platform;
+  platform: InputPlatform;
   started: number;
 }): Promise<{
   creditReservation: CreditReservation | null;
@@ -1587,6 +1740,7 @@ async function resolveThumbnail(
     // A web page's image is copied too, so its site can't swap the picture later (PIN-153).
     const hosted = await persistSocialThumbnail({
       sourceUrl: meta.thumbnailUrl,
+      alternates: meta.thumbnailCandidates,
       platform,
       contentId,
     });

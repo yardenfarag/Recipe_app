@@ -1,3 +1,4 @@
+import { HttpError } from './httpError.ts';
 import type { Db } from './supabaseAdmin.ts';
 
 export type DailyAiAction =
@@ -8,7 +9,11 @@ export type DailyAiAction =
   | 'remix'
   | 'extract_attempt'
   /** Background recalculation after a hand edit or written recipe (PIN-79). */
-  | 'recipe_edit';
+  | 'recipe_edit'
+  /** One photo of a pantry scan (PIN-181). */
+  | 'pantry_scan'
+  /** A recipe's diet check after a change the app saved itself (PIN-77, label-recipe-diets). */
+  | 'recipe_diets';
 
 export function currentUtcDate(date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -64,6 +69,47 @@ export async function refundDailyAiUsage(
   });
   if (error) console.error('[dailyAiUsage] refund_daily_ai_usage', error);
   return !error && data === true;
+}
+
+/** The bodies translate-recipe, suggest-substitution and match-fridge already send. */
+const DAILY_LIMIT = new HttpError(429, 'daily_limit', 'daily_limit');
+const METERING_ERROR = new HttpError(500, 'metering_error', 'metering_error');
+
+export interface DailyAiUsageOptions {
+  usageDate?: string;
+  /** Thrown when the cap is reached. Default: 429 `{ status: 'failed', code: 'daily_limit', message: 'daily_limit' }`. */
+  limited?: HttpError;
+  /** Thrown when the counter can't be reached. Default: 500 `{ ..., code: 'metering_error', message: 'metering_error' }`. */
+  meteringError?: HttpError;
+  /** Runs before `limited` is thrown, e.g. to log the refused call. */
+  onLimited?: () => Promise<unknown>;
+}
+
+/**
+ * Reserves one of today's `limit` uses of `action`, runs `work`, and gives the use back if `work` throws (an
+ * `HttpError` included). Handlers write no refund code (ADR 024 §3). The refund finishes before the error goes on.
+ */
+export async function withDailyAiUsage<T>(
+  admin: Db,
+  userId: string,
+  action: DailyAiAction,
+  limit: number,
+  work: () => Promise<T>,
+  options: DailyAiUsageOptions = {},
+): Promise<T> {
+  const usageDate = options.usageDate ?? currentUtcDate();
+  const reserved = await reserveDailyAiUsage(admin, userId, action, limit, usageDate);
+  if (reserved === 'limited') {
+    await options.onLimited?.();
+    throw options.limited ?? DAILY_LIMIT;
+  }
+  if (reserved === 'error') throw options.meteringError ?? METERING_ERROR;
+  try {
+    return await work();
+  } catch (err) {
+    await refundDailyAiUsage(admin, userId, action, usageDate);
+    throw err;
+  }
 }
 
 export async function reserveGuestDailyAiUsage(

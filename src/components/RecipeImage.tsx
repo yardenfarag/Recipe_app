@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { usePhotoColors, withAlpha } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { recipeImageSource } from '@/lib/recipeImageSource';
 
@@ -14,6 +16,8 @@ type RecipeImageProps = {
   borderRadius?: number;
   /** Pass to expose the photo to screen readers; decorative (hidden) by default. */
   accessibilityLabel?: string;
+  /** A picture Pinch drew (recipe.image_generated): shown whole, with a small sparkle mark in a corner. */
+  aiGenerated?: boolean;
 };
 
 const VARIANT_DEFAULT_RADIUS = {
@@ -33,15 +37,25 @@ export function RecipeImage({
   style,
   borderRadius = VARIANT_DEFAULT_RADIUS[variant],
   accessibilityLabel,
+  aiGenerated = false,
 }: RecipeImageProps) {
   const { colors } = useThemePreference();
+  const photo = usePhotoColors();
+  const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
   // Native: zoom past baked-in pillarbox bars. Web: CORS often blanks the
-  // image, and 2× scale turns that into a huge empty/dark strip.
-  const scale = Platform.OS === 'web' ? 1 : 2;
-  const a11yProps = accessibilityLabel
-    ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel }
+  // image, and 2× scale turns that into a huge empty/dark strip. A drawn
+  // picture has no bars, and zooming would crop the dish.
+  const scale = Platform.OS === 'web' || aiGenerated ? 1 : 2;
+  // The mark is the only thing that says the picture was drawn, so a screen reader hears it even
+  // where the picture itself is decorative.
+  const label = aiGenerated
+    ? [accessibilityLabel, t('recipe.aiImage')].filter(Boolean).join(', ')
+    : accessibilityLabel;
+  const a11yProps = label
+    ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel: label }
     : { accessible: false, importantForAccessibility: 'no-hide-descendants' as const };
+  const small = variant !== 'hero';
 
   useEffect(() => {
     setFailed(false);
@@ -53,7 +67,7 @@ export function RecipeImage({
         {...a11yProps}
         style={[
           styles.frame,
-          { borderRadius, backgroundColor: colors.primarySoft },
+          { borderRadius, backgroundColor: colors.backgroundElement },
           variant === 'hero'
             ? styles.hero
             : variant === 'compact'
@@ -63,7 +77,7 @@ export function RecipeImage({
         ]}
       >
         <View style={styles.placeholder}>
-          <Ionicons name="restaurant" size={variant === 'hero' ? 40 : 28} color={colors.primary} />
+          <Ionicons name="restaurant" size={variant === 'hero' ? 40 : 28} color={colors.primaryText} />
         </View>
       </View>
     );
@@ -74,7 +88,7 @@ export function RecipeImage({
       {...a11yProps}
       style={[
         styles.frame,
-        { borderRadius, backgroundColor: colors.primarySoft },
+        { borderRadius, backgroundColor: colors.backgroundElement },
         variant === 'hero'
           ? styles.hero
           : variant === 'compact'
@@ -92,6 +106,15 @@ export function RecipeImage({
         recyclingKey={uri}
         onError={() => setFailed(true)}
       />
+      {aiGenerated ? (
+        <View
+          testID="ai-image-mark"
+          className={small ? 'absolute bottom-1 end-1 h-5 w-5' : 'absolute bottom-2.5 end-2.5 h-7 w-7'}
+          style={[styles.aiMark, { backgroundColor: withAlpha(photo.scrim, 0.7) }]}
+        >
+          <Ionicons name="sparkles" size={small ? 11 : 14} color={photo.onScrim} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -120,5 +143,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // Over a picture, so in the scrim colour, the same in light and dark (the web's bg-scrim/70).
+  aiMark: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
   },
 });

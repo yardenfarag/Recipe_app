@@ -10,7 +10,7 @@
 
 import { AppError, FetchError } from '../core/errors.ts';
 import { parseLlmJsonText } from './llmJson.ts';
-import type { GeminiUsageSnapshot } from './pricing.ts';
+import type { LlmUsageSnapshot } from './pricing.ts';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -26,9 +26,6 @@ export type LlmPart =
    */
   | { pdfBase64: string; filename?: string };
 
-/** @deprecated Name kept for import stability; same shape as LlmPart. */
-export type GeminiPart = LlmPart;
-
 export type ReasoningEffort = 'none' | 'low' | 'medium';
 
 /** Every `kind` that calls generateLlmJson. Keep in sync with TASK_MODELS. */
@@ -41,6 +38,7 @@ export type LlmTaskKind =
   | 'invent_photo'
   | 'invent_video'
   | 'translate'
+  | 'translate_background'
   | 'transform'
   | 'substitution'
   | 'fridge_match'
@@ -49,7 +47,8 @@ export type LlmTaskKind =
   | 'appliances'
   | 'diets'
   | 'hub_moderation'
-  | 'recipe_estimates';
+  | 'recipe_estimates'
+  | 'pantry_scan';
 
 export interface TaskModelConfig {
   model: string;
@@ -57,46 +56,79 @@ export interface TaskModelConfig {
   fallbacks: string[];
   /** Sonnet 5.5 and GPT-6.1 Sol reject `none` ("Reasoning is mandatory"). */
   reasoning: ReasoningEffort;
+  /**
+   * Model for a video sent as a URL (YouTube) instead of inline bytes. Only Gemini on AI Studio can
+   * open the link, so a task whose `model` can't must name one here. Such a call has no fallbacks.
+   */
+  urlVideoModel?: string;
 }
 
 const LUNA = 'openai/gpt-6-luna';
 const SOL = 'openai/gpt-6.1-sol';
+const SOL_62 = 'openai/gpt-6.2-sol';
 const SONNET = 'anthropic/claude-sonnet-5.5';
-const QWEN_FLASH = 'qwen/qwen3.8-flash';
+const HAIKU = 'anthropic/claude-haiku-5.5';
 const QWEN_OMNI = 'qwen/qwen3.8-omni-flash';
 const MISTRAL_SMALL = 'mistralai/mistral-small-2603';
-const NANO = 'openai/gpt-5.4-nano';
+const INKLING_MINI = 'thinkingmachines/inkling-2-mini';
 const GEMINI_FLASH = 'google/gemini-3.5-flash';
+const MUSE_EMBER = 'meta/muse-ember';
+const TERRA = 'openai/gpt-6.1-terra';
+const QWEN_MAX = 'qwen/qwen4-max';
 
 /**
- * Picks from the PIN-44 eval (docs/research/05-llm-per-task.md, "Final model
- * per task"). Remix, substitution, fridge match and repair were not in the
- * eval; they follow the closest tested task.
+ * Picks from the PIN-44 eval (docs/research/05-llm-per-task.md, "Final model per task"), updated
+ * by the 23 Nov 2026 bake-off (eval/results/bakeoff-2026-11-23.md). Remix, substitution, fridge
+ * match and repair were not in either eval; they follow the closest tested task.
+ *
+ * The Luna family falls back to Haiku 5.5 (bake-off: 5 s typical, 95% ingredient recall, no failed
+ * calls) instead of Qwen 3.8 Flash (16 s typical, 34 s slow). Haiku brings the anthropic/* Azure
+ * ignore rule into these requests, which also keeps Luna off Azure; Luna still has OpenAI and
+ * Bedrock endpoints.
  */
 export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
-  text: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
-  transform: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
-  substitution: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
-  fridge_match: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
-  remix_related: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
+  text: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  transform: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  substitution: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  fridge_match: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  remix_related: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // Classification over the final recipe text (ADR 017). Not in the PIN-44 eval; follows text.
-  appliances: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
+  appliances: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // Which diets a Hub card fits as written (PIN-83). Classification like appliances; follows it.
-  diets: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
+  diets: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // May this card be a public Hub page (PIN-153)? Classification over the recipe text, like diets.
-  hub_moderation: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
+  hub_moderation: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // Calories (with protein, carbs and fat, PIN-80), time, effort, cost, tags and metric/spoons after
   // a hand edit (PIN-79), and the PIN-80 macros backfill. Not in the PIN-44 eval; these fields came
   // from the text extract on Luna, so it follows text.
-  recipe_estimates: { model: LUNA, fallbacks: [QWEN_FLASH], reasoning: 'none' },
+  recipe_estimates: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   photo: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
   repair: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
   invent_photo: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
-  translate: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
+  // Bake-off: GPT-6.2 Sol ranked best with both judges (first 43% of the time vs 20% for 6.1 Sol),
+  // about 30% faster, same price.
+  translate: { model: SOL_62, fallbacks: [LUNA], reasoning: 'low' },
+  // PIN-77: every app language made in the background after an extraction, and the translation backfill. Eval of
+  // 26 Nov 2026 (25 cases, Sol and Terra twice, Gemini 3.1 Pro judge): Terra as good as 6.2 Sol (MQM 1.80 vs 1.86,
+  // 90% vs 94% with no major error) at $0.0025 vs $0.0058 a language. Luna's Hebrew was clearly worse. Qwen 4 Max
+  // falls back from another vendor (no call errors, second-best of the cheaper models).
+  translate_background: { model: TERRA, fallbacks: [QWEN_MAX], reasoning: 'low' },
+  // Bake-off: 6.1 Sol still ranked first for text prompts, ahead of 6.2 Sol.
   invent_text: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
-  content_gate: { model: MISTRAL_SMALL, fallbacks: [NANO], reasoning: 'none' },
-  video: { model: GEMINI_FLASH, fallbacks: [QWEN_OMNI], reasoning: 'low' },
+  // Bake-off: 30/30 vs Mistral's 29/30, same speed, a third of the price. Its providers are small,
+  // so Mistral stays as the fallback.
+  content_gate: { model: INKLING_MINI, fallbacks: [MISTRAL_SMALL], reasoning: 'none' },
+  // Bake-off: on uploaded clips (Instagram, TikTok, Facebook) Muse Ember matched Gemini 3.5 Flash's
+  // ingredient recall (69%; 78% on Hebrew) at about 1/18 the cost. Gemini is the first fallback, and
+  // the only model for YouTube, which goes as a URL (urlVideoModel).
+  video: { model: MUSE_EMBER, fallbacks: [GEMINI_FLASH, QWEN_OMNI], reasoning: 'low', urlVideoModel: GEMINI_FLASH },
+  // Not in the bake-off, and inventing needs the stronger model; stays on Gemini.
   invent_video: { model: GEMINI_FLASH, fallbacks: [QWEN_OMNI], reasoning: 'low' },
+  // PIN-181 pantry bake-off (eval/results/pantry.md, 26 Nov 2026, 12 models on 30 photos): GPT-6.2 Sol
+  // made up 1 item (unsure, so unticked), found 94% of the food and 96% of what only the label names,
+  // and every item in the Israeli kitchen, at $0.013 a photo. Sonnet 5.5 is as good on recall and the
+  // fastest of the strong models, from another vendor.
+  pantry_scan: { model: SOL_62, fallbacks: [SONNET], reasoning: 'low' },
 };
 
 /** Models that must not reach a given OpenRouter provider. */
@@ -117,24 +149,18 @@ export interface GenerateLlmJsonOptions {
   responseSchema: Record<string, unknown>;
   timeoutMs: number;
   maxOutputTokens: number;
-  /** Error context prefix, e.g. "translateRecipe.ts: translateRecipeWithGemini". */
+  /** Error context prefix, e.g. "translateRecipe.ts: translateRecipeWithLlm". */
   context: string;
 }
 
-/** @deprecated Name kept for import stability. */
-export type GenerateGeminiJsonOptions = GenerateLlmJsonOptions;
-
 export interface GenerateLlmJsonResult<T> {
   data: T;
-  usage: GeminiUsageSnapshot;
+  usage: LlmUsageSnapshot;
   model: string;
   durationMs: number;
   /** USD cost reported by OpenRouter (`usage.cost`). */
   costUsd?: number;
 }
-
-/** @deprecated Name kept for import stability. */
-export type GenerateGeminiJsonResult<T> = GenerateLlmJsonResult<T>;
 
 /**
  * Eval-only (eval/run.ts): pin each call to one model with no fallbacks, so a
@@ -207,7 +233,7 @@ export function resolveTaskModel(kind: string, tier?: 'fast' | 'standard'): Task
     rawReasoning === 'none' || rawReasoning === 'low' || rawReasoning === 'medium'
       ? rawReasoning
       : base.reasoning;
-  return { model, fallbacks, reasoning };
+  return { model, fallbacks, reasoning, ...(base.urlVideoModel ? { urlVideoModel: base.urlVideoModel } : {}) };
 }
 
 /** Every slug the defaults can send to OpenRouter. The live-slug test checks these. */
@@ -216,6 +242,7 @@ export function defaultModelSlugs(): string[] {
   for (const config of Object.values(TASK_MODELS)) {
     slugs.add(config.model);
     config.fallbacks.forEach((m) => slugs.add(m));
+    if (config.urlVideoModel) slugs.add(config.urlVideoModel);
   }
   return [...slugs].sort();
 }
@@ -311,6 +338,18 @@ class InvalidLlmJsonError extends AppError {
   }
 }
 
+/** The model answered (HTTP 200) with no content: a refusal, a content filter, or out of tokens. */
+class EmptyLlmContentError extends AppError {
+  constructor(
+    context: string,
+    readonly usedModel: string,
+    finishReason: string,
+  ) {
+    super(context, 'OpenRouter returned no content', { model: usedModel, finishReason });
+    this.name = 'EmptyLlmContentError';
+  }
+}
+
 /** Characters of the answer logged on each side of where JSON.parse stopped. */
 const JSON_ERROR_WINDOW = 80;
 
@@ -344,10 +383,10 @@ export async function generateOpenRouterJson<T>(
 ): Promise<GenerateLlmJsonResult<T>> {
   const task = resolveTaskModel(options.kind, options.tier);
   const pinned = evalModel();
-  const model = pinned ?? options.model ?? task.model;
   // Only Gemini on AI Studio fetches a YouTube URL. A fallback would get a link it can't
   // open and could answer from the text alone, so a URL video fails cleanly instead.
   const hasUrlVideo = options.parts.some((p) => 'fileData' in p);
+  const model = pinned ?? options.model ?? (hasUrlVideo && task.urlVideoModel ? task.urlVideoModel : task.model);
   const fallbacks = pinned || hasUrlVideo ? [] : task.fallbacks.filter((m) => m !== model);
   const reasoning = evalHook?.reasoning?.() ?? task.reasoning;
   const started = Date.now();
@@ -360,13 +399,16 @@ export async function generateOpenRouterJson<T>(
       timeoutMs: options.timeoutMs,
     });
   } catch (err) {
-    if (!(err instanceof InvalidLlmJsonError)) throw err;
-    // OpenRouter's models[] only covers provider errors. A 200 with broken JSON never
-    // reaches the fallback, so retry on it here (extract-recipe, 21 Nov 2026).
+    if (!(err instanceof InvalidLlmJsonError || err instanceof EmptyLlmContentError)) throw err;
+    // OpenRouter's models[] only covers provider errors. A 200 with broken JSON (extract-recipe,
+    // 21 Nov 2026) or with no content at all never reaches the fallback, so retry on it here.
+    // inkling-2-mini on Relace began stopping at max_tokens with no content on some image +
+    // title inputs (content_gate, 26 Nov 2026), which failed those imports with gate_unavailable.
+    const problem = err instanceof EmptyLlmContentError ? 'no content' : 'invalid JSON';
     const next = modelsAfter([model, ...fallbacks], err.usedModel);
     const remainingMs = options.timeoutMs - (Date.now() - started);
     if (next.length === 0 || remainingMs < MIN_RETRY_MS) {
-      console.error('[openrouter] invalid JSON, not retrying', {
+      console.error(`[openrouter] ${problem}, not retrying`, {
         model: err.usedModel,
         kind: options.kind,
         reason: next.length === 0 ? 'no_fallback' : 'no_time',
@@ -374,7 +416,7 @@ export async function generateOpenRouterJson<T>(
       });
       throw err;
     }
-    console.warn('[openrouter] invalid JSON, retrying on fallback', {
+    console.warn(`[openrouter] ${problem}, retrying on fallback`, {
       failedModel: err.usedModel,
       model: next[0],
       kind: options.kind,
@@ -389,7 +431,10 @@ export async function generateOpenRouterJson<T>(
   }
 }
 
-/** One chat completion. Throws InvalidLlmJsonError when the answer doesn't parse. */
+/**
+ * One chat completion. Throws InvalidLlmJsonError when the answer doesn't parse and
+ * EmptyLlmContentError when there is no answer; the caller retries both on the next model.
+ */
 async function requestOpenRouterJson<T>(
   options: GenerateLlmJsonOptions,
   apiKey: string,
@@ -527,10 +572,7 @@ async function requestOpenRouterJson<T>(
       finishReason: choice?.finish_reason,
       nativeFinishReason: choice?.native_finish_reason,
     });
-    throw new AppError(options.context, 'OpenRouter returned no content', {
-      model: usedModel,
-      finishReason: choice?.finish_reason ?? 'unknown',
-    });
+    throw new EmptyLlmContentError(options.context, usedModel, choice?.finish_reason ?? 'unknown');
   }
 
   let data: T;
@@ -556,7 +598,7 @@ async function requestOpenRouterJson<T>(
   const thoughtsTokenCount =
     Number(payload.usage?.completion_tokens_details?.reasoning_tokens ?? 0) || 0;
   const costUsd = Number(payload.usage?.cost);
-  const usage: GeminiUsageSnapshot = {
+  const usage: LlmUsageSnapshot = {
     model: usedModel,
     kind: options.kind,
     promptTokenCount,
@@ -591,6 +633,6 @@ export async function generateLlmJson<T>(
 }
 
 /** Models occasionally emit U+0000 inside accented words under structured output. */
-export function sanitizeGeminiText(value: string): string {
+export function sanitizeLlmText(value: string): string {
   return value.replace(/\u0000/g, '');
 }

@@ -25,9 +25,17 @@ export const LOCKABLE_FIELDS = [
 ] as const;
 export type LockedField = (typeof LOCKABLE_FIELDS)[number];
 
-/** Matches the recipes_recalc_pending_known CHECK. */
+/** The AI-derived content fields a save can recalculate (recipeEditPlan.ts). */
 export const RECALC_FIELDS = [...LOCKABLE_FIELDS, 'ingredient_amounts'] as const;
 export type RecalcField = (typeof RECALC_FIELDS)[number];
+
+/**
+ * Everything recalc_pending can hold: the recalculated fields, and 'image' while a picture is being
+ * drawn because the owner asked for one (photo `generate`, recipeImage.ts). Matches the recipes_recalc_pending_known CHECK.
+ * The apps' RECALC_FIELDS (shared/types/recipe.ts) is this list.
+ */
+export const PENDING_FIELDS = [...RECALC_FIELDS, 'image'] as const;
+export type PendingField = (typeof PENDING_FIELDS)[number];
 
 /** src/lib/appLanguages.ts APP_LANGUAGES codes. */
 export const APP_LANGUAGE_CODES = ['ar', 'en', 'es', 'he', 'ru'] as const;
@@ -52,9 +60,11 @@ export interface Instruction {
   timestamp_seconds?: number;
 }
 
+/** `generate`: the owner asked Pinch to draw a picture (PIN-169). It replaces the saved one, if any, once drawn. */
 export type RecipeEditPhoto =
   | { action: 'keep' }
   | { action: 'remove' }
+  | { action: 'generate' }
   | { action: 'replace'; base64: string; mime_type: string };
 
 export interface RecipeEditContent {
@@ -107,12 +117,32 @@ export interface RecipeImportSource {
   source_language: string | null;
 }
 
-/** The recipes_platform_check values an import can have. */
-export const IMPORT_PLATFORMS = ['youtube', 'instagram', 'tiktok', 'facebook', 'pinterest', 'web', 'photo'] as const;
+/**
+ * The recipes_platform_check values an import can have. `unknown` only with `manual`: a written text (ADR 032), which
+ * extract-recipe saves as a written recipe with no link.
+ */
+export const IMPORT_PLATFORMS = [
+  'youtube',
+  'instagram',
+  'tiktok',
+  'facebook',
+  'pinterest',
+  'web',
+  'photo',
+  'unknown',
+] as const;
 export type ImportPlatform = (typeof IMPORT_PLATFORMS)[number];
 
 /** The recipes_extraction_source_check values extract-recipe produces. */
-export const IMPORT_EXTRACTION_SOURCES = ['description', 'comments', 'captions', 'video', 'web', 'photo'] as const;
+export const IMPORT_EXTRACTION_SOURCES = [
+  'description',
+  'comments',
+  'captions',
+  'video',
+  'web',
+  'photo',
+  'manual',
+] as const;
 export type ImportExtractionSource = (typeof IMPORT_EXTRACTION_SOURCES)[number];
 
 export type RecipeEditField =
@@ -148,7 +178,7 @@ export type SaveRecipeEditResult =
   | {
       status: 'saved';
       recipe: Record<string, unknown>;
-      recalculating: RecalcField[];
+      recalculating: PendingField[];
       recalculation: 'started' | 'none' | 'limited';
     }
   | { status: 'blocked'; reasons: RecipeEditBlockReason[] }
@@ -212,6 +242,7 @@ function parsePhoto(value: unknown): RecipeEditPhoto | null {
   if (!isRecord(value)) return { action: 'keep' };
   if (value.action === 'keep' || value.action === undefined) return { action: 'keep' };
   if (value.action === 'remove') return { action: 'remove' };
+  if (value.action === 'generate') return { action: 'generate' };
   if (value.action === 'replace' && typeof value.base64 === 'string') {
     return { action: 'replace', base64: value.base64, mime_type: str(value.mime_type) || 'image/jpeg' };
   }
@@ -276,8 +307,11 @@ function parseImportSource(value: unknown): RecipeImportSource | null {
   const extraction_source = IMPORT_EXTRACTION_SOURCES.find((s) => s === value.extraction_source);
   if (!platform || !extraction_source) return null;
   const original_url = httpUrl(value.original_url);
-  // Only a photo import has no link.
-  if (!original_url && platform !== 'photo') return null;
+  // A written text (ADR 032) is the one import with no platform, and it has no link either.
+  const written = platform === 'unknown' || extraction_source === 'manual';
+  if (written && (platform !== 'unknown' || extraction_source !== 'manual' || original_url)) return null;
+  // Only a photo import and a written one have no link.
+  if (!original_url && platform !== 'photo' && !written) return null;
   const language = str(value.source_language).trim().toLowerCase();
   return {
     original_url,

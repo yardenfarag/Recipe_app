@@ -72,7 +72,7 @@ export function OverviewTab({
                 <span
                   aria-hidden
                   className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold",
+                    "grid h-5 w-5 shrink-0 place-items-center rounded-md text-xs font-bold",
                     h.tone === "good" ? "bg-success-soft text-success" : h.tone === "bad" ? "bg-danger-soft text-danger" : "bg-element text-muted",
                   )}
                 >
@@ -90,6 +90,7 @@ export function OverviewTab({
               { label: "Extracted a recipe", count: num(f.extracted) },
               { label: "Saved a recipe", count: num(f.saved) },
               { label: "Saved 3+ recipes", count: num(f.saved_3) },
+              { label: "Cooked a recipe", count: num(f.cooked) },
               { label: "Bought credits", count: num(f.purchased) },
             ]}
           />

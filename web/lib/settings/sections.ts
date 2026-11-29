@@ -1,15 +1,30 @@
 import {
+  Archive,
   CircleHelp,
   Coins,
+  House,
   Languages,
+  Mail,
   Palette,
+  Refrigerator,
   Scale,
   UserRound,
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 
-export type SettingsSectionId = "account" | "credits" | "recipe" | "appearance" | "language" | "support" | "legal";
+export type SettingsSectionId =
+  | "account"
+  | "credits"
+  | "recipe"
+  | "household"
+  | "pantry"
+  | "recipes"
+  | "appearance"
+  | "language"
+  | "emails"
+  | "support"
+  | "legal";
 
 export type SettingsSection = {
   id: SettingsSectionId;
@@ -24,9 +39,7 @@ export type SettingsSection = {
 /**
  * The settings pages, in menu order. The paths are the mobile app's (`/settings/recipe`, `/settings/appearance`…), so
  * old links keep working. Account is new on the web: on a wide screen it is also what `/settings` shows.
- *
- * Not here yet, each its own ticket: the PDF cookbook (PIN-142, `/cookbook`, `settings.cookbook`) and downloading or
- * restoring a recipe backup (mobile Settings → Your recipes).
+ * "Your recipes" (`/settings/recipes`) is mobile's group of the same name: the PDF cookbook and the recipe backup.
  */
 export const SETTINGS_GROUPS: { titleKey: string; sections: SettingsSection[] }[] = [
   {
@@ -41,8 +54,15 @@ export const SETTINGS_GROUPS: { titleKey: string; sections: SettingsSection[] }[
     titleKey: "settings.yourSettings",
     sections: [
       { id: "recipe", href: "/settings/recipe", labelKey: "settings.recipePreferences", hintKey: "settings.recipePreferencesHint", icon: UtensilsCrossed },
+      // The people you live with share the list, the pantry and "Always have" (ADR 034). Same path on mobile.
+      { id: "household", href: "/settings/household", labelKey: "household.title", hintKey: "household.settingsHint", icon: House },
+      // What's at home, from photos of the fridge and cupboards (PIN-181). The mobile app's page has the same path.
+      { id: "pantry", href: "/settings/pantry", labelKey: "pantry.title", hintKey: "pantry.settingsHint", icon: Refrigerator },
+      { id: "recipes", href: "/settings/recipes", labelKey: "settings.yourRecipes", hintKey: "settings.yourRecipesHint", icon: Archive },
       { id: "appearance", href: "/settings/appearance", labelKey: "settings.appearance", hintKey: "settings.appearanceHint", icon: Palette },
       { id: "language", href: "/settings/language", labelKey: "settings.languageAndRegion", hintKey: "web.settings.languageHint", icon: Languages },
+      // Tips and reminders by email (PIN-189). The mobile app's page of the same path also has reminder pushes.
+      { id: "emails", href: "/settings/emails", labelKey: "messages.titleWeb", hintKey: "messages.hint", icon: Mail },
     ],
   },
   {
@@ -56,15 +76,11 @@ export const SETTINGS_GROUPS: { titleKey: string; sections: SettingsSection[] }[
 
 export const SETTINGS_SECTIONS = SETTINGS_GROUPS.flatMap((group) => group.sections);
 
-/** Admin pages (PIN-144), shown to admins only. The same paths as the mobile app's. */
-export const ADMIN_LINKS = [
-  { href: "/admin/dashboard", labelKey: "settings.adminDashboard" },
-  { href: "/admin/insights", labelKey: "settings.adminInsights" },
-  { href: "/admin/users", labelKey: "settings.adminPeople" },
-  { href: "/admin/usage", labelKey: "settings.adminUsage" },
-  { href: "/admin/activity", labelKey: "settings.adminActivity" },
-  { href: "/admin/messages", labelKey: "settings.adminMessages" },
-] as const;
+/**
+ * The way into the admin pages (PIN-144), shown to admins only. One row: the admin pages list each other along
+ * their top, so Settings doesn't repeat them.
+ */
+export const ADMIN_LINK = { href: "/admin/dashboard", labelKey: "settings.adminTitle", hintKey: "settings.adminBody" } as const;
 
 /** The settings page at `path` (without the /app base), or null for the settings home (`/settings`). */
 export function settingsSectionFor(path: string): SettingsSection | null {

@@ -19,10 +19,12 @@ export type RecipeDialog =
   | { kind: "translate" }
   | { kind: "tags" }
   | { kind: "collection" }
-  /** Add to the shopping list, at the servings on screen. */
-  | { kind: "list"; servings: number }
+  /** Add to the shopping list, at the servings on screen. `have`: the ingredients (by position) the cook ticked as already at home. */
+  | { kind: "list"; servings: number; have?: number[] }
   | { kind: "note" }
-  | { kind: "repair" };
+  | { kind: "repair" }
+  /** Put the recipe on a day and meal of the plan (PIN-77). */
+  | { kind: "plan" };
 
 /** What "Revert to original" would undo: a remix made on this visit, or a saved kitchen adaptation. */
 export type Adaptation = { kind: "remix"; variant: RecipeVariantKey; summary: string } | { kind: "kitchen"; summary: string | null };
@@ -38,13 +40,19 @@ export type RecipeActions = {
   canRepair: boolean;
   /** The recipe has something from the reader's allergies or dislikes, so "Make it without these" applies. */
   canFix: boolean;
+  /**
+   * What the cook has told Pinch about their kitchen: any allergies or dislikes, and whether "My appliances" is set
+   * up. When there is nothing to fix, the kitchen-fix tile says which of these it checked.
+   */
+  kitchenSetUp: { avoid: boolean; appliances: boolean };
   /** The app's language, when the recipe is in another one and no translation is showing. */
   translateOffer: RecipeLanguageCode | null;
   /** Actions that are running without a dialog. */
   busy: { share: boolean; revert: boolean; translate: boolean; repair: boolean };
   open: (dialog: RecipeDialog) => void;
   share: () => void;
-  markCooked: () => void;
+  /** `from`: the button on the recipe (default) or the one at the end of cook mode, for the `recipe_cooked` event. */
+  markCooked: (from?: "recipe" | "cook_mode") => void;
   revert: () => void;
   showOriginalLanguage: () => void;
   /** Translates into the app's language straight from the notice. */

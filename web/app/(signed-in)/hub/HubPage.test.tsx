@@ -36,6 +36,9 @@ const base = (): Hub => ({
   total: 0,
   listEpoch: 0,
   diets: [],
+  avoidList: { allergies: [], otherAllergies: [], dislikes: [] },
+  avoidsAllergies: false,
+  avoidsDislikes: false,
   search: "",
   setSearch: vi.fn(),
   selectedTags: [],
@@ -75,7 +78,7 @@ beforeEach(() => {
 describe("Hub page", () => {
   it("an empty Hub invites a first Snap", () => {
     renderPage();
-    expect(screen.getByRole("heading", { name: "The hub is just getting started" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "The Hub is just getting started" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Snap a recipe" }).getAttribute("href")).toBe("/add");
   });
 
@@ -95,10 +98,28 @@ describe("Hub page", () => {
     expect(screen.getByText("1 recipe")).toBeDefined();
   });
 
+  it("flags the cook's allergies and dislikes on the cards, and says how the list is sorted (PIN-180)", () => {
+    const peanut = { ...card, id: "c2", title: "Satay", ingredients: [{ name: "peanut butter" }], contains: ["peanuts", "onion"] } as unknown as RecipeCard;
+    const onion = { ...card, id: "c3", title: "Onion tart", ingredients: [{ name: "onion" }], contains: ["onion"] } as unknown as RecipeCard;
+    hub = {
+      ...base(),
+      cards: [card, onion, peanut],
+      total: 3,
+      avoidList: { allergies: ["peanuts"], otherAllergies: [], dislikes: ["Onion"] },
+      avoidsAllergies: true,
+      avoidsDislikes: true,
+    };
+    renderPage();
+    expect(screen.getByText("Has ingredients from your allergies: Peanuts")).toBeDefined();
+    expect(screen.getByText("Has foods you don’t like: Onion")).toBeDefined();
+    expect(screen.getByText("Recipes with your allergies come last.")).toBeDefined();
+    expect(screen.getByText("Recipes with foods you don’t like come later.")).toBeDefined();
+  });
+
   it("when the first load fails, says so and tries again", () => {
     hub = { ...base(), error: "offline" };
     renderPage();
-    expect(screen.getByRole("heading", { name: "Couldn’t load the hub" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Couldn’t load the Hub" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(hub.retry).toHaveBeenCalled();
   });

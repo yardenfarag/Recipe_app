@@ -33,11 +33,17 @@ export const RECIPE_EDIT_DAILY_LIMIT = 40;
 export const FRIDGE_MATCH_DAILY_LIMIT = 8;
 /** Free fridge-match vision calls per UTC day (guest install). */
 export const GUEST_FRIDGE_MATCH_DAILY_LIMIT = 3;
+/**
+ * Pantry scan photos per signed-in user per UTC day (PIN-181). A full setup is 4–10 photos; at about $0.013 a
+ * photo (bake-off, 26 Nov 2026) the cap holds one person to about $0.33 a day. A photo that isn't a kitchen
+ * gives its use back.
+ */
+export const PANTRY_SCAN_DAILY_LIMIT = 25;
 /** Cheap food-gate classifies per UTC day (signed-in). */
 export const CONTENT_GATE_DAILY_LIMIT = 40;
 /** Cheap food-gate classifies per UTC day (guest install). */
 export const GUEST_CONTENT_GATE_DAILY_LIMIT = 12;
-export interface GeminiUsageSnapshot {
+export interface LlmUsageSnapshot {
   model: string;
   kind: string;
   promptTokenCount: number;
@@ -50,15 +56,20 @@ export interface GeminiUsageSnapshot {
 
 /**
  * USD per 1M tokens, used only when OpenRouter did not return `usage.cost`.
- * Rates from OpenRouter's model API, 6 Oct 2026 (docs/research/05-llm-per-task.md).
+ * Rates from OpenRouter's model API, 6 Oct 2026 (docs/research/05-llm-per-task.md); the 23 Nov 2026
+ * bake-off models added from the same API that day. First match wins, so specific names come first.
  */
 const OPENROUTER_RATES: Array<{ match: string; input: number; output: number }> = [
+  { match: 'gpt-6.2-sol', input: 2.0, output: 10.0 },
   { match: 'gpt-6.1-sol', input: 2.0, output: 10.0 },
   { match: 'gpt-6-luna', input: 0.1, output: 0.5 },
   { match: 'gpt-5.4-nano', input: 0.2, output: 1.25 },
   { match: 'gpt-4.1-mini', input: 0.4, output: 1.6 },
   { match: 'claude-sonnet-5.5', input: 2.0, output: 10.0 },
+  { match: 'claude-haiku-5.5', input: 0.1, output: 0.5 },
   { match: 'claude', input: 3.0, output: 15.0 },
+  { match: 'inkling-2-mini', input: 0.07, output: 0.3 },
+  { match: 'muse-ember', input: 0.1, output: 0.5 },
   { match: 'mistral-small', input: 0.15, output: 0.6 },
   { match: 'qwen3.8-omni-flash', input: 0.15, output: 0.47 },
   { match: 'qwen3.8-flash', input: 0.15, output: 0.47 },
@@ -68,7 +79,7 @@ const OPENROUTER_RATES: Array<{ match: string; input: number; output: number }> 
   { match: 'gemini-2.5-flash', input: 0.3, output: 2.5 },
 ];
 
-export function geminiRatesForModel(model: string): { input: number; output: number } {
+export function llmRatesForModel(model: string): { input: number; output: number } {
   const id = model.toLowerCase();
   for (const rate of OPENROUTER_RATES) {
     if (id.includes(rate.match)) return { input: rate.input, output: rate.output };
@@ -76,11 +87,11 @@ export function geminiRatesForModel(model: string): { input: number; output: num
   return { input: GEMINI_INPUT_USD_PER_M, output: GEMINI_OUTPUT_USD_PER_M };
 }
 
-export function estimateGeminiCostUsd(usage: GeminiUsageSnapshot): number {
+export function estimateLlmCostUsd(usage: LlmUsageSnapshot): number {
   if (typeof usage.costUsd === 'number' && Number.isFinite(usage.costUsd)) {
     return Math.max(0, usage.costUsd);
   }
-  const rates = geminiRatesForModel(usage.model);
+  const rates = llmRatesForModel(usage.model);
   const input = usage.promptTokenCount;
   // Google bills thinking tokens at the output rate.
   const output = usage.candidatesTokenCount + usage.thoughtsTokenCount;
@@ -91,19 +102,19 @@ export function estimateScrapeCreatorsCostUsd(credits: number): number {
   return Math.max(0, credits) * SCRAPECREATORS_USD_PER_CREDIT;
 }
 
-export function sumGeminiUsages(usages: GeminiUsageSnapshot[]): {
+export function sumLlmUsages(usages: LlmUsageSnapshot[]): {
   promptTokens: number;
   outputTokens: number;
   thinkingTokens: number;
   totalTokens: number;
-  geminiCostUsd: number;
+  llmCostUsd: number;
   model: string | null;
 } {
   let promptTokens = 0;
   let outputTokens = 0;
   let thinkingTokens = 0;
   let totalTokens = 0;
-  let geminiCostUsd = 0;
+  let llmCostUsd = 0;
   let model: string | null = null;
 
   for (const usage of usages) {
@@ -111,11 +122,11 @@ export function sumGeminiUsages(usages: GeminiUsageSnapshot[]): {
     outputTokens += usage.candidatesTokenCount;
     thinkingTokens += usage.thoughtsTokenCount;
     totalTokens += usage.totalTokenCount;
-    geminiCostUsd += estimateGeminiCostUsd(usage);
+    llmCostUsd += estimateLlmCostUsd(usage);
     model = usage.model;
   }
 
-  return { promptTokens, outputTokens, thinkingTokens, totalTokens, geminiCostUsd, model };
+  return { promptTokens, outputTokens, thinkingTokens, totalTokens, llmCostUsd, model };
 }
 
 /** Rough credit estimates when the provider does not return exact debit counts. */

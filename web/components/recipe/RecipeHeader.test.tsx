@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -78,11 +78,20 @@ describe("RecipeHeader", () => {
     expect(original?.getAttribute("rel")).toContain("noopener");
   });
 
-  it("shows protein, carbs and fat per serving, whatever the servings chosen (PIN-80)", () => {
+  it("shows calories, protein, carbs and fat per serving in their own tile, whatever the servings chosen (PIN-80)", () => {
     const nutrition = { protein_g: 60, carbs_g: 80, fat_g: 36 };
-    const { unmount } = wrap(<RecipeHeader display={displayOf({ nutrition })} servings={6} />);
-    expect(screen.getByTestId("recipe-nutrition").textContent).toBe("Per serving: 30 g protein · 40 g carbs · 18 g fat");
-    unmount();
+    wrap(<RecipeHeader display={displayOf({ nutrition })} servings={6} />);
+    const tile = within(screen.getByRole("group", { name: "Per serving" }));
+    expect(tile.getAllByRole("listitem").map((item) => item.querySelector(".sr-only")?.textContent)).toEqual([
+      "Calories: 200",
+      "Protein: 30 g",
+      "Carbs: 40 g",
+      "Fat: 18 g",
+    ]);
+    // A meter of each macro's share of the calories (4/4/9 a gram): 120, 160 and 162 of 442.
+    expect(tile.getAllByTestId("macro-meter").map((meter) => (meter.firstElementChild as HTMLElement).style.width)).toEqual(["27%", "36%", "37%"]);
+    // The calories are in the tile now, not a fact of their own as well.
+    expect(screen.queryByText("~200 cal/serving")).toBeNull();
   });
 
   it("shows no macros without them, or next to calories the cook set by hand", () => {
@@ -137,6 +146,36 @@ describe("RecipeNotices", () => {
     expect(screen.getByText("Swapped butter for oil.")).toBeDefined();
     expect(screen.getByText("Showing Hebrew")).toBeDefined();
   });
+
+  it("a Hub card in a saved translation offers its original language, and the way back (PIN-77)", () => {
+    const setShowOriginal = vi.fn();
+    const translated = wrap(
+      <RecipeNotices
+        display={displayOf({ source_language: "en" }, { translated: true, contentLanguage: "he" })}
+        avoid={null}
+        languageToggle={{ showingOriginal: false, setShowOriginal, language: "he" }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show original language" }));
+    expect(setShowOriginal).toHaveBeenCalledWith(true);
+    translated.unmount();
+
+    wrap(
+      <RecipeNotices
+        display={displayOf({ source_language: "en" })}
+        avoid={null}
+        languageToggle={{ showingOriginal: true, setShowOriginal, language: "he" }}
+      />,
+    );
+    expect(screen.getByText("This recipe is in English")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Translate to Hebrew" }));
+    expect(setShowOriginal).toHaveBeenLastCalledWith(false);
+  });
+
+  it("a translated recipe without actions or a toggle has no Show original button", () => {
+    wrap(<RecipeNotices display={displayOf({}, { translated: true, contentLanguage: "he" })} avoid={null} />);
+    expect(screen.queryByRole("button", { name: "Show original language" })).toBeNull();
+  });
 });
 
 describe("with recipe actions (a saved recipe's page)", () => {
@@ -145,15 +184,39 @@ describe("with recipe actions (a saved recipe's page)", () => {
   const inContext = (ui: React.ReactNode, actions: RecipeActions) =>
     wrap(<RecipeActionsContext.Provider value={actions}>{ui}</RecipeActionsContext.Provider>);
 
-  it("adds Edit and Share beside the title, and takes the collections from the page", () => {
+  it("adds Share and a more menu with Edit and Delete, and takes the collections from the page", async () => {
     const display = displayOf();
     const actions = fakeActions(display, { collections: [{ id: "c9", name: "Sundays", recipeIds: ["r1"] }] as RecipeActions["collections"] });
-    inContext(<RecipeHeader display={display} servings={2} onToggleFavorite={vi.fn()} />, actions);
-    expect(screen.getByRole("link", { name: "Edit recipe" }).getAttribute("href")).toBe("/recipe/edit?id=r1");
+    const onDelete = vi.fn();
+    inContext(<RecipeHeader display={display} servings={2} onToggleFavorite={vi.fn()} onDelete={onDelete} />, actions);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More options" }), { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Edit recipe" })).getAttribute("href")).toBe("/recipe/edit?id=r1");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(actions.share).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: "Open collection Sundays" })).toBeDefined();
     expect(screen.queryByText("Weeknights")).toBeNull();
+  });
+
+  it("has 'I cooked this', and 'Cooked it again' once it has been cooked", () => {
+    const display = displayOf();
+    const actions = fakeActions(display);
+    const { unmount } = inContext(<RecipeHeader display={display} servings={2} />, actions);
+    fireEvent.click(screen.getByRole("button", { name: "I cooked this" }));
+    expect(actions.markCooked).toHaveBeenCalledOnce();
+    unmount();
+
+    const cooked = displayOf({ last_cooked_at: "2026-11-01T00:00:00Z" });
+    inContext(<RecipeHeader display={cooked} servings={2} />, fakeActions(cooked));
+    expect(screen.getByRole("button", { name: "Cooked it again" })).toBeDefined();
+  });
+
+  it("shows where the recipe was saved from, and the cost as a tier, never an amount", () => {
+    wrap(<RecipeHeader display={displayOf({ platform: "tiktok", original_url: "https://www.tiktok.com/@lazy.chef/video/1" })} servings={2} />);
+    expect(screen.getByText("Saved from TikTok · @lazy.chef")).toBeDefined();
+    expect(screen.getByText("Budget")).toBeDefined();
+    expect(screen.queryByText(/\$/)).toBeNull();
   });
 
   it("offers Add tags, or Edit tags once there are some", () => {
@@ -183,6 +246,25 @@ describe("with recipe actions (a saved recipe's page)", () => {
     inContext(<RecipeHeader display={display} servings={2} />, actions);
     fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
     expect(actions.open).toHaveBeenCalledWith({ kind: "note" });
+  });
+
+  it("holds the picture's place with a loader while Pinch draws one, then marks the drawing as AI", () => {
+    const drawing = displayOf();
+    const { unmount } = inContext(<RecipeHeader display={drawing} servings={2} />, fakeActions(drawing, { updatingFields: ["image"] }));
+    expect(screen.getByTestId("drawing-picture").textContent).toBe("Drawing a picture…");
+    expect(screen.getByRole("status")).toBeDefined();
+    unmount();
+
+    const drawn = displayOf({ image_url: "https://example.com/ai/soup.jpg", image_generated: true });
+    const second = inContext(<RecipeHeader display={drawn} servings={2} />, fakeActions(drawn));
+    expect(screen.queryByTestId("drawing-picture")).toBeNull();
+    expect(screen.getByRole("img", { name: "AI image" })).toBeDefined();
+    second.unmount();
+
+    // A photo is never marked, and nothing waits when no picture is being drawn.
+    inContext(<RecipeHeader display={displayOf({ image_url: "https://example.com/soup.jpg" })} servings={2} />, fakeActions(drawing));
+    expect(screen.queryByTestId("ai-image-mark")).toBeNull();
+    expect(screen.queryByTestId("drawing-picture")).toBeNull();
   });
 });
 

@@ -6,29 +6,33 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { hubCardFlag, hubCardFlagLabel, hubCardFlagText } from "@shared/lib/hubAvoid";
 import { hubCardDetail } from "@shared/lib/hubCards";
 import { recipeCardToListRecipe } from "@shared/lib/recipeCardMap";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { HubToolbar } from "@/components/hub/HubToolbar";
+import { LibraryTabs } from "@/components/library/LibraryTabs";
 import { navItem } from "@/components/shell/nav";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Spinner } from "@/components/ui/Spinner";
+import { tileClasses } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { hubAddressQuery, hubFiltersActive, hubFiltersFromAddress, rememberHubQuery } from "@/lib/hub/hubAddress";
 import { useHub } from "@/lib/hub/useHub";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
 
 const GRID = "gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]";
-const LIST = "gap-3 xl:grid-cols-2";
+const LIST = "gap-4 xl:grid-cols-2";
 
 /**
  * Cooking Hub: recipes other people already snapped from public links, free to add to your library. Search, source,
- * tags and sort narrow it with the same shared query as the mobile app; recipes that fit your diets come first.
+ * tags and sort narrow it with the same shared query as the mobile app. It is sorted for you: recipes that fit your diets
+ * come first, ones with foods you don't like lower, ones with your allergies last, and those carry a flag (PIN-180).
  * The chosen filters live in the address, and the list loads more as you scroll.
  */
 function HubScreen() {
@@ -100,8 +104,18 @@ function HubScreen() {
     }
   }, [hub.diets, language, t]);
 
+  const { avoidList } = hub;
+  const flags = useMemo(() => {
+    const byCard = new Map<string, { kind: "allergy" | "dislike"; text: string; label: string }>();
+    for (const card of cards) {
+      const flag = hubCardFlag(card, avoidList);
+      if (flag) byCard.set(card.id, { kind: flag.kind, text: hubCardFlagText(flag, t), label: hubCardFlagLabel(flag, t) });
+    }
+    return byCard;
+  }, [cards, avoidList, t]);
+
   const count = hub.total || cards.length;
-  const countText = querying ? t("hub.searching") : count === 1 ? t("library.recipeCountOne", { count }) : t("library.recipeCountOther", { count });
+  const countText = querying ? t("hub.searching") : t("library.recipeCount", { count });
 
   // Cards are showing but the last load failed: say so where it happened, with a way to try again.
   const retryAlert = (
@@ -115,6 +129,7 @@ function HubScreen() {
 
   return (
     <>
+      <LibraryTabs current="hub" />
       <PageHeader title={t("hub.title")} subtitle={t("hub.subtitle")} tabTitle={t("tabs.hub")} />
 
       <HubToolbar
@@ -147,6 +162,8 @@ function HubScreen() {
                 {countText}
               </p>
               {dietNames && cards.length > 0 ? <p className="text-muted">{t("web.hub.dietFirst", { diets: dietNames })}</p> : null}
+              {hub.avoidsAllergies && cards.length > 0 ? <p className="text-muted">{t("web.hub.avoidLastAllergies")}</p> : null}
+              {hub.avoidsDislikes && cards.length > 0 ? <p className="text-muted">{t("web.hub.avoidLastDislikes")}</p> : null}
             </div>
 
             {error && !hub.errorLoadingMore ? <div className="mb-4">{retryAlert}</div> : null}
@@ -176,6 +193,7 @@ function HubScreen() {
                       trackId="hub.recipe"
                       variant={layout}
                       detail={hubCardDetail(card, t)}
+                      flag={flags.get(card.id)}
                     />
                   </li>
                 ))}
@@ -216,7 +234,7 @@ function Skeleton({ layout, label }: { layout: "grid" | "list"; label: string })
       <span className="sr-only">{label}</span>
       <div aria-hidden className={cn("grid motion-safe:animate-pulse", layout === "grid" ? GRID : LIST)}>
         {Array.from({ length: layout === "grid" ? 8 : 6 }, (_, index) => (
-          <div key={index} className={cn("rounded-3xl border border-frosted-border bg-surface", layout === "grid" ? "h-72" : "h-24")} />
+          <div key={index} className={layout === "grid" ? "aspect-square rounded-[18px] bg-element md:aspect-[4/3] md:rounded-[22px]" : tileClasses({ size: "md", className: "h-24" })} />
         ))}
       </div>
     </div>

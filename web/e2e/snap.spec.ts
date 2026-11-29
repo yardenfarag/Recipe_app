@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { resetLibrary, resetTestUserLanguage } from "./admin";
+import { stubSaveRecipeEdit } from "./editorSeed";
 import { signInWithPassword } from "./helpers";
 import { importedRecipe, PHOTO_PNG, SOURCE_LINKS, stubImports } from "./snapSeed";
 import { TEST_USER } from "./testUser";
@@ -23,8 +24,12 @@ async function openSnap(page: Page) {
 
 const linkField = (page: Page) => page.getByLabel("Recipe URL");
 const snapButton = (page: Page) => page.getByRole("button", { name: "Snap", exact: true });
+/** A Snap's recipe is saved for the cook as it comes in, and opens with this strip (PR #104). */
+const savedStrip = (page: Page) => page.getByRole("status").filter({ hasText: "Saved to your Library" });
+/** The recipe opened right after an automatic save. */
+const JUST_SAVED = /\/app\/recipe\/[0-9a-f-]{36}\?justSaved=1$/;
 
-test("a link from each supported source imports, previews and saves", async ({ page }) => {
+test("a link from each supported source imports, is saved, and opens", async ({ page }) => {
   await resetLibrary([]);
   const calls = await stubImports(page, {
     "extract-recipe": SOURCE_LINKS.map(({ platform, url }) => ({
@@ -37,13 +42,15 @@ test("a link from each supported source imports, previews and saves", async ({ p
     await page.goto("/app/add");
     await linkField(page).fill(url);
     await snapButton(page).click();
-    await expect(page).toHaveURL(/\/app\/recipe\/preview$/);
-    await expect(page.locator("#main h1")).toHaveText(`Pasta from ${platform}`);
+    // No Save to tap: it's already in the Library.
+    await expect(page).toHaveURL(JUST_SAVED);
+    await expect(page.locator("#main h1:visible")).toHaveText(`Pasta from ${platform}`);
     await expect(page.getByRole("region", { name: "Ingredients" })).toContainText("spaghetti");
-    // Not saved yet: no heart.
-    await expect(page.getByRole("button", { name: /favorites/ })).toHaveCount(0);
-    await page.getByRole("button", { name: "Save recipe" }).click();
-    await expect(page.getByText("In your kitchen")).toBeVisible();
+    await expect(savedStrip(page)).toBeVisible();
+  }
+
+  await page.goto("/app");
+  for (const { platform } of SOURCE_LINKS) {
     await expect(page.getByRole("link", { name: `Pasta from ${platform}` })).toBeVisible();
   }
 
@@ -62,10 +69,12 @@ test("a photo chosen from the computer imports and saves", async ({ page }) => {
   });
   await openSnap(page);
   await page.locator('input[type="file"]').setInputFiles({ name: "card.png", mimeType: "image/png", buffer: PHOTO_PNG });
-  await expect(page.locator("#main h1")).toHaveText("Grandma's Cake");
+  await expect(page.locator("#main h1:visible")).toHaveText("Grandma's Cake");
+  await expect(page).toHaveURL(JUST_SAVED);
+  await expect(savedStrip(page)).toBeVisible();
   expect(calls[0].body.image_mime).toBe("image/jpeg");
   expect(String(calls[0].body.image_base64).length).toBeGreaterThan(100);
-  await page.getByRole("button", { name: "Save recipe" }).click();
+  await page.goto("/app");
   await expect(page.getByRole("link", { name: "Grandma's Cake" })).toBeVisible();
 });
 
@@ -85,7 +94,7 @@ test("a PDF chosen from the computer imports as is, and one with no recipe says 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.locator('input[type="file"]').setInputFiles(pdf);
-  await expect(page.locator("#main h1")).toHaveText("Printed Lasagne");
+  await expect(page.locator("#main h1:visible")).toHaveText("Printed Lasagne");
   expect(calls[1].body.pdf_base64).toBe(pdf.buffer.toString("base64"));
   expect(calls[1].body.image_base64).toBeUndefined();
 });
@@ -104,21 +113,40 @@ test("a photo dropped onto the page imports", async ({ page }) => {
   }, PHOTO_PNG.toString("base64"));
   await page.dispatchEvent("#main", "dragenter", { dataTransfer: data });
   await page.dispatchEvent("#main", "drop", { dataTransfer: data });
-  await expect(page.locator("#main h1")).toHaveText("Dropped Soup");
+  await expect(page.locator("#main h1:visible")).toHaveText("Dropped Soup");
   expect(calls).toHaveLength(1);
 });
 
-test("a link pasted anywhere on the page lands in the link field", async ({ page }) => {
-  await resetLibrary([]);
-  await stubImports(page, {});
-  await openSnap(page);
-  await page.evaluate((url) => {
-    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
-    event.clipboardData?.setData("text/plain", `Try this: ${url}`);
-    document.body.dispatchEvent(event);
-  }, SOURCE_LINKS[0].url);
-  await expect(linkField(page)).toHaveValue(SOURCE_LINKS[0].url);
-  await expect(linkField(page)).toBeFocused();
+test.describe("pasting", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("Ctrl+V anywhere on the page imports a copied link", async ({ page }) => {
+    await resetLibrary([]);
+    const { platform, url } = SOURCE_LINKS[0];
+    const calls = await stubImports(page, {
+      "extract-recipe": { body: { status: "full", platform, recipe: importedRecipe("Pasted Pasta", { platform, original_url: url }) } },
+    });
+    await openSnap(page);
+    // Copied with a few words around it, as a share sheet does; then a real keyboard paste, outside any field.
+    await page.evaluate((link) => navigator.clipboard.writeText(`Try this: ${link}`), url);
+    await page.locator("#main h1:visible").click();
+    await page.keyboard.press("Control+V");
+    await expect(page.locator("#main h1:visible")).toHaveText("Pasted Pasta");
+    expect(calls.map((call) => call.fn)).toEqual(["extract-recipe"]);
+  });
+
+  test("pasting a link already in the library opens it, without importing again", async ({ page }) => {
+    const { url } = SOURCE_LINKS[0];
+    await resetLibrary([{ title: "Saved Before", original_url: url, platform: "youtube" }]);
+    const calls = await stubImports(page, {});
+    await openSnap(page);
+    await page.evaluate((link) => navigator.clipboard.writeText(link), url);
+    await page.locator("#main h1:visible").click();
+    await page.keyboard.press("Control+V");
+    await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}$/);
+    await expect(page.locator("#main h1:visible")).toHaveText("Saved Before");
+    expect(calls).toHaveLength(0);
+  });
 });
 
 test("Guess the recipe guesses from a food link", async ({ page }) => {
@@ -135,7 +163,7 @@ test("Guess the recipe guesses from a food link", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Guess the recipe" })).toBeVisible();
   await page.getByLabel("Food link").fill(SOURCE_LINKS[1].url);
   await page.getByRole("button", { name: "Guess the recipe", exact: true }).click();
-  await expect(page.locator("#main h1")).toHaveText("Guessed Ramen");
+  await expect(page.locator("#main h1:visible")).toHaveText("Guessed Ramen");
   await expect(page.getByText("Guessed", { exact: true }).first()).toBeVisible();
   expect(calls[0]).toMatchObject({ fn: "invent-recipe", body: { url: SOURCE_LINKS[1].url, language: "en" } });
 });
@@ -151,9 +179,9 @@ test("a dish without a written recipe offers Guess the recipe", async ({ page })
   await snapButton(page).click();
   const dialog = page.getByRole("dialog", { name: "Guess the recipe?" });
   await expect(dialog).toContainText("This looks like pad thai");
-  await expect(dialog.getByRole("button", { name: "Extract anyway" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "It has a recipe — read it" })).toBeVisible();
   await dialog.getByRole("button", { name: "Guess the recipe" }).click();
-  await expect(page.locator("#main h1")).toHaveText("Pad Thai");
+  await expect(page.locator("#main h1:visible")).toHaveText("Pad Thai");
   expect(calls[1]).toMatchObject({ fn: "invent-recipe", body: { already_gated: true } });
 });
 
@@ -194,7 +222,7 @@ test("failures say what the mobile app says, and nothing opens", async ({ page }
 
   await linkField(page).fill(url);
   await snapButton(page).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Something went wrong. Please try again." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Something went wrong. Try again." })).toBeVisible();
   await expect(page.getByText(/Edge Function/)).toHaveCount(0);
   await expect(page).toHaveURL(/\/app\/add$/);
 });
@@ -204,28 +232,96 @@ test("a link that is already saved opens the saved recipe, without importing", a
   const calls = await stubImports(page, {});
   await openSnap(page);
   await linkField(page).fill(SOURCE_LINKS[4].url);
-  await expect(page.getByText("This link was already in your library.")).toBeVisible();
+  await expect(page.getByText("This link was already in your Library.")).toBeVisible();
   await snapButton(page).click();
   await expect(page).toHaveURL(new RegExp(`/app/recipe/${id}$`));
-  await expect(page.locator("#main h1")).toHaveText("Saved Pasta");
+  await expect(page.locator("#main h1:visible")).toHaveText("Saved Pasta");
   expect(calls).toHaveLength(0);
 });
 
-test("Discard drops the preview and goes back to Snap", async ({ page }) => {
+test("Remove takes a recipe that was just saved back out, and goes back to Snap", async ({ page }) => {
   await resetLibrary([]);
   await stubImports(page, { "extract-recipe": { body: { status: "full", platform: "web", recipe: importedRecipe("Unwanted Stew") } } });
   await openSnap(page);
   await linkField(page).fill(SOURCE_LINKS[4].url);
   await snapButton(page).click();
-  await expect(page.locator("#main h1")).toHaveText("Unwanted Stew");
-  // A reload keeps the paid import.
+  await expect(page).toHaveURL(JUST_SAVED);
+  await savedStrip(page).getByRole("button", { name: "Remove" }).click();
+  // It cost a credit, so it asks first and says the credit isn't given back.
+  const confirm = page.getByRole("dialog", { name: "Remove this recipe?" });
+  await expect(confirm).toContainText("the credit it used isn't given back");
+  await confirm.getByRole("button", { name: "Remove" }).click();
+  await expect(page).toHaveURL(/\/app\/add$/);
+  await expect(page.getByText("Removed from your Library")).toBeVisible();
+  await page.goto("/app");
+  await expect(page.getByRole("link", { name: "Unwanted Stew" })).toHaveCount(0);
+});
+
+test("when the save fails, the preview keeps the recipe, and Discard drops it", async ({ page }) => {
+  await resetLibrary([]);
+  await stubImports(page, { "extract-recipe": { body: { status: "full", platform: "web", recipe: importedRecipe("Unwanted Stew") } } });
+  // The automatic save can't reach the database: the paid import must not be lost.
+  const failSaves = async (route: Route) =>
+    route.request().method() === "POST" ? route.fulfill({ status: 503, json: { message: "Service unavailable" } }) : route.fallback();
+  const recipesTable = (url: URL) => url.pathname.endsWith("/rest/v1/recipes");
+  await page.route(recipesTable, failSaves);
+  await openSnap(page);
+  await linkField(page).fill(SOURCE_LINKS[4].url);
+  await snapButton(page).click();
+  await expect(page).toHaveURL(/\/app\/recipe\/preview$/);
+  await expect(page.locator("#main h1:visible")).toHaveText("Unwanted Stew");
+  await expect(page.getByRole("button", { name: "Save recipe" })).toBeVisible();
+  // A reload keeps it.
   await page.reload();
-  await expect(page.locator("#main h1")).toHaveText("Unwanted Stew");
+  await expect(page.locator("#main h1:visible")).toHaveText("Unwanted Stew");
+  await page.unroute(recipesTable, failSaves);
   await page.getByRole("button", { name: /Discard|web\.snap\.discard/ }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: /Discard|web\.snap\.discard/ }).click();
   await expect(page).toHaveURL(/\/app\/add$/);
   await page.goto("/app/recipe/preview");
   await expect(page.getByText("Nothing to preview yet. Snap a recipe first.")).toBeVisible();
+});
+
+test("a link that can't be read offers ways on, and Try again gets the recipe", async ({ page }) => {
+  await resetLibrary([]);
+  const calls = await stubImports(page, {
+    "extract-recipe": [
+      { body: { status: "failed", platform: "tiktok", code: "extraction_timeout" } },
+      { body: { status: "full", platform: "tiktok", recipe: importedRecipe("Second Try Noodles", { platform: "tiktok", original_url: SOURCE_LINKS[2].url }) } },
+    ],
+  });
+  await openSnap(page);
+  await linkField(page).fill(SOURCE_LINKS[2].url);
+  await snapButton(page).click();
+  const alert = page.getByRole("alert").filter({ hasText: "took too long" });
+  await expect(alert).toContainText("Other ways to get this recipe:");
+  await expect(alert.getByRole("button", { name: "Use a screenshot" })).toBeVisible();
+  await expect(alert.getByRole("button", { name: "Guess the recipe" })).toBeVisible();
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL(JUST_SAVED);
+  await expect(page.locator("#main h1:visible")).toHaveText("Second Try Noodles");
+  expect(calls.map((call) => call.body.url)).toEqual([SOURCE_LINKS[2].url, SOURCE_LINKS[2].url]);
+});
+
+test("a partial import opens in the editor to be finished, and saves (PIN-146)", async ({ page }) => {
+  await resetLibrary([]);
+  await stubImports(page, {
+    "extract-recipe": { body: { status: "partial", platform: "web", recipe: importedRecipe("Half Soup", { instructions: [], extraction_status: "partial", original_url: SOURCE_LINKS[4].url }) } },
+  });
+  await stubSaveRecipeEdit(page, undefined, { othersFallBack: true });
+  await openSnap(page);
+  await linkField(page).fill(SOURCE_LINKS[4].url);
+  await snapButton(page).click();
+  await expect(page.getByRole("status").filter({ hasText: "Want to add the steps yourself?" })).toBeVisible();
+  await page.getByRole("link", { name: "Fill it in myself" }).click();
+  await expect(page).toHaveURL(/\/app\/recipe\/edit\?from=import$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Finish the recipe" })).toBeVisible();
+  await expect(page.getByText("The source left out the steps.")).toBeVisible();
+  // The empty step the source left out has the focus.
+  await page.keyboard.type("Simmer for 20 minutes.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("#main h1:visible")).toHaveText("Half Soup");
+  await expect(page.getByText("Simmer for 20 minutes.")).toBeVisible();
 });
 
 test.describe("phone, in Hebrew", () => {

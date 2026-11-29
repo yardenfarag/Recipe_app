@@ -758,7 +758,7 @@ curl -X POST 'https://ccobefeofhnncpgifxel.supabase.co/functions/v1/extract-reci
           <tr><td class="k">Photos</td><td>Skip the ladder. One vision call.</td></tr>
         </tbody>
       </table>
-      <div class="branch"><span>file: <code>_shared/extraction/gemini.ts</code> → <code>extractRecipeWithLadder</code></span><span>video over 180 s → <code>video_too_long</code></span></div></li>
+      <div class="branch"><span>file: <code>_shared/extraction/recipeExtraction.ts</code> → <code>extractRecipeWithLadder</code></span><span>video over 180 s → <code>video_too_long</code></span></div></li>
     <li><b>Classify</b><span><code>full</code>, <code>partial</code> (with <code>missing_fields</code>), or <code>failed</code>.</span><div class="branch"><span class="credit"><b>full or partial → finalize credit</b></span><span class="free"><b>failed → refund</b></span></div></li>
     <li><b>Return</b><span>Re-host the thumbnail in Storage, publish a full result to the Hub unless the user opted out, log usage to <code>ai_usage_events</code>, return JSON. The app opens Preview. Saving is the app's job.</span></li>
   </ol>
@@ -790,6 +790,7 @@ curl -X POST 'https://ccobefeofhnncpgifxel.supabase.co/functions/v1/extract-reci
       <tr><td class="k">Calories, time, cost tier, effort, tags, metric and spoon amounts</td><td colspan="2">Not separate calls on extraction. They are fields in the extraction JSON schema and come from whichever model extracted the recipe.</td><td>Cost is stored as <code>$</code>, <code>$$</code>, <code>$$$</code> and shown per region on the client.</td></tr>
       <tr><td class="k" style="white-space:normal">Recipe edit check<br><code>recipe_edit_check</code></td><td>New (PIN-79)</td><td><code>openai/gpt-6-luna-decisions</code> via the Decisions API, no fallback (fails open)</td><td>One call per Edit recipe or Write a recipe save: is the changed content a real, safe, clean recipe; which AI fields could the edit change; which language a written recipe is in. Blocks only at 0.85 confidence. On error the save goes through on the hard limits.</td></tr>
       <tr><td class="k" style="white-space:normal">Estimates after an edit<br><code>recipe_estimates</code></td><td>New (PIN-79)</td><td><code>openai/gpt-6-luna</code> → <code>qwen/qwen3.8-flash</code>, none</td><td>Re-estimates the fields the edit check flagged, in the background, with the extraction prompt's rules. Free, 40 saves a day. Follows the text extract.</td></tr>
+      <tr><td class="k" style="white-space:normal">Picture for a recipe without a photo<br><code>recipe_image</code></td><td>New</td><td><code>qwen/qwen-image-2.1-turbo</code> → <code>bytedance-seed/seedream-5-0-flash</code> through OpenRouter's image API (<code>llm/imageClient.ts</code>)</td><td>A flat gouache illustration, the same style every time, for a Hub card whose site blocked the photo, and a recipe whose owner chose "Let Pinch draw one" in the editor. About $0.018 and 10 s each, drawn after the response. Picked in a 6-model, 84-image bake-off on 22 Nov 2026. The apps mark it "AI image" (<code>image_generated</code>). Override with <code>OPENROUTER_MODEL_RECIPE_IMAGE</code>.</td></tr>
     </tbody>
   </table></div>
 
@@ -817,7 +818,7 @@ npx -y deno run -A --no-lock --env-file=.env eval/cli.ts report</code></pre>
 
   <h3>Where to look</h3>
   <ul>
-    <li>Code: <code>_shared/llm/llmClient.ts</code>, <code>_shared/extraction/videoInput.ts</code>, <code>_shared/extraction/gemini.ts</code>, <code>_shared/llm/jev.ts</code>, <code>_shared/extraction/contentGate.ts</code>, <code>_shared/extraction/classifyRecipe.ts</code>.</li>
+    <li>Code: <code>_shared/llm/llmClient.ts</code>, <code>_shared/extraction/videoInput.ts</code>, <code>_shared/extraction/recipeExtraction.ts</code>, <code>_shared/llm/jev.ts</code>, <code>_shared/extraction/contentGate.ts</code>, <code>_shared/extraction/classifyRecipe.ts</code>.</li>
     <li>Decisions: <code>docs/adr/015-per-task-models.md</code> (current routing), <code>docs/adr/013</code> (credits and caps), <code>docs/adr/014</code> (invent), <code>docs/research/05-llm-per-task.md</code> (the eval), Linear PIN-28, PIN-44, PIN-45, PIN-46.</li>
     <li>Live numbers: Settings → Admin → Usage in the app. The "AI cost" panel shows cost, calls and tokens per model, per task and per action for the last 24 hours, 7 or 30 days. Each <code>ai_usage_events</code> row stores its per-call breakdown in <code>metadata.llm_calls</code>, so you can also query it directly.</li>
   </ul>
@@ -903,7 +904,8 @@ npm start                                            <span class="c"># scan the 
   <p>Profiles are in <code>eas.json</code>: <code>development</code>, <code>preview</code>, <code>production</code>. Background: <code>docs/adr/009-dev-build-tooling.md</code>.</p>
 
   <h3>Web and the checks you run before a PR</h3>
-  <pre><button class="copy" data-copy>Copy</button><code>npm run web          <span class="c"># http://localhost:8081</span>
+  <pre><button class="copy" data-copy>Copy</button><code>npm run web          <span class="c"># new Next.js app in web/, http://localhost:3000 (npm ci in web/ first)</span>
+npm run web:expo     <span class="c"># old Expo web app, http://localhost:8081</span>
 npm test             <span class="c"># vitest</span>
 npm run typecheck    <span class="c"># tsc --noEmit</span>
 npm run lint         <span class="c"># expo lint</span>
@@ -989,7 +991,7 @@ npx supabase test db                                             <span class="c"
   <table>
     <thead><tr><th>Thing</th><th>Automatic?</th><th>How</th></tr></thead>
     <tbody>
-      <tr><td>Checks on every PR</td><td><span class="tag ok">yes</span></td><td><code>.github/workflows/quality.yml</code>: <code>npm test</code>, <code>typecheck</code>, <code>lint</code>, <code>export:web</code>. Node 22.</td></tr>
+      <tr><td>Checks on every PR</td><td><span class="tag ok">yes</span></td><td><code>.github/workflows/quality.yml</code>: <code>npm test</code>, <code>typecheck</code>, <code>lint</code>, <code>export:web</code>, the same for <code>web/</code>, and its Playwright browser tests split across four machines. Node 22. Deploys rerun the fast checks but not the browser tests, so changes reach <code>master</code> through a PR.</td></tr>
       <tr><td>Website (landing and /app)</td><td><span class="tag ok">yes</span></td><td><code>deploy-web.yml</code> on push to <code>master</code> → GitHub Pages → pinch-app.io.</td></tr>
       <tr><td>New web app</td><td><span class="tag ok">yes</span></td><td><code>deploy-web-app.yml</code> on push to <code>master</code> when <code>web/</code> or <code>shared/</code> changed → Cloudflare → next.pinch-app.io/app.</td></tr>
       <tr><td>Web app preview per PR</td><td><span class="tag ok">yes</span></td><td><code>web-preview.yml</code> comments a <code>workers.dev</code> link on every PR that changes <code>web/</code> or <code>shared/</code>. Production data, purchases off.</td></tr>

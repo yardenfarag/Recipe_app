@@ -15,11 +15,19 @@ import { cn } from "@/lib/cn";
 
 type Tone = "danger" | "warning" | "accent" | "primary";
 
+/** "Show original language" and back, on a page that only shows a saved translation (a Hub card). */
+export type LanguageToggle = {
+  showingOriginal: boolean;
+  setShowOriginal: (original: boolean) => void;
+  /** The translation's language (the app's). */
+  language: string;
+};
+
 const tones: Record<Tone, { box: string; title: string }> = {
   danger: { box: "bg-danger-soft", title: "text-danger" },
   warning: { box: "bg-warning-soft", title: "text-warning" },
-  accent: { box: "bg-accent-soft", title: "text-accent" },
-  primary: { box: "bg-primary-soft", title: "text-primary" },
+  accent: { box: "bg-accent-soft", title: "text-accent-text" },
+  primary: { box: "bg-primary-soft", title: "text-primary-text" },
 };
 
 function Notice({
@@ -39,7 +47,7 @@ function Notice({
   testId?: string;
 }) {
   return (
-    <div data-testid={testId} className={cn("flex items-start gap-3 rounded-2xl px-4 py-3.5", tones[tone].box)}>
+    <div data-testid={testId} className={cn("flex items-start gap-3 rounded-3xl px-5 py-4", tones[tone].box)}>
       <span aria-hidden className={cn("mt-0.5 shrink-0 [&>svg]:h-5 [&>svg]:w-5", tones[tone].title)}>
         {icon}
       </span>
@@ -100,7 +108,19 @@ function HitList({ hits, label, direction }: { hits: AvoidHit[]; label: (hit: Av
  * one offers its fix: "Make it without these", Repair, "Revert to original", "Show original language", and
  * "Translate" when the recipe is in another language than the app's (PIN-135).
  */
-export function RecipeNotices({ display, avoid }: { display: RecipeDisplay; avoid: AvoidMatches | null }) {
+export function RecipeNotices({
+  display,
+  avoid,
+  languageToggle,
+}: {
+  display: RecipeDisplay;
+  avoid: AvoidMatches | null;
+  /**
+   * A recipe without actions (a Hub card) that has a saved translation into the app language: "Show original
+   * language" on it, and the way back to the translation once the original is showing.
+   */
+  languageToggle?: LanguageToggle | null;
+}) {
   const { t } = useTranslation();
   const actions = useRecipeActions();
   const { recipe } = display;
@@ -182,11 +202,30 @@ export function RecipeNotices({ display, avoid }: { display: RecipeDisplay; avoi
         icon={<Languages />}
         title={t("recipe.showingLanguage", { language: t(`languages.${display.contentLanguage}`) })}
         action={
-          actions ? (
-            <NoticeButton icon={<Undo2 className="rtl:-scale-x-100" />} trackId="recipe.show_original_language" onClick={actions.showOriginalLanguage}>
+          actions || languageToggle ? (
+            <NoticeButton
+              icon={<Undo2 className="rtl:-scale-x-100" />}
+              trackId="recipe.show_original_language"
+              onClick={actions ? actions.showOriginalLanguage : () => languageToggle?.setShowOriginal(true)}
+            >
               {t("recipe.showOriginal")}
             </NoticeButton>
           ) : null
+        }
+      />,
+    );
+  } else if (!actions && languageToggle?.showingOriginal) {
+    const source = resolveRecipeSourceLanguage(recipe);
+    notices.push(
+      <Notice
+        key="translate"
+        tone="primary"
+        icon={<Languages />}
+        title={t("web.recipeActions.inOtherLanguage", { language: t(`languages.${source}`, { defaultValue: source }) })}
+        action={
+          <NoticeButton icon={<Languages />} trackId="recipe.show_translation" onClick={() => languageToggle.setShowOriginal(false)}>
+            {t("web.recipeActions.translateTo", { language: t(`languages.${languageToggle.language}`) })}
+          </NoticeButton>
         }
       />,
     );
@@ -210,7 +249,7 @@ export function RecipeNotices({ display, avoid }: { display: RecipeDisplay; avoi
   }
 
   if (notices.length === 0) return null;
-  return <div className="mb-6 grid gap-3">{notices}</div>;
+  return <div className="grid gap-3">{notices}</div>;
 }
 
 /** A remix made on this visit, or a saved kitchen adaptation, with what changed and the way back. */

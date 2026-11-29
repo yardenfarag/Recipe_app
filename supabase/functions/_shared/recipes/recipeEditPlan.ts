@@ -724,3 +724,12 @@ export function storedEditContent(content: RecipeEditContent) {
     cook_note: content.cook_note?.trim() || null,
   };
 }
+
+/**
+ * Whether a save gets a drawn picture ('image' in recalc_pending, recipeImage.ts). Only when the owner
+ * asked for one (photo `generate`, PIN-169), in any mode: a recipe saved without a photo no longer gets
+ * one on its own. `cancel`: a photo put in or taken out stops a drawing an earlier save started.
+ */
+export function imageRecalc(photo: RecipeEditContent['photo']['action']): { draw: boolean; cancel: boolean } {
+  return { draw: photo === 'generate', cancel: photo === 'replace' || photo === 'remove' };
+}

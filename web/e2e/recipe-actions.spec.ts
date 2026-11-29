@@ -40,9 +40,9 @@ async function openRecipe(page: Page, recipes: SeedRecipe[]) {
   const ids = await resetLibrary(recipes);
   await page.goto("/app/auth?mode=signin");
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
   await page.goto(`/app/recipe/${ids[0]}`);
-  await expect(page.locator("#main h1")).toHaveText(recipes[0].title);
+  await expect(page.locator("#main h1:visible")).toHaveText(recipes[0].title);
   return ids;
 }
 
@@ -153,18 +153,18 @@ test("translate into Hebrew, then show the original again", async ({ page }) => 
   await openRecipe(page, [PANCAKES]);
   await actionBar(page).getByRole("button", { name: "Translate" }).click();
   await page.getByRole("dialog", { name: "Translate recipe" }).getByRole("button", { name: /^עברית/ }).click();
-  await expect(page.locator("#main h1")).toHaveText("פנקייק אוורירי");
+  await expect(page.locator("#main h1:visible")).toHaveText("פנקייק אוורירי");
   await expect(ingredients(page).getByRole("list")).toHaveAttribute("dir", "rtl");
   await expect(page.getByText("Showing Hebrew")).toBeVisible();
   expect(calls).toHaveLength(1);
 
   await page.getByRole("button", { name: "Show original language" }).click();
-  await expect(page.locator("#main h1")).toHaveText("Fluffy Pancakes");
+  await expect(page.locator("#main h1:visible")).toHaveText("Fluffy Pancakes");
 
   // The translation was saved, so picking it again doesn't call the model.
   await actionBar(page).getByRole("button", { name: "Translate" }).click();
   await page.getByRole("dialog", { name: "Translate recipe" }).getByRole("button", { name: /^עברית/ }).click();
-  await expect(page.locator("#main h1")).toHaveText("פנקייק אוורירי");
+  await expect(page.locator("#main h1:visible")).toHaveText("פנקייק אוורירי");
   expect(calls).toHaveLength(1);
 });
 
@@ -194,21 +194,21 @@ test("a recipe in another language opens translated into the app's, as on mobile
   ]);
   await page.goto("/app/auth?mode=signin");
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
 
   await page.goto(`/app/recipe/${id}`);
-  await expect(page.locator("#main h1")).toHaveText("Shakshuka");
+  await expect(page.locator("#main h1:visible")).toHaveText("Shakshuka");
   await expect(steps(page)).toContainText("Heat the oil and add the eggs.");
   await expect(page.getByText("Showing English")).toBeVisible();
   expect(calls).toHaveLength(1);
 
   // Saved: opening it again shows the translation without asking the model.
   await page.reload();
-  await expect(page.locator("#main h1")).toHaveText("Shakshuka");
+  await expect(page.locator("#main h1:visible")).toHaveText("Shakshuka");
   expect(calls).toHaveLength(1);
 
   await page.getByRole("button", { name: "Show original language" }).click();
-  await expect(page.locator("#main h1")).toHaveText("שקשוקה");
+  await expect(page.locator("#main h1:visible")).toHaveText("שקשוקה");
 });
 
 test("repair a partial import: says what it found, and applies it", async ({ page }) => {
@@ -229,12 +229,12 @@ test("repair a partial import: says what it found, and applies it", async ({ pag
   });
   await openRecipe(page, [{ ...PANCAKES, extraction_status: "partial", instructions: [{ step: 1, text: "Whisk the flour and milk." }] }]);
   await page.getByRole("button", { name: "Repair recipe" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Apply repaired recipe?" });
+  const dialog = page.getByRole("dialog", { name: "Keep the repaired recipe?" });
   await expect(dialog).toContainText("Added a resting step.");
-  await dialog.getByRole("button", { name: "Apply" }).click();
+  await dialog.getByRole("button", { name: "Keep it" }).click();
   await expect(dialog).toBeHidden();
   await expect(steps(page)).toContainText("Rest the batter for 5 minutes.");
-  await expect(page.getByText("The source skipped some details")).toBeHidden();
+  await expect(page.getByText("The original left out some details")).toBeHidden();
 });
 
 test("share copies the recipe's Pinch link", async ({ page, context }) => {
@@ -251,7 +251,7 @@ test("share copies the recipe's Pinch link", async ({ page, context }) => {
 test("I cooked this, with a note for next time", async ({ page }) => {
   await stubFunctions(page, {});
   await openRecipe(page, [PANCAKES]);
-  await actionBar(page).getByRole("button", { name: "I cooked this" }).click();
+  await page.getByRole("button", { name: "I cooked this" }).click();
   const note = page.getByRole("dialog", { name: "A note for next time" });
   await note.getByRole("textbox").fill("less sugar");
   await note.getByRole("button", { name: "Save" }).click();
@@ -259,7 +259,7 @@ test("I cooked this, with a note for next time", async ({ page }) => {
   await expect(page.locator("#main header")).toContainText("less sugar");
   await page.reload();
   await expect(page.locator("#main header")).toContainText("less sugar");
-  await expect(actionBar(page).getByRole("button", { name: "Cooked it again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cooked it again" })).toBeVisible();
 });
 
 test("edit tags and add to a collection", async ({ page }) => {
@@ -273,7 +273,7 @@ test("edit tags and add to a collection", async ({ page }) => {
   await expect(tags).toBeHidden();
   await expect(page.getByRole("list", { name: "Tags" })).toContainText(/weekend/i);
 
-  await actionBar(page).getByRole("button", { name: "More options" }).click();
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Add to collection" }).click();
   const collection = page.getByRole("dialog", { name: "Add to collection" });
   await collection.getByLabel("New collection").fill("Sundays");
@@ -285,7 +285,7 @@ test("edit tags and add to a collection", async ({ page }) => {
 test("add the ingredients to the shopping list", async ({ page }) => {
   await stubFunctions(page, {});
   await openRecipe(page, [PANCAKES]);
-  await ingredients(page).getByRole("button", { name: "Add to list" }).click();
+  await ingredients(page).getByRole("button", { name: "Add the missing ones to my list" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to list" });
   await dialog.getByRole("button", { name: /^Add \d+ items?$/ }).click();
   await expect(dialog).toBeHidden();
@@ -295,7 +295,7 @@ test("add the ingredients to the shopping list", async ({ page }) => {
 test("the More menu works from the keyboard, and Escape puts focus back", async ({ page }) => {
   await stubFunctions(page, {});
   await openRecipe(page, [PANCAKES]);
-  const more = actionBar(page).getByRole("button", { name: "More options" });
+  const more = page.getByRole("button", { name: "More options" });
   await more.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();

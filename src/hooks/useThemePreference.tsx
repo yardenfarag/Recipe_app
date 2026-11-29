@@ -24,6 +24,7 @@ import {
   type ThemePackId,
 } from '@shared/constants/themes';
 import { parseSchemePreference, parseThemePack } from '@shared/lib/userPreferences';
+import { logSetting } from '@/lib/interactionLog';
 
 const SCHEME_KEY = 'pinch.themePreference';
 const PACK_KEY = 'pinch.themePack';
@@ -76,8 +77,8 @@ function applyAppearance(preference: ThemePreference, packId: ThemePackId) {
   const resolved = resolveScheme(preference);
   // Always pass resolved light/dark — never "system". On web, NativeWind's
   // class darkMode removes the `dark` class whenever value !== "dark", so
-  // set("system") while the OS is dark leaves MistAtmosphere dark (JS packs)
-  // but body text stuck on light tokens (text-pinch-dark on dark mist).
+  // set("system") while the OS is dark leaves the JS-pack background dark
+  // but body text stuck on light tokens (text-pinch-dark on a dark canvas).
   nwColorScheme.set(resolved);
   const colors = getThemePackColors(packId, resolved);
   applyWebDocumentTheme(colors, resolved);
@@ -203,6 +204,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     (next: ThemePreference) => {
       applyLocal(next, current.current.packId);
       accountPreferences.save({ scheme: next });
+      logSetting('theme', next);
     },
     [applyLocal],
   );
@@ -211,6 +213,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     (next: ThemePackId) => {
       applyLocal(current.current.preference, next);
       accountPreferences.save({ pack: next });
+      logSetting('theme_pack', next);
     },
     [applyLocal],
   );

@@ -47,6 +47,60 @@ export async function createAdminPagesUsers(): Promise<AdminPagesUsers> {
   return { admin, member };
 }
 
+/**
+ * Two app sessions for the member, sent the way the app sends them, so the People page's flow has something to
+ * tell: an evening of settings (avatar, dark mode, a diet), then a cook the next morning. Within the last day,
+ * because the database only trusts device clocks that close.
+ */
+export async function seedMemberFlow(member: SeedUser): Promise<void> {
+  const token = await accessToken(member);
+  const at = (hoursAgo: number, minutes = 0) => new Date(Date.now() - hoursAgo * 3_600_000 + minutes * 60_000).toISOString();
+  const sessions = [
+    {
+      id: crypto.randomUUID(),
+      platform: "ios",
+      events: [
+        { kind: "screen", name: "/(tabs)", at: at(20) },
+        { kind: "tap", name: "library.snap_bar.snap", screen: "/(tabs)", at: at(20, 1) },
+        { kind: "screen", name: "/(tabs)/settings", at: at(20, 4) },
+        { kind: "tap", name: "settings.avatar.change", screen: "/(tabs)/settings", at: at(20, 5) },
+        { kind: "tap", name: "settings.avatar.food.pizza", screen: "/(tabs)/settings", at: at(20, 5) },
+        { kind: "setting", name: "avatar", screen: "/(tabs)/settings", properties: { value: "pizza" }, at: at(20, 6) },
+        { kind: "setting", name: "theme", screen: "/(tabs)/settings", properties: { value: "dark" }, at: at(20, 7) },
+        { kind: "screen", name: "/settings/recipe", at: at(20, 8) },
+        { kind: "tap", name: "settings.kitchen.diet.vegetarian", screen: "/settings/recipe", at: at(20, 8) },
+        { kind: "setting", name: "diets", screen: "/settings/recipe", properties: { value: "vegetarian" }, at: at(20, 9) },
+        { kind: "setting", name: "haptics", screen: "/settings/appearance", properties: { value: false }, at: at(20, 10) },
+      ],
+    },
+    {
+      id: crypto.randomUUID(),
+      platform: "web",
+      events: [
+        { kind: "screen", name: "/(tabs)", at: at(2) },
+        { kind: "tap", name: "library.tonight.open", screen: "/(tabs)", at: at(2, 1) },
+        { kind: "screen", name: "/recipe/[id]", at: at(2, 2) },
+        { kind: "tap", name: "recipe.start_cooking", screen: "/recipe/[id]", at: at(2, 3) },
+        ...[4, 6, 8, 11, 13].map((m) => ({ kind: "tap", name: "cook_mode.next_step", screen: "/recipe/[id]", at: at(2, m) })),
+        { kind: "tap", name: "cook_mode.mark_cooked", screen: "/recipe/[id]", at: at(2, 15) },
+        { kind: "tap", name: "recipe.more.backdrop", screen: "/recipe/[id]", at: at(2, 16) },
+        { kind: "screen", name: "/(tabs)/list", at: at(2, 17) },
+        { kind: "tap", name: "shopping_list.item.toggle", screen: "/(tabs)/list", at: at(2, 18) },
+      ],
+    },
+  ];
+  for (const session of sessions) {
+    const result = await rpcAs(token, "log_interaction_events", {
+      p_session_id: session.id,
+      p_guest_install_id: "install-admin-pages-member",
+      p_platform: session.platform,
+      p_app_version: session.platform === "ios" ? "1.0.12" : null,
+      p_events: session.events,
+    });
+    if (result.status >= 300) throw new Error(`Seeding the member's flow: ${JSON.stringify(result.body)}`);
+  }
+}
+
 /** Deletes both accounts (and with them the admin flag), so admins don't pile up in local Supabase. */
 export async function deleteAdminPagesUsers(users: AdminPagesUsers | undefined): Promise<void> {
   if (!users) return;
@@ -111,6 +165,7 @@ export function adminCalls(otherUserId: string): { name: string; args: Record<st
     { name: "admin_dashboard", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
     { name: "admin_dashboard_insights", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
     { name: "admin_user_detail", args: { p_user_id: otherUserId } },
+    { name: "admin_user_flow", args: { p_user_id: otherUserId } },
     { name: "admin_credit_health", args: {} },
     { name: "admin_grant_recipe_credits", args: { p_user_id: otherUserId, p_amount: 5, p_reason: "support_adjustment" } },
     { name: "admin_delete_user", args: { p_user_id: otherUserId } },

@@ -7,7 +7,9 @@ import { useTranslation } from "react-i18next";
 import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
 import type { ShoppingListItem } from "@shared/types/shoppingList";
 
+import { MemberAvatar } from "@/components/household/HouseholdAvatar";
 import { IconButton } from "@/components/ui/IconButton";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/cn";
 import { parseQuantity, shoppingAmount } from "@/lib/list/shoppingListView";
 import type { ItemPatch } from "@/lib/list/useShoppingList";
@@ -27,6 +29,8 @@ export type ShoppingItemRowProps = {
   /** Arrow keys on an item move between items, across groups. */
   onMove: (item: ShoppingListItem, to: MoveTarget) => void;
   checkboxRef: (element: HTMLButtonElement | null) => void;
+  /** Someone else in the household who put this on the list (ADR 034): their picture, and "Added by" for readers. */
+  addedBy?: { displayName: string; avatarUrl: string | null } | null;
 };
 
 const MOVE_KEYS: Record<string, MoveTarget> = { ArrowDown: "next", ArrowUp: "previous", Home: "first", End: "last" };
@@ -76,10 +80,12 @@ function ViewRow({
   onMove,
   checkboxRef,
   onEdit,
+  addedBy,
 }: ShoppingItemRowProps & { onEdit: () => void }) {
   const { t } = useTranslation();
   const amount = shoppingAmount(item, language);
   const duplicate = duplicateCount > 1;
+  const addedByText = addedBy ? t("household.addedBy", { name: addedBy.displayName }) : null;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -97,14 +103,14 @@ function ViewRow({
   }
 
   return (
-    <li className="group flex items-center gap-1 rounded-2xl pe-1 transition-colors hover:bg-surface-soft">
+    <li className="group flex items-center gap-1 rounded-2xl pe-1 transition-colors hover:bg-element">
       <button
         ref={checkboxRef}
         type="button"
         role="checkbox"
         data-track="shopping_list.item.toggle"
         aria-checked={item.checked}
-        aria-label={[item.name, amount, duplicate ? t("list.alsoListed", { count: duplicateCount }) : null].filter(Boolean).join(", ")}
+        aria-label={[item.name, amount, duplicate ? t("list.alsoListed", { count: duplicateCount }) : null, addedByText].filter(Boolean).join(", ")}
         aria-keyshortcuts="ArrowDown ArrowUp E Delete"
         data-list-item
         onClick={() => onToggle(item)}
@@ -114,19 +120,30 @@ function ViewRow({
         <span
           aria-hidden
           className={cn(
-            "grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 transition-colors",
+            "grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition-colors",
             item.checked ? "border-primary bg-primary text-on-primary" : "border-muted/60 group-hover:border-primary",
           )}
         >
-          {item.checked ? <Check className="h-4 w-4" strokeWidth={3} /> : null}
+          {item.checked ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} /> : null}
         </span>
-        <span
-          className={cn(
-            "min-w-0 flex-1 text-[15px] font-semibold [overflow-wrap:anywhere]",
-            item.checked ? "text-muted line-through decoration-muted/70" : "text-text",
-          )}
-        >
-          {item.name}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            className={cn(
+              "min-w-0 text-[15px] font-semibold [overflow-wrap:anywhere]",
+              item.checked ? "text-muted line-through decoration-muted/70" : "text-text",
+            )}
+          >
+            {item.name}
+          </span>
+          {addedBy && addedByText ? (
+            // Right after the name, so it reads as "olive oil, added by Avi" and never floats in the space the
+            // hover actions keep. Screen readers get it from the row's label above; the name shows on hover.
+            <Tooltip label={addedByText}>
+              <span data-testid="added-by" aria-hidden className={cn("shrink-0", item.checked && "opacity-60")}>
+                <MemberAvatar name={addedBy.displayName} avatarUrl={addedBy.avatarUrl} className="h-6 w-6 text-[24px] ring-1 ring-border" />
+              </span>
+            </Tooltip>
+          ) : null}
         </span>
         {amount ? (
           <span dir="auto" className={cn("max-w-[40%] shrink-0 text-end text-sm tabular-nums", item.checked ? "text-muted/70" : "text-muted")}>
@@ -139,7 +156,8 @@ function ViewRow({
           type="button"
           data-track="shopping_list.item.duplicate_badge"
           onClick={() => onCombine(item)}
-          className="shrink-0 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-bold whitespace-nowrap text-warning hover:brightness-95"
+          // The ::after makes the small badge 44 px tall to a finger without making it look bigger.
+          className="relative shrink-0 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-bold whitespace-nowrap text-warning after:absolute after:inset-x-0 after:-inset-y-2.5 hover:brightness-95"
         >
           {t("list.alsoListed", { count: duplicateCount })}
         </button>
@@ -196,10 +214,10 @@ function EditRow({ item, onSave, onDone }: ShoppingItemRowProps & { onDone: () =
   }
 
   const field =
-    "h-10 min-w-0 rounded-xl border border-border bg-bg px-3 text-[15px] text-text placeholder:text-muted/80 focus:border-primary focus:ring-4 focus:ring-primary/15";
+    "h-11 min-w-0 rounded-btn border border-border bg-surface px-3 text-base text-text placeholder:text-muted/80 transition-[border-color,box-shadow] hover:border-muted/60 focus:border-primary focus:ring-4 focus:ring-primary/15";
 
   return (
-    <li className="rounded-2xl bg-primary-soft/50 p-2">
+    <li className="rounded-2xl bg-element p-2">
       <form
         onSubmit={(event) => void save(event)}
         onKeyDown={(event) => {
@@ -239,7 +257,7 @@ function EditRow({ item, onSave, onDone }: ShoppingItemRowProps & { onDone: () =
           inputMode="decimal"
           maxLength={10}
           autoComplete="off"
-          className={cn(field, "w-20 text-center tabular-nums")}
+          className={cn(field, "w-20 px-2 text-center tabular-nums")}
         />
         <input
           value={unit}
@@ -257,7 +275,7 @@ function EditRow({ item, onSave, onDone }: ShoppingItemRowProps & { onDone: () =
             trackId="shopping_list.edit.save"
             icon={<Check className="h-5 w-5" />}
             disabled={busy}
-            className="text-primary hover:text-primary"
+            className="text-primary-text hover:text-primary-text"
           />
           <IconButton label={t("common.cancel")} trackId="shopping_list.edit.cancel" icon={<X className="h-5 w-5" />} onClick={onDone} disabled={busy} />
         </div>

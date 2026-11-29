@@ -8,11 +8,17 @@ import i18n from "@/lib/i18n";
 
 import { dashboardOf } from "../testFixtures";
 
-const mocks = vi.hoisted(() => ({ dashboard: vi.fn(), insights: vi.fn(), detail: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  dashboard: vi.fn(),
+  insights: vi.fn(),
+  detail: vi.fn(),
+  flow: vi.fn().mockResolvedValue({ sessions: [], has_more: false }),
+}));
 vi.mock("@shared/lib/supabase/adminDashboard", () => ({
   fetchAdminDashboard: mocks.dashboard,
   fetchAdminDashboardInsights: mocks.insights,
   fetchAdminUserDetail: mocks.detail,
+  fetchAdminUserFlow: mocks.flow,
 }));
 
 const quietGate = { decisions: 0, confident: 0, low_confidence: 0, errors: 0, cost_usd: 0, routes: [] };

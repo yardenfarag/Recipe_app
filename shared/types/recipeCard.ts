@@ -9,7 +9,7 @@ import type {
   RecipeNutrition,
 } from './recipe';
 
-export type HubPlatform = 'youtube' | 'instagram' | 'tiktok' | 'web';
+export type HubPlatform = 'youtube' | 'instagram' | 'tiktok' | 'facebook' | 'web';
 
 export interface RecipeCard {
   id: string;
@@ -19,6 +19,8 @@ export interface RecipeCard {
   platform: HubPlatform;
   title: string;
   image_url?: string | null;
+  /** image_url is a picture Pinch drew, not a photo of the dish. */
+  image_generated?: boolean | null;
   source_video_url?: string | null;
   ingredients: Ingredient[];
   instructions: Instruction[];
@@ -37,6 +39,12 @@ export interface RecipeCard {
   appliances?: RecipeAppliance[] | null;
   save_count: number;
   extract_hit_count: number;
+  /** Kitchen-profile diets the card fits as written (PIN-83). null = not checked yet. */
+  diets?: string[] | null;
+  /** Allergen and one-tap dislike keys the card has as written (PIN-180). null = not checked yet. */
+  contains?: string[] | null;
   created_at: string;
   updated_at?: string;
+  /** Client-only: the title in the app language, from the card's translation into it (PIN-77). */
+  display_title?: string;
 }

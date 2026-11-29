@@ -441,6 +441,190 @@ export type Database = {
         }
         Relationships: []
       }
+      household_activity: {
+        Row: {
+          actor_id: string | null
+          actor_name: string
+          created_at: string
+          household_id: string
+          id: number
+          item_count: number
+          kind: string
+          sent_at: string | null
+          subject_id: string | null
+          subject_name: string
+          updated_at: string
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_name?: string
+          created_at?: string
+          household_id: string
+          id?: never
+          item_count?: number
+          kind: string
+          sent_at?: string | null
+          subject_id?: string | null
+          subject_name?: string
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string | null
+          actor_name?: string
+          created_at?: string
+          household_id?: string
+          id?: never
+          item_count?: number
+          kind?: string
+          sent_at?: string | null
+          subject_id?: string | null
+          subject_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "household_activity_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "household_activity_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "household_activity_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      household_invites: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          household_id: string
+          id: string
+          stopped_at: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          household_id: string
+          id?: string
+          stopped_at?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          household_id?: string
+          id?: string
+          stopped_at?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "household_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "household_invites_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      household_members: {
+        Row: {
+          display_name: string
+          going_shopping_sent_at: string | null
+          household_id: string
+          joined_at: string
+          user_id: string
+        }
+        Insert: {
+          display_name?: string
+          going_shopping_sent_at?: string | null
+          household_id: string
+          joined_at?: string
+          user_id: string
+        }
+        Update: {
+          display_name?: string
+          going_shopping_sent_at?: string | null
+          household_id?: string
+          joined_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "household_members_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "household_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      households: {
+        Row: {
+          avatar: string | null
+          created_at: string
+          household_changed_at: string
+          id: string
+          list_changed_at: string
+          name: string | null
+          pantry_changed_at: string
+          set_up_at: string | null
+          staples: string[]
+        }
+        Insert: {
+          avatar?: string | null
+          created_at?: string
+          household_changed_at?: string
+          id?: string
+          list_changed_at?: string
+          name?: string | null
+          pantry_changed_at?: string
+          set_up_at?: string | null
+          staples?: string[]
+        }
+        Update: {
+          avatar?: string | null
+          created_at?: string
+          household_changed_at?: string
+          id?: string
+          list_changed_at?: string
+          name?: string | null
+          pantry_changed_at?: string
+          set_up_at?: string | null
+          staples?: string[]
+        }
+        Relationships: []
+      }
       in_app_message_receipts: {
         Row: {
           clicked_at: string | null
@@ -634,6 +818,257 @@ export type Database = {
           },
         ]
       }
+      meal_plan_entries: {
+        Row: {
+          cooked_at: string | null
+          created_at: string
+          id: string
+          leftover_of: string | null
+          locked: boolean
+          meal: string
+          plan_date: string
+          recipe_id: string
+          servings: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cooked_at?: string | null
+          created_at?: string
+          id?: string
+          leftover_of?: string | null
+          locked?: boolean
+          meal: string
+          plan_date: string
+          recipe_id: string
+          servings?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          cooked_at?: string | null
+          created_at?: string
+          id?: string
+          leftover_of?: string | null
+          locked?: boolean
+          meal?: string
+          plan_date?: string
+          recipe_id?: string
+          servings?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_plan_entries_leftover_of_fkey"
+            columns: ["leftover_of"]
+            isOneToOne: false
+            referencedRelation: "meal_plan_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_plan_entries_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_plan_entries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nudge_sends: {
+        Row: {
+          channel: string
+          kind: string
+          sent_at: string
+          user_id: string
+        }
+        Insert: {
+          channel: string
+          kind: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          kind?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pantry_items: {
+        Row: {
+          added_at: string
+          aisle: string
+          brand: string
+          household_id: string
+          id: string
+          last_seen_at: string
+          name: string
+          name_en: string
+          name_key: string | null
+          place: string
+          source: string
+          user_id: string | null
+        }
+        Insert: {
+          added_at?: string
+          aisle?: string
+          brand?: string
+          household_id?: string
+          id?: string
+          last_seen_at?: string
+          name: string
+          name_en?: string
+          name_key?: string | null
+          place: string
+          source?: string
+          user_id?: string | null
+        }
+        Update: {
+          added_at?: string
+          aisle?: string
+          brand?: string
+          household_id?: string
+          id?: string
+          last_seen_at?: string
+          name?: string
+          name_en?: string
+          name_key?: string | null
+          place?: string
+          source?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pantry_items_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pantry_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pantry_scan_photos: {
+        Row: {
+          created_at: string
+          from_phone: boolean
+          id: string
+          items: Json
+          photo_hash: string | null
+          place: string
+          quality: string
+          scan_id: string
+          truncated: boolean
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_phone?: boolean
+          id?: string
+          items?: Json
+          photo_hash?: string | null
+          place: string
+          quality: string
+          scan_id: string
+          truncated?: boolean
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_phone?: boolean
+          id?: string
+          items?: Json
+          photo_hash?: string | null
+          place?: string
+          quality?: string
+          scan_id?: string
+          truncated?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pantry_scan_photos_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      photo_handoffs: {
+        Row: {
+          closed_at: string | null
+          connected_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          language: string
+          photo: string | null
+          photo_at: string | null
+          photo_mime: string | null
+          place: string | null
+          purpose: string
+          scan_id: string | null
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          closed_at?: string | null
+          connected_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          language?: string
+          photo?: string | null
+          photo_at?: string | null
+          photo_mime?: string | null
+          place?: string | null
+          purpose: string
+          scan_id?: string | null
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          closed_at?: string | null
+          connected_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          language?: string
+          photo?: string | null
+          photo_at?: string | null
+          photo_mime?: string | null
+          place?: string | null
+          purpose?: string
+          scan_id?: string | null
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photo_handoffs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       preview_remix_usage: {
         Row: {
           remix_count: number
@@ -707,10 +1142,14 @@ export type Database = {
           contribute_to_hub: boolean
           created_at: string
           email: string | null
+          email_opt_out: boolean
           free_extracts_used: number
           id: string
           is_admin: boolean
           kitchen: Json
+          meal_plan_prefs: Json
+          nudges_opt_out: boolean
+          push_opt_out: boolean
           subscription_expires_at: string | null
           subscription_status: string
           token_balance: number
@@ -721,10 +1160,14 @@ export type Database = {
           contribute_to_hub?: boolean
           created_at?: string
           email?: string | null
+          email_opt_out?: boolean
           free_extracts_used?: number
           id: string
           is_admin?: boolean
           kitchen?: Json
+          meal_plan_prefs?: Json
+          nudges_opt_out?: boolean
+          push_opt_out?: boolean
           subscription_expires_at?: string | null
           subscription_status?: string
           token_balance?: number
@@ -735,10 +1178,14 @@ export type Database = {
           contribute_to_hub?: boolean
           created_at?: string
           email?: string | null
+          email_opt_out?: boolean
           free_extracts_used?: number
           id?: string
           is_admin?: boolean
           kitchen?: Json
+          meal_plan_prefs?: Json
+          nudges_opt_out?: boolean
+          push_opt_out?: boolean
           subscription_expires_at?: string | null
           subscription_status?: string
           token_balance?: number
@@ -859,12 +1306,83 @@ export type Database = {
         }
         Relationships: []
       }
+      push_tokens: {
+        Row: {
+          created_at: string
+          platform: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          platform: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          platform?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recipe_card_translations: {
+        Row: {
+          card_id: string
+          created_at: string
+          ingredients: Json
+          instructions: Json
+          language_code: string
+          title: string
+          translation_version: number
+        }
+        Insert: {
+          card_id: string
+          created_at?: string
+          ingredients?: Json
+          instructions?: Json
+          language_code: string
+          title: string
+          translation_version: number
+        }
+        Update: {
+          card_id?: string
+          created_at?: string
+          ingredients?: Json
+          instructions?: Json
+          language_code?: string
+          title?: string
+          translation_version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_card_translations_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "recipe_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recipe_cards: {
         Row: {
           appliances: Json | null
           calories: number | null
           canonical_key: string
           canonical_url: string
+          contains: string[] | null
           cost_estimate: string | null
           created_at: string
           diets: string[] | null
@@ -876,6 +1394,7 @@ export type Database = {
           hidden_at: string | null
           hidden_reason: string | null
           id: string
+          image_generated: boolean
           image_url: string | null
           ingredients: Json
           instructions: Json
@@ -896,6 +1415,7 @@ export type Database = {
           calories?: number | null
           canonical_key: string
           canonical_url: string
+          contains?: string[] | null
           cost_estimate?: string | null
           created_at?: string
           diets?: string[] | null
@@ -907,6 +1427,7 @@ export type Database = {
           hidden_at?: string | null
           hidden_reason?: string | null
           id?: string
+          image_generated?: boolean
           image_url?: string | null
           ingredients?: Json
           instructions?: Json
@@ -927,6 +1448,7 @@ export type Database = {
           calories?: number | null
           canonical_key?: string
           canonical_url?: string
+          contains?: string[] | null
           cost_estimate?: string | null
           created_at?: string
           diets?: string[] | null
@@ -938,6 +1460,7 @@ export type Database = {
           hidden_at?: string | null
           hidden_reason?: string | null
           id?: string
+          image_generated?: boolean
           image_url?: string | null
           ingredients?: Json
           instructions?: Json
@@ -954,6 +1477,35 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      recipe_diets_pending: {
+        Row: {
+          created_at: string
+          diets: string[]
+          ingredient_key: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          diets: string[]
+          ingredient_key: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          diets?: string[]
+          ingredient_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_diets_pending_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       recipe_remix_usage: {
         Row: {
@@ -1117,6 +1669,47 @@ export type Database = {
           },
         ]
       }
+      recipe_translations_pending: {
+        Row: {
+          content_key: string
+          created_at: string
+          ingredients: Json
+          instructions: Json
+          language_code: string
+          title: string
+          translation_version: number
+          user_id: string
+        }
+        Insert: {
+          content_key: string
+          created_at?: string
+          ingredients?: Json
+          instructions?: Json
+          language_code: string
+          title: string
+          translation_version: number
+          user_id: string
+        }
+        Update: {
+          content_key?: string
+          created_at?: string
+          ingredients?: Json
+          instructions?: Json
+          language_code?: string
+          title?: string
+          translation_version?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_translations_pending_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recipes: {
         Row: {
           appliances: Json | null
@@ -1125,11 +1718,13 @@ export type Database = {
           cook_note: string | null
           cost_estimate: string | null
           created_at: string
+          diets: string[] | null
           effort_level: string | null
           estimated_time_minutes: number | null
           extraction_source: string | null
           extraction_status: string
           id: string
+          image_generated: boolean
           image_url: string | null
           ingredients: Json
           instructions: Json
@@ -1160,11 +1755,13 @@ export type Database = {
           cook_note?: string | null
           cost_estimate?: string | null
           created_at?: string
+          diets?: string[] | null
           effort_level?: string | null
           estimated_time_minutes?: number | null
           extraction_source?: string | null
           extraction_status?: string
           id?: string
+          image_generated?: boolean
           image_url?: string | null
           ingredients?: Json
           instructions?: Json
@@ -1195,11 +1792,13 @@ export type Database = {
           cook_note?: string | null
           cost_estimate?: string | null
           created_at?: string
+          diets?: string[] | null
           effort_level?: string | null
           estimated_time_minutes?: number | null
           extraction_source?: string | null
           extraction_status?: string
           id?: string
+          image_generated?: boolean
           image_url?: string | null
           ingredients?: Json
           instructions?: Json
@@ -1290,37 +1889,47 @@ export type Database = {
         Row: {
           checked: boolean
           created_at: string
+          household_id: string
           id: string
           name: string
           quantity: number | null
           source_recipe_ids: string[] | null
           unit: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           checked?: boolean
           created_at?: string
+          household_id?: string
           id?: string
           name: string
           quantity?: number | null
           source_recipe_ids?: string[] | null
           unit?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           checked?: boolean
           created_at?: string
+          household_id?: string
           id?: string
           name?: string
           quantity?: number | null
           source_recipe_ids?: string[] | null
           unit?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "shopping_list_items_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "shopping_list_items_user_id_fkey"
             columns: ["user_id"]
@@ -1432,6 +2041,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_household_invite: {
+        Args: { p_display_name: string; p_token: string }
+        Returns: Json
+      }
       activate_subscription: { Args: { p_user_id?: string }; Returns: string }
       admin_credit_health: { Args: never; Returns: Json }
       admin_dashboard: {
@@ -1541,16 +2154,45 @@ export type Database = {
         Returns: string
       }
       admin_user_detail: { Args: { p_user_id: string }; Returns: Json }
+      admin_user_flow: {
+        Args: { p_before?: string; p_sessions?: number; p_user_id: string }
+        Returns: Json
+      }
       app_version_parts: { Args: { v: string }; Returns: number[] }
       backfill_recipe_cards: { Args: never; Returns: number }
+      call_edge_function: {
+        Args: {
+          p_body?: Json
+          p_function: string
+          p_secret_header: string
+          p_secret_name: string
+        }
+        Returns: number
+      }
       can_moderate_recipe_cards: { Args: never; Returns: boolean }
       cancel_subscription: { Args: { p_user_id?: string }; Returns: string }
       claim_recipe_card: { Args: { p_card_id: string }; Returns: string }
+      clean_household_staples: {
+        Args: { p_staples: string[] }
+        Returns: string[]
+      }
       compare_app_versions: { Args: { a: string; b: string }; Returns: number }
+      copy_card_translations_to_recipes: {
+        Args: { p_recipe_ids: string[] }
+        Returns: {
+          language_code: string
+          recipe_id: string
+        }[]
+      }
       email_cron_secret_matches: {
         Args: { p_secret: string }
         Returns: boolean
       }
+      email_set_opt_out: {
+        Args: { p_opt_out: boolean; p_token: string; p_user_id: string }
+        Returns: boolean
+      }
+      email_unsubscribe_token: { Args: { p_user_id: string }; Returns: string }
       ensure_user_profile: { Args: { p_user_id?: string }; Returns: string }
       erase_user_personal_data: {
         Args: { p_user_id: string }
@@ -1568,6 +2210,7 @@ export type Database = {
         Args: { p_card_id: string; p_user_id: string }
         Returns: string
       }
+      get_household_invite: { Args: never; Returns: Json }
       get_in_app_messages: {
         Args: { p_app_version: string; p_language: string; p_platform: string }
         Returns: {
@@ -1596,6 +2239,7 @@ export type Database = {
           tone: string
         }[]
       }
+      get_my_household: { Args: never; Returns: Json }
       grant_purchased_credits: {
         Args: {
           p_amount: number
@@ -1618,6 +2262,55 @@ export type Database = {
         }
         Returns: number
       }
+      household_activity_claim: {
+        Args: { p_limit?: number; p_now?: string }
+        Returns: {
+          actor_name: string
+          household_name: string
+          id: number
+          item_count: number
+          kind: string
+          recipients: Json
+          subject_name: string
+        }[]
+      }
+      household_activity_pending: { Args: never; Returns: boolean }
+      household_clean_text: {
+        Args: { p_max: number; p_text: string }
+        Returns: string
+      }
+      household_ensure: { Args: { p_user: string }; Returns: string }
+      household_going_shopping: {
+        Args: { p_cooldown_hours?: number; p_now?: string; p_user_id: string }
+        Returns: Json
+      }
+      household_going_shopping_failed: {
+        Args: { p_sent_at: string; p_user_id: string }
+        Returns: boolean
+      }
+      household_json: {
+        Args: { p_household_id: string; p_me: string }
+        Returns: Json
+      }
+      household_lock_mine: { Args: { p_user: string }; Returns: string }
+      household_new_invite: {
+        Args: { p_household: string; p_user: string }
+        Returns: Json
+      }
+      household_push_target: {
+        Args: { p_role: string; p_user: string }
+        Returns: Json
+      }
+      household_split_off: {
+        Args: { p_household: string; p_user: string }
+        Returns: string
+      }
+      household_staples_fit: { Args: { p_staples: string[] }; Returns: boolean }
+      hub_avoid_words: { Args: { p_words: string[] }; Returns: string[] }
+      hub_card_matches_search: {
+        Args: { p_card_id: string; p_search: string; p_title: string }
+        Returns: boolean
+      }
       hub_cards: {
         Args: {
           p_diets?: string[]
@@ -1633,6 +2326,7 @@ export type Database = {
           calories: number | null
           canonical_key: string
           canonical_url: string
+          contains: string[] | null
           cost_estimate: string | null
           created_at: string
           diets: string[] | null
@@ -1644,6 +2338,65 @@ export type Database = {
           hidden_at: string | null
           hidden_reason: string | null
           id: string
+          image_generated: boolean
+          image_url: string | null
+          ingredients: Json
+          instructions: Json
+          nutrition: Json | null
+          original_url: string
+          platform: string
+          public_slug: string
+          save_count: number
+          servings: number
+          source_language: string | null
+          source_video_url: string | null
+          tags: string[]
+          title: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "recipe_cards"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      hub_cards_count: {
+        Args: { p_platform?: string; p_search?: string; p_tags?: string[] }
+        Returns: number
+      }
+      hub_cards_for_cook: {
+        Args: {
+          p_allergens?: string[]
+          p_allergy_words?: string[]
+          p_diets?: string[]
+          p_dislike_words?: string[]
+          p_dislikes?: string[]
+          p_limit?: number
+          p_offset?: number
+          p_platform?: string
+          p_search?: string
+          p_sort?: string
+          p_tags?: string[]
+        }
+        Returns: {
+          appliances: Json | null
+          calories: number | null
+          canonical_key: string
+          canonical_url: string
+          contains: string[] | null
+          cost_estimate: string | null
+          created_at: string
+          diets: string[] | null
+          effort_level: string | null
+          estimated_time_minutes: number | null
+          extract_hit_count: number
+          extraction_source: string | null
+          extraction_status: string
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          image_generated: boolean
           image_url: string | null
           ingredients: Json
           instructions: Json
@@ -1672,6 +2425,10 @@ export type Database = {
           tag: string
         }[]
       }
+      hub_words_found: {
+        Args: { p_text: string; p_words: string[] }
+        Returns: number
+      }
       in_app_message_action_valid: { Args: { a: Json }; Returns: boolean }
       in_app_message_content_valid: { Args: { c: Json }; Returns: boolean }
       in_app_message_frequency_valid: { Args: { f: Json }; Returns: boolean }
@@ -1693,6 +2450,7 @@ export type Database = {
       }
       is_current_user_admin: { Args: never; Returns: boolean }
       is_subscription_active: { Args: { p_user_id: string }; Returns: boolean }
+      leave_household: { Args: never; Returns: Json }
       library_recipe_for_card: { Args: { p_card_id: string }; Returns: string }
       library_recipe_for_url: {
         Args: { p_platform: string; p_url: string }
@@ -1734,7 +2492,43 @@ export type Database = {
         Args: { p_items: Json; p_user_id: string }
         Returns: number
       }
+      my_household_id: { Args: never; Returns: string }
+      nudge_candidates: {
+        Args: { p_kind: string; p_limit?: number; p_now?: string }
+        Returns: {
+          email: string
+          email_sent: boolean
+          locale: string
+          push_sent: boolean
+          push_tokens: string[]
+          recipe_id: string
+          recipe_title: string
+          unsubscribe_token: string
+          user_id: string
+        }[]
+      }
+      nudge_unsubscribe: {
+        Args: { p_token: string; p_user_id: string }
+        Returns: boolean
+      }
+      nudge_unsubscribe_token: { Args: { p_user_id: string }; Returns: string }
+      pantry_rescan_candidates: {
+        Args: { p_limit?: number; p_now?: string }
+        Returns: {
+          email: string
+          email_sent: boolean
+          locale: string
+          push_sent: boolean
+          push_tokens: string[]
+          recipe_id: string
+          recipe_title: string
+          unsubscribe_token: string
+          user_id: string
+        }[]
+      }
+      preview_household_invite: { Args: { p_token: string }; Returns: Json }
       purge_expired_personal_data: { Args: never; Returns: undefined }
+      purge_pantry_scratch: { Args: never; Returns: undefined }
       recipe_card_canonical_key: {
         Args: { p_platform: string; p_url: string }
         Returns: string
@@ -1751,6 +2545,11 @@ export type Database = {
         Args: { p_id: string; p_title: string }
         Returns: string
       }
+      recipe_content_key: {
+        Args: { p_ingredients: Json; p_instructions: Json; p_title: string }
+        Returns: string
+      }
+      recipe_ingredient_key: { Args: { p_ingredients: Json }; Returns: string }
       recipe_ingredients_within_limits: {
         Args: { p_items: Json; p_require_one: boolean }
         Returns: boolean
@@ -1812,6 +2611,26 @@ export type Database = {
         Args: { p_before?: string }
         Returns: number
       }
+      register_push_token: {
+        Args: { p_platform: string; p_token: string }
+        Returns: undefined
+      }
+      remember_recipe_diets: {
+        Args: { p_diets: string[]; p_ingredients: Json; p_user_id: string }
+        Returns: number
+      }
+      remember_recipe_translations: {
+        Args: {
+          p_ingredients: Json
+          p_instructions: Json
+          p_title: string
+          p_translations: Json
+          p_user_id: string
+        }
+        Returns: number
+      }
+      remove_household_member: { Args: { p_user_id: string }; Returns: Json }
+      renew_household_invite: { Args: never; Returns: Json }
       reopen_refunded_recipe_credit: {
         Args: {
           p_free_limit?: number
@@ -1891,6 +2710,18 @@ export type Database = {
         }
         Returns: number
       }
+      set_household_staples: {
+        Args: { p_previous?: string[]; p_staples: string[] }
+        Returns: string[]
+      }
+      set_my_household_display_name: {
+        Args: { p_display_name: string }
+        Returns: Json
+      }
+      set_up_household: {
+        Args: { p_avatar: string; p_display_name: string; p_name: string }
+        Returns: Json
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       spend_tokens: {
@@ -1903,6 +2734,7 @@ export type Database = {
         }
         Returns: number
       }
+      stop_household_invite: { Args: never; Returns: undefined }
       submit_website_feedback: {
         Args: { p_email?: string; p_locale?: string; p_message: string }
         Returns: undefined
@@ -1922,11 +2754,17 @@ export type Database = {
         Returns: boolean
       }
       touch_recipe_card_hit: { Args: { p_card_id: string }; Returns: undefined }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      update_household: {
+        Args: { p_avatar: string; p_name: string }
+        Returns: Json
+      }
       welcome_email_candidates: {
         Args: { p_limit?: number }
         Returns: {
           email: string
           locale: string
+          unsubscribe_token: string
           user_id: string
         }[]
       }

@@ -45,7 +45,7 @@ test.afterEach(async () => {
 async function signIn(page: Page) {
   await page.goto("/app/auth?mode=signin");
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
 }
 
 /** Seeds the recipes, signs in and opens the first one. */
@@ -53,22 +53,24 @@ async function openRecipe(page: Page, recipes: SeedRecipe[]) {
   const ids = await resetLibrary(recipes);
   await signIn(page);
   await page.goto(`/app/recipe/${ids[0]}`);
-  await expect(page.locator("#main h1")).toHaveText(recipes[0].title);
+  await expect(page.locator("#main h1:visible")).toHaveText(recipes[0].title);
   return ids;
 }
 
 const ingredients = (page: Page) => page.getByRole("region", { name: "Ingredients" });
 const steps = (page: Page) => page.getByRole("region", { name: /Instructions/ });
+// What a screen reader hears for each of one serving's numbers.
+const perServing = (page: Page) => page.getByRole("group", { name: "Per serving" }).getByRole("listitem");
 
 test("opening a recipe from the Library shows its header, ingredients and steps", async ({ page }) => {
   await resetLibrary([PANCAKES]);
   await signIn(page);
   await page.getByRole("link", { name: "Fluffy Pancakes" }).click();
   await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}$/);
-  await expect(page.locator("#main h1")).toHaveText("Fluffy Pancakes");
+  await expect(page.locator("#main h1:visible")).toHaveText("Fluffy Pancakes");
   await expect(page).toHaveTitle("Fluffy Pancakes · Pinch");
   await expect(page.locator("#main")).toContainText("20 min");
-  await expect(page.getByTestId("recipe-nutrition")).toHaveText("Per serving: 12 g protein · 55 g carbs · 14 g fat");
+  await expect(perServing(page)).toContainText(["Calories: 400", "Protein: 12 g", "Carbs: 55 g", "Fat: 14 g"]);
   await expect(ingredients(page)).toContainText("flour");
   await expect(ingredients(page)).toContainText("1 cup");
   await expect(steps(page)).toContainText("Whisk the flour and milk.");
@@ -84,7 +86,7 @@ test("changing servings rescales every amount and is remembered", async ({ page 
   await expect(ingredients(page)).toContainText("1 cup");
   // The totals follow the servings; one serving's macros don't change.
   await expect(ingredients(page)).toContainText("≈ 1,600 cal · 48 g protein · 220 g carbs · 56 g fat total");
-  await expect(page.getByTestId("recipe-nutrition")).toHaveText("Per serving: 12 g protein · 55 g carbs · 14 g fat");
+  await expect(perServing(page)).toContainText(["Calories: 400", "Protein: 12 g", "Carbs: 55 g", "Fat: 14 g"]);
 
   await page.reload();
   await expect(ingredients(page)).toContainText("4 servings");
@@ -145,7 +147,7 @@ test("a saved translation shows in the app language", async ({ page }) => {
   ]);
   await writeAccountPrefs({ locale: "he" });
   await page.reload();
-  await expect(page.locator("#main h1")).toHaveText("פנקייק אוורירי");
+  await expect(page.locator("#main h1:visible")).toHaveText("פנקייק אוורירי");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("region", { name: "מצרכים" })).toContainText("קמח");
   await writeAccountPrefs({ locale: "en" });
@@ -161,11 +163,13 @@ test("a recipe that doesn't exist says so", async ({ page }) => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("ingredients come before the steps, and nothing runs off the side", async ({ page }) => {
+  test("ingredients show first with the steps a tab away, and nothing runs off the side", async ({ page }) => {
     await openRecipe(page, [PANCAKES]);
-    const ingredientsTop = (await ingredients(page).boundingBox())?.y ?? 0;
-    const stepsTop = (await steps(page).boundingBox())?.y ?? 0;
-    expect(stepsTop).toBeGreaterThan(ingredientsTop);
+    await expect(ingredients(page)).toBeVisible();
+    await expect(steps(page)).toBeHidden();
+    await page.getByRole("tab", { name: "Steps" }).click();
+    await expect(steps(page)).toBeVisible();
+    await expect(ingredients(page)).toBeHidden();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

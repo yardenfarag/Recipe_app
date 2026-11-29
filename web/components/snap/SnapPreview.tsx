@@ -8,9 +8,10 @@ import { useTranslation } from "react-i18next";
 
 import { DEFAULT_SOURCE_LANGUAGE } from "@shared/lib/appLanguages";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
+import { upsertRecipeTranslation } from "@shared/lib/supabase/recipeTranslations";
 import { saveRecipeDraft } from "@shared/lib/supabase/saveRecipeDraft";
 import { showToast } from "@shared/lib/toast";
-import { translateAppError } from "@shared/lib/translateAppError";
+import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 import type { ExtractedRecipe, Recipe } from "@shared/types/recipe";
 
 import { useLanguage } from "@/components/LanguageProvider";
@@ -20,7 +21,9 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, LoadingState } from "@/components/ui/States";
+import { Tile } from "@/components/ui/Tile";
 import { captureRecipeSaved } from "@/lib/analytics";
+import { translateFailure } from "@/lib/recipe/actions/translate";
 import { buildRecipeDisplay } from "@/lib/recipe/recipeDisplay";
 import { useAutoTranslation } from "@/lib/recipe/useAutoTranslation";
 import { clearSnapDraft, getSnapDraft, PREVIEW_RECIPE_ID, type SnapDraft } from "@/lib/snap/draft";
@@ -51,12 +54,18 @@ export function SnapPreview() {
   }, []);
 
   const recipe = useMemo(() => (draft ? asPreviewRecipe(draft.recipe) : null), [draft]);
-  // In another language than the app's: shown translated, as on mobile.
-  const { translation } = useAutoTranslation(recipe, language);
+  // In another language than the app's: shown translated, as on mobile. Until then the page waits, so the recipe
+  // doesn't show in its own language and then change under the reader.
+  const { translation, translating, failure } = useAutoTranslation(recipe, language);
   const display = useMemo(() => (recipe ? buildRecipeDisplay(recipe, language, translation) : null), [recipe, language, translation]);
-  usePageTitle(display?.title || t("recipe.preview"));
+  usePageTitle((!translating && display?.title) || t("recipe.preview"));
+
+  useEffect(() => {
+    if (failure) showToast(translateFailure({ status: "failed", ...failure }, t, language), "error");
+  }, [failure, t, language]);
 
   if (draft === undefined) return <LoadingState label={t("a11y.loading")} />;
+  if (draft && translating) return <LoadingState label={t("recipe.translating")} />;
   if (!draft || !display) {
     const snap = navItem("snap");
     return (
@@ -82,8 +91,13 @@ export function SnapPreview() {
         ...draft.recipe,
         source_language: draft.recipe.source_language ?? DEFAULT_SOURCE_LANGUAGE,
       });
+      // The translation on screen goes with it, as on mobile, so the saved recipe opens in the app's language
+      // straight away instead of translating again. If storing it fails, the recipe's page translates it on open.
+      if (translation && display?.translated) {
+        await upsertRecipeTranslation(saved.id, language, translation).catch(() => undefined);
+      }
       clearSnapDraft();
-      if (!recoveredDuplicate) captureRecipeSaved({ from: recipeIsInvented(draft.recipe) ? "invent" : "extract" });
+      if (!recoveredDuplicate) captureRecipeSaved({ from: recipeIsInvented(draft.recipe) ? "invent" : "extract", save: "manual" });
       if (recoveredDuplicate) {
         showToast(t("recipe.alreadySaved"), "info");
         router.replace(`/recipe/${saved.id}`);
@@ -91,7 +105,7 @@ export function SnapPreview() {
         router.replace("/?saved=1");
       }
     } catch (caught) {
-      showToast(`${t("recipe.saveFailedTitle")}: ${translateAppError(caught, t)}`, "info");
+      showToast(joinErrorSentences(t("recipe.saveFailedTitle"), translateAppError(caught, t)), "error");
       saveInFlight.current = false;
       setSaving(false);
     }
@@ -105,13 +119,15 @@ export function SnapPreview() {
         actions={
           <>
             {draft.kitchenFailed ? (
-              <div role="status" className="flex basis-full items-start gap-3 rounded-2xl bg-warning-soft px-4 py-3 text-sm leading-relaxed">
-                <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                <p>
+              <Tile role="status" size="md" className="flex basis-full items-start gap-3 p-4 text-sm leading-relaxed">
+                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning">
+                  <TriangleAlert className="h-5 w-5" />
+                </span>
+                <p className="min-w-0 self-center">
                   <span className="font-semibold text-warning">{t("recipe.kitchenAutoApplyFailedTitle")}. </span>
                   <span className="text-text">{t("recipe.kitchenAutoApplyFailed")}</span>
                 </p>
-              </div>
+              </Tile>
             ) : null}
             <Button size="lg" busy={saving} trackId="recipe_preview.save" onClick={() => void save()}>
               {t("recipe.save")}

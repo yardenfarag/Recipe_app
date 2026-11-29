@@ -102,10 +102,7 @@ function Body({
     }
   }
 
-  const count = (collection: RecipeCollection) =>
-    collection.recipeIds.length === 1
-      ? t("library.recipeCountOne", { count: 1 })
-      : t("library.recipeCountOther", { count: collection.recipeIds.length });
+  const count = (collection: RecipeCollection) => t("library.recipeCount", { count: collection.recipeIds.length });
 
   return (
     <DialogContent
@@ -118,7 +115,8 @@ function Body({
               {t("common.cancel")}
             </Button>
           </DialogClose>
-          <Button trackId="add_to_collection.save" busy={saving} onClick={save}>
+          {/* Not while a new collection is still being made: it would be saved without it. */}
+          <Button trackId="add_to_collection.save" busy={saving} disabled={creating} onClick={save}>
             {t("common.save")}
           </Button>
         </>

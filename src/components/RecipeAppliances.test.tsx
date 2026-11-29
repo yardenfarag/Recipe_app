@@ -14,8 +14,19 @@ import type { RecipeAppliance } from '@shared/lib/appliances';
 const rtlState = vi.hoisted(() => ({ rtl: false }));
 
 vi.mock('@/hooks/useThemePreference', () => ({
-  useThemePreference: () => ({ colors: getThemePackColors('mist', 'light') }),
+  useThemePreference: () => ({ colors: getThemePackColors('mist', 'light'), packId: 'mist' }),
 }));
+// The kit's Text (in SheetModal) reads the app language for its fonts.
+vi.mock('@/hooks/useLanguagePreference', () => ({ useLanguagePreference: () => ({ language: 'en' }) }));
+// The kit's tiles import expo-image and expo-linear-gradient, which need native modules.
+vi.mock('expo-image', async () => {
+  const { View } = await import('react-native');
+  return { Image: (props: object) => <View {...props} /> };
+});
+vi.mock('expo-linear-gradient', async () => {
+  const { View } = await import('react-native');
+  return { LinearGradient: (props: object) => <View {...props} /> };
+});
 
 vi.mock('@/hooks/useRtl', () => ({
   useRtl: () => ({
@@ -77,6 +88,12 @@ function flat(style: unknown) {
   return StyleSheet.flatten(style as never) as { writingDirection?: string; textAlign?: string };
 }
 
+/**
+ * The kit's Text at the reading start in Hebrew on the phone: React Native mirrors 'left' in a right-to-left
+ * layout, so the text pins its direction to rtl and asks for 'left', which lands on the right (textDirectionStyle).
+ */
+const HEBREW_START = { writingDirection: 'rtl', direction: 'rtl', textAlign: 'left' };
+
 async function inLanguage(language: 'en' | 'he') {
   rtlState.rtl = language === 'he';
   await changeAppLanguage(language);
@@ -127,7 +144,7 @@ describe('RecipeAppliances: recalculating after a hand edit (ADR 018)', () => {
     await inLanguage('he');
     await render(<RecipeAppliances appliances={[OVEN]} instructions={STEPS_HE} updating />);
     const note = screen.getByText('מתעדכן…');
-    expect(flat(note.props.style)).toMatchObject({ writingDirection: 'rtl', textAlign: 'right' });
+    expect(flat(note.props.style)).toMatchObject(HEBREW_START);
   });
 
   it('shows no "Updating…" when nothing is recalculating', async () => {
@@ -202,7 +219,7 @@ describe('RecipeAppliances: Hebrew, right to left', () => {
   it('lays text out right to left', async () => {
     await inLanguage('he');
     await render(<RecipeAppliances appliances={ALL} instructions={STEPS_HE} />);
-    expect(flat(screen.getByText('מה צריך').props.style)).toMatchObject({ writingDirection: 'rtl', textAlign: 'right' });
+    expect(flat(screen.getByText('מה צריך').props.style)).toMatchObject(HEBREW_START);
     expect(flat(screen.getByText('טעם עשיר יותר · או תבלינים טחונים').props.style)).toMatchObject({ writingDirection: 'rtl' });
   });
 
@@ -237,15 +254,16 @@ describe('RecipeAppliances: My appliances (PIN-155)', () => {
 
   it('marks nothing before the reader saves a list', async () => {
     await render(<RecipeAppliances appliances={ALL} instructions={STEPS_EN} />);
-    expect(screen.queryByTestId('icon-checkmark')).toBeNull();
-    expect(screen.queryByTestId('icon-alert-circle')).toBeNull();
+    // The kit draws icons hidden from screen readers (the chip's label says it), so look among hidden elements too.
+    expect(screen.queryByTestId('icon-checkmark', { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId('icon-alert-circle', { includeHiddenElements: true })).toBeNull();
   });
 
   it('ticks what the kitchen has and flags a required appliance it lacks', async () => {
     await render(<RecipeAppliances appliances={ALL} instructions={STEPS_EN} kitchen={kitchen} />);
-    expect(screen.getAllByTestId('icon-checkmark')).toHaveLength(1);
+    expect(screen.getAllByTestId('icon-checkmark', { includeHiddenElements: true })).toHaveLength(1);
     // The air fryer is required and missing; the mortar is optional, so it is not flagged.
-    expect(screen.getAllByTestId('icon-alert-circle')).toHaveLength(1);
+    expect(screen.getAllByTestId('icon-alert-circle', { includeHiddenElements: true })).toHaveLength(1);
     expect(screen.getByTestId('appliance-chip-air_fryer').props.accessibilityLabel).toMatch(/Not in your kitchen|myAppliances.notInKitchen/);
   });
 });
