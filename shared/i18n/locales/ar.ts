@@ -244,6 +244,7 @@ export default {
     "permissionNeededTitle": "نحتاج صلاحية",
     "permissionCamera": "فعّل الكاميرا لـ Pinch من إعدادات هاتفك حتى نكمل.",
     "permissionLibrary": "فعّل الوصول إلى الصور لـ Pinch من إعدادات هاتفك حتى نكمل.",
+    "openSettings": "فتح الإعدادات",
     "uploadFailedTitle": "الرفع لم يتم",
     "imageReadFailedTitle": "حدث خطأ ما",
     "imageReadFailedBody": "ما قدرنا نقرأ الصورة.",

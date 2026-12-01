@@ -220,6 +220,7 @@ export default {
     "permissionNeededTitle": "Permission needed",
     "permissionCamera": "Turn on camera access for Pinch in your phone settings to continue.",
     "permissionLibrary": "Turn on photo library access for Pinch in your phone settings to continue.",
+    "openSettings": "Open Settings",
     "uploadFailedTitle": "Upload failed",
     "imageReadFailedTitle": "Something went wrong",
     "imageReadFailedBody": "Couldn’t read that photo.",

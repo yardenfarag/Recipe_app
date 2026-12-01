@@ -226,6 +226,7 @@ export default {
     "permissionNeededTitle": "צריך אישור",
     "permissionCamera": "כדי להמשיך, תנו ל־Pinch גישה למצלמה בהגדרות הטלפון.",
     "permissionLibrary": "כדי להמשיך, תנו ל־Pinch גישה לתמונות בהגדרות הטלפון.",
+    "openSettings": "לפתיחת ההגדרות",
     "uploadFailedTitle": "לא הצלחנו להעלות",
     "imageReadFailedTitle": "משהו השתבש",
     "imageReadFailedBody": "לא הצלחנו לקרוא את התמונה.",

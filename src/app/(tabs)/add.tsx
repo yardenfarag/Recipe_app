@@ -635,10 +635,7 @@ export default function AddRecipeScreen() {
 
   async function handlePickPhoto(source: "camera" | "library") {
     if (loading) return;
-    const image = await pickCompressedRecipeImage(source, {
-      permissionTitle: t("settings.permissionNeededTitle"),
-      permissionCamera: t("settings.permissionCamera"),
-      permissionLibrary: t("settings.permissionLibrary"),
+    const image = await pickCompressedRecipeImage(source, "snap.photo", {
       readFailedTitle: t("settings.imageReadFailedTitle"),
       readFailedBody: t("snap.photoTooLarge"),
     });
