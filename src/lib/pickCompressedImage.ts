@@ -2,6 +2,14 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Alert, Platform } from 'react-native';
 
+import {
+  ensurePhotoPermission,
+  logPhotoUnreadable,
+  logPickerCancelled,
+  type PhotoPurpose,
+  type PhotoSource,
+} from '@/lib/photoPermission';
+
 export type CompressedRecipeImage = {
   base64: string;
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
@@ -41,27 +49,11 @@ async function compressImageUri(uri: string): Promise<CompressedRecipeImage | nu
 }
 
 export async function pickCompressedRecipeImage(
-  source: 'camera' | 'library',
-  copy: {
-    permissionTitle: string;
-    permissionCamera: string;
-    permissionLibrary: string;
-    readFailedTitle: string;
-    readFailedBody: string;
-  },
+  source: PhotoSource,
+  purpose: PhotoPurpose,
+  copy: { readFailedTitle: string; readFailedBody: string },
 ): Promise<CompressedRecipeImage | null> {
-  const permission =
-    source === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-  if (!permission.granted) {
-    Alert.alert(
-      copy.permissionTitle,
-      source === 'camera' ? copy.permissionCamera : copy.permissionLibrary,
-    );
-    return null;
-  }
+  if (!(await ensurePhotoPermission(source, purpose))) return null;
 
   const pickerOptions: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
@@ -74,19 +66,20 @@ export async function pickCompressedRecipeImage(
       ? await ImagePicker.launchCameraAsync(pickerOptions)
       : await ImagePicker.launchImageLibraryAsync(pickerOptions);
 
-  if (result.canceled || !result.assets[0]?.uri) return null;
+  if (result.canceled || !result.assets[0]?.uri) {
+    logPickerCancelled(source, purpose);
+    return null;
+  }
 
   try {
     const compressed = await compressImageUri(result.assets[0].uri);
-    if (!compressed) {
-      Alert.alert(copy.readFailedTitle, copy.readFailedBody);
-      return null;
-    }
-    return compressed;
+    if (compressed) return compressed;
   } catch {
-    Alert.alert(copy.readFailedTitle, copy.readFailedBody);
-    return null;
+    // Told below, like a photo that stays too big.
   }
+  logPhotoUnreadable(source, purpose);
+  Alert.alert(copy.readFailedTitle, copy.readFailedBody);
+  return null;
 }
 
 export async function fileUriToBase64(uri: string): Promise<CompressedRecipeImage | null> {
@@ -151,20 +144,10 @@ export async function compressPantryPhoto(uri: string): Promise<CompressedPantry
 
 /**
  * Asks for permission and opens the camera (one photo) or the library (several at once). Returns the picked files'
- * URIs, or null when cancelled or not allowed. Compress each with `compressPantryPhoto`.
+ * URIs, or null when cancelled or not allowed (both logged). Compress each with `compressPantryPhoto`.
  */
-export async function pickPantryPhotoUris(
-  source: 'camera' | 'library',
-  copy: { permissionTitle: string; permissionCamera: string; permissionLibrary: string },
-): Promise<string[] | null> {
-  const permission =
-    source === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    Alert.alert(copy.permissionTitle, source === 'camera' ? copy.permissionCamera : copy.permissionLibrary);
-    return null;
-  }
+export async function pickPantryPhotoUris(source: PhotoSource): Promise<string[] | null> {
+  if (!(await ensurePhotoPermission(source, 'pantry_scan'))) return null;
   const result =
     source === 'camera'
       ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1 })
@@ -176,9 +159,12 @@ export async function pickPantryPhotoUris(
           orderedSelection: true,
           quality: 1,
         });
-  if (result.canceled) return null;
-  const uris = result.assets.map((asset) => asset.uri).filter(Boolean);
-  return uris.length > 0 ? uris : null;
+  const uris = result.canceled ? [] : result.assets.map((asset) => asset.uri).filter(Boolean);
+  if (uris.length === 0) {
+    logPickerCancelled(source, 'pantry_scan');
+    return null;
+  }
+  return uris;
 }
 
 export function isWebFilePicker(): boolean {

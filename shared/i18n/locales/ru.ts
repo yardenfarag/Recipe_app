@@ -234,6 +234,7 @@ export default {
     "permissionNeededTitle": "Нужен доступ",
     "permissionCamera": "Разрешите Pinch доступ к камере в настройках телефона — и можно продолжать.",
     "permissionLibrary": "Разрешите Pinch доступ к фото в настройках телефона — и можно продолжать.",
+    "openSettings": "Открыть настройки",
     "uploadFailedTitle": "Не получилось загрузить",
     "imageReadFailedTitle": "Что-то пошло не так",
     "imageReadFailedBody": "Не получилось прочитать это фото.",
