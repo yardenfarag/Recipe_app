@@ -228,6 +228,7 @@ export default {
     "permissionNeededTitle": "Hace falta un permiso",
     "permissionCamera": "Activa la cámara para Pinch en los ajustes del teléfono para seguir.",
     "permissionLibrary": "Activa el acceso a tus fotos para Pinch en los ajustes del teléfono para seguir.",
+    "openSettings": "Abrir Ajustes",
     "uploadFailedTitle": "No se pudo subir",
     "imageReadFailedTitle": "Algo salió mal",
     "imageReadFailedBody": "No se pudo leer esa foto.",
