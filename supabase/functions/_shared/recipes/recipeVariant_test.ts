@@ -3,7 +3,40 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
 import { completion, STEAK, withModel } from '../testing/applianceModelStub.ts';
-import { remixedSteps, transformRecipeWithLlm } from './recipeVariant.ts';
+import { remixedSteps, remixGoal, transformRecipeWithLlm } from './recipeVariant.ts';
+
+const ALLERGY = 'I am allergic to peanuts: remove anything that contains them and use a suitable alternative';
+
+Deno.test('a remix button with the cook allergy note asks for the variant and the note (healthier was lost)', () => {
+  const goal = remixGoal({ variant: 'healthier', instruction: ` ${ALLERGY} ` });
+  assertEquals(goal.startsWith('Make this recipe meaningfully healthier'), true, goal);
+  assertEquals(goal.endsWith(`Also follow the cook's note, if it is about changing the recipe: ${ALLERGY}`), true, goal);
+});
+
+Deno.test('only a variant, or only a note, is the goal as before', () => {
+  assertEquals(remixGoal({ variant: 'vegan' }).startsWith('Make this recipe fully vegan.'), true);
+  assertEquals(remixGoal({ variant: 'vegan', instruction: '   ' }).startsWith('Make this recipe fully vegan.'), true);
+  assertEquals(remixGoal({}).startsWith('Make this recipe meaningfully healthier'), true);
+  assertEquals(
+    remixGoal({ instruction: 'no cilantro' }),
+    'Adapt this dish only for this request, and only if it is about changing the recipe: no cilantro',
+  );
+});
+
+Deno.test('the vegan goal and the allergy note both reach the model', async () => {
+  const answer = {
+    ingredients: [{ name: 'firm tofu', quantity: 400, unit: 'g' }],
+    instructions: [{ step: 1, text: 'Sear the tofu.' }],
+    servings: 2,
+    summary: 'Swapped the steak for tofu.',
+  };
+  await withModel([completion(answer)], async ({ calls }) => {
+    await transformRecipeWithLlm({ variant: 'vegan', instruction: ALLERGY, servings: 2, ...STEAK });
+    const prompt = JSON.stringify(calls[0]);
+    assertEquals(prompt.includes('Make this recipe fully vegan.'), true);
+    assertEquals(prompt.includes(ALLERGY), true);
+  });
+});
 
 Deno.test('remixedSteps numbers the steps 1, 2, 3 whatever the model numbered them', () => {
   const steps = [
