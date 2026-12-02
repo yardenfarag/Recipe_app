@@ -67,6 +67,10 @@ export const haptics = {
   refresh: () => play(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
   /** An error toast appeared. */
   error: () => play(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
+  /** A remix's takes arrived (PIN-204), in the sheet or as the "ready" strip. */
+  remixReady: () => play(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+  /** The cook chose a remix take and it replaced the recipe. */
+  remixApplied: () => play(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
 };
 
 function subscribe(listener: () => void) {

@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low#1",
+    "B": "openai/gpt-6.2-sol@low#2",
+    "C": "openai/gpt-6.2-sol@low#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "15 tbsp soy milk is an odd measure but works; otherwise a faithful kosher adaptation."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Baking a flour-cornstarch dredge with only light oil brushing can leave pale, powdery patches; it doesn't specify kosher chicken."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Air-frying works, but the crust is less crisp than deep-frying; misting dry flour spots is handled well."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "All three use the same kosher swaps and differ only in cooking method (fry, bake, air-fry), which is a meaningful but narrow choice."
+  },
+  "costUsd": 0.023524
+}

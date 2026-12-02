@@ -1,0 +1,84 @@
+{
+  "caseId": "shrimp-paleo",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6-luna",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "anthropic/claude-haiku-5.5",
+    "E": "google/gemini-3.5-flash@low",
+    "F": "openai/gpt-6-luna@low",
+    "G": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Toasted sesame oil, a seed oil, is kept. The summary says oyster sauce is dropped but never mentions the sherry, and fish sauce isn't listed in Removed/Key swaps consistently. Fish sauce may contain sugar."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 3,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Shaoxing wine is kept even though it contains wheat, and 'paleo-compliant oyster sauce' is a vague product. No base replaces the rice, and the Removed list omits the oyster sauce and wine issues."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Two tablespoons of minced raw mushroom is a weak oyster sauce substitute, and the sauce will lack umami. The water is split confusingly across two entries."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 3,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Toasted sesame oil, a seed oil, remains. The cauliflower rice cooking is crammed into the final step."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 3,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Toasted sesame oil, a seed oil, is kept. No step explains how to cook the cauliflower rice."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Two tablespoons of fish sauce may be very salty. The avocado oil is listed twice."
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The sauce is somewhat plain without any oyster-style umami."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Most candidates share the same core swaps. They mainly differ in how they handle the oyster sauce and the sesame oil."
+  },
+  "costUsd": 0.044984
+}

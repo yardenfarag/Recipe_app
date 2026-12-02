@@ -5,12 +5,19 @@
  */
 export type ToastIcon = 'success' | 'info' | 'error';
 
+/** One button on a toast, such as "See it" on "Your remix is ready" (PIN-204). Pressing it also hides the toast. */
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+}
+
 export interface ToastMessage {
   id: number;
   text: string;
   icon: ToastIcon;
   /** How long it stays up, from `toastDurationMs`. */
   durationMs: number;
+  action?: ToastAction;
 }
 
 type Listener = (toast: ToastMessage | null) => void;
@@ -40,11 +47,15 @@ function emit() {
   for (const listener of listeners) listener(current);
 }
 
-/** Shows `text` and hides it once it has had time to be read. A new toast replaces the current one. */
-export function showToast(text: string, icon: ToastIcon = 'success'): void {
+/**
+ * Shows `text` and hides it once it has had time to be read. A new toast replaces the current one. A toast with an
+ * action stays up as long as any toast may, so there is time to reach the button.
+ */
+export function showToast(text: string, icon: ToastIcon = 'success', options?: { action?: ToastAction }): void {
   if (hideTimer) clearTimeout(hideTimer);
-  const durationMs = toastDurationMs(text, icon);
-  current = { id: nextId++, text, icon, durationMs };
+  const action = options?.action;
+  const durationMs = action ? TOAST_MAX_DURATION_MS : toastDurationMs(text, icon);
+  current = { id: nextId++, text, icon, durationMs, ...(action ? { action } : {}) };
   emit();
   hideTimer = setTimeout(hideToast, durationMs);
 }

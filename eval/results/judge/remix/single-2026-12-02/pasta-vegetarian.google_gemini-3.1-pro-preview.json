@@ -1,0 +1,54 @@
+{
+  "caseId": "pasta-vegetarian",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.1-terra@low",
+    "B": "openai/gpt-6-luna",
+    "C": "openai/gpt-6-luna@low",
+    "D": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Retains parmesan which traditionally contains animal rennet, violating a strict vegetarian diet."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 2 instructs to fry the tofu in a hot pan without any fat before adding the butter later, which will likely cause it to stick."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "The title calls it 'mushroom pasta' but the recipe uses smoked tempeh and contains no mushrooms. Retains parmesan which traditionally contains animal rennet."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A mix of tofu, tempeh, and mushrooms used for the bacon substitute, varying from strict vegetarian considerations (parmesan, wine) to generic substitutions."
+  },
+  "costUsd": 0.020572
+}

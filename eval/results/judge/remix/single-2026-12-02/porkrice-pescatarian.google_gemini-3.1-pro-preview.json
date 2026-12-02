@@ -1,0 +1,54 @@
+{
+  "caseId": "porkrice-pescatarian",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "All candidates used the exact same approach: swapping the pork for shrimp and adjusting the cooking time."
+  },
+  "costUsd": 0.011304
+}

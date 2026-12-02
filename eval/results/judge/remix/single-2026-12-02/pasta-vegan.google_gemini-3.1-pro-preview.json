@@ -1,0 +1,84 @@
+{
+  "caseId": "pasta-vegan",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "anthropic/claude-haiku-5.5",
+    "F": "anthropic/claude-sonnet-5.5@low",
+    "G": "openai/gpt-6-luna"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 2,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Using aquafaba directly as a replacement for egg yolk to create a creamy sauce off-heat might not thicken or emulsify properly compared to cooking it."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 2 mentions pouring off fat, but vegan bacon/tempeh doesn't render fat like pork bacon."
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Using soy milk as an egg yolk replacement won't thicken the sauce."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A good variety of egg yolk replacements (tofu, cornstarch, aquafaba, soy milk, kala namak) and bacon replacements (tempeh, vegan bacon, mushrooms)."
+  },
+  "costUsd": 0.015424
+}

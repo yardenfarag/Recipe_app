@@ -17,7 +17,9 @@ import { RecipeAppliances } from '@/components/RecipeAppliances';
 import { EditTagsModal } from '@/components/EditTagsModal';
 import { RecipeVideoPanel, type RecipeVideoPanelHandle } from '@/components/RecipeVideoPanel';
 import { RecipeTranslateModal } from '@/components/RecipeTranslateModal';
-import { RecipeVariantModal } from '@/components/RecipeVariantModal';
+import { RecipeVariantModal, type RemixApplyOptions } from '@/components/RecipeVariantModal';
+import { RemixReadyBanner } from '@/components/remix/RemixReadyBanner';
+import { remixError } from '@/components/remix/remixErrors';
 import { SubstitutionModal } from '@/components/SubstitutionModal';
 import { TokenPurchaseSheet } from '@/components/TokenPurchaseSheet';
 import { RecipeCookBar } from '@/components/recipe/RecipeCookBar';
@@ -49,6 +51,7 @@ import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCollections } from '@/hooks/useCollections';
 import { useKitchenProfile } from '@/hooks/useKitchenProfile';
 import { useOwnedAppliances } from '@/hooks/useOwnedAppliances';
+import { useRemixJob } from '@/hooks/useRemixJob';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
@@ -88,6 +91,7 @@ import { keptOriginalLanguage, stampKeptOriginalLanguage } from '@shared/lib/kep
 import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
 import { normalizeRecipeTags, translateRecipeTag } from '@shared/lib/recipeTags';
 import { RecipeVariantKey } from '@shared/lib/recipeVariants';
+import { remixJobKey } from '@shared/lib/remixJobs';
 import { recipeSourceShareUrl, shareRecipe } from '@/lib/shareRecipe';
 import { isApplianceKey, recipeAppliancesOf } from '@shared/lib/appliances';
 import { applianceNameKey } from '@shared/lib/applianceDisplay';
@@ -378,6 +382,35 @@ export function RecipeView({
   /** Set while the remix sheet is open for "Make it without these". */
   const [avoidInstruction, setAvoidInstruction] = useState<string | null>(null);
 
+  // Remix 2.0 (PIN-204): the remix runs outside the sheet, so the cook can close it while Pinch works. When it
+  // finishes with the sheet closed, a strip says so ("Your remix is ready · See it"); a failure is a toast.
+  const remixKey = remixJobKey({ id: recipeId, original_url: recipe.original_url, title: recipe.title });
+  const remixJob = useRemixJob(remixKey);
+  const variantModalOpenRef = useRef(variantModalOpen);
+  useEffect(() => {
+    variantModalOpenRef.current = variantModalOpen;
+  }, [variantModalOpen]);
+  const [remixReadyShown, setRemixReadyShown] = useState(() => remixJob?.status === 'done' && !variantModalOpen);
+  const lastRemixStatus = useRef(remixJob?.status);
+  useEffect(() => {
+    const previous = lastRemixStatus.current;
+    lastRemixStatus.current = remixJob?.status;
+    if (remixJob?.status !== 'done') setRemixReadyShown(false);
+    if (previous !== 'running' || !remixJob || variantModalOpenRef.current) return;
+    if (remixJob.status === 'done') {
+      setRemixReadyShown(true);
+      haptics.remixReady();
+    } else if (remixJob.status === 'failed' && remixJob.result.code !== 'auth_required') {
+      showToast(remixError(remixJob.result, t, appLanguage).text, 'error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remixJob]);
+
+  function openRemix() {
+    setRemixReadyShown(false);
+    setVariantModalOpen(true);
+  }
+
   // "My appliances" (PIN-155). Not set (never saved, or signed out): nothing is checked, as before.
   const { kitchen: ownedKitchen, userId: applianceUserId } = useOwnedAppliances();
   const kitchenCheck = useMemo(() => checkKitchen(appliances, ownedKitchen), [appliances, ownedKitchen]);
@@ -392,7 +425,7 @@ export function RecipeView({
         applianceWorkaroundInstruction(kitchenCheck.missing, ownedKitchen),
       ),
     );
-    setVariantModalOpen(true);
+    openRemix();
   }
 
   function openCookAlong(startSeconds = 0) {
@@ -615,14 +648,19 @@ export function RecipeView({
     setSwapIndex(null);
   }
 
-  function handleApplyVariant(result: TransformedRecipePayload, variant: RecipeVariantKey) {
+  function handleApplyVariant(
+    result: TransformedRecipePayload,
+    variant: RecipeVariantKey,
+    options?: RemixApplyOptions,
+  ) {
     // The remix was made from what is on screen. Over a translation, that translation becomes the recipe's text:
     // its title stays with the new steps and its language is saved with them, as on the web (PIN-187).
     const promotedLanguage = activeLanguage;
     // "Make it without these" (the kitchen fix) keeps the recipe as it was before, so Revert still works after
     // leaving the page, here and on the web. An earlier kept original stays the one to go back to, unless it is in
     // another language than the text saved now. A remix keeps none.
-    const kitchenFix = avoidInstruction != null;
+    // The take says where it came from: the cook may have closed the sheet while it worked and come back by Remix.
+    const kitchenFix = options?.kitchenFix ?? avoidInstruction != null;
     const shown: RecipeContentSnapshot = {
       title,
       servings: baseServings,
@@ -1659,7 +1697,7 @@ export function RecipeView({
                     variant="outline"
                     icon="color-wand-outline"
                     trackId="recipe.remix.open"
-                    onPress={() => setVariantModalOpen(true)}
+                    onPress={openRemix}
                     style={{ flex: 1, paddingHorizontal: 12 }}
                   >
                     {t('recipe.remix')}
@@ -2012,8 +2050,17 @@ export function RecipeView({
         onApply={handleApplySubstitution}
       />
 
+      {remixReadyShown && !variantModalOpen ? (
+        <RemixReadyBanner
+          bottom={showBar ? barHeight : Math.max(insets.bottom, 16) + 8}
+          onOpen={openRemix}
+          onDismiss={() => setRemixReadyShown(false)}
+        />
+      ) : null}
+
       <RecipeVariantModal
         visible={variantModalOpen}
+        jobKey={remixKey}
         title={title}
         servings={baseServings}
         ingredients={baseIngredients}
@@ -2024,6 +2071,9 @@ export function RecipeView({
         presetInstruction={avoidInstruction}
         allergyInstruction={allergyInstruction(kitchen)}
         notice={cookHasAllergies ? t('avoid.checkLabels') : undefined}
+        formatAmount={(ingredient) =>
+          displayIngredientAmount(ingredient, { system: measurementSystem, language: unitLanguage, units })
+        }
         onClose={() => {
           setVariantModalOpen(false);
           setAvoidInstruction(null);

@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Store-bought seitan is often made or seasoned with soy sauce, and the take never says to check for soy, which matters given the cook's no-soy note. Plant butter can also contain soy; the glaze is still called 'hot honey-style'."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Vegan butter and some BBQ sauces can contain soy, and the take doesn't warn to check for it. 1.5 lb of king oyster mushrooms is a bit pricey but workable."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Mashed chickpeas bound only with 2 tbsp flour are likely to fall apart during the wet dip and deep-fry, and 1.5 cups is a skimpy amount for 4 servings. There is also no soy warning for the vegan butter."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Seitan, mushroom and chickpea bases are genuinely different directions, though all three share an identical coating and glaze."
+  },
+  "costUsd": 0.024092
+}

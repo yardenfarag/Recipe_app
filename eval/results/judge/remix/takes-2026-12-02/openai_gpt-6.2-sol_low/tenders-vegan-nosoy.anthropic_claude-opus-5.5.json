@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low#1",
+    "B": "openai/gpt-6.2-sol@low#2",
+    "C": "openai/gpt-6.2-sol@low#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Seitan is wheat gluten so it is soy-free by nature, but many store brands add soy sauce. The 'soy-free' label covers this."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Mashed chickpea tenders are soft and can fall apart during frying. The texture is far from chicken."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The name says oyster mushrooms but the recipe uses king oyster mushrooms, a minor inconsistency. King oysters tear less easily than regular oysters."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Seitan, chickpea and mushroom are genuinely different bases, though A and C share an almost identical method."
+  },
+  "costUsd": 0.0236
+}

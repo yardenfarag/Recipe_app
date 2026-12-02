@@ -1,0 +1,84 @@
+{
+  "caseId": "pasta-vegan",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "anthropic/claude-haiku-5.5",
+    "F": "anthropic/claude-sonnet-5.5@low",
+    "G": "openai/gpt-6-luna"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Removed list oddly includes spaghetti and wine, which are actually kept in vegan-safe forms. Otherwise a well-thought-out recipe with a cornstarch-thickened sauce."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "2 tbsp aquafaba adds little richness or thickening. The sauce works mainly because of the vegan cream."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "2 tbsp silken tofu is too little to be worth blending. The Removed list says the wine was removed, but vegan wine is still used."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "The white wine is not specified as vegan, and many wines are fined with animal products. Step 2 adds oil that is not in the ingredient list."
+      },
+      {
+        "letter": "E",
+        "swaps": 3,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "A raw chickpea flour slurry added off the heat may taste raw or gritty, and 1 cup of nutritional yeast is a lot. Step 2 says to pour off fat from tempeh, which barely renders any."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "The wine is not specified as vegan. Mushrooms replace the bacon, so it drifts from a bacon pasta into a mushroom dish."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 3,
+        "summary_honest": false,
+        "issues": "The wine is not specified as vegan. The summary and swaps never say that nutritional yeast replaces the parmesan, and reserved pasta water is oddly listed as an ingredient."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Most candidates use the same tempeh or vegan bacon plus soy cream approach. Only F (mushrooms) and E (cashew cream with chickpea flour) stand apart."
+  },
+  "costUsd": 0.043288
+}

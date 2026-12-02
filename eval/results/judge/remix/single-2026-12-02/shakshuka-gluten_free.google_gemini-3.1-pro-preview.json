@@ -1,0 +1,54 @@
+{
+  "caseId": "shakshuka-gluten_free",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6-luna"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Summary is in English while the recipe is in Hebrew."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "All candidates applied the exact same minimal and correct fix: swapping the bread for gluten-free bread."
+  },
+  "costUsd": 0.010366
+}

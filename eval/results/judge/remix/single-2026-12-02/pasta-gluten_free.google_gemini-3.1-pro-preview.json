@@ -1,0 +1,54 @@
+{
+  "caseId": "pasta-gluten_free",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-haiku-5.5",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6-luna",
+    "D": "openai/gpt-6-luna@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The note about checking if wine is gluten-free is largely unnecessary as wine is naturally gluten-free, but otherwise it's a solid adaptation."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The replacement ingredient is named in Italian ('spaghetti senza glutine') while the rest of the recipe is in English."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The entire recipe was generated in Spanish instead of English."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All candidates made the exact same swap (gluten-free spaghetti), varying only in formatting or language."
+  },
+  "costUsd": 0.01371
+}

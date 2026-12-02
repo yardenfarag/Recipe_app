@@ -1,0 +1,54 @@
+{
+  "caseId": "porkrice-high_protein",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-haiku-5.5",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6-luna"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "The summary lists swapping rice for edamame, but rice is still in the ingredients list."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "The Key Swaps section indicates eggs were swapped for tofu, but eggs are still in the recipe."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Good variety of approaches including egg whites, edamame, tofu, and lean pork."
+  },
+  "costUsd": 0.00953
+}

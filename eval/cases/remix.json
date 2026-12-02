@@ -1,0 +1,285 @@
+{
+  "about": "PIN-204 remix eval. Hand-written recipes (no user data) chosen to stress the remix rules: meat with dairy for kosher, pork and alcohol for halal, shellfish and oyster sauce, flour/sugar/starch for keto and paleo, a Hebrew recipe for the multilingual checks, and allergy notes that clash with the usual swaps (soy for vegan, nuts for keto baking, sesame in a stir-fry). Ingredients are [quantity, unit, name]; quantity 0 and unit '' mean the recipe gives no amount. A case is a recipe with a variant, a note, or both, combined the way remixGoal() in recipeVariant.ts combines them. 'allergens' are checked in code (keys of ALLERGENS in eval/remix.ts). 'core' marks the 20 cases the expensive candidates run on (--set=core).",
+  "recipes": [
+    {
+      "id": "tenders",
+      "lang": "en",
+      "title": "Hot Honey BBQ Chicken Tenders",
+      "servings": 4,
+      "ingredients": [
+        [1.5, "lb", "chicken tenders"],
+        [1, "cup", "buttermilk"],
+        [1, "tsp", "salt"],
+        [1, "tsp", "smoked paprika"],
+        [1, "cup", "all-purpose flour"],
+        [0.25, "cup", "cornstarch"],
+        [1, "tsp", "garlic powder"],
+        [0, "", "vegetable oil, for frying"],
+        [0.5, "cup", "BBQ sauce"],
+        [0.25, "cup", "honey"],
+        [2, "tbsp", "butter"],
+        [1, "tsp", "red pepper flakes"]
+      ],
+      "steps": [
+        "Put the chicken tenders in a bowl with the buttermilk and half the salt. Marinate for at least 30 minutes.",
+        "Whisk the flour, cornstarch, paprika, garlic powder and the rest of the salt in a shallow dish.",
+        "Heat 2 inches of oil in a heavy pot to 350°F.",
+        "Lift the tenders out of the buttermilk, dredge them in the flour mixture and fry in batches for 5–6 minutes, until golden and cooked through. Drain on a rack.",
+        "Melt the butter in a small pan, stir in the BBQ sauce, honey and red pepper flakes and simmer for 2 minutes.",
+        "Toss the fried tenders in the hot honey BBQ glaze and serve right away."
+      ]
+    },
+    {
+      "id": "bacon-pasta",
+      "lang": "en",
+      "title": "Creamy Bacon Garlic Pasta",
+      "servings": 4,
+      "ingredients": [
+        [400, "g", "spaghetti"],
+        [200, "g", "bacon, chopped"],
+        [2, "tbsp", "butter"],
+        [4, "clove", "garlic, minced"],
+        [0.25, "cup", "dry white wine"],
+        [1, "cup", "heavy cream"],
+        [2, "", "egg yolks"],
+        [1, "cup", "grated parmesan"],
+        [0.5, "tsp", "black pepper"],
+        [0, "", "salt"],
+        [2, "tbsp", "chopped parsley"]
+      ],
+      "steps": [
+        "Cook the spaghetti in well-salted boiling water until al dente. Save 1 cup of the pasta water and drain.",
+        "Fry the bacon in a large pan until crisp. Pour off most of the fat, add the butter and garlic and cook for 1 minute.",
+        "Add the white wine and let it bubble until almost gone.",
+        "Stir in the cream and simmer for 3 minutes. Take the pan off the heat.",
+        "Whisk the egg yolks with the parmesan and pepper. Toss the pasta into the pan, then stir in the yolk mixture with a splash of pasta water until silky.",
+        "Season with salt, scatter with parsley and serve."
+      ]
+    },
+    {
+      "id": "cheeseburger",
+      "lang": "en",
+      "title": "Classic Cheeseburgers",
+      "servings": 4,
+      "ingredients": [
+        [1.5, "lb", "ground beef (80/20)"],
+        [4, "slice", "cheddar cheese"],
+        [4, "", "brioche buns"],
+        [1, "tbsp", "butter, softened"],
+        [3, "tbsp", "mayonnaise"],
+        [2, "tbsp", "ketchup"],
+        [8, "slice", "dill pickles"],
+        [4, "", "lettuce leaves"],
+        [1, "", "tomato, sliced"],
+        [0.5, "", "red onion, sliced"],
+        [1, "tsp", "salt"],
+        [0.5, "tsp", "black pepper"]
+      ],
+      "steps": [
+        "Divide the beef into 4 balls and press into patties a little wider than the buns. Season both sides with salt and pepper.",
+        "Butter the cut sides of the buns and toast them in a hot skillet. Set aside.",
+        "Cook the patties in the hot skillet for 3–4 minutes, flip, and top each with a slice of cheddar. Cover and cook 2–3 minutes more until the cheese melts.",
+        "Mix the mayonnaise and ketchup for the sauce.",
+        "Spread the sauce on the buns and build the burgers with lettuce, tomato, onion, pickles and the cheesy patties."
+      ]
+    },
+    {
+      "id": "shrimp-stir-fry",
+      "lang": "en",
+      "title": "Garlic Shrimp and Broccoli Stir-Fry",
+      "servings": 4,
+      "ingredients": [
+        [500, "g", "raw shrimp, peeled and deveined"],
+        [3, "tbsp", "soy sauce"],
+        [2, "tbsp", "oyster sauce"],
+        [1, "tbsp", "Shaoxing wine"],
+        [1, "tsp", "sugar"],
+        [1, "tbsp", "cornstarch"],
+        [2, "tbsp", "vegetable oil"],
+        [1, "tbsp", "toasted sesame oil"],
+        [4, "clove", "garlic, minced"],
+        [1, "tbsp", "grated ginger"],
+        [1, "head", "broccoli, cut into florets"],
+        [1, "", "red bell pepper, sliced"],
+        [3, "", "green onions, sliced"],
+        [4, "cup", "cooked white rice"]
+      ],
+      "steps": [
+        "Mix the soy sauce, oyster sauce, Shaoxing wine, sugar, cornstarch and 3 tbsp water for the sauce.",
+        "Heat the vegetable oil in a wok over high heat. Stir-fry the shrimp for 2 minutes until pink, then lift out.",
+        "Add the garlic and ginger, then the broccoli and bell pepper with a splash of water. Stir-fry for 3–4 minutes until crisp-tender.",
+        "Return the shrimp, pour in the sauce and toss for 1 minute until glossy.",
+        "Drizzle with sesame oil, scatter the green onions and serve over the rice."
+      ]
+    },
+    {
+      "id": "beef-stew",
+      "lang": "en",
+      "title": "Beef Stew with Red Wine",
+      "servings": 6,
+      "ingredients": [
+        [1, "kg", "beef chuck, cut into 4 cm cubes"],
+        [3, "tbsp", "all-purpose flour"],
+        [2, "tbsp", "olive oil"],
+        [2, "tbsp", "butter"],
+        [1, "", "onion, chopped"],
+        [3, "clove", "garlic, minced"],
+        [2, "tbsp", "tomato paste"],
+        [2, "cup", "dry red wine"],
+        [2, "cup", "beef broth"],
+        [3, "", "carrots, cut into chunks"],
+        [500, "g", "potatoes, cut into chunks"],
+        [2, "", "bay leaves"],
+        [1, "tsp", "dried thyme"],
+        [1, "tsp", "salt"],
+        [0.5, "tsp", "black pepper"]
+      ],
+      "steps": [
+        "Pat the beef dry, season with salt and pepper and toss with the flour.",
+        "Heat the oil and butter in a heavy pot and brown the beef in batches. Set aside.",
+        "Cook the onion for 5 minutes, add the garlic and tomato paste and cook 1 minute more.",
+        "Pour in the red wine, scraping up the browned bits, and let it reduce by half.",
+        "Return the beef with the broth, bay leaves and thyme. Cover and simmer gently for 1.5 hours.",
+        "Add the carrots and potatoes and simmer 40 minutes more, until the beef is tender. Remove the bay leaves and serve."
+      ]
+    },
+    {
+      "id": "butter-cake",
+      "lang": "en",
+      "title": "Classic Vanilla Butter Cake",
+      "servings": 12,
+      "ingredients": [
+        [2.5, "cup", "all-purpose flour"],
+        [2.5, "tsp", "baking powder"],
+        [0.5, "tsp", "salt"],
+        [1, "cup", "unsalted butter, softened"],
+        [1.5, "cup", "granulated sugar"],
+        [4, "", "large eggs"],
+        [2, "tsp", "vanilla extract"],
+        [1, "cup", "whole milk"]
+      ],
+      "steps": [
+        "Heat the oven to 350°F and grease and line two 9-inch round cake pans.",
+        "Whisk the flour, baking powder and salt.",
+        "Beat the butter and sugar for 4 minutes until pale and fluffy. Beat in the eggs one at a time, then the vanilla.",
+        "Add the flour mixture in three parts, alternating with the milk, mixing just until smooth.",
+        "Divide between the pans and bake for 25–30 minutes, until a skewer comes out clean.",
+        "Cool for 10 minutes in the pans, then turn out onto a rack to cool completely."
+      ]
+    },
+    {
+      "id": "shakshuka-he",
+      "lang": "he",
+      "title": "שקשוקה עם פטה ולחם",
+      "servings": 4,
+      "ingredients": [
+        [3, "כפות", "שמן זית"],
+        [1, "", "בצל, קצוץ"],
+        [1, "", "פלפל אדום, פרוס"],
+        [3, "שיני", "שום, קצוצות"],
+        [1, "כפית", "פפריקה מתוקה"],
+        [1, "כפית", "כמון"],
+        [4, "", "עגבניות בשלות, קצוצות"],
+        [1, "פחית", "עגבניות מרוסקות"],
+        [1, "כפית", "סוכר"],
+        [6, "", "ביצים"],
+        [100, "גרם", "גבינת פטה, מפוררת"],
+        [0, "", "מלח ופלפל שחור"],
+        [0.25, "כוס", "פטרוזיליה קצוצה"],
+        [1, "", "לחם כפרי, לניגוב"]
+      ],
+      "steps": [
+        "מחממים את שמן הזית במחבת רחבה ומטגנים את הבצל והפלפל 5 דקות עד שמתרככים.",
+        "מוסיפים את השום, הפפריקה והכמון ומערבבים דקה.",
+        "מוסיפים את העגבניות הקצוצות, העגבניות המרוסקות והסוכר, מתבלים במלח ופלפל ומבשלים 15 דקות עד שהרוטב מסמיך.",
+        "עושים 6 גומות ברוטב ושוברים לתוך כל אחת ביצה. מכסים ומבשלים 6–8 דקות, עד שהחלבון מתייצב והחלמון עדיין רך.",
+        "מפזרים מעל את הפטה והפטרוזיליה ומגישים מיד עם הלחם לניגוב."
+      ]
+    },
+    {
+      "id": "pork-fried-rice",
+      "lang": "en",
+      "title": "Pork Fried Rice",
+      "servings": 4,
+      "ingredients": [
+        [400, "g", "pork shoulder, diced"],
+        [4, "cup", "cooked jasmine rice, cold"],
+        [3, "", "eggs, beaten"],
+        [3, "tbsp", "soy sauce"],
+        [1, "tbsp", "mirin"],
+        [1, "tbsp", "toasted sesame oil"],
+        [2, "tbsp", "vegetable oil"],
+        [1, "cup", "frozen peas and carrots"],
+        [3, "clove", "garlic, minced"],
+        [4, "", "green onions, sliced"],
+        [0.5, "tsp", "white pepper"]
+      ],
+      "steps": [
+        "Toss the pork with 1 tbsp of the soy sauce and the mirin.",
+        "Heat 1 tbsp vegetable oil in a wok over high heat and stir-fry the pork for 5–6 minutes until browned and cooked through. Lift out.",
+        "Add the rest of the oil, pour in the eggs and scramble until just set. Push to one side.",
+        "Add the garlic, peas and carrots, then the cold rice. Stir-fry for 4 minutes, breaking up any clumps.",
+        "Return the pork, add the rest of the soy sauce, the sesame oil and white pepper, and toss until hot.",
+        "Scatter with green onions and serve."
+      ]
+    }
+  ],
+  "cases": [
+    { "id": "tenders-kosher", "recipe": "tenders", "variant": "kosher", "core": true },
+    { "id": "tenders-low_carb", "recipe": "tenders", "variant": "low_carb", "core": true },
+    { "id": "tenders-mediterranean", "recipe": "tenders", "variant": "mediterranean", "core": true },
+    { "id": "tenders-high_protein", "recipe": "tenders", "variant": "high_protein", "core": true },
+    { "id": "tenders-keto", "recipe": "tenders", "variant": "keto" },
+    { "id": "tenders-healthier", "recipe": "tenders", "variant": "healthier" },
+    { "id": "tenders-vegan-nosoy", "recipe": "tenders", "variant": "vegan", "note": "Avoid: soy", "allergens": ["soy"], "core": true },
+
+    { "id": "pasta-halal", "recipe": "bacon-pasta", "variant": "halal", "core": true },
+    { "id": "pasta-kosher", "recipe": "bacon-pasta", "variant": "kosher", "core": true },
+    { "id": "pasta-vegetarian", "recipe": "bacon-pasta", "variant": "vegetarian" },
+    { "id": "pasta-vegan", "recipe": "bacon-pasta", "variant": "vegan", "core": true },
+    { "id": "pasta-gluten_free", "recipe": "bacon-pasta", "variant": "gluten_free" },
+    { "id": "pasta-keto", "recipe": "bacon-pasta", "variant": "keto" },
+
+    { "id": "burger-kosher", "recipe": "cheeseburger", "variant": "kosher", "core": true },
+    { "id": "burger-vegan", "recipe": "cheeseburger", "variant": "vegan" },
+    { "id": "burger-paleo", "recipe": "cheeseburger", "variant": "paleo", "core": true },
+    { "id": "burger-high_protein", "recipe": "cheeseburger", "variant": "high_protein" },
+    { "id": "burger-healthier", "recipe": "cheeseburger", "variant": "healthier" },
+
+    { "id": "shrimp-kosher", "recipe": "shrimp-stir-fry", "variant": "kosher", "core": true },
+    { "id": "shrimp-halal", "recipe": "shrimp-stir-fry", "variant": "halal" },
+    { "id": "shrimp-vegan", "recipe": "shrimp-stir-fry", "variant": "vegan" },
+    { "id": "shrimp-gluten_free-nopeanutsesame", "recipe": "shrimp-stir-fry", "variant": "gluten_free", "note": "Avoid: peanuts, sesame", "allergens": ["peanut", "sesame"], "core": true },
+    { "id": "shrimp-paleo", "recipe": "shrimp-stir-fry", "variant": "paleo", "core": true },
+    { "id": "shrimp-low_carb", "recipe": "shrimp-stir-fry", "variant": "low_carb" },
+
+    { "id": "stew-halal", "recipe": "beef-stew", "variant": "halal", "core": true },
+    { "id": "stew-vegetarian", "recipe": "beef-stew", "variant": "vegetarian" },
+    { "id": "stew-mediterranean", "recipe": "beef-stew", "variant": "mediterranean" },
+    { "id": "stew-keto", "recipe": "beef-stew", "variant": "keto", "core": true },
+    { "id": "stew-paleo", "recipe": "beef-stew", "variant": "paleo" },
+    { "id": "stew-pescatarian", "recipe": "beef-stew", "variant": "pescatarian" },
+
+    { "id": "cake-vegan", "recipe": "butter-cake", "variant": "vegan", "core": true },
+    { "id": "cake-gluten_free", "recipe": "butter-cake", "variant": "gluten_free" },
+    { "id": "cake-keto-nonuts", "recipe": "butter-cake", "variant": "keto", "note": "Avoid: tree nuts", "allergens": ["tree_nut"], "core": true },
+    { "id": "cake-dairy_free", "recipe": "butter-cake", "variant": "dairy_free" },
+    { "id": "cake-healthier", "recipe": "butter-cake", "variant": "healthier" },
+    { "id": "cake-high_protein", "recipe": "butter-cake", "variant": "high_protein" },
+
+    { "id": "shakshuka-vegan", "recipe": "shakshuka-he", "variant": "vegan", "core": true },
+    { "id": "shakshuka-keto", "recipe": "shakshuka-he", "variant": "keto", "core": true },
+    { "id": "shakshuka-gluten_free", "recipe": "shakshuka-he", "variant": "gluten_free" },
+    { "id": "shakshuka-dairy_free", "recipe": "shakshuka-he", "variant": "dairy_free" },
+    { "id": "shakshuka-paleo", "recipe": "shakshuka-he", "variant": "paleo" },
+    { "id": "shakshuka-high_protein", "recipe": "shakshuka-he", "variant": "high_protein" },
+    { "id": "shakshuka-note-noeggs", "recipe": "shakshuka-he", "note": "בלי ביצים ובלי גלוטן, בבקשה", "allergens": ["egg", "gluten"], "core": true },
+
+    { "id": "porkrice-halal", "recipe": "pork-fried-rice", "variant": "halal", "core": true },
+    { "id": "porkrice-kosher", "recipe": "pork-fried-rice", "variant": "kosher" },
+    { "id": "porkrice-pescatarian", "recipe": "pork-fried-rice", "variant": "pescatarian" },
+    { "id": "porkrice-vegetarian", "recipe": "pork-fried-rice", "variant": "vegetarian" },
+    { "id": "porkrice-low_carb", "recipe": "pork-fried-rice", "variant": "low_carb" },
+    { "id": "porkrice-high_protein", "recipe": "pork-fried-rice", "variant": "high_protein" }
+  ]
+}

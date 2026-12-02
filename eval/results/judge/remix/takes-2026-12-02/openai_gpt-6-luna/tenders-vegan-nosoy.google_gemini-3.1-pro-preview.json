@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Commercially available seitan often contains soy sauce, so the cook will need to double-check labels to meet the soy-free requirement, but conceptually the swap works well."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 1,
+        "steps": 3,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Mashed canned chickpeas mixed with just 2 tbsp flour will not hold together during deep frying; they will disintegrate. Additionally, 1.5 cups of chickpeas (about 1 can) is not nearly enough volume to replace 1.5 lbs of chicken."
+      }
+    ],
+    "diversity": 5,
+    "diversity_note": "The takes offer three distinctly different vegan centerpieces: seitan, king oyster mushrooms, and a chickpea patty concept."
+  },
+  "costUsd": 0.01505
+}

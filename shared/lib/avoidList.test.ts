@@ -73,6 +73,7 @@ describe('findAvoidMatches: allergens', () => {
     'rice noodles',
     'water chestnuts',
     'oyster mushrooms',
+    'פטריות אויסטר',
     'vegan butter',
     'dairy-free cheese',
     'olive oil',

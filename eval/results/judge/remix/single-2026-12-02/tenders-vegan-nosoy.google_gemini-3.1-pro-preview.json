@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-haiku-5.5",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6.2-sol@low",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "openai/gpt-6-luna@low",
+    "F": "openai/gpt-6-luna",
+    "G": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 1,
+        "steps": 5,
+        "identity": 5,
+        "goal": 1,
+        "summary_honest": false,
+        "issues": "The summary claims soy is avoided, but the recipe uses 1.5 pounds of tofu, which is made entirely of soy."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": false,
+        "issues": "Claims the entire dish is soy-free, but fails to specify soy-free vegan butter and BBQ sauce, which are high-risk ingredients for hidden soy."
+      },
+      {
+        "letter": "E",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Claims the recipe is made without soy, but fails to specify soy-free seitan (often cooked in soy sauce), BBQ sauce, or vegan butter."
+      },
+      {
+        "letter": "F",
+        "swaps": 1,
+        "steps": 5,
+        "identity": 5,
+        "goal": 1,
+        "summary_honest": false,
+        "issues": "Specifies a soy-free BBQ sauce but uses tofu as the main ingredient, completely failing the soy-free request."
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Good variety of chicken alternatives (seitan, tofu, and oyster mushrooms), though multiple candidates failed the soy-free constraint by using tofu."
+  },
+  "costUsd": 0.033348
+}

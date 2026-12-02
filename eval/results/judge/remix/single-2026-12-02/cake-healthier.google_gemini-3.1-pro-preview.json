@@ -1,0 +1,54 @@
+{
+  "caseId": "cake-healthier",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6-luna"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 2,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Adding zucchini changes the identity of a classic vanilla cake significantly."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 2,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Adding banana and blueberries completely changes the flavor profile away from a vanilla cake."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 2,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Adding grated carrot alters the core identity of a simple vanilla cake."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 2,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Zucchini changes the identity. The batter may also be too thick since all liquid milk was removed and replaced only with yogurt and squeezed zucchini."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All candidates resorted to adding vegetables or fruit (zucchini, carrots, banana, blueberries) which alters the dish identity rather than just making a healthier vanilla cake."
+  },
+  "costUsd": 0.017914
+}

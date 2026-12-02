@@ -160,7 +160,7 @@ test("“Make it without these” asks to work around the missing appliance, and
   expect(instruction).toContain("My kitchen has no stand mixer");
   expect(instruction).toContain("I can use my hand mixer");
 
-  await sheet.getByRole("button", { name: "Use this version" }).click();
+  await sheet.getByRole("button", { name: "Use this one" }).click();
   await expect(sheet).toBeHidden();
   await expect(section(page).getByTestId("appliances-missing")).toHaveCount(0);
   await expect(section(page).getByTestId("appliances-ready")).toBeVisible();

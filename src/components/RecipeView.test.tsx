@@ -9,6 +9,8 @@ import { useCallback, useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
+import { resetRemixJobsForTests, startRemixJob } from '@shared/lib/remixJobs';
+import type { TransformRecipeResult } from '@shared/lib/supabase/transformRecipe';
 import type { Recipe, RecipeTranslationContent } from '@shared/types/recipe';
 
 import { RecipeView } from './RecipeView';
@@ -29,6 +31,8 @@ const h = vi.hoisted(() => {
     standIn,
     kitchen: { allergies: [], otherAllergies: [], dislikes: [] as string[] },
     addFromRecipe: vi.fn(async () => ({ items: [], alreadyOnList: [] as string[] })),
+    showToast: vi.fn(),
+    remixReady: vi.fn(),
   };
 });
 
@@ -52,6 +56,7 @@ vi.mock('@/components/EditTagsModal', () => ({ EditTagsModal: h.standIn('EditTag
 vi.mock('@/components/RecipeVideoPanel', () => ({ RecipeVideoPanel: h.standIn('RecipeVideoPanel') }));
 vi.mock('@/components/RecipeTranslateModal', () => ({ RecipeTranslateModal: h.standIn('RecipeTranslateModal') }));
 vi.mock('@/components/RecipeVariantModal', () => ({ RecipeVariantModal: h.standIn('RecipeVariantModal') }));
+vi.mock('@/components/remix/RemixReadyBanner', () => ({ RemixReadyBanner: h.standIn('RemixReadyBanner') }));
 vi.mock('@/components/SubstitutionModal', () => ({ SubstitutionModal: h.standIn('SubstitutionModal') }));
 vi.mock('@/components/TokenPurchaseSheet', () => ({ TokenPurchaseSheet: h.standIn('TokenPurchaseSheet') }));
 vi.mock('@/components/recipe/RecipeCookBar', () => ({ RecipeCookBar: h.standIn('RecipeCookBar') }));
@@ -128,7 +133,17 @@ vi.mock('@/lib/dialog', () => ({ askConfirm: vi.fn(), showNotice: vi.fn() }));
 vi.mock('@/lib/extractionRequestId', () => ({ clearExtractionRequestId: vi.fn() }));
 vi.mock('@/lib/goBackOrHome', () => ({ goBackOrHome: vi.fn() }));
 vi.mock('@/lib/haptics', () => ({
-  haptics: { saved: vi.fn(), step: vi.fn(), timerDone: vi.fn(), cooked: vi.fn(), tick: vi.fn(), refresh: vi.fn(), error: vi.fn() },
+  haptics: {
+    saved: vi.fn(),
+    step: vi.fn(),
+    timerDone: vi.fn(),
+    cooked: vi.fn(),
+    tick: vi.fn(),
+    refresh: vi.fn(),
+    error: vi.fn(),
+    remixReady: h.remixReady,
+    remixApplied: vi.fn(),
+  },
 }));
 vi.mock('@/lib/guestRecipes', () => ({ setGuestRecipeTags: vi.fn() }));
 vi.mock('@/lib/recipeVideo', () => ({
@@ -144,6 +159,8 @@ vi.mock('@/lib/supabase/repairRecipe', () => ({
 }));
 vi.mock('@shared/lib/supabase/recipeShare', () => ({ createRecipeShare: vi.fn() }));
 vi.mock('@shared/lib/supabase/recipes', () => ({ setRecipeTags: vi.fn() }));
+vi.mock('@shared/lib/supabase/client', () => ({ supabase: {} }));
+vi.mock('@shared/lib/toast', () => ({ showToast: h.showToast }));
 
 const english = {
   id: 'r1',
@@ -256,6 +273,9 @@ const revert = () =>
 const shownIngredients = () => (h.seen.RecipeIngredientList.rows as Props[]).map((row) => row.name);
 
 beforeEach(() => {
+  resetRemixJobsForTests();
+  h.showToast.mockClear();
+  h.remixReady.mockClear();
   saved = [];
   h.kitchen.dislikes = [];
   for (const key of Object.keys(h.seen)) delete h.seen[key];
@@ -417,5 +437,85 @@ describe('RecipeView: adding to the shopping list', () => {
     await doing(() => h.seen.AddToShoppingListModal.onConfirm([cheddar]));
 
     expect(h.addFromRecipe).toHaveBeenCalledWith([expect.objectContaining({ name: 'cheddar', quantity: 227, unit: 'g' })], 'r1');
+  });
+});
+
+describe('RecipeView: a remix that finishes with the sheet closed (PIN-204)', () => {
+  /** A remix for this recipe ('r1') whose answer the test gives. */
+  function runningRemix() {
+    let settle: (result: TransformRecipeResult) => void = () => undefined;
+    const done = startRemixJob('r1', { variant: 'vegan' }, () => new Promise((resolve) => (settle = resolve)));
+    return async (result: TransformRecipeResult) => {
+      await act(async () => {
+        settle(result);
+        await done;
+      });
+    };
+  }
+
+  const take = { id: 't1', name: 'Cashew cream', summary: 'Sin lácteos.', key_swaps: [], recipe: veganRemix };
+
+  it('shows “Your remix is ready” once the takes arrive', async () => {
+    await open({ translated: false });
+    expect(h.seen.RecipeVariantModal.jobKey).toBe('r1');
+    const finish = runningRemix();
+    await act(async () => {});
+    expect(h.seen.RecipeVariantModal.visible).toBe(false);
+    expect(h.seen.RemixReadyBanner).toBeUndefined();
+
+    await finish({ status: 'ok', recipe: veganRemix, takes: [take] });
+    expect(h.seen.RemixReadyBanner).toBeDefined();
+    expect(h.remixReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the strip when the cook comes back to a recipe whose remix is waiting', async () => {
+    const finish = runningRemix();
+    await finish({ status: 'ok', recipe: veganRemix, takes: [take] });
+    await open({ translated: false });
+    expect(h.seen.RemixReadyBanner).toBeDefined();
+  });
+
+  it('See it opens the sheet and the strip goes away', async () => {
+    await open({ translated: false });
+    const finish = runningRemix();
+    await finish({ status: 'ok', recipe: veganRemix, takes: [take] });
+    const banner = h.seen.RemixReadyBanner;
+    delete h.seen.RemixReadyBanner;
+
+    await doing(() => banner.onOpen());
+    expect(h.seen.RecipeVariantModal.visible).toBe(true);
+    expect(h.seen.RemixReadyBanner).toBeUndefined();
+  });
+
+  it('says nothing on the page when the sheet is open as it finishes', async () => {
+    await open({ translated: false });
+    await doing(() => h.buttons['recipe.remix.open']());
+    const finish = runningRemix();
+    await finish({ status: 'ok', recipe: veganRemix, takes: [take] });
+
+    expect(h.seen.RemixReadyBanner).toBeUndefined();
+    expect(h.remixReady).not.toHaveBeenCalled();
+  });
+
+  it('a remix that fails with the sheet closed is an error toast', async () => {
+    await open({ translated: false });
+    const finish = runningRemix();
+    await finish({ status: 'failed', code: 'client_timeout' });
+
+    expect(h.showToast).toHaveBeenCalledWith('recipe.remixTimedOut', 'error');
+    expect(h.seen.RemixReadyBanner).toBeUndefined();
+  });
+
+  it('a “Make it without these” take used after reopening the sheet still keeps the recipe to go back to', async () => {
+    h.kitchen.dislikes = ['cream'];
+    await open({ translated: false });
+    await doing(() => h.buttons['recipe.avoid.make_without']());
+    // The cook closes the sheet while it works, then comes back by Remix, which has no preset.
+    await doing(() => h.seen.RecipeVariantModal.onClose());
+    await doing(() => h.buttons['recipe.remix.open']());
+    await doing(() => h.seen.RecipeVariantModal.onApply(veganRemix, 'custom', { kitchenFix: true }));
+
+    expect(saved[0].kitchen_original).toMatchObject({ title: 'Creamy tomato pasta', ingredients: english.ingredients });
+    expect(saved[0].kitchen_adapted_summary).toBe('Sin lácteos.');
   });
 });

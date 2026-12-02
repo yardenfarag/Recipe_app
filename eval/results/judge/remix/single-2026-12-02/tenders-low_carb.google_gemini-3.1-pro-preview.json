@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-low_carb",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "anthropic/claude-haiku-5.5",
+    "E": "google/gemini-3.5-flash@low",
+    "F": "openai/gpt-6-luna@low",
+    "G": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Buttermilk still contains carbs which could have been swapped for a lower carb alternative."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Buttermilk is still included, which adds some carbs."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Buttermilk is still included, which adds some carbs."
+      },
+      {
+        "letter": "E",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Buttermilk is still included, which adds some carbs."
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A mix of almond flour, pork rinds, and parmesan are used for coatings, and different substitutes for buttermilk and honey."
+  },
+  "costUsd": 0.015394
+}

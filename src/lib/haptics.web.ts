@@ -19,6 +19,8 @@ export const haptics = {
   tick: none,
   refresh: none,
   error: none,
+  remixReady: none,
+  remixApplied: none,
 };
 
 export function useHapticsPreference(): [boolean, (on: boolean) => void] {

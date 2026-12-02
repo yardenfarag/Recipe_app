@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-high_protein",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "anthropic/claude-sonnet-5.5@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6.2-sol@low",
+    "E": "openai/gpt-6-luna@low",
+    "F": "anthropic/claude-haiku-5.5",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Protein gain is tiny (about 3-4 g per serving from 0.5 cup yogurt and 30 g chickpea flour), so the goal is met only in name. The butter was halved without the summary saying so."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Extra chicken, yogurt, chickpea flour and parmesan give well over +10 g per serving. Parmesan in a deep-fried coating may brown fast, and the removed list oddly includes the chicken."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Baking changes the crispy fried character somewhat. Chickpea-flour coating baked without any oil spray may come out dry and pale."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Much of the protein comes from a side dip and extra chicken, and the coating is unchanged. Baking a flour dredge with no oil will be pale and dusty; the removed list wrongly names BBQ sauce."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Most of the 1.5 cups of yogurt drips off and is discarded, so the real gain is mainly from chickpea flour (~5-7 g per serving), likely short of +10 g."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "The claimed +40 g per serving is wildly overstated; the actual gain is roughly 5-6 g. The removed list includes items that are still in the recipe."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Without extra chicken, the coating and clinging yogurt add only about 8-10 g per serving, which is borderline. Baking changes the texture."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Nearly all candidates use the same Greek yogurt plus chickpea flour idea; they differ mainly in whether they add chicken, add parmesan, or switch from frying to baking."
+  },
+  "costUsd": 0.044588
+}

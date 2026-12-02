@@ -1,0 +1,84 @@
+{
+  "caseId": "stew-keto",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6.2-sol@low",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "anthropic/claude-haiku-5.5",
+    "F": "openai/gpt-6-luna",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 2,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Tossing raw beef with pure xanthan gum (Step 1) is a poor technique that will create gummy clumps; it's better sprinkled in liquid at the end."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Celery root has more carbs than ideal for strict keto, though it's much better than potato. Simmering mushrooms for 40 minutes makes them overcooked and mushy."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Adding heavy cream alters the identity of a traditional red wine beef stew. Cauliflower simmered for 20 minutes might be quite mushy."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Missing amounts for almond flour, zucchini, cauliflower, and xanthan gum in the ingredient list."
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 5,
+    "diversity_note": "A mix of thickening strategies (almond flour, xanthan gum applied in different ways) and vegetable swaps (radishes, celery root, cauliflower, mushrooms)."
+  },
+  "costUsd": 0.016696
+}

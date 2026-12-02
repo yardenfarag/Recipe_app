@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6-luna@low",
+    "C": "anthropic/claude-haiku-5.5",
+    "D": "openai/gpt-6.2-sol@low",
+    "E": "openai/gpt-6-luna",
+    "F": "openai/gpt-6.1-terra@low",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "BBQ sauce kosher certification is only mentioned in a step, not in the ingredient list."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Almond milk curdles less than soy, so the marinade is a weaker buttermilk substitute. The 10-minute stand is awkwardly placed after the chicken is already added."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Lists BBQ sauce as 'removed', though it is really just specified as a kosher pareve version."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "BBQ sauce has no kosher note, and some BBQ sauces contain non-kosher ingredients. Frying oil is listed as 'to taste'."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "'Non-dairy milk' is vague, and some types won't sour well. Skips the stand time before adding the chicken."
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "No kosher-certification note for the BBQ sauce or margarine."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All candidates make the same two swaps: plant milk with lemon for the buttermilk, and margarine for the butter. They differ only in the milk type and in certification notes."
+  },
+  "costUsd": 0.039652
+}

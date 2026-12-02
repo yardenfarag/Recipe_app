@@ -1,7 +1,7 @@
 "use client";
 
 import { FileText, Link2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -11,10 +11,13 @@ import {
   snapStatusKeyAt,
   snapStatusLines,
   snapTimingKind,
+  type SnapStatusLine,
+  type SnapTimingKind,
 } from "@shared/lib/snapProgress";
 
 import { CookieMark } from "@/components/CookieMark";
 import { Tile } from "@/components/ui/Tile";
+import { cn } from "@/lib/cn";
 import type { SnapJob } from "@/lib/snap/useSnap";
 
 /** How often the ring and the countdown move. The ring eases between steps, so it looks continuous. */
@@ -26,14 +29,17 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 /** What is being read (the link, the PDF's name): a block inside the tile. */
 const sourceLine = "flex max-w-full items-center gap-2 rounded-2xl bg-element px-4 py-2.5 text-sm text-muted";
 
-/** Seconds since the wait started, updated every tick. */
-function useElapsedSeconds(): number {
-  const [elapsed, setElapsed] = useState(0);
+/**
+ * Seconds since the wait started, updated every tick. `startedAt` (ms since the epoch) is for a wait that began
+ * before this screen opened, such as a remix the cook left and came back to; left out, it starts now.
+ */
+function useElapsedSeconds(startedAt?: number): number {
+  const [elapsed, setElapsed] = useState(() => (startedAt ? Math.max(0, (Date.now() - startedAt) / 1000) : 0));
   useEffect(() => {
-    const started = Date.now();
-    const id = setInterval(() => setElapsed((Date.now() - started) / 1000), TICK_MS);
+    const started = startedAt ?? Date.now();
+    const id = setInterval(() => setElapsed(Math.max(0, (Date.now() - started) / 1000)), TICK_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [startedAt]);
   return elapsed;
 }
 
@@ -43,19 +49,70 @@ function useElapsedSeconds(): number {
  * kind of source usually takes (shared/lib/snapProgress.ts). `finished` fills the ring while the result opens.
  */
 export function SnapProgress({ job, finished = false }: { job: SnapJob; finished?: boolean }) {
-  const { t } = useTranslation();
   const url = job.source.type === "url" ? job.source.url : null;
   const pdf = job.source.type === "pdf";
   const kind = snapTimingKind(job.intent, url, pdf);
   const lines = useMemo(() => snapStatusLines(job.intent, url, pdf), [job.intent, url, pdf]);
-  const elapsed = useElapsedSeconds();
+
+  return (
+    <ProgressWait kind={kind} lines={lines} finished={finished}>
+      {job.source.type === "photo" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a local photo, already shrunk
+        <img
+          src={`data:${job.source.mimeType};base64,${job.source.base64}`}
+          alt=""
+          className="h-28 w-28 rounded-[22px] object-cover"
+        />
+      ) : job.source.type === "pdf" ? (
+        <p className={sourceLine}>
+          <FileText aria-hidden className="h-4 w-4 shrink-0" />
+          <span className="truncate">{job.source.name}</span>
+        </p>
+      ) : (
+        <p className={sourceLine}>
+          <Link2 aria-hidden className="h-4 w-4 shrink-0" />
+          <span dir="ltr" className="truncate">
+            {job.source.url}
+          </span>
+        </p>
+      )}
+    </ProgressWait>
+  );
+}
+
+/**
+ * The Snap wait itself, for any AI job timed in shared/lib/snapProgress.ts: the ring around the cookie, the status
+ * line and the time left, with `children` underneath (what is being read, a hint). Used by Snap and by Remix
+ * (PIN-204). `startedAt` continues a wait that began earlier.
+ */
+export function ProgressWait({
+  kind,
+  lines,
+  startedAt,
+  finished = false,
+  children,
+  className,
+}: {
+  kind: SnapTimingKind;
+  lines: SnapStatusLine[];
+  startedAt?: number;
+  finished?: boolean;
+  children?: ReactNode;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const elapsed = useElapsedSeconds(startedAt);
 
   const progress = finished ? 1 : snapProgressAt(kind, elapsed);
   const line = t(snapStatusKeyAt(lines, progress));
   const eta = finished ? "" : snapEtaText(snapEtaAt(kind, elapsed), t);
 
   return (
-    <Tile as="section" aria-busy="true" className="flex min-h-[26rem] flex-col items-center justify-center gap-7 px-6 py-12 text-center">
+    <Tile
+      as="section"
+      aria-busy="true"
+      className={cn("flex min-h-[26rem] flex-col items-center justify-center gap-7 px-6 py-12 text-center", className)}
+    >
       <div
         role="progressbar"
         aria-label={line}
@@ -94,26 +151,7 @@ export function SnapProgress({ job, finished = false }: { job: SnapJob; finished
         <p className="min-h-5 text-sm text-muted tabular-nums">{eta}</p>
       </div>
 
-      {job.source.type === "photo" ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a local photo, already shrunk
-        <img
-          src={`data:${job.source.mimeType};base64,${job.source.base64}`}
-          alt=""
-          className="h-28 w-28 rounded-[22px] object-cover"
-        />
-      ) : job.source.type === "pdf" ? (
-        <p className={sourceLine}>
-          <FileText aria-hidden className="h-4 w-4 shrink-0" />
-          <span className="truncate">{job.source.name}</span>
-        </p>
-      ) : (
-        <p className={sourceLine}>
-          <Link2 aria-hidden className="h-4 w-4 shrink-0" />
-          <span dir="ltr" className="truncate">
-            {job.source.url}
-          </span>
-        </p>
-      )}
+      {children}
     </Tile>
   );
 }

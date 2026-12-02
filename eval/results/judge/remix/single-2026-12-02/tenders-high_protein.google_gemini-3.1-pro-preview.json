@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-high_protein",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "anthropic/claude-sonnet-5.5@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6.2-sol@low",
+    "E": "openai/gpt-6-luna@low",
+    "F": "anthropic/claude-haiku-5.5",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Token amount of yogurt and chickpea flour adds barely any protein per serving, failing the +10g goal."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Summary says chicken tenders were removed but they are still listed (increased to 2 lb)."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Protein increase is slightly below the target (+10g per serving) as chickpea flour and greek yogurt marinades don't add quite enough when partially discarded."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": false,
+        "issues": "Summary claims it removed chicken, cornstarch, but they are still there. Claim of +40g protein per serving is highly exaggerated."
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A mix of approaches: adding chicken, yogurt dips, parmesan, and chickpea flour."
+  },
+  "costUsd": 0.015802
+}

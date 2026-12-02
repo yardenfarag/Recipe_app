@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-low_carb",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "anthropic/claude-haiku-5.5",
+    "E": "google/gemini-3.5-flash@low",
+    "F": "openai/gpt-6-luna@low",
+    "G": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Frying temp and time aren't adjusted for almond flour, which browns and burns faster at 350°F. The Removed list omits the BBQ sauce even though it was swapped."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Swapping buttermilk for almond milk is unnecessary (buttermilk is fairly low-carb) and loses the tangy, tenderising soak. Plain almond milk does little as a marinade."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Steps are nearly unchanged and don't adjust the heat for an almond-flour coating."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "A pork rind and parmesan crust works, but nothing guides how to get it to adhere."
+      },
+      {
+        "letter": "F",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Granulated erythritol (only 2 tbsp) replaces 0.25 cup of honey, so the glaze loses its sticky honey body and can recrystallise. The summary and swaps list omit the BBQ sauce swap from Removed, while the glaze is still called 'hot honey'."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Replacing buttermilk with soured almond milk is unnecessary, and halving the soak volume may leave the tenders under-coated."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Most candidates use almond flour or pork rinds plus sugar-free sauce and syrup. They differ mainly in the coating mix and whether the buttermilk is swapped."
+  },
+  "costUsd": 0.043248
+}

@@ -1,0 +1,54 @@
+{
+  "caseId": "shakshuka-paleo",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6-luna@low",
+    "D": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Chopped almonds provide a completely different texture and flavor profile than feta cheese, which may seem odd as a direct garnish here."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "There are minor typos in the ingredients list with words repeating (e.g., 'בצל בצל', 'ביצים ביצים')."
+      },
+      {
+        "letter": "D",
+        "swaps": 2,
+        "steps": 2,
+        "identity": 5,
+        "goal": 1,
+        "summary_honest": false,
+        "issues": "Sheep cheese is still dairy and not permitted on a strict Paleo diet. Additionally, the Paleo bread is mentioned in the steps but missing from the ingredient list."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The candidates offer varied approaches: simply removing non-compliant items, using Paleo-friendly bread and almonds, and attempting to swap sweeteners and cheeses (though D failed the dietary constraints)."
+  },
+  "costUsd": 0.018782
+}

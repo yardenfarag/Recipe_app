@@ -35,6 +35,23 @@ describe('toast', () => {
     unsubscribe();
   });
 
+  it('keeps a toast with an action up as long as any toast may', () => {
+    const seen: (ToastMessage | null)[] = [];
+    const unsubscribe = subscribeToast((toast) => seen.push(toast));
+    const onPress = vi.fn();
+
+    showToast('Ready', 'success', { action: { label: 'See it', onPress } });
+    expect(seen.at(-1)).toMatchObject({ text: 'Ready', action: { label: 'See it' }, durationMs: TOAST_MAX_DURATION_MS });
+    seen.at(-1)?.action?.onPress();
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(TOAST_MAX_DURATION_MS - 1);
+    expect(seen.at(-1)).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(seen.at(-1)).toBeNull();
+    unsubscribe();
+  });
+
   it('replaces the current toast and restarts the timer', () => {
     let latest: ToastMessage | null = null;
     const unsubscribe = subscribeToast((toast) => {

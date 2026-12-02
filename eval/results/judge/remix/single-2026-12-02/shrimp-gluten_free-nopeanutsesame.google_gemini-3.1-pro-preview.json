@@ -1,0 +1,84 @@
+{
+  "caseId": "shrimp-gluten_free-nopeanutsesame",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "google/gemini-3.5-flash@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6-luna@low",
+    "F": "openai/gpt-6-luna",
+    "G": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 2,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Claims to remove sesame oil to meet the goal, but leaves it in the ingredient list."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Avocado oil used as a finishing drizzle won't provide the expected flavor that sesame oil did, just extra fat."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "E",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Drizzling plain vegetable oil at the end is pointless as it adds no flavor, only grease."
+      },
+      {
+        "letter": "F",
+        "swaps": 2,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Fails the gluten-free goal by keeping Shaoxing wine (which contains wheat); recipe is inexplicably translated to Spanish."
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Extra-virgin olive oil has a strong flavor that clashes with a Chinese stir-fry."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A good variety of approaches to the sesame oil swap (omission, pumpkin seed oil, avocado oil, olive oil), though candidate F's Spanish translation is odd."
+  },
+  "costUsd": 0.032988
+}

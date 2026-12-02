@@ -1,0 +1,402 @@
+/**
+ * Remix 2.0 (PIN-204): up to three takes on one remix, each a full recipe that passed the rule check.
+ *
+ * 1. Plan (task `remix_plan`, only when more than one take is wanted): N clearly different angles for this dish and
+ *    goal, such as "Crispy tofu", "Seitan tenders" and "Cauliflower bites" for vegan tenders. If it fails, generic
+ *    angles stand in, so the remix still runs.
+ * 2. Takes (task `remix_take`), in parallel: the whole recipe for each angle, with its name, swaps and what it removed.
+ * 3. Rule check (remixRules.ts) on every take. A failing take gets one repair call with its violations listed, and is
+ *    dropped if it still fails.
+ * 4. Each surviving take is cut to the database limits, and gets its appliances re-derived when its steps changed.
+ *
+ * Every call runs against one deadline, so the whole remix ends well inside the app's 90 s limit.
+ */
+
+import { generateLlmJson, resolveTaskModel, sanitizeLlmText } from '../llm/llmClient.ts';
+import type { LlmUsageSnapshot } from '../llm/pricing.ts';
+import { appliancesForRecipe, stepsChanged } from './enrich/recipeAppliances.ts';
+import { fitRecipeToLimits } from './recipeLimits.ts';
+import { normalizeFoodText } from './remixAvoidList.ts';
+import {
+  generateRemixTake,
+  recipeLanguageName,
+  remixGoal,
+  type RemixAngle,
+  type RemixTakeDraft,
+  type TransformedRecipe,
+  type TransformRecipeInput,
+} from './recipeVariant.ts';
+import { checkRemixTake, describeViolations, type RemixRuleCode, type RemixViolation } from './remixRules.ts';
+
+export const MAX_REMIX_TAKES = 3;
+
+/** From the start of the request: the remix stops starting new work after this. The app gives up at 90 s. */
+export const REMIX_DEADLINE_MS = 55_000;
+const PLAN_TIMEOUT_MS = 10_000;
+const TAKE_TIMEOUT_MS = 35_000;
+const REPAIR_TIMEOUT_MS = 30_000;
+/** A repair needs at least this long to be worth starting. */
+const MIN_REPAIR_MS = 10_000;
+/** Kept free for the appliances call after the takes. */
+const APPLIANCES_RESERVE_MS = 4_000;
+const APPLIANCES_TIMEOUT_MS = 15_000;
+const MIN_APPLIANCES_MS = 2_500;
+const MIN_CALL_MS = 5_000;
+
+/** The take as the app receives it (shared/lib/supabase/transformRecipe.ts, RemixTake). */
+export interface RemixTakePayload {
+  id: string;
+  name: string;
+  summary: string;
+  key_swaps: { old: string; new: string }[];
+  recipe: RemixRecipePayload;
+}
+
+export type RemixRecipePayload = Omit<TransformedRecipe, 'usage'> & { appliances?: unknown };
+
+export type RemixDropReason = 'error' | 'empty' | 'rules' | 'repair_error' | 'no_time' | 'duplicate';
+
+export interface RemixRunStats {
+  takes_requested: number;
+  takes_returned: number;
+  takes_dropped: number;
+  /** Where the angles came from: the plan call, the generic fallback, or none (one take). */
+  plan: 'model' | 'fallback' | 'none';
+  repairs_tried: number;
+  /** Takes whose call threw and were tried once more on the fallback model. */
+  retries_tried: number;
+  /** Violations found on first check, over all takes. */
+  rule_violations_found: number;
+  /** Of those, the ones on takes that passed after their repair. */
+  rule_violations_repaired: number;
+  /** Each rule that fired at least once, first check or after repair. */
+  rule_codes: RemixRuleCode[];
+  /** What fired, as `rule:ingredient`, first check and after repair (at most 20). */
+  rule_hits: string[];
+  drop_reasons: RemixDropReason[];
+  /** The models that wrote the takes and repairs (OpenRouter's slug). */
+  take_models: string[];
+  plan_model?: string;
+}
+
+export interface RemixRunResult {
+  takes: RemixTakePayload[];
+  usages: LlmUsageSnapshot[];
+  stats: RemixRunStats;
+  /** Appliance fields for the usage row: flat for one take (as before PIN-204), per take otherwise. */
+  applianceMetadata: Record<string, unknown>;
+  /** The first error when every take call threw, so the caller answers remix_failed as before. */
+  error?: unknown;
+}
+
+export interface RemixRunOptions {
+  /** How many takes to make, 1 to MAX_REMIX_TAKES. */
+  takes: number;
+  /** When to stop starting new work (ms since epoch). */
+  deadline: number;
+  now?: () => number;
+}
+
+export function clampTakes(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(MAX_REMIX_TAKES, Math.max(1, Math.round(value)));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Plan
+// ---------------------------------------------------------------------------------------------
+
+const PLAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    takes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, approach: { type: 'string' } },
+        required: ['name', 'approach'],
+      },
+    },
+  },
+  required: ['takes'],
+};
+
+function planSystemPrompt(count: number): string {
+  return `You plan the versions of one recipe that a cook chooses between when adapting it to a goal.
+
+Propose exactly ${count} versions. Each one fully meets the goal and keeps the dish recognisable, and they differ clearly from each other in the main swap, the technique or the style, so a cook would really choose between them. Base them on this dish's actual ingredients, not generic ideas.
+- The first version is the closest to the original that still meets the goal.
+- name: 2–4 words in the recipe's language (the language of its title and ingredients), saying what makes the version different ("Crispy tofu", "Seitan tenders", "Cauliflower bites").
+- approach: one line in English: the main swaps, and how it is cooked.
+- When the goal needs only a small change (one allergy, one swap, kosher or halal for a dish that is nearly there), make the versions differ in the replacement, the cooking method (fried, baked, air-fried) or the flavour.
+Return ONLY data matching the schema.`;
+}
+
+function planUserText(input: TransformRecipeInput): string {
+  const ingredients = input.ingredients.map((i) => `- ${i.name}`).join('\n');
+  const steps = input.instructions
+    .map((s) => `${s.step}. ${s.text}`)
+    .join('\n')
+    .slice(0, 1_500);
+  return `Goal: ${remixGoal(input)}\n\nRecipe language: ${recipeLanguageName(input)}\nRecipe title: ${input.title}\n\nIngredients:\n${ingredients}\n\nSteps:\n${steps}`;
+}
+
+/** Stand-ins when the plan call fails: still three different directions, named by each take itself. */
+const FALLBACK_ANGLES: RemixAngle[] = [
+  {
+    name: 'Closest to the original',
+    approach: 'Change only what the goal needs and keep everything else as close to the original as possible.',
+  },
+  {
+    name: 'Bolder swap',
+    approach:
+      'Use a different main replacement from the closest version: a more adventurous ingredient or flavour that still suits the dish.',
+  },
+  {
+    name: 'Quick and simple',
+    approach: 'The easiest version: everyday supermarket ingredients, the fewest steps and a simpler cooking method.',
+  },
+];
+
+export function fallbackAngles(count: number): RemixAngle[] {
+  return FALLBACK_ANGLES.slice(0, count);
+}
+
+/** The plan's angles, cleaned: named, distinct, at most `count`; topped up from the fallback when short. */
+export function anglesFromPlan(data: unknown, count: number): RemixAngle[] {
+  const raw = (data && typeof data === 'object' && Array.isArray((data as { takes?: unknown }).takes))
+    ? (data as { takes: unknown[] }).takes
+    : [];
+  const angles: RemixAngle[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const { name, approach } = item as { name?: unknown; approach?: unknown };
+    const cleanName = typeof name === 'string' ? sanitizeLlmText(name).trim().slice(0, 60) : '';
+    const cleanApproach = typeof approach === 'string' ? sanitizeLlmText(approach).trim().slice(0, 300) : '';
+    const key = cleanName.toLowerCase();
+    if (!cleanName || !cleanApproach || seen.has(key)) continue;
+    seen.add(key);
+    angles.push({ name: cleanName, approach: cleanApproach });
+    if (angles.length === count) break;
+  }
+  for (const fallback of FALLBACK_ANGLES) {
+    if (angles.length >= count) break;
+    if (!seen.has(fallback.name.toLowerCase())) angles.push(fallback);
+  }
+  return angles;
+}
+
+async function planAngles(
+  input: TransformRecipeInput,
+  count: number,
+  timeoutMs: number,
+  usages: LlmUsageSnapshot[],
+): Promise<{ angles: RemixAngle[]; source: 'model' | 'fallback'; model?: string }> {
+  if (timeoutMs < MIN_CALL_MS) return { angles: fallbackAngles(count), source: 'fallback' };
+  try {
+    const { data, usage, model } = await generateLlmJson<unknown>({
+      kind: 'remix_plan',
+      systemPrompt: planSystemPrompt(count),
+      parts: [{ text: planUserText(input) }],
+      responseSchema: PLAN_SCHEMA,
+      timeoutMs,
+      maxOutputTokens: 400,
+      context: 'remixTakes.ts: planAngles',
+    });
+    usages.push(usage);
+    const angles = anglesFromPlan(data, count);
+    const fromModel = angles.filter((angle) => !FALLBACK_ANGLES.includes(angle)).length;
+    return { angles, source: fromModel > 0 ? 'model' : 'fallback', model };
+  } catch (err) {
+    console.warn('[remix] plan failed, using generic angles', err instanceof Error ? err.message.slice(0, 300) : err);
+    return { angles: fallbackAngles(count), source: 'fallback' };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Takes
+// ---------------------------------------------------------------------------------------------
+
+type CheckedTake =
+  | { ok: true; draft: RemixTakeDraft; angle?: RemixAngle; found: RemixViolation[]; repaired: boolean }
+  | { ok: false; reason: RemixDropReason; found: RemixViolation[]; error?: unknown };
+
+function ruleInput(input: TransformRecipeInput, draft: RemixTakeDraft) {
+  return {
+    original: { ingredients: input.ingredients, instructions: input.instructions },
+    take: draft,
+    variant: input.variant,
+    instruction: input.instruction,
+  };
+}
+
+/** Runs the remix. Throws only on a bug; model failures come back as dropped takes (and `error`). */
+export async function runRemix(input: TransformRecipeInput, options: RemixRunOptions): Promise<RemixRunResult> {
+  const now = options.now ?? Date.now;
+  const left = () => options.deadline - now();
+  const count = clampTakes(options.takes);
+  const usages: LlmUsageSnapshot[] = [];
+  const firedCodes = new Set<RemixRuleCode>();
+  const hits: string[] = [];
+  const record = (violations: RemixViolation[]) => {
+    for (const v of violations) {
+      firedCodes.add(v.rule);
+      if (hits.length < 20) hits.push(v.ingredient ? `${v.rule}:${v.ingredient}` : v.rule);
+    }
+  };
+
+  // 1. Angles.
+  let angles: (RemixAngle | undefined)[] = [undefined];
+  let planSource: RemixRunStats['plan'] = 'none';
+  let planModel: string | undefined;
+  if (count > 1) {
+    const planned = await planAngles(input, count, Math.min(PLAN_TIMEOUT_MS, left() - 20_000), usages);
+    angles = planned.angles;
+    planSource = planned.source;
+    planModel = planned.model;
+  }
+  const names = angles.map((angle) => angle?.name ?? '');
+
+  // 2. Takes, in parallel.
+  const takeTimeout = Math.max(MIN_CALL_MS, Math.min(TAKE_TIMEOUT_MS, left() - APPLIANCES_RESERVE_MS));
+  const drafts = await Promise.allSettled(
+    angles.map((angle) => generateRemixTake(input, { angle, otherAngles: names, timeoutMs: takeTimeout })),
+  );
+
+  // 3. Check, and repair once. A take whose call threw (OpenAI refused a prompt as flagged, 2 Dec 2026) is tried once
+  // more on the task's fallback model, which OpenRouter doesn't do for a 400.
+  let repairsTried = 0;
+  let retriesTried = 0;
+  const fallbackModel = resolveTaskModel('remix_take').fallbacks[0];
+  const checked = await Promise.all(
+    drafts.map(async (settled, index): Promise<CheckedTake> => {
+      const angle = angles[index];
+      let draft: RemixTakeDraft;
+      if (settled.status === 'fulfilled') {
+        draft = settled.value;
+      } else {
+        console.error('[remix] take failed', settled.reason);
+        const retryTimeout = Math.min(TAKE_TIMEOUT_MS, left() - APPLIANCES_RESERVE_MS);
+        if (!fallbackModel || retryTimeout < MIN_REPAIR_MS) {
+          return { ok: false, reason: 'error', found: [], error: settled.reason };
+        }
+        retriesTried += 1;
+        try {
+          draft = await generateRemixTake(input, { angle, otherAngles: names, model: fallbackModel, timeoutMs: retryTimeout });
+        } catch (err) {
+          console.error('[remix] take failed on the fallback too', err);
+          return { ok: false, reason: 'error', found: [], error: settled.reason };
+        }
+      }
+      if (draft.usage) usages.push(draft.usage);
+      const found = checkRemixTake(ruleInput(input, draft));
+      record(found);
+      if (found.length === 0) return { ok: true, draft, angle, found, repaired: false };
+      // An empty answer is the model refusing a request that isn't about the recipe: not something to repair.
+      if (found.some((v) => v.rule === 'no_ingredients')) return { ok: false, reason: 'empty', found };
+      const repairTimeout = Math.min(REPAIR_TIMEOUT_MS, left() - APPLIANCES_RESERVE_MS);
+      if (repairTimeout < MIN_REPAIR_MS) return { ok: false, reason: 'no_time', found };
+      repairsTried += 1;
+      try {
+        const fixed = await generateRemixTake(input, {
+          angle,
+          otherAngles: names,
+          repair: { draft, violations: describeViolations(found) },
+          timeoutMs: repairTimeout,
+        });
+        if (fixed.usage) usages.push(fixed.usage);
+        const after = checkRemixTake(ruleInput(input, fixed));
+        record(after);
+        if (after.length > 0) {
+          console.warn('[remix] take still breaks the rules after repair', {
+            angle: angle?.name,
+            rules: after.map((v) => `${v.rule}:${v.ingredient ?? ''}`),
+          });
+          return { ok: false, reason: 'rules', found };
+        }
+        return { ok: true, draft: fixed, angle, found, repaired: true };
+      } catch (err) {
+        console.error('[remix] repair failed', err);
+        return { ok: false, reason: 'repair_error', found, error: err };
+      }
+    }),
+  );
+
+  // Two takes with the same ingredients aren't two choices: the later one goes.
+  const seenLists = new Set<string>();
+  for (const [index, take] of checked.entries()) {
+    if (!take.ok) continue;
+    const list = take.draft.ingredients.map((i) => normalizeFoodText(i.name)).sort().join('|');
+    if (seenLists.has(list)) checked[index] = { ok: false, reason: 'duplicate', found: take.found };
+    seenLists.add(list);
+  }
+
+  // 4. Fit to the limits, and re-derive appliances where the steps changed (ADR 017).
+  const kept = checked.filter((c): c is Extract<CheckedTake, { ok: true }> => c.ok);
+  const applianceTimeout = Math.min(APPLIANCES_TIMEOUT_MS, left() - 500);
+  const perTakeAppliances: Record<string, unknown>[] = [];
+  const takes = await Promise.all(
+    kept.map(async (take, index): Promise<RemixTakePayload> => {
+      const { usage: _usage, name, key_swaps, removed: _removed, ...unfitted } = take.draft;
+      const fitted = fitRecipeToLimits(unfitted);
+      const recipe: RemixRecipePayload = { ...fitted, calories: fitted.calories ?? undefined };
+      const id = `t${index + 1}`;
+      if (stepsChanged(input.instructions, recipe.instructions)) {
+        if (applianceTimeout >= MIN_APPLIANCES_MS) {
+          // When `appliances` is left out, the app keeps the recipe's current list.
+          const derived = await appliancesForRecipe(recipe, usages, { timeoutMs: applianceTimeout });
+          recipe.appliances = derived.appliances;
+          perTakeAppliances[index] = { take: id, ...derived.metadata };
+        } else {
+          perTakeAppliances[index] = { take: id, appliances_skipped: 'no_time' };
+        }
+      }
+      return {
+        id,
+        name: name || take.angle?.name || '',
+        summary: recipe.summary,
+        key_swaps,
+        recipe,
+      };
+    }),
+  );
+
+  const dropped = checked.filter((c): c is Extract<CheckedTake, { ok: false }> => !c.ok);
+  const repairedCount = kept.filter((c) => c.repaired).reduce((sum, c) => sum + c.found.length, 0);
+  const takeModels = [...new Set(usages.filter((u) => u.kind === 'remix_take').map((u) => u.model))];
+  const stats: RemixRunStats = {
+    takes_requested: count,
+    takes_returned: takes.length,
+    takes_dropped: dropped.length,
+    plan: planSource,
+    repairs_tried: repairsTried,
+    retries_tried: retriesTried,
+    rule_violations_found: checked.reduce((sum, c) => sum + c.found.length, 0),
+    rule_violations_repaired: repairedCount,
+    rule_codes: [...firedCodes],
+    rule_hits: hits,
+    drop_reasons: dropped.map((d) => d.reason),
+    take_models: takeModels,
+    ...(planModel ? { plan_model: planModel } : {}),
+  };
+
+  const applianceList = perTakeAppliances.filter(Boolean);
+  const applianceMetadata = count === 1
+    ? (() => {
+      const { take: _take, ...flat } = applianceList[0] ?? {};
+      return flat;
+    })()
+    : applianceList.length > 0
+    ? { appliances_by_take: applianceList }
+    : {};
+
+  const allThrew = checked.every((c) => !c.ok && c.reason === 'error');
+  return {
+    takes,
+    usages,
+    stats,
+    applianceMetadata,
+    ...(allThrew ? { error: (checked[0] as { error?: unknown }).error } : {}),
+  };
+}

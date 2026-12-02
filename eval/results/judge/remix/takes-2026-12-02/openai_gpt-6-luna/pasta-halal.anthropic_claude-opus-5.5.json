@@ -1,0 +1,44 @@
+{
+  "caseId": "pasta-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Turkey bacon renders little fat, so 'pour off most of the fat' is unnecessary, but harmless."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Beef bacon is listed without 'chopped' (and garlic without 'minced'), yet it is fried as pieces."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Plain chicken breast loses the smoky, salty bacon character and needs seasoning. Garlic is no longer listed as minced."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "A and B are near-identical cured-meat swaps; only C takes a somewhat different direction with fresh chicken."
+  },
+  "costUsd": 0.019296
+}

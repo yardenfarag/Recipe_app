@@ -1,0 +1,84 @@
+{
+  "caseId": "stew-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6-luna",
+    "C": "google/gemini-3.5-flash@low",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.2-sol@low",
+    "F": "anthropic/claude-haiku-5.5",
+    "G": "openai/gpt-6.1-terra@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Plain broth swap loses the wine's acidity and depth; broth is listed twice awkwardly and there is no reduction, so the stew may be thin. The text is in Spanish while the original is in English."
+      },
+      {
+        "letter": "B",
+        "swaps": 2,
+        "steps": 3,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "The ingredient list only has the original 2 cups of broth, so the wine's volume is lost and the stew will be dry. The summary implies 2 extra cups of broth replaced the wine, which is not in the recipe."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "The summary calls the grape juice unsweetened, but the ingredient list doesn't say so; sweet juice reduced by half could make the stew sweet."
+      },
+      {
+        "letter": "D",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": false,
+        "issues": "Red wine vinegar comes from wine, and many halal observers avoid it. The Removed list wrongly includes the beef broth."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Uses 1 cup of stock with no reduction step, which is sensible, but nothing replaces the wine's acidity."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Typo in the ingredient list ('onion onion'); 2 cups of pomegranate juice reduced by half could taste fruity and sweet."
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Broth-only swap lacks acidity, and with no reduction the stew may be thin and bland."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "There are three approaches: broth only (A, B, E, G), grape juice with a pomegranate or vinegar acid (C, D), and pomegranate juice with cider vinegar (F)."
+  },
+  "costUsd": 0.0406
+}

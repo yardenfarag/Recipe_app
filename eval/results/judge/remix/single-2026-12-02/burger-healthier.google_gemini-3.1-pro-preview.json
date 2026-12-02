@@ -1,0 +1,54 @@
+{
+  "caseId": "burger-healthier",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6-luna@low",
+    "D": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Adding raw grated carrot as a burger topping is slightly unusual, but acceptable."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Folding raw shredded carrot into the burger sauce is a bit odd texturally."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Good variety of strategies for leaning out the beef patty (mushrooms, oats, straight lean beef) and incorporating extra vegetables."
+  },
+  "costUsd": 0.017164
+}
