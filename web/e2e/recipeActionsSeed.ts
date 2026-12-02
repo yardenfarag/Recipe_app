@@ -48,6 +48,11 @@ export function remixHandler(recipe: Record<string, unknown>): Handler {
   return () => ({ body: { status: "ok", recipe } });
 }
 
+/** `transform-recipe` with Remix 2.0 takes (PIN-204): the first take also goes as `recipe`, as the server sends it. */
+export function remixTakesHandler(takes: Record<string, unknown>[]): Handler {
+  return () => ({ body: { status: "ok", takes, recipe: (takes[0] as { recipe?: unknown }).recipe } });
+}
+
 /** `translate-recipe`: the same translation whatever the language. */
 export function translateHandler(recipe: Record<string, unknown>): Handler {
   return () => ({ body: { status: "ok", recipe } });

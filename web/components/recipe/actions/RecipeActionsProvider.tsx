@@ -44,6 +44,7 @@ import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
 import { RepairDialog } from "@/components/recipe/actions/RepairDialog";
 import { SwapDialog } from "@/components/recipe/actions/SwapDialog";
 import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
+import { useRemixDoneNotice } from "@/components/recipe/remix/useRemixDoneNotice";
 import { captureRecipeCooked } from "@/lib/analytics";
 import { useRecipeRecalc } from "@/lib/editor/useRecipeRecalc";
 import { useCollections } from "@/lib/library/useCollections";
@@ -58,6 +59,7 @@ import {
   type ContentChange,
   type OriginalContent,
 } from "@/lib/recipe/actions/contentEdits";
+import { remixKey } from "@/lib/recipe/actions/remix";
 import { saveRecipeContent } from "@/lib/recipe/actions/saveContent";
 import { createSaveQueue } from "@/lib/recipe/actions/saveQueue";
 import { shareRecipeLink } from "@/lib/recipe/actions/share";
@@ -113,6 +115,11 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   );
 
   const close = () => setDialog(null);
+
+  // A remix keeps working when the cook closes its sheet (PIN-204); say when it is done.
+  useRemixDoneNotice(remixKey(display), dialog?.kind === "remix" || dialog?.kind === "fix", setCreditsNeeded, () =>
+    setDialog({ kind: "remix" }),
+  );
 
   /** Saves a change to the text and puts the saved row on the page. Throws, leaving the page as it was. */
   const saveChange = (change: ContentChange) =>
@@ -299,6 +306,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         allergies={profile ? allergyInstruction(profile) : null}
         notice={profile && hasAllergies(profile) ? t("avoid.checkLabels") : undefined}
         display={display}
+        system={system}
         onClose={close}
         onApply={(result, variant, fix) => applyRemix(result, fix ? "fix" : variant)}
         onOutOfCredits={(needed) => setCreditsNeeded(needed ?? 0)}
