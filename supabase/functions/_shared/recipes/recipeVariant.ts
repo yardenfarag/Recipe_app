@@ -190,10 +190,7 @@ export async function remixInstructionIsRelated(
 export async function transformRecipeWithLlm(
   input: TransformRecipeInput,
 ): Promise<TransformedRecipe> {
-  const goal = input.instruction?.trim()
-    ? `Adapt this dish only for this request, and only if it is about changing the recipe: ${input.instruction.trim()}`
-    : VARIANT_INSTRUCTIONS[input.variant ?? 'healthier'];
-  const text = buildTextContext(input, goal);
+  const text = buildTextContext(input, remixGoal(input));
 
   const { data: parsed, usage } = await generateLlmJson<
     TransformedRecipe & { protein_g?: unknown; carbs_g?: unknown; fat_g?: unknown }
@@ -241,6 +238,20 @@ export function remixedSteps(steps: { step?: unknown; text?: unknown }[] | undef
     .map((step) => sanitizeLlmText(typeof step?.text === 'string' ? step.text : '').trim())
     .filter(Boolean)
     .map((text, index) => ({ step: index + 1, text }));
+}
+
+/**
+ * What the model is asked to do. A remix button (healthier, vegan…) comes with the cook's allergies as a note
+ * (PIN-105), so a variant and a note together mean both: the variant, plus the note. Only a note (a typed request,
+ * "Make it without these") is the whole goal; only a variant is that variant.
+ */
+export function remixGoal(input: Pick<TransformRecipeInput, 'variant' | 'instruction'>): string {
+  const note = input.instruction?.trim();
+  if (!note) return VARIANT_INSTRUCTIONS[input.variant ?? 'healthier'];
+  if (!input.variant) {
+    return `Adapt this dish only for this request, and only if it is about changing the recipe: ${note}`;
+  }
+  return `${VARIANT_INSTRUCTIONS[input.variant]}\nAlso follow the cook's note, if it is about changing the recipe: ${note}`;
 }
 
 function buildTextContext(input: TransformRecipeInput, goal: string): string {
