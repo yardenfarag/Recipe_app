@@ -3,7 +3,6 @@ title: How to share a shopping list with your family
 description: Share one live shopping list and one pantry with the people you live with. Everyone adds to the same list, sees what's been bought as it happens, and nobody buys the milk twice.
 order: 10
 updated: 2026-11-27
-androidSoon: true
 ---
 
 You buy milk on the way home. So does your partner. Meanwhile nobody bought the eggs, because they were on a list on someone else's phone.
