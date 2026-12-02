@@ -256,7 +256,9 @@ function buildTextContext(input: TransformRecipeInput, goal: string): string {
 
   lines.push('\n--- INGREDIENTS ---');
   for (const ing of input.ingredients) {
-    lines.push(`- ${ing.quantity} ${ing.unit} ${ing.name}`);
+    // "oil for frying" comes with quantity 0 and no unit: show just the name, not "- 0  oil for frying" (PIN-202).
+    const amount = ing.quantity > 0 || ing.unit ? `${ing.quantity > 0 ? ing.quantity : ''} ${ing.unit}`.trim() : '';
+    lines.push(`- ${amount ? `${amount} ` : ''}${ing.name}`);
   }
 
   lines.push('\n--- INSTRUCTIONS ---');

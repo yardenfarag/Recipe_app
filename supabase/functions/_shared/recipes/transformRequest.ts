@@ -74,9 +74,9 @@ export function parseTransformRequest(raw: unknown): TransformRequest {
         typeof ingredient?.name !== 'string' ||
         !ingredient.name.trim() ||
         ingredient.name.trim().length > MAX_INGREDIENT_NAME_CHARS ||
-        typeof ingredient?.unit !== 'string' ||
-        !ingredient.unit.trim() ||
-        ingredient.unit.trim().length > MAX_UNIT_CHARS ||
+        // No unit is normal: the import leaves it empty for "oil for frying" or "salt to taste" (PIN-202).
+        (ingredient.unit != null && typeof ingredient.unit !== 'string') ||
+        (typeof ingredient.unit === 'string' && ingredient.unit.trim().length > MAX_UNIT_CHARS) ||
         typeof ingredient?.quantity !== 'number' ||
         !Number.isFinite(ingredient.quantity) ||
         ingredient.quantity < 0 ||
@@ -111,12 +111,12 @@ export function parseTransformRequest(raw: unknown): TransformRequest {
     throw bad('Recipe calories are invalid');
   }
 
-  const ingredients = (recipe.ingredients ?? [])
-    .filter(
-      (i): i is { name: string; quantity: number; unit: string } =>
-        Boolean(i.name?.trim()) && i.quantity != null && Boolean(i.unit?.trim()),
-    )
-    .map((i) => ({ name: i.name.trim(), quantity: i.quantity, unit: i.unit.trim() }));
+  // Every ingredient passed the check above, so none is dropped here.
+  const ingredients = recipe.ingredients.map((i) => ({
+    name: i.name!.trim(),
+    quantity: i.quantity!,
+    unit: typeof i.unit === 'string' ? i.unit.trim() : '',
+  }));
 
   const instructions = (recipe.instructions ?? [])
     .filter(
