@@ -3,7 +3,6 @@ title: How to plan a week of meals from your saved recipes
 description: Let Pinch fill breakfast, lunch and dinner for the week from your saved recipes, around your diet, your allergies and what's already at home, then send everything to one shopping list. Free.
 order: 7
 updated: 2026-11-27
-androidSoon: true
 ---
 
 Every Sunday, the same question: what are we eating this week? You have plenty of saved recipes. Turning them into seven days of meals, without repeating Monday's pasta on Thursday or buying a second bag of spinach, is the part that takes an hour.

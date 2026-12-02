@@ -17,10 +17,6 @@
     "googlePlay": "Get it on Google Play",
     "web": "Continue on the web"
   },
-  "availability": {
-    "chip": "iPhone and web · Android soon",
-    "note": "On iPhone and the web now. Android gets it with the next app update."
-  },
   "hero": {
     "tagline": "See it. Snap it. Cook it.",
     "title": "Save recipes from <span>TikTok, Instagram &amp; YouTube</span>",
@@ -150,11 +146,11 @@
       },
       {
         "q": "Can Pinch plan my meals for the week?",
-        "a": "Yes. Tap Plan my week and Pinch fills breakfast, lunch and dinner from your saved recipes and the Cooking Hub, following your diet and leaving out your allergies. Planning is free. Send to list puts what you need on your shopping list and leaves off what you already have. On iPhone and the web now, and on Android with the next app update."
+        "a": "Yes. Tap Plan my week and Pinch fills breakfast, lunch and dinner from your saved recipes and the Cooking Hub, following your diet and leaving out your allergies. Planning is free. Send to list puts what you need on your shopping list and leaves off what you already have."
       },
       {
         "q": "Can I share my shopping list with my family?",
-        "a": "Yes. Set up a household in Settings and invite the people you live with by link or QR code. You share one shopping list and one pantry, and everyone sees changes as they happen. Recipes and credits stay yours. A household can have up to 8 people. On iPhone and the web now, and on Android with the next app update."
+        "a": "Yes. Set up a household in Settings and invite the people you live with by link or QR code. You share one shopping list and one pantry, and everyone sees changes as they happen. Recipes and credits stay yours. A household can have up to 8 people."
       },
       {
         "q": "Can I import recipes from a WhatsApp chat?",

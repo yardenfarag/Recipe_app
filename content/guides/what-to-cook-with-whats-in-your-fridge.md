@@ -3,7 +3,6 @@ title: What can I cook with what's in my fridge?
 description: Snap your fridge and cupboards once, and Pinch ranks the recipes you already saved by what you have at home, showing what you'd still need for each one.
 order: 11
 updated: 2026-11-27
-androidSoon: true
 ---
 
 You've saved dozens of recipes, it's 7 pm, and you're staring into the fridge. Which of those recipes can you actually make tonight?
