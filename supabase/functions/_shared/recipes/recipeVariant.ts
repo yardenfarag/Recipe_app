@@ -72,6 +72,7 @@ How to adapt:
 - Check every ingredient against the goal, including marinades, coatings, sauces, stocks, garnishes and store-bought products. Swap any that break it, or name a version that fits ("vegetable stock", "tamari", "sugar-free BBQ sauce").
 ${MEASUREMENT_RULES}
 - An ingredient name is only the ingredient ("canola oil"), never a note on what it replaces; key_swaps says that.
+- Name ingredients as a cook writes a shopping list. Add no label words (kosher-certified, halal-certified, certified, pareve, soy-free, gluten-free, vegan) unless the everyday version of that ingredient would break the goal or the cook's allergies: "non-dairy margarine", "vegan butter", "gluten-free soy sauce", but "canola oil", "honey" and "lemon juice" as they are.
 - Every ingredient you add gets a real amount. Quantity 0 is only for ingredients the original also had without one (oil for frying, salt to taste).
 - Keep the number of servings unless the goal changes it.
 - Write ingredient names, steps, name, summary and key_swaps in the recipe language given with the recipe, even when the goal or the version is written in English. Keep the recipe's own units.
