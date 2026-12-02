@@ -15,7 +15,9 @@ export type SnapTimingKind =
   | 'web'
   | 'photo'
   | 'pdf'
-  | 'invent';
+  | 'invent'
+  /** Remix 2.0 (PIN-204): a few takes made side by side, each checked against the remix's rules. */
+  | 'remix';
 
 /**
  * Seconds. `usual` is about the median and `slow` about the 90th percentile of successful imports. The links come
@@ -34,6 +36,8 @@ export const SNAP_TIMINGS: Record<SnapTimingKind, { usual: number; slow: number 
   photo: { usual: 12, slow: 22 },
   pdf: { usual: 15, slow: 35 },
   invent: { usual: 10, slow: 18 },
+  // Estimate until measured (PIN-204): a short planning call, then the takes in parallel, then the rule check.
+  remix: { usual: 14, slow: 26 },
 };
 
 /** The progress when the countdown reaches zero. After that it only creeps, and never fills until the answer. */
@@ -150,4 +154,15 @@ export function snapStatusKeyAt(lines: SnapStatusLine[], progress: number): stri
   let key = lines[0].key;
   for (const line of lines) if (progress >= line.from) key = line.key;
   return key;
+}
+
+/** What Pinch says while a remix works (PIN-204). Same rules as the Snap lines: in order, the last one stays. */
+export function remixStatusLines(): SnapStatusLine[] {
+  return [
+    { key: 'recipe.remixStatusReading', from: 0 },
+    { key: 'recipe.remixStatusPlanning', from: 0.12 },
+    { key: 'recipe.remixStatusSwapping', from: 0.3 },
+    { key: 'recipe.remixStatusChecking', from: 0.72 },
+    { key: 'recipe.remixStatusAlmost', from: 0.86 },
+  ];
 }
