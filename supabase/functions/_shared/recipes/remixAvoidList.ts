@@ -687,18 +687,39 @@ function typedMatcher(item: string, cautious: boolean): ItemMatcher | null {
   };
 }
 
-/** Finds which ingredients are on the cook's avoid list. */
+/**
+ * Words that say an ingredient does NOT have something: "tomato-free", "fish free", "free of nuts", "without eggs",
+ * "no soy", "ללא גלוטן", "בלי בצל", "sin gluten", "без глютена", "بدون جلوتين". A remix that takes tomato out writes
+ * "tomato-free chilli-garlic sauce", which must not be flagged for tomato (PIN-204).
+ */
+const NEGATED_PHRASE =
+  /(?<!\p{L})\p{L}+[\s-]free(?!\p{L})(?!\s+of(?!\p{L}))|(?<!\p{L})free of \p{L}+|(?<!\p{L})(?:without|no|sin|ללא|בלי|נטול|נטולת|без|بدون)\s+\p{L}+/giu;
+
+/** The name with every "X-free" / "without X" phrase taken out. */
+export function withoutNegatedPhrases(name: string): string {
+  return name.replace(NEGATED_PHRASE, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Finds which ingredients are on the cook's avoid list. An ingredient counts only when it matches both as written and
+ * with its "X-free" phrases taken out: "fish-free sauce" isn't fish, while "gluten-free flour" stays clear through the
+ * word lists' own exceptions.
+ */
 export function findAvoidMatches(ingredientNames: string[], list: AvoidList): AvoidMatches {
   const byIngredient: AvoidMatches['byIngredient'] = ingredientNames.map(() => null);
   const result: AvoidMatches = { allergies: [], dislikes: [], byIngredient };
   if (avoidListIsEmpty(list) || ingredientNames.length === 0) return result;
 
-  const ingredients = ingredientNames.map((name) => ({ name: name.trim(), forms: toForms(name) }));
+  const ingredients = ingredientNames.map((name) => ({
+    name: name.trim(),
+    forms: toForms(name),
+    plainForms: toForms(withoutNegatedPhrases(name)),
+  }));
 
   function collect(matcher: ItemMatcher, kind: 'allergy' | 'dislike'): string[] {
     const names: string[] = [];
     ingredients.forEach((ingredient, index) => {
-      if (!matcher(ingredient.forms)) return;
+      if (!matcher(ingredient.forms) || !matcher(ingredient.plainForms)) return;
       if (!names.includes(ingredient.name)) names.push(ingredient.name);
       if (kind === 'allergy' || byIngredient[index] == null) byIngredient[index] = kind;
     });

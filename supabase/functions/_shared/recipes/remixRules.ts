@@ -16,6 +16,7 @@ import {
   type AvoidList,
   findAvoidMatches,
   normalizeFoodText,
+  withoutNegatedPhrases,
 } from './remixAvoidList.ts';
 import type { RecipeVariantKey } from './recipeVariant.ts';
 
@@ -315,13 +316,15 @@ const RAW_GROUPS = {
       egg, egg white, greek yogurt, skyr, cottage cheese, quark, ricotta, protein powder, whey, tofu, tempeh,
       edamame, seitan, lentil, chickpea, beans, quinoa, hemp seeds, parmesan, cheese, chicken, turkey, beef, tuna,
       salmon, shrimp, fish, pork rinds, chickpea flour, peanut butter, nutritional yeast, collagen, cod, sardines,
+      paneer, halloumi, soya chunks, soy chunks, tvp, textured vegetable protein, dal, chana, rajma, moong, lamb,
+      פניר, חלומי,
       ביצה, ביצים, חלבון, יוגורט יווני, סקייר, קוטג', גבינ*, אבקת חלבון, טופו, עדשים, חומוס, קינואה, עוף, הודו,
       טונה, סלמון, דג, דגים, דגי, אדממה,
       huevo*, clara*, yogur griego, requeson, queso, proteina, tofu, lenteja*, garbanzo*, pollo, pavo, atun,
       salmon, pescado,
       яйц*, яичн* белк*, греческ* йогурт*, творог*, сыр*, протеин*, тофу, чечевиц*, нут*, куриц*, курин*, индейк*,
-      тунец, тунц*, лосос*, рыб*,
-      بيض, بياض بيض, زبادي يوناني, جبن*, بروتين, توفو, عدس, حمص, دجاج, ديك رومي, تونة, سلمون, سمك
+      тунец, тунц*, лосос*, рыб*, панир,
+      بيض, بياض بيض, زبادي يوناني, جبن*, بروتين, توفو, عدس, حمص, دجاج, ديك رومي, تونة, سلمون, سمك, بانير
     `,
   },
 } satisfies Record<string, RawGroup>;
@@ -576,6 +579,32 @@ function originalsFor(name: string, originals: string[]): string[] {
   });
 }
 
+/**
+ * The one original ingredient a "removed" or swapped name clearly means, for the faithfulness check. Stricter than
+ * originalsFor: "tomato ketchup" means the original "tomato ketchup", never also the plain "tomato" next to it (a
+ * Masala Pasta remix lost every take to that, 2 Dec 2026). An ambiguous name claims nothing: a missed false claim
+ * costs less than dropping a good take.
+ */
+function claimedOriginals(name: string, originals: string[]): string[] {
+  const core = (words: string[]) => words.filter((word) => !DESCRIPTORS.has(word) && !/^[\d.,/½¼¾⅓⅔⅛]+$/.test(word));
+  const have = core(tokens(name));
+  if (have.length === 0) return [];
+  const same = originals.filter((original) => {
+    const want = core(tokens(original));
+    return want.length === have.length && containsAll(want, have);
+  });
+  if (same.length > 0) return same;
+  // The name adds an amount or a unit ("700 g chicken tenders"): the most specific original it contains, if one is.
+  const inside = originals
+    .map((original) => ({ original, size: core(tokens(original)).length }))
+    .filter(({ original }) => containsAll(tokens(name), core(tokens(original))))
+    .sort((a, b) => b.size - a.size);
+  if (inside.length > 0 && (inside.length === 1 || inside[0].size > inside[1].size)) return [inside[0].original];
+  // The name is shorter ("chicken" for "chicken tenders"): only when it can mean one original.
+  const wider = originals.filter((original) => containsAll(tokens(original), have));
+  return wider.length === 1 ? wider : [];
+}
+
 function matchesOriginal(name: string, originals: string[]): boolean {
   return originalsFor(name, originals).length > 0;
 }
@@ -669,6 +698,8 @@ export function checkRemixTake(input: RemixRuleInput): RemixViolation[] {
       for (const name of check.find(names)) {
         // One line per ingredient: soy sauce is both soy and gluten for paleo.
         if (seen.has(name)) continue;
+        // "fish-free Schezwan sauce" names what it lacks, not what it has (PIN-204).
+        if (check.find([withoutNegatedPhrases(name)]).length === 0) continue;
         seen.add(name);
         violations.push({
           rule: 'forbidden',
@@ -720,13 +751,13 @@ export function checkRemixTake(input: RemixRuleInput): RemixViolation[] {
   // Checked by the original's own name: the model may write "700 g chicken tenders" or just "chicken".
   const claimed = new Set<string>();
   for (const removed of take.removed ?? []) {
-    originalsFor(removed, originalNames).forEach((name) => claimed.add(name));
+    claimedOriginals(removed, originalNames).forEach((name) => claimed.add(name));
   }
   for (const swap of take.key_swaps ?? []) {
     const old = swap.old?.trim() ?? '';
     // "chicken → more chicken" changes an amount; it doesn't claim the chicken is gone.
     if (!old) continue;
-    for (const name of originalsFor(old, originalNames)) {
+    for (const name of claimedOriginals(old, originalNames)) {
       if (!containsAll(tokens(swap.new ?? ''), tokens(name))) claimed.add(name);
     }
   }

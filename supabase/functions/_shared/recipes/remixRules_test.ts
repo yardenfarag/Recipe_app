@@ -359,3 +359,50 @@ Deno.test('water, salt and a renamed frying oil may be added without an amount (
     ['bad_amount', 'cashews'],
   ]);
 });
+
+/** Masala Pasta, 2 Dec 2026: every high-protein take was dropped for "tomato" and a "fish-free" sauce. */
+const MASALA: RuleRecipe = {
+  ingredients: [
+    { name: 'pasta', quantity: 200, unit: 'g' },
+    { name: 'tomato', quantity: 2, unit: '' },
+    { name: 'tomato ketchup', quantity: 2, unit: 'tbsp' },
+    { name: 'onion', quantity: 1, unit: '' },
+  ],
+  instructions: STEPS,
+};
+
+Deno.test('removing "tomato ketchup" does not claim the plain tomato is gone (PIN-204)', () => {
+  const kept: RuleTake = {
+    ingredients: [
+      { name: 'pasta', quantity: 200, unit: 'g' },
+      { name: 'tomato', quantity: 2, unit: '' },
+      { name: 'paneer', quantity: 150, unit: 'g' },
+      { name: 'onion', quantity: 1, unit: '' },
+    ],
+    instructions: STEPS,
+    removed: ['tomato ketchup'],
+    key_swaps: [{ old: '2 tbsp tomato ketchup', new: 'tomato paste' }],
+  };
+  assertEquals(checkRemixTake({ original: MASALA, take: kept, variant: 'high_protein' }), []);
+  // Claiming the plain tomato is gone while it is still there is still caught.
+  const lie: RuleTake = { ...kept, removed: ['tomato'], key_swaps: [] };
+  assertEquals(
+    checkRemixTake({ original: MASALA, take: lie, variant: 'high_protein' }).map((v) => [v.rule, v.ingredient]),
+    [['removed_still_present', 'tomato']],
+  );
+});
+
+Deno.test('an "X-free" ingredient is not X: allergies and diets (PIN-204)', () => {
+  const take: RuleTake = {
+    ingredients: [
+      { name: 'paneer', quantity: 150, unit: 'g' },
+      { name: 'fish-free no-added-sugar Schezwan sauce', quantity: 1, unit: 'tbsp' },
+      { name: 'anchovy paste', quantity: 1, unit: 'tsp' },
+    ],
+    instructions: STEPS,
+  };
+  const hits = checkRemixTake({ original: MASALA, take, instruction: 'I am allergic to fish: remove anything that contains them' });
+  assertEquals(hits.filter((v) => v.rule === 'allergen').map((v) => v.ingredient), ['anchovy paste']);
+  const vegan = checkRemixTake({ original: MASALA, take, variant: 'vegan' }).filter((v) => v.rule === 'forbidden');
+  assertEquals(vegan.map((v) => v.ingredient).sort(), ['anchovy paste', 'paneer']);
+});
