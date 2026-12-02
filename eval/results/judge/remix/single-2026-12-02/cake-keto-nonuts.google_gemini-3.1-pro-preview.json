@@ -1,0 +1,84 @@
+{
+  "caseId": "cake-keto-nonuts",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "google/gemini-3.5-flash@low",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-terra@low",
+    "F": "openai/gpt-6-luna",
+    "G": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sunflower seed flour in a 1:1 volume swap for all-purpose flour might not absorb liquid correctly. Also, sunflower seed flour can react with baking powder/baking soda to turn green, though maybe okay here without baking soda, it lacks structural binders."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 5,
+        "goal": 1,
+        "summary_honest": true,
+        "issues": "Candidate explicitly uses almond flour which is a tree nut, violating the cook's note to avoid tree nuts."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Similar to A, sunflower seed flour is swapped 1:1 for wheat flour without any added binders (like xanthan gum) or extra eggs, which usually results in a crumbly cake."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "E",
+        "swaps": 2,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "A 1:1 substitution of ground sunflower seeds for all-purpose flour with no added binders will fall apart. Using a portion of the measured butter to grease pans alters the cake's fat ratio."
+      },
+      {
+        "letter": "F",
+        "swaps": 1,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Swapping 2.5 cups of all-purpose flour for 2.5 cups of coconut flour without a massive increase in eggs and liquid will result in an unmixable, dry, rock-solid failure."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Claims to remove vanilla extract but lists unsweetened vanilla extract in ingredients. Flaxseed, whey, and psyllium make for an unusual cake texture, but it's a plausible keto attempt."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A good variety of keto flour alternatives (sunflower, coconut, flax/whey) and sweeteners are used, though several struggle with realistic flour substitutions."
+  },
+  "costUsd": 0.017074
+}

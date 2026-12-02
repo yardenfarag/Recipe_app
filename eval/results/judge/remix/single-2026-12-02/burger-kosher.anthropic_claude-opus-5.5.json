@@ -1,0 +1,84 @@
+{
+  "caseId": "burger-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low",
+    "C": "openai/gpt-6-luna@low",
+    "D": "anthropic/claude-haiku-5.5",
+    "E": "openai/gpt-6.1-terra@low",
+    "F": "openai/gpt-6-luna",
+    "G": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Removed list oddly includes mayo, ketchup, pickles that were only certified, not removed; otherwise thorough."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Beef not specified as kosher; otherwise dairy fully separated."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": false,
+        "issues": "Cheese dropped entirely yet still called a cheeseburger; key swaps list cheddar → buns nonsensically. Garbled ingredient names."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Minor garbled ingredient names; good kosher beef specification."
+      },
+      {
+        "letter": "E",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Beef not specified as kosher; removed list mislabels condiment certifications as removals."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Beef not specified kosher; minor garbled ingredient names."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Drops cheese entirely so it is no longer a cheeseburger, though pareve cheese was an easy option."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Most swap in pareve cheese and margarine; C and G drop cheese instead."
+  },
+  "costUsd": 0.037828
+}

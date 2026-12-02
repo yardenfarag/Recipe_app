@@ -1,0 +1,54 @@
+{
+  "caseId": "stew-paleo",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6-luna",
+    "D": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Almond flour is prone to burning when browning beef at high heat; a starch like arrowroot is better."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Replacing all the red wine with beef broth fundamentally changes the flavor profile of a 'Red Wine' beef stew."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The 'removed' list omits olive oil and white potatoes, even though they were replaced."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The candidates offer varied approaches to replacing the flour and adjusting the fats, with some also changing the wine or potatoes to be stricter with paleo guidelines."
+  },
+  "costUsd": 0.021996
+}

@@ -1,0 +1,54 @@
+{
+  "caseId": "tenders-healthier",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "anthropic/claude-haiku-5.5",
+    "D": "openai/gpt-6-luna@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Using only 1/2 tablespoon of oil for 4 cups of vegetables may not be quite enough to roast them well without burning or drying out."
+      },
+      {
+        "letter": "B",
+        "swaps": 2,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Baking flour-coated chicken without any cooking spray or oil will result in a dry, powdery coating rather than a crispy crust."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The candidates use slightly different approaches to the healthier coating and marinades (yogurt/milk vs yogurt/water) and offer different vegetable sides (broccoli/carrots vs slaw)."
+  },
+  "costUsd": 0.022626
+}

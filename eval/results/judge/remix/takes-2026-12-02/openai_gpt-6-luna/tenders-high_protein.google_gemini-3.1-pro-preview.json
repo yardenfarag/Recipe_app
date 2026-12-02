@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-high_protein",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Adds only about 5-6g of extra protein per serving (from yogurt and chickpea flour), falling short of the requested +10g."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "The cottage cheese and Parmesan add about 7g of protein per serving, which is a good effort but still falls slightly short of the strict +10g goal."
+      },
+      {
+        "letter": "C",
+        "swaps": 2,
+        "steps": 3,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Crushed edamame won't adhere well to dry fried chicken before the glaze is applied, making the steps impractical and the final texture strange."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The takes offer three distinctly different approaches to adding protein: a yogurt/chickpea flour crust, a cottage cheese/Parmesan blend, and a roasted edamame topping."
+  },
+  "costUsd": 0.020142
+}

@@ -61,6 +61,20 @@ deno translate --no-judge            # code checks only, no judge call
 
 Each answer is rendered the way the recipe screen shows it (unit words, fractions, and step temperatures and sizes in the language's default Metric or US setting). Code checks: untranslated words, the unit repeated in the name, Russian capitals, mixed Hebrew step style, and the hand labels in `cases/translate.json`. Gemini 3.1 Pro then marks errors MQM style (1 point a minor, 5 a major) on run 1. Writes `results/translate.md` (or `results/translate-<model>-<tag>.md`) and judge verdicts under `results/judge/translate-quality/`. A full run costs about $0.50. It stops at once on a 402 from OpenRouter, because production uses the same balance. Scorer tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/translate_test.ts`. Findings and numbers: `docs/research/09-translation-quality.md`.
 
+## Remix (PIN-204)
+
+```bash
+deno remix                                      # every model in REMIX_MODELS (remix.ts) on all 49 cases, then judges
+deno remix --models=a,b --set=core              # some models; the 21 cases marked core; --only=<id part>; --limit=N
+deno remix --no-judge                           # calls and code checks only; --no-run judges and reports from disk
+deno remix --models=openai/gpt-6-luna --tag=x   # a run under its own name (default tag: <pipeline>-<date>)
+deno remix --pipeline=takes --models=<slug>     # Phase 2: the whole plan → 3 takes → rule check → repair pipeline
+```
+
+Eight hand-written recipes (one in Hebrew) × diets, plus three allergy notes and one Hebrew free-text note, in `cases/remix.json`. The single pipeline calls `generateRemixTake` in `_shared/recipes/recipeVariant.ts` (the one-take remix, task `remix_take`) with the model pinned and no fallbacks. The takes pipeline calls `runRemix` in `remixTakes.ts` and pins only the take model, through `OPENROUTER_MODEL_REMIX_TAKE` (change it with `--take-kind=`), so the plan call stays on production's model; it runs one model at a time.
+
+Code checks are written in `remix.ts`, separately from the server's `remixRules.ts`, so the eval doesn't grade the server with its own code: banned ingredients per diet in the list and in the steps (English and Hebrew, with substitutes such as "vegan butter" or "קמח שקדים" allowed), kosher meat with dairy, allergens from the note, summary vs list (anything the summary or key_swaps says is gone must not still be listed; a take's removed[], which the app doesn't show, and a noun copied into the unit field, which is cosmetic, are reported but left out of the rule pass), amounts, servings, steps present, the answer in the recipe's language, and goal checks (low-carb lists fewer carb items, high-protein adds a protein source, Mediterranean uses olive oil). Gemini 3.1 Pro judges every case and Opus 5.5 the core ones, all candidates of a case side by side and blind, from 1 to 5 on swaps, steps, dish identity and goal (and take diversity in the takes pipeline). Every run appends its rows to the history table in `results/remix.md`. The 2 Dec 2026 bake-off (7 models, findings at the top of `results/remix.md`) cost about $4: $1.95 candidates, $2.15 judges; a takes run costs about $0.05 a case with GPT-6.2 Sol. It stops at once on a 402/403 from OpenRouter. Scorer tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/remix_test.ts`.
+
 ## Layout
 
 | Path | In git | What |
@@ -73,6 +87,7 @@ Each answer is rendered the way the recipe screen shows it (unit words, fraction
 | `cases/translate.json` | yes | Translation cases with hand labels (PIN-53) |
 | `cases/nutrition.json` | yes | Nutrition cases with hand-worked references (PIN-80) |
 | `cases/pantry.json` | yes | Pantry photos with hand labels (PIN-181) |
+| `cases/remix.json` | yes | Remix recipes and recipe × diet cases (PIN-204) |
 | `models.ts` | yes | Shortlist per task. Production defaults are `TASK_MODELS` in `supabase/functions/_shared/llm/llmClient.ts`. `model@low` pins the reasoning effort |
 | `private/` | no | Post snapshots, videos, images, reference labels |
 | `results/raw/` | no | One JSON per call, holding the output, latency, tokens and cost |

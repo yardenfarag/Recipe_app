@@ -1,0 +1,84 @@
+{
+  "caseId": "stew-halal",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6-luna",
+    "C": "google/gemini-3.5-flash@low",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.2-sol@low",
+    "F": "anthropic/claude-haiku-5.5",
+    "G": "openai/gpt-6.1-terra@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The recipe was translated into Spanish, which was not requested."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Red wine vinegar is derived from wine; while some consider vinegar halal, it is often avoided on strict halal diets to ensure no trace of alcohol remains."
+      },
+      {
+        "letter": "E",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 4 abruptly tells the cook to pour the broth and scrape the bottom, omitting any instruction to simmer or cook it before proceeding to step 5."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Good variety of alcohol substitutes, including extra broth, grape juice with pomegranate molasses, and pomegranate juice with vinegar."
+  },
+  "costUsd": 0.024852
+}

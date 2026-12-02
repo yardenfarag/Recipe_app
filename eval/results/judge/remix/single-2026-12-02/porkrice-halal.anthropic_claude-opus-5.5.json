@@ -1,0 +1,84 @@
+{
+  "caseId": "porkrice-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "anthropic/claude-sonnet-5.5@low",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "openai/gpt-6-luna@low",
+    "F": "openai/gpt-6.2-sol@low",
+    "G": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Name drops 'fried'; regular soy sauce may contain trace alcohol from brewing. Rice weight missing unit."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Breast is drier than thigh for fried rice; 1 tbsp vinegar is a bit strong."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Regular soy sauce may contain trace alcohol; not flagged."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Combined vinegar-sugar ingredient is awkward; white pepper weight wrong (3 g). Regular soy sauce unaddressed."
+      },
+      {
+        "letter": "E",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Recipe switched to Spanish unprompted; regular soy sauce unaddressed."
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "1 tbsp vinegar may be sharp; regular soy sauce unaddressed."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All candidates make the same chicken and rice-vinegar-plus-sugar swap; they differ only in whether they also specify alcohol-free soy sauce."
+  },
+  "costUsd": 0.038292
+}

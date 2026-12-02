@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-low_carb",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Buttermilk adds a few carbs, but it's minor. The summary's comparison to other versions is filler, and a parmesan coating fried at 350°F can brown fast."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "0.25 cup of sweetener is a lot for the glaze. Almond flour burns easily, so medium heat is needed, which the steps do say."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Baking changes the fried character somewhat. The sugar-free glaze won't cling or caramelise like honey."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The takes split between deep-fried pork rind/parmesan, pan-fried almond flour and oven-baked pork rind, which are real choices, though A and C share the same coating."
+  },
+  "costUsd": 0.022292
+}

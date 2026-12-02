@@ -1,0 +1,84 @@
+{
+  "caseId": "cake-keto-nonuts",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "google/gemini-3.5-flash@low",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-terra@low",
+    "F": "openai/gpt-6-luna",
+    "G": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sunflower flour may turn green with baking powder; otherwise solid, slightly reduced flour volume is sensible."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 1,
+        "summary_honest": true,
+        "issues": "Uses almond flour, a tree nut, directly violating the cook's note."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Full 1:1 seed flour and 1.5 cup erythritol is heavy; coconut is sometimes flagged but generally not a tree nut."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": false,
+        "issues": "Lists eggs as removed though eggs remain (increased to 6); coconut flour blend is reasonable but 0.75 cup is a lot with only 1 cup liquid."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Grinding seeds to flour at home risks butter; 1:1 volume swap is heavy but workable."
+      },
+      {
+        "letter": "F",
+        "swaps": 1,
+        "steps": 3,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "2.5 cups coconut flour 1:1 with only 4 eggs and 1 cup liquid would produce a dry, inedible brick; cream/water amounts vague."
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Very little dry ingredient (about 1 cup) for a two-layer cake; lists vanilla extract as removed though it's still used."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Most use sunflower seed flour; D, F use coconut flour and G a flax/whey approach, B ignores the note."
+  },
+  "costUsd": 0.039132
+}

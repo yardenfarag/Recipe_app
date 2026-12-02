@@ -1,0 +1,54 @@
+{
+  "caseId": "shrimp-low_carb",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.1-terra@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6-luna@low",
+    "D": "openai/gpt-6-luna"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 5 introduces cooking the cauliflower rice but doesn't mention heating oil for it, unlike A."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Summary says sugar-free oyster sauce replaces oyster sauce, but it didn't remove the original oyster sauce from the summary removed list. Doesn't mention how to cook the cauliflower rice."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Summary swaps sugar for sugar-free oyster sauce (which makes no sense). Misses cooking instructions for the cauliflower rice."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "The candidates are very similar, using almost identical swaps (cauliflower rice, sugar-free oyster sauce, erythritol, xanthan gum)."
+  },
+  "costUsd": 0.01052
+}

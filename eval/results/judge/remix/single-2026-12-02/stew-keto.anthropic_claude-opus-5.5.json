@@ -1,0 +1,84 @@
+{
+  "caseId": "stew-keto",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6.2-sol@low",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "anthropic/claude-haiku-5.5",
+    "F": "openai/gpt-6-luna",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Tossing beef in xanthan gum before searing is poor technique and can turn gummy. Full onion and 2 cups of wine are kept, but carbs are still acceptable."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Three zucchini can go mushy and watery. Ingredient lines have duplicated words."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Removed list claims tomato paste and broth were removed, but both are still listed (replaced versions). Wine is cut to 0.5 cup, which weakens the red-wine character."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Celery root is moderately higher in carbs but still fine. The removed list is muddled."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Cream makes the red-wine stew richer and less classic. Full wine and onion keep carbs a bit higher."
+      },
+      {
+        "letter": "F",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "No quantities are given for almond flour, zucchini, cauliflower or xanthan gum."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Xanthan gum is sprinkled directly into the stew, which risks clumping. Full wine and onion are kept."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "All use xanthan gum or almond flour; the vegetable choice varies among radish, cauliflower, celery root and mushrooms."
+  },
+  "costUsd": 0.042368
+}

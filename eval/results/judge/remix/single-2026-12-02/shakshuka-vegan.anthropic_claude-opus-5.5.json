@@ -1,0 +1,84 @@
+{
+  "caseId": "shakshuka-vegan",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "anthropic/claude-haiku-5.5",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "openai/gpt-6.1-terra@low",
+    "F": "openai/gpt-6-luna",
+    "G": "openai/gpt-6-luna@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Homemade lemon-tofu 'feta' is a weak feta substitute and the ingredient line is confusingly duplicated with the 400 g tofu; summary mentions 'ליים לימון' oddly."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Tofu stirred into the sauce becomes a scramble, losing the eggs-in-wells look. Summary says everything else stayed the same, yet the bread was changed to vegan."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Bread is not specified as vegan; country bread may contain dairy, eggs or honey. The tofu is unseasoned (no turmeric or kala namak)."
+      },
+      {
+        "letter": "E",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "'6 pieces of soft tofu' gives no weight, so the amount is unclear, and the tofu is unseasoned."
+      },
+      {
+        "letter": "F",
+        "swaps": 2,
+        "steps": 3,
+        "identity": 3,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "The ingredient line '6 ביצים טופו משי' still says eggs and gives no tofu amount. Bread is not specified as vegan."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Bread unit 'package' is odd and the tofu is unseasoned; minor."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All candidates use tofu for the eggs and vegan feta for the cheese; they differ only in tofu type and how it goes into the sauce."
+  },
+  "costUsd": 0.04566
+}

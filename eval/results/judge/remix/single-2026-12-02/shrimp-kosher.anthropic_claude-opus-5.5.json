@@ -1,0 +1,84 @@
+{
+  "caseId": "shrimp-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "anthropic/claude-haiku-5.5",
+    "D": "openai/gpt-6-luna",
+    "E": "openai/gpt-6.1-terra@low",
+    "F": "anthropic/claude-sonnet-5.5@low",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Output is in Spanish with a Spanish title, which may not suit the cook. Otherwise a solid swap."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Swapping the wine for sherry was unnecessary, since wine was allowed. Otherwise excellent, with a careful salmon method."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "'Oyster sauce' is still listed and used in the steps, with real kosher-certified oyster sauce offered as an option. The summary dodges this and lists it as removed."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Steps and summary are in Spanish while the ingredient list is in English, which is inconsistent."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Cod is delicate and may fall apart when stir-fried over high heat. The splash of water was dropped from the vegetable step."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Hoisin is sweeter than oyster sauce, and the added sugar makes the sauce sweeter still."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Cod is fully cooked before it goes back in the wok, so it risks overcooking and flaking apart. The 'package' units for broccoli and pepper are odd, and the oyster sauce has no kosher certification note."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Nearly all candidates use salmon with a mushroom-style sauce; only E and G use cod and only F uses hoisin."
+  },
+  "costUsd": 0.042724
+}

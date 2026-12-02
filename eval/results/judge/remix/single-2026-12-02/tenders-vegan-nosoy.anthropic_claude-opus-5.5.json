@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-haiku-5.5",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6.2-sol@low",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "openai/gpt-6-luna@low",
+    "F": "openai/gpt-6-luna",
+    "G": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 2,
+        "steps": 4,
+        "identity": 4,
+        "goal": 1,
+        "summary_honest": false,
+        "issues": "Tofu is soy, violating the cook's note, yet the summary claims soy is avoided. The BBQ sauce and vegan butter are not specified soy-free."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The 'Removed' list is muddled. Step 3 says plain vegetable oil rather than the soy-free oil listed."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The 15-minute soak is short, but fine for seitan."
+      },
+      {
+        "letter": "D",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "The BBQ sauce is not specified vegan or soy-free (it may contain honey, Worcestershire or soy), and the vegan butter may contain soy. The summary claims the dish is fully vegan and soy-free."
+      },
+      {
+        "letter": "E",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "The seitan, vegan butter and BBQ sauce are not specified soy-free; seitan is often made with soy sauce. The summary claims no soy."
+      },
+      {
+        "letter": "F",
+        "swaps": 2,
+        "steps": 4,
+        "identity": 4,
+        "goal": 1,
+        "summary_honest": false,
+        "issues": "Tofu is soy, directly violating the avoid-soy note. The vegan butter is not soy-free."
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Oyster mushrooms make a lighter texture than chicken, but this is a well-known approach."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Mostly seitan, two tofu candidates (which break the no-soy note) and one mushroom; the glaze swaps are identical across all."
+  },
+  "costUsd": 0.043456
+}

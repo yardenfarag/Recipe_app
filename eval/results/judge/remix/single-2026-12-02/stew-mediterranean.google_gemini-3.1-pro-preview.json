@@ -1,0 +1,54 @@
+{
+  "caseId": "stew-mediterranean",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-haiku-5.5",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6-luna",
+    "D": "openai/gpt-6.1-terra@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Retains 1kg of beef, which contradicts the goal of 'less red or processed meat'. Chickpeas are added, but the red meat portion isn't reduced."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Did not reduce the red meat at all, keeping 1kg of beef, which fails the 'less red meat' requirement of the goal."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Good variety of approaches, from keeping the beef to swapping for chicken or chickpeas."
+  },
+  "costUsd": 0.010422
+}

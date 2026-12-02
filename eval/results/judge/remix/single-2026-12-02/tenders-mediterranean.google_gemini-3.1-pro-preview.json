@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "anthropic/claude-haiku-5.5",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6-luna",
+    "F": "openai/gpt-6.1-terra@low",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Honey amount is reduced but still 2 tbsp, chickpea flour is a good swap, but 0.5 cup BBQ sauce could still have a bit of sweetness. Olive oil used well."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Completely changes the identity of the glaze (harissa/tomato vs hot honey BBQ), making it more of a different dish, but hits the goal perfectly."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Crushed tomatoes and honey instead of BBQ sauce is a slightly strange swap for a glaze, but it works."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Summary is in Spanish while recipe is in English/Spanish. Still contains 0.25 cup honey, missing the 'less sugar' aspect that a Mediterranean diet might prefer, although not strictly forbidden. Also contains cornstarch."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Date paste and sugar-free BBQ sauce combined with chickpea/whole wheat flour makes sense."
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 2,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Using 0.5 cup tomato paste with 0.25 cup lemon juice and 2 tbsp olive oil will result in an incredibly acidic, thick, and overbearing paste, not a glaze. Identity is also lost without any sweetness."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A good variety of Mediterranean interpretations, from straightforward low-sugar BBQ swaps to harissa and tomato-based glazes."
+  },
+  "costUsd": 0.01848
+}

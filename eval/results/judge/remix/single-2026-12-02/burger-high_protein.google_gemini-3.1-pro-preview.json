@@ -1,0 +1,54 @@
+{
+  "caseId": "burger-high_protein",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.1-terra@low",
+    "B": "openai/gpt-6-luna",
+    "C": "openai/gpt-6-luna@low",
+    "D": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "A full cup of cottage cheese makes a rather large amount of sauce for four burgers (1/4 cup each), which could make them quite messy."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "The summary claims ketchup was removed, but it is still included in the ingredients list and steps."
+      },
+      {
+        "letter": "C",
+        "swaps": 1,
+        "steps": 4,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Two full cups of dairy (yogurt and cottage cheese) for four burgers results in an absurd amount of sauce (over 1/2 cup per burger). Adding raw egg whites directly to the ground beef will also make the patties very soggy and difficult to sear."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Mixing blended cottage cheese, egg whites, and flour into the beef changes the texture from a classic burger patty to something more resembling a meatloaf, though the chickpea flour does act as a smart binder."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The candidates use varied approaches to increase protein, ranging from simple swaps (leaner beef, protein buns) to blending dairy into sauces or even mixing protein into the patties themselves."
+  },
+  "costUsd": 0.021974
+}
