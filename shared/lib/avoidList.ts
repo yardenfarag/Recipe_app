@@ -243,7 +243,7 @@ const ALLERGEN_WORDS: Record<AllergenKey, RawDictionary> = {
       جمبري, روبيان, قريدس, سلطعون, كابوريا, سرطان, استاكوزا, كركند, محار, بلح بحر, حبار, كاليماري,
       اخطبوط, ثمار بحر, ماكولات بحرية, اسكالوب, جندوفلي, سبيط
     `,
-    unless: `oyster mushroom, פטריות צדפה`,
+    unless: `oyster mushroom, פטריות צדפה, פטריות אויסטר, פטריית אויסטר`,
     free: `vegan, vegetarian, טבעוני*, vegan*, веган*, نباتي*`,
   },
   tree_nuts: {

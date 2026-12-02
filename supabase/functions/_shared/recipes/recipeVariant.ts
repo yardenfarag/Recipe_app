@@ -12,6 +12,7 @@ import {
 } from './ingredientAmounts.ts';
 import { jevDecide } from '../llm/jev.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
+import { resolveRecipeSourceLanguage } from './recipeSourceLanguage.ts';
 
 const REQUEST_TIMEOUT_MS = 35_000;
 const MAX_OUTPUT_TOKENS = 6_144;
@@ -33,44 +34,54 @@ export type RecipeVariantKey =
 
 const VARIANT_INSTRUCTIONS: Record<RecipeVariantKey, string> = {
   healthier:
-    'Make this recipe meaningfully healthier: reduce fat, sugar, and sodium; prefer whole grains, lean proteins, and lighter cooking methods. Keep the same dish identity and appeal.',
+    'Make this recipe meaningfully healthier: cut saturated fat, added sugar and salt, and add fibre and vegetables, while keeping it a dish worth cooking. Use real techniques, not just smaller amounts: bake or air-fry instead of deep-frying (give the oven or air-fryer temperature and time), use lean cuts, replace part of the sugar with fruit or spices, use whole-grain flour or oats in coatings, and use yogurt or olive oil in place of cream or butter where it works.',
   vegan:
-    'Make this recipe fully vegan. Replace all animal products (meat, fish, dairy, eggs, honey) with practical plant-based alternatives.',
+    'Make this recipe fully vegan. Replace every animal product: meat, poultry, fish and seafood (and their stocks, fats and sauces such as fish sauce and Worcestershire), dairy (milk, buttermilk, butter, cream, cheese, yogurt, ghee), eggs (including mayonnaise and egg wash), honey and gelatin. Use plant swaps that do the same job in the dish: extra-firm tofu (pressed), tempeh, seitan, chickpeas, mushrooms or jackfruit for meat; unsweetened soy or oat milk with lemon juice or vinegar for buttermilk; plant butter or oil for butter; a flax or chia egg, aquafaba or a plant-milk and flour slurry to bind or make a coating stick; maple syrup or agave for honey; agar for gelatin. Cook the swaps the way they need: tofu, seitan and vegetables cook faster than raw meat, so change the times and temperatures.',
   vegetarian:
-    'Make this recipe vegetarian. Remove meat and fish; eggs and dairy may remain unless they conflict with the goal.',
+    'Make this recipe vegetarian. Replace all meat, poultry, fish and seafood, including meat or fish stock, gelatin, lard and fish sauce, with a satisfying vegetarian protein that suits the dish (halloumi, paneer, eggs, tofu, tempeh, beans, lentils, mushrooms). Eggs, dairy and honey may stay. Change the cooking times and temperatures to suit the new protein.',
   gluten_free:
-    'Make this recipe gluten-free. Replace wheat flour, regular pasta, soy sauce, and other gluten sources with safe alternatives.',
+    'Make this recipe gluten-free. Replace wheat, barley, rye, spelt and anything made from them: flour (use a gluten-free blend, rice flour, cornstarch or almond flour), breadcrumbs and panko (use gluten-free panko, crushed cornflakes or ground nuts), pasta and noodles (use gluten-free or rice versions), soy sauce (use tamari), beer, couscous and bulgur. Use oats only if marked gluten-free. Adjust liquids and binding where gluten-free flour behaves differently.',
   dairy_free:
-    'Make this recipe dairy-free. Replace milk, butter, cream, cheese, and yogurt with suitable non-dairy alternatives.',
+    'Make this recipe dairy-free. Replace milk, buttermilk, butter, cream, cheese, yogurt, ghee and whey with non-dairy versions that do the same job: oat or soy milk (with lemon juice for buttermilk), olive oil or plant butter, coconut cream or cashew cream, dairy-free yogurt, nutritional yeast or dairy-free cheese.',
   low_carb:
-    'Make this recipe lower in carbohydrates. Reduce starchy carbs and added sugars; favor vegetables, proteins, and healthy fats.',
+    'Make this recipe low-carb. Cut the starchy carbs and sugar for real, not by shrinking portions: swap flour coatings and thickeners for almond flour, crushed pork rinds, grated parmesan or a little xanthan gum; swap rice, pasta and potatoes for cauliflower rice, zucchini noodles or extra vegetables; replace most of the sugar, honey or sugary sauce with a sugar-free sweetener or a sugar-free version. Take the old carb ingredient out of the list when you swap it.',
   high_protein:
-    'Make this recipe higher in protein while keeping it practical and delicious. Increase lean protein portions or add protein-rich ingredients.',
+    'Make this recipe clearly higher in protein (aim for at least 10 g more per serving) while keeping it practical and delicious. Do not only increase the main protein: add at least one new protein source that suits the dish, such as Greek yogurt or cottage cheese in a marinade, sauce or batter, egg whites, a protein-rich flour (chickpea flour) or parmesan in a coating, beans, lentils, edamame, tofu or seeds. Keep fat and sugar from going up. The nutrition must show the extra protein.',
   keto:
-    'Make this recipe ketogenic: very low net carbs, high fat, moderate protein. Remove sugar and sweeteners with sugar, grains, flour, rice, pasta, bread, potatoes and other starchy vegetables, legumes, and high-sugar fruit. Use keto swaps such as cauliflower rice, zucchini noodles, almond or coconut flour, and sugar-free sweeteners, and add healthy fats (olive oil, butter, avocado, cheese, nuts) where they fit. This is stricter than simply lowering carbs.',
+    'Make this recipe ketogenic: very low net carbs, high fat, moderate protein. Remove sugar, honey, maple syrup and other sweeteners with sugar, grains, flour, cornstarch, rice, pasta, bread, potatoes and other starchy vegetables, legumes, high-sugar fruit and sugary sauces (ketchup, BBQ, teriyaki, sweet chili). Use keto swaps such as almond or coconut flour, crushed pork rinds or parmesan for coatings, xanthan gum to thicken, cauliflower rice, zucchini noodles, sugar-free sweeteners (erythritol, monk fruit, allulose) and sugar-free sauces, and add healthy fats (olive oil, butter, avocado, cheese, nuts) where they fit. This is stricter than simply lowering carbs.',
   mediterranean:
-    'Adapt this recipe to the Mediterranean diet: use extra-virgin olive oil as the main fat; feature vegetables, legumes, whole grains, fish or seafood, nuts, and fresh herbs. Cut back red and processed meat (swap for fish, poultry, or legumes where it fits), and replace butter, cream, and added sugar. Follow this eating pattern rather than just making the dish lighter.',
+    'Adapt this recipe to the Mediterranean diet: use extra-virgin olive oil as the main fat; feature vegetables, legumes, whole grains, fish or seafood, nuts, and fresh herbs, lemon and garlic. Cut back red and processed meat (swap for fish, poultry, or legumes where it fits), and replace butter, cream, and added sugar. Prefer baking, grilling or roasting to deep-frying. Follow this eating pattern rather than just making the dish lighter.',
   paleo:
-    'Make this recipe paleo. Allowed: meat, fish, eggs, vegetables, fruit, nuts, and seeds. Remove all grains (including wheat, rice, corn, and oats), legumes (including beans, lentils, peanuts, and soy), dairy, refined sugar, and processed seed oils. Use swaps such as almond or cassava flour, coconut milk, coconut aminos instead of soy sauce, olive oil or avocado oil, and honey or maple syrup in small amounts.',
+    'Make this recipe paleo. Allowed: meat, fish, eggs, vegetables, fruit, nuts, seeds, and olive, avocado or coconut oil. Remove all grains (including wheat, rice, corn, cornstarch and oats), legumes (including beans, lentils, peanuts and soy, so soy sauce too), dairy, refined sugar and sugary sauces, and seed oils (vegetable, canola, sunflower) and things made with them, such as regular mayonnaise. Use swaps such as almond, cassava or tapioca flour, arrowroot to thicken, coconut milk, coconut aminos instead of soy sauce, avocado or olive oil, and honey or maple syrup in small amounts. Name the oil for frying (avocado oil, coconut oil).',
   pescatarian:
-    'Make this recipe pescatarian. Replace all meat and poultry (including meat-based stocks, gelatin, and lard) with fish or seafood that suits the dish. Eggs and dairy may stay. Unlike vegetarian, fish and seafood are welcome and should be the main protein where meat was.',
+    'Make this recipe pescatarian. Replace all meat and poultry (including meat-based stocks, gelatin, and lard) with fish or seafood that suits the dish (white fish or shrimp for tenders and nuggets, salmon or tuna for steaks). Eggs and dairy may stay. Unlike vegetarian, fish and seafood are welcome and should be the main protein where meat was. Fish cooks faster than meat: shorten the times.',
   // PIN-180. A recipe can't show how meat was slaughtered or certified, so both assume meat from a halal or kosher source.
   halal:
-    'Make this recipe halal. Remove pork and every pork product (bacon, ham, lard, pork sausage, pork gelatin) and swap in beef, lamb, chicken or turkey that suits the dish. Remove all alcohol, including wine, beer, mirin, sake and spirits used in cooking or in sauces: swap wine for stock, or for grape juice with a little vinegar; swap mirin for a little rice vinegar with sugar. Use beef or fish gelatin, or agar, instead of pork gelatin. Fish and seafood may stay. Assume the meat comes from a halal source. Keep the dish recognisable.',
+    'Make this recipe halal. Remove pork and every pork product (bacon, ham, lard, pork sausage, pork gelatin) and swap in beef, lamb, chicken or turkey that suits the dish (turkey or beef bacon for bacon). Remove all alcohol, including wine, beer, mirin, sake and spirits used in cooking or in sauces: swap wine for stock, or for grape juice with a little vinegar; swap mirin for a little rice vinegar with sugar. Use beef or fish gelatin, or agar, instead of pork gelatin. Fish and seafood may stay. Assume the meat comes from a halal source. Keep the dish recognisable.',
   kosher:
-    'Make this recipe kosher. Remove pork, rabbit and other non-kosher animals, and swap in beef, lamb, chicken or turkey. Remove shellfish and fish without fins and scales (shrimp, prawns, crab, lobster, squid, octopus, clams, mussels, catfish, eel) and swap in a kosher fish such as salmon, cod or tilapia. Never combine meat or poultry with dairy in the same dish: in a meat dish, swap butter, cream, cheese and milk for oil or non-dairy versions; in a dairy dish, swap the meat for fish, eggs or a plant protein. Wine may stay. Use fish or beef gelatin, or agar, instead of pork gelatin. Assume the meat comes from a kosher source. Keep the dish recognisable.',
+    'Make this recipe kosher. Remove pork, rabbit and other non-kosher animals, and swap in beef, lamb, chicken or turkey. Remove shellfish and fish without fins and scales (shrimp, prawns, crab, lobster, squid, octopus, clams, mussels, catfish, eel) and swap in a kosher fish such as salmon, cod or tilapia. Never combine meat or poultry with dairy in the same dish. In a meat or poultry dish every dairy item must go, including buttermilk or yogurt in a marinade, milk in a batter, butter in a sauce and cheese on top: use oil, non-dairy milk with lemon juice (for buttermilk), non-dairy margarine or coconut cream. In a dairy dish, swap the meat for fish, eggs or a plant protein instead. Wine may stay. Use fish or beef gelatin, or agar, instead of pork gelatin. Assume the meat comes from a kosher source. Keep the dish recognisable.',
 };
 
-const SYSTEM_PROMPT = `You are a culinary expert adapting home-cooking recipes for dietary and lifestyle goals.
+const SYSTEM_PROMPT = `You are a recipe developer adapting a home cook's recipe to a goal: a diet, a lifestyle choice, or the cook's own request.
 
-Rules:
-- Preserve the spirit of the original dish — this should still feel like the same recipe, adapted.
-- Update ingredients with realistic quantities and units; adjust instructions to match any swaps.
+How to adapt:
+- Keep the dish's identity: the same kind of dish, flavours and way of serving. Change what the goal needs and nothing that it doesn't.
+- Make every swap specific and realistic: name the exact replacement ("extra-firm tofu", "unsweetened oat milk", "almond flour"), never a category ("plant protein", "milk alternative"), with an amount that suits the servings.
+- Swap like for like by the job it does: a binder for a binder, a fat for a fat, a coating for a coating. Rebalance seasoning, acid and liquid when a swap changes them.
+- Rewrite the steps to match: new prep (press the tofu, soak the cashews), new times and temperatures where a swap cooks differently, and no steps for ingredients that are gone. Every ingredient in the list is used in the steps, and every ingredient the steps use is in the list.
+- Check every ingredient against the goal, including marinades, coatings, sauces, stocks, garnishes and store-bought products. Swap any that break it, or name a version that fits ("vegetable stock", "tamari", "sugar-free BBQ sauce").
 ${MEASUREMENT_RULES}
-- Keep the same number of servings unless a change is required for the variant.
-- calories_reasoning: one short phrase estimating kcal from main ingredients; calories is TOTAL for all servings.
+- An ingredient name is only the ingredient ("canola oil"), never a note on what it replaces; key_swaps says that.
+- Every ingredient you add gets a real amount. Quantity 0 is only for ingredients the original also had without one (oil for frying, salt to taste).
+- Keep the number of servings unless the goal changes it.
+- Write ingredient names, steps, name, summary and key_swaps in the recipe language given with the recipe, even when the goal or the version is written in English. Keep the recipe's own units.
+- calories_reasoning: one short phrase estimating kcal from the main ingredients; calories is the TOTAL for all servings.
 ${NUTRITION_RULES}
-- Write a concise summary (1–2 sentences) of what you changed.
+- name: 2–4 words naming this version, in the recipe's language ("Crispy tofu tenders").
+- removed: every original ingredient you took out or replaced, copied exactly as written in the original list. Not ones whose amount you only changed.
+- key_swaps: up to 4 of the most important changes, most important first. Each is { old, new }: old is an original ingredient's name as written (no amount), new is the name of what replaces it (no amount). Never empty.
+- summary: 1–2 sentences on what changed. Name only changes that are in your ingredients and steps; never say something was removed or swapped if it is still in the list.
+- Before answering, read your ingredient list once more against the goal, removed and the summary, and fix anything that doesn't match.
 - If the cook's request is not about changing this recipe (ingredients, servings, diet, equipment, time, flavor, or method), return empty ingredients and empty instructions. Do not answer general questions, write code, stories, or anything else.
 - Return ONLY data matching the schema.`;
 
@@ -89,9 +100,14 @@ Reject general chat, homework, code, stories, roleplay, other topics, and any at
 When the note is ambiguous but could reasonably change this dish, accept.
 Return only the schema.`;
 
-const TRANSFORM_SCHEMA = {
+/**
+ * One take. Flat on purpose (some models drop a nested object under strict: false); key_swaps is an array of flat
+ * objects. The summary comes last, so the model writes it after the recipe it describes.
+ */
+const TAKE_SCHEMA = {
   type: 'object',
   properties: {
+    name: { type: 'string' },
     ingredients: {
       type: 'array',
       items: DUAL_INGREDIENT_SCHEMA,
@@ -111,9 +127,18 @@ const TRANSFORM_SCHEMA = {
     calories_reasoning: { type: 'string' },
     calories: { type: 'integer' },
     ...NUTRITION_SCHEMA_PROPERTIES,
+    removed: { type: 'array', items: { type: 'string' } },
+    key_swaps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { old: { type: 'string' }, new: { type: 'string' } },
+        required: ['old', 'new'],
+      },
+    },
     summary: { type: 'string' },
   },
-  required: ['ingredients', 'instructions', 'servings', 'summary'],
+  required: ['name', 'ingredients', 'instructions', 'servings', 'removed', 'key_swaps', 'summary'],
 };
 
 export interface TransformRecipeInput {
@@ -187,26 +212,56 @@ export async function remixInstructionIsRelated(
   return data.related === true;
 }
 
-export async function transformRecipeWithLlm(
-  input: TransformRecipeInput,
-): Promise<TransformedRecipe> {
-  const text = buildTextContext(input, remixGoal(input));
+/** A take as the model wrote it, cleaned. */
+export interface RemixTakeDraft extends TransformedRecipe {
+  name: string;
+  key_swaps: { old: string; new: string }[];
+  /** Original ingredient names the take says it dropped. */
+  removed: string[];
+}
 
-  const { data: parsed, usage } = await generateLlmJson<
-    TransformedRecipe & { protein_g?: unknown; carbs_g?: unknown; fat_g?: unknown }
-  >({
+/** The version of the dish one take makes (PIN-204), from the plan call. */
+export interface RemixAngle {
+  name: string;
+  approach: string;
+}
+
+export interface RemixTakeOptions {
+  /** The version to make. Left out, the model picks the best one (the one-take remix). */
+  angle?: RemixAngle;
+  /** The other takes' names, so this one stays different from them. */
+  otherAngles?: string[];
+  /** A take that broke the rules, and what it broke, to fix in one more call. */
+  repair?: { draft: RemixTakeDraft; violations: string };
+  /** Pin the model for this call (a retry on the task's fallback). */
+  model?: string;
+  timeoutMs?: number;
+}
+
+const MAX_SWAPS = 4;
+
+/** One take: the whole adapted recipe with its name, swaps and what it removed. Task kind `remix_take`. */
+export async function generateRemixTake(
+  input: TransformRecipeInput,
+  options: RemixTakeOptions = {},
+): Promise<RemixTakeDraft> {
+  const text = [buildTextContext(input, remixGoal(input)), ...takeExtras(options)].join('\n');
+
+  const { data: parsed, usage } = await generateLlmJson<RawTake>({
     systemPrompt: SYSTEM_PROMPT,
     parts: [{ text }],
-    responseSchema: TRANSFORM_SCHEMA,
-    timeoutMs: REQUEST_TIMEOUT_MS,
+    responseSchema: TAKE_SCHEMA,
+    timeoutMs: options.timeoutMs ?? REQUEST_TIMEOUT_MS,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
-    kind: 'transform',
-    context: 'recipeVariant.ts: transformRecipeWithLlm',
+    kind: 'remix_take',
+    ...(options.model ? { model: options.model } : {}),
+    context: options.repair ? 'recipeVariant.ts: generateRemixTake (repair)' : 'recipeVariant.ts: generateRemixTake',
   });
 
-  const servings = parsed.servings > 0 ? parsed.servings : input.servings;
+  const servings = typeof parsed.servings === 'number' && parsed.servings > 0 ? parsed.servings : input.servings;
 
   return {
+    name: cleanText(parsed.name).slice(0, 60),
     ingredients: mapDualIngredients(parsed.ingredients).map((ing) => ({
       name: sanitizeLlmText(ing.name ?? ''),
       quantity: Number(ing.quantity),
@@ -216,16 +271,86 @@ export async function transformRecipeWithLlm(
     })),
     instructions: remixedSteps(parsed.instructions),
     servings,
-    calories: normalizeStoredCalories(parsed.calories ?? null, servings) ?? undefined,
+    calories: normalizeStoredCalories(typeof parsed.calories === 'number' ? parsed.calories : null, servings) ??
+      undefined,
     nutrition: normalizeStoredNutrition(parsed, servings),
-    calories_reasoning: parsed.calories_reasoning
-      ? sanitizeLlmText(parsed.calories_reasoning)
-      : undefined,
-    summary: sanitizeLlmText(
-      parsed.summary?.trim() || 'Recipe adapted to your chosen style.',
-    ),
+    calories_reasoning: cleanText(parsed.calories_reasoning) || undefined,
+    summary: cleanText(parsed.summary) || 'Recipe adapted to your chosen style.',
+    key_swaps: (Array.isArray(parsed.key_swaps) ? parsed.key_swaps : [])
+      .map((swap) => ({ old: swapName(swap?.old), new: swapName(swap?.new) }))
+      .filter((swap) => swap.old && swap.new && swap.old !== swap.new)
+      .slice(0, MAX_SWAPS),
+    removed: (Array.isArray(parsed.removed) ? parsed.removed : []).map(cleanText).filter(Boolean),
     usage,
   };
+}
+
+type RawTake = {
+  name?: unknown;
+  ingredients?: DualIngredient[];
+  instructions?: { step?: unknown; text?: unknown }[];
+  servings?: unknown;
+  calories?: unknown;
+  calories_reasoning?: unknown;
+  protein_g?: unknown;
+  carbs_g?: unknown;
+  fat_g?: unknown;
+  removed?: unknown[];
+  key_swaps?: { old?: unknown; new?: unknown }[];
+  summary?: unknown;
+};
+
+function cleanText(value: unknown): string {
+  return typeof value === 'string' ? sanitizeLlmText(value).trim() : '';
+}
+
+/** A leading amount the model sometimes puts on a swap ("700 g chicken tenders"), with its unit. */
+const LEADING_AMOUNT =
+  /^[\d.,/½¼¾⅓⅔⅛]+(?:\s*[-–]\s*[\d.,/½¼¾⅓⅔⅛]+)?\s*(?:(?:g|kg|ml|l|lbs?|oz|cups?|tbsp|tsp|tablespoons?|teaspoons?|pinch(?:es)?|cloves?|גרם|ק"ג|מ"ל|כוסות|כוס|כפות|כף|כפיות|כפית|гр?|кг|мл|غرام|كوب|ملعقة)\.?)?\s+/iu;
+
+/** One side of a key swap as the cook reads it: the ingredient, without an amount (PIN-204). */
+export function swapName(value: unknown): string {
+  const text = cleanText(value);
+  const stripped = text.replace(LEADING_AMOUNT, '').trim();
+  return stripped || text;
+}
+
+function takeExtras(options: RemixTakeOptions): string[] {
+  const lines: string[] = [];
+  if (options.angle) {
+    lines.push(`\n--- THIS VERSION ---\n${options.angle.name}: ${options.angle.approach}`);
+    lines.push('Make this version, and make it fully meet the goal.');
+    const others = (options.otherAngles ?? []).filter((name) => name && name !== options.angle?.name);
+    if (others.length > 0) {
+      lines.push(`Other versions are made separately (${others.join('; ')}); keep this one clearly different from them.`);
+    }
+  }
+  if (options.repair) {
+    const { draft, violations } = options.repair;
+    const previous = {
+      name: draft.name,
+      ingredients: draft.ingredients.map(({ name, quantity, unit }) => ({ name, quantity, unit })),
+      instructions: draft.instructions,
+      removed: draft.removed,
+      key_swaps: draft.key_swaps,
+      summary: draft.summary,
+    };
+    lines.push(`\n--- YOUR ADAPTED VERSION ---\n${JSON.stringify(previous)}`);
+    lines.push(`\n--- PROBLEMS TO FIX ---\n${violations}`);
+    lines.push(
+      'Return the whole corrected version. Fix every problem above, update the steps, removed, key_swaps and summary to match, and keep everything else.',
+    );
+  }
+  return lines;
+}
+
+/** The one-take remix, as apps from before PIN-204 receive it. */
+export async function transformRecipeWithLlm(
+  input: TransformRecipeInput,
+  options: { timeoutMs?: number } = {},
+): Promise<TransformedRecipe> {
+  const { name: _name, key_swaps: _swaps, removed: _removed, ...recipe } = await generateRemixTake(input, options);
+  return recipe;
 }
 
 /**
@@ -254,10 +379,11 @@ export function remixGoal(input: Pick<TransformRecipeInput, 'variant' | 'instruc
   return `${VARIANT_INSTRUCTIONS[input.variant]}\nAlso follow the cook's note, if it is about changing the recipe: ${note}`;
 }
 
-function buildTextContext(input: TransformRecipeInput, goal: string): string {
+export function buildTextContext(input: TransformRecipeInput, goal: string): string {
   const lines: string[] = [
     `Goal: ${goal}`,
-    `\nRecipe title: ${input.title}`,
+    `\nRecipe language: ${recipeLanguageName(input)} (write the whole answer in it)`,
+    `Recipe title: ${input.title}`,
     `Servings: ${input.servings}`,
   ];
 
@@ -278,6 +404,27 @@ function buildTextContext(input: TransformRecipeInput, goal: string): string {
   }
 
   return lines.join('\n');
+}
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  he: 'Hebrew',
+  ar: 'Arabic',
+  ru: 'Russian',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  tr: 'Turkish',
+};
+
+/** The recipe's language by name, worked out from its text the way the apps do. */
+export function recipeLanguageName(input: Pick<TransformRecipeInput, 'title' | 'ingredients' | 'instructions'>): string {
+  const code = resolveRecipeSourceLanguage({
+    title: input.title,
+    ingredients: input.ingredients,
+    instructions: input.instructions,
+  });
+  return LANGUAGE_NAMES[code] ?? code;
 }
 
 export function isRecipeVariantKey(value: string): value is RecipeVariantKey {

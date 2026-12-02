@@ -3,7 +3,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
 import { completion, STEAK, withModel } from '../testing/applianceModelStub.ts';
-import { remixedSteps, remixGoal, transformRecipeWithLlm } from './recipeVariant.ts';
+import { remixedSteps, remixGoal, swapName, transformRecipeWithLlm } from './recipeVariant.ts';
 
 const ALLERGY = 'I am allergic to peanuts: remove anything that contains them and use a suitable alternative';
 
@@ -71,4 +71,18 @@ Deno.test('a remix that came back with ingredients and no usable steps has no st
     assertEquals(remixed.ingredients.length, 1);
     assertEquals(remixed.instructions, []);
   });
+});
+
+Deno.test('swapName: drops a leading amount, keeps the ingredient (PIN-204)', () => {
+  assertEquals(swapName('700 g chicken tenders'), 'chicken tenders');
+  assertEquals(swapName('700g chicken tenders'), 'chicken tenders');
+  assertEquals(swapName('1/2 cup buttermilk'), 'buttermilk');
+  assertEquals(swapName('2-3 tbsp. honey'), 'honey');
+  assertEquals(swapName('2 eggs'), 'eggs');
+  assertEquals(swapName('200 גרם חזה עוף'), 'חזה עוף');
+  assertEquals(swapName('5-spice powder'), '5-spice powder');
+  assertEquals(swapName('7up'), '7up');
+  assertEquals(swapName('extra-firm tofu'), 'extra-firm tofu');
+  assertEquals(swapName('12'), '12');
+  assertEquals(swapName(null), '');
 });
