@@ -65,6 +65,29 @@ Deno.test('instruction, kitchen flag, servings and recipe identity', () => {
   assertEquals(parseTransformRequest({ ...valid(), kitchen_auto_apply: 'yes' }).kitchenAutoApply, false);
 });
 
+Deno.test('an ingredient with no unit is accepted and kept (PIN-202: "oil for frying", "salt to taste")', () => {
+  const parsed = parseTransformRequest({
+    ...valid(),
+    recipe: {
+      ...valid().recipe,
+      ingredients: [
+        { name: ' neutral oil for frying (peanut) ', quantity: 0, unit: '' },
+        { name: 'salt', quantity: 0, unit: ' ' },
+        { name: 'egg', quantity: 2 },
+        { name: 'pepper', quantity: 0, unit: null },
+        { name: 'tomato', quantity: 3, unit: ' pcs ' },
+      ],
+    },
+  });
+  assertEquals(parsed.ingredients, [
+    { name: 'neutral oil for frying (peanut)', quantity: 0, unit: '' },
+    { name: 'salt', quantity: 0, unit: '' },
+    { name: 'egg', quantity: 2, unit: '' },
+    { name: 'pepper', quantity: 0, unit: '' },
+    { name: 'tomato', quantity: 3, unit: 'pcs' },
+  ]);
+});
+
 Deno.test('every bad request keeps its old { error } body', () => {
   const missingGoal = error400('Missing "variant" or "instruction" in request body');
   assertEquals(rejection({ ...valid(), variant: undefined }), missingGoal);
@@ -89,9 +112,8 @@ Deno.test('every bad request keeps its old { error } body', () => {
   for (const ingredient of [
     { name: '', quantity: 1, unit: 'g' },
     { name: 'x'.repeat(161), quantity: 1, unit: 'g' },
-    { name: 'a', quantity: 1 },
-    { name: 'a', quantity: 1, unit: ' ' },
     { name: 'a', quantity: 1, unit: 'u'.repeat(41) },
+    { name: 'a', quantity: 1, unit: 5 },
     { name: 'a', quantity: '1', unit: 'g' },
     { name: 'a', quantity: -1, unit: 'g' },
     { name: 'a', quantity: 1_000_001, unit: 'g' },
