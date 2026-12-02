@@ -45,15 +45,18 @@ describe('haptics', () => {
     haptics.cooked();
     haptics.timerDone();
     haptics.error();
+    haptics.remixReady();
     expect(mocks.notificationAsync.mock.calls.map(([type]) => type)).toEqual([
       'success',
       'success',
       'warning',
       'error',
+      'success',
     ]);
     haptics.step();
     haptics.refresh();
-    expect(mocks.impactAsync.mock.calls.map(([style]) => style)).toEqual(['light', 'light']);
+    haptics.remixApplied();
+    expect(mocks.impactAsync.mock.calls.map(([style]) => style)).toEqual(['light', 'light', 'medium']);
     haptics.tick();
     expect(mocks.selectionAsync).toHaveBeenCalledTimes(1);
   });
