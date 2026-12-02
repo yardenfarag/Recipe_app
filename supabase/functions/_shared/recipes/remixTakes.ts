@@ -54,6 +54,17 @@ export interface RemixTakePayload {
 
 export type RemixRecipePayload = Omit<TransformedRecipe, 'usage'> & { appliances?: unknown };
 
+/**
+ * Rules a take may not break and still reach the cook: the diet, the cook's allergies, kosher meat with dairy, and a
+ * recipe that is empty, lost its steps or didn't change. The rest (a summary that claims too much, a missing amount,
+ * high-protein without a new source) are repaired once when there is time, and the take is kept either way.
+ */
+const HARD_RULES = new Set<RemixRuleCode>(['forbidden', 'allergen', 'meat_with_dairy', 'no_ingredients', 'no_steps', 'unchanged']);
+
+export function breaksHardRule(violations: RemixViolation[]): boolean {
+  return violations.some((v) => HARD_RULES.has(v.rule));
+}
+
 export type RemixDropReason = 'error' | 'empty' | 'rules' | 'repair_error' | 'no_time' | 'duplicate';
 
 export interface RemixRunStats {
@@ -295,8 +306,13 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
       if (found.length === 0) return { ok: true, draft, angle, found, repaired: false };
       // An empty answer is the model refusing a request that isn't about the recipe: not something to repair.
       if (found.some((v) => v.rule === 'no_ingredients')) return { ok: false, reason: 'empty', found };
+      // Only a safety or diet problem keeps a take from the cook; a summary claim or a missing amount is worth one
+      // repair but never costs the take (a strict check dropped every take of two remixes on 2 Dec 2026).
+      const keepable = !breaksHardRule(found);
       const repairTimeout = Math.min(REPAIR_TIMEOUT_MS, left() - APPLIANCES_RESERVE_MS);
-      if (repairTimeout < MIN_REPAIR_MS) return { ok: false, reason: 'no_time', found };
+      if (repairTimeout < MIN_REPAIR_MS) {
+        return keepable ? { ok: true, draft, angle, found, repaired: false } : { ok: false, reason: 'no_time', found };
+      }
       repairsTried += 1;
       try {
         const fixed = await generateRemixTake(input, {
@@ -313,11 +329,14 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
             angle: angle?.name,
             rules: after.map((v) => `${v.rule}:${v.ingredient ?? ''}`),
           });
+          if (!breaksHardRule(after)) return { ok: true, draft: fixed, angle, found, repaired: false };
+          if (keepable) return { ok: true, draft, angle, found, repaired: false };
           return { ok: false, reason: 'rules', found };
         }
         return { ok: true, draft: fixed, angle, found, repaired: true };
       } catch (err) {
         console.error('[remix] repair failed', err);
+        if (keepable) return { ok: true, draft, angle, found, repaired: false };
         return { ok: false, reason: 'repair_error', found, error: err };
       }
     }),
