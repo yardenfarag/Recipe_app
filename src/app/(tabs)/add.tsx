@@ -37,7 +37,7 @@ import { useThemePreference } from "@/hooks/useThemePreference";
 import { useTypography } from "@/hooks/useTypography";
 import { announce } from "@/lib/a11y";
 import { logTap } from "@/lib/interactionLog";
-import { showNotice } from "@/lib/confirmAction";
+import { showNotice } from "@/lib/dialog";
 import { claimShare, releaseShareClaim } from "@/lib/shareIntentClaim";
 import { creditPurchasesOfferedOn } from "@/lib/purchases";
 import { openAppStore } from "@/lib/appStore";
@@ -458,10 +458,10 @@ export default function AddRecipeScreen() {
       const kitchen = await applyKitchenOnExtract(user.id, recipeToPreview);
       recipeToPreview = kitchen.recipe;
       if (kitchen.failed) {
-        await showNotice(
-          t("recipe.kitchenAutoApplyFailedTitle"),
-          t("recipe.kitchenAutoApplyFailed"),
-        );
+        await showNotice({
+          title: t("recipe.kitchenAutoApplyFailedTitle"),
+          message: t("recipe.kitchenAutoApplyFailed"),
+        });
       }
     }
 
@@ -480,6 +480,7 @@ export default function AddRecipeScreen() {
     const savedId = user ? await autoSaveRecipe(recipeToPreview) : null;
     announce(t("a11y.recipeReady"));
     if (savedId) {
+      // The recipe page plays the reveal, then the saved haptic as the card lands (PIN-192).
       router.push({ pathname: "/recipe/[id]", params: { id: savedId, justSaved: "1" } });
     } else {
       router.push("/recipe/preview");
@@ -635,10 +636,7 @@ export default function AddRecipeScreen() {
 
   async function handlePickPhoto(source: "camera" | "library") {
     if (loading) return;
-    const image = await pickCompressedRecipeImage(source, {
-      permissionTitle: t("settings.permissionNeededTitle"),
-      permissionCamera: t("settings.permissionCamera"),
-      permissionLibrary: t("settings.permissionLibrary"),
+    const image = await pickCompressedRecipeImage(source, "snap.photo", {
       readFailedTitle: t("settings.imageReadFailedTitle"),
       readFailedBody: t("snap.photoTooLarge"),
     });

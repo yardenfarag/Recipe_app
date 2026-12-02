@@ -12,6 +12,7 @@ import {
 import { accountPreferences, useAccountPreferences } from '@/hooks/useAccountPreferences';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { parseUnitSystem, resolveUnitSystem, type UnitSystem } from '@shared/lib/unitSystem';
+import { logSetting } from '@/lib/interactionLog';
 
 /** The same key and values as the web app (web/lib/theme.ts). */
 export const UNIT_SYSTEM_STORAGE_KEY = 'pinch:unitSystem';
@@ -65,6 +66,7 @@ export function UnitSystemProvider({ children }: { children: ReactNode }) {
     setDeviceChoice(next);
     void AsyncStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, next).catch(() => {});
     accountPreferences.save({ units: next });
+    logSetting('units', next);
   }, []);
 
   const value = useMemo(

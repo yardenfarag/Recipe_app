@@ -24,6 +24,12 @@ export interface UsageEventInput {
     /** A Hub card's diet check after publish, and its admin backfill (PIN-83). */
     | 'hub_diets'
     | 'hub_diets_backfill'
+    /** The admin backfill of Library recipes' diets, for the meal plan (PIN-77). */
+    | 'recipe_diets_backfill'
+    /** A Library recipe's diet check when it is saved: an extract with no Hub card, or a written or edited recipe (PIN-77). */
+    | 'recipe_diets'
+    /** An extracted recipe translated into every app language in the background, for its Hub card and the cook's copy (PIN-77). */
+    | 'recipe_translations'
     /** The admin backfill of protein, carbs and fat on cards and recipes saved before PIN-80. */
     | 'nutrition_backfill'
     /** The admin redo of cached translations made before TRANSLATION_VERSION (PIN-53). */
@@ -39,7 +45,9 @@ export interface UsageEventInput {
     /** A blocked recipe page read through the page-reading service: ok, blocked or error (PIN-152). */
     | 'page_read'
     /** An AI picture for a Hub card published without a photo: ok or failed. */
-    | 'recipe_image';
+    | 'recipe_image'
+    /** One photo of a pantry scan: ok, not_kitchen, daily_limit or error (PIN-181). */
+    | 'pantry_scan';
   platform?: string | null;
   status: string;
   extractionSource?: string | null;

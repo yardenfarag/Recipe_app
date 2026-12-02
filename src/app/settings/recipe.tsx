@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
-import { logTap } from '@/lib/interactionLog';
 
 import { ApplianceIcon } from '@/components/ApplianceIcon';
 import { AvoidListEditor } from '@/components/AvoidListEditor';
@@ -10,10 +10,11 @@ import { FieldInput } from '@/components/text-input';
 import { MeasurementToggle } from '@/components/MeasurementToggle';
 import { UnitSystemToggle } from '@/components/UnitSystemToggle';
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
+import { SettingsRow } from '@/components/SettingsMenu';
+import { SettingsSwitchRow } from '@/components/SettingsSwitchRow';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
-import { Pressable } from '@/components/ui/Pressable';
 import { Stepper } from '@/components/ui/Stepper';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
@@ -23,9 +24,7 @@ import { ownedAppliances, useOwnedAppliances } from '@/hooks/useOwnedAppliances'
 import { useThemePreference } from '@/hooks/useThemePreference';
 import {
   EMPTY_KITCHEN_PROFILE,
-  addPantryStaple,
   loadGuestKitchenProfile,
-  removePantryStaple,
   saveGuestKitchenProfile,
   type KitchenDietKey,
   type KitchenProfile,
@@ -36,7 +35,7 @@ import { fetchContributeToHub, setContributeToHub } from '@shared/lib/supabase/c
 import { fetchCloudKitchenProfile, saveCloudKitchenProfile } from '@/lib/supabase/kitchen';
 import { RECIPE_VARIANTS } from '@shared/lib/recipeVariants';
 import { announce } from '@/lib/a11y';
-import { confirmAction } from '@/lib/confirmAction';
+import { askConfirm } from '@/lib/dialog';
 import { applianceNameKey } from '@shared/lib/applianceDisplay';
 import type { ApplianceKey } from '@shared/lib/appliances';
 import {
@@ -45,6 +44,7 @@ import {
   tickedAppliances,
   toggleAppliance,
 } from '@shared/lib/ownedAppliances';
+import { logKitchenChanges, logSetting } from '@/lib/interactionLog';
 
 export default function RecipeSettingsScreen() {
   const { t } = useTranslation();
@@ -56,10 +56,11 @@ export default function RecipeSettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [swapFrom, setSwapFrom] = useState('');
   const [swapTo, setSwapTo] = useState('');
-  const [pantryDraft, setPantryDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const pendingRef = useRef<KitchenProfile | null>(null);
   const savingRef = useRef(false);
+  /** The profile as last saved, to log what each save changed (admin flow). */
+  const savedRef = useRef<KitchenProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,6 +68,7 @@ export default function RecipeSettingsScreen() {
       const next = user
         ? await fetchCloudKitchenProfile(user.id)
         : await loadGuestKitchenProfile();
+      savedRef.current = next;
       setProfile(next);
       if (user) {
         try {
@@ -101,6 +103,8 @@ export default function RecipeSettingsScreen() {
         pendingRef.current = null;
         if (user) await saveCloudKitchenProfile(user.id, toSave);
         else await saveGuestKitchenProfile(toSave);
+        logKitchenChanges(savedRef.current, toSave);
+        savedRef.current = toSave;
       }
     } catch {
       setError(t('settings.kitchenSaveFailed'));
@@ -142,13 +146,6 @@ export default function RecipeSettingsScreen() {
     setSwapFrom('');
     setSwapTo('');
     void persist({ ...profile, alwaysSwap });
-  }
-
-  function addPantry() {
-    const next = addPantryStaple(profile, pantryDraft);
-    if (next === profile) return;
-    setPantryDraft('');
-    void persist(next);
   }
 
   if (loading) {
@@ -296,53 +293,20 @@ export default function RecipeSettingsScreen() {
         </Button>
       </Section>
 
-      <Section title={t('settings.kitchenPantry')} hint={t('settings.kitchenPantryHint')}>
-        {profile.pantryStaples.length === 0 ? (
-          <Text variant="bodySmall" tone="muted">
-            {t('settings.kitchenPantryEmpty')}
-          </Text>
-        ) : (
-          <View>
-            {profile.pantryStaples.map((staple, index) => (
-              <View
-                key={staple}
-                style={[
-                  { flexDirection: 'row', alignItems: 'center', gap: 8 },
-                  index > 0 ? { borderTopWidth: HAIRLINE, borderColor: colors.border } : null,
-                ]}
-              >
-                <Text variant="bodySmall" style={{ flex: 1 }}>
-                  {staple}
-                </Text>
-                <IconButton
-                  trackId="settings.kitchen.pantry.remove"
-                  icon="close"
-                  iconSize={18}
-                  label={t('a11y.removeItem', { item: staple })}
-                  onPress={() => void persist(removePantryStaple(profile, staple))}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-        <FieldInput
-          placeholder={t('settings.kitchenPantryPlaceholder')}
-          accessibilityLabel={t('settings.kitchenPantryPlaceholder')}
-          value={pantryDraft}
-          onChangeText={setPantryDraft}
-          onSubmitEditing={() => {
-            logTap('settings.kitchen.pantry.submit');
-            addPantry();
-          }}
+      {/* The staples are edited on the Pantry page now (PIN-181), under "Always have". */}
+      <Tile padding={12}>
+        <SettingsRow
+          trackId="settings.kitchen.pantry.open"
+          label={t('pantry.alwaysHave')}
+          description={t('pantry.staplesMoved')}
+          icon="basket-outline"
+          onPress={() => router.push('/settings/pantry')}
         />
-        <Button trackId="settings.kitchen.pantry.add" variant="secondary" icon="add" onPress={addPantry}>
-          {t('settings.kitchenPantryAdd')}
-        </Button>
-      </Section>
+      </Tile>
 
       {user ? (
         <Section title={t('hub.title')}>
-          <SwitchRow
+          <SettingsSwitchRow
             trackId="settings.kitchen.contribute_to_hub.toggle"
             label={t('settings.contributeToHub')}
             hint={t('settings.contributeToHubHint')}
@@ -350,7 +314,7 @@ export default function RecipeSettingsScreen() {
             onToggle={() => {
               const next = !contributeToHub;
               setContributeToHubState(next);
-              void setContributeToHub(user.id, next).catch(() => {
+              void setContributeToHub(user.id, next).then(() => logSetting('contribute_to_hub', next), () => {
                 setContributeToHubState(!next);
                 setError(t('settings.kitchenSaveFailed'));
                 announce(t('settings.kitchenSaveFailed'), { liveRegion: true });
@@ -361,7 +325,7 @@ export default function RecipeSettingsScreen() {
       ) : null}
 
       <Section title={t('settings.kitchenAfterSnap')}>
-        <SwitchRow
+        <SettingsSwitchRow
           trackId="settings.kitchen.auto_apply.toggle"
           label={t('settings.kitchenAutoApply')}
           hint={t('settings.kitchenAutoApplyHint')}
@@ -424,67 +388,6 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-/** An on/off setting: its name and what it does, with a switch at the end. The whole row toggles it. */
-function SwitchRow({
-  label,
-  hint,
-  value,
-  onToggle,
-  trackId,
-}: {
-  label: string;
-  hint: string;
-  value: boolean;
-  onToggle: () => void;
-  trackId: string;
-}) {
-  const { colors } = useThemePreference();
-  return (
-    <Pressable
-      trackId={trackId}
-      onPress={onToggle}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        minHeight: 56,
-        marginHorizontal: -8,
-        paddingHorizontal: 8,
-        paddingVertical: 8,
-        borderRadius: 16,
-        backgroundColor: pressed ? colors.backgroundElement : 'transparent',
-      })}
-    >
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text variant="bodySmall" weight="semibold">
-          {label}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {hint}
-        </Text>
-      </View>
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          width: 48,
-          height: 28,
-          borderRadius: 14,
-          padding: 3,
-          alignItems: value ? 'flex-end' : 'flex-start',
-          backgroundColor: value ? colors.primary : colors.backgroundSelected,
-        }}
-      >
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colors.surface }} />
-      </View>
-    </Pressable>
-  );
-}
-
 /**
  * "My appliances" (PIN-155): tick what's in the kitchen, and recipes that need something else say so. Saved on the
  * account at every tap, so the web app shows the same list. Until the first tick the list is "not set" and recipes
@@ -506,14 +409,22 @@ function MyAppliancesEditor() {
     if (status === 'failed') announce(t('settings.kitchenSaveFailed'), { liveRegion: true });
   }, [status, t]);
 
+  function saveAppliances(next: ApplianceKey[]) {
+    ownedAppliances.save(next);
+    logSetting('appliances', next.length);
+  }
+
   async function stopChecking() {
-    const ok = await confirmAction(
-      t('myAppliances.clearTitle'),
-      t('myAppliances.clearBody'),
-      t('myAppliances.clearConfirm'),
-      t('common.cancel'),
-    );
-    if (ok) ownedAppliances.clear();
+    const ok = await askConfirm({
+      trackId: 'my_appliances.clear_dialog',
+      title: t('myAppliances.clearTitle'),
+      message: t('myAppliances.clearBody'),
+      confirmLabel: t('myAppliances.clearConfirm'),
+    });
+    if (ok) {
+      ownedAppliances.clear();
+      logSetting('appliances', 'off');
+    }
   }
 
   return (
@@ -555,7 +466,7 @@ function MyAppliancesEditor() {
             trackId="settings.appliances.none"
             variant="secondary"
             size="sm"
-            onPress={() => ownedAppliances.save([...ticked])}
+            onPress={() => saveAppliances([...ticked])}
           >
             {t('myAppliances.noneOfThese')}
           </Button>
@@ -579,7 +490,7 @@ function MyAppliancesEditor() {
                 key={key}
                 appliance={key}
                 checked={ticked.has(key)}
-                onToggle={() => ownedAppliances.save(toggleAppliance(kitchen, key))}
+                onToggle={() => saveAppliances(toggleAppliance(kitchen, key))}
               />
             ))}
           </View>

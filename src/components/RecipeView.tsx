@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MeasurementToggle } from '@/components/MeasurementToggle';
 import { AddToCollectionModal } from '@/components/AddToCollectionModal';
+import { AddToPlanSheet } from '@/components/plan/AddToPlanSheet';
 import { AddToShoppingListModal } from '@/components/AddToShoppingListModal';
 import { CookAlongVideoModal } from '@/components/CookAlongVideoModal';
 import { CookMode } from '@/components/CookMode';
 import { CookedNoteModal } from '@/components/CookedNoteModal';
+import { PantryUsedUpOffer } from '@/components/pantry/PantryUsedUpSheet';
 import { RecipeAppliances } from '@/components/RecipeAppliances';
 import { EditTagsModal } from '@/components/EditTagsModal';
 import { RecipeVideoPanel, type RecipeVideoPanelHandle } from '@/components/RecipeVideoPanel';
@@ -20,12 +22,21 @@ import { SubstitutionModal } from '@/components/SubstitutionModal';
 import { TokenPurchaseSheet } from '@/components/TokenPurchaseSheet';
 import { RecipeCookBar } from '@/components/recipe/RecipeCookBar';
 import { CostDots, RecipeFact, RecipeUpdatingFact } from '@/components/recipe/RecipeFact';
-import { HERO_OVERLAP, RecipeHero, type HeroCookAlong } from '@/components/recipe/RecipeHero';
+import { RecipeNutritionPanel } from '@/components/recipe/RecipeNutritionPanel';
+import {
+  HERO_OVERLAP,
+  HERO_TOP_ROW_OFFSET,
+  RecipeHero,
+  RecipeHeroTopRow,
+  type HeroCookAlong,
+} from '@/components/recipe/RecipeHero';
 import { RecipeIngredientList } from '@/components/recipe/RecipeIngredientList';
+import { RevealBox, RevealGroup, useSnapReveal } from '@/components/recipe/SnapReveal';
 import { RecipeMoreMenu, type RecipeMenuItem } from '@/components/recipe/RecipeMoreMenu';
 import { RecipeNotice } from '@/components/recipe/RecipeNotice';
 import { RecipeStepList } from '@/components/recipe/RecipeStepList';
 import { Button } from '@/components/ui/Button';
+import { Pressable } from '@/components/ui/Pressable';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -47,13 +58,15 @@ import { useTypography } from '@/hooks/useTypography';
 import { useAuth } from '@/hooks/useAuth';
 import { announce } from '@/lib/a11y';
 import { goBackOrHome } from '@/lib/goBackOrHome';
+import { haptics } from '@/lib/haptics';
 import { captureRecipeCooked, type RecipeCookedFrom } from '@/lib/analytics';
+import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
 import { setGuestRecipeTags } from '@/lib/guestRecipes';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { pickIngredientAmount, scaleIngredient, scaleIngredients } from '@shared/lib/ingredientAmounts';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
-import { confirmAction, showNotice } from '@/lib/confirmAction';
+import { askConfirm, showNotice } from '@/lib/dialog';
 import { clearExtractionRequestId } from '@/lib/extractionRequestId';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
@@ -71,6 +84,7 @@ import {
   isRtlRecipeLanguage,
   RecipeLanguageCode,
 } from '@shared/lib/recipeLanguages';
+import { keptOriginalLanguage, stampKeptOriginalLanguage } from '@shared/lib/keptOriginal';
 import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
 import { normalizeRecipeTags, translateRecipeTag } from '@shared/lib/recipeTags';
 import { RecipeVariantKey } from '@shared/lib/recipeVariants';
@@ -113,6 +127,11 @@ interface RecipeContentSnapshot {
   kitchen_original?: Recipe['kitchen_original'] | null;
   /** ADR 017. Only set when a remix or revert changes them; absent = leave as stored. */
   appliances?: Recipe['appliances'];
+  /**
+   * The language this text is in, when it may not be the recipe's so far (PIN-187): a swap or remix made a
+   * translation the recipe's text, or a revert goes back to text from before that. Absent = the language stays.
+   */
+  source_language?: string;
 }
 
 interface RecipeViewProps {
@@ -127,7 +146,8 @@ interface RecipeViewProps {
   footer?: ReactNode;
   /**
    * Fired when canonical title/ingredients/instructions/servings/calories change.
-   * Never includes an active translation overlay (ADR 012).
+   * Showing a translation never fires it (ADR 012). A swap or remix made on a translation does: that translation
+   * becomes the recipe's text, and `source_language` says which language it is in (PIN-187).
    */
   onContentChange?: (content: RecipeContentSnapshot) => void;
   /** Saved recipes only — shows a heart toggle in the header. */
@@ -187,11 +207,20 @@ interface RecipeViewProps {
   autoStart?: 'cook' | 'video' | null;
   /** Called once the auto start has been handled, so the screen can forget it. */
   onAutoStarted?: () => void;
+  /**
+   * Build the recipe on screen (PIN-192): a Snap just saved it and this is its first open. Title, cover, ingredients
+   * one by one, then the rest; a tap shows it all. Reduced motion or a screen reader: all at once.
+   */
+  reveal?: boolean;
+  /** The reveal has finished, or was skipped. */
+  onRevealed?: () => void;
 }
 
 /** Stack header on web — used so the side cook-along can fill the remaining viewport. */
 const WEB_RECIPE_HEADER = 64;
 const NO_FIELDS: readonly RecalcField[] = [];
+/** The reveal: notices, tools and the ingredients heading come in just before the first ingredient. */
+const INGREDIENTS_HEAD = [SNAP_REVEAL.ingredientsFrom - 50, SNAP_REVEAL.ingredientsFrom + 200] as const;
 
 /**
  * Full recipe display in the Night Market look (PIN-177): the photo with the page's buttons on it, a details tile
@@ -225,15 +254,19 @@ export function RecipeView({
   onDiscard,
   autoStart = null,
   onAutoStarted,
+  reveal = false,
+  onRevealed,
 }: RecipeViewProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const [planOpen, setPlanOpen] = useState(false);
   const { colors, scheme } = useThemePreference();
   const photo = usePhotoColors();
   const type = useTypography();
   const insets = useSafeAreaInsets();
   const [photoFailed, setPhotoFailed] = useState(false);
   const [pastPhoto, setPastPhoto] = useState(false);
+  const { progress: revealProgress, revealing, skip: skipReveal } = useSnapReveal(reveal, onRevealed);
   const [moreOpen, setMoreOpen] = useState(false);
   const [tab, setTab] = useState<RecipeTab>('ingredients');
   const [barHeight, setBarHeight] = useState(0);
@@ -311,6 +344,8 @@ export function RecipeView({
   const [kitchenAdapted, setKitchenAdapted] = useState(Boolean(recipe.kitchen_adapted_summary));
   const [cookModeOpen, setCookModeOpen] = useState(false);
   const [cookedNoteOpen, setCookedNoteOpen] = useState(false);
+  /** Counts "I cooked this" taps, so the pantry can offer to take out what ran out (PIN-181). */
+  const [cookedTimes, setCookedTimes] = useState(0);
   const [lastCookedAt, setLastCookedAt] = useState(recipe.last_cooked_at);
   const [cookNote, setCookNote] = useState(recipe.cook_note ?? '');
   const [activeLanguage, setActiveLanguage] = useState<RecipeLanguageCode | null>(
@@ -379,6 +414,14 @@ export function RecipeView({
   const isUpdating = (field: RecalcField) => updatingFields.includes(field);
   const updatingLabel = t('recipeEditor.updating');
   const sourceLanguage = resolveRecipeSourceLanguage(recipe);
+  /**
+   * The language `originalRef`'s text is in. The recipe's own language can change after it was taken (a swap on a
+   * translation), so "Revert to original" saves it with the text (PIN-187). A kept original carries its own
+   * (PIN-188), so this holds after the page is reopened too.
+   */
+  const originalLanguageRef = useRef(
+    recipe.kitchen_original ? keptOriginalLanguage(recipe.kitchen_original, sourceLanguage) : sourceLanguage,
+  );
   const contentLanguage =
     activeLanguage ?? (isRecipeLanguageCode(sourceLanguage) ? sourceLanguage : null);
   const unitLanguage = resolveCulinaryLanguage(activeLanguage, appLanguage);
@@ -427,6 +470,10 @@ export function RecipeView({
         nutrition: recipe.kitchen_original.nutrition ?? null,
         appliances: recipe.kitchen_original.appliances,
       };
+      originalLanguageRef.current = keptOriginalLanguage(
+        recipe.kitchen_original,
+        resolveRecipeSourceLanguage(recipe),
+      );
     }
     setBaseServings(recipe.servings);
     setCalories(recipe.calories);
@@ -530,46 +577,66 @@ export function RecipeView({
   ) {
     if (swapIndex == null) return;
     const factor = baseServings / servings;
-    setBaseIngredients((prev) =>
-      prev.map((ing, i) =>
-        i === swapIndex
-          ? scaleIngredient(
-              {
-                name: alternative.name,
-                unit: alternative.unit,
-                quantity: alternative.quantity,
-                metric: alternative.metric,
-                spoons: alternative.spoons,
-              },
-              factor,
-            )
-          : ing,
-      ),
+    const nextIngredients = baseIngredients.map((ing, i) =>
+      i === swapIndex
+        ? scaleIngredient(
+            {
+              name: alternative.name,
+              unit: alternative.unit,
+              quantity: alternative.quantity,
+              metric: alternative.metric,
+              spoons: alternative.spoons,
+            },
+            factor,
+          )
+        : ing,
     );
+    setBaseIngredients(nextIngredients);
     setBaseInstructions(nextInstructions);
-    // Promote display content to canonical (same as remix) so the swap persists
-    // instead of echoing the pre-swap translation source.
+    // A swap on a translation makes what is on screen the recipe's text (same as remix), so the swap persists
+    // instead of echoing the pre-swap translation source. Its language is saved with it, as on the web (PIN-187):
+    // without it the recipe is, say, Spanish labelled English, and the next swap or translation is told the wrong one.
     if (activeLanguage != null) {
       setActiveLanguage(null);
+      // A kept original stays in the recipe's language so far: write that in before the recipe takes the new one,
+      // or a revert after reopening the page would save it under the new label (PIN-188).
+      const keptOriginal = stampKeptOriginalLanguage(recipe.kitchen_original, sourceLanguage);
+      onContentChange?.({
+        title,
+        servings: baseServings,
+        ingredients: nextIngredients,
+        instructions: nextInstructions,
+        calories,
+        nutrition,
+        source_language: activeLanguage,
+        ...(keptOriginal ? { kitchen_original: keptOriginal } : {}),
+      });
     }
     setSwapIndex(null);
   }
 
   function handleApplyVariant(result: TransformedRecipePayload, variant: RecipeVariantKey) {
-    const canonicalTitle = translationSourceRef.current?.title ?? recipe.title;
+    // The remix was made from what is on screen. Over a translation, that translation becomes the recipe's text:
+    // its title stays with the new steps and its language is saved with them, as on the web (PIN-187).
+    const promotedLanguage = activeLanguage;
     // "Make it without these" (the kitchen fix) keeps the recipe as it was before, so Revert still works after
-    // leaving the page, here and on the web. An earlier kept original stays the one to go back to. A remix keeps none.
+    // leaving the page, here and on the web. An earlier kept original stays the one to go back to, unless it is in
+    // another language than the text saved now. A remix keeps none.
     const kitchenFix = avoidInstruction != null;
-    const canonical = translationSourceRef.current ?? {
-      title: canonicalTitle,
+    const shown: RecipeContentSnapshot = {
+      title,
       servings: baseServings,
       ingredients: baseIngredients,
       instructions: baseInstructions,
       calories,
       nutrition,
+      appliances: recipe.appliances,
     };
-    const before: RecipeContentSnapshot = recipe.kitchen_original ?? { ...canonical, appliances: recipe.appliances };
-    setTitle(canonicalTitle);
+    const earlierOriginal = promotedLanguage == null ? recipe.kitchen_original : null;
+    const before: RecipeContentSnapshot = earlierOriginal ?? shown;
+    const beforeLanguage = earlierOriginal
+      ? keptOriginalLanguage(earlierOriginal, sourceLanguage)
+      : (promotedLanguage ?? sourceLanguage);
     setBaseServings(result.servings);
     setBaseIngredients(result.ingredients);
     setBaseInstructions(result.instructions);
@@ -581,10 +648,13 @@ export function RecipeView({
     setActiveVariant(variant);
     setVariantSummary(result.summary);
     setKitchenAdapted(kitchenFix);
-    if (kitchenFix) originalRef.current = before;
+    if (kitchenFix) {
+      originalRef.current = before;
+      originalLanguageRef.current = beforeLanguage;
+    }
     setActiveLanguage(null);
     translationSourceRef.current = {
-      title: canonicalTitle,
+      title,
       servings: result.servings,
       ingredients: result.ingredients,
       instructions: result.instructions,
@@ -592,16 +662,17 @@ export function RecipeView({
       nutrition: remixedNutrition,
     };
     onContentChange?.({
-      title: canonicalTitle,
+      title,
       servings: result.servings,
       ingredients: result.ingredients,
       instructions: result.instructions,
       calories: result.calories,
       nutrition: remixedNutrition,
       kitchen_adapted_summary: kitchenFix ? result.summary : null,
-      kitchen_original: kitchenFix ? before : null,
+      kitchen_original: kitchenFix ? { ...before, language: beforeLanguage } : null,
       // The server only sends appliances when the remix changed the steps (ADR 017).
       ...(result.appliances !== undefined ? { appliances: result.appliances } : {}),
+      ...(promotedLanguage != null ? { source_language: promotedLanguage } : {}),
     });
   }
 
@@ -624,6 +695,8 @@ export function RecipeView({
       nutrition: original.nutrition ?? null,
       kitchen_adapted_summary: null,
       kitchen_original: null,
+      // The recipe may have taken a translation's language since (a swap or remix on one).
+      source_language: originalLanguageRef.current,
     });
   }
 
@@ -679,12 +752,12 @@ export function RecipeView({
       }
 
       const summary = result.summary?.trim() || t('recipe.repairDefaultSummary');
-      const apply = await confirmAction(
-        t('recipe.repairApplyTitle'),
-        t('recipe.repairApplyBody', { summary }),
-        t('recipe.repairApply'),
-        t('common.cancel'),
-      );
+      const apply = await askConfirm({
+        trackId: 'recipe.repair_apply_dialog',
+        title: t('recipe.repairApplyTitle'),
+        message: t('recipe.repairApplyBody', { summary }),
+        confirmLabel: t('recipe.repairApply'),
+      });
       if (!apply) {
         if (result.reservation_id) {
           await settleRepairRecipe('abort', result.reservation_id, result.request_id);
@@ -726,6 +799,7 @@ export function RecipeView({
         nutrition: next.nutrition ?? null,
       };
       originalRef.current = translationSourceRef.current;
+      originalLanguageRef.current = sourceLanguage;
       onRepairApplied?.(next);
     } catch {
       Alert.alert(t('recipe.repairFailedTitle'), t('recipe.repairFailed'));
@@ -774,6 +848,8 @@ export function RecipeView({
   const sourceShareUrl = recipeSourceShareUrl(recipe.original_url);
   // Saved recipes of a signed-in user get a Pinch link (PIN-110); anything else can only pass on its source.
   const pinchShareRecipeId = user && recipeId && !recipeId.startsWith('guest-') ? recipeId : null;
+  // The pantry is the account's: only a signed-in person's saved recipe offers it.
+  const pantryUserId = user && recipeId && !recipeId.startsWith('guest-') ? user.id : null;
   const canShare = Boolean(pinchShareRecipeId || sourceShareUrl);
 
   function stampCooked(openNote: boolean, from: RecipeCookedFrom) {
@@ -781,9 +857,11 @@ export function RecipeView({
     const at = new Date().toISOString();
     // Cooking is what makes people save (and come back for) more recipes, so it is the number to watch.
     captureRecipeCooked({ from, again: Boolean(lastCookedAt) });
+    haptics.cooked();
     setLastCookedAt(at);
     onCookedChange({ last_cooked_at: at, cook_note: cookNote });
     if (openNote) setCookedNoteOpen(true);
+    if (pantryUserId) setCookedTimes((n) => n + 1);
     // Native only: may show the OS rating sheet once someone has cooked more than once (PIN-61)
     void recordCookForReviewPrompt();
   }
@@ -795,7 +873,7 @@ export function RecipeView({
         showToast(t('recipe.linkCopied'));
       }
     } catch {
-      void showNotice(t('recipe.shareFailedTitle'), t('common.tryAgain'));
+      void showNotice({ title: t('recipe.shareFailedTitle'), message: t('common.tryAgain') });
     }
   }
 
@@ -815,10 +893,10 @@ export function RecipeView({
     } else if (sourceShareUrl) {
       await sendShareLink(sourceShareUrl);
     } else {
-      void showNotice(
-        t('recipe.shareFailedTitle'),
-        serverErrorText(result, t, appLanguage, 'common.tryAgain', SHARE_ERROR_KEYS),
-      );
+      void showNotice({
+        title: t('recipe.shareFailedTitle'),
+        message: serverErrorText(result, t, appLanguage, 'common.tryAgain', SHARE_ERROR_KEYS),
+      });
     }
   }
 
@@ -890,6 +968,9 @@ export function RecipeView({
   const overPhoto = immersive && hasPicture;
   const heroHeight = 380 + insets.top;
   const goBack = onBack ?? (() => goBackOrHome('/'));
+  // Back and the page's buttons float above the scroll view, so a tap while the page still glides isn't swallowed
+  // and back is there however far down they read. Beside a cook-along panel they stay on the photo.
+  const floatTopRow = immersive && !sideCookAlong;
   const hasIngredients = scaledIngredients.length > 0;
   const hasSteps = baseInstructions.length > 0;
   const useTabs = hasIngredients && hasSteps && !splitRecipeBody;
@@ -939,6 +1020,10 @@ export function RecipeView({
   const menuItems: RecipeMenuItem[] = [];
   if (onEdit) {
     menuItems.push({ key: 'edit', icon: 'create-outline', label: t('recipeEditor.titleEdit'), onPress: onEdit, trackId: 'recipe.title_edit' });
+  }
+  // A saved recipe of a signed-in cook can go into the meal plan (PIN-77).
+  if (onEdit && pinchShareRecipeId) {
+    menuItems.push({ key: 'plan', icon: 'calendar-outline', label: t('plan.add.title'), onPress: () => setPlanOpen(true), trackId: 'recipe.add_to_plan' });
   }
   const fixesStart = menuItems.length > 0;
   const canRepair = allowAdaptations && extractionStatus === 'partial' && recipeHasSource(recipe);
@@ -1039,9 +1124,11 @@ export function RecipeView({
       onBack={immersive ? goBack : undefined}
       actions={topActions}
       cookAlong={heroCookAlong}
+      floatingTopRow={floatTopRow}
     />
   );
 
+  const showNutritionPanel = calorieDisplay != null && nutritionDisplay != null && !isUpdating('calories');
   const facts: ReactNode[] = [];
   if (isUpdating('estimated_time_minutes')) {
     facts.push(
@@ -1068,7 +1155,8 @@ export function RecipeView({
     facts.push(
       <RecipeUpdatingFact key="calories" field={t('recipeEditor.fields.calories')} label={t('web.recipe.factCalories')} updating={updatingLabel} />,
     );
-  } else if (calorieDisplay != null) {
+  } else if (calorieDisplay != null && !showNutritionPanel) {
+    // With the macros, calories sit in the per-serving panel instead.
     facts.push(
       <RecipeFact
         key="calories"
@@ -1105,7 +1193,7 @@ export function RecipeView({
       : null;
 
   const ingredientsSection = showIngredients ? (
-    <View style={{ gap: 12, minWidth: 0, flex: splitRecipeBody ? 1 : undefined }}>
+    <RevealBox progress={revealProgress} at={INGREDIENTS_HEAD} style={{ gap: 12, minWidth: 0, flex: splitRecipeBody ? 1 : undefined }}>
       {!useTabs ? (
         <SectionHeading
           title={t('recipe.ingredients')}
@@ -1173,6 +1261,7 @@ export function RecipeView({
         rowDirection={recipeRowDirection}
         onSwap={allowAdaptations ? (index) => setSwapIndex(index) : undefined}
         updatingLabel={updatingLabel}
+        reveal={revealProgress}
       />
       {hasUnknownAmounts && recipeHasSource(recipe) ? (
         <Text variant="caption" tone="muted">
@@ -1190,14 +1279,14 @@ export function RecipeView({
           {t('addToList.title')}
         </Button>
       ) : null}
-    </View>
+    </RevealBox>
   ) : null;
 
   const stepCount = t('recipe.stepCount', {
     count: baseInstructions.length,
   });
   const stepsSection = showSteps ? (
-    <View style={{ gap: 12, minWidth: 0, flex: splitRecipeBody ? 1.2 : undefined }}>
+    <RevealBox progress={revealProgress} at={SNAP_REVEAL.rest} style={{ gap: 12, minWidth: 0, flex: splitRecipeBody ? 1.2 : undefined }}>
       {!useTabs ? (
         <SectionHeading title={t('recipe.instructions')} count={stepCount} />
       ) : (
@@ -1216,7 +1305,7 @@ export function RecipeView({
         rowDirection={recipeRowDirection}
         onJump={hasVideo ? (seconds) => void handleStepTimestamp(seconds) : undefined}
       />
-    </View>
+    </RevealBox>
   ) : null;
 
   return (
@@ -1247,7 +1336,11 @@ export function RecipeView({
             paddingBottom: 24 + (sideCookAlong ? 0 : cookAlongSheetHeight) + (showBar ? barHeight : 0),
           }}
         >
-          {immersive ? hero : null}
+          {immersive ? (
+            <RevealGroup progress={revealProgress} at={SNAP_REVEAL.cover} rise={0}>
+              {hero}
+            </RevealGroup>
+          ) : null}
           <View
             style={[
               { paddingHorizontal: 16, paddingTop: overPhoto ? 20 : 16 },
@@ -1262,23 +1355,24 @@ export function RecipeView({
             ]}
           >
             <View style={[{ gap: 16 }, contentWidth]}>
-              {!immersive ? hero : null}
+              {!immersive ? (
+                <RevealGroup progress={revealProgress} at={SNAP_REVEAL.cover} rise={0}>
+                  {hero}
+                </RevealGroup>
+              ) : null}
               {topNotice}
 
               <Tile padding={20} style={{ gap: 14 }}>
-                {badge ? <TileBadge>{badge}</TileBadge> : null}
-                <Text variant="h1" style={titleStyle}>
-                  {title}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 6 }}>{facts}</View>
-                {nutritionDisplay != null && !isUpdating('calories') ? (
-                  <Text testID="recipe-nutrition" variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
-                    {t('recipe.nutritionPerServing', {
-                      protein: nutritionDisplay.perServing.protein_g,
-                      carbs: nutritionDisplay.perServing.carbs_g,
-                      fat: nutritionDisplay.perServing.fat_g,
-                    })}
+                <RevealGroup progress={revealProgress} at={SNAP_REVEAL.title} style={{ gap: 14 }}>
+                  {badge ? <TileBadge>{badge}</TileBadge> : null}
+                  <Text variant="h1" style={titleStyle}>
+                    {title}
                   </Text>
+                </RevealGroup>
+                <RevealGroup progress={revealProgress} at={SNAP_REVEAL.rest} style={{ gap: 14 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>{facts}</View>
+                {showNutritionPanel ? (
+                  <RecipeNutritionPanel calories={calorieDisplay.perServing} nutrition={nutritionDisplay.perServing} />
                 ) : null}
 
                 {tags.length > 0 ||
@@ -1424,8 +1518,10 @@ export function RecipeView({
                     ) : null}
                   </View>
                 ) : null}
+                </RevealGroup>
               </Tile>
 
+              <RevealGroup progress={revealProgress} at={INGREDIENTS_HEAD} style={{ gap: 16 }}>
               {translating ? (
                 <RecipeNotice icon="language-outline" title={t('recipe.translating')} accessibilityLiveRegion="polite" />
               ) : null}
@@ -1684,6 +1780,7 @@ export function RecipeView({
                   ]}
                 />
               ) : null}
+              </RevealGroup>
 
               {splitRecipeBody ? (
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 24 }}>
@@ -1697,7 +1794,9 @@ export function RecipeView({
                 </>
               )}
 
-              {footer}
+              <RevealGroup progress={revealProgress} at={SNAP_REVEAL.rest} style={{ gap: 16 }}>
+                {footer}
+              </RevealGroup>
             </View>
           </View>
         </ScrollView>
@@ -1757,6 +1856,19 @@ export function RecipeView({
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, start: 0, end: 0, height: insets.top, backgroundColor: colors.background }}
         />
+      ) : null}
+
+      {floatTopRow ? (
+        <View
+          pointerEvents="box-none"
+          style={{ position: 'absolute', top: insets.top + HERO_TOP_ROW_OFFSET, start: 16, end: 16 }}
+        >
+          <RecipeHeroTopRow
+            variant={overPhoto && !pastPhoto ? 'photo' : 'tile'}
+            onBack={goBack}
+            actions={topActions}
+          />
+        </View>
       ) : null}
 
       {showBar ? (
@@ -1825,6 +1937,9 @@ export function RecipeView({
 
       {/* Modals must sit outside ScrollView — nested Modals often fail to present on iOS. */}
       <RecipeMoreMenu visible={moreOpen} title={title} items={menuItems} onClose={() => setMoreOpen(false)} />
+      {pinchShareRecipeId ? (
+        <AddToPlanSheet visible={planOpen} onClose={() => setPlanOpen(false)} recipeId={pinchShareRecipeId} servings={recipe.servings} title={title} />
+      ) : null}
 
       <AddToShoppingListModal
         visible={shoppingListModalOpen}
@@ -1833,7 +1948,7 @@ export function RecipeView({
         onClose={() => setShoppingListModalOpen(false)}
         onConfirm={async (selected) => {
           const normalized = selected.map((ing) => {
-            const converted = pickIngredientAmount(ing, measurementSystem);
+            const converted = pickIngredientAmount(ing, measurementSystem, units);
             const unknown = ingredientAmountIsUnknown(ing, measurementSystem);
             return {
               ...ing,
@@ -1952,6 +2067,15 @@ export function RecipeView({
         />
       ) : null}
 
+      {onCookedChange && pantryUserId ? (
+        <PantryUsedUpOffer
+          trigger={cookedTimes}
+          ingredients={[...(recipe.ingredients ?? []), ...scaledIngredients]}
+          blocked={cookedNoteOpen || cookModeOpen}
+          userId={pantryUserId}
+        />
+      ) : null}
+
       {onCookedChange ? (
         <CookedNoteModal
           visible={cookedNoteOpen}
@@ -1963,6 +2087,16 @@ export function RecipeView({
             setCookNote(note);
             onCookedChange({ last_cooked_at: at, cook_note: note });
           }}
+        />
+      ) : null}
+      {revealing ? (
+        // While the recipe builds itself, a tap anywhere shows all of it.
+        <Pressable
+          trackId="recipe.reveal.skip"
+          onPress={skipReveal}
+          accessibilityRole="button"
+          accessibilityLabel={t('recipe.revealSkip')}
+          style={{ position: 'absolute', top: 0, start: 0, end: 0, bottom: 0, zIndex: 40 }}
         />
       ) : null}
     </View>

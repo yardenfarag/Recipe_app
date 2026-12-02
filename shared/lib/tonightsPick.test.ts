@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
+import type { PantryItem } from '../types/pantry';
 import type { Recipe } from '../types/recipe';
-import { nextTonightsPick, pickDay, recipesCookedWithin, tonightsPick, tonightsPickCandidates } from './tonightsPick';
+import {
+  nextTonightsPick,
+  pickDay,
+  pickHomeNames,
+  pickPantry,
+  pickPantryLine,
+  recipesCookedWithin,
+  tonightsPick,
+  tonightsPickCandidates,
+} from './tonightsPick';
 
 const NOW = new Date(2026, 10, 22, 18, 30);
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -22,6 +32,24 @@ function recipe(id: string, patch: Partial<Recipe> = {}): Recipe {
 }
 
 const ids = (recipes: Recipe[]) => recipes.map((item) => item.id).sort();
+
+const withIngredients = (id: string, names: string[], patch: Partial<Recipe> = {}) =>
+  recipe(id, { ingredients: names.map((name) => ({ name, quantity: 1, unit: '' })), ...patch });
+
+function item(name: string, patch: Partial<PantryItem> = {}): PantryItem {
+  return {
+    id: name,
+    name,
+    nameEn: name,
+    brand: '',
+    place: 'fridge',
+    aisle: 'other',
+    source: 'scan',
+    addedAt: daysAgo(30),
+    lastSeenAt: daysAgo(2),
+    ...patch,
+  };
+}
 
 describe('pickDay', () => {
   it('is the date on the cook’s own clock', () => {
@@ -122,5 +150,100 @@ describe('recipesCookedWithin', () => {
       recipe('today', { last_cooked_at: daysAgo(0) }),
     ];
     expect(recipesCookedWithin(library, NOW).map((item) => item.id)).toEqual(['today', 'yesterday', 'six-days']);
+  });
+});
+
+describe('the pick with a pantry (PIN-195)', () => {
+  const home = ['eggs', 'milk', 'flour', 'butter', 'tomato', 'onion'];
+  const library = [
+    withIngredients('far', ['chicken', 'coconut milk', 'curry paste', 'rice', 'onion']),
+    withIngredients('close', ['eggs', 'milk', 'flour', 'vanilla']),
+    withIngredients('all-there', ['eggs', 'milk', 'salt', 'water']),
+    withIngredients('one-short', ['tomato', 'onion', 'basil']),
+    recipe('nothing-listed'),
+  ];
+
+  it('puts the recipes missing fewer ingredients first, and ones with nothing to count last', () => {
+    const order = tonightsPickCandidates(library, NOW, home).map((item) => item.id);
+    expect(order).toEqual(['all-there', expect.any(String), expect.any(String), 'far', 'nothing-listed']);
+    expect(order.slice(1, 3).sort()).toEqual(['close', 'one-short']);
+    expect(tonightsPick(library, NOW, null, home)?.id).toBe('all-there');
+  });
+
+  it('only reorders the candidates the rule already allows', () => {
+    const cooked = withIngredients('cooked-yesterday', ['eggs'], { last_cooked_at: daysAgo(1), created_at: daysAgo(60) });
+    const slow = withIngredients('slow', ['eggs'], { estimated_time_minutes: 120 });
+    const order = tonightsPickCandidates([...library, cooked, slow], NOW, home).map((item) => item.id);
+    expect(order).not.toContain('cooked-yesterday');
+    expect(order).not.toContain('slow');
+  });
+
+  it('keeps the day’s shuffle among recipes missing the same number', () => {
+    const ties = Array.from({ length: 8 }, (_, index) => withIngredients(`t${index}`, ['eggs', 'saffron']));
+    expect(tonightsPickCandidates(ties, NOW, home).map((item) => item.id)).toEqual(
+      tonightsPickCandidates(ties, NOW).map((item) => item.id),
+    );
+  });
+
+  it('keeps the pick already shown today when the pantry arrives later', () => {
+    const shownFirst = tonightsPick(library, NOW)!.id;
+    expect(tonightsPick(library, NOW, { day: pickDay(NOW), recipeId: shownFirst }, home)?.id).toBe(shownFirst);
+  });
+
+  it('walks “Show me another” in the pantry order', () => {
+    const order = tonightsPickCandidates(library, NOW, home).map((item) => item.id);
+    expect(nextTonightsPick(library, NOW, order[0], home)?.id).toBe(order[1]);
+  });
+
+  it('without a pantry, the order is as before', () => {
+    expect(tonightsPickCandidates(library, NOW, []).map((item) => item.id)).toEqual(
+      tonightsPickCandidates(library, NOW).map((item) => item.id),
+    );
+    expect(tonightsPickCandidates(library, NOW, null).map((item) => item.id)).toEqual(
+      tonightsPickCandidates(library, NOW).map((item) => item.id),
+    );
+  });
+});
+
+describe('pickPantry', () => {
+  it('is none without a pantry, or before it was read', () => {
+    expect(pickPantry(null, ['salt'], NOW)).toEqual({ kind: 'none' });
+    expect(pickPantry([], ['salt'], NOW)).toEqual({ kind: 'none' });
+  });
+
+  it('is stale when the last scan is older than the stale limit', () => {
+    const old = [item('milk', { lastSeenAt: daysAgo(20) }), item('eggs', { place: 'cupboard', lastSeenAt: daysAgo(15) })];
+    expect(pickPantry(old, [], NOW)).toEqual({ kind: 'stale' });
+    expect(pickHomeNames(pickPantry(old, [], NOW))).toBeNull();
+  });
+
+  it('is fresh when any place was scanned lately, and counts the staples as at home', () => {
+    const items = [item('milk', { lastSeenAt: daysAgo(20) }), item('eggs', { place: 'cupboard', lastSeenAt: daysAgo(3) })];
+    expect(pickPantry(items, ['olive oil'], NOW)).toEqual({ kind: 'fresh', homeNames: ['milk', 'eggs', 'olive oil'] });
+  });
+
+  it('treats a pantry typed in by hand as fresh', () => {
+    const typed = [item('rice', { source: 'manual', nameEn: '', lastSeenAt: daysAgo(90) })];
+    expect(pickPantry(typed, [], NOW)).toEqual({ kind: 'fresh', homeNames: ['rice'] });
+  });
+});
+
+describe('pickPantryLine', () => {
+  const fresh = pickPantry([item('eggs'), item('milk'), item('flour')], ['olive oil'], NOW);
+
+  it('counts what is at home and lists what is missing', () => {
+    const line = pickPantryLine(withIngredients('crepes', ['eggs', 'milk', 'flour', 'sugar', 'olive oil', 'salt']), fresh);
+    expect(line).toEqual({ kind: 'count', have: 4, total: 5, missing: ['sugar'] });
+  });
+
+  it('shows nothing when nothing is at home, or there is nothing to count', () => {
+    expect(pickPantryLine(withIngredients('curry', ['chicken', 'rice']), fresh)).toBeNull();
+    expect(pickPantryLine(recipe('empty'), fresh)).toBeNull();
+  });
+
+  it('asks for a new scan when the pantry is stale, and shows nothing without one', () => {
+    const anyRecipe = withIngredients('crepes', ['eggs']);
+    expect(pickPantryLine(anyRecipe, { kind: 'stale' })).toEqual({ kind: 'stale' });
+    expect(pickPantryLine(anyRecipe, { kind: 'none' })).toBeNull();
   });
 });

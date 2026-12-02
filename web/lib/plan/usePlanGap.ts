@@ -1,0 +1,62 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { findPlanGap, planGapSlot, type FoundPlanGap } from "@shared/lib/mealPlan/planGap";
+import { weekStartFor } from "@shared/lib/mealPlan/week";
+import { replacePlanMeal } from "@shared/lib/supabase/mealPlan";
+import { showToast } from "@shared/lib/toast";
+import type { Recipe } from "@shared/types/recipe";
+
+import { useAuth } from "@/components/AuthProvider";
+import { useLanguage } from "@/components/LanguageProvider";
+
+/**
+ * A new Snap fills a gap in the plan (PIN-195): when `enabled` (a recipe Snap just saved), finds the first empty
+ * meal of this week it fits, and puts it there on `add`. `slot` names the meal for the button ("Thursday · Dinner");
+ * null when there is nothing to offer, while looking, and once it was added.
+ */
+export function usePlanGap(recipe: Recipe | null | undefined, enabled: boolean) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const { language } = useLanguage();
+  const userId = user?.id;
+  const [now] = useState(() => new Date());
+  const [gap, setGap] = useState<FoundPlanGap | null>(null);
+  const [adding, setAdding] = useState(false);
+  const recipeRef = useRef(recipe);
+  useEffect(() => {
+    recipeRef.current = recipe;
+  });
+  const recipeId = recipe?.id;
+
+  // Once per recipe: edits to it while the offer shows don't read the plan again.
+  useEffect(() => {
+    const current = recipeRef.current;
+    if (!enabled || !userId || !current) return;
+    let active = true;
+    void findPlanGap(userId, current, weekStartFor(language), now).then((found) => {
+      if (active) setGap(found);
+    });
+    return () => {
+      active = false;
+    };
+  }, [enabled, userId, recipeId, language, now]);
+
+  const add = useCallback(async () => {
+    if (!userId || !recipeId || !gap || adding) return;
+    setAdding(true);
+    try {
+      await replacePlanMeal(userId, { date: gap.date, meal: gap.meal, recipeId, servings: gap.servings }, null);
+      setGap(null);
+      showToast(t("plan.add.done"));
+    } catch {
+      showToast(t("plan.add.failed"), "error");
+    } finally {
+      setAdding(false);
+    }
+  }, [adding, gap, recipeId, t, userId]);
+
+  return { slot: gap ? planGapSlot(gap, now, t, language) : null, adding, add };
+}

@@ -61,7 +61,7 @@ async function signIn(page: Page, recipes: SeedRecipe[] = LIBRARY): Promise<stri
   const ids = await resetLibrary(recipes);
   await page.goto("/app/auth?mode=signin");
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
   return ids;
 }
 
@@ -84,19 +84,20 @@ const smallTargets = (page: Page, selector: string) =>
   }, selector);
 
 // The only navigation landmark showing on a phone (the rail is hidden), whatever the app's language calls it.
-const bottomBar = (page: Page) => page.getByRole("navigation").filter({ visible: true });
+// The Library has its own "My Library | Hub" tabs (a navigation too); the bar comes last on the page.
+const bottomBar = (page: Page) => page.getByRole("navigation").filter({ visible: true }).last();
 
 test("the bottom bar has the five sections, with a raised Snap button in the middle", async ({ page }) => {
   await signIn(page);
   const bar = bottomBar(page);
-  await expect(bar.getByRole("link")).toHaveText(["Library", "Hub", "", "List", "Settings"]);
+  await expect(bar.getByRole("link")).toHaveText(["Library", "Plan", "", "List", "Settings"]);
   const snap = bar.getByRole("link", { name: "Snap a recipe" });
-  const [barBox, snapBox, hubBox] = await Promise.all([bar.boundingBox(), snap.boundingBox(), bar.getByRole("link", { name: "Hub" }).boundingBox()]);
+  const [barBox, snapBox, planBox] = await Promise.all([bar.boundingBox(), snap.boundingBox(), bar.getByRole("link", { name: "Plan" }).boundingBox()]);
   // Raised: it starts above the bar's top edge. In the middle: its centre is the screen's.
   expect(snapBox!.y).toBeLessThan(barBox!.y);
   expect(Math.abs(snapBox!.x + snapBox!.width / 2 - 195)).toBeLessThan(2);
   expect(snapBox!.width).toBeGreaterThanOrEqual(56);
-  expect(hubBox!.height).toBeGreaterThanOrEqual(44);
+  expect(planBox!.height).toBeGreaterThanOrEqual(44);
 
   await snap.click();
   await expect(page).toHaveURL(/\/app\/add$/);
@@ -118,7 +119,7 @@ test("Library: the pick on top, the list and cooked tiles side by side, recipes 
   expect(list!.y).toBeGreaterThan(pickBox.y + pickBox.height - 1);
   await expect(page.getByTestId("list-tile")).toContainText("crushed tomatoes, feta, +1 more");
 
-  const cards = page.locator("#main article");
+  const cards = page.locator("#main article:visible");
   await expect(cards).toHaveCount(4);
   const [first, second, third] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox(), cards.nth(2).boundingBox()]);
   expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
@@ -144,7 +145,7 @@ test("Library: every control is big enough for a finger", async ({ page }) => {
 test("recipe: the photo with its buttons on it, tabs for ingredients and steps, and Start cooking fixed at the bottom", async ({ page }) => {
   const [id] = await signIn(page);
   await page.goto(`/app/recipe/${id}`);
-  await expect(page.locator("#main h1")).toHaveText("Shakshuka");
+  await expect(page.locator("#main h1:visible")).toHaveText("Shakshuka");
 
   // No app bars here: the photo runs to the top of the screen, with the way back on it.
   await expect(bottomBar(page)).toHaveCount(0);
@@ -168,9 +169,9 @@ test("recipe: the photo with its buttons on it, tabs for ingredients and steps, 
   await expect(ingredients).toBeVisible();
   await expect(steps).toBeHidden();
 
-  // The servings stepper sits beside the tabs and scales the amounts.
+  // The servings stepper sits beside the tabs and scales the amounts, eggs to whole ones (6 × 5/4 = 7½ → 8).
   await page.getByRole("button", { name: "Increase servings" }).click();
-  await expect(ingredients).toContainText("7½");
+  await expect(ingredients).toContainText(/8\s*eggs/);
 
   await page.getByRole("tab", { name: "Steps" }).click();
   await expect(steps).toBeVisible();
@@ -204,7 +205,7 @@ test("recipe: the photo with its buttons on it, tabs for ingredients and steps, 
 test("recipe: every control is big enough for a finger", async ({ page }) => {
   const [id] = await signIn(page);
   await page.goto(`/app/recipe/${id}`);
-  await expect(page.locator("#main h1")).toHaveText("Shakshuka");
+  await expect(page.locator("#main h1:visible")).toHaveText("Shakshuka");
   const controls =
     '#main header > div a, #main header > div button, #main [role="group"] :is(a, button), #main [role="tab"], #main section button, #main article > div.fixed :is(a, button)';
   expect(await smallTargets(page, controls)).toEqual([]);
@@ -233,7 +234,7 @@ test("in Hebrew the bottom bar and the swipe rows run right to left", async ({ p
   expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 
   await page.goto(`/app/recipe/${id}`);
-  await expect(page.locator("#main h1")).toBeVisible();
+  await expect(page.locator("#main h1:visible")).toBeVisible();
   const tools = page.getByRole("group", { name: /Shakshuka/ });
   const firstTool = (await tools.getByRole("button").first().boundingBox())!;
   expect(firstTool.x + firstTool.width).toBeGreaterThan(390 - 24);

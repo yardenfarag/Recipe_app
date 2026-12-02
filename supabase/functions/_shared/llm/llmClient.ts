@@ -38,6 +38,7 @@ export type LlmTaskKind =
   | 'invent_photo'
   | 'invent_video'
   | 'translate'
+  | 'translate_background'
   | 'transform'
   | 'substitution'
   | 'fridge_match'
@@ -46,7 +47,8 @@ export type LlmTaskKind =
   | 'appliances'
   | 'diets'
   | 'hub_moderation'
-  | 'recipe_estimates';
+  | 'recipe_estimates'
+  | 'pantry_scan';
 
 export interface TaskModelConfig {
   model: string;
@@ -71,6 +73,8 @@ const MISTRAL_SMALL = 'mistralai/mistral-small-2603';
 const INKLING_MINI = 'thinkingmachines/inkling-2-mini';
 const GEMINI_FLASH = 'google/gemini-3.5-flash';
 const MUSE_EMBER = 'meta/muse-ember';
+const TERRA = 'openai/gpt-6.1-terra';
+const QWEN_MAX = 'qwen/qwen4-max';
 
 /**
  * Picks from the PIN-44 eval (docs/research/05-llm-per-task.md, "Final model per task"), updated
@@ -104,6 +108,11 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // Bake-off: GPT-6.2 Sol ranked best with both judges (first 43% of the time vs 20% for 6.1 Sol),
   // about 30% faster, same price.
   translate: { model: SOL_62, fallbacks: [LUNA], reasoning: 'low' },
+  // PIN-77: every app language made in the background after an extraction, and the translation backfill. Eval of
+  // 26 Nov 2026 (25 cases, Sol and Terra twice, Gemini 3.1 Pro judge): Terra as good as 6.2 Sol (MQM 1.80 vs 1.86,
+  // 90% vs 94% with no major error) at $0.0025 vs $0.0058 a language. Luna's Hebrew was clearly worse. Qwen 4 Max
+  // falls back from another vendor (no call errors, second-best of the cheaper models).
+  translate_background: { model: TERRA, fallbacks: [QWEN_MAX], reasoning: 'low' },
   // Bake-off: 6.1 Sol still ranked first for text prompts, ahead of 6.2 Sol.
   invent_text: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
   // Bake-off: 30/30 vs Mistral's 29/30, same speed, a third of the price. Its providers are small,
@@ -115,6 +124,11 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   video: { model: MUSE_EMBER, fallbacks: [GEMINI_FLASH, QWEN_OMNI], reasoning: 'low', urlVideoModel: GEMINI_FLASH },
   // Not in the bake-off, and inventing needs the stronger model; stays on Gemini.
   invent_video: { model: GEMINI_FLASH, fallbacks: [QWEN_OMNI], reasoning: 'low' },
+  // PIN-181 pantry bake-off (eval/results/pantry.md, 26 Nov 2026, 12 models on 30 photos): GPT-6.2 Sol
+  // made up 1 item (unsure, so unticked), found 94% of the food and 96% of what only the label names,
+  // and every item in the Israeli kitchen, at $0.013 a photo. Sonnet 5.5 is as good on recall and the
+  // fastest of the strong models, from another vendor.
+  pantry_scan: { model: SOL_62, fallbacks: [SONNET], reasoning: 'low' },
 };
 
 /** Models that must not reach a given OpenRouter provider. */
@@ -324,6 +338,18 @@ class InvalidLlmJsonError extends AppError {
   }
 }
 
+/** The model answered (HTTP 200) with no content: a refusal, a content filter, or out of tokens. */
+class EmptyLlmContentError extends AppError {
+  constructor(
+    context: string,
+    readonly usedModel: string,
+    finishReason: string,
+  ) {
+    super(context, 'OpenRouter returned no content', { model: usedModel, finishReason });
+    this.name = 'EmptyLlmContentError';
+  }
+}
+
 /** Characters of the answer logged on each side of where JSON.parse stopped. */
 const JSON_ERROR_WINDOW = 80;
 
@@ -373,13 +399,16 @@ export async function generateOpenRouterJson<T>(
       timeoutMs: options.timeoutMs,
     });
   } catch (err) {
-    if (!(err instanceof InvalidLlmJsonError)) throw err;
-    // OpenRouter's models[] only covers provider errors. A 200 with broken JSON never
-    // reaches the fallback, so retry on it here (extract-recipe, 21 Nov 2026).
+    if (!(err instanceof InvalidLlmJsonError || err instanceof EmptyLlmContentError)) throw err;
+    // OpenRouter's models[] only covers provider errors. A 200 with broken JSON (extract-recipe,
+    // 21 Nov 2026) or with no content at all never reaches the fallback, so retry on it here.
+    // inkling-2-mini on Relace began stopping at max_tokens with no content on some image +
+    // title inputs (content_gate, 26 Nov 2026), which failed those imports with gate_unavailable.
+    const problem = err instanceof EmptyLlmContentError ? 'no content' : 'invalid JSON';
     const next = modelsAfter([model, ...fallbacks], err.usedModel);
     const remainingMs = options.timeoutMs - (Date.now() - started);
     if (next.length === 0 || remainingMs < MIN_RETRY_MS) {
-      console.error('[openrouter] invalid JSON, not retrying', {
+      console.error(`[openrouter] ${problem}, not retrying`, {
         model: err.usedModel,
         kind: options.kind,
         reason: next.length === 0 ? 'no_fallback' : 'no_time',
@@ -387,7 +416,7 @@ export async function generateOpenRouterJson<T>(
       });
       throw err;
     }
-    console.warn('[openrouter] invalid JSON, retrying on fallback', {
+    console.warn(`[openrouter] ${problem}, retrying on fallback`, {
       failedModel: err.usedModel,
       model: next[0],
       kind: options.kind,
@@ -402,7 +431,10 @@ export async function generateOpenRouterJson<T>(
   }
 }
 
-/** One chat completion. Throws InvalidLlmJsonError when the answer doesn't parse. */
+/**
+ * One chat completion. Throws InvalidLlmJsonError when the answer doesn't parse and
+ * EmptyLlmContentError when there is no answer; the caller retries both on the next model.
+ */
 async function requestOpenRouterJson<T>(
   options: GenerateLlmJsonOptions,
   apiKey: string,
@@ -540,10 +572,7 @@ async function requestOpenRouterJson<T>(
       finishReason: choice?.finish_reason,
       nativeFinishReason: choice?.native_finish_reason,
     });
-    throw new AppError(options.context, 'OpenRouter returned no content', {
-      model: usedModel,
-      finishReason: choice?.finish_reason ?? 'unknown',
-    });
+    throw new EmptyLlmContentError(options.context, usedModel, choice?.finish_reason ?? 'unknown');
   }
 
   let data: T;

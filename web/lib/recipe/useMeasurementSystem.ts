@@ -5,6 +5,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 
 import { accountPreferences, useAccountPreferences } from "@/lib/accountPreferences";
+import { logSetting } from "@/lib/activity/activityLog";
 import { MEASUREMENT_STORAGE_KEY } from "@/lib/theme";
 
 const listeners = new Set<() => void>();
@@ -59,6 +60,7 @@ export function useMeasurementSystem(): { system: MeasurementSystem; setSystem: 
   const setSystem = useCallback((next: MeasurementSystem) => {
     writeDevice(next);
     accountPreferences().save({ measurement: next });
+    logSetting("measurement", next);
   }, []);
 
   return { system, setSystem };

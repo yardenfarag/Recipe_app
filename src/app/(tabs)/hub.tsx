@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { AvoidFlagChip, type AvoidFlag } from '@/components/AvoidFlagChip';
 import { CookieMark } from '@/components/CookieMark';
 import { RecipeImage } from '@/components/RecipeImage';
 import { RecipeListRow } from '@/components/RecipeListRow';
@@ -22,6 +23,8 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { LibraryTabs } from '@/components/LibraryTabs';
+import { TopBar } from '@/components/ui/TopBar';
 import { Pressable } from '@/components/ui/Pressable';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
@@ -33,8 +36,10 @@ import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
+import { haptics } from '@/lib/haptics';
 import { logTap } from '@/lib/interactionLog';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
+import { hubCardFlag, hubCardFlagLabel, hubCardFlagText } from '@shared/lib/hubAvoid';
 import { hubCardDetail, HUB_PLATFORMS, platformLabelKey } from '@shared/lib/hubCards';
 import { recipeCardToListRecipe } from '@shared/lib/recipeCardMap';
 import { translateRecipeTag } from '@shared/lib/recipeTags';
@@ -44,11 +49,14 @@ import type { Recipe } from '@shared/types/recipe';
 const SEARCH_HEIGHT = 52;
 /** Space between the columns of the grid, and half of it around each card. */
 const GRID_GAP = 12;
+/** The Library's side margin: the two sides of "My Library | Hub" line up, so switching doesn't jump. */
+const GUTTER = 16;
 
 /**
  * Cooking Hub (Night Market, PIN-177; the web's Hub page): recipes other people already snapped from public links.
  * Search, the popular tags as chips, the source and sort behind Filter, and the recipes as photo cards in a grid
- * (or rows, the Library's choice).
+ * (or rows, the Library's choice). It is sorted for the cook: their diets first, foods they don't like lower, their
+ * allergies last, and those cards carry a flag (PIN-180).
  */
 export default function CookingHubScreen() {
   const { t } = useTranslation();
@@ -66,6 +74,7 @@ export default function CookingHubScreen() {
     error,
     total,
     listEpoch,
+    avoidList,
     search,
     setSearch,
     selectedTags,
@@ -82,8 +91,15 @@ export default function CookingHubScreen() {
   } = useCookingHub();
 
   const rows = useMemo(
-    () => cards.map((card) => ({ card, recipe: recipeCardToListRecipe(card) })),
-    [cards],
+    () =>
+      cards.map((card) => {
+        const found = hubCardFlag(card, avoidList);
+        const flag: AvoidFlag | undefined = found
+          ? { kind: found.kind, text: hubCardFlagText(found, t), label: hubCardFlagLabel(found, t) }
+          : undefined;
+        return { card, recipe: recipeCardToListRecipe(card), flag };
+      }),
+    [cards, avoidList, t],
   );
   const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
   // The tags are always on show; Filter holds the source and the sort.
@@ -117,6 +133,11 @@ export default function CookingHubScreen() {
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 16 }}>
+      {/* The same top as the Library's list (TopBar, 16, the switcher), so the switcher stays put on a switch. */}
+      <View style={{ gap: 16 }}>
+        <TopBar />
+        <LibraryTabs current="hub" />
+      </View>
       <PageHeader title={t('hub.title')} subtitle={t('hub.subtitle')} style={{ paddingBottom: 6 }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -183,8 +204,8 @@ export default function CookingHubScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        style={{ marginHorizontal: -20 }}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}
+        style={{ marginHorizontal: -GUTTER }}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}
       >
         <Chip
           trackId="hub.filter.toggle"
@@ -305,7 +326,7 @@ export default function CookingHubScreen() {
         renderItem={({ item, index }) =>
           grid ? (
             <View style={{ flex: 1, maxWidth: `${100 / numColumns}%`, paddingHorizontal: GRID_GAP / 2 }}>
-              <HubCard card={item.card} recipe={item.recipe} />
+              <HubCard card={item.card} recipe={item.recipe} flag={item.flag} />
             </View>
           ) : (
             <RecipeListRow
@@ -314,6 +335,7 @@ export default function CookingHubScreen() {
               index={index}
               variant="row"
               detail={hubCardDetail(item.card, t)}
+              flag={item.flag}
               onPress={() => router.push(`/hub/${item.recipe.id}`)}
             />
           )
@@ -328,6 +350,7 @@ export default function CookingHubScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               logTap('hub.pull_refresh');
+              haptics.refresh();
               void pullRefresh();
             }}
             tintColor={colors.primary}
@@ -376,8 +399,7 @@ export default function CookingHubScreen() {
           </View>
         }
         contentContainerStyle={{
-          paddingHorizontal: numColumns > 1 ? 20 - GRID_GAP / 2 : 20,
-          paddingTop: 8,
+          paddingHorizontal: numColumns > 1 ? GUTTER - GRID_GAP / 2 : GUTTER,
           paddingBottom: 28,
           gap: numColumns > 1 ? 0 : 12,
           flexGrow: 1,
@@ -394,7 +416,7 @@ export default function CookingHubScreen() {
  * A Hub recipe in the grid, as a Library card (the web's RecipeCard): a square photo with 18 corners and the source
  * on it, the title in Space Grotesk, and how long it takes and how many people saved it, muted.
  */
-const HubCard = memo(function HubCard({ card, recipe }: { card: RecipeCard; recipe: Recipe }) {
+const HubCard = memo(function HubCard({ card, recipe, flag }: { card: RecipeCard; recipe: Recipe; flag?: AvoidFlag }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const photo = usePhotoColors();
@@ -417,7 +439,7 @@ const HubCard = memo(function HubCard({ card, recipe }: { card: RecipeCard; reci
       trackId="hub.recipe.open"
       onPress={() => router.push(`/hub/${recipe.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={[title, hubCardDetail(card, t), time].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, hubCardDetail(card, t), time, flag?.label].filter(Boolean).join(', ')}
       style={({ pressed }) => ({ gap: 10, opacity: pressed ? 0.88 : 1 })}
     >
       <View
@@ -482,6 +504,7 @@ const HubCard = memo(function HubCard({ card, recipe }: { card: RecipeCard; reci
             {meta}
           </Text>
         ) : null}
+        {flag ? <AvoidFlagChip flag={flag} /> : null}
       </View>
     </Pressable>
   );

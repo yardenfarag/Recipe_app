@@ -12,6 +12,7 @@ import {
 } from '@/lib/kitchenProfile';
 import { isPantryStaple } from '@shared/lib/pantryStaples';
 import { fetchCloudKitchenProfile, saveCloudKitchenProfile } from '@/lib/supabase/kitchen';
+import { logKitchenChanges } from '@/lib/interactionLog';
 
 /**
  * Kitchen prefs (diets, swaps, pantry) for the current guest or signed-in user.
@@ -26,6 +27,8 @@ export function useKitchenProfile() {
   const pendingRef = useRef<KitchenProfile | null>(null);
   const savingRef = useRef(false);
   const profileRef = useRef(profile);
+  /** The profile as last saved, to log what each save changed (admin flow). */
+  const savedRef = useRef<KitchenProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,6 +37,7 @@ export function useKitchenProfile() {
         ? await fetchCloudKitchenProfile(user.id)
         : await loadGuestKitchenProfile();
       profileRef.current = next;
+      savedRef.current = next;
       setProfile(next);
     } catch {
       profileRef.current = EMPTY_KITCHEN_PROFILE;
@@ -62,6 +66,8 @@ export function useKitchenProfile() {
           pendingRef.current = null;
           if (user) await saveCloudKitchenProfile(user.id, toSave);
           else await saveGuestKitchenProfile(toSave);
+          logKitchenChanges(savedRef.current, toSave);
+          savedRef.current = toSave;
         }
       } catch {
         setError(t('settings.kitchenSaveFailed'));

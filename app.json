@@ -2,7 +2,7 @@
   "expo": {
     "name": "Pinch",
     "slug": "pinch",
-    "version": "1.0.11",
+    "version": "1.0.12",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -56,6 +56,11 @@
               "scheme": "https",
               "host": "pinch-app.io",
               "pathPrefix": "/r/"
+            },
+            {
+              "scheme": "https",
+              "host": "pinch-app.io",
+              "pathPrefix": "/app/join/"
             }
           ],
           "category": [

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { RecipeTranslatingScreen } from '@/components/recipe/RecipeTranslatingScreen';
 import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
@@ -13,9 +14,10 @@ import { useLocalizedRecipe } from '@/hooks/useLocalizedRecipe';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { captureRecipeSaved } from '@/lib/analytics';
 import { DEFAULT_SOURCE_LANGUAGE } from '@shared/lib/appLanguages';
-import { confirmAction, showNotice } from '@/lib/confirmAction';
+import { askConfirm, showNotice } from '@/lib/dialog';
 import { ensureRecipeTranslation } from '@/lib/ensureRecipeTranslation';
 import { goBackOrHome } from '@/lib/goBackOrHome';
+import { haptics } from '@/lib/haptics';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { recipeIsInvented } from '@shared/lib/recipeOrigin';
 import {
@@ -86,8 +88,20 @@ export default function RecipePreviewScreen() {
     displayContent,
     activeLanguage,
     translating,
+    waitingForTranslation,
+    translationError,
     applyManualTranslation,
   } = useLocalizedRecipe(recipeToSave, undefined);
+
+  // As on the saved recipe's page: a translation that failed says why, and the recipe shows in its own language.
+  const lastTranslationError = useRef<string | null>(null);
+  useEffect(() => {
+    if (translationError && translationError !== lastTranslationError.current) {
+      lastTranslationError.current = translationError;
+      Alert.alert(t('recipe.translateFailedTitle'), translationError);
+    }
+    if (!translationError) lastTranslationError.current = null;
+  }, [translationError, t]);
 
   useEffect(() => {
     navigation.setOptions({
@@ -115,11 +129,15 @@ export default function RecipePreviewScreen() {
       kitchen_original?: ExtractedRecipe['kitchen_original'] | null;
       /** Only present when a remix or revert changes them (ADR 017). */
       appliances?: ExtractedRecipe['appliances'];
+      /** Only present when the text is in another language than the recipe's so far (PIN-187). */
+      source_language?: string;
     }) => {
       setRecipeToSave((prev) => {
         if (!prev) return prev;
         const kitchenTouched = content.kitchen_adapted_summary !== undefined;
-        if (recipeContentEquals(prev, content) && !kitchenTouched) return prev;
+        const languageChanged =
+          content.source_language !== undefined && content.source_language !== prev.source_language;
+        if (recipeContentEquals(prev, content) && !kitchenTouched && !languageChanged) return prev;
         const {
           kitchen_adapted_summary: kitchenSummary,
           kitchen_original: kitchenOriginal,
@@ -132,6 +150,9 @@ export default function RecipePreviewScreen() {
         } else if (kitchenSummary !== undefined) {
           next.kitchen_adapted_summary = kitchenSummary;
           if (kitchenOriginal) next.kitchen_original = kitchenOriginal;
+        } else if (kitchenOriginal) {
+          // A swap on a translation writes the kept original's language in (PIN-188).
+          next.kitchen_original = kitchenOriginal;
         }
         void setRecipeDraft(next).catch((error) => {
           console.warn('[recipe-draft] update persistence failed', error);
@@ -177,7 +198,7 @@ export default function RecipePreviewScreen() {
         icon="arrow-back"
         label={t('common.back')}
         trackId="recipe_preview.back"
-        onPress={() => goBackOrHome('/')}
+        onPress={() => goBackOrHome('/add')}
       />
     </View>
   );
@@ -209,13 +230,15 @@ export default function RecipePreviewScreen() {
     );
   }
 
+  if (waitingForTranslation) return <RecipeTranslatingScreen back={backRow} />;
+
   async function handleDiscard() {
-    const discard = await confirmAction(
-      t('web.snap.discardTitle'),
-      t('web.snap.discardBody'),
-      t('web.snap.discard'),
-      t('common.cancel'),
-    );
+    const discard = await askConfirm({
+      trackId: 'recipe_preview.discard_dialog',
+      title: t('web.snap.discardTitle'),
+      message: t('web.snap.discardBody'),
+      confirmLabel: t('web.snap.discard'),
+    });
     if (!discard) return;
     try {
       await clearRecipeDraft();
@@ -275,9 +298,10 @@ export default function RecipePreviewScreen() {
         console.warn('[recipe-draft] cleanup failed', error);
       }
       if (recoveredDuplicate) {
-        await showNotice(t('recipe.saveFailedTitle'), t('recipe.alreadySaved'));
+        await showNotice({ title: t('recipe.saveFailedTitle'), message: t('recipe.alreadySaved') });
         router.replace(`/recipe/${saved.id}`);
       } else {
+        haptics.saved();
         router.dismissTo('/?saved=1');
       }
     } catch (err) {
@@ -295,7 +319,7 @@ export default function RecipePreviewScreen() {
     <Screen edges={[]}>
       <RecipeView
         immersive
-        onBack={() => goBackOrHome('/')}
+        onBack={() => goBackOrHome('/add')}
         primaryAction={{
           label: t('recipe.save'),
           onPress: () => void handleSave(),

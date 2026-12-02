@@ -9,9 +9,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { ShareIntentProvider } from 'expo-share-intent';
 import { useTranslation } from 'react-i18next';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { DialogHost } from '@/components/DialogHost';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { InAppMessageHost } from '@/components/inAppMessages/InAppMessageHost';
 import { PushNotificationsSetup } from '@/components/PushNotificationsSetup';
@@ -21,7 +22,8 @@ import { StackHeaderBackButton } from '@/components/StackHeaderBackButton';
 import { ToastHost } from '@/components/ToastHost';
 import { AccountLocaleSync } from '@/components/AccountLocaleSync';
 import { FONT_ASSETS } from '@/constants/fonts';
-import { AuthProvider } from '@/hooks/useAuth';
+import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { HouseholdProvider } from '@/hooks/useHousehold';
 import { LanguageProvider } from '@/hooks/useLanguagePreference';
 import { MeasurementProvider } from '@/hooks/useMeasurementPreference';
 import { UnitSystemProvider } from '@/hooks/useUnitSystemPreference';
@@ -37,8 +39,34 @@ import { I18nProvider } from '@/i18n';
 // It re-enables itself automatically once running in a dev build (ADR 010).
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-// The splash screen stays up until the Night Market fonts (Inter, Space Grotesk) have loaded (PIN-177).
+// The splash screen stays up until the Night Market fonts (Inter, Space Grotesk) have loaded (PIN-177), and until the
+// saved session has been read, so the app doesn't open as signed out and then switch to the cook's Library.
 void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** The longest the splash screen waits for the saved session; after that the screens show their own loading. */
+const SESSION_WAIT_MS = 4000;
+
+let splashHidden = false;
+function hideSplash() {
+  if (splashHidden) return;
+  splashHidden = true;
+  try {
+    SplashScreen.hide();
+  } catch {
+    // Nothing to hide (web, or already gone).
+  }
+}
+
+/** True once `done`, or once `ms` have passed, whichever comes first. */
+function useDoneOrTimedOut(done: boolean, ms: number) {
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (done) return;
+    const timer = setTimeout(() => setTimedOut(true), ms);
+    return () => clearTimeout(timer);
+  }, [done, ms]);
+  return done || timedOut;
+}
 
 /** Keep Library under recipe/deep links so the header back control has a target. */
 export const unstable_settings = {
@@ -50,11 +78,19 @@ function RootNavigator() {
   const { t } = useTranslation();
   const type = useTypography();
   const { ready: onboardingReady } = useOnboarding();
+  const { loading: authLoading } = useAuth();
+  // Screens open once it's known who is signed in, so a returning cook never sees the signed-out, empty app first.
+  const sessionKnown = useDoneOrTimedOut(!authLoading, SESSION_WAIT_MS);
+  const ready = onboardingReady && sessionKnown;
+
+  useEffect(() => {
+    if (ready) hideSplash();
+  }, [ready]);
 
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      {onboardingReady ? (
+      {ready ? (
         <Stack
           screenOptions={{
             headerShadowVisible: false,
@@ -75,6 +111,21 @@ function RootNavigator() {
           <Stack.Screen
             name="first-recipes"
             options={{ headerShown: false, animation: 'fade', gestureEnabled: false }}
+          />
+          {/* Before first-recipes, for new accounts only (PIN-181): a sheet offering to scan the kitchen. Same rules. */}
+          <Stack.Screen
+            name="pantry-intro"
+            options={{ headerShown: false, animation: 'slide_from_bottom', gestureEnabled: false }}
+          />
+          {/* Scan your kitchen (PIN-181). The screen asks before it's left mid-scan, and sets its own title. */}
+          <Stack.Screen
+            name="pantry/scan"
+            options={{
+              title: t('pantry.scan.title'),
+              headerLeft: (props) => (
+                <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings/pantry" />
+              ),
+            }}
           />
           {/* The photo runs to the top of the screen with back on it (PIN-177): no header. */}
           <Stack.Screen name="recipe/[id]" options={{ title: t('nav.recipe'), headerShown: false }} />
@@ -144,6 +195,33 @@ function RootNavigator() {
             }}
           />
           <Stack.Screen
+            name="settings/pantry"
+            options={{
+              title: t('pantry.title'),
+              headerLeft: (props) => (
+                <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings" />
+              ),
+            }}
+          />
+          {/* Households (docs/adr/034-households.md): who shares the list and pantry. */}
+          <Stack.Screen
+            name="settings/household"
+            options={{
+              title: t('household.title'),
+              headerLeft: (props) => (
+                <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings" />
+              ),
+            }}
+          />
+          {/* An invite link (https://pinch-app.io/app/join/<token>), signed in or not. */}
+          <Stack.Screen
+            name="join/[token]"
+            options={{
+              title: t('household.join.pageTitle'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/" />,
+            }}
+          />
+          <Stack.Screen
             name="settings/appearance"
             options={{
               title: t('settings.appearance'),
@@ -156,6 +234,15 @@ function RootNavigator() {
             name="settings/language"
             options={{
               title: t('settings.languageAndRegion'),
+              headerLeft: (props) => (
+                <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings" />
+              ),
+            }}
+          />
+          <Stack.Screen
+            name="settings/emails"
+            options={{
+              title: t('messages.title'),
               headerLeft: (props) => (
                 <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings" />
               ),
@@ -181,7 +268,17 @@ function RootNavigator() {
               ),
             }}
           />
-          <Stack.Screen name="admin/dashboard" options={{ headerShown: false, title: 'Pinch admin' }} />
+          {/* The web page brings its own chrome. On a phone it's a "use a computer" note, which needs a way back. */}
+          <Stack.Screen
+            name="admin/dashboard"
+            options={{
+              headerShown: Platform.OS !== 'web',
+              title: 'Pinch admin',
+              headerLeft: (props) => (
+                <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings" />
+              ),
+            }}
+          />
           <Stack.Screen name="admin/insights" options={{ title: t('nav.insights') }} />
           <Stack.Screen name="admin/users" options={{ title: t('nav.people') }} />
           <Stack.Screen name="admin/usage" options={{ title: t('nav.usage') }} />
@@ -202,8 +299,12 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
   const fontsSettled = fontsLoaded || fontError != null;
 
+  // The navigator hides the splash screen once the session is known. This is the backstop, so a screen that never
+  // gets that far (a crash shown by the error boundary) isn't left behind the splash screen.
   useEffect(() => {
-    if (fontsSettled) void SplashScreen.hideAsync().catch(() => {});
+    if (!fontsSettled) return;
+    const timer = setTimeout(hideSplash, SESSION_WAIT_MS + 1000);
+    return () => clearTimeout(timer);
   }, [fontsSettled]);
 
   if (!fontsSettled) return null;
@@ -220,14 +321,17 @@ export default function RootLayout() {
                 <OnboardingProvider>
                   <ErrorBoundary>
                     <AuthProvider>
-                      <AccountLocaleSync />
-                      <OnboardingGate />
-                      <ShareIntentRouter />
-                      <ScreenViewLogger />
-                      <PushNotificationsSetup />
-                      <RootNavigator />
-                      <InAppMessageHost />
-                      <WebCheckoutReturnDialog />
+                      <HouseholdProvider>
+                        <AccountLocaleSync />
+                        <OnboardingGate />
+                        <ShareIntentRouter />
+                        <ScreenViewLogger />
+                        <PushNotificationsSetup />
+                        <RootNavigator />
+                        <InAppMessageHost />
+                        <WebCheckoutReturnDialog />
+                        <DialogHost />
+                      </HouseholdProvider>
                     </AuthProvider>
                   </ErrorBoundary>
                 </OnboardingProvider>

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { parseUnitSystem, resolveUnitSystem, type UnitSystem } from "@shared/lib/unitSystem";
 
 import { accountPreferences, useAccountPreferences } from "@/lib/accountPreferences";
+import { logSetting } from "@/lib/activity/activityLog";
 import { UNIT_SYSTEM_STORAGE_KEY } from "@/lib/theme";
 
 const listeners = new Set<() => void>();
@@ -59,6 +60,7 @@ export function useUnitSystem(): { units: UnitSystem; choice: UnitSystem | undef
   const setUnits = useCallback((next: UnitSystem) => {
     writeDevice(next);
     accountPreferences().save({ units: next });
+    logSetting("units", next);
   }, []);
 
   return { units: resolveUnitSystem(choice, i18n.resolvedLanguage ?? i18n.language), choice, setUnits };

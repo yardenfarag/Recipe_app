@@ -6,6 +6,7 @@ import { friendlyAuthError, requestPasswordReset as requestSharedPasswordReset }
 
 import { flushActivity, logAuth } from "@/lib/activity/activityLog";
 import { forgetLibrary } from "@/lib/library/libraryCache";
+import { forgetPantry } from "@/lib/pantry/pantryCache";
 import { rememberNextPath } from "@/lib/nextPath";
 import { authRedirectUrl, getSupabase } from "@/lib/supabase";
 
@@ -37,4 +38,6 @@ export async function signOut(): Promise<void> {
   if (error) throw error;
   // The Library's recipes are kept in memory between visits; they don't outlast the session.
   forgetLibrary();
+  // Nor does the copy of the pantry Tonight's pick reads (PIN-195).
+  forgetPantry();
 }

@@ -1,16 +1,15 @@
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
 
 import type { Db } from '../core/supabaseAdmin.ts';
-import { EMAIL_LOCALES } from '../email/copy.ts';
+import { COPY, EMAIL_LOCALES } from '../email/copy.ts';
 import { NUDGE_COPY } from '../email/nudgeCopy.ts';
-import { renderNudgeEmail, type RenderedEmail } from '../email/render.ts';
+import { escapeHtml, renderNudgeEmail, type RenderedEmail } from '../email/render.ts';
 import { sendPush, type PushMessage, type PushResult } from './expoPush.ts';
 import {
   nudgeTarget,
   pushMessages,
   runNudges,
   shortTitle,
-  unsubscribeUrl,
   type NudgeCandidate,
 } from './nudges.ts';
 
@@ -36,9 +35,10 @@ function fakeAdmin(rows: Record<string, NudgeCandidate[]>) {
   const inserted: Record<string, unknown>[] = [];
   const deletedTokens: string[] = [];
   const admin = {
-    rpc: (name: string, args: { p_kind: string }) => {
+    rpc: (name: string, args: { p_kind?: string }) => {
+      if (name === 'pantry_rescan_candidates') return Promise.resolve({ data: rows.pantry_rescan ?? [], error: null });
       assertEquals(name, 'nudge_candidates');
-      return Promise.resolve({ data: rows[args.p_kind] ?? [], error: null });
+      return Promise.resolve({ data: rows[args.p_kind ?? ''] ?? [], error: null });
     },
     from: (table: string) => ({
       insert: (row: Record<string, unknown>) => {
@@ -58,10 +58,11 @@ function fakeAdmin(rows: Record<string, NudgeCandidate[]>) {
   return { admin: admin as unknown as Db, inserted, deletedTokens };
 }
 
-Deno.test('every locale has both nudges, and day3 names the recipe', () => {
+Deno.test('every locale has every nudge, and day3 names the recipe', () => {
   for (const locale of EMAIL_LOCALES) {
     const copy = NUDGE_COPY[locale];
-    for (const kind of ['day1', 'day3'] as const) {
+    assert(Object.values(copy.pantry_rescan).every((text) => !text.includes('{')), `${locale} pantry_rescan has no placeholder`);
+    for (const kind of ['day1', 'day3', 'pantry_rescan'] as const) {
       for (const [key, value] of Object.entries(copy[kind])) {
         assert(value.trim().length > 0, `${locale}.${kind}.${key} is empty`);
       }
@@ -84,14 +85,34 @@ Deno.test('nudgeTarget: day1 opens Snap, day3 the recipe, day3 without a recipe 
   assertEquals(nudgeTarget('day1', null), { path: '/add', web: 'https://pinch-app.io/app/add' });
   assertEquals(nudgeTarget('day3', 'r1'), { path: '/recipe/r1', web: 'https://pinch-app.io/app/recipe/r1' });
   assertEquals(nudgeTarget('day3', null), null);
+  assertEquals(nudgeTarget('pantry_rescan', null), { path: '/pantry/scan', web: 'https://pinch-app.io/app/pantry/scan' });
 });
 
-Deno.test('unsubscribeUrl carries the user, token and language', () => {
-  const url = new URL(unsubscribeUrl('https://x.supabase.co/', USER, 'tok', 'he'));
-  assertEquals(url.origin + url.pathname, 'https://x.supabase.co/functions/v1/nudges');
-  assertEquals(url.searchParams.get('u'), USER);
-  assertEquals(url.searchParams.get('t'), 'tok');
-  assertEquals(url.searchParams.get('l'), 'he');
+Deno.test('the pantry reminder goes out by push and email, opening a new scan', async () => {
+  const { admin, inserted } = fakeAdmin({ pantry_rescan: [candidate({ user_id: 'p1', locale: 'he' })] });
+  const pushed: PushMessage[][] = [];
+  const emailed: RenderedEmail[] = [];
+  const result = await runNudges({
+    admin,
+    functionsBase: 'https://x.supabase.co',
+    sendPush: (messages) => {
+      pushed.push(messages);
+      return Promise.resolve({ ok: messages.map((m) => m.to), unregistered: [], failed: [] });
+    },
+    sendEmail: (_to, email) => {
+      emailed.push(email);
+      return Promise.resolve('id');
+    },
+  });
+  assertEquals(result, { email: 1, push: 1, failed: 0 });
+  assertEquals(pushed[0][0].data, { url: '/pantry/scan' });
+  assertEquals(pushed[0][0].title, NUDGE_COPY.he.pantry_rescan.pushTitle);
+  assertStringIncludes(emailed[0].html, 'https://pinch-app.io/app/pantry/scan');
+  assertEquals(emailed[0].subject, NUDGE_COPY.he.pantry_rescan.subject);
+  assertEquals(inserted, [
+    { user_id: 'p1', kind: 'pantry_rescan', channel: 'push' },
+    { user_id: 'p1', kind: 'pantry_rescan', channel: 'email' },
+  ]);
 });
 
 Deno.test('nudge emails escape the recipe title and carry the unsubscribe link', () => {
@@ -101,14 +122,18 @@ Deno.test('nudge emails escape the recipe title and carry the unsubscribe link',
       kind: 'day3',
       title: 'Mac & <cheese>',
       link: 'https://pinch-app.io/app/recipe/r1',
-      unsubscribeUrl: 'https://x.supabase.co/functions/v1/nudges?u=1&t=2',
+      unsubscribe: {
+        page: 'https://pinch-app.io/app/unsubscribe?u=1&t=2&l=en',
+        oneClick: 'https://x.supabase.co/functions/v1/email-preferences?u=1&t=2',
+      },
     });
     assertStringIncludes(email.subject, 'Mac & <cheese>');
     assertStringIncludes(email.html, 'Mac &amp; &lt;cheese&gt;');
     assert(!email.html.includes('<cheese>'));
-    assertStringIncludes(email.html, 'nudges?u=1&amp;t=2');
-    assertStringIncludes(email.text, 'https://x.supabase.co/functions/v1/nudges?u=1&t=2');
-    assertStringIncludes(email.html, NUDGE_COPY[locale].unsubscribeLink);
+    assertStringIncludes(email.html, 'app/unsubscribe?u=1&amp;t=2&amp;l=en');
+    assertStringIncludes(email.text, 'https://pinch-app.io/app/unsubscribe?u=1&t=2&l=en');
+    assertStringIncludes(email.html, escapeHtml(COPY[locale].unsubscribeLink));
+    assertEquals(email.unsubscribe?.oneClick, 'https://x.supabase.co/functions/v1/email-preferences?u=1&t=2');
   }
 });
 
@@ -125,7 +150,7 @@ Deno.test('runNudges sends push and email once, records both, and drops dead tok
     day3: [candidate({ user_id: 'u3', recipe_id: 'r9', recipe_title: 'Lemon pasta', push_tokens: [] })],
   });
   const pushed: PushMessage[][] = [];
-  const emailed: { to: string; email: RenderedEmail; headers: Record<string, string> }[] = [];
+  const emailed: { to: string; email: RenderedEmail }[] = [];
   const result = await runNudges({
     admin,
     functionsBase: 'https://x.supabase.co',
@@ -133,8 +158,8 @@ Deno.test('runNudges sends push and email once, records both, and drops dead tok
       pushed.push(messages);
       return Promise.resolve({ ok: ['ExponentPushToken[live]'], unregistered: ['ExponentPushToken[dead]'], failed: [] });
     },
-    sendEmail: (to, email, options) => {
-      emailed.push({ to, email, headers: options.headers });
+    sendEmail: (to, email) => {
+      emailed.push({ to, email });
       return Promise.resolve('resend-id');
     },
   });
@@ -150,7 +175,12 @@ Deno.test('runNudges sends push and email once, records both, and drops dead tok
   ]);
   assertStringIncludes(emailed[1].email.subject, 'Lemon pasta');
   assertStringIncludes(emailed[1].email.html, 'https://pinch-app.io/app/recipe/r9');
-  assertStringIncludes(emailed[0].headers['List-Unsubscribe'], 'functions/v1/nudges?u=');
+  // sendEmail turns this into the List-Unsubscribe headers.
+  assertEquals(
+    emailed[0].email.unsubscribe?.oneClick,
+    `https://x.supabase.co/functions/v1/email-preferences?u=${USER}&t=abc123`,
+  );
+  assertStringIncludes(emailed[0].email.unsubscribe?.page ?? '', `app/unsubscribe?u=${USER}&t=abc123&l=en`);
 });
 
 Deno.test('runNudges skips channels already sent, and keeps going after a failed email', async () => {

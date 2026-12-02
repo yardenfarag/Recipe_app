@@ -12,6 +12,7 @@ import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
 import { recipeOriginChip } from "@shared/lib/recipeOrigin";
 import { recipeSource } from "@shared/lib/recipeSource";
+import { SNAP_REVEAL } from "@shared/lib/snapReveal";
 import { shareAppInBrowser } from "@shared/lib/shareApp";
 import { normalizeRecipeTags, translateRecipeTag } from "@shared/lib/recipeTags";
 import { showToast } from "@shared/lib/toast";
@@ -22,7 +23,8 @@ import { CookAlongButton, StartCookingButton } from "@/components/cook/CookBar";
 import { useLanguage } from "@/components/LanguageProvider";
 import { isUpdating, useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { RecipeMoreMenu } from "@/components/recipe/actions/RecipeMoreMenu";
-import { DotSeparated } from "@/components/recipe/DotSeparated";
+import { NutritionPanel } from "@/components/recipe/NutritionPanel";
+import { useRevealAttributes, useRevealing } from "@/components/recipe/SnapReveal";
 import type { RecipeDisplay } from "@/components/recipe/types";
 import { Button } from "@/components/ui/Button";
 import { IconButton, iconButtonClasses, type IconButtonVariant } from "@/components/ui/IconButton";
@@ -96,8 +98,9 @@ export type HeaderCook = {
 
 /**
  * The top of a recipe (PIN-162): a bar with the way back, the heart, Share and "more"; the photo, with "Cook along
- * with the video" on it; and a tile with where it was saved from, the title, four facts (time, servings, calories
- * and cost as a tier, never an amount), its tags and collections, when it was last cooked, and the buttons that
+ * with the video" on it; and a tile with where it was saved from, the title, the facts (time, servings, cost as a
+ * tier, never an amount), a per-serving tile with calories, protein, carbs and fat (just calories as a fact when
+ * there are no macros), its tags and collections, when it was last cooked, and the buttons that
  * start cooking.
  *
  * On a phone, on the saved recipe's own page (`immersive`), the photo fills the width from the top of the screen
@@ -129,6 +132,8 @@ export function RecipeHeader({
   const { t } = useTranslation();
   const { language } = useLanguage();
   const actions = useRecipeActions();
+  const reveal = useRevealAttributes();
+  const revealing = useRevealing();
   const { recipe, title } = display;
   const [pictureFailed, setPictureFailed] = useState(false);
   const isFavorite = recipe.is_favorite === true;
@@ -147,6 +152,8 @@ export function RecipeHeader({
   // PIN-80: none next to calories set by hand, and none while the calories are being recalculated.
   const caloriesUpdating = isUpdating(actions, "calories");
   const nutrition = caloriesUpdating ? null : getNutritionDisplay(recipeNutritionOf(recipe), recipe.servings, servings);
+  // With the macros, calories join them in the per-serving tile; without, they stay a fact of their own.
+  const nutritionPanel = calories && nutrition ? <NutritionPanel calories={calories.perServing} nutrition={nutrition.perServing} /> : null;
   const cost = recipe.cost_estimate;
   const tags = normalizeRecipeTags(recipe.tags);
   const cookedDate = recipe.last_cooked_at ? formatCookedDate(recipe.last_cooked_at, language) : "";
@@ -234,6 +241,8 @@ export function RecipeHeader({
       <div className="flex flex-col gap-4 md:flex-row md:flex-wrap">
         {hasPicture ? (
           <PhotoTile
+            {...reveal(SNAP_REVEAL.cover, 0)}
+            data-recipe-cover=""
             src={recipe.image_url}
             priority
             fade="none"
@@ -284,6 +293,7 @@ export function RecipeHeader({
           </PhotoTile>
         ) : drawingPicture ? (
           <Tile
+            {...reveal(SNAP_REVEAL.cover, 0)}
             data-testid="drawing-picture"
             className="grid min-h-[200px] place-items-center p-6 md:min-h-[460px] md:flex-[7_1_520px]"
           >
@@ -292,15 +302,21 @@ export function RecipeHeader({
         ) : null}
 
         <Tile
+          data-reveal-rest={revealing ? "" : undefined}
           className={cn(
             "flex min-w-0 flex-col gap-3.5 p-5 md:flex-[5_1_380px] md:gap-[18px] md:p-8",
             // On the phone the details are a sheet that slides up over the photo, on the page's own colour.
             overPhoto && "max-md:relative max-md:-mx-4 max-md:-mt-12 max-md:rounded-b-none max-md:border-0 max-md:bg-bg max-md:px-4 max-md:pt-[22px] max-md:pb-0 sm:max-md:-mx-6 sm:max-md:px-6",
           )}
         >
-          {badge ? <TileBadge className="text-[11px] md:text-xs">{badge}</TileBadge> : null}
+          {badge ? (
+            <TileBadge {...reveal(SNAP_REVEAL.title)} className="text-[11px] md:text-xs">
+              {badge}
+            </TileBadge>
+          ) : null}
 
           <h1
+            {...reveal(SNAP_REVEAL.title)}
             dir={display.direction}
             lang={display.contentLanguage ?? undefined}
             className={cn("min-w-0 text-start leading-[0.95] font-bold tracking-[-0.035em] text-balance text-text rtl:leading-[1.15] rtl:tracking-normal", titleSize)}
@@ -308,7 +324,7 @@ export function RecipeHeader({
             {title}
           </h1>
 
-          <ul className="grid grid-cols-4 gap-2 md:gap-2.5">
+          <ul className={cn("grid gap-2 md:gap-2.5", nutritionPanel ? "grid-cols-3" : "grid-cols-4")}>
             {isUpdating(actions, "estimated_time_minutes") ? (
               <UpdatingFact field={t("recipeEditor.fields.time")} label={t("web.recipe.factTime")} />
             ) : recipe.estimated_time_minutes != null ? (
@@ -320,7 +336,7 @@ export function RecipeHeader({
             <Fact value={servings} label={t("recipe.servings")} />
             {caloriesUpdating ? (
               <UpdatingFact field={t("recipeEditor.fields.calories")} label={t("web.recipe.factCalories")} />
-            ) : calories ? (
+            ) : calories && !nutritionPanel ? (
               <Fact value={calories.perServing.toLocaleString()} label={t("web.recipe.factCalories")} spoken={t("recipe.calPerServing", { count: calories.perServing })} />
             ) : null}
             {isUpdating(actions, "cost_estimate") ? (
@@ -334,17 +350,7 @@ export function RecipeHeader({
             ) : null}
           </ul>
 
-          {calories && nutrition ? (
-            <p data-testid="recipe-nutrition" className="-mt-1 text-sm font-medium text-muted tabular-nums">
-              <DotSeparated
-                text={t("recipe.nutritionPerServing", {
-                  protein: nutrition.perServing.protein_g,
-                  carbs: nutrition.perServing.carbs_g,
-                  fat: nutrition.perServing.fat_g,
-                })}
-              />
-            </p>
-          ) : null}
+          {nutritionPanel}
 
           {tags.length > 0 || actions || recipe.effort_level || isUpdating(actions, "effort_level") ? (
             <ul aria-label={t("library.tags")} className="flex flex-wrap items-center gap-1.5">

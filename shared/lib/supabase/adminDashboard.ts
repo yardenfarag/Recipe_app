@@ -1,5 +1,6 @@
 import type { Dashboard, UserDetail } from '../adminDashboard';
 import type { DashboardInsights } from '../adminHints';
+import type { UserFlowPage } from '../userFlow';
 import { supabase } from './client';
 
 function browserTimeZone(): string {
@@ -36,4 +37,15 @@ export async function fetchAdminUserDetail(userId: string): Promise<UserDetail> 
   const { data, error } = await supabase.rpc('admin_user_detail', { p_user_id: userId });
   if (error) throw error;
   return data as UserDetail;
+}
+
+/** One person's app sessions, newest first, `sessions` at a time. `before` (a session's `last_at`) pages back. */
+export async function fetchAdminUserFlow(userId: string, before?: string | null, sessions = 20): Promise<UserFlowPage> {
+  const { data, error } = await supabase.rpc('admin_user_flow', {
+    p_user_id: userId,
+    p_sessions: sessions,
+    ...(before ? { p_before: before } : {}),
+  });
+  if (error) throw error;
+  return data as unknown as UserFlowPage;
 }

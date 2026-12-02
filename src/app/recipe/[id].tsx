@@ -2,8 +2,12 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 
+import { RecipeTranslatingScreen } from '@/components/recipe/RecipeTranslatingScreen';
+import { SavedFlight } from '@/components/recipe/SnapReveal';
+import { usePlanGap } from '@/hooks/usePlanGap';
 import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
@@ -14,10 +18,12 @@ import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocalizedRecipe } from '@/hooks/useLocalizedRecipe';
 import { useRecipeRecalc } from '@/hooks/useRecipeRecalc';
+import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { backfillRecipeThumbnails } from '@/lib/backfillRecipeThumbnails';
 import { goBackOrHome } from '@/lib/goBackOrHome';
+import { haptics } from '@/lib/haptics';
 import { openRecipeEditor } from '@/lib/openRecipeEditor';
 import { offerRemindersOnce } from '@/lib/pushPrompt';
 import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } from '@/lib/guestRecipes';
@@ -41,6 +47,19 @@ export default function RecipeDetailScreen() {
   /** Snap saved it for them (no Save tap): say so once, with a way to take it back. */
   const [autoSavedNotice, setAutoSavedNotice] = useState(justSaved === '1');
   /**
+   * The Snap reveal (PIN-192), first open only: the recipe builds itself, a small card drops toward the Library tab
+   * with the saved haptic, then the "Saved · Remove" strip.
+   */
+  const [savedMoment, setSavedMoment] = useState<'reveal' | 'flight' | 'landed'>(
+    justSaved === '1' ? 'reveal' : 'landed',
+  );
+  const handleRevealed = useCallback(() => setSavedMoment((phase) => (phase === 'reveal' ? 'flight' : phase)), []);
+  const handleLanded = useCallback(() => {
+    haptics.saved();
+    setSavedMoment('landed');
+  }, []);
+  const { rtl } = useRtl();
+  /**
    * The Library's "Tonight's pick" sends ?cook=1 (Start cooking) or ?video=1 (play): open it once the recipe shows,
    * then forget it, so coming back to the page or closing cook mode doesn't open it again.
    */
@@ -53,6 +72,8 @@ export default function RecipeDetailScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { colors } = useThemePreference();
   const recipeRef = useRef<Recipe | null>(null);
+  // A new Snap fills a gap in this week's plan (PIN-195): "Add to Thursday · Dinner" under the Saved strip.
+  const planGap = usePlanGap(recipe, justSaved === '1' && savedMoment === 'landed');
   const persistQueue = useRef(Promise.resolve());
   const { user } = useAuth();
 
@@ -66,6 +87,7 @@ export default function RecipeDetailScreen() {
     displayContent,
     activeLanguage,
     translating,
+    waitingForTranslation,
     translationError,
     applyManualTranslation,
     loadCached,
@@ -162,11 +184,15 @@ export default function RecipeDetailScreen() {
       kitchen_original?: Recipe['kitchen_original'] | null;
       /** Only present when a remix or revert changes them (ADR 017). */
       appliances?: Recipe['appliances'];
+      /** Only present when the text is in another language than the recipe's so far (PIN-187). */
+      source_language?: string;
     }) => {
       const current = recipeRef.current;
       if (!current || !id) return;
       const kitchenTouched = content.kitchen_adapted_summary !== undefined;
-      if (recipeContentEquals(current, content) && !kitchenTouched) return;
+      const languageChanged =
+        content.source_language !== undefined && content.source_language !== current.source_language;
+      if (recipeContentEquals(current, content) && !kitchenTouched && !languageChanged) return;
 
       const { kitchen_adapted_summary: kitchenSummary, kitchen_original: kitchenOriginal, ...rest } =
         content;
@@ -177,6 +203,9 @@ export default function RecipeDetailScreen() {
       } else if (kitchenSummary !== undefined) {
         optimistic.kitchen_adapted_summary = kitchenSummary;
         if (kitchenOriginal) optimistic.kitchen_original = kitchenOriginal;
+      } else if (kitchenOriginal) {
+        // A swap on a translation writes the kept original's language in (PIN-188).
+        optimistic.kitchen_original = kitchenOriginal;
       }
       setRecipe(optimistic);
       recipeRef.current = optimistic;
@@ -361,47 +390,68 @@ export default function RecipeDetailScreen() {
     );
   }
 
+  if (waitingForTranslation) return <RecipeTranslatingScreen back={backRow} />;
+
   return (
     <Screen edges={[]}>
       <RecipeView
         immersive
         autoStart={autoStart}
         onAutoStarted={forgetAutoStart}
+        reveal={justSaved === '1'}
+        onRevealed={handleRevealed}
         topNotice={
-          autoSavedNotice ? (
-            <View
-              accessibilityLiveRegion="polite"
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                paddingStart: 16,
-                paddingEnd: 4,
-                paddingVertical: 4,
-                borderRadius: Radii.card,
-                backgroundColor: colors.primarySoft,
-              }}
-            >
-              <KitIcon icon="checkmark-circle" size={18} color={colors.primaryText} />
-              <Text variant="bodySmall" weight="semibold" tone="primary" style={{ flex: 1, minWidth: 0 }}>
-                {t('recipe.autoSaved')}
-              </Text>
-              <Button
-                variant="link"
-                trackId="recipe.auto_saved.remove"
-                busy={removing}
-                onPress={() => void removeAutoSaved()}
+          autoSavedNotice && savedMoment === 'landed' ? (
+            <View style={{ gap: 8 }}>
+              <Animated.View
+                entering={justSaved === '1' ? FadeInDown.duration(260) : undefined}
+                accessibilityLiveRegion="polite"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  paddingStart: 16,
+                  paddingEnd: 4,
+                  paddingVertical: 4,
+                  borderRadius: Radii.card,
+                  backgroundColor: colors.primarySoft,
+                }}
               >
-                {t('recipe.autoSavedRemove')}
-              </Button>
-              <IconButton
-                icon="close"
-                iconSize={18}
-                color={colors.primaryText}
-                label={t('common.close')}
-                trackId="recipe.auto_saved.dismiss"
-                onPress={() => setAutoSavedNotice(false)}
-              />
+                <KitIcon icon="checkmark-circle" size={18} color={colors.primaryText} />
+                <Text variant="bodySmall" weight="semibold" tone="primary" style={{ flex: 1, minWidth: 0 }}>
+                  {t('recipe.autoSaved')}
+                </Text>
+                <Button
+                  variant="link"
+                  trackId="recipe.auto_saved.remove"
+                  busy={removing}
+                  onPress={() => void removeAutoSaved()}
+                >
+                  {t('recipe.autoSavedRemove')}
+                </Button>
+                <IconButton
+                  icon="close"
+                  iconSize={18}
+                  color={colors.primaryText}
+                  label={t('common.close')}
+                  trackId="recipe.auto_saved.dismiss"
+                  onPress={() => setAutoSavedNotice(false)}
+                />
+              </Animated.View>
+              {planGap.slot ? (
+                <Animated.View entering={FadeInDown.duration(260)}>
+                  <Button
+                    trackId="recipe.plan_gap.add"
+                    variant="secondary"
+                    icon="calendar-outline"
+                    fullWidth
+                    busy={planGap.adding}
+                    onPress={() => void planGap.add()}
+                  >
+                    {t('plan.add.addTo', { slot: planGap.slot })}
+                  </Button>
+                </Animated.View>
+              ) : null}
             </View>
           ) : null
         }
@@ -422,6 +472,14 @@ export default function RecipeDetailScreen() {
         }}
         getCachedTranslation={loadCached}
       />
+      {savedMoment === 'flight' ? (
+        <SavedFlight
+          imageUrl={recipe.image_url ?? null}
+          title={displayContent?.title ?? recipe.title}
+          rtl={rtl}
+          onLanded={handleLanded}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { deltaOf } from "@shared/lib/adminDashboard";
 
 import { Sparkline } from "@/components/admin/charts";
+import { CookieMark } from "@/components/CookieMark";
 import { Button } from "@/components/ui/Button";
 import { Tile, TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
@@ -162,14 +163,21 @@ export function PersonCell({ email, sub }: { email: string | null; sub?: ReactNo
   );
 }
 
-/** A recipe photo, or a plain tile when there is none or it fails to load. */
+/** A recipe's photo, or the cookie on a soft tile when it has none (typed-in recipes) or it will not load. */
 export function Thumb({ src, className }: { src: string | null; className?: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const box = cn("h-11 w-11 shrink-0 rounded-xl bg-element object-cover", className);
-  if (!src || failedSrc === src) return <span aria-hidden className={cn(box, "block")} />;
+  const box = (look: string) => cn("h-11 w-11 shrink-0 rounded-xl", look, className);
+  if (!src || failedSrc === src) {
+    return (
+      <span aria-hidden className={box("grid place-items-center bg-primary-soft text-primary-text")}>
+        {/* Sized by the tile, so the big thumbnails on the Recipes tab get a big cookie. */}
+        <CookieMark className="h-[45%] w-[45%]" />
+      </span>
+    );
+  }
   // Recipe photos come from other sites, already sized: nothing for next/image to do.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={box} src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />;
+  return <img className={box("bg-element object-cover")} src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />;
 }
 
 export function Skeleton({ className }: { className?: string }) {

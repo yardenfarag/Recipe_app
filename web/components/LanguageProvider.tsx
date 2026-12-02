@@ -7,6 +7,7 @@ import { isAppLanguageCode, type AppLanguageCode } from "@shared/lib/appLanguage
 
 import { useAuth } from "@/components/AuthProvider";
 import { accountPreferences, useAccountPreferences } from "@/lib/accountPreferences";
+import { logSetting } from "@/lib/activity/activityLog";
 import i18n, { changeLanguage, pickLanguage, textDirection } from "@/lib/i18n";
 import { LANGUAGE_STORAGE_KEY } from "@/lib/theme";
 
@@ -88,6 +89,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     writeSavedLanguage(next);
     setPicked(next);
     accountPreferences().save({ language: next });
+    logSetting("language", next);
   }, []);
 
   const value = useMemo(() => ({ language, setLanguage, ready }), [language, setLanguage, ready]);

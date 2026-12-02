@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from '@react-navigation/native';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -28,6 +29,7 @@ import { HAIRLINE } from '@/components/ui/tokens';
 import { FormContentWidth } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useHousehold } from '@/hooks/useHousehold';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useProfile } from '@/hooks/useProfile';
 import { useThemePreference } from '@/hooks/useThemePreference';
@@ -36,7 +38,9 @@ import { useTranslation } from 'react-i18next';
 import { showToast } from '@shared/lib/toast';
 import { announce } from '@/lib/a11y';
 import { captureAppShared } from '@/lib/analytics';
-import { confirmAction, confirmDestructive, showNotice } from '@/lib/confirmAction';
+import { askConfirm, showNotice } from '@/lib/dialog';
+import { householdRowSeen } from '@/lib/householdDiscovery';
+import { isShared } from '@shared/lib/household';
 import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
 import {
   parseRecipeBackup,
@@ -55,6 +59,8 @@ import {
 import type { FoodAvatarId } from '@shared/lib/foodAvatars';
 import { chooseFoodAvatar, uploadAvatar } from '@shared/lib/supabase/profile';
 import { fetchRecipeBackup, restoreRecipeBackup } from '@shared/lib/supabase/recipeBackup';
+import { logSetting } from '@/lib/interactionLog';
+import { ensurePhotoPermission, logPhotoUnreadable, logPickerCancelled } from '@/lib/photoPermission';
 
 const RESTORE_ERROR_KEYS = {
   not_json: 'settings.restoreNotBackup',
@@ -94,6 +100,20 @@ export default function SettingsScreen() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
+  const { household } = useHousehold();
+  // "New" on the Household row until that screen was opened on this phone. Re-read on focus, so it goes on return.
+  const [householdSeen, setHouseholdSeen] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void householdRowSeen().then((seen) => {
+        if (active) setHouseholdSeen(seen);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   useEffect(() => {
     if (migrationError) announce(t('settings.migrationTitle'));
@@ -114,17 +134,32 @@ export default function SettingsScreen() {
     if (!user || deleting) return;
 
     void (async () => {
-      const first = await confirmDestructive(
-        t('settings.deleteConfirmTitle'),
-        t('settings.deleteConfirmBody'),
-        t('common.continue'),
-      );
+      if (Platform.OS === 'web') {
+        // The app's own dialog, asked once: everything that goes spelled out, and a red button.
+        const confirmed = await askConfirm({
+          trackId: 'settings.delete_account_dialog',
+          title: t('settings.deleteConfirmTitle'),
+          message: t('settings.deleteConfirmBody'),
+          confirmLabel: t('settings.deleteAccount'),
+          destructive: true,
+        });
+        if (confirmed) void confirmDeleteAccount();
+        return;
+      }
+      // A phone asks twice, in the system alert: one tap there is too easy.
+      const first = await askConfirm({
+        title: t('settings.deleteConfirmTitle'),
+        message: t('settings.deleteConfirmBody'),
+        confirmLabel: t('common.continue'),
+        destructive: true,
+      });
       if (!first) return;
-      const second = await confirmDestructive(
-        t('settings.deleteConfirmFinalTitle'),
-        t('settings.deleteConfirmFinalBody'),
-        t('settings.deleteAccount'),
-      );
+      const second = await askConfirm({
+        title: t('settings.deleteConfirmFinalTitle'),
+        message: t('settings.deleteConfirmFinalBody'),
+        confirmLabel: t('settings.deleteAccount'),
+        destructive: true,
+      });
       if (second) void confirmDeleteAccount();
     })();
   }
@@ -144,12 +179,18 @@ export default function SettingsScreen() {
 
       await deleteAccount({ appleAuthorizationCode });
       router.replace('/');
-      Alert.alert(t('settings.deleteSuccessTitle'), t('settings.deleteSuccessBody'));
+      // On the web the root DialogHost draws it, so it shows after this screen is gone.
+      void showNotice({
+        trackId: 'settings.account_deleted_notice',
+        title: t('settings.deleteSuccessTitle'),
+        message: t('settings.deleteSuccessBody'),
+      });
     } catch (err) {
-      Alert.alert(
-        t('settings.deleteFailedTitle'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
-      );
+      void showNotice({
+        trackId: 'settings.delete_account_failed_notice',
+        title: t('settings.deleteFailedTitle'),
+        message: err instanceof Error ? err.message : t('common.tryAgain'),
+      });
     } finally {
       setDeleting(false);
     }
@@ -174,15 +215,15 @@ export default function SettingsScreen() {
     try {
       const backup = await fetchRecipeBackup();
       if (backup.recipes.length === 0) {
-        await showNotice(t('settings.backupEmptyTitle'), t('settings.backupEmptyBody'));
+        await showNotice({ title: t('settings.backupEmptyTitle'), message: t('settings.backupEmptyBody') });
         return;
       }
       await saveRecipeBackupFile(JSON.stringify(backup, null, 2), recipeBackupFileName());
     } catch (err) {
-      await showNotice(
-        t('settings.backupFailedTitle'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
-      );
+      await showNotice({
+        title: t('settings.backupFailedTitle'),
+        message: err instanceof Error ? err.message : t('common.tryAgain'),
+      });
     } finally {
       setBackupBusy(null);
     }
@@ -197,42 +238,42 @@ export default function SettingsScreen() {
       if (text == null) return;
       backup = parseRecipeBackup(text);
     } catch (err) {
-      await showNotice(
-        t('settings.restoreFailedTitle'),
-        err instanceof RecipeBackupError
-          ? t(RESTORE_ERROR_KEYS[err.code])
-          : err instanceof Error
-            ? err.message
-            : t('common.tryAgain'),
-      );
+      await showNotice({
+        title: t('settings.restoreFailedTitle'),
+        message:
+          err instanceof RecipeBackupError
+            ? t(RESTORE_ERROR_KEYS[err.code])
+            : err instanceof Error
+              ? err.message
+              : t('common.tryAgain'),
+      });
       return;
     }
 
     if (backup.recipes.length === 0) {
-      await showNotice(t('settings.restoreFailedTitle'), t('settings.restoreEmpty'));
+      await showNotice({ title: t('settings.restoreFailedTitle'), message: t('settings.restoreEmpty') });
       return;
     }
 
-    const ok = await confirmAction(
-      t('settings.restoreConfirmTitle'),
-      t('settings.restoreConfirmBody', { count: backup.recipes.length }),
-      t('settings.restoreConfirm'),
-      t('common.cancel'),
-    );
+    const ok = await askConfirm({
+      trackId: 'settings.restore_recipes_dialog',
+      title: t('settings.restoreConfirmTitle'),
+      message: t('settings.restoreConfirmBody', { count: backup.recipes.length }),
+      confirmLabel: t('settings.restoreConfirm'),
+    });
     if (!ok) return;
 
     setBackupBusy('restore');
     try {
       const result = await restoreRecipeBackup(backup);
       const body = t('settings.restoreDoneBody', { added: result.added, skipped: result.skipped });
-      await showNotice(
-        t('settings.restoreDoneTitle'),
-        result.invalid > 0
-          ? `${body} ${t('settings.restoreInvalidNote', { count: result.invalid })}`
-          : body,
-      );
+      await showNotice({
+        title: t('settings.restoreDoneTitle'),
+        message:
+          result.invalid > 0 ? `${body} ${t('settings.restoreInvalidNote', { count: result.invalid })}` : body,
+      });
     } catch {
-      await showNotice(t('settings.restoreFailedTitle'), t('settings.restoreFailedBody'));
+      await showNotice({ title: t('settings.restoreFailedTitle'), message: t('settings.restoreFailedBody') });
     } finally {
       setBackupBusy(null);
     }
@@ -241,11 +282,12 @@ export default function SettingsScreen() {
   function handleChangeAvatar() {
     if (!user) {
       void (async () => {
-        const ok = await confirmAction(
-          t('settings.signInRequiredTitle'),
-          t('settings.signInRequiredBody'),
-          t('settings.signIn'),
-        );
+        const ok = await askConfirm({
+          trackId: 'settings.avatar_sign_in_dialog',
+          title: t('settings.signInRequiredTitle'),
+          message: t('settings.signInRequiredBody'),
+          confirmLabel: t('settings.signIn'),
+        });
         if (ok) router.push('/auth?mode=signin&reason=sync');
       })();
       return;
@@ -259,6 +301,7 @@ export default function SettingsScreen() {
     setAvatarBusy(id);
     try {
       await chooseFoodAvatar(user.id, id);
+      logSetting('avatar', id);
       await refresh();
       setAvatarPickerOpen(false);
     } catch {
@@ -273,18 +316,7 @@ export default function SettingsScreen() {
     if (!user || avatarBusy) return;
 
     try {
-      const permission =
-        source === 'camera'
-          ? await ImagePicker.requestCameraPermissionsAsync()
-          : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          t('settings.permissionNeededTitle'),
-          source === 'camera' ? t('settings.permissionCamera') : t('settings.permissionLibrary'),
-        );
-        return;
-      }
+      if (!(await ensurePhotoPermission(source, 'settings.avatar'))) return;
 
       const pickerOptions: ImagePicker.ImagePickerOptions = {
         mediaTypes: ['images'],
@@ -299,10 +331,14 @@ export default function SettingsScreen() {
           ? await ImagePicker.launchCameraAsync(pickerOptions)
           : await ImagePicker.launchImageLibraryAsync(pickerOptions);
 
-      if (result.canceled || !result.assets[0]) return;
+      if (result.canceled || !result.assets[0]) {
+        logPickerCancelled(source, 'settings.avatar');
+        return;
+      }
 
       const asset = result.assets[0];
       if (!asset.base64) {
+        logPhotoUnreadable(source, 'settings.avatar');
         Alert.alert(t('settings.imageReadFailedTitle'), t('settings.imageReadFailedBody'));
         return;
       }
@@ -314,6 +350,7 @@ export default function SettingsScreen() {
         asset.uri.split('.').pop()?.toLowerCase() ??
         'jpg';
       await uploadAvatar(user.id, asset.base64, fileExt);
+      logSetting('avatar', 'photo');
       await refresh();
       setAvatarPickerOpen(false);
     } catch (err) {
@@ -467,6 +504,30 @@ export default function SettingsScreen() {
               icon="restaurant-outline"
               onPress={() => router.push('/settings/recipe')}
             />
+            {user ? (
+              <SettingsRow
+                trackId="settings.household"
+                label={t('household.title')}
+                description={
+                  household?.isSetUp && isShared(household)
+                    ? t('household.settingsHintShared', {
+                        name: household.name ?? '',
+                        count: household.members.length,
+                      })
+                    : t('household.settingsHint')
+                }
+                badge={householdSeen ? undefined : t('household.new')}
+                icon="home-outline"
+                onPress={() => router.push('/settings/household')}
+              />
+            ) : null}
+            <SettingsRow
+              trackId="settings.pantry"
+              label={t('pantry.title')}
+              description={t('pantry.settingsHint')}
+              icon="basket-outline"
+              onPress={() => router.push('/settings/pantry')}
+            />
             <SettingsRow
               trackId="settings.appearance"
               label={t('settings.appearance')}
@@ -481,6 +542,15 @@ export default function SettingsScreen() {
               icon="language-outline"
               onPress={() => router.push('/settings/language')}
             />
+            {user ? (
+              <SettingsRow
+                trackId="settings.emails"
+                label={t('messages.title')}
+                description={t('messages.hint')}
+                icon="mail-outline"
+                onPress={() => router.push('/settings/emails')}
+              />
+            ) : null}
             <SettingsRow
               trackId="settings.cookbook"
               label={t('settings.cookbook')}

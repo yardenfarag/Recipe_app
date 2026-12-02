@@ -51,16 +51,17 @@ const subscribe = (listener: () => void) => {
 /**
  * Tonight's pick for the Library (PIN-161): chosen by the shared rule (shared/lib/tonightsPick.ts), remembered in
  * this browser for the day so a reload shows the same recipe, and moved on by "Show me another". `another` is null
- * when there is nothing else to offer.
+ * when there is nothing else to offer. With what's at home (`homeNames`, PIN-195), recipes missing fewer ingredients
+ * come first.
  */
-export function useTonightsPick(recipes: Recipe[]): { pick: Recipe | null; another: (() => void) | null } {
+export function useTonightsPick(recipes: Recipe[], homeNames?: string[] | null): { pick: Recipe | null; another: (() => void) | null } {
   // The day the page was opened on. A tab left open past midnight keeps yesterday's pick until it is reloaded.
   const [now] = useState(() => new Date());
   const raw = useSyncExternalStore(subscribe, readRaw, () => null);
   const memory = useMemo(() => parse(raw), [raw]);
 
-  const pick = useMemo(() => tonightsPick(recipes, now, memory), [recipes, now, memory]);
-  const next = useMemo(() => (pick ? nextTonightsPick(recipes, now, pick.id) : null), [recipes, now, pick]);
+  const pick = useMemo(() => tonightsPick(recipes, now, memory, homeNames), [recipes, now, memory, homeNames]);
+  const next = useMemo(() => (pick ? nextTonightsPick(recipes, now, pick.id, homeNames) : null), [recipes, now, pick, homeNames]);
 
   // Remember what is showing, so it stays when more recipes load or the page is reloaded.
   const pickId = pick?.id;

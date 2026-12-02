@@ -3,6 +3,8 @@ import { AppState, Platform } from 'react-native';
 
 import { getInstallId } from '@/lib/installId';
 import { createInteractionQueue, newSessionId, type InteractionEvent } from '@shared/lib/interactionQueue';
+import type { KitchenProfile } from '@shared/lib/kitchenProfile';
+import { kitchenSettingChanges, type SettingName, type SettingValue } from '@shared/lib/settingChanges';
 
 /**
  * Screen views and taps for the admin Activity page (admin/activity).
@@ -95,4 +97,15 @@ export function flushInteractions(): Promise<void> {
 export function logTap(id: string, properties?: InteractionEvent['properties']): void {
   startLifecycle();
   queue.tap(id, properties);
+}
+
+/** A choice they saved, with its new value: ('theme', 'dark'), ('haptics', false). Names in shared/lib/settingChanges.ts. */
+export function logSetting(name: SettingName, value?: SettingValue): void {
+  startLifecycle();
+  queue.setting(name, value);
+}
+
+/** Each change between two kitchen profiles (diet, servings, avoid list…), as settings. */
+export function logKitchenChanges(before: KitchenProfile | null | undefined, after: KitchenProfile): void {
+  for (const change of kitchenSettingChanges(before, after)) logSetting(change.name, change.value);
 }
