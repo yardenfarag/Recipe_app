@@ -297,7 +297,8 @@ describe('RecipeVariantModal: Remix 2.0 (PIN-204)', () => {
     expect(h.transformRecipe).toHaveBeenCalledTimes(2);
     // The same request; only the callback for the takes so far is new (PIN-206).
     expect(h.transformRecipe.mock.calls[1].slice(0, 3)).toEqual(h.transformRecipe.mock.calls[0].slice(0, 3));
-    expect(h.transformRecipe.mock.calls[1][3].takes).toBe(h.transformRecipe.mock.calls[0][3].takes);
+    const options = (call: number) => h.transformRecipe.mock.calls[call][3] as { takes?: number };
+    expect(options(1).takes).toBe(options(0).takes);
     expect(h.transformRecipe.mock.calls[1][2]).toBe('for 2');
     expect(screen.getByTestId('timed-wait')).toBeTruthy();
   });
