@@ -9,12 +9,17 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import Svg, { Circle } from 'react-native-svg';
 
 import {
+  countdownSeconds,
+  PROGRESS_AT_COUNTDOWN_END,
+  PROGRESS_CEILING,
+  SNAP_TIMINGS,
   snapEtaAt,
   snapEtaText,
   snapProgressAt,
@@ -29,7 +34,7 @@ import { Tile } from '@/components/ui/Tile';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 
-/** How often the ring and the countdown move. The ring eases between steps, so it looks continuous. */
+/** How often the countdown and the status line update. The ring runs on its own (below). */
 const TICK_MS = 250;
 const RING_SIZE = 168;
 const RADIUS = 44;
@@ -91,9 +96,22 @@ export function TimedWait({ kind, lines, startedAt, style, children }: TimedWait
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lineKey]);
 
+  // The ring is one animation on the UI thread, set once per wait: to the end of the countdown, then a slow creep. It
+  // used to step every JS tick, and froze whenever React Native's timers stalled (iOS, 4 Dec 2026, PIN-204).
   useEffect(() => {
-    fill.value = withTiming(progress, { duration: TICK_MS, easing: Easing.linear });
-  }, [fill, progress]);
+    const elapsedNow = Math.max(0, (Date.now() - started) / 1000);
+    const remainingMs = (countdownSeconds(kind) - elapsedNow) * 1000;
+    const { usual, slow } = SNAP_TIMINGS[kind];
+    const creep = withTiming(PROGRESS_CEILING, { duration: (slow - usual) * 3000, easing: Easing.out(Easing.exp) });
+    fill.value = snapProgressAt(kind, elapsedNow);
+    fill.value =
+      remainingMs > 0
+        ? withSequence(
+            withTiming(PROGRESS_AT_COUNTDOWN_END, { duration: remainingMs, easing: Easing.out(Easing.poly(1.3)) }),
+            creep,
+          )
+        : creep;
+  }, [fill, kind, started]);
 
   useEffect(() => {
     if (reduceMotion) {

@@ -24,6 +24,8 @@ const h = vi.hoisted(() => {
     push: vi.fn(),
     announce: vi.fn(),
     haptics: { remixReady: vi.fn(), remixApplied: vi.fn(), error: vi.fn() },
+    /** The sheet's latest onDismiss: the test calls it to say the native sheet has gone away. */
+    dismiss: { current: undefined as undefined | (() => void) },
   };
 });
 
@@ -60,13 +62,25 @@ vi.mock('expo-linear-gradient', async () => {
 vi.mock('@/components/SheetModal', async () => {
   const { Pressable, View } = await import('react-native');
   return {
-    SheetModal: ({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: unknown }) =>
-      visible ? (
+    SheetModal: ({
+      visible,
+      onClose,
+      onDismiss,
+      children,
+    }: {
+      visible: boolean;
+      onClose: () => void;
+      onDismiss?: () => void;
+      children: unknown;
+    }) => {
+      h.dismiss.current = onDismiss;
+      return visible ? (
         <View>
           <Pressable testID="sheet-close" onPress={onClose} />
           {children as never}
         </View>
-      ) : null,
+      ) : null;
+    },
   };
 });
 vi.mock('@/components/TimedWait', async () => {
@@ -195,10 +209,35 @@ describe('RecipeVariantModal: Remix 2.0 (PIN-204)', () => {
     expect(screen.getByText('Stir in the cream and parmesan.')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Use this one'));
-    expect(onApply).toHaveBeenCalledWith(takes[1].recipe, 'vegan', { kitchenFix: false });
-    expect(h.haptics.remixApplied).toHaveBeenCalledTimes(1);
+    // iOS: the sheet closes first; the take goes onto the recipe once the native sheet has gone away.
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onApply).not.toHaveBeenCalled();
+    await act(async () => h.dismiss.current?.());
+    expect(onApply).toHaveBeenCalledWith(takes[1].recipe, 'vegan', { kitchenFix: false });
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(h.haptics.remixApplied).toHaveBeenCalledTimes(1);
     expect(getRemixJob('r1')).toBeUndefined();
+  });
+
+  it('applies the take after a second if the sheet never reports that it went away (iOS)', async () => {
+    vi.useFakeTimers();
+    try {
+      await render(sheet(true));
+      await fireEvent.press(screen.getByText('Vegan'));
+      await answerWith(answer);
+      await fireEvent.press(screen.getByTestId('remix-take-t2'));
+      await fireEvent.press(screen.getByText('Use this one'));
+      expect(onApply).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(onApply).toHaveBeenCalledTimes(1);
+      // A late onDismiss doesn't apply it twice.
+      await act(async () => h.dismiss.current?.());
+      expect(onApply).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('goes back from a take to all the takes', async () => {
@@ -275,6 +314,7 @@ describe('RecipeVariantModal: Remix 2.0 (PIN-204)', () => {
     expect(screen.queryByText('Pick your take')).toBeNull();
 
     await fireEvent.press(screen.getByText('Use this version'));
+    await act(async () => h.dismiss.current?.());
     expect(onApply).toHaveBeenCalledWith(takes[1].recipe, 'custom', { kitchenFix: true });
   });
 
