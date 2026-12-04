@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '@/components/ui/Pressable';
@@ -35,6 +35,9 @@ import {
 import { Ingredient, Instruction } from '@shared/types/recipe';
 
 const REMIX_LINES = remixStatusLines();
+
+/** iOS: apply the chosen take this long after "Use this one" if the sheet never reports that it went away. */
+const APPLY_AFTER_DISMISS_FALLBACK_MS = 1000;
 
 /** Takes the cook has already seen build in, so reopening the sheet doesn't play it again. */
 const revealedJobs = new WeakSet<RemixJob>();
@@ -168,14 +171,36 @@ export function RecipeVariantModal({
     setOpenTakeId(null);
   }
 
+  /**
+   * iOS: the chosen take goes onto the recipe once the native sheet has finished going away. Re-rendering the whole
+   * recipe during the sheet's dismiss left React Native's timers and network calls stalled until the app went to the
+   * background (4 Dec 2026: after "Use this one", the wait ring froze and no request left the phone; closing the
+   * sheet without applying was fine). Elsewhere, and if the sheet never reports back, it is applied at once / soon.
+   */
+  const pendingApply = useRef<(() => void) | null>(null);
+  const runPendingApply = useCallback(() => {
+    const apply = pendingApply.current;
+    pendingApply.current = null;
+    apply?.();
+  }, []);
+
   function handleUse(take: RemixTake) {
     if (job?.status !== 'done') return;
-    onApply(take.recipe, job.request.variant, { kitchenFix: isKitchenFixRequest(job.request) });
+    const variant = job.request.variant;
+    const kitchenFix = isKitchenFixRequest(job.request);
+    const apply = () => onApply(take.recipe, variant, { kitchenFix });
     haptics.remixApplied();
     clearRemixJob(jobKey);
     setOpenTakeId(null);
     setInstruction('');
-    onClose();
+    if (Platform.OS === 'ios') {
+      pendingApply.current = apply;
+      setTimeout(runPendingApply, APPLY_AFTER_DISMISS_FALLBACK_MS);
+      onClose();
+    } else {
+      apply();
+      onClose();
+    }
   }
 
   function handleOpenTake(take: RemixTake | null) {
@@ -246,6 +271,7 @@ export function RecipeVariantModal({
       trackId="recipe.remix.sheet"
       visible={visible}
       onClose={handleClose}
+      onDismiss={runPendingApply}
       title={t('recipe.remixTitle')}
       maxWidth={job?.status === 'done' ? 760 : 520}
     >

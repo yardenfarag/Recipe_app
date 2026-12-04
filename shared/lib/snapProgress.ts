@@ -43,7 +43,8 @@ export const SNAP_TIMINGS: Record<SnapTimingKind, { usual: number; slow: number 
 
 /** The progress when the countdown reaches zero. After that it only creeps, and never fills until the answer. */
 export const PROGRESS_AT_COUNTDOWN_END = 0.9;
-const PROGRESS_CEILING = 0.97;
+/** The most the ring ever shows before the answer. */
+export const PROGRESS_CEILING = 0.97;
 
 /** Which timing a Snap uses. A link that isn't a known platform is read as a web page. A PDF is only ever a Snap. */
 export function snapTimingKind(
