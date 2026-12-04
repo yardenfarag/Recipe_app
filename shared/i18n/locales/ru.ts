@@ -540,6 +540,8 @@ export default {
     "remixTryAgain": "Попробовать ещё раз",
     "remixTakesTitle": "Выберите вариант",
     "remixTakesHint": "То же блюдо, разные пути. Откройте вариант, чтобы увидеть все изменения.",
+    "remixMoreComing": "Ещё варианты в пути…",
+    "remixTakeArrived": "Новый вариант: {{name}}",
     "remixKeySwaps": "Главные замены",
     "remixSwapFromTo": "{{old}} → {{new}}",
     "remixSeeFull": "Весь рецепт",

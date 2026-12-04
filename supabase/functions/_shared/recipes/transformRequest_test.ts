@@ -37,6 +37,7 @@ Deno.test('a valid request is trimmed and normalised as before', () => {
     variant: 'vegan',
     kitchenAutoApply: false,
     takes: null,
+    stream: false,
     requestId: null,
     title: 'Tomato soup',
     servings: 4,
@@ -219,4 +220,14 @@ Deno.test('request_id: a UUID is kept, anything else is null (PIN-204)', () => {
   assertEquals(parseTransformRequest({ ...valid(), request_id: 'not-a-uuid' }).requestId, null);
   assertEquals(parseTransformRequest({ ...valid(), request_id: 42 }).requestId, null);
   assertEquals(parseTransformRequest(valid()).requestId, null);
+});
+
+Deno.test('stream: only with a request id and more than one take (PIN-206)', () => {
+  const base = { ...valid(), request_id: RECIPE_ID, takes: 3 };
+  assertEquals(parseTransformRequest({ ...base, stream: true }).stream, true);
+  assertEquals(parseTransformRequest(base).stream, false);
+  assertEquals(parseTransformRequest({ ...base, stream: 'yes' }).stream, false);
+  assertEquals(parseTransformRequest({ ...base, stream: true, request_id: undefined }).stream, false);
+  assertEquals(parseTransformRequest({ ...base, stream: true, takes: 1 }).stream, false);
+  assertEquals(parseTransformRequest({ ...base, stream: true, takes: undefined }).stream, false);
 });

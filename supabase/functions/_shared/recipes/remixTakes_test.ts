@@ -4,7 +4,7 @@ import { assert, assertEquals } from 'jsr:@std/assert@1';
 
 import { TASK_MODELS } from '../llm/llmClient.ts';
 import type { TransformRecipeInput } from './recipeVariant.ts';
-import { anglesFromPlan, clampTakes, fallbackAngles, runRemix } from './remixTakes.ts';
+import { anglesFromPlan, clampTakes, fallbackAngles, type RemixTakePayload, runRemix, STREAM_TIMING } from './remixTakes.ts';
 
 const TENDERS: TransformRecipeInput = {
   variant: 'vegan',
@@ -336,7 +336,9 @@ Deno.test('a take whose call is refused (a 400) is tried once more on the fallba
     },
     async (calls) => {
       const run = await runRemix(TENDERS, { takes: 3, deadline: FAR_DEADLINE() });
-      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu', 'Seitan tenders', 'Cauliflower bites']);
+      // Takes go out in the order they are ready (PIN-206): the retried one comes last.
+      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu', 'Cauliflower bites', 'Seitan tenders']);
+      assertEquals(run.takes.map((t) => t.id), ['t1', 't2', 't3']);
       assertEquals(run.stats.retries_tried, 1);
       assertEquals(run.stats.take_models.sort(), [primary, fallback].sort());
       assert(calls.some((c) => kindOf(c) === 'remix_take' && c.model === fallback));
@@ -489,3 +491,90 @@ Deno.test('a take with only soft problems is kept as it is, without a repair cal
       assertEquals(calls.map(kindOf), ['remix_take', 'appliances']);
     },
   ));
+
+// PIN-206: takes go out one by one as they pass.
+
+/** A take held back for `ms`, so the takes of one remix arrive one after another. */
+function after(ms: number, response: Response): Promise<Response> {
+  return new Promise((resolve) => setTimeout(() => resolve(response), ms));
+}
+
+Deno.test('streamed: each take goes out as soon as it passes, then again with its appliances (PIN-206)', () =>
+  withRouter(
+    (kind, text) => {
+      if (kind === 'remix_plan') return completion(PLAN);
+      if (kind === 'appliances') return after(30, completion(APPLIANCES));
+      const angle = angleIn(text);
+      const delay = { 'Crispy tofu': 80, 'Seitan tenders': 10, 'Cauliflower bites': 160 }[angle] ?? 0;
+      return after(delay, completion(veganTake(angle, mainFor(angle))));
+    },
+    async () => {
+      const published: RemixTakePayload[][] = [];
+      const run = await runRemix(TENDERS, { takes: 3, deadline: FAR_DEADLINE(), onTakes: (takes) => published.push(takes) });
+      // The list only grows at the end, in the order the takes were ready.
+      const names = published.map((takes) => takes.map((t) => t.name).join(','));
+      assertEquals(names[0], 'Seitan tenders');
+      assertEquals(published.at(-1)!.map((t) => [t.id, t.name]), [
+        ['t1', 'Seitan tenders'],
+        ['t2', 'Crispy tofu'],
+        ['t3', 'Cauliflower bites'],
+      ]);
+      for (let i = 1; i < published.length; i++) {
+        const before = published[i - 1].map((t) => t.id);
+        assertEquals(published[i].map((t) => t.id).slice(0, before.length), before, 'a take never moves or goes');
+      }
+      // Without its appliances first, then with them.
+      assertEquals(published[0][0].recipe.appliances, undefined);
+      assert(published.some((takes) => Array.isArray(takes[0].recipe.appliances)));
+      // The answer is the last list, with every take's appliances.
+      assertEquals(run.takes.map((t) => t.name), ['Seitan tenders', 'Crispy tofu', 'Cauliflower bites']);
+      assert(run.takes.every((t) => Array.isArray(t.recipe.appliances)));
+      assertEquals(run.stats.streamed, true);
+      assertEquals(run.stats.takes_ready_ms.length, 3);
+      assert(run.stats.takes_ready_ms[0] <= run.stats.takes_ready_ms[2]);
+    },
+  ));
+
+Deno.test('streamed: a published list is a copy the remix no longer changes', () =>
+  withRouter(
+    (kind, text) => {
+      if (kind === 'remix_plan') return completion(PLAN);
+      if (kind === 'appliances') return completion(APPLIANCES);
+      return completion(veganTake(angleIn(text), mainFor(angleIn(text))));
+    },
+    async () => {
+      const published: RemixTakePayload[][] = [];
+      await runRemix(TENDERS, { takes: 2, deadline: FAR_DEADLINE(), onTakes: (takes) => published.push(takes) });
+      assertEquals(published[0].length, 1);
+      assertEquals(published[0][0].recipe.appliances, undefined);
+    },
+  ));
+
+Deno.test('streamed: a take that breaks a hard rule never goes out, and a failing callback does not stop the remix', () =>
+  withRouter(
+    (kind, text) => {
+      if (kind === 'remix_plan') return completion(PLAN);
+      if (kind === 'appliances') return completion(APPLIANCES);
+      const angle = angleIn(text);
+      if (angle === 'Cauliflower bites') return completion(veganTake(angle, 'chicken tenders'));
+      return completion(veganTake(angle, mainFor(angle)));
+    },
+    async () => {
+      const seen = new Set<string>();
+      const run = await runRemix(TENDERS, {
+        takes: 3,
+        deadline: FAR_DEADLINE(),
+        onTakes: (takes) => {
+          for (const take of takes) seen.add(take.name);
+          throw new Error('database down');
+        },
+      });
+      assertEquals([...seen].sort(), ['Crispy tofu', 'Seitan tenders']);
+      assertEquals(run.takes.length, 2);
+    },
+  ));
+
+Deno.test('streamed: the remix waits longer for the rest, since the cook already has a take', () => {
+  assert(STREAM_TIMING.graceMs > 10_000 && STREAM_TIMING.collectByMs > 30_000);
+  assert(STREAM_TIMING.graceMs >= STREAM_TIMING.minFullTakeMs, 'a retry or repair fits in the window');
+});

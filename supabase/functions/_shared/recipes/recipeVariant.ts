@@ -5,10 +5,11 @@ import { normalizeStoredNutrition, NUTRITION_RULES, NUTRITION_SCHEMA_PROPERTIES,
 import { generateLlmJson } from '../llm/llmClient.ts';
 import { sanitizeLlmText } from '../llm/llmClient.ts';
 import {
-  DUAL_INGREDIENT_SCHEMA,
-  MEASUREMENT_RULES,
   mapDualIngredients,
+  TAKE_INGREDIENT_SCHEMA,
+  TAKE_MEASUREMENT_RULES,
   type DualIngredient,
+  withCopiedAmounts,
 } from './ingredientAmounts.ts';
 import { jevDecide } from '../llm/jev.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
@@ -70,12 +71,13 @@ How to adapt:
 - Swap like for like by the job it does: a binder for a binder, a fat for a fat, a coating for a coating. Rebalance seasoning, acid and liquid when a swap changes them.
 - Rewrite the steps to match: new prep (press the tofu, soak the cashews), new times and temperatures where a swap cooks differently, and no steps for ingredients that are gone. Every ingredient in the list is used in the steps, and every ingredient the steps use is in the list.
 - Check every ingredient against the goal, including marinades, coatings, sauces, stocks, garnishes and store-bought products. Swap any that break it, or name a version that fits ("vegetable stock", "tamari", "sugar-free BBQ sauce").
-${MEASUREMENT_RULES}
+${TAKE_MEASUREMENT_RULES}
 - An ingredient name is only the ingredient ("canola oil"), never a note on what it replaces; key_swaps says that.
 - Name ingredients as a cook writes a shopping list. Add no label words (kosher-certified, halal-certified, certified, pareve, soy-free, gluten-free, vegan) unless the everyday version of that ingredient would break the goal or the cook's allergies: "non-dairy margarine", "vegan butter", "gluten-free soy sauce", but "canola oil", "honey" and "lemon juice" as they are.
 - Every ingredient you add gets a real amount. Quantity 0 is only for ingredients the original also had without one (oil for frying, salt to taste).
 - Keep the number of servings unless the goal changes it.
 - Write ingredient names, steps, name, summary and key_swaps in the recipe language given with the recipe, even when the goal or the version is written in English. Keep the recipe's own units.
+- instructions: one string per step, in order, without numbers.
 - calories_reasoning: one short phrase estimating kcal from the main ingredients; calories is the TOTAL for all servings.
 ${NUTRITION_RULES}
 - name: 2–4 words naming this version, in the recipe's language ("Crispy tofu tenders").
@@ -103,7 +105,9 @@ Return only the schema.`;
 
 /**
  * One take. Flat on purpose (some models drop a nested object under strict: false); key_swaps is an array of flat
- * objects. The summary comes last, so the model writes it after the recipe it describes.
+ * objects. The summary comes last, so the model writes it after the recipe it describes. Kept short (PIN-206): a take
+ * is written at about 35 tokens a second, so steps are plain strings (numbered in code) and each ingredient carries
+ * one conversion, not two.
  */
 const TAKE_SCHEMA = {
   type: 'object',
@@ -111,19 +115,9 @@ const TAKE_SCHEMA = {
     name: { type: 'string' },
     ingredients: {
       type: 'array',
-      items: DUAL_INGREDIENT_SCHEMA,
+      items: TAKE_INGREDIENT_SCHEMA,
     },
-    instructions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          step: { type: 'integer' },
-          text: { type: 'string' },
-        },
-        required: ['step', 'text'],
-      },
-    },
+    instructions: { type: 'array', items: { type: 'string' } },
     servings: { type: 'integer' },
     calories_reasoning: { type: 'string' },
     calories: { type: 'integer' },
@@ -263,13 +257,15 @@ export async function generateRemixTake(
 
   return {
     name: cleanText(parsed.name).slice(0, 60),
-    ingredients: mapDualIngredients(parsed.ingredients).map((ing) => ({
-      name: sanitizeLlmText(ing.name ?? ''),
-      quantity: Number(ing.quantity),
-      unit: sanitizeLlmText(ing.unit ?? ''),
-      ...(ing.metric ? { metric: ing.metric } : {}),
-      ...(ing.spoons ? { spoons: ing.spoons } : {}),
-    })),
+    ingredients: mapDualIngredients(parsed.ingredients).map((ing) =>
+      withCopiedAmounts({
+        name: sanitizeLlmText(ing.name ?? ''),
+        quantity: Number(ing.quantity),
+        unit: sanitizeLlmText(ing.unit ?? ''),
+        ...(ing.metric ? { metric: ing.metric } : {}),
+        ...(ing.spoons ? { spoons: ing.spoons } : {}),
+      })
+    ),
     instructions: remixedSteps(parsed.instructions),
     servings,
     calories: normalizeStoredCalories(typeof parsed.calories === 'number' ? parsed.calories : null, servings) ??
@@ -289,7 +285,8 @@ export async function generateRemixTake(
 type RawTake = {
   name?: unknown;
   ingredients?: DualIngredient[];
-  instructions?: { step?: unknown; text?: unknown }[];
+  /** Strings since PIN-206; `{ step, text }` objects from a model that ignores the schema. */
+  instructions?: unknown[];
   servings?: unknown;
   calories?: unknown;
   calories_reasoning?: unknown;
@@ -331,7 +328,7 @@ function takeExtras(options: RemixTakeOptions): string[] {
     const previous = {
       name: draft.name,
       ingredients: draft.ingredients.map(({ name, quantity, unit }) => ({ name, quantity, unit })),
-      instructions: draft.instructions,
+      instructions: draft.instructions.map((step) => step.text),
       removed: draft.removed,
       key_swaps: draft.key_swaps,
       summary: draft.summary,
@@ -355,13 +352,18 @@ export async function transformRecipeWithLlm(
 }
 
 /**
- * The model's steps as the apps save them: blank ones dropped, and numbered 1, 2, 3… whatever the model numbered
- * them (a missing number used to be sent as `null`). A remix may change how many steps there are, so the count
- * isn't held; transform-recipe refuses one that comes back with no steps at all (PIN-186).
+ * The model's steps as the apps save them: blank ones dropped, and numbered 1, 2, 3…. The model writes plain strings
+ * (PIN-206); a `{ step, text }` object is read too, whatever it numbered it. A remix may change how many steps there
+ * are, so the count isn't held; transform-recipe refuses one that comes back with no steps at all (PIN-186).
  */
-export function remixedSteps(steps: { step?: unknown; text?: unknown }[] | undefined): { step: number; text: string }[] {
-  return (steps ?? [])
-    .map((step) => sanitizeLlmText(typeof step?.text === 'string' ? step.text : '').trim())
+export function remixedSteps(steps: unknown[] | undefined): { step: number; text: string }[] {
+  const textOf = (step: unknown): unknown =>
+    step && typeof step === 'object' ? (step as { text?: unknown }).text : step;
+  return (Array.isArray(steps) ? steps : [])
+    .map((step) => {
+      const text = textOf(step);
+      return sanitizeLlmText(typeof text === 'string' ? text : '').trim();
+    })
     .filter(Boolean)
     .map((text, index) => ({ step: index + 1, text }));
 }

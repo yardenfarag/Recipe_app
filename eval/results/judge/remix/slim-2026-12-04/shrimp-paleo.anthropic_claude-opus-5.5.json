@@ -1,0 +1,34 @@
+{
+  "caseId": "shrimp-paleo",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Drops the sesame oil and oyster sauce depth without replacement, so the sauce is a little thin in flavour. Lime juice is not mentioned as a swap, but it is minor."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 3,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Keeps toasted sesame oil, a seed oil, which breaks paleo. The summary claims a homemade oyster-sauce blend, but it is just extra coconut aminos and honey, and the cauliflower rice is never cooked in the steps."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Both use the same core swaps (coconut aminos, arrowroot, avocado oil, cauliflower rice). They differ mainly in A dropping the sesame oil and wine while B keeps them."
+  },
+  "costUsd": 0.019596
+}

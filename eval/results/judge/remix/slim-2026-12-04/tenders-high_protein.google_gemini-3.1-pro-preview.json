@@ -1,0 +1,32 @@
+{
+  "caseId": "tenders-high_protein",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "1/4 cup of yogurt is very little to effectively marinate and coat 2 lbs of chicken tenders."
+      },
+      {
+        "letter": "B",
+        "swaps": 1,
+        "steps": 2,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Whey protein isolate will burn and turn rubbery when deep-fried for 5-6 minutes. Simmering fat-free Greek yogurt in the hot BBQ sauce will cause it to curdle."
+      }
+    ]
+  },
+  "costUsd": 0.017338
+}

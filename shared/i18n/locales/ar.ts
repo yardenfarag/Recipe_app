@@ -558,6 +558,8 @@ export default {
     "remixTryAgain": "حاول مرة أخرى",
     "remixTakesTitle": "اختر نسختك",
     "remixTakesHint": "الطبق نفسه بطرق مختلفة. افتح نسخة لترى كل ما يتغير.",
+    "remixMoreComing": "نسخ أخرى في الطريق…",
+    "remixTakeArrived": "نسخة جديدة: {{name}}",
     "remixKeySwaps": "أهم الاستبدالات",
     "remixSwapFromTo": "{{new}} بدلًا من {{old}}",
     "remixSeeFull": "عرض الوصفة كاملة",

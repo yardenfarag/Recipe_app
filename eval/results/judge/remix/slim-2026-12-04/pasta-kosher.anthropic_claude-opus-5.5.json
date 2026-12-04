@@ -1,0 +1,34 @@
+{
+  "caseId": "pasta-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "google/gemini-3.5-flash@low",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Whisking lemon juice into the soy milk and then simmering it risks curdling, and it adds sourness that a cream sauce doesn't need. Turkey bacon fried in only 1 tbsp oil is fine, but the bacon stays in the pan through the sauce and can go soggy."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "The Removed list says the dry white wine was removed, but kosher wine is still listed, so it was swapped rather than removed. Otherwise solid: oat cooking cream is a good stand-in and the steps are well rewritten."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Both use turkey bacon, olive oil and nutritional yeast; they differ only in the cream substitute (soy milk with lemon versus oat cooking cream)."
+  },
+  "costUsd": 0.019108
+}

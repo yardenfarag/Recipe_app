@@ -522,6 +522,8 @@ export default {
     "remixTryAgain": "Try again",
     "remixTakesTitle": "Pick your take",
     "remixTakesHint": "Same dish, different ways there. Open one to see everything that changes.",
+    "remixMoreComing": "More takes on the way…",
+    "remixTakeArrived": "New take: {{name}}",
     "remixKeySwaps": "Key swaps",
     "remixSwapFromTo": "{{new}} instead of {{old}}",
     "remixSeeFull": "See the full recipe",

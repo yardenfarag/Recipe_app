@@ -23,7 +23,7 @@ import { useTranslation } from "react-i18next";
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { RECIPE_REMIX_LIMIT } from "@shared/lib/quotas";
 import { RECIPE_VARIANTS, type RecipeVariantKey } from "@shared/lib/recipeVariants";
-import { clearRemixJob, getRemixJob } from "@shared/lib/remixJobs";
+import { clearRemixJob, getRemixJob, remixJobHasTakes } from "@shared/lib/remixJobs";
 import { remixStatusLines } from "@shared/lib/snapProgress";
 import type { RemixTake, TransformedRecipePayload } from "@shared/lib/supabase/transformRecipe";
 
@@ -163,13 +163,16 @@ function Body({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
 
-  // A remix that finishes in front of the cook fills the ring for a moment before the takes come in. Worked out
-  // while rendering, so the takes never flash up before the full ring.
+  // A remix whose first takes arrive in front of the cook fills the ring for a moment before they come in. Worked
+  // out while rendering, so the takes never flash up before the full ring. The takes show as they are ready, while
+  // more may still be on the way (PIN-206).
+  const hasTakes = remixJobHasTakes(job);
+  const moreComing = job?.status === "running";
   const [watched, setWatched] = useState<number | null>(null);
   const [finishShown, setFinishShown] = useState<number | null>(null);
-  if (job?.status === "running" && watched !== job.startedAt) setWatched(job.startedAt);
-  const finishing = job?.status === "done" && watched === job.startedAt && finishShown !== job.startedAt;
-  const finishedAt = finishing ? job.startedAt : null;
+  if (job?.status === "running" && !hasTakes && watched !== job.startedAt) setWatched(job.startedAt);
+  const finishing = Boolean(job) && hasTakes && watched === job?.startedAt && finishShown !== job?.startedAt;
+  const finishedAt = finishing && job ? job.startedAt : null;
   useEffect(() => {
     if (finishedAt === null) return;
     const timer = window.setTimeout(() => setFinishShown(finishedAt), FINISH_MS);
@@ -187,8 +190,8 @@ function Body({
 
   // The takes build in once per answer, not again on the way back from one of them.
   const [revealedFor, setRevealedFor] = useState<number | null>(null);
-  const waiting = job?.status === "running" || finishing;
-  const takes = !waiting && job?.status === "done" ? job.takes : null;
+  const waiting = (job?.status === "running" && !hasTakes) || finishing;
+  const takes = !waiting && job && job.status !== "failed" ? job.takes : null;
   const reveal = Boolean(takes) && job?.startedAt !== revealedFor;
   useEffect(() => {
     if (!reveal || !job) return;
@@ -232,12 +235,14 @@ function Body({
   }
 
   const title = kind === "fix" ? t("avoid.makeWithout") : t("recipe.remixTitle");
-  // One take (always so for "Make it without these") opens straight away: there is nothing to choose between.
-  const take = takes ? (takes.length === 1 ? takes[0] : takes.find((candidate) => candidate.id === openTake)) : undefined;
+  // One take with nothing to choose between ("Make it without these", or a server before PIN-204) opens straight
+  // away. A remix's takes stay a list, even of one, since more may still come (PIN-206).
+  const single = takes?.length === 1 && !moreComing && (kind === "fix" || !takes[0].name);
+  const take = takes ? (single ? takes[0] : takes.find((candidate) => candidate.id === openTake)) : undefined;
   const picking = !waiting && !takes;
 
   let footer: ReactNode = undefined;
-  if (take && job?.status === "done") {
+  if (take && job && job.status !== "failed") {
     const variant = job.request.variant;
     footer = (
       <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -293,10 +298,16 @@ function Body({
           notice={notice}
           compare={compare}
           onCompareChange={setCompare}
-          onBack={takes && takes.length > 1 ? resetView : undefined}
+          onBack={single ? undefined : resetView}
         />
       ) : takes ? (
-        <RemixTakes takes={takes} direction={display.direction} reveal={reveal} onOpen={(next) => setOpenTake(next.id)} />
+        <RemixTakes
+          takes={takes}
+          direction={display.direction}
+          reveal={reveal}
+          pending={moreComing}
+          onOpen={(next) => setOpenTake(next.id)}
+        />
       ) : null}
 
       {saveError ? (

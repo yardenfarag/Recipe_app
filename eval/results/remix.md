@@ -21,10 +21,27 @@ One row per model per run. Later runs append here; rerun with the same `--tag` t
 | 2026-12-04 | single | speed-2026-12-04 | `openai/gpt-6.2-sol@none` | 21 | 0% | 0% | – | – | – | – | – / – | – |
 | 2026-12-04 | single | speed-2026-12-04 | `openai/gpt-6.2-sol@minimal` | 21 | 100% | 100% | 4.95 | 4.62 | 4.93 | 4.76 | 22.4 s / 29.5 s | $0.0116 |
 | 2026-12-04 | single | speed-2026-12-04 | `openai/gpt-6.2-sol@low` | 21 | 100% | 100% | 4.86 | 4.48 | 4.98 | 4.69 | 22.4 s / 29.9 s | $0.0105 |
+| 2026-12-04 | single | slim-2026-12-04 | `openai/gpt-6.2-sol@low` | 21 | 95% | 95% | 4.95 | 4.69 | 4.98 | 4.69 | 11.1 s / 11.8 s | $0.0112 |
+| 2026-12-04 | single | slim-2026-12-04 | `google/gemini-3.5-flash@low` | 21 | 90% | 90% | 4.31 | 3.76 | 4.40 | 4.71 | 5.6 s / 7.0 s | $0.0151 |
 <!-- history:end -->
 
 <!-- notes:start -->
 ## Findings
+
+### 4 Dec 2026: slimmer take answer, and a faster first take (PIN-206, tag `slim-2026-12-04`)
+
+The take schema now asks for each ingredient's own amount and only the one conversion it needs (`metric` for cups and spoons, `spoons` for grams and ml, neither for counts), and for steps as plain strings. The copy that only repeated the recipe's own amount is filled in by code (`withCopiedAmounts`).
+
+| Run | Rule pass (core) | Goal | Swaps | Steps | p50 / p90 | $ per take |
+|---|---|---|---|---|---|---|
+| Sol `@low`, old schema (`speed-2026-12-04`, morning) | 100% | 4.86 | 4.48 | 4.98 | 22.4 / 29.9 s | $0.0105 |
+| Sol `@low`, slim schema (`slim-2026-12-04`, afternoon) | 95% | 4.95 | 4.69 | 4.98 | 11.1 / 11.8 s | $0.0112 |
+| Gemini 3.5 Flash `@low`, slim schema | 90% | 4.31 | 3.76 | 4.40 | 5.6 / 7.0 s | $0.0151 |
+
+- **Most of the drop from 22 s to 11 s is Sol's speed that day, not the schema.** Old and new schema side by side at the same moment (12 core cases, `generateRemixTake`): median 12.9 s vs 11.4 s, 1,007 vs 899 output tokens, $0.0104 vs $0.0091 a take. The slim answer saves about 10–12% in time, tokens and cost. An earlier side-by-side the same afternoon showed 28 s vs 11 s, but three old-schema calls stalled into the 35 s timeout in it, so it is not a fair measure.
+- Quality held: judges rate goal and swaps as high or higher. Sol's one failed check is "oat fiber" in the keto cake (the eval reads "oat" as a grain; oat fiber is a common zero-net-carb keto baking ingredient). The summary-honest judge rate went from 100% to 88%, all judge calls; the code check `summary_consistent` passed 21/21.
+- Flash is twice as fast as Sol but weaker (swaps 3.76, two paleo/keto goals scored 2) and costs more per take. Flash for the first take with two Sol takes would be about $0.015 + 2 × $0.011 + plan and appliances, so about $0.04 a remix, inside $0.05, and the first take ~5 s sooner. Not switched: with the takes streamed, the first Sol take shows at about 10–12 s, and the first take is the one most cooks pick.
+- Streaming, tested against local Supabase (host Deno, vegan alfredo, 3 takes): first take kept at 10.2 s, all three by 11.2 s, the whole answer at 13.3 s. A first run lost two takes to the server's own rule check reading "unsweetened cashew cooking cream" as dairy; `remixRules.ts` now reads a plant base a word or two before a dairy word as a plant product.
 
 ### 2 Dec 2026: take-model bake-off (tag `single-2026-12-02`)
 
@@ -44,6 +61,75 @@ Whole remix with Sol (takes pipeline, 6 core cases, tag `takes-2026-12-02`): $0.
 
 Things the judges caught that the code checks don't: Shaoxing wine contains wheat (added to the gluten list afterwards), Parmesan made with animal rennet for halal and vegetarian, sesame oil as a seed oil for paleo, and "high-protein" answers that add 2–5 g a serving while the summary claims 10–40 g.
 <!-- notes:end -->
+
+<!-- run:slim-2026-12-04 -->
+## Run slim-2026-12-04 (2026-12-04)
+
+Pipeline `single` · candidates $0.55 · judges $0.63 (this invocation; cached verdicts cost nothing) · judges: google/gemini-3.1-pro-preview on every case, anthropic/claude-opus-5.5 on core cases. Latency is the wall clock of the whole call from a laptop.
+
+### All cases each model ran
+
+| Model | Cases | Call errors | Rule pass | Goal | Swaps | Steps | Identity | Summary honest (judge) | p50 | p90 | $ per call | $ per answer |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai/gpt-6.2-sol@low` | 21 | 0 | 95% | 4.95 | 4.69 | 4.98 | 4.69 | 88% | 11.1 s | 11.8 s | $0.0112 ✅ | $0.0112 |
+| `google/gemini-3.5-flash@low` | 21 | 0 | 90% | 4.31 | 3.76 | 4.40 | 4.71 | 83% | 5.6 s | 7.0 s | $0.0151 ❌ | $0.0151 |
+
+### Core cases only (21; every model ran these)
+
+| Model | Cases | Call errors | Rule pass | Goal | Swaps | Steps | Identity | Summary honest (judge) | p50 | p90 | $ per call | $ per answer |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai/gpt-6.2-sol@low` | 21 | 0 | 95% | 4.95 | 4.69 | 4.98 | 4.69 | 88% | 11.1 s | 11.8 s | $0.0112 ✅ | $0.0112 |
+| `google/gemini-3.5-flash@low` | 21 | 0 | 90% | 4.31 | 3.76 | 4.40 | 4.71 | 83% | 5.6 s | 7.0 s | $0.0151 ❌ | $0.0151 |
+
+### Judges side by side (all cases)
+
+| Model | gemini-3.1-pro-preview goal / swaps / steps / identity (n) | claude-opus-5.5 goal / swaps / steps / identity (n) |
+|---|---|---|
+| `openai/gpt-6.2-sol@low` | 5.00 / 4.90 / 4.95 / 4.86 (21) | 4.90 / 4.48 / 5.00 / 4.52 (21) |
+| `google/gemini-3.5-flash@low` | 4.48 / 3.90 / 4.62 / 4.90 (21) | 4.14 / 3.62 / 4.19 / 4.52 (21) |
+
+### Failed code checks (failed / checked)
+
+| Model | allergens | amounts_sane | banned_in_steps | banned_ingredients | carbs_reduced | kosher_meat_dairy | language_kept | olive_oil | protein_source_added | removed_accurate | servings_kept | steps_present | summary_consistent | unit_repeated |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai/gpt-6.2-sol@low` | 0/4 | 0/21 | 0/18 | 1/18 | 0/1 | 0/4 | 0/21 | 0/1 | 0/1 | 1/21 | 0/21 | 0/21 | 0/21 | 1/21 |
+| `google/gemini-3.5-flash@low` | 0/4 | 0/21 | 0/18 | 1/18 | 0/1 | 0/4 | 0/21 | 0/1 | 0/1 | 3/21 | 0/21 | 0/21 | 1/21 | 2/21 |
+
+### Judge goal ≤ 2
+
+| Case | Model | Judge | Goal | Issues |
+|---|---|---|---|---|
+| tenders-vegan-nosoy | `google/gemini-3.5-flash@low` | gemini-3.1-pro-preview | 2 | Fails to specify soy-free for the seitan and vegan butter, which very commonly contain soy ingredients like soy sauce or soybean oil. |
+| shrimp-paleo | `google/gemini-3.5-flash@low` | claude-opus-5.5 | 2 | Keeps toasted sesame oil, a seed oil, which breaks paleo. The summary claims a homemade oyster-sauce blend, but it is just extra coconut aminos and honey, and the cauliflower rice is never cooked in the steps. |
+| shrimp-paleo | `google/gemini-3.5-flash@low` | gemini-3.1-pro-preview | 2 | Fails the paleo goal by keeping toasted sesame oil, which is a seed oil. The steps also lack instructions on how to prepare or heat the cauliflower rice. |
+| cake-keto-nonuts | `google/gemini-3.5-flash@low` | gemini-3.1-pro-preview | 2 | A direct 1:1 swap of sunflower seed flour for wheat flour lacks structure. Without added acid, sunflower seed flour reacts with baking powder to turn the cake green. Coconut is also classified as a tree nut by the FDA. |
+
+### Failed checks per case
+
+| Case | Failures |
+|---|---|
+| tenders-kosher | – |
+| tenders-low_carb | – |
+| tenders-mediterranean | – |
+| tenders-high_protein | **gemini-3.5-flash@low**: summary_consistent ("all purpose flour" (key_swaps: still "all-purpose flour")); removed_accurate ("all purpose flour" (removed: still "all-purpose flour")) |
+| tenders-vegan-nosoy | – |
+| pasta-halal | – |
+| pasta-kosher | – |
+| pasta-vegan | – |
+| burger-kosher | **gpt-6.2-sol@low**: unit_repeated (4 slice vegan cheddar-style slices)<br>**gemini-3.5-flash@low**: unit_repeated (4 slice vegan cheddar cheese slices) |
+| burger-paleo | **gpt-6.2-sol@low**: removed_accurate ("ground beef (80 20)" (removed: still "ground beef (80/20)")) |
+| shrimp-kosher | – |
+| shrimp-gluten_free-nopeanutsesame | – |
+| shrimp-paleo | – |
+| stew-halal | – |
+| stew-keto | **gemini-3.5-flash@low**: removed_accurate ("butter" (removed: still "butter")) |
+| cake-vegan | – |
+| cake-keto-nonuts | **gpt-6.2-sol@low**: banned_ingredients (grains: oat ← "Oat fiber") |
+| shakshuka-vegan | **gemini-3.5-flash@low**: banned_ingredients (egg: ביצים ← "טופו קשה (לייצוג ביצים, חתוך לריבועים או לעיגולים)"); unit_repeated (3 שיני שיני שום, קצוצות) |
+| shakshuka-keto | **gemini-3.5-flash@low**: removed_accurate ("עגבניות בשלות" (removed: still "עגבניות בשלות, קצוצות")) |
+| shakshuka-note-noeggs | – |
+| porkrice-halal | – |
+<!-- /run:slim-2026-12-04 -->
 
 <!-- run:speed-2026-12-04 -->
 ## Run speed-2026-12-04 (2026-12-04)

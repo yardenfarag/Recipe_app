@@ -3,7 +3,7 @@ import { handler, HttpError } from '../_shared/core/handler.ts';
 import { refundRecipeRemix, reserveRecipeRemix } from '../_shared/core/remixUsage.ts';
 import { type LlmUsageSnapshot, RECIPE_REMIX_LIMIT, REMIX_DAILY_LIMIT } from '../_shared/llm/pricing.ts';
 import { remixInstructionIsRelated } from '../_shared/recipes/recipeVariant.ts';
-import { REMIX_DEADLINE_MS, runRemix } from '../_shared/recipes/remixTakes.ts';
+import { REMIX_DEADLINE_MS, type RemixTakePayload, runRemix } from '../_shared/recipes/remixTakes.ts';
 import { MAX_TRANSFORM_BODY_BYTES, parseTransformRequest } from '../_shared/recipes/transformRequest.ts';
 import type { Db, Json } from '../_shared/core/supabaseAdmin.ts';
 
@@ -20,7 +20,7 @@ const remixRefused = {
 };
 
 /**
- * POST { variant, recipe, recipe_id?, original_url?, takes? } -> { status, recipe?, takes?, code?, message? }
+ * POST { variant, recipe, recipe_id?, original_url?, takes?, stream?, request_id? } -> { status, recipe?, takes?, code?, message? }
  *
  * Adapts a full recipe for a dietary/lifestyle goal (healthier, vegan, etc.).
  * Remix is free for signed-in users and capped at RECIPE_REMIX_LIMIT per recipe.
@@ -28,6 +28,9 @@ const remixRefused = {
  * PIN-204: with `takes` (1 to 3) the answer also has `takes`, each a full recipe that passed the rule check, and
  * `recipe` is the first one. Without it the answer is as before, for apps from before Remix 2.0. One remix counts
  * once against the per-recipe and daily limits however many takes it makes. Kitchen auto-apply makes one take.
+ *
+ * PIN-206: with `stream` (and a `request_id`), each take is kept in `remix_results.partial_takes` as soon as it
+ * passes, and the app reads it from there while the others are written. The answer itself is unchanged.
  *
  * Failure codes (the app's words for them are in shared/lib/serverErrors.ts): auth_required, server_misconfigured,
  * daily_limit, metering_error, instruction_unrelated, recipe_identity_required, recipe_limit, remix_empty,
@@ -49,7 +52,18 @@ handler(
     // doesn't count as another remix.
     const kept = await keptAnswer(admin, user.id, input.requestId);
     if (kept) return kept;
-    const keep = (answer: Record<string, unknown>) => keepAnswer(admin, user.id, input.requestId, answer);
+    // PIN-206: with `stream`, each take is kept as it passes, so the app shows the first while the others are written.
+    // The writes go one after another, and the whole answer only after the last of them.
+    let partialWrites: Promise<void> = Promise.resolve();
+    const onTakes = input.stream && input.requestId
+      ? (takes: RemixTakePayload[]) => {
+        partialWrites = partialWrites.then(() => keepPartialTakes(admin, user.id, input.requestId!, takes));
+      }
+      : undefined;
+    const keep = async (answer: Record<string, unknown>) => {
+      await partialWrites;
+      return await keepAnswer(admin, user.id, input.requestId, answer);
+    };
 
     let kitchenAutoApply = input.kitchenAutoApply;
     if (kitchenAutoApply) {
@@ -105,7 +119,7 @@ handler(
     try {
       const run = await runRemix(
         { variant, instruction, title, servings, ingredients, instructions, calories },
-        { takes: takesWanted, deadline: startedAt + REMIX_DEADLINE_MS },
+        { takes: takesWanted, deadline: startedAt + REMIX_DEADLINE_MS, onTakes: kitchenAutoApply ? undefined : onTakes },
       );
       runUsages = run.usages;
       // Every take call threw: answer as a failed call always has (remix_failed, below).
@@ -179,6 +193,17 @@ async function keptAnswer(
 }
 
 /**
+ * Keeps the takes ready so far under the app's request id (PIN-206), for the app to show while the rest are written.
+ * Best effort: a failure is logged, and the app still gets every take with the whole answer.
+ */
+async function keepPartialTakes(admin: Db, userId: string, requestId: string, takes: RemixTakePayload[]): Promise<void> {
+  const { error } = await admin
+    .from('remix_results')
+    .upsert({ request_id: requestId, user_id: userId, partial_takes: takes as unknown as Json }, { onConflict: 'request_id' });
+  if (error) console.error('[transform-recipe] keeping the takes so far failed', error.message);
+}
+
+/**
  * Keeps the answer for a day under the app's request id, then returns it. Keeping it is best effort: a failure is
  * logged and the answer still goes out. Old rows are cleared on the way.
  */
@@ -189,12 +214,10 @@ async function keepAnswer(
   answer: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   if (!requestId) return answer;
+  // Not ignoreDuplicates: a streamed remix already has its row, without `response` (PIN-206).
   const { error } = await admin
     .from('remix_results')
-    .upsert(
-      { request_id: requestId, user_id: userId, response: answer as Json },
-      { onConflict: 'request_id', ignoreDuplicates: true },
-    );
+    .upsert({ request_id: requestId, user_id: userId, response: answer as Json }, { onConflict: 'request_id' });
   if (error) console.error('[transform-recipe] keeping the answer failed', error.message);
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const { error: pruneError } = await admin.from('remix_results').delete().lt('created_at', dayAgo);

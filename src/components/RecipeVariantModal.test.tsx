@@ -157,6 +157,15 @@ async function answerWith(result: TransformRecipeResult) {
   });
 }
 
+/** Hands the takes so far to the oldest request still waiting, as transformRecipe does while it streams (PIN-206). */
+async function takesSoFar(list: typeof takes) {
+  const next = h.pending[0];
+  if (!next) throw new Error('No request is waiting');
+  await act(async () => {
+    (next.args[3] as { onTakes: (t: typeof takes) => void }).onTakes(list);
+  });
+}
+
 beforeAll(() => {
   initI18n('en');
 });
@@ -174,7 +183,7 @@ describe('RecipeVariantModal: Remix 2.0 (PIN-204)', () => {
 
     expect(h.transformRecipe).toHaveBeenCalledTimes(1);
     expect(h.transformRecipe.mock.calls[0][0]).toBe('vegan');
-    expect(h.transformRecipe.mock.calls[0][3]).toEqual({ takes: 3 });
+    expect(h.transformRecipe.mock.calls[0][3]).toEqual({ takes: 3, onTakes: expect.any(Function) });
     expect(screen.getByTestId('timed-wait').props.children).toBe('remix');
     expect(screen.getByText('You can close this. Your remix will be waiting when you come back.')).toBeTruthy();
 
@@ -286,7 +295,10 @@ describe('RecipeVariantModal: Remix 2.0 (PIN-204)', () => {
     await fireEvent.press(screen.getByText('Try again'));
 
     expect(h.transformRecipe).toHaveBeenCalledTimes(2);
-    expect(h.transformRecipe.mock.calls[1]).toEqual(h.transformRecipe.mock.calls[0]);
+    // The same request; only the callback for the takes so far is new (PIN-206).
+    expect(h.transformRecipe.mock.calls[1].slice(0, 3)).toEqual(h.transformRecipe.mock.calls[0].slice(0, 3));
+    const options = (call: number) => h.transformRecipe.mock.calls[call][3] as { takes?: number };
+    expect(options(1).takes).toBe(options(0).takes);
     expect(h.transformRecipe.mock.calls[1][2]).toBe('for 2');
     expect(screen.getByTestId('timed-wait')).toBeTruthy();
   });
@@ -327,5 +339,45 @@ describe('RecipeVariantModal: Remix 2.0 (PIN-204)', () => {
     await view.rerender(sheet(true, { presetInstruction: 'Without cream.' }));
     expect(h.transformRecipe).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Use this version')).toBeTruthy();
+  });
+});
+
+describe('RecipeVariantModal: takes as they arrive (PIN-206)', () => {
+  it('shows the first take at once, says more are coming, and adds the next one', async () => {
+    await render(sheet(true));
+    await fireEvent.press(screen.getByText('Vegan'));
+
+    await takesSoFar([takes[0]]);
+    expect(screen.queryByTestId('timed-wait')).toBeNull();
+    expect(screen.getByText('Pick your take')).toBeTruthy();
+    expect(screen.getByText('Cashew cream')).toBeTruthy();
+    expect(screen.getByText('More takes on the way…')).toBeTruthy();
+    expect(h.haptics.remixReady).toHaveBeenCalledTimes(1);
+    expect(h.announce).toHaveBeenCalledWith('Pick your take: Cashew cream');
+
+    await takesSoFar([takes[0], takes[1]]);
+    expect(screen.getByText('Oat silk')).toBeTruthy();
+    expect(h.announce).toHaveBeenLastCalledWith('New take: Oat silk');
+
+    await answerWith(answer);
+    expect(screen.getByText('Silken tofu')).toBeTruthy();
+    expect(screen.queryByText('More takes on the way…')).toBeNull();
+    expect(h.haptics.remixReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses a take while the others are still coming, and lets their answer go', async () => {
+    await render(sheet(true));
+    await fireEvent.press(screen.getByText('Vegan'));
+    await takesSoFar([takes[0]]);
+
+    await fireEvent.press(screen.getByTestId('remix-take-t1'));
+    await fireEvent.press(screen.getByText('Use this one'));
+    await act(async () => h.dismiss.current?.());
+    expect(onApply).toHaveBeenCalledWith(takes[0].recipe, 'vegan', { kitchenFix: false });
+    expect(getRemixJob('r1')).toBeUndefined();
+
+    await answerWith(answer);
+    expect(getRemixJob('r1')).toBeUndefined();
+    expect(onApply).toHaveBeenCalledTimes(1);
   });
 });

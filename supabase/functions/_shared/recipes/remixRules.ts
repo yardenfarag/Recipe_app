@@ -395,7 +395,25 @@ const MEAT = animal(groupCheck('meat', 'meat'));
 const POULTRY = animal(groupCheck('poultry', 'poultry'));
 const FISH = animal(allergenCheck('fish', 'fish'));
 const SHELLFISH = animal(allergenCheck('shellfish', 'shellfish or seafood'));
-const DAIRY = animal(allergenCheck('milk', 'dairy'));
+/**
+ * A plant milk, cream, yogurt, cheese or butter named with a word or two between its base and the dairy word:
+ * "unsweetened cashew cooking cream", "soy whipping cream", "almond Greek-style yogurt". The avoid list only knows
+ * "cashew cream" and the like written together, and a remix of 4 Dec 2026 lost two of three vegan takes to this
+ * (PIN-206). Not across "and", "or" or "with" ("rice and cheese" is still cheese). English only: the other languages
+ * put the base after the dairy word ("שמנת קוקוס", "crema de coco"), which the avoid list already reads.
+ */
+const PLANT_DAIRY =
+  /\b(?:soy|soya|oat|almond|cashew|coconut|rice|hemp|pea|hazelnut|macadamia|pistachio|nut|plant)(?:\s+(?!(?:and|or|with|plus)\b)[a-z]+){1,2}\s+(?:milk|cream|creamer|yogurt|yoghurt|cheese|butter)\b/;
+
+function isPlantDairy(name: string): boolean {
+  return PLANT_DAIRY.test(name.toLowerCase().replace(/[^a-z]+/g, ' '));
+}
+
+const DAIRY_ANIMAL = animal(allergenCheck('milk', 'dairy'));
+const DAIRY: FoodCheck = {
+  label: DAIRY_ANIMAL.label,
+  find: (names) => DAIRY_ANIMAL.find(names).filter((name) => !isPlantDairy(name)),
+};
 const EGGS = animal(allergenCheck('eggs', 'eggs'));
 const HONEY = animal(groupCheck('honey', 'honey'));
 const GELATIN = animal(groupCheck('gelatin', 'gelatin'));

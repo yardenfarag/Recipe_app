@@ -1,0 +1,34 @@
+{
+  "caseId": "shakshuka-keto",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Tomato and pepper cut sharply (1 tomato, 120 ml crushed, quarter pepper) for 6 eggs, so the sauce may be thin in volume. Doubled olive oil is fine for keto."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": false,
+        "issues": "A full can of crushed tomatoes, half an onion and a whole pepper keep carbs moderate rather than very low. The Removed list claims onion and fresh tomatoes were removed, but reduced amounts are still listed."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "A cuts carbs harder (zucchini instead of onion, almond crackers), while B stays close to the original with keto bread and erythritol."
+  },
+  "costUsd": 0.020984
+}

@@ -86,3 +86,65 @@ Deno.test('swapName: drops a leading amount, keeps the ingredient (PIN-204)', ()
   assertEquals(swapName('12'), '12');
   assertEquals(swapName(null), '');
 });
+
+Deno.test('remixedSteps reads plain strings, as the take schema asks for them (PIN-206)', () => {
+  assertEquals(remixedSteps(['Press the tofu.', '  ', 'Sear it.']), [
+    { step: 1, text: 'Press the tofu.' },
+    { step: 2, text: 'Sear it.' },
+  ]);
+});
+
+Deno.test('a take fills in the amount it left out because it is the recipe\'s own (PIN-206)', async () => {
+  const answer = {
+    ingredients: [
+      { name: 'firm tofu', quantity: 400, unit: 'g', spoons: { quantity: 400, unit: 'g' } },
+      { name: 'flour', quantity: 0.5, unit: 'cup', metric: { quantity: 60, unit: 'g' } },
+      { name: 'קמח', quantity: 2, unit: 'כפות', metric: { quantity: 16, unit: 'g' } },
+      { name: 'olive oil', quantity: 30, unit: 'ml', spoons: { quantity: 2, unit: 'tbsp' } },
+      { name: 'eggs', quantity: 2, unit: '' },
+      { name: 'salt', quantity: 0, unit: '' },
+    ],
+    instructions: ['Press the tofu.', 'Sear it.'],
+    servings: 2,
+    summary: 'Swapped the steak for tofu.',
+  };
+  await withModel([completion(answer)], async () => {
+    const remixed = await transformRecipeWithLlm({ variant: 'vegan', servings: 2, ...STEAK });
+    assertEquals(remixed.ingredients, [
+      {
+        name: 'firm tofu',
+        quantity: 400,
+        unit: 'g',
+        metric: { quantity: 400, unit: 'g' },
+        spoons: { quantity: 400, unit: 'g' },
+      },
+      {
+        name: 'flour',
+        quantity: 0.5,
+        unit: 'cup',
+        metric: { quantity: 60, unit: 'g' },
+        spoons: { quantity: 0.5, unit: 'cup' },
+      },
+      {
+        name: 'קמח',
+        quantity: 2,
+        unit: 'כפות',
+        metric: { quantity: 16, unit: 'g' },
+        spoons: { quantity: 2, unit: 'tbsp' },
+      },
+      {
+        name: 'olive oil',
+        quantity: 30,
+        unit: 'ml',
+        metric: { quantity: 30, unit: 'ml' },
+        spoons: { quantity: 2, unit: 'tbsp' },
+      },
+      { name: 'eggs', quantity: 2, unit: '', metric: { quantity: 2, unit: '' }, spoons: { quantity: 2, unit: '' } },
+      { name: 'salt', quantity: 0, unit: '' },
+    ]);
+    assertEquals(remixed.instructions, [
+      { step: 1, text: 'Press the tofu.' },
+      { step: 2, text: 'Sear it.' },
+    ]);
+  });
+});

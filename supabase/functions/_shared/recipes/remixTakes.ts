@@ -7,12 +7,15 @@
  * 2. Takes (task `remix_take`), in parallel: the whole recipe for each angle, with its name, swaps and what it removed.
  * 3. Rule check (remixRules.ts) on every take, as soon as it arrives. A take that breaks a hard rule (diet, allergy…)
  *    gets one repair call with its violations listed, and is dropped if it still fails.
- * 4. Once the first take is ready, the others get TAKE_GRACE_MS to catch up. Whatever isn't ready then is abandoned
+ * 4. A take that passes is cut to the database limits and goes out at once through `onTakes` (PIN-206), so the app
+ *    can show it while the others are still being written; its appliances are re-derived alongside when its steps
+ *    changed, and it goes out again with them.
+ * 5. Once the first take is ready, the others get a grace window to catch up. Whatever isn't ready then is abandoned
  *    (drop reason `late`), so one stalled call doesn't hold up the takes that are done (52 s remixes, 4 Dec 2026).
- * 5. Each surviving take is cut to the database limits, and gets its appliances re-derived when its steps changed.
+ *    When the takes are streamed, the cook already has one, so the window is longer (STREAM_TIMING).
  *
- * Every call runs against one deadline, so the whole remix ends well inside the app's 90 s limit; with a take ready,
- * it answers by about 30 s.
+ * Every call runs against one deadline, so the whole remix ends well inside the app's limit; with a take ready, it
+ * answers by about 30 s (45 s when streamed).
  */
 
 import { generateLlmJson, resolveTaskModel, sanitizeLlmText } from '../llm/llmClient.ts';
@@ -79,6 +82,17 @@ const DEFAULT_TIMING: RemixTiming = {
   minFullTakeMs: MIN_FULL_TAKE_MS,
 };
 
+/**
+ * When the takes are streamed (PIN-206), the cook is looking at the first one while the others finish, so waiting for
+ * them costs nothing on screen. The longer window leaves room for a retry or a repair of a whole take (18 s), which
+ * is what used to cut a remix to two takes on a slow day.
+ */
+export const STREAM_TIMING: RemixTiming = {
+  graceMs: 25_000,
+  collectByMs: 45_000,
+  minFullTakeMs: MIN_FULL_TAKE_MS,
+};
+
 /** The take as the app receives it (shared/lib/supabase/transformRecipe.ts, RemixTake). */
 export interface RemixTakePayload {
   id: string;
@@ -127,6 +141,10 @@ export interface RemixRunStats {
   takes_abandoned: string[];
   /** From the start of the remix to the first take ready, when one was. */
   first_take_ms?: number;
+  /** From the start of the remix to each returned take going out, in order (PIN-206). */
+  takes_ready_ms: number[];
+  /** Whether the takes went out one by one as they were ready (PIN-206). */
+  streamed: boolean;
   /** From the start of the remix to when it stopped waiting for takes. */
   takes_ms: number;
   /** The models that wrote the takes and repairs (OpenRouter's slug). */
@@ -150,6 +168,11 @@ export interface RemixRunOptions {
   /** When to stop starting new work (ms since epoch). */
   deadline: number;
   now?: () => number;
+  /**
+   * PIN-206: called with every take ready so far, each time one is added or gets its appliances. Called in order, and
+   * not awaited: the caller keeps its own writes in order. Given, the remix waits longer for the rest (STREAM_TIMING).
+   */
+  onTakes?: (takes: RemixTakePayload[]) => void;
   /** Tests only: shorter waits. */
   timing?: Partial<RemixTiming>;
 }
@@ -291,7 +314,7 @@ function ruleInput(input: TransformRecipeInput, draft: RemixTakeDraft) {
 /** Runs the remix. Throws only on a bug; model failures come back as dropped takes (and `error`). */
 export async function runRemix(input: TransformRecipeInput, options: RemixRunOptions): Promise<RemixRunResult> {
   const now = options.now ?? Date.now;
-  const timing: RemixTiming = { ...DEFAULT_TIMING, ...options.timing };
+  const timing: RemixTiming = { ...(options.onTakes ? STREAM_TIMING : DEFAULT_TIMING), ...options.timing };
   const startedAt = now();
   const left = () => options.deadline - now();
   const count = clampTakes(options.takes);
@@ -407,18 +430,71 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
     }
   };
 
+  // 3. A take that passes goes out at once (PIN-206): dropped when it has the same ingredients as one already out
+  // (two takes with the same ingredients aren't two choices), cut to the database limits, and published to the
+  // caller. Its appliances are re-derived alongside when its steps changed (ADR 017), and it is published again with
+  // them. Takes go out in the order they are ready, so a list on screen only ever grows at the end.
+  const ready: RemixTakePayload[] = [];
+  const readyMs: number[] = [];
+  const readyLists = new Set<string>();
+  const applianceCalls: Promise<void>[] = [];
+  const perTakeAppliances: Record<string, unknown>[] = [];
+  const publish = () => {
+    if (!options.onTakes || collected) return;
+    try {
+      options.onTakes(ready.map((take) => ({ ...take, recipe: { ...take.recipe } })));
+    } catch (err) {
+      console.warn('[remix] publishing the takes failed', err instanceof Error ? err.message : err);
+    }
+  };
+  const accept = (take: Extract<CheckedTake, { ok: true }>): CheckedTake => {
+    const list = ingredientList(take.draft);
+    if (readyLists.has(list)) return { ok: false, reason: 'duplicate', found: take.found };
+    readyLists.add(list);
+    const { usage: _usage, name, key_swaps, removed: _removed, ...unfitted } = take.draft;
+    const fitted = fitRecipeToLimits(unfitted);
+    const recipe: RemixRecipePayload = { ...fitted, calories: fitted.calories ?? undefined };
+    const slot = ready.length;
+    const id = `t${slot + 1}`;
+    const payload: RemixTakePayload = { id, name: name || take.angle?.name || '', summary: recipe.summary, key_swaps, recipe };
+    ready.push(payload);
+    readyMs.push(now() - startedAt);
+    publish();
+    if (stepsChanged(input.instructions, recipe.instructions)) {
+      const timeoutMs = Math.min(APPLIANCES_TIMEOUT_MS, left() - 500);
+      if (timeoutMs < MIN_APPLIANCES_MS) {
+        perTakeAppliances[slot] = { take: id, appliances_skipped: 'no_time' };
+      } else {
+        applianceCalls.push(
+          appliancesForRecipe(recipe, usages, { timeoutMs })
+            .then((derived) => {
+              // When `appliances` is left out, the app keeps the recipe's current list.
+              payload.recipe = { ...payload.recipe, appliances: derived.appliances };
+              perTakeAppliances[slot] = { take: id, ...derived.metadata };
+              publish();
+            })
+            .catch((err) => {
+              perTakeAppliances[slot] = { take: id, appliances_error: err instanceof Error ? err.message.slice(0, 200) : 'failed' };
+            }),
+        );
+      }
+    }
+    return take;
+  };
+
   angles.forEach((_, index) => {
     makeTake(index)
       .catch((err): CheckedTake => ({ ok: false, reason: 'error', found: [], error: err }))
       .then((result) => {
         if (collected) return;
-        results[index] = result;
-        if (result.ok && firstReadyAt === undefined) firstReadyAt = now();
+        const final = result.ok ? accept(result) : result;
+        results[index] = final;
+        if (final.ok && firstReadyAt === undefined) firstReadyAt = now();
         wake();
       });
   });
 
-  // 3. Wait for every take, or until the grace window after the first ready one closes. The LLM client takes no
+  // 4. Wait for every take, or until the grace window after the first ready one closes. The LLM client takes no
   // abort signal, so a late call isn't cancelled: it runs out on its own timeout and its result is ignored.
   while (results.some((result) => result === undefined)) {
     const waitMs = stopAt() - now();
@@ -445,45 +521,11 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
     console.warn('[remix] answering without late takes', { abandoned, takes_ms: takesMs });
   }
 
-  // Two takes with the same ingredients aren't two choices: the later one goes.
-  const seenLists = new Set<string>();
-  for (const [index, take] of checked.entries()) {
-    if (!take.ok) continue;
-    const list = take.draft.ingredients.map((i) => normalizeFoodText(i.name)).sort().join('|');
-    if (seenLists.has(list)) checked[index] = { ok: false, reason: 'duplicate', found: take.found };
-    seenLists.add(list);
-  }
+  // 5. The appliances still on their way (each within its own timeout, inside the deadline).
+  await Promise.all(applianceCalls);
+  const takes = ready;
 
-  // 5. Fit to the limits, and re-derive appliances where the steps changed (ADR 017).
   const kept = checked.filter((c): c is Extract<CheckedTake, { ok: true }> => c.ok);
-  const applianceTimeout = Math.min(APPLIANCES_TIMEOUT_MS, left() - 500);
-  const perTakeAppliances: Record<string, unknown>[] = [];
-  const takes = await Promise.all(
-    kept.map(async (take, index): Promise<RemixTakePayload> => {
-      const { usage: _usage, name, key_swaps, removed: _removed, ...unfitted } = take.draft;
-      const fitted = fitRecipeToLimits(unfitted);
-      const recipe: RemixRecipePayload = { ...fitted, calories: fitted.calories ?? undefined };
-      const id = `t${index + 1}`;
-      if (stepsChanged(input.instructions, recipe.instructions)) {
-        if (applianceTimeout >= MIN_APPLIANCES_MS) {
-          // When `appliances` is left out, the app keeps the recipe's current list.
-          const derived = await appliancesForRecipe(recipe, usages, { timeoutMs: applianceTimeout });
-          recipe.appliances = derived.appliances;
-          perTakeAppliances[index] = { take: id, ...derived.metadata };
-        } else {
-          perTakeAppliances[index] = { take: id, appliances_skipped: 'no_time' };
-        }
-      }
-      return {
-        id,
-        name: name || take.angle?.name || '',
-        summary: recipe.summary,
-        key_swaps,
-        recipe,
-      };
-    }),
-  );
-
   const dropped = checked.filter((c): c is Extract<CheckedTake, { ok: false }> => !c.ok);
   const repairedCount = kept.filter((c) => c.repaired).reduce((sum, c) => sum + c.found.length, 0);
   const takeModels = [...new Set(usages.filter((u) => u.kind === 'remix_take').map((u) => u.model))];
@@ -501,7 +543,9 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
     drop_reasons: dropped.map((d) => d.reason),
     takes_abandoned: abandoned,
     ...(firstReadyAt !== undefined ? { first_take_ms: firstReadyAt - startedAt } : {}),
+    takes_ready_ms: readyMs,
     takes_ms: takesMs,
+    streamed: Boolean(options.onTakes),
     take_models: takeModels,
     ...(planModel ? { plan_model: planModel } : {}),
   };
@@ -524,4 +568,9 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
     applianceMetadata,
     ...(allThrew ? { error: (checked[0] as { error?: unknown }).error } : {}),
   };
+}
+
+/** A take's ingredients as one comparable string, to spot two takes that are the same choice. */
+function ingredientList(draft: RemixTakeDraft): string {
+  return draft.ingredients.map((i) => normalizeFoodText(i.name)).sort().join('|');
 }
