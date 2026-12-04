@@ -115,3 +115,28 @@ describe('createInteractionQueue', () => {
     expect(sent.at(-1)?.events.map((e) => e.name)).toEqual(['/hub']);
   });
 });
+
+describe('a send that never settles (PIN-204)', () => {
+  it('times out, so later events still go out', async () => {
+    let calls = 0;
+    const sent: InteractionEvent[][] = [];
+    const { queue, timers } = setup({
+      send: (_session, events) => {
+        calls += 1;
+        if (calls === 1) return new Promise(() => undefined);
+        sent.push(events);
+        return Promise.resolve();
+      },
+      sendTimeoutMs: 15_000,
+    });
+    queue.tap('first');
+    const first = queue.flush();
+    const sendTimeout = timers.find((t) => t.ms === 15_000);
+    expect(sendTimeout).toBeDefined();
+    sendTimeout!.fn();
+    await first;
+    queue.tap('second');
+    await queue.flush();
+    expect(sent.flat().map((e) => e.name)).toEqual(expect.arrayContaining(['second']));
+  });
+});

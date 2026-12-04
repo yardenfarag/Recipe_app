@@ -1832,6 +1832,27 @@ export type Database = {
           },
         ]
       }
+      remix_results: {
+        Row: {
+          created_at: string
+          request_id: string
+          response: Json
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          request_id: string
+          response: Json
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          request_id?: string
+          response?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       remix_usage_daily: {
         Row: {
           remix_count: number

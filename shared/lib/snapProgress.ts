@@ -36,9 +36,9 @@ export const SNAP_TIMINGS: Record<SnapTimingKind, { usual: number; slow: number 
   photo: { usual: 12, slow: 22 },
   pdf: { usual: 15, slow: 35 },
   invent: { usual: 10, slow: 18 },
-  // PIN-204: a short planning call, then 3 takes on GPT-6.2 Sol in parallel, then the rule check. From the remix eval
-  // of 2 Dec 2026 (whole remixes, from a laptop); remeasure from ai_usage_events once it is live.
-  remix: { usual: 19, slow: 30 },
+  // PIN-204: a short planning call, then 3 takes on GPT-6.2 Sol in parallel, then the rule check. Production, 2–4 Dec
+  // 2026: 17–25 s typical; the server stops waiting for late takes at 30 s.
+  remix: { usual: 22, slow: 34 },
 };
 
 /** The progress when the countdown reaches zero. After that it only creeps, and never fills until the answer. */
