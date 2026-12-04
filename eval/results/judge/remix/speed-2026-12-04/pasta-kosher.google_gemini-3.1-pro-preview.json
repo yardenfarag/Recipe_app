@@ -1,0 +1,34 @@
+{
+  "caseId": "pasta-kosher",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@minimal"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Both candidates use the exact same approach (hot-smoked salmon instead of bacon to maintain smokiness while adhering to kosher laws regarding meat and dairy)."
+  },
+  "costUsd": 0.009208
+}

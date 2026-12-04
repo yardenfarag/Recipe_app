@@ -1,0 +1,32 @@
+{
+  "caseId": "cake-keto-nonuts",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@minimal",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sunflower seed flour reacts with baking powder and turns green when baked unless an acidic ingredient (like lemon juice or cream of tartar) is added."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sunflower seed flour can turn green when baked with baking powder unless an acid is included in the batter."
+      }
+    ]
+  },
+  "costUsd": 0.014872
+}

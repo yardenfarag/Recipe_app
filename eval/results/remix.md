@@ -18,6 +18,9 @@ One row per model per run. Later runs append here; rerun with the same `--tag` t
 | 2026-12-02 | single | single-2026-12-02 | `anthropic/claude-sonnet-5.5@low` | 21 | 100% | 100% | 4.45 | 4.38 | 4.86 | 4.55 | 9.3 s / 12.0 s | $0.0242 |
 | 2026-12-02 | takes | takes-2026-12-02 | `openai/gpt-6.2-sol@low` | 6 | 100% | 100% | 4.78 | 4.44 | 5.00 | 4.22 | 19.1 s / 30.4 s | $0.0480 |
 | 2026-12-02 | takes | takes-2026-12-02 | `openai/gpt-6-luna` | 6 | 100% | 100% | 4.47 | 4.14 | 4.64 | 4.31 | 9.0 s / 17.8 s | $0.0023 |
+| 2026-12-04 | single | speed-2026-12-04 | `openai/gpt-6.2-sol@none` | 21 | 0% | 0% | – | – | – | – | – / – | – |
+| 2026-12-04 | single | speed-2026-12-04 | `openai/gpt-6.2-sol@minimal` | 21 | 100% | 100% | 4.95 | 4.62 | 4.93 | 4.76 | 22.4 s / 29.5 s | $0.0116 |
+| 2026-12-04 | single | speed-2026-12-04 | `openai/gpt-6.2-sol@low` | 21 | 100% | 100% | 4.86 | 4.48 | 4.98 | 4.69 | 22.4 s / 29.9 s | $0.0105 |
 <!-- history:end -->
 
 <!-- notes:start -->
@@ -41,6 +44,76 @@ Whole remix with Sol (takes pipeline, 6 core cases, tag `takes-2026-12-02`): $0.
 
 Things the judges caught that the code checks don't: Shaoxing wine contains wheat (added to the gluten list afterwards), Parmesan made with animal rennet for halal and vegetarian, sesame oil as a seed oil for paleo, and "high-protein" answers that add 2–5 g a serving while the summary claims 10–40 g.
 <!-- notes:end -->
+
+<!-- run:speed-2026-12-04 -->
+## Run speed-2026-12-04 (2026-12-04)
+
+Pipeline `single` · candidates $0.46 · judges $0.59 (this invocation; cached verdicts cost nothing) · judges: google/gemini-3.1-pro-preview on every case, anthropic/claude-opus-5.5 on core cases. Latency is the wall clock of the whole call from a laptop.
+
+### All cases each model ran
+
+| Model | Cases | Call errors | Rule pass | Goal | Swaps | Steps | Identity | Summary honest (judge) | p50 | p90 | $ per call | $ per answer |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai/gpt-6.2-sol@none` | 21 | 21 | 0% | – | – | – | – | – | – | – | – | – |
+| `openai/gpt-6.2-sol@minimal` | 21 | 0 | 100% | 4.95 | 4.62 | 4.93 | 4.76 | 100% | 22.4 s | 29.5 s | $0.0116 ✅ | $0.0116 |
+| `openai/gpt-6.2-sol@low` | 21 | 0 | 100% | 4.86 | 4.48 | 4.98 | 4.69 | 100% | 22.4 s | 29.9 s | $0.0105 ✅ | $0.0105 |
+
+### Core cases only (21; every model ran these)
+
+| Model | Cases | Call errors | Rule pass | Goal | Swaps | Steps | Identity | Summary honest (judge) | p50 | p90 | $ per call | $ per answer |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai/gpt-6.2-sol@none` | 21 | 21 | 0% | – | – | – | – | – | – | – | – | – |
+| `openai/gpt-6.2-sol@minimal` | 21 | 0 | 100% | 4.95 | 4.62 | 4.93 | 4.76 | 100% | 22.4 s | 29.5 s | $0.0116 ✅ | $0.0116 |
+| `openai/gpt-6.2-sol@low` | 21 | 0 | 100% | 4.86 | 4.48 | 4.98 | 4.69 | 100% | 22.4 s | 29.9 s | $0.0105 ✅ | $0.0105 |
+
+### Judges side by side (all cases)
+
+| Model | gemini-3.1-pro-preview goal / swaps / steps / identity (n) | claude-opus-5.5 goal / swaps / steps / identity (n) |
+|---|---|---|
+| `openai/gpt-6.2-sol@none` | – | – |
+| `openai/gpt-6.2-sol@minimal` | 5.00 / 4.71 / 4.90 / 4.95 (21) | 4.90 / 4.52 / 4.95 / 4.57 (21) |
+| `openai/gpt-6.2-sol@low` | 5.00 / 4.62 / 4.95 / 4.90 (21) | 4.71 / 4.33 / 5.00 / 4.48 (21) |
+
+### Failed code checks (failed / checked)
+
+| Model | allergens | amounts_sane | banned_in_steps | banned_ingredients | carbs_reduced | kosher_meat_dairy | language_kept | olive_oil | protein_source_added | removed_accurate | servings_kept | steps_present | summary_consistent | unit_repeated |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai/gpt-6.2-sol@none` | – | – | – | – | – | – | – | – | – | – | – | – | – | – |
+| `openai/gpt-6.2-sol@minimal` | 0/4 | 0/21 | 0/18 | 0/18 | 0/1 | 0/4 | 0/21 | 0/1 | 0/1 | 0/21 | 0/21 | 0/21 | 0/21 | 2/21 |
+| `openai/gpt-6.2-sol@low` | 0/4 | 0/21 | 0/18 | 0/18 | 0/1 | 0/4 | 0/21 | 0/1 | 0/1 | 0/21 | 0/21 | 0/21 | 0/21 | 4/21 |
+
+### Judge goal ≤ 2
+
+| Case | Model | Judge | Goal | Issues |
+|---|---|---|---|---|
+| – | – | – | – | – |
+
+### Failed checks per case
+
+| Case | Failures |
+|---|---|
+| tenders-kosher | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| tenders-low_carb | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| tenders-mediterranean | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| tenders-high_protein | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| tenders-vegan-nosoy | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| pasta-halal | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| pasta-kosher | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| pasta-vegan | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| burger-kosher | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne)<br>**gpt-6.2-sol@minimal**: unit_repeated (4 slice non-dairy cheddar-style slices)<br>**gpt-6.2-sol@low**: unit_repeated (4 slice pareve cheddar-style slices) |
+| burger-paleo | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne)<br>**gpt-6.2-sol@low**: unit_repeated (4 slice cashew cheese slices made with tapioca starch and coconut oil, without legumes or added sugar) |
+| shrimp-kosher | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| shrimp-gluten_free-nopeanutsesame | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| shrimp-paleo | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| stew-halal | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| stew-keto | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| cake-vegan | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| cake-keto-nonuts | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| shakshuka-vegan | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne)<br>**gpt-6.2-sol@low**: unit_repeated (1 לחם לחם כפרי טבעוני) |
+| shakshuka-keto | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne)<br>**gpt-6.2-sol@minimal**: unit_repeated (6 ביצים ביצים)<br>**gpt-6.2-sol@low**: unit_repeated (0.25 בצל בצל, קצוץ; 0.5 פלפל פלפל אדום, פרוס; 2 עגבניות עגבניות בשלות, קצוצות; 6 ביצים ביצים; 2 אבוקדו אבוקדו) |
+| shakshuka-note-noeggs | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+| porkrice-halal | **gpt-6.2-sol@none**: call failed ([recipeVariant.ts: generateRemixTake] OpenRouter API returne) |
+<!-- /run:speed-2026-12-04 -->
 
 <!-- run:takes-2026-12-02 -->
 ## Run takes-2026-12-02 (2026-12-02)

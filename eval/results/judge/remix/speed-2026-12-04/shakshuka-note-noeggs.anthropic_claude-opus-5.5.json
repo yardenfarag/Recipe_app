@@ -1,0 +1,34 @@
+{
+  "caseId": "shakshuka-note-noeggs",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@minimal"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Plain tofu chunks are a bland stand-in for eggs and could use seasoning or turmeric, but the swap is workable and the GF/egg-free bread is correctly specified."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Same tofu swap. Ladling sauce over the tofu helps a little, but it is still bland and unseasoned. Prep is moved into step 1, which is fine."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates are nearly identical tofu-for-egg swaps with gluten-free bread."
+  },
+  "costUsd": 0.01886
+}

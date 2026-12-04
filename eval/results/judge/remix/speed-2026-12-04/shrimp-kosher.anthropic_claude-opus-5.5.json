@@ -1,0 +1,34 @@
+{
+  "caseId": "shrimp-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@minimal"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Cod is delicate and may flake in a stir-fry, but it is handled gently. The ingredient list has a duplicate 'water' line."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Searing the cod 2 minutes per side may overcook it before it finishes in the sauce. The broccoli loses the splash of water used for steaming."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates are nearly identical: cod, kosher mushroom sauce and dry sherry."
+  },
+  "costUsd": 0.0184
+}

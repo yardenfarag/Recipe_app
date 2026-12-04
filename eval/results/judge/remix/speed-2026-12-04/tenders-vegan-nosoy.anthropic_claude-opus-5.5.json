@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@minimal",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Soy-free seitan and soy-free vegan BBQ sauce are harder to find, and soy-free vegan butter is only moderately available. The 'Removed' list misleadingly includes BBQ sauce and vegetable oil, which were swapped rather than removed."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Same as A: it relies on specialty soy-free products, and the 'Removed' list mislabels swapped items as removed."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates are nearly identical; they differ only in using lemon juice versus cider vinegar for the buttermilk swap."
+  },
+  "costUsd": 0.01842
+}

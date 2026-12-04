@@ -1,0 +1,34 @@
+{
+  "caseId": "porkrice-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@minimal",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Nearly identical to B; mirin replacement is small but adequate."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Odd capitalisation of ingredient names; otherwise solid."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates are essentially the same chicken fried rice with identical swaps and amounts."
+  },
+  "costUsd": 0.016256
+}

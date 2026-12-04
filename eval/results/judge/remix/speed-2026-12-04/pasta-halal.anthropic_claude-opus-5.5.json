@@ -1,0 +1,34 @@
+{
+  "caseId": "pasta-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@minimal",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Adds 'water' to the ingredient list unnecessarily. Otherwise this is a solid halal adaptation."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Setting the bacon aside and folding it back in at the end keeps it crisp, which is a nice touch. No significant issues."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates are nearly identical: turkey bacon, chicken stock and microbial-rennet parmesan-style cheese."
+  },
+  "costUsd": 0.016736
+}

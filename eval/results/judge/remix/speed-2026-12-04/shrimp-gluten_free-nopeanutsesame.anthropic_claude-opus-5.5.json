@@ -1,0 +1,34 @@
+{
+  "caseId": "shrimp-gluten_free-nopeanutsesame",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@minimal",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sesame oil finish dropped with no replacement, so some nutty aroma is lost; otherwise solid, with a sensible label-check step."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sesame oil finish dropped with no replacement; no reminder to check the tamari label for allergens."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Nearly identical remixes; A splits the oil between batches and adds a label check."
+  },
+  "costUsd": 0.017628
+}
