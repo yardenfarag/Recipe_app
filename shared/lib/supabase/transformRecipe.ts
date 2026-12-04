@@ -1,7 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { RecipeAppliance } from '../appliances';
-import { supabase } from './client';
+import { supabase, supabaseEndpoint } from './client';
 import { newSessionId } from '../interactionQueue';
 import { RecipeVariantKey } from '../recipeVariants';
 import { Ingredient, Instruction, RecipeNutrition } from '../../types/recipe';
@@ -135,18 +135,107 @@ function after<T>(ms: number, value: T, timers: ReturnType<typeof setTimeout>[])
   });
 }
 
+/**
+ * A `fetch` for the remix call and its kept-answer reads, or null to go through supabase-js. The phone app sets Expo's
+ * fetch here: on iOS, React Native's networking sometimes stops sending and delivering requests while a remix runs
+ * (4 Dec 2026: nothing left the phone for 90 s after the remix request, then everything went out at once when the
+ * app came back to the foreground). Expo's fetch is a separate native path (PIN-204).
+ */
+export type RemixFetch = (
+  url: string,
+  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; signal?: AbortSignal },
+) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+
+let remixFetch: RemixFetch | null = null;
+
+export function setRemixFetch(fetchImpl: RemixFetch | null): void {
+  remixFetch = fetchImpl;
+}
+
+/** How long to wait for the session before a direct call; it is read from device storage, so this is generous. */
+const SESSION_READ_MS = 5_000;
+
+/** Headers for a direct call as the signed-in user, or null when there is no session (or it can't be read in time). */
+async function directHeaders(timers: ReturnType<typeof setTimeout>[]): Promise<Record<string, string> | null> {
+  const endpoint = supabaseEndpoint();
+  if (!endpoint) return null;
+  const session = await Promise.race([
+    supabase.auth.getSession().then(({ data }) => data.session).catch(() => null),
+    after(SESSION_READ_MS, null, timers),
+  ]);
+  if (!session?.access_token) return null;
+  return {
+    apikey: endpoint.key,
+    authorization: `Bearer ${session.access_token}`,
+    'content-type': 'application/json',
+    accept: 'application/json',
+  };
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** transform-recipe through `remixFetch`, answered like `supabase.functions.invoke` would be. */
+async function invokeDirect(
+  fetchImpl: RemixFetch,
+  body: Record<string, unknown>,
+  signal: AbortSignal,
+  timers: ReturnType<typeof setTimeout>[],
+): Promise<TransformRecipeResult> {
+  const headers = await directHeaders(timers);
+  const endpoint = supabaseEndpoint();
+  if (!headers || !endpoint) return { status: 'failed', code: 'auth_required', message: 'Sign in to remix recipes.' };
+  const res = await fetchImpl(`${endpoint.url}/functions/v1/transform-recipe`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    signal,
+  });
+  const json = parseJson(await res.text()) as (TransformRecipeResult & { error?: string }) | null;
+  if (res.ok && json) return json;
+  return {
+    status: 'failed',
+    message: json?.message ?? json?.error ?? 'Could not reach the recipe adaptation service. Please try again.',
+    code: json?.code,
+    token_balance: json?.token_balance,
+    tokens_required: json?.tokens_required,
+  };
+}
+
+/** One read of the kept answer; null when there is none yet or the read failed. */
+async function readKeptAnswer(requestId: string, signal: AbortSignal, timers: ReturnType<typeof setTimeout>[]) {
+  if (remixFetch) {
+    const headers = await directHeaders(timers);
+    const endpoint = supabaseEndpoint();
+    if (!headers || !endpoint) return null;
+    const res = await remixFetch(
+      `${endpoint.url}/rest/v1/remix_results?select=response&request_id=eq.${encodeURIComponent(requestId)}`,
+      { method: 'GET', headers, signal },
+    );
+    if (!res.ok) return null;
+    const rows = parseJson(await res.text());
+    return Array.isArray(rows) ? ((rows[0] as { response?: unknown } | undefined)?.response ?? null) : null;
+  }
+  const { data, error } = await supabase
+    .from('remix_results')
+    .select('response')
+    .eq('request_id', requestId)
+    .abortSignal(signal)
+    .maybeSingle();
+  return error ? null : (data?.response ?? null);
+}
+
 /** The answer the server kept under this request id, or null when there is none yet (or the read failed or hung). */
 async function keptRemixAnswer(requestId: string, timers: ReturnType<typeof setTimeout>[]): Promise<TransformRecipeResult | null> {
   const controller = new AbortController();
   const read = (async () => {
-    const { data, error } = await supabase
-      .from('remix_results')
-      .select('response')
-      .eq('request_id', requestId)
-      .abortSignal(controller.signal)
-      .maybeSingle();
-    const response = data?.response;
-    if (error || !response || typeof response !== 'object' || Array.isArray(response)) return null;
+    const response = await readKeptAnswer(requestId, controller.signal, timers);
+    if (!response || typeof response !== 'object' || Array.isArray(response)) return null;
     return response as unknown as TransformRecipeResult;
   })().catch(() => null);
   const result = await Promise.race([read, after(REMIX_RECOVER_READ_MS, null, timers)]);
@@ -175,25 +264,33 @@ export async function transformRecipe(
   // (PIN-204), so the app never depends on invoke settling by itself.
   const timeout = after(timeoutMs, timedOut, timers);
 
+  const body = {
+    request_id: requestId,
+    ...(variant !== 'custom' ? { variant } : {}),
+    ...(instruction?.trim() ? { instruction: instruction.trim().slice(0, 400) } : {}),
+    ...(options?.kitchenAutoApply ? { kitchen_auto_apply: true } : {}),
+    ...(options?.takes && options.takes > 1 ? { takes: Math.min(options.takes, REMIX_TAKES) } : {}),
+    recipe: {
+      title: recipe.title,
+      servings: recipe.servings,
+      ingredients: recipe.ingredients,
+      instructions: recipe.instructions,
+      calories: recipe.calories,
+    },
+    recipe_id: recipe.id,
+    original_url: recipe.original_url,
+  };
+
   const call = (async (): Promise<TransformRecipeResult> => {
+    if (remixFetch) {
+      const direct = await invokeDirect(remixFetch, body, controller.signal, timers).catch(
+        (): TransformRecipeResult => ({ status: 'failed', message: 'Could not reach the recipe adaptation service. Please try again.' }),
+      );
+      return controller.signal.aborted ? timedOut : direct;
+    }
     const { data, error } = await supabase.functions.invoke<TransformRecipeResult>('transform-recipe', {
       signal: controller.signal,
-      body: {
-        request_id: requestId,
-        ...(variant !== 'custom' ? { variant } : {}),
-        ...(instruction?.trim() ? { instruction: instruction.trim().slice(0, 400) } : {}),
-        ...(options?.kitchenAutoApply ? { kitchen_auto_apply: true } : {}),
-        ...(options?.takes && options.takes > 1 ? { takes: Math.min(options.takes, REMIX_TAKES) } : {}),
-        recipe: {
-          title: recipe.title,
-          servings: recipe.servings,
-          ingredients: recipe.ingredients,
-          instructions: recipe.instructions,
-          calories: recipe.calories,
-        },
-        recipe_id: recipe.id,
-        original_url: recipe.original_url,
-      },
+      body,
     });
 
     if (controller.signal.aborted) return timedOut;
