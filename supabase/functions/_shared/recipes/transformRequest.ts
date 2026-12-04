@@ -18,6 +18,7 @@ interface RequestBody {
   instruction?: string;
   kitchen_auto_apply?: boolean;
   takes?: unknown;
+  request_id?: unknown;
   recipe_id?: string;
   original_url?: string;
   recipe?: {
@@ -41,6 +42,11 @@ export interface TransformRequest {
    * gets the old answer with only `recipe`.
    */
   takes: number | null;
+  /**
+   * The app's id for this remix (a UUID), or null from an app that sends none. The answer is kept under it, so the
+   * app can fetch an answer it never received, and a resent request gets the kept answer (PIN-204).
+   */
+  requestId: string | null;
   title: string;
   servings: number;
   ingredients: { name: string; quantity: number; unit: string }[];
@@ -141,6 +147,7 @@ export function parseTransformRequest(raw: unknown): TransformRequest {
     variant,
     kitchenAutoApply,
     takes: parseTakes(body.takes),
+    requestId: parseRecipeId(body.request_id),
     title: recipe.title.trim().slice(0, MAX_TITLE_CHARS).trim(),
     servings: repairServings(recipe.servings),
     ingredients,

@@ -37,6 +37,7 @@ Deno.test('a valid request is trimmed and normalised as before', () => {
     variant: 'vegan',
     kitchenAutoApply: false,
     takes: null,
+    requestId: null,
     title: 'Tomato soup',
     servings: 4,
     ingredients: [{ name: 'tomato', quantity: 3, unit: 'pcs' }],
@@ -211,4 +212,11 @@ Deno.test('takes (PIN-204): left out is null, so older apps get the old answer; 
   assertEquals(parseTakes(' 3 '), 3);
   assertEquals(parseTakes('many'), 1);
   assertEquals(parseTakes(true), 1);
+});
+
+Deno.test('request_id: a UUID is kept, anything else is null (PIN-204)', () => {
+  assertEquals(parseTransformRequest({ ...valid(), request_id: ` ${RECIPE_ID} ` }).requestId, RECIPE_ID);
+  assertEquals(parseTransformRequest({ ...valid(), request_id: 'not-a-uuid' }).requestId, null);
+  assertEquals(parseTransformRequest({ ...valid(), request_id: 42 }).requestId, null);
+  assertEquals(parseTransformRequest(valid()).requestId, null);
 });
