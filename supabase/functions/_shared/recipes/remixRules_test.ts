@@ -458,3 +458,21 @@ Deno.test('an "X-free" ingredient is not X: allergies and diets (PIN-204)', () =
   const vegan = checkRemixTake({ original: MASALA, take, variant: 'vegan' }).filter((v) => v.rule === 'forbidden');
   assertEquals(vegan.map((v) => v.ingredient).sort(), ['anchovy paste', 'paneer']);
 });
+
+Deno.test('vegan and dairy-free: a plant cream with a word in its name is not dairy (PIN-206)', () => {
+  const plant = [
+    'unsweetened cashew cooking cream',
+    'unsweetened soy cooking cream',
+    'coconut whipping cream',
+    'oat barista milk',
+    'almond Greek-style yogurt',
+  ];
+  assertEquals(flagged('vegan', plant), []);
+  assertEquals(flagged('dairy_free', plant), []);
+  // Still dairy: a dairy word after "and" or "with", or with no plant base.
+  assertEquals(flagged('vegan', ['rice and cheese sauce', 'coconut with cream', 'heavy whipping cream']), [
+    'rice and cheese sauce',
+    'coconut with cream',
+    'heavy whipping cream',
+  ]);
+});

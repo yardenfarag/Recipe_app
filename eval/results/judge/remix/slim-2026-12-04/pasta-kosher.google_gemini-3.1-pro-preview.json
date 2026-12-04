@@ -1,0 +1,34 @@
+{
+  "caseId": "pasta-kosher",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "google/gemini-3.5-flash@low",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 2,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Mixing soy milk with lemon juice and then simmering it, especially in the presence of wine, will cause the soy milk to curdle and separate into a watery, grainy mess instead of a creamy sauce."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Both candidates take the route of swapping pork for turkey bacon and making the dish dairy-free to comply with Kosher meat-and-dairy rules. They use different dairy-free cream and cheese alternatives."
+  },
+  "costUsd": 0.016598
+}

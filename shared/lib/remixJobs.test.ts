@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./supabase/client', () => ({ supabase: {} }));
 
 import { clearRemixJob, getRemixJob, remixJobKey, resetRemixJobsForTests, startRemixJob, subscribeRemixJobs } from './remixJobs';
-import type { TransformRecipeResult } from './supabase/transformRecipe';
+import type { RemixTake, TransformRecipeResult } from './supabase/transformRecipe';
 
 const recipe = { ingredients: [], instructions: [], servings: 2, summary: 'Tofu instead of chicken.' };
 
@@ -64,5 +64,45 @@ describe('remixJobs', () => {
     expect(remixJobKey({ id: 'abc', original_url: 'u', title: 't' })).toBe('abc');
     expect(remixJobKey({ id: null, original_url: 'u', title: 't' })).toBe('u');
     expect(remixJobKey({ title: 't' })).toBe('title:t');
+  });
+  it('puts the takes so far on the running job, and keeps when the first came (PIN-206)', async () => {
+    const call = deferred();
+    let times = 1000;
+    let push: (takes: RemixTake[]) => void = () => undefined;
+    const done = startRemixJob(
+      'r1',
+      { variant: 'vegan' },
+      (onTakes) => {
+        push = onTakes;
+        return call.promise;
+      },
+      () => times,
+    );
+    const t1 = { id: 't1', name: 'Crispy tofu', summary: 's', key_swaps: [], recipe };
+    const t2 = { ...t1, id: 't2', name: 'Seitan' };
+    times = 13_000;
+    push([t1]);
+    const running = getRemixJob('r1');
+    expect(running?.status === 'running' && running.takes.map((t) => t.id)).toEqual(['t1']);
+    times = 20_000;
+    push([t1, t2]);
+    const later = getRemixJob('r1');
+    expect(later?.status === 'running' && later.firstTakeAt).toBe(13_000);
+    call.resolve({ status: 'ok', takes: [t1, t2] });
+    const job = await done;
+    expect(job.status === 'done' && job.firstTakeAt).toBe(13_000);
+  });
+
+  it('drops takes for a job that was cleared or replaced', async () => {
+    const call = deferred();
+    let push: (takes: RemixTake[]) => void = () => undefined;
+    void startRemixJob('r1', { variant: 'vegan' }, (onTakes) => {
+      push = onTakes;
+      return call.promise;
+    });
+    clearRemixJob('r1');
+    push([{ id: 't1', name: 'x', summary: 's', key_swaps: [], recipe }]);
+    expect(getRemixJob('r1')).toBeUndefined();
+    call.resolve({ status: 'ok', recipe });
   });
 });

@@ -531,6 +531,8 @@ export default {
     "remixTryAgain": "Intentar de nuevo",
     "remixTakesTitle": "Elige tu versión",
     "remixTakesHint": "El mismo plato, distintos caminos. Abre una para ver todo lo que cambia.",
+    "remixMoreComing": "Vienen más versiones…",
+    "remixTakeArrived": "Nueva versión: {{name}}",
     "remixKeySwaps": "Cambios clave",
     "remixSwapFromTo": "{{new}} en lugar de {{old}}",
     "remixSeeFull": "Ver la receta completa",

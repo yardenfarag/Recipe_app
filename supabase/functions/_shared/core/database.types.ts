@@ -1835,20 +1835,23 @@ export type Database = {
       remix_results: {
         Row: {
           created_at: string
+          partial_takes: Json | null
           request_id: string
-          response: Json
+          response: Json | null
           user_id: string
         }
         Insert: {
           created_at?: string
+          partial_takes?: Json | null
           request_id: string
-          response: Json
+          response?: Json | null
           user_id: string
         }
         Update: {
           created_at?: string
+          partial_takes?: Json | null
           request_id?: string
-          response?: Json
+          response?: Json | null
           user_id?: string
         }
         Relationships: []

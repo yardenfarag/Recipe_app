@@ -531,6 +531,8 @@ export default {
     "remixTryAgain": "לנסות שוב",
     "remixTakesTitle": "בחרו גרסה",
     "remixTakesHint": "אותה מנה, דרכים שונות להגיע אליה. פתחו גרסה כדי לראות כל מה שמשתנה.",
+    "remixMoreComing": "עוד גרסאות בדרך…",
+    "remixTakeArrived": "גרסה חדשה: {{name}}",
     "remixKeySwaps": "ההחלפות העיקריות",
     "remixSwapFromTo": "{{new}} במקום {{old}}",
     "remixSeeFull": "למתכון המלא",

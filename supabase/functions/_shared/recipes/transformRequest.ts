@@ -18,6 +18,7 @@ interface RequestBody {
   instruction?: string;
   kitchen_auto_apply?: boolean;
   takes?: unknown;
+  stream?: unknown;
   request_id?: unknown;
   recipe_id?: string;
   original_url?: string;
@@ -42,6 +43,11 @@ export interface TransformRequest {
    * gets the old answer with only `recipe`.
    */
   takes: number | null;
+  /**
+   * PIN-206: the app reads the takes as they are ready (from `remix_results.partial_takes`, by request id), so each one
+   * is kept as it passes. Only with a request id and more than one take.
+   */
+  stream: boolean;
   /**
    * The app's id for this remix (a UUID), or null from an app that sends none. The answer is kept under it, so the
    * app can fetch an answer it never received, and a resent request gets the kept answer (PIN-204).
@@ -103,7 +109,8 @@ export function parseTakes(value: unknown): number | null {
 }
 
 /**
- * transform-recipe's request: `{ variant | instruction, recipe, recipe_id?, original_url?, kitchen_auto_apply?, takes? }`,
+ * transform-recipe's request: `{ variant | instruction, recipe, recipe_id?, original_url?, kitchen_auto_apply?, takes?,
+ * stream?, request_id? }`,
  * checked and trimmed. Only a request with no goal, no title, no named ingredient, or too many ingredients or steps
  * is refused, with the old `{ error }` 400 bodies; fields out of shape are repaired (repairIngredient, repairServings).
  * Like the code it came from, a body that isn't an object (`null`, say) or a non-string `variant` / `instruction`
@@ -141,13 +148,16 @@ export function parseTransformRequest(raw: unknown): TransformRequest {
     .map((text, index) => ({ step: index + 1, text: text.slice(0, MAX_INSTRUCTION_CHARS).trim() }));
 
   const calories = finiteNumber(recipe.calories);
+  const takes = parseTakes(body.takes);
+  const requestId = parseRecipeId(body.request_id);
 
   return {
     instruction,
     variant,
     kitchenAutoApply,
-    takes: parseTakes(body.takes),
-    requestId: parseRecipeId(body.request_id),
+    takes,
+    stream: body.stream === true && requestId !== null && (takes ?? 1) > 1,
+    requestId,
     title: recipe.title.trim().slice(0, MAX_TITLE_CHARS).trim(),
     servings: repairServings(recipe.servings),
     ingredients,

@@ -30,7 +30,12 @@ export type RemixFailure = "limit" | "unrelated" | "no_credits" | "timeout" | "o
  * count against the same per-recipe limit (RECIPE_REMIX_LIMIT) and cost the same: nothing. A remix asks for a few
  * takes (PIN-204); "Make it without these" asks for one, since it has one right answer.
  */
-export async function requestRemix(display: RecipeDisplay, request: RemixRequest, allergies: string | null): Promise<TransformRecipeResult> {
+export async function requestRemix(
+  display: RecipeDisplay,
+  request: RemixRequest,
+  allergies: string | null,
+  onTakes?: (takes: RemixTake[]) => void,
+): Promise<TransformRecipeResult> {
   const { recipe } = display;
   const instruction =
     request.kind === "fix" ? request.instruction : (fitInstruction([request.instruction?.trim() || null, allergies]) ?? undefined);
@@ -47,7 +52,8 @@ export async function requestRemix(display: RecipeDisplay, request: RemixRequest
       original_url: recipe.original_url,
     },
     instruction,
-    { takes: request.kind === "fix" ? 1 : REMIX_TAKES },
+    // A remix's takes show as they are ready (PIN-206).
+    request.kind === "fix" ? { takes: 1 } : { takes: REMIX_TAKES, onTakes },
   );
 }
 
@@ -72,7 +78,7 @@ export function startRemix(display: RecipeDisplay, request: RemixRequest, allerg
   if (!joining) kinds.set(key, request.kind);
   const variant = request.kind === "fix" ? "custom" : request.variant;
   const words = request.instruction?.trim() || undefined;
-  const job = startRemixJob(key, { variant, instruction: words }, () => requestRemix(display, request, allergies));
+  const job = startRemixJob(key, { variant, instruction: words }, (onTakes) => requestRemix(display, request, allergies, onTakes));
   // How each remix ended and how long it took, for the "spins forever" reports (PIN-204). Once per request.
   if (!joining) void job.then((settled) => logRemixAnswer(settled, request.kind === "fix"));
   return job;
@@ -82,6 +88,8 @@ export function startRemix(display: RecipeDisplay, request: RemixRequest, allerg
 export function logRemixAnswer(settled: RemixJob, fix: boolean, now: () => number = Date.now): void {
   logTap("recipe.remix.answer", {
     ms: now() - settled.startedAt,
+    // PIN-206: when the first take showed, for a remix that streamed its takes.
+    ...(settled.status === "done" && settled.firstTakeAt ? { first_take_ms: settled.firstTakeAt - settled.startedAt } : {}),
     status: settled.status,
     code: settled.status === "failed" ? (settled.result.code ?? "none") : "none",
     takes: settled.status === "done" ? settled.takes.length : 0,

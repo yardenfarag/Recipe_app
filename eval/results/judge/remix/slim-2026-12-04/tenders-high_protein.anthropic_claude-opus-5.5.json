@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-high_protein",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": false,
+        "issues": "Much of the protein gain comes from simply adding 0.5 lb more chicken; chickpea flour and yogurt add only moderate protein. Baking changes the fried character, and the summary's 60 g figure is optimistic and leans on the larger portion."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": false,
+        "issues": "Whey isolate in a fried dredge tends to brown fast and turn tough, and simmering yogurt in the glaze risks curdling. The protein gain (~+10 g from whey and the small yogurt portion) is borderline, and the 'Removed' list wrongly claims all the flour and BBQ sauce were removed."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A goes oven-baked with chickpea flour and more chicken; B keeps frying and adds whey to the coating."
+  },
+  "costUsd": 0.020012
+}

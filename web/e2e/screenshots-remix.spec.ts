@@ -6,9 +6,10 @@ import { writeAccountPrefs } from "./prefsSeed";
 import { TEST_USER } from "./testUser";
 
 /**
- * Screenshots of Remix 2.0 (PIN-204) for review: the wait, the takes, one take in full, and the comparison with the
- * original, on phone, tablet and desktop, in English and Hebrew, light and dark. `transform-recipe` is answered here
- * (it calls a paid model), held back until the wait has been taken.
+ * Screenshots of Remix 2.0 (PIN-204) for review: the wait, the first take while more are coming (PIN-206), the takes,
+ * one take in full, and the comparison with the original, on phone, tablet and desktop, in English and Hebrew, light
+ * and dark. `transform-recipe` is answered here (it calls a paid model), held back until the wait has been taken, and
+ * the read of the takes so far (`remix_results`) brings the first take when asked.
  * Only when asked: SCREENSHOTS=<folder> npm run test:e2e -- screenshots-remix
  */
 const OUT = process.env.SCREENSHOTS;
@@ -160,10 +161,21 @@ async function open(browser: Browser, viewport: keyof typeof VIEWPORTS, prefs: P
   return { page, context };
 }
 
-/** Answers `transform-recipe` with the takes once `release` is called; every other function fails loudly. */
+/**
+ * Answers `transform-recipe` with the takes once `release` is called; every other function fails loudly. After
+ * `showFirst`, the read of the takes so far brings the first one (PIN-206).
+ */
 async function holdRemix(page: Page) {
   let release: () => void = () => undefined;
   const released = new Promise<void>((resolve) => (release = resolve));
+  let first = false;
+  await page.route("**/rest/v1/remix_results**", (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(first ? [{ response: null, partial_takes: [TAKES[0]] }] : []),
+    }),
+  );
   await page.route("**/functions/v1/**", async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
@@ -179,7 +191,7 @@ async function holdRemix(page: Page) {
       body: JSON.stringify({ status: "ok", takes: TAKES, recipe: TAKES[0].recipe }),
     });
   });
-  return release;
+  return Object.assign(release, { showFirst: () => (first = true) });
 }
 
 for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
@@ -200,7 +212,13 @@ for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
         await page.waitForTimeout(2500);
         await page.screenshot({ path: name("wait") });
 
+        release.showFirst();
+        await sheet.locator('[data-track="recipe.remix.open_take"]').first().waitFor();
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: name("arriving") });
+
         release();
+        await sheet.getByText("Silken tofu").first().waitFor();
         await sheet.locator('[data-track="recipe.remix.open_take"]').first().waitFor();
         await page.waitForTimeout(1500);
         await page.screenshot({ path: name("takes") });

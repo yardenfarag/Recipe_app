@@ -117,6 +117,13 @@ export const REMIX_RECOVER_EVERY_MS = 4_000;
 /** One read of the kept answer; a read can get lost the same way, so each has its own limit. */
 const REMIX_RECOVER_READ_MS = 6_000;
 
+/**
+ * PIN-206: with `onTakes`, the server keeps each take as soon as it is ready, and the app reads them from the start:
+ * the first take is due at about 12 s, so reading from 6 s every 2 s shows it within about 2 s of being ready.
+ */
+export const REMIX_STREAM_READ_AFTER_MS = 6_000;
+export const REMIX_STREAM_READ_EVERY_MS = 2_000;
+
 /** How many takes the remix sheet asks for (PIN-204). The server makes at most this many. */
 export const REMIX_TAKES = 3;
 
@@ -126,6 +133,12 @@ export interface TransformRecipeOptions {
   takes?: number;
   /** Defaults to REMIX_CLIENT_TIMEOUT_MS. */
   timeoutMs?: number;
+  /**
+   * PIN-206: called with the takes ready so far while the remix runs (only when asking for more than one), each time
+   * the list grows or a take gets its appliances. The list only grows at the end. The promise still settles with the
+   * whole answer; if that never comes, it settles with the takes seen so far.
+   */
+  onTakes?: (takes: RemixTake[]) => void;
 }
 
 /** Settles with `value` after `ms`, or never resolves anything else: for racing a promise that may hang. */
@@ -207,36 +220,65 @@ async function invokeDirect(
   };
 }
 
-/** One read of the kept answer; null when there is none yet or the read failed. */
-async function readKeptAnswer(requestId: string, signal: AbortSignal, timers: ReturnType<typeof setTimeout>[]) {
+type KeptRow = { response?: unknown; partial_takes?: unknown };
+
+/** One read of the kept row; null when there is none yet or the read failed. */
+async function readKeptRow(
+  requestId: string,
+  withTakes: boolean,
+  signal: AbortSignal,
+  timers: ReturnType<typeof setTimeout>[],
+): Promise<KeptRow | null> {
+  const columns = withTakes ? 'response,partial_takes' : 'response';
   if (remixFetch) {
     const headers = await directHeaders(timers);
     const endpoint = supabaseEndpoint();
     if (!headers || !endpoint) return null;
     const res = await remixFetch(
-      `${endpoint.url}/rest/v1/remix_results?select=response&request_id=eq.${encodeURIComponent(requestId)}`,
+      `${endpoint.url}/rest/v1/remix_results?select=${columns}&request_id=eq.${encodeURIComponent(requestId)}`,
       { method: 'GET', headers, signal },
     );
     if (!res.ok) return null;
     const rows = parseJson(await res.text());
-    return Array.isArray(rows) ? ((rows[0] as { response?: unknown } | undefined)?.response ?? null) : null;
+    return Array.isArray(rows) ? ((rows[0] as KeptRow | undefined) ?? null) : null;
   }
   const { data, error } = await supabase
     .from('remix_results')
-    .select('response')
+    .select(columns)
     .eq('request_id', requestId)
     .abortSignal(signal)
     .maybeSingle();
-  return error ? null : (data?.response ?? null);
+  return error ? null : ((data as KeptRow | null) ?? null);
 }
 
-/** The answer the server kept under this request id, or null when there is none yet (or the read failed or hung). */
-async function keptRemixAnswer(requestId: string, timers: ReturnType<typeof setTimeout>[]): Promise<TransformRecipeResult | null> {
+/** The takes kept so far, when the row has a list of them in the app's shape; null otherwise. */
+export function partialTakesOf(value: unknown): RemixTake[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const valid = value.every((take) => {
+    if (!take || typeof take !== 'object') return false;
+    const { id, recipe } = take as { id?: unknown; recipe?: { ingredients?: unknown; instructions?: unknown } };
+    return typeof id === 'string' && !!recipe && Array.isArray(recipe.ingredients) && Array.isArray(recipe.instructions);
+  });
+  return valid ? (value as RemixTake[]) : null;
+}
+
+/**
+ * The row the server kept under this request id: the whole answer, or the takes so far (PIN-206). Null when there is
+ * nothing yet, or the read failed or hung.
+ */
+async function keptRemix(
+  requestId: string,
+  withTakes: boolean,
+  timers: ReturnType<typeof setTimeout>[],
+): Promise<{ answer: TransformRecipeResult | null; takes: RemixTake[] | null } | null> {
   const controller = new AbortController();
   const read = (async () => {
-    const response = await readKeptAnswer(requestId, controller.signal, timers);
-    if (!response || typeof response !== 'object' || Array.isArray(response)) return null;
-    return response as unknown as TransformRecipeResult;
+    const row = await readKeptRow(requestId, withTakes, controller.signal, timers);
+    if (!row) return null;
+    const { response } = row;
+    const answer =
+      response && typeof response === 'object' && !Array.isArray(response) ? (response as unknown as TransformRecipeResult) : null;
+    return { answer, takes: withTakes ? partialTakesOf(row.partial_takes) : null };
   })().catch(() => null);
   const result = await Promise.race([read, after(REMIX_RECOVER_READ_MS, null, timers)]);
   if (result === null) controller.abort();
@@ -251,6 +293,7 @@ export async function transformRecipe(
   options?: TransformRecipeOptions,
 ): Promise<TransformRecipeResult> {
   const timeoutMs = options?.timeoutMs ?? REMIX_CLIENT_TIMEOUT_MS;
+  const streaming = Boolean(options?.onTakes) && (options?.takes ?? 1) > 1;
   const requestId = newSessionId();
   const controller = new AbortController();
   const timers: ReturnType<typeof setTimeout>[] = [];
@@ -270,6 +313,7 @@ export async function transformRecipe(
     ...(instruction?.trim() ? { instruction: instruction.trim().slice(0, 400) } : {}),
     ...(options?.kitchenAutoApply ? { kitchen_auto_apply: true } : {}),
     ...(options?.takes && options.takes > 1 ? { takes: Math.min(options.takes, REMIX_TAKES) } : {}),
+    ...(streaming ? { stream: true } : {}),
     recipe: {
       title: recipe.title,
       servings: recipe.servings,
@@ -309,19 +353,40 @@ export async function transformRecipe(
     return data ?? { status: 'failed', message: 'No response from the recipe adaptation service.' };
   })();
 
-  // Reads the kept answer every few seconds once the answer is due, until the call or the timeout settles first.
+  // Reads the kept row every few seconds once the answer is due, until the call or the timeout settles first. While
+  // streaming (PIN-206), from the start and more often: it brings the takes so far, and then the whole answer.
+  let takesSoFar: RemixTake[] = [];
+  let takesSeen = '';
   const recovered = (async (): Promise<TransformRecipeResult> => {
-    await after(REMIX_RECOVER_AFTER_MS, undefined, timers);
+    await after(streaming ? REMIX_STREAM_READ_AFTER_MS : REMIX_RECOVER_AFTER_MS, undefined, timers);
     while (!settled) {
-      const kept = await keptRemixAnswer(requestId, timers);
-      if (kept) return kept;
-      await after(REMIX_RECOVER_EVERY_MS, undefined, timers);
+      const kept = await keptRemix(requestId, streaming, timers);
+      if (kept?.answer) return kept.answer;
+      if (kept?.takes && !settled) {
+        const seen = JSON.stringify(kept.takes);
+        if (seen !== takesSeen && kept.takes.length >= takesSoFar.length) {
+          takesSeen = seen;
+          takesSoFar = kept.takes;
+          try {
+            options?.onTakes?.(kept.takes);
+          } catch {
+            // The caller's problem; the remix goes on.
+          }
+        }
+      }
+      await after(streaming ? REMIX_STREAM_READ_EVERY_MS : REMIX_RECOVER_EVERY_MS, undefined, timers);
     }
     return new Promise<TransformRecipeResult>(() => undefined);
   })();
 
   try {
-    return await Promise.race([call, recovered, timeout]);
+    const result = await Promise.race([call, recovered, timeout]);
+    // The whole answer never came (or the call failed late), but takes did: they passed the server's checks, and the
+    // remix is already counted, so the cook keeps them.
+    if (result.status !== 'ok' && takesSoFar.length > 0) {
+      return { status: 'ok', ...(variant !== 'custom' ? { variant } : {}), recipe: takesSoFar[0].recipe, takes: takesSoFar };
+    }
+    return result;
   } finally {
     settled = true;
     for (const t of timers) clearTimeout(t);

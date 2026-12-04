@@ -1,11 +1,12 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RemixTake } from "@shared/lib/supabase/transformRecipe";
 
+import { Spinner } from "@/components/ui/Spinner";
 import { tileClasses, TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 
@@ -21,20 +22,27 @@ const REVEAL_FOR_MS = 420;
  *
  * `reveal` builds the tiles in one after another the first time they show, with the Snap reveal's animation
  * (`[data-snap-reveal]` in globals.css), which `prefers-reduced-motion` turns off.
+ *
+ * `pending`: more takes are still being written (PIN-206). A line under the tiles says so, and each take that arrives
+ * later pops in at the end of the list.
  */
 export function RemixTakes({
   takes,
   direction,
   reveal,
+  pending = false,
   onOpen,
 }: {
   takes: RemixTake[];
   /** The recipe text's direction: names, summaries and swaps are in the recipe's language. */
   direction: "ltr" | "rtl";
   reveal: boolean;
+  pending?: boolean;
   onOpen: (take: RemixTake) => void;
 }) {
   const { t } = useTranslation();
+  // The takes there when the list first showed build in with it; later ones pop in by themselves.
+  const [firstCount] = useState(takes.length);
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -45,7 +53,8 @@ export function RemixTakes({
         {takes.map((take, index) => (
           <li
             key={take.id}
-            {...(reveal
+            className={index >= firstCount ? "motion-safe:animate-pop-in" : undefined}
+            {...(reveal && index < firstCount
               ? {
                   "data-reveal": "",
                   style: {
@@ -59,6 +68,7 @@ export function RemixTakes({
           </li>
         ))}
       </ul>
+      {pending ? <Spinner label={t("recipe.remixMoreComing")} className="px-1 text-[15px]" /> : null}
     </div>
   );
 }

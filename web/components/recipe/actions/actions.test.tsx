@@ -180,7 +180,7 @@ describe("RemixSheet", () => {
     expect(screen.getByRole("progressbar")).toBeDefined();
     expect(screen.getByRole("status").textContent).toBe(i18n.t("recipe.remixStatusReading"));
     expect(screen.getByText(i18n.t("recipe.remixLeaveHint"))).toBeDefined();
-    expect(remixLib.transformRecipe).toHaveBeenCalledWith("vegan", expect.objectContaining({ id: "r1" }), "I am allergic to peanuts", { takes: 3 });
+    expect(remixLib.transformRecipe).toHaveBeenCalledWith("vegan", expect.objectContaining({ id: "r1" }), "I am allergic to peanuts", { takes: 3, onTakes: expect.any(Function) });
 
     await answer(takes);
     expect(await screen.findByText("Pick your take")).toBeDefined();
@@ -213,7 +213,7 @@ describe("RemixSheet", () => {
     const field = screen.getByLabelText("What should change?");
     fireEvent.change(field, { target: { value: "for 2, no cream" } });
     fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
-    expect(remixLib.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "for 2, no cream", { takes: 3 });
+    expect(remixLib.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "for 2, no cream", { takes: 3, onTakes: expect.any(Function) });
     await screen.findByText("Pick your take");
   });
 
@@ -288,7 +288,7 @@ describe("RemixSheet", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(remixLib.transformRecipe).toHaveBeenCalledTimes(2);
-    expect(remixLib.transformRecipe).toHaveBeenLastCalledWith("keto", expect.anything(), "I am allergic to peanuts", { takes: 3 });
+    expect(remixLib.transformRecipe).toHaveBeenLastCalledWith("keto", expect.anything(), "I am allergic to peanuts", { takes: 3, onTakes: expect.any(Function) });
     expect(await screen.findByText("Pick your take")).toBeDefined();
   });
 
@@ -317,6 +317,36 @@ describe("RemixSheet", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t save the change");
     expect(onClose).not.toHaveBeenCalled();
     expect(getRemixJob("r1")?.status).toBe("done");
+  });
+
+  it("shows each take as it is ready, says more are coming, and one can be used before the rest (PIN-206)", async () => {
+    let resolve: (value: TransformRecipeResult) => void = () => undefined;
+    let push: (list: RemixTake[]) => void = () => undefined;
+    remixLib.transformRecipe.mockImplementation((_v, _r, _i, options: { onTakes: (list: RemixTake[]) => void }) => {
+      push = options.onTakes;
+      return new Promise<TransformRecipeResult>((done) => (resolve = done));
+    });
+    const onApply = vi.fn().mockResolvedValue(undefined);
+    wrap(sheet({ onApply }));
+    fireEvent.click(screen.getByRole("button", { name: /^Vegan/ }));
+    expect(screen.getByRole("progressbar")).toBeDefined();
+
+    await act(async () => push([oat]));
+    expect(await screen.findByText("Pick your take")).toBeDefined();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByText(i18n.t("recipe.remixMoreComing"))).toBeDefined();
+    // One take of a remix stays a tile while more are coming: it doesn't open by itself.
+    expect(screen.getByRole("button", { name: /Oat milk pancakes/ })).toBeDefined();
+
+    await act(async () => push([oat, banana]));
+    expect(screen.getByRole("button", { name: /Banana pancakes/ })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /Banana pancakes/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Use this one" }));
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ summary: "Banana instead of milk." }), "vegan", false));
+    expect(getRemixJob("r1")).toBeUndefined();
+    await act(async () => resolve(takes));
+    expect(getRemixJob("r1")).toBeUndefined();
   });
 });
 

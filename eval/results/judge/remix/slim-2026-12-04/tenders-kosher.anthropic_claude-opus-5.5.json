@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Lists BBQ sauce as removed although it was only specified as pareve; otherwise solid."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "BBQ sauce is not flagged as kosher or pareve, and some commercial sauces contain dairy or non-kosher ingredients. Lemon juice is not listed as a swap."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Both make nearly identical plant-milk and lemon plus dairy-free fat swaps."
+  },
+  "costUsd": 0.017012
+}

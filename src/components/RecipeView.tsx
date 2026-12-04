@@ -91,7 +91,7 @@ import { keptOriginalLanguage, stampKeptOriginalLanguage } from '@shared/lib/kep
 import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
 import { normalizeRecipeTags, translateRecipeTag } from '@shared/lib/recipeTags';
 import { RecipeVariantKey } from '@shared/lib/recipeVariants';
-import { remixJobKey } from '@shared/lib/remixJobs';
+import { remixJobHasTakes, remixJobKey } from '@shared/lib/remixJobs';
 import { recipeSourceShareUrl, shareRecipe } from '@/lib/shareRecipe';
 import { isApplianceKey, recipeAppliancesOf } from '@shared/lib/appliances';
 import { applianceNameKey } from '@shared/lib/applianceDisplay';
@@ -390,14 +390,16 @@ export function RecipeView({
   useEffect(() => {
     variantModalOpenRef.current = variantModalOpen;
   }, [variantModalOpen]);
-  const [remixReadyShown, setRemixReadyShown] = useState(() => remixJob?.status === 'done' && !variantModalOpen);
-  const lastRemixStatus = useRef(remixJob?.status);
+  // Ready as soon as the first take is (PIN-206), not when the last one is.
+  const remixHasTakes = remixJobHasTakes(remixJob);
+  const [remixReadyShown, setRemixReadyShown] = useState(() => remixHasTakes && !variantModalOpen);
+  const lastRemix = useRef({ status: remixJob?.status, hasTakes: remixHasTakes });
   useEffect(() => {
-    const previous = lastRemixStatus.current;
-    lastRemixStatus.current = remixJob?.status;
-    if (remixJob?.status !== 'done') setRemixReadyShown(false);
-    if (previous !== 'running' || !remixJob || variantModalOpenRef.current) return;
-    if (remixJob.status === 'done') {
+    const previous = lastRemix.current;
+    lastRemix.current = { status: remixJob?.status, hasTakes: remixHasTakes };
+    if (!remixHasTakes) setRemixReadyShown(false);
+    if (previous.status !== 'running' || !remixJob || variantModalOpenRef.current) return;
+    if (remixHasTakes && !previous.hasTakes) {
       setRemixReadyShown(true);
       haptics.remixReady();
     } else if (remixJob.status === 'failed' && remixJob.result.code !== 'auth_required') {

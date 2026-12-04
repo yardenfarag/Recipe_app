@@ -24,7 +24,7 @@ import { fitInstruction } from '@shared/lib/avoidList';
 import { displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
 import { RECIPE_REMIX_LIMIT } from '@shared/lib/quotas';
 import { RECIPE_VARIANTS, RecipeVariantKey } from '@shared/lib/recipeVariants';
-import { clearRemixJob, getRemixJob, startRemixJob, type RemixJob } from '@shared/lib/remixJobs';
+import { clearRemixJob, getRemixJob, startRemixJob } from '@shared/lib/remixJobs';
 import { remixStatusLines } from '@shared/lib/snapProgress';
 import {
   REMIX_TAKES,
@@ -40,7 +40,7 @@ const REMIX_LINES = remixStatusLines();
 const APPLY_AFTER_DISMISS_FALLBACK_MS = 1000;
 
 /** Takes the cook has already seen build in, so reopening the sheet doesn't play it again. */
-const revealedJobs = new WeakSet<RemixJob>();
+const revealedJobs = new Set<string>();
 
 export type RemixApplyOptions = {
   /** The take came from "Make it without these": keep the recipe as it was, so Revert still works later. */
@@ -107,7 +107,10 @@ export function RecipeVariantModal({
   const scrollRef = useRef<ScrollView>(null);
 
   const error = job?.status === 'failed' ? remixError(job.result, t, appLanguage) : null;
-  const takes = job?.status === 'done' ? job.takes : null;
+  // PIN-206: the takes show as they are ready; more may follow while the job is still running.
+  const takes =
+    job?.status === 'done' ? job.takes : job?.status === 'running' && job.takes.length > 0 ? job.takes : null;
+  const moreComing = job?.status === 'running';
   const openTake = takes?.find((take) => take.id === openTakeId) ?? null;
 
   function startRemix(variant: RecipeVariantKey, instructionToSend: string | undefined, kitchenFix: boolean) {
@@ -119,19 +122,24 @@ export function RecipeVariantModal({
     const request = { variant, instruction: instructionToSend };
     if (kitchenFix) markKitchenFixRequest(request);
     setOpenTakeId(null);
-    void startRemixJob(jobKey, request, () =>
+    void startRemixJob(jobKey, request, (onTakes) =>
       transformRecipe(
         variant,
         { title, servings, ingredients, instructions, calories, id: recipeId, original_url: originalUrl },
         instructionToSend,
-        // "Make it without these" has one right answer, so it asks for one take.
-        { takes: kitchenFix ? 1 : REMIX_TAKES },
+        // "Make it without these" has one right answer, so it asks for one take. A remix shows its takes as they are
+        // ready (PIN-206).
+        kitchenFix ? { takes: 1 } : { takes: REMIX_TAKES, onTakes },
       ),
     ).then((settled) => {
       // When the answer reached the app, and how long after the tap. On 2 Dec the server answered in 10 s and the
       // app showed nothing for minutes (PIN-204); this tells a late answer from a lost one if it happens again.
       logTap('recipe.remix.answer', {
         ms: Date.now() - settled.startedAt,
+        // PIN-206: when the first take showed, for a remix that streamed its takes.
+        ...(settled.status === 'done' && settled.firstTakeAt
+          ? { first_take_ms: settled.firstTakeAt - settled.startedAt }
+          : {}),
         status: settled.status,
         code: settled.status === 'failed' ? (settled.result.code ?? 'none') : 'none',
         takes: settled.status === 'done' ? settled.takes.length : 0,
@@ -185,7 +193,8 @@ export function RecipeVariantModal({
   }, []);
 
   function handleUse(take: RemixTake) {
-    if (job?.status !== 'done') return;
+    // A take can be used while the others are still on the way (PIN-206); their answer is then let go.
+    if (!job || job.status === 'failed') return;
     const variant = job.request.variant;
     const kitchenFix = isKitchenFixRequest(job.request);
     const apply = () => onApply(take.recipe, variant, { kitchenFix });
@@ -230,20 +239,28 @@ export function RecipeVariantModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, presetInstruction]);
 
-  // When the answer arrives with the sheet open: say so, buzz, or send a signed-out cook to sign in.
-  const lastStatus = useRef(job?.status);
+  // When takes arrive with the sheet open: buzz and say so for the first, say the name of each one after it (PIN-206).
+  // A failure is read out, or sends a signed-out cook to sign in.
+  const lastSeen = useRef({ status: job?.status, count: takes?.length ?? 0 });
   useEffect(() => {
-    const previous = lastStatus.current;
-    lastStatus.current = job?.status;
-    if (!visible || previous !== 'running' || !job) return;
-    if (job.status === 'done') {
-      haptics.remixReady();
-      const named = job.takes.filter((take) => take.name);
-      announce(
-        named.length > 0
-          ? `${t('recipe.remixTakesTitle')}: ${named.map((take) => take.name).join(', ')}`
-          : `${t('recipe.remixWhatChanged')}: ${job.takes[0]?.summary ?? ''}`,
-      );
+    const previous = lastSeen.current;
+    const shown = takes ?? [];
+    lastSeen.current = { status: job?.status, count: shown.length };
+    if (!visible || previous.status !== 'running' || !job) return;
+    if (shown.length > previous.count) {
+      if (previous.count === 0) {
+        haptics.remixReady();
+        const named = shown.filter((take) => take.name);
+        announce(
+          named.length > 0
+            ? `${t('recipe.remixTakesTitle')}: ${named.map((take) => take.name).join(', ')}`
+            : `${t('recipe.remixWhatChanged')}: ${shown[0]?.summary ?? ''}`,
+        );
+      } else {
+        for (const take of shown.slice(previous.count)) {
+          if (take.name) announce(t('recipe.remixTakeArrived', { name: take.name }));
+        }
+      }
     } else if (job.status === 'failed') {
       if (job.result.code === 'auth_required') {
         clearRemixJob(jobKey);
@@ -261,10 +278,11 @@ export function RecipeVariantModal({
     if (openTakeId && !openTake) setOpenTakeId(null);
   }, [openTake, openTakeId]);
 
-  const reveal = job?.status === 'done' && visible && !revealedJobs.has(job);
+  const revealKey = job ? `${jobKey}:${job.startedAt}` : '';
+  const reveal = Boolean(takes) && visible && !revealedJobs.has(revealKey);
   useEffect(() => {
-    if (reveal && job) revealedJobs.add(job);
-  }, [reveal, job]);
+    if (reveal) revealedJobs.add(revealKey);
+  }, [reveal, revealKey]);
 
   return (
     <SheetModal
@@ -273,7 +291,7 @@ export function RecipeVariantModal({
       onClose={handleClose}
       onDismiss={runPendingApply}
       title={t('recipe.remixTitle')}
-      maxWidth={job?.status === 'done' ? 760 : 520}
+      maxWidth={takes ? 760 : 520}
     >
       <ScrollView
         ref={scrollRef}
@@ -284,7 +302,7 @@ export function RecipeVariantModal({
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         automaticallyAdjustKeyboardInsets
       >
-        {job?.status === 'running' ? (
+        {job?.status === 'running' && !takes ? (
           <View style={{ gap: 16, paddingTop: 8 }}>
             <TimedWait key={job.startedAt} kind="remix" lines={REMIX_LINES} startedAt={job.startedAt} />
             <KitText variant="bodySmall" tone="muted" align="center">
@@ -309,6 +327,7 @@ export function RecipeVariantModal({
           <RemixTakesList
             key={job?.startedAt}
             takes={takes}
+            pending={moreComing}
             reveal={reveal}
             notice={notice}
             onOpen={handleOpenTake}

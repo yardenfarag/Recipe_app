@@ -50,6 +50,38 @@ export const MEASUREMENT_RULES = `- Every ingredient MUST include quantity+unit 
   - Count items (eggs, cloves, slices), pinches, cans, packages: copy the same quantity into BOTH metric and spoons.
 - NEVER put flour, sugar, butter, cheese, meat, chocolate, cocoa, spices, or other solids in ml.`;
 
+/**
+ * A remix take's ingredient (PIN-206): the recipe's own amount and only the conversion it needs. Most of a take's
+ * answer is ingredients, and a take is written at about 35 tokens a second, so `spoons` for an amount already in
+ * cups, or `metric` for one already in grams, was time spent copying. withCopiedAmounts fills those in.
+ */
+export const TAKE_INGREDIENT_SCHEMA = {
+  type: 'object',
+  properties: {
+    name: { type: 'string' },
+    quantity: { type: 'number' },
+    unit: { type: 'string' },
+    metric: {
+      ...INGREDIENT_AMOUNT_SCHEMA,
+      description: 'Only when quantity+unit is not already g, kg, ml or liter, and not a count.',
+    },
+    spoons: {
+      ...INGREDIENT_AMOUNT_SCHEMA,
+      description: 'Only when quantity+unit is in g, kg, ml or liter.',
+    },
+  },
+  required: ['name', 'quantity', 'unit'],
+};
+
+export const TAKE_MEASUREMENT_RULES = `- quantity + unit: the amount in the recipe's own units and language, as the original writes its amounts.
+- If an ingredient has no amount (the original gave none), set quantity to 0 and unit to "" (or "to taste" only when the original says to taste), with no metric or spoons.
+- Each ingredient with an amount gets at most ONE conversion, into the other measuring system. metric and spoons units MUST be canonical English: g, kg, ml, liter, cup, tbsp, tsp, pinch, clove, slice, can, package, stick, or "" for countable pieces.
+  - Amount in cups, spoons, oz, lb or another non-metric unit → add metric: how a cook with a scale or measuring jug measures it. Solids, powders, pastes, butter, cheese, chocolate, meat, pasta, nuts, cocoa, spices, salt, baking powder/soda, honey, syrup → g or kg, NEVER ml. True liquids only (water, milk, stock, oil, vinegar, wine, juice, extracts, soy sauce) → ml or liter.
+  - Amount in g, kg, ml or liter → add spoons: cup / tbsp / tsp when that is a normal kitchen measure (flour, sugar, spices, liquids, oils, butter, cocoa, salt). If cups or spoons are unnatural (a steak, a whole chicken, pasta by weight), leave spoons out. Never oz or lb.
+  - Counts (eggs, cloves, slices, cans, packages, pinches): no metric and no spoons.
+  - Densities: all-purpose flour 1 cup≈120 g; granulated sugar 1 cup≈200 g; packed brown sugar 1 cup≈220 g; butter 1 tbsp≈14 g / 1 cup≈227 g; cocoa 1 cup≈85 g; honey 1 tbsp≈21 g; salt 1 tsp≈6 g; baking powder/soda 1 tsp≈4–5 g; uncooked rice 1 cup≈185 g; oats 1 cup≈90 g; chopped onion 1 cup≈160 g. Liquids: 1 cup=240 ml, 1 tbsp=15 ml, 1 tsp=5 ml.
+  - Round grams and ml to whole numbers (0.5 g allowed under 5 g). For spoons, prefer cups at ≥¼ cup, tbsp at ≥1 tbsp, else tsp.`;
+
 export type IngredientAmount = { quantity: number; unit: string };
 
 export type DualIngredient = {
@@ -134,4 +166,30 @@ export function normalizeDualIngredient(ingredient: DualIngredient): DualIngredi
 
 export function mapDualIngredients(ingredients: DualIngredient[] | undefined): DualIngredient[] {
   return (ingredients ?? []).map((ingredient) => normalizeDualIngredient(ingredient));
+}
+
+const METRIC_KEYS = new Set(['g', 'kg', 'ml', 'liter']);
+const SPOON_KEYS: Record<string, string> = {
+  cup: 'cup',
+  tbsp: 'tbsp',
+  tablespoon: 'tbsp',
+  tsp: 'tsp',
+  teaspoon: 'tsp',
+};
+
+/**
+ * The side a take's model left out because it is the recipe's own amount (PIN-206): grams copied into metric, cups and
+ * spoons copied into spoons, a bare count (2 eggs) into both. Named counts (cloves, cans) are already copied by
+ * normalizeDualIngredient. A side the model wrote is kept.
+ */
+export function withCopiedAmounts(ingredient: DualIngredient): DualIngredient {
+  if (!(ingredient.quantity > 0)) return ingredient;
+  const key = canonicalUnitKey(ingredient.unit.trim());
+  const own = (unit: string): IngredientAmount => ({ quantity: ingredient.quantity, unit });
+  if (key === '') {
+    return { ...ingredient, metric: ingredient.metric ?? own(''), spoons: ingredient.spoons ?? own('') };
+  }
+  if (!ingredient.metric && METRIC_KEYS.has(key)) return { ...ingredient, metric: own(key) };
+  if (!ingredient.spoons && SPOON_KEYS[key]) return { ...ingredient, spoons: own(SPOON_KEYS[key]) };
+  return ingredient;
 }
