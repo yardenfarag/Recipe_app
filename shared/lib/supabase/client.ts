@@ -51,11 +51,18 @@ export function createSupabaseClient(config: SupabaseClientConfig): PinchSupabas
 }
 
 let current: PinchSupabaseClient | null = null;
+let currentEndpoint: { url: string; key: string } | null = null;
 
 /** Creates the app's client. Call it once, at startup, before anything reads `supabase`. */
 export function initSupabaseClient(config: SupabaseClientConfig): PinchSupabaseClient {
   current = createSupabaseClient(config);
+  currentEndpoint = { url: normalizeSupabaseUrl(config.url)!, key: config.key! };
   return current;
+}
+
+/** The project URL and publishable key the app's client uses, for a call made without supabase-js (PIN-204). */
+export function supabaseEndpoint(): { url: string; key: string } | null {
+  return currentEndpoint;
 }
 
 /**
