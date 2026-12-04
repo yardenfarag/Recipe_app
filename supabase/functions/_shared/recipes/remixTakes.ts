@@ -49,16 +49,16 @@ const REPAIR_TIMEOUT_MS = 30_000;
 export const MIN_FULL_TAKE_MS = 18_000;
 /**
  * Once the first take is ready, how long the others get. Takes run in parallel on the same model and prompt, so in a
- * good remix they land within a few seconds of each other; 7 s covers that spread. A take that isn't there by then
- * has stalled or is being repaired or retried, which takes another 12–18 s: waiting for it would roughly double the
- * cook's wait for one more choice.
+ * good remix they land within a few seconds of each other; 10 s covers that spread, even for a long rewrite (a keto
+ * pastry took 18 s for the first take and lost the other two at a 7 s window, 4 Dec 2026). A take that isn't there by
+ * then has stalled or is being repaired or retried: waiting for it would roughly double the cook's wait.
  */
-export const TAKE_GRACE_MS = 7_000;
+export const TAKE_GRACE_MS = 10_000;
 /**
  * From the start of the remix: with at least one take ready, stop waiting here even inside the grace window. The
- * appliances call (Luna, a few seconds) comes after, so the cook has an answer by about 30 s.
+ * appliances call (Luna, a few seconds) comes after, so the cook has an answer by about 35 s at worst.
  */
-export const COLLECT_BY_MS = 25_000;
+export const COLLECT_BY_MS = 30_000;
 /** Kept free for the appliances call after the takes. */
 const APPLIANCES_RESERVE_MS = 4_000;
 /** Per appliances call (Luna, no reasoning: a few seconds). A failed one leaves the recipe's current list. */
