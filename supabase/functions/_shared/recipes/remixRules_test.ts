@@ -136,6 +136,58 @@ Deno.test('keto: flour, starch, sugar and sweet sauces are out; keto swaps pass'
   );
 });
 
+Deno.test('keto: sugar-free sweeteners pass, powdered or not, and "for the dough" is not dough (2 Dec bug)', () => {
+  assertEquals(
+    flagged('keto', [
+      'powdered allulose for the dough',
+      'powdered allulose',
+      'allulose (for the dough)',
+      'powdered erythritol, for dusting',
+      'powdered monk fruit sweetener',
+      'monkfruit',
+      'stevia',
+      'xylitol',
+      'powdered Swerve',
+      'brown sugar substitute',
+      'almond flour para la masa',
+      'mozzarella for the dough',
+      'אבקת אריתריטול לבצק',
+      'אלולוז',
+      'אבקת אלולוז',
+      'ממתיק מונק פרוט',
+      'סוכר קסיליטול',
+      'אבקת סוכר סטיביה',
+    ]),
+    [],
+  );
+  // Real sugar and real dough still count, whatever they are for.
+  assertEquals(
+    flagged('keto', [
+      'powdered sugar',
+      'icing sugar for dusting',
+      'sugar for the dough',
+      'all-purpose flour for the dough',
+      'pizza dough',
+      'אבקת סוכר',
+      'סוכר לבצק',
+      'קמח לבצק',
+    ]),
+    [
+      'powdered sugar',
+      'icing sugar for dusting',
+      'sugar for the dough',
+      'אבקת סוכר',
+      'סוכר לבצק',
+      'all-purpose flour for the dough',
+      'pizza dough',
+      'קמח לבצק',
+    ],
+  );
+  // The purpose note is only dropped for the diet check, and never the start of a name.
+  assertEquals(flagged('gluten_free', ['mozzarella for the dough', 'flour for dusting']), ['flour for dusting']);
+  assertEquals(flagged('keto', ['for the dough: sugar']), ['for the dough: sugar']);
+});
+
 Deno.test('paleo is strict like the Hub check: dairy, grains, legumes, soy, refined sugar, seed oils', () => {
   assertEquals(
     flagged('paleo', ['butter', 'vegetable oil', 'soy sauce', 'peanuts', 'sugar', 'flour', 'black beans']),

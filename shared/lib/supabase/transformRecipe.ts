@@ -2,6 +2,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { RecipeAppliance } from '../appliances';
 import { supabase } from './client';
+import { newSessionId } from '../interactionQueue';
 import { RecipeVariantKey } from '../recipeVariants';
 import { Ingredient, Instruction, RecipeNutrition } from '../../types/recipe';
 
@@ -101,10 +102,20 @@ async function invokeErrorMessage(error: unknown): Promise<{
 }
 
 /**
- * How long the app waits for a remix before giving up. The server's own calls stop at 35 s each, and a take that
- * fails the rule check gets one repair, so a healthy answer comes well within this (PIN-204).
+ * How long the app waits for a remix before giving up. The server answers within about 30 s once a take is ready, and
+ * stops at 55 s, so a healthy answer comes well within this (PIN-204).
  */
-export const REMIX_CLIENT_TIMEOUT_MS = 90_000;
+export const REMIX_CLIENT_TIMEOUT_MS = 75_000;
+
+/**
+ * When to start looking for the kept answer, and how often. On iOS the answer sometimes never reaches the app although
+ * the server sent it (4 Dec 2026), so the app doesn't depend on that one response: the server keeps every answer under
+ * the request id, and the app reads it with short requests of its own (PIN-204).
+ */
+export const REMIX_RECOVER_AFTER_MS = 20_000;
+export const REMIX_RECOVER_EVERY_MS = 4_000;
+/** One read of the kept answer; a read can get lost the same way, so each has its own limit. */
+const REMIX_RECOVER_READ_MS = 6_000;
 
 /** How many takes the remix sheet asks for (PIN-204). The server makes at most this many. */
 export const REMIX_TAKES = 3;
@@ -117,6 +128,32 @@ export interface TransformRecipeOptions {
   timeoutMs?: number;
 }
 
+/** Settles with `value` after `ms`, or never resolves anything else: for racing a promise that may hang. */
+function after<T>(ms: number, value: T, timers: ReturnType<typeof setTimeout>[]): Promise<T> {
+  return new Promise((resolve) => {
+    timers.push(setTimeout(() => resolve(value), ms));
+  });
+}
+
+/** The answer the server kept under this request id, or null when there is none yet (or the read failed or hung). */
+async function keptRemixAnswer(requestId: string, timers: ReturnType<typeof setTimeout>[]): Promise<TransformRecipeResult | null> {
+  const controller = new AbortController();
+  const read = (async () => {
+    const { data, error } = await supabase
+      .from('remix_results')
+      .select('response')
+      .eq('request_id', requestId)
+      .abortSignal(controller.signal)
+      .maybeSingle();
+    const response = data?.response;
+    if (error || !response || typeof response !== 'object' || Array.isArray(response)) return null;
+    return response as unknown as TransformRecipeResult;
+  })().catch(() => null);
+  const result = await Promise.race([read, after(REMIX_RECOVER_READ_MS, null, timers)]);
+  if (result === null) controller.abort();
+  return result;
+}
+
 /** Asks the model to adapt a full recipe for a dietary/lifestyle variant or free-text request. */
 export async function transformRecipe(
   variant: RecipeVariantKey | 'custom',
@@ -125,26 +162,24 @@ export async function transformRecipe(
   options?: TransformRecipeOptions,
 ): Promise<TransformRecipeResult> {
   const timeoutMs = options?.timeoutMs ?? REMIX_CLIENT_TIMEOUT_MS;
+  const requestId = newSessionId();
   const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  let settled = false;
   const timedOut: TransformRecipeResult = {
     status: 'failed',
     code: 'client_timeout',
     message: 'The remix took too long. Try again.',
   };
-  // A race as well as the abort signal: on 2 Dec a remix sat on the spinner after the server had answered
-  // (PIN-204), so the app must never depend on invoke settling by itself.
-  const timeout = new Promise<TransformRecipeResult>((resolve) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      resolve(timedOut);
-    }, timeoutMs);
-  });
+  // A race as well as the abort signal: on 2 and 4 Dec a remix sat on the spinner after the server had answered
+  // (PIN-204), so the app never depends on invoke settling by itself.
+  const timeout = after(timeoutMs, timedOut, timers);
 
   const call = (async (): Promise<TransformRecipeResult> => {
     const { data, error } = await supabase.functions.invoke<TransformRecipeResult>('transform-recipe', {
       signal: controller.signal,
       body: {
+        request_id: requestId,
         ...(variant !== 'custom' ? { variant } : {}),
         ...(instruction?.trim() ? { instruction: instruction.trim().slice(0, 400) } : {}),
         ...(options?.kitchenAutoApply ? { kitchen_auto_apply: true } : {}),
@@ -177,10 +212,22 @@ export async function transformRecipe(
     return data ?? { status: 'failed', message: 'No response from the recipe adaptation service.' };
   })();
 
+  // Reads the kept answer every few seconds once the answer is due, until the call or the timeout settles first.
+  const recovered = (async (): Promise<TransformRecipeResult> => {
+    await after(REMIX_RECOVER_AFTER_MS, undefined, timers);
+    while (!settled) {
+      const kept = await keptRemixAnswer(requestId, timers);
+      if (kept) return kept;
+      await after(REMIX_RECOVER_EVERY_MS, undefined, timers);
+    }
+    return new Promise<TransformRecipeResult>(() => undefined);
+  })();
+
   try {
-    return await Promise.race([call, timeout]);
+    return await Promise.race([call, recovered, timeout]);
   } finally {
-    clearTimeout(timer);
+    settled = true;
+    for (const t of timers) clearTimeout(t);
   }
 }
 

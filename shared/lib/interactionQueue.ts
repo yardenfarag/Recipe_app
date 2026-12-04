@@ -32,6 +32,8 @@ export type InteractionQueueOptions = {
   batchSize?: number;
   maxQueued?: number;
   flushDelayMs?: number;
+  /** A send that has not settled after this long counts as failed (and is retried once). */
+  sendTimeoutMs?: number;
   /** A new session starts when the app comes back after this long away. */
   sessionIdleMs?: number;
 };
@@ -65,6 +67,7 @@ export function createInteractionQueue(options: InteractionQueueOptions) {
     batchSize = 50,
     maxQueued = 500,
     flushDelayMs = 10_000,
+    sendTimeoutMs = 15_000,
     sessionIdleMs = 30 * 60_000,
   } = options;
 
@@ -101,12 +104,20 @@ export function createInteractionQueue(options: InteractionQueueOptions) {
     const batch = queue.splice(0, batchSize);
     const batchSession = sessionId;
     inFlight = (async () => {
+      let timeout: unknown = null;
       try {
-        await send(batchSession, batch);
+        // A send that never settles (iOS sometimes loses the answer, PIN-204) counts as failed, so logging goes on.
+        await Promise.race([
+          send(batchSession, batch),
+          new Promise<never>((_, reject) => {
+            timeout = setTimer(() => reject(new Error('interaction send timed out')), sendTimeoutMs);
+          }),
+        ]);
       } catch {
         const retry = batch.filter((event) => !event.retried).map((e) => ({ ...e, retried: true }));
         queue = [...retry, ...queue].slice(-maxQueued);
       } finally {
+        if (timeout !== null) clearTimer(timeout);
         inFlight = null;
       }
     })();

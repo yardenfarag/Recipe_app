@@ -198,10 +198,14 @@ const RAW_GROUPS = {
       sugar snap, sugar snap peas, snap peas, coconut sugar, palm sugar, date sugar, maple sugar, סוכר קוקוס,
       azucar de coco, кокосов* сахар*, سكر جوز هند, сахарн* горох*
     `,
+    // Keto's sugar-free sweeteners, powdered ones too ("powdered allulose", "אבקת אריתריטול").
     free: `
-      sugar free, sugarless, no sugar, no added sugar, unsweetened, keto, monk fruit, erythritol, stevia, allulose,
-      xylitol, sweetener, ללא סוכר, ממתיק, סטיביה, אריתריטול, sin azucar, edulcorante, stevia,
-      без сахара, сахарозаменител*, подсластител*, стеви*, эритрит*, بدون سكر, خالي من السكر, محلي, ستيفيا
+      sugar free, sugarless, no sugar, no added sugar, unsweetened, keto, monk fruit, monkfruit, erythritol, stevia,
+      allulose, xylitol, sucralose, swerve, sweetener, sugar substitute, sugar replacement, sugar alternative,
+      ללא סוכר, ממתיק, סטיביה, אריתריטול, אלולוז, קסיליטול, מונק פרוט, פרי הנזיר, סוכרלוז, תחליף סוכר,
+      sin azucar, edulcorante, stevia, eritritol, alulosa, xilitol, fruta del monje,
+      без сахара, сахарозаменител*, подсластител*, стеви*, эритрит*, аллюлоз*, ксилит*,
+      بدون سكر, خالي من السكر, محلي, ستيفيا, اريثريتول
     `,
   },
   /** Sweeteners paleo allows and keto doesn't. */
@@ -211,7 +215,10 @@ const RAW_GROUPS = {
       סילאן, סירופ מייפל, מייפל, תמרים, אגבה, sirope de arce, jarabe de arce, datiles, agave,
       кленов* сироп*, финик*, агав*, دبس, تمر, تمور, شراب القيقب
     `,
-    free: `sugar free, sugarless, keto, ללא סוכר, sin azucar, без сахара, بدون سكر`,
+    free: `
+      sugar free, sugarless, keto, monk fruit, monkfruit, erythritol, allulose, stevia, xylitol, sucralose, swerve,
+      ללא סוכר, אריתריטול, אלולוז, סטיביה, מונק פרוט, sin azucar, без сахара, بدون سكر
+    `,
   },
   /** Grains and grain products outside the gluten list, and every flour that isn't nut, seed or coconut. */
   grains: {
@@ -649,6 +656,19 @@ export function ingredientName(name: string): string {
   return name.replace(REPLACES_NOTE, ' ').replace(/\s+/g, ' ').trim() || name.trim();
 }
 
+/**
+ * What an ingredient is for, after its name: "for the dough", "(for dusting)", "para la masa", "для теста", "לבצק",
+ * "للعجين". It says where the ingredient goes, not what it is: "powdered allulose for the dough" is a keto sweetener,
+ * not dough (flagged and repaired for nothing, 2 Dec 2026). Never the start of a name.
+ */
+const PURPOSE_NOTE =
+  /(?<=\S)(?:\s*[,(\[]\s*|\s+)(?:for|to use for|used for|para|для|עבור|בשביל|להכנת|من اجل|من أجل|لاجل|لأجل)\s.*$|(?<=\S)\s+(?:ל|לה)בצק\S*|(?<=\S)\s+(?:لل|ل)عجين\S*/giu;
+
+/** The name without what it is for, as the diet check reads it. */
+export function withoutPurpose(name: string): string {
+  return name.replace(PURPOSE_NOTE, ' ').replace(/\s+/g, ' ').trim() || name.trim();
+}
+
 /** Every rule the take breaks. An empty list means it passed. */
 export function checkRemixTake(input: RemixRuleInput): RemixViolation[] {
   const { original, take, variant } = input;
@@ -698,8 +718,9 @@ export function checkRemixTake(input: RemixRuleInput): RemixViolation[] {
       for (const name of check.find(names)) {
         // One line per ingredient: soy sauce is both soy and gluten for paleo.
         if (seen.has(name)) continue;
-        // "fish-free Schezwan sauce" names what it lacks, not what it has (PIN-204).
-        if (check.find([withoutNegatedPhrases(name)]).length === 0) continue;
+        // "fish-free Schezwan sauce" names what it lacks, not what it has (PIN-204), and "allulose for the dough"
+        // names where it goes.
+        if (check.find([withoutPurpose(withoutNegatedPhrases(name))]).length === 0) continue;
         seen.add(name);
         violations.push({
           rule: 'forbidden',

@@ -5,11 +5,14 @@
  *    goal, such as "Crispy tofu", "Seitan tenders" and "Cauliflower bites" for vegan tenders. If it fails, generic
  *    angles stand in, so the remix still runs.
  * 2. Takes (task `remix_take`), in parallel: the whole recipe for each angle, with its name, swaps and what it removed.
- * 3. Rule check (remixRules.ts) on every take. A failing take gets one repair call with its violations listed, and is
- *    dropped if it still fails.
- * 4. Each surviving take is cut to the database limits, and gets its appliances re-derived when its steps changed.
+ * 3. Rule check (remixRules.ts) on every take, as soon as it arrives. A take that breaks a hard rule (diet, allergy…)
+ *    gets one repair call with its violations listed, and is dropped if it still fails.
+ * 4. Once the first take is ready, the others get TAKE_GRACE_MS to catch up. Whatever isn't ready then is abandoned
+ *    (drop reason `late`), so one stalled call doesn't hold up the takes that are done (52 s remixes, 4 Dec 2026).
+ * 5. Each surviving take is cut to the database limits, and gets its appliances re-derived when its steps changed.
  *
- * Every call runs against one deadline, so the whole remix ends well inside the app's 90 s limit.
+ * Every call runs against one deadline, so the whole remix ends well inside the app's 90 s limit; with a take ready,
+ * it answers by about 30 s.
  */
 
 import { generateLlmJson, resolveTaskModel, sanitizeLlmText } from '../llm/llmClient.ts';
@@ -33,15 +36,48 @@ export const MAX_REMIX_TAKES = 3;
 /** From the start of the request: the remix stops starting new work after this. The app gives up at 90 s. */
 export const REMIX_DEADLINE_MS = 55_000;
 const PLAN_TIMEOUT_MS = 10_000;
-const TAKE_TIMEOUT_MS = 35_000;
+/**
+ * Sol writes a take in 12–18 s. A call still open at 30 s has stalled (the 4 Dec calls hung to 35 s on "The body read
+ * timed out"), and ending it there leaves a one-take remix enough time for its retry on the fallback model.
+ */
+const TAKE_TIMEOUT_MS = 30_000;
 const REPAIR_TIMEOUT_MS = 30_000;
-/** A repair needs at least this long to be worth starting. */
-const MIN_REPAIR_MS = 10_000;
+/**
+ * A retry or a repair writes a whole take, so it needs a take's time to be worth starting: 18 s, the slow end of Sol's
+ * 12–18 s. Every one started with about 13 s timed out (4 Dec 2026).
+ */
+export const MIN_FULL_TAKE_MS = 18_000;
+/**
+ * Once the first take is ready, how long the others get. Takes run in parallel on the same model and prompt, so in a
+ * good remix they land within a few seconds of each other; 7 s covers that spread. A take that isn't there by then
+ * has stalled or is being repaired or retried, which takes another 12–18 s: waiting for it would roughly double the
+ * cook's wait for one more choice.
+ */
+export const TAKE_GRACE_MS = 7_000;
+/**
+ * From the start of the remix: with at least one take ready, stop waiting here even inside the grace window. The
+ * appliances call (Luna, a few seconds) comes after, so the cook has an answer by about 30 s.
+ */
+export const COLLECT_BY_MS = 25_000;
 /** Kept free for the appliances call after the takes. */
 const APPLIANCES_RESERVE_MS = 4_000;
-const APPLIANCES_TIMEOUT_MS = 15_000;
+/** Per appliances call (Luna, no reasoning: a few seconds). A failed one leaves the recipe's current list. */
+const APPLIANCES_TIMEOUT_MS = 8_000;
 const MIN_APPLIANCES_MS = 2_500;
 const MIN_CALL_MS = 5_000;
+
+/** The waiting rules, overridable in tests. */
+export interface RemixTiming {
+  graceMs: number;
+  collectByMs: number;
+  minFullTakeMs: number;
+}
+
+const DEFAULT_TIMING: RemixTiming = {
+  graceMs: TAKE_GRACE_MS,
+  collectByMs: COLLECT_BY_MS,
+  minFullTakeMs: MIN_FULL_TAKE_MS,
+};
 
 /** The take as the app receives it (shared/lib/supabase/transformRecipe.ts, RemixTake). */
 export interface RemixTakePayload {
@@ -57,7 +93,8 @@ export type RemixRecipePayload = Omit<TransformedRecipe, 'usage'> & { appliances
 /**
  * Rules a take may not break and still reach the cook: the diet, the cook's allergies, kosher meat with dairy, and a
  * recipe that is empty, lost its steps or didn't change. The rest (a summary that claims too much, a missing amount,
- * high-protein without a new source) are repaired once when there is time, and the take is kept either way.
+ * high-protein without a new source) are logged and the take is kept as it is: a repair takes as long as a take, so
+ * it would hold up the answer or be abandoned (4 Dec 2026).
  */
 const HARD_RULES = new Set<RemixRuleCode>(['forbidden', 'allergen', 'meat_with_dairy', 'no_ingredients', 'no_steps', 'unchanged']);
 
@@ -65,7 +102,8 @@ export function breaksHardRule(violations: RemixViolation[]): boolean {
   return violations.some((v) => HARD_RULES.has(v.rule));
 }
 
-export type RemixDropReason = 'error' | 'empty' | 'rules' | 'repair_error' | 'no_time' | 'duplicate';
+/** `late`: not ready when the answer went out (its call, retry or repair was abandoned). */
+export type RemixDropReason = 'error' | 'empty' | 'rules' | 'repair_error' | 'no_time' | 'duplicate' | 'late';
 
 export interface RemixRunStats {
   takes_requested: number;
@@ -85,6 +123,12 @@ export interface RemixRunStats {
   /** What fired, as `rule:ingredient`, first check and after repair (at most 20). */
   rule_hits: string[];
   drop_reasons: RemixDropReason[];
+  /** Takes not ready when the answer went out, as `<take number>:<what was running>` (`3:take`, `2:repair`, `1:retry`). */
+  takes_abandoned: string[];
+  /** From the start of the remix to the first take ready, when one was. */
+  first_take_ms?: number;
+  /** From the start of the remix to when it stopped waiting for takes. */
+  takes_ms: number;
   /** The models that wrote the takes and repairs (OpenRouter's slug). */
   take_models: string[];
   plan_model?: string;
@@ -106,6 +150,8 @@ export interface RemixRunOptions {
   /** When to stop starting new work (ms since epoch). */
   deadline: number;
   now?: () => number;
+  /** Tests only: shorter waits. */
+  timing?: Partial<RemixTiming>;
 }
 
 export function clampTakes(value: number): number {
@@ -245,6 +291,8 @@ function ruleInput(input: TransformRecipeInput, draft: RemixTakeDraft) {
 /** Runs the remix. Throws only on a bug; model failures come back as dropped takes (and `error`). */
 export async function runRemix(input: TransformRecipeInput, options: RemixRunOptions): Promise<RemixRunResult> {
   const now = options.now ?? Date.now;
+  const timing: RemixTiming = { ...DEFAULT_TIMING, ...options.timing };
+  const startedAt = now();
   const left = () => options.deadline - now();
   const count = clampTakes(options.takes);
   const usages: LlmUsageSnapshot[] = [];
@@ -269,78 +317,133 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
   }
   const names = angles.map((angle) => angle?.name ?? '');
 
-  // 2. Takes, in parallel.
+  // 2. Takes, in parallel, each checked (and retried or repaired once) as soon as it arrives.
   const takeTimeout = Math.max(MIN_CALL_MS, Math.min(TAKE_TIMEOUT_MS, left() - APPLIANCES_RESERVE_MS));
-  const drafts = await Promise.allSettled(
-    angles.map((angle) => generateRemixTake(input, { angle, otherAngles: names, timeoutMs: takeTimeout })),
-  );
+  const results: (CheckedTake | undefined)[] = angles.map(() => undefined);
+  const stages: ('take' | 'retry' | 'repair')[] = angles.map(() => 'take');
+  const foundAt: RemixViolation[][] = angles.map(() => []);
+  let firstReadyAt: number | undefined;
+  // Set once the answer is being put together: late calls are no longer waited for, counted or followed up.
+  let collected = false;
+  let wake = () => {};
 
-  // 3. Check, and repair once. A take whose call threw (OpenAI refused a prompt as flagged, 2 Dec 2026) is tried once
-  // more on the task's fallback model, which OpenRouter doesn't do for a 400.
+  /** When to stop waiting: the grace window after the first ready take, cut at COLLECT_BY_MS; the deadline at most. */
+  const stopAt = () =>
+    firstReadyAt === undefined
+      ? options.deadline
+      : Math.min(options.deadline, firstReadyAt + timing.graceMs, Math.max(startedAt + timing.collectByMs, firstReadyAt));
+  /** Time for one more whole take (a retry or a repair), or 0 when it couldn't finish before the answer goes out. */
+  const fullTakeBudget = (cap: number) => {
+    const budget = Math.min(cap, left() - APPLIANCES_RESERVE_MS, stopAt() - now());
+    return !collected && budget >= timing.minFullTakeMs ? budget : 0;
+  };
+  const late: CheckedTake = { ok: false, reason: 'late', found: [] };
+
   let repairsTried = 0;
   let retriesTried = 0;
   const fallbackModel = resolveTaskModel('remix_take').fallbacks[0];
-  const checked = await Promise.all(
-    drafts.map(async (settled, index): Promise<CheckedTake> => {
-      const angle = angles[index];
-      let draft: RemixTakeDraft;
-      if (settled.status === 'fulfilled') {
-        draft = settled.value;
-      } else {
-        console.error('[remix] take failed', settled.reason);
-        const retryTimeout = Math.min(TAKE_TIMEOUT_MS, left() - APPLIANCES_RESERVE_MS);
-        if (!fallbackModel || retryTimeout < MIN_REPAIR_MS) {
-          return { ok: false, reason: 'error', found: [], error: settled.reason };
-        }
-        retriesTried += 1;
-        try {
-          draft = await generateRemixTake(input, { angle, otherAngles: names, model: fallbackModel, timeoutMs: retryTimeout });
-        } catch (err) {
-          console.error('[remix] take failed on the fallback too', err);
-          return { ok: false, reason: 'error', found: [], error: settled.reason };
-        }
-      }
-      if (draft.usage) usages.push(draft.usage);
-      const found = checkRemixTake(ruleInput(input, draft));
-      record(found);
-      if (found.length === 0) return { ok: true, draft, angle, found, repaired: false };
-      // An empty answer is the model refusing a request that isn't about the recipe: not something to repair.
-      if (found.some((v) => v.rule === 'no_ingredients')) return { ok: false, reason: 'empty', found };
-      // Only a safety or diet problem keeps a take from the cook; a summary claim or a missing amount is worth one
-      // repair but never costs the take (a strict check dropped every take of two remixes on 2 Dec 2026).
-      const keepable = !breaksHardRule(found);
-      const repairTimeout = Math.min(REPAIR_TIMEOUT_MS, left() - APPLIANCES_RESERVE_MS);
-      if (repairTimeout < MIN_REPAIR_MS) {
-        return keepable ? { ok: true, draft, angle, found, repaired: false } : { ok: false, reason: 'no_time', found };
-      }
-      repairsTried += 1;
+
+  const makeTake = async (index: number): Promise<CheckedTake> => {
+    const angle = angles[index];
+    let draft: RemixTakeDraft;
+    try {
+      draft = await generateRemixTake(input, { angle, otherAngles: names, timeoutMs: takeTimeout });
+    } catch (takeError) {
+      if (collected) return late;
+      console.error('[remix] take failed', takeError);
+      // A take whose call threw (OpenAI refused a prompt as flagged, 2 Dec 2026) is tried once more on the task's
+      // fallback model, which OpenRouter doesn't do for a 400; only when a whole take still fits.
+      const budget = fallbackModel ? fullTakeBudget(TAKE_TIMEOUT_MS) : 0;
+      if (budget === 0) return { ok: false, reason: 'error', found: [], error: takeError };
+      retriesTried += 1;
+      stages[index] = 'retry';
       try {
-        const fixed = await generateRemixTake(input, {
-          angle,
-          otherAngles: names,
-          repair: { draft, violations: describeViolations(found) },
-          timeoutMs: repairTimeout,
-        });
-        if (fixed.usage) usages.push(fixed.usage);
-        const after = checkRemixTake(ruleInput(input, fixed));
-        record(after);
-        if (after.length > 0) {
-          console.warn('[remix] take still breaks the rules after repair', {
-            angle: angle?.name,
-            rules: after.map((v) => `${v.rule}:${v.ingredient ?? ''}`),
-          });
-          if (!breaksHardRule(after)) return { ok: true, draft: fixed, angle, found, repaired: false };
-          if (keepable) return { ok: true, draft, angle, found, repaired: false };
-          return { ok: false, reason: 'rules', found };
-        }
-        return { ok: true, draft: fixed, angle, found, repaired: true };
+        draft = await generateRemixTake(input, { angle, otherAngles: names, model: fallbackModel, timeoutMs: budget });
       } catch (err) {
-        console.error('[remix] repair failed', err);
-        if (keepable) return { ok: true, draft, angle, found, repaired: false };
-        return { ok: false, reason: 'repair_error', found, error: err };
+        if (collected) return late;
+        console.error('[remix] take failed on the fallback too', err);
+        return { ok: false, reason: 'error', found: [], error: takeError };
       }
-    }),
-  );
+    }
+    if (collected) return late;
+    if (draft.usage) usages.push(draft.usage);
+    const found = checkRemixTake(ruleInput(input, draft));
+    foundAt[index] = found;
+    record(found);
+    if (found.length === 0) return { ok: true, draft, angle, found, repaired: false };
+    // An empty answer is the model refusing a request that isn't about the recipe: not something to repair.
+    if (found.some((v) => v.rule === 'no_ingredients')) return { ok: false, reason: 'empty', found };
+    // Only a safety or diet problem keeps a take from the cook (a strict check dropped every take of two remixes on
+    // 2 Dec 2026), and only that is worth a repair.
+    if (!breaksHardRule(found)) return { ok: true, draft, angle, found, repaired: false };
+    const budget = fullTakeBudget(REPAIR_TIMEOUT_MS);
+    if (budget === 0) return { ok: false, reason: 'no_time', found };
+    repairsTried += 1;
+    stages[index] = 'repair';
+    try {
+      const fixed = await generateRemixTake(input, {
+        angle,
+        otherAngles: names,
+        repair: { draft, violations: describeViolations(found) },
+        timeoutMs: budget,
+      });
+      if (collected) return late;
+      if (fixed.usage) usages.push(fixed.usage);
+      const after = checkRemixTake(ruleInput(input, fixed));
+      record(after);
+      if (after.length > 0) {
+        console.warn('[remix] take still breaks the rules after repair', {
+          angle: angle?.name,
+          rules: after.map((v) => `${v.rule}:${v.ingredient ?? ''}`),
+        });
+        if (!breaksHardRule(after)) return { ok: true, draft: fixed, angle, found, repaired: false };
+        return { ok: false, reason: 'rules', found };
+      }
+      return { ok: true, draft: fixed, angle, found, repaired: true };
+    } catch (err) {
+      if (collected) return late;
+      console.error('[remix] repair failed', err);
+      return { ok: false, reason: 'repair_error', found, error: err };
+    }
+  };
+
+  angles.forEach((_, index) => {
+    makeTake(index)
+      .catch((err): CheckedTake => ({ ok: false, reason: 'error', found: [], error: err }))
+      .then((result) => {
+        if (collected) return;
+        results[index] = result;
+        if (result.ok && firstReadyAt === undefined) firstReadyAt = now();
+        wake();
+      });
+  });
+
+  // 3. Wait for every take, or until the grace window after the first ready one closes. The LLM client takes no
+  // abort signal, so a late call isn't cancelled: it runs out on its own timeout and its result is ignored.
+  while (results.some((result) => result === undefined)) {
+    const waitMs = stopAt() - now();
+    if (waitMs <= 0) break;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, waitMs);
+      wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  }
+  collected = true;
+  wake = () => {};
+  const takesMs = now() - startedAt;
+
+  const abandoned: string[] = [];
+  const checked: CheckedTake[] = results.map((result, index) => {
+    if (result) return result;
+    abandoned.push(`${index + 1}:${stages[index]}`);
+    return { ...late, found: foundAt[index] };
+  });
+  if (abandoned.length > 0) {
+    console.warn('[remix] answering without late takes', { abandoned, takes_ms: takesMs });
+  }
 
   // Two takes with the same ingredients aren't two choices: the later one goes.
   const seenLists = new Set<string>();
@@ -351,7 +454,7 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
     seenLists.add(list);
   }
 
-  // 4. Fit to the limits, and re-derive appliances where the steps changed (ADR 017).
+  // 5. Fit to the limits, and re-derive appliances where the steps changed (ADR 017).
   const kept = checked.filter((c): c is Extract<CheckedTake, { ok: true }> => c.ok);
   const applianceTimeout = Math.min(APPLIANCES_TIMEOUT_MS, left() - 500);
   const perTakeAppliances: Record<string, unknown>[] = [];
@@ -396,6 +499,9 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
     rule_codes: [...firedCodes],
     rule_hits: hits,
     drop_reasons: dropped.map((d) => d.reason),
+    takes_abandoned: abandoned,
+    ...(firstReadyAt !== undefined ? { first_take_ms: firstReadyAt - startedAt } : {}),
+    takes_ms: takesMs,
     take_models: takeModels,
     ...(planModel ? { plan_model: planModel } : {}),
   };

@@ -343,3 +343,149 @@ Deno.test('a take whose call is refused (a 400) is tried once more on the fallba
     },
   );
 });
+
+/** A response held back until `release()`, like the 4 Dec call that hung until its timeout. */
+function stalled() {
+  let release = () => {};
+  const response = new Promise<Response>((resolve) => {
+    release = () => resolve(new Response('stalled', { status: 504 }));
+  });
+  return { response, release };
+}
+
+/** Lets the released call finish, so no timer outlives the test. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+Deno.test('a stalled take is abandoned: the others come back once the grace window closes (4 Dec bug)', async () => {
+  const stall = stalled();
+  await withRouter(
+    (kind, text) => {
+      if (kind === 'remix_plan') return completion(PLAN);
+      if (kind === 'appliances') return completion(APPLIANCES);
+      const angle = angleIn(text);
+      if (angle === 'Cauliflower bites') return stall.response;
+      return completion(veganTake(angle, mainFor(angle)));
+    },
+    async () => {
+      const started = Date.now();
+      const run = await runRemix(TENDERS, { takes: 3, deadline: FAR_DEADLINE(), timing: { graceMs: 300 } });
+      const elapsed = Date.now() - started;
+      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu', 'Seitan tenders']);
+      assert(elapsed >= 250 && elapsed < 2_000, `answered after ${elapsed} ms`);
+      assertEquals(run.stats.drop_reasons, ['late']);
+      assertEquals(run.stats.takes_abandoned, ['3:take']);
+      assertEquals(run.stats.takes_dropped, 1);
+      assert(run.stats.first_take_ms !== undefined && run.stats.takes_ms >= 250, JSON.stringify(run.stats));
+      assertEquals(run.error, undefined);
+      stall.release();
+      await settle();
+      assertEquals(run.usages.filter((u) => u.kind === 'remix_take').length, 2, 'a late answer is not counted');
+    },
+  );
+});
+
+Deno.test('with a take ready, the remix stops waiting at COLLECT_BY even inside the grace window', async () => {
+  const stall = stalled();
+  await withRouter(
+    (kind, text) => {
+      if (kind === 'remix_plan') return completion(PLAN);
+      if (kind === 'appliances') return completion(APPLIANCES);
+      const angle = angleIn(text);
+      if (angle !== 'Crispy tofu') return stall.response;
+      return completion(veganTake(angle, mainFor(angle)));
+    },
+    async () => {
+      const started = Date.now();
+      const run = await runRemix(TENDERS, {
+        takes: 3,
+        deadline: FAR_DEADLINE(),
+        timing: { graceMs: 10_000, collectByMs: 200 },
+      });
+      assert(Date.now() - started < 2_000, 'did not wait out the 10 s grace window');
+      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu']);
+      assertEquals(run.stats.takes_abandoned, ['2:take', '3:take']);
+      stall.release();
+      await settle();
+    },
+  );
+});
+
+Deno.test('with no take ready, the remix keeps waiting: a slow single take still comes back', () =>
+  withRouter(
+    async (kind) => {
+      if (kind === 'appliances') return completion(APPLIANCES);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return completion(veganTake('Crispy tofu', 'tofu'));
+    },
+    async () => {
+      const run = await runRemix(TENDERS, { takes: 1, deadline: FAR_DEADLINE(), timing: { graceMs: 0, collectByMs: 0 } });
+      assertEquals(run.takes.length, 1);
+      assertEquals(run.stats.takes_abandoned, []);
+    },
+  ));
+
+Deno.test('no retry without time for a whole take (a 13 s retry always timed out, 4 Dec)', () =>
+  withRouter(
+    (kind) => (kind === 'remix_take' ? new Response('down', { status: 500 }) : completion(APPLIANCES)),
+    async (calls) => {
+      // 20 s left: 16 s for a call after the appliances reserve, under MIN_FULL_TAKE_MS.
+      const run = await runRemix(TENDERS, { takes: 1, deadline: Date.now() + 20_000 });
+      assertEquals(calls.length, 1);
+      assertEquals(run.stats.retries_tried, 0);
+      assert(run.error instanceof Error);
+    },
+  ));
+
+Deno.test('no repair without time for a whole take; the take is dropped', () =>
+  withRouter(
+    (kind) => {
+      if (kind === 'remix_take') return completion(veganTake('Tofu', 'chicken tenders'));
+      throw new Error(`unexpected ${kind}`);
+    },
+    async (calls) => {
+      const run = await runRemix(TENDERS, { takes: 1, deadline: Date.now() + 20_000 });
+      assertEquals(run.takes, []);
+      assertEquals(run.stats.drop_reasons, ['no_time']);
+      assertEquals(run.stats.repairs_tried, 0);
+      assertEquals(calls.length, 1);
+    },
+  ));
+
+Deno.test('no repair when the grace window would close before it could finish', () =>
+  withRouter(
+    async (kind, text) => {
+      if (kind === 'remix_plan') return completion(PLAN);
+      if (kind === 'appliances') return completion(APPLIANCES);
+      const angle = angleIn(text);
+      if (angle === 'Cauliflower bites') {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return completion(veganTake(angle, 'chicken tenders'));
+      }
+      return completion(veganTake(angle, mainFor(angle)));
+    },
+    async (calls) => {
+      const run = await runRemix(TENDERS, { takes: 3, deadline: FAR_DEADLINE(), timing: { graceMs: 2_000 } });
+      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu', 'Seitan tenders']);
+      assertEquals(run.stats.drop_reasons, ['no_time']);
+      assertEquals(run.stats.repairs_tried, 0);
+      assertEquals(calls.some((c) => userText(c).includes('PROBLEMS TO FIX')), false);
+    },
+  ));
+
+Deno.test('a take with only soft problems is kept as it is, without a repair call', () =>
+  withRouter(
+    (kind, text) => {
+      if (kind === 'appliances') return completion(APPLIANCES);
+      assertEquals(text.includes('PROBLEMS TO FIX'), false);
+      const soft = veganTake('Crispy tofu', 'tofu');
+      soft.ingredients.push({ name: 'smoked paprika', quantity: 0, unit: 'tsp' } as (typeof soft.ingredients)[number]);
+      return completion(soft);
+    },
+    async (calls) => {
+      const run = await runRemix(TENDERS, { takes: 1, deadline: FAR_DEADLINE() });
+      assertEquals(run.takes.length, 1);
+      assertEquals(run.stats.repairs_tried, 0);
+      assertEquals(run.stats.rule_codes, ['bad_amount']);
+      assertEquals(calls.map(kindOf), ['remix_take', 'appliances']);
+    },
+  ));
