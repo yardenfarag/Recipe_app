@@ -29,6 +29,8 @@ type SheetModalProps = {
   trackId?: string;
   /** Called once the modal is really on screen (the `Modal`'s own `onShow`). */
   onShow?: () => void;
+  /** iOS: called once the native sheet has finished going away (the `Modal`'s own `onDismiss`). */
+  onDismiss?: () => void;
 };
 
 /** Below this window width the web sheet rises from the bottom, as on a phone; wider, it is a centred card. */
@@ -64,6 +66,7 @@ export function SheetModal({
   headerLeft,
   trackId = 'sheet_modal',
   onShow,
+  onDismiss,
 }: SheetModalProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
@@ -185,6 +188,7 @@ export function SheetModal({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
       onShow={onShow}
+      onDismiss={onDismiss}
     >
       <SafeAreaView
         style={{ flex: 1, backgroundColor: colors.background, ...dirStyle }}
