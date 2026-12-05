@@ -136,6 +136,31 @@ describe("useSnap", () => {
     expect(mocks.inventRecipe).toHaveBeenCalledWith(expect.anything(), url.url, "he", { alreadyGated: true });
   });
 
+  it("guesses a photo of a dish straight away, without asking and without a second food check", async () => {
+    const photo = { type: "photo" as const, base64: "abc", mimeType: "image/jpeg" };
+    mocks.extractRecipeFromImage.mockResolvedValue({ status: "failed", platform: "photo", code: "looks_like_dish", dish_guess: "Poppy seed roll" });
+    mocks.inventRecipeFromImage.mockResolvedValue({ status: "full", platform: "photo", recipe: { ...recipe, extraction_source: "invented" } });
+    const { result } = renderHook(() => useSnap(), { wrapper });
+
+    await act(() => result.current.run({ intent: "extract", source: photo }));
+
+    expect(mocks.inventRecipeFromImage).toHaveBeenCalledWith(expect.anything(), "abc", "image/jpeg", "he", { alreadyGated: true });
+    expect(result.current.offer).toBeNull();
+    expect(mocks.push).toHaveBeenCalledWith("/recipe/preview");
+  });
+
+  it("a photo with no recipe after Extract anyway is guessed too", async () => {
+    const photo = { type: "photo" as const, base64: "abc", mimeType: "image/jpeg" };
+    mocks.extractRecipeFromImage.mockResolvedValue({ status: "failed", platform: "photo", code: "no_recipe" });
+    mocks.inventRecipeFromImage.mockResolvedValue({ status: "full", platform: "photo", recipe: { ...recipe, extraction_source: "invented" } });
+    const { result } = renderHook(() => useSnap(), { wrapper });
+
+    await act(() => result.current.run({ intent: "extract", source: photo }));
+
+    expect(mocks.inventRecipeFromImage).toHaveBeenCalledTimes(1);
+    expect(result.current.offer).toBeNull();
+  });
+
   it("a partial import is free and isn't previewed", async () => {
     mocks.extractRecipe.mockResolvedValue({
       status: "partial",
