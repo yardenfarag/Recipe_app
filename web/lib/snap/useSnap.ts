@@ -111,8 +111,8 @@ function callImport({ intent, source }: SnapJob, language: string, options: RunO
 
 /**
  * Runs a Snap or a Guess the recipe and does what the result calls for, as the mobile app does
- * (src/app/(tabs)/add.tsx): a whole recipe goes to the preview, one already saved opens, a dish offers Guess the
- * recipe, and anything else is a message. Credits are charged by the Edge Functions alone; request ids make a retry
+ * (src/app/(tabs)/add.tsx): a whole recipe goes to the preview, one already saved opens, a photo of a dish is guessed
+ * straight away, a link to one offers Guess the recipe, and anything else is a message. Credits are charged by the Edge Functions alone; request ids make a retry
  * safe (shared/lib/extractionRequestId.ts).
  */
 export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
@@ -127,15 +127,18 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
   const [finished, setFinished] = useState(false);
   const running = useRef(false);
 
-  const run = useCallback(
-    async (next: SnapJob, options: RunOptions = {}) => {
-      if (running.current) return;
+  /** One import, start to finish. Returns the guess to run next when a photo had no written recipe. */
+  const runOnce = useCallback(
+    async (next: SnapJob, options: RunOptions): Promise<SnapJob | null> => {
+      if (running.current) return null;
       running.current = true;
       setBanner(null);
       setOffer(null);
       setFinished(false);
       setJob(next);
       let leaving = false;
+      /** A photo with no written recipe: guessed straight away instead of asking first. */
+      let guessPhoto: SnapSource | null = null;
       try {
         const key = requestKey(next);
         const result = await callImport(next, language, options);
@@ -165,6 +168,12 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
             });
             break;
           case "offer_invent":
+            if (next.source.type === "photo") {
+              // The progress stays up while the guess runs.
+              guessPhoto = next.source;
+              leaving = true;
+              break;
+            }
             setOffer({ source: next.source, dishGuess: outcome.dishGuess, allowExtract: outcome.allowExtract });
             break;
           case "saved":
@@ -222,8 +231,18 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
         // Leaving for another page keeps the progress showing until it opens, instead of flashing the form.
         if (!leaving) setJob(null);
       }
+      return guessPhoto ? { intent: "invent", source: guessPhoto } : null;
     },
     [language, onSettled, router, t, user],
+  );
+
+  const run = useCallback(
+    async (first: SnapJob, options: RunOptions = {}) => {
+      const guess = await runOnce(first, options);
+      // The food check already ran, so the guess doesn't run it again.
+      if (guess) await runOnce(guess, { alreadyGated: true });
+    },
+    [runOnce],
   );
 
   /** Guess the recipe for the dish that was found. The food check already ran, so it isn't run again. */
