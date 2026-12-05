@@ -387,6 +387,12 @@ export default function AddRecipeScreen() {
       return false;
     }
 
+    if (shouldOfferInvent(result.code) && followUp?.kind === "photo") {
+      // A photo with no written recipe is guessed straight away, not left at a question. The food
+      // check already ran, so the guess skips it.
+      return runPhotoInvent(followUp.base64, followUp.mimeType, followUp.source, true);
+    }
+
     if (shouldOfferInvent(result.code) && followUp) {
       setLoading(false);
       setExtractingPhoto(false);
