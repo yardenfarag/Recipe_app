@@ -1,8 +1,9 @@
 // PIN-44 eval entry point. See eval/README.md.
-//   npx deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts <fetch|label|run|judge|report|appliances|translate|pantry|remix> [flags]
+//   npx deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts <fetch|label|run|judge|report|appliances|translate|pantry|clarify|remix> [flags]
 // --unstable-sloppy-imports: translate.ts uses shared/, whose imports have no file extensions.
 
 import { appliancesCommand } from './appliances.ts';
+import { clarifyCommand } from './clarify.ts';
 import { fetchCommand } from './fetch.ts';
 import { labelCommand } from './label.ts';
 import { judgeCommand } from './judge.ts';
@@ -22,6 +23,7 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
   appliances: appliancesCommand,
   translate: translateCommand,
   pantry: pantryCommand,
+  clarify: clarifyCommand,
   remix: remixCommand,
 };
 

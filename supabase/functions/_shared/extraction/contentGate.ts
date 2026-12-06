@@ -8,6 +8,12 @@ import {
   reserveGuestDailyAiUsage,
 } from '../core/dailyAiUsage.ts';
 import { generateLlmJson } from '../llm/llmClient.ts';
+import {
+  type ClarifyingQuestion,
+  cleanClarifyingText,
+  MAX_OPTION_LENGTH,
+  sanitizeClarifyingQuestions,
+} from './clarifyingQuestions.ts';
 import { fetchImageAsBase64 } from './persistThumbnail.ts';
 import {
   CONTENT_GATE_DAILY_LIMIT,
@@ -28,11 +34,35 @@ export type ClassifyContentInput = {
   thumbnailReferer?: string | null;
 };
 
+/**
+ * Ask clarifying questions only below this confidence, and only when the model wrote some
+ * (ADR 035, PIN-64). Set by eval/clarify.ts: with the content_gate model, 0.8 got the most dishes
+ * right while asking on 10% of clear photos or fewer.
+ */
+export const CLARIFY_CONFIDENCE_THRESHOLD = 0.8;
+export const MAX_DISH_CANDIDATES = 3;
+
+/** How sure the gate is of the dish, asked for only by Guess from a photo (`clarify` option). */
+export type DishClarification = {
+  /** 0–1, or null when the model gave no usable number. */
+  confidence: number | null;
+  /** Most likely first. */
+  candidates: string[];
+  questions: ClarifyingQuestion[];
+};
+
+export type ClassifyContentOptions = {
+  /** Also rate the dish guess and write clarifying questions, in this language code. */
+  clarify?: { language: string };
+};
+
 export type ContentGateOk = {
   status: 'ok';
   kind: ContentKind;
   dishGuess: string;
   usage: LlmUsageSnapshot | null;
+  /** Only when `clarify` was asked for and the content is food. */
+  clarification?: DishClarification;
 };
 
 export type ContentGateResult =
@@ -69,9 +99,145 @@ const SCHEMA = {
   required: ['kind', 'dish_guess'],
 };
 
+function clarifyPrompt(language: string): string {
+  const code = /^[a-z]{2}$/i.test(language.trim()) ? language.trim().toLowerCase() : 'en';
+  return `
+
+Also say how sure you are of the dish, for a cook who will write its recipe.
+confidence: 0 to 1, how likely dish_guess is the right dish.
+candidates: your 1-${MAX_DISH_CANDIDATES} most likely dishes, most likely first, as short names.
+questions: ask only when the candidates would be cooked clearly differently (a different main ingredient or protein, cooking method, sweet vs savoury, or cuisine). Then write 1-3 short multiple-choice questions whose 2-4 options come from the candidates. Never ask about garnish, plating or small details. Most photos need no questions: return [] when one dish is clearly most likely, or when the candidates would be cooked the same way.
+Write candidates, questions and options in language code "${code}". Keep each question under 80 characters and each option under 40.
+When kind is unrelated: confidence 0, candidates [], questions [].`;
+}
+
+const CLARIFY_SCHEMA = {
+  type: 'object',
+  properties: {
+    ...SCHEMA.properties,
+    confidence: { type: 'number' },
+    candidates: { type: 'array', items: { type: 'string' } },
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          question: { type: 'string' },
+          options: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['question', 'options'],
+      },
+    },
+  },
+  required: [...SCHEMA.required, 'confidence', 'candidates', 'questions'],
+};
+
+/** Reads the clarify fields of a gate answer. Never throws: missing or invalid parts come back empty. */
+export function parseDishClarification(data: Record<string, unknown>): DishClarification {
+  const rawConfidence = data.confidence;
+  const confidence =
+    typeof rawConfidence === 'number' && Number.isFinite(rawConfidence)
+      ? Math.min(1, Math.max(0, rawConfidence))
+      : null;
+
+  const candidates: string[] = [];
+  if (Array.isArray(data.candidates)) {
+    for (const raw of data.candidates) {
+      const name = cleanClarifyingText(raw, MAX_OPTION_LENGTH);
+      if (!name || candidates.some((c) => c.toLocaleLowerCase() === name.toLocaleLowerCase())) continue;
+      candidates.push(name);
+      if (candidates.length === MAX_DISH_CANDIDATES) break;
+    }
+  }
+
+  return { confidence, candidates, questions: sanitizeClarifyingQuestions(data.questions) };
+}
+
+/**
+ * ADR 035 D1: ask only when the gate is unsure *and* the candidates would make different recipes.
+ * The model signals the second by writing questions. With no usable confidence we guess as today.
+ * `threshold` is for the eval's sweep; production uses the default.
+ */
+export function shouldAskClarifyingQuestions(
+  clarification: DishClarification | undefined,
+  threshold = CLARIFY_CONFIDENCE_THRESHOLD,
+): boolean {
+  if (!clarification || clarification.confidence === null) return false;
+  return (
+    clarification.confidence < threshold &&
+    clarification.candidates.length >= 2 &&
+    clarification.questions.length > 0
+  );
+}
+
+export type InventGatePlan = {
+  runGate: boolean;
+  clarify: boolean;
+  /**
+   * The food check already passed (Extract → "Guess instead?") and the gate runs only to ask.
+   * Its verdict on food then doesn't count: a limit, an error or "unrelated" all mean guess as before.
+   */
+  onlyToAsk: boolean;
+};
+
+/** ADR 035 D2, D5: only photos, only from an app that can show questions, and only once. */
+export function mayAskClarifyingQuestions(opts: {
+  platform: string;
+  canClarify: boolean;
+  questionsDone: boolean;
+}): boolean {
+  return opts.platform === 'photo' && opts.canClarify && !opts.questionsDone;
+}
+
+/**
+ * Whether invent-recipe runs the content gate, and with clarifying questions (ADR 035).
+ * A photo from an app that can show questions is checked even after an earlier food check
+ * (the Extract → "Guess instead?" offer, D7), unless its questions are already done.
+ * Every other request is planned exactly as before PIN-64.
+ */
+export function planInventGate(opts: {
+  platform: string;
+  alreadyGated: boolean;
+  thinSocialPost: boolean;
+  canClarify: boolean;
+  questionsDone: boolean;
+}): InventGatePlan {
+  if (mayAskClarifyingQuestions(opts)) return { runGate: true, clarify: true, onlyToAsk: opts.alreadyGated };
+  return { runGate: !opts.alreadyGated && !opts.thinSocialPost, clarify: false, onlyToAsk: false };
+}
+
+/** The content kind invent-recipe acts on after the gate ran (D7: a re-check only to ask can't reject). */
+export function inventKindAfterGate(plan: InventGatePlan, kind: ContentKind): ContentKind {
+  return plan.onlyToAsk && kind === 'unrelated' ? 'plated_dish' : kind;
+}
+
+/**
+ * Whether a clarify check that failed is run again as the plain food check, so asking never fails a
+ * photo that was guessed before. On "Guess instead?" (`onlyToAsk`) the food check already passed,
+ * so a failure there just guesses.
+ */
+export function retriesPlainGateOnError(plan: InventGatePlan): boolean {
+  return plan.clarify && !plan.onlyToAsk;
+}
+
+/**
+ * The usage-log status of the gate's verdict. An "unrelated" that a re-check only to ask overrode
+ * goes on to a charged recipe, so it is logged apart from real rejections.
+ */
+export function inventGateLogStatus(plan: InventGatePlan, kind: ContentKind): 'ok' | 'rejected' | 'overridden' {
+  if (kind !== 'unrelated') return 'ok';
+  return inventKindAfterGate(plan, kind) === 'unrelated' ? 'rejected' : 'overridden';
+}
+
 export async function classifyContent(
   input: ClassifyContentInput,
-): Promise<{ kind: ContentKind; dishGuess: string; usage: LlmUsageSnapshot | null }> {
+  options: ClassifyContentOptions = {},
+): Promise<{
+  kind: ContentKind;
+  dishGuess: string;
+  usage: LlmUsageSnapshot | null;
+  clarification?: DishClarification;
+}> {
   let imageBase64 = input.imageBase64?.trim() || null;
   let mimeType = input.mimeType ?? 'image/jpeg';
 
@@ -106,12 +272,13 @@ export async function classifyContent(
   }
   parts.push({ text });
 
-  const { data, usage } = await generateLlmJson<{ kind?: string; dish_guess?: string }>({
-    systemPrompt: SYSTEM_PROMPT,
+  const clarify = options.clarify;
+  const { data, usage } = await generateLlmJson<Record<string, unknown>>({
+    systemPrompt: clarify ? SYSTEM_PROMPT + clarifyPrompt(clarify.language) : SYSTEM_PROMPT,
     parts,
-    responseSchema: SCHEMA,
+    responseSchema: clarify ? CLARIFY_SCHEMA : SCHEMA,
     timeoutMs: 20_000,
-    maxOutputTokens: 256,
+    maxOutputTokens: clarify ? 700 : 256,
     kind: 'content_gate',
     context: 'contentGate.ts: classifyContent',
   });
@@ -126,7 +293,8 @@ export async function classifyContent(
         ? data.dish_guess.trim().slice(0, 80)
         : '';
 
-  return { kind, dishGuess, usage };
+  if (!clarify || kind === 'unrelated') return { kind, dishGuess, usage };
+  return { kind, dishGuess, usage, clarification: parseDishClarification(data) };
 }
 
 export async function runContentGate(opts: {
@@ -134,8 +302,9 @@ export async function runContentGate(opts: {
   userId: string | null;
   guestInstallId: string | null;
   input: ClassifyContentInput;
+  options?: ClassifyContentOptions;
 }): Promise<ContentGateResult> {
-  const { admin, userId, guestInstallId, input } = opts;
+  const { admin, userId, guestInstallId, input, options } = opts;
   const usageDate = currentUtcDate();
   const reserved = userId
     ? await reserveDailyAiUsage(admin, userId, 'content_gate', CONTENT_GATE_DAILY_LIMIT, usageDate)
@@ -151,12 +320,13 @@ export async function runContentGate(opts: {
   if (reserved === 'limited') return { status: 'limited' };
 
   try {
-    const classified = await classifyContent(input);
+    const classified = await classifyContent(input, options);
     return {
       status: 'ok',
       kind: classified.kind,
       dishGuess: classified.dishGuess,
       usage: classified.usage,
+      ...(classified.clarification ? { clarification: classified.clarification } : {}),
     };
   } catch (err) {
     if (userId) {
