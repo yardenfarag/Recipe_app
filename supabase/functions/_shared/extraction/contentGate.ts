@@ -36,9 +36,10 @@ export type ClassifyContentInput = {
 
 /**
  * Ask clarifying questions only below this confidence, and only when the model wrote some
- * (ADR 035, PIN-64). Starting value; eval/clarify.ts picks the final one.
+ * (ADR 035, PIN-64). Set by eval/clarify.ts: with the content_gate model, 0.8 got the most dishes
+ * right while asking on 10% of clear photos or fewer.
  */
-export const CLARIFY_CONFIDENCE_THRESHOLD = 0.7;
+export const CLARIFY_CONFIDENCE_THRESHOLD = 0.8;
 export const MAX_DISH_CANDIDATES = 3;
 
 /** How sure the gate is of the dish, asked for only by Guess from a photo (`clarify` option). */

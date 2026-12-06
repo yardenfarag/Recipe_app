@@ -11,6 +11,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ClarifyingQuestion, Clarification } from '../supabase/functions/_shared/extraction/clarifyingQuestions.ts';
 import {
   classifyContent,
+  CLARIFY_CONFIDENCE_THRESHOLD,
   type DishClarification,
   shouldAskClarifyingQuestions,
 } from '../supabase/functions/_shared/extraction/contentGate.ts';
@@ -287,13 +288,13 @@ function report(byModel: Map<string, CaseResult[]>, cases: ClarifyCase[], langua
     '',
     `**Without questions** (today): right dish on ${baseline}/${unclear} unclear (${pct(baseline, unclear)}) and ${baselineClear}/${clear} clear (${pct(baselineClear, clear)}).`,
     '',
-    '## At the production threshold (0.7)',
+    `## At the production threshold (${CLARIFY_CONFIDENCE_THRESHOLD})`,
     '',
     '| Gate model | Clear asked | Unclear asked | Right dish, unclear | Right dish, clear | Useful questions | Gate ms (median) | Gate $ per photo | Errors |',
     '|---|---|---|---|---|---|---|---|---|',
   ];
   for (const [spec, results] of byModel) {
-    const s = summarize(results, 0.7);
+    const s = summarize(results, CLARIFY_CONFIDENCE_THRESHOLD);
     const ms = results.map((r) => r.gate.ms);
     const cost = results.reduce((sum, r) => sum + r.gate.costUsd, 0) / Math.max(1, results.length);
     const errors = results.filter((r) => r.gate.error).length;
@@ -316,13 +317,13 @@ function report(byModel: Map<string, CaseResult[]>, cases: ClarifyCase[], langua
   lines.push('', '⭐ = best threshold for that model under the rule above.');
 
   for (const [spec, results] of byModel) {
-    lines.push('', `## Per photo: ${spec}`, '', '| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |', '|---|---|---|---|---|---|---|---|');
+    lines.push('', `## Per photo: ${spec}`, '', `| Photo | Real dish | Confidence | Candidates | Asked @${CLARIFY_CONFIDENCE_THRESHOLD} | Question → answer | Right without | Right with |`, '|---|---|---|---|---|---|---|---|');
     for (const r of results) {
       const q = r.gate.questions[0];
       const qa = q ? `${q.question} → ${r.answers[0]?.answer ?? '_no matching chip_'}` : '–';
       const conf = r.gate.error ? `error` : r.gate.confidence ?? '–';
       lines.push(
-        `| ${r.testCase.id.replace('clarify-', '')} | ${r.testCase.dish} | ${conf} | ${r.gate.candidates.join(' · ') || '–'} | ${outcomeAt(r, 0.7).asked ? 'yes' : ''} | ${qa.replaceAll('|', '/')} | ${r.rightWithout ? '✅' : '❌'} | ${r.answers.length ? (r.rightWith ? '✅' : '❌') : ''} |`,
+        `| ${r.testCase.id.replace('clarify-', '')} | ${r.testCase.dish} | ${conf} | ${r.gate.candidates.join(' · ') || '–'} | ${outcomeAt(r, CLARIFY_CONFIDENCE_THRESHOLD).asked ? 'yes' : ''} | ${qa.replaceAll('|', '/')} | ${r.rightWithout ? '✅' : '❌'} | ${r.answers.length ? (r.rightWith ? '✅' : '❌') : ''} |`,
       );
     }
   }

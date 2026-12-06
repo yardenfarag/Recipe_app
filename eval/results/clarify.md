@@ -6,17 +6,17 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 
 **Without questions** (today): right dish on 15/20 unclear (75%) and 19/21 clear (90%).
 
-## At the production threshold (0.7)
+## At the production threshold (0.8)
 
 | Gate model | Clear asked | Unclear asked | Right dish, unclear | Right dish, clear | Useful questions | Gate ms (median) | Gate $ per photo | Errors |
 |---|---|---|---|---|---|---|---|---|
 | mistralai/mistral-small-2603 | 0/21 ✅ | 0/20 | 15/20 (75%) | 19/21 | 0/0 | 1628 | 0.00034 | 0 |
-| openai/gpt-5.4-nano | 10/21 ❌ | 18/20 | 16/20 (80%) | 19/21 | 13/28 | 2170 | 0.00051 | 0 |
-| google/gemini-2.5-flash-lite | 0/21 ✅ | 0/20 | 15/20 (75%) | 19/21 | 0/0 | 1148 | 0.00010 | 0 |
-| openai/gpt-6-luna | 0/21 ✅ | 3/20 | 15/20 (75%) | 19/21 | 0/3 | 2268 | 0.00027 | 0 |
-| qwen/qwen3.8-flash | 0/21 ✅ | 2/20 | 15/20 (75%) | 19/21 | 0/2 | 3727 | 0.00024 | 0 |
+| openai/gpt-5.4-nano | 13/21 ❌ | 20/20 | 17/20 (85%) | 19/21 | 16/33 | 2170 | 0.00051 | 0 |
+| google/gemini-2.5-flash-lite | 0/21 ✅ | 1/20 | 16/20 (80%) | 19/21 | 1/1 | 1148 | 0.00010 | 0 |
+| openai/gpt-6-luna | 1/21 ✅ | 9/20 | 16/20 (80%) | 19/21 | 6/10 | 2268 | 0.00027 | 0 |
+| qwen/qwen3.8-flash | 1/21 ✅ | 5/20 | 15/20 (75%) | 19/21 | 4/6 | 3727 | 0.00024 | 0 |
 | anthropic/claude-sonnet-5.5@low | 1/21 ✅ | 8/20 | 17/20 (85%) | 19/21 | 6/9 | 2867 | 0.00639 | 0 |
-| thinkingmachines/inkling-2-mini | 0/21 ✅ | 3/20 | 15/20 (75%) | 19/21 | 1/3 | 1793 | 0.00011 | 0 |
+| thinkingmachines/inkling-2-mini | 1/21 ✅ | 7/20 | 17/20 (85%) | 19/21 | 4/8 | 1793 | 0.00011 | 0 |
 
 ## Threshold sweep
 
@@ -55,7 +55,7 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 
 ## Per photo: mistralai/mistral-small-2603
 
-| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+| Photo | Real dish | Confidence | Candidates | Asked @0.8 | Question → answer | Right without | Right with |
 |---|---|---|---|---|---|---|---|
 | u-wiener-schnitzel | Veal schnitzel | 0.95 | pork chop with herb crust and mashed pot · chicken cutlet with herb crust and mashe · veal cutlet with herb crust and mashed p |  | What is the main protein? → veal | ✅ | ✅ |
 | u-chicken-schnitzel | Chicken schnitzel | 0.98 | French toast · Bread pudding · Eggy bread |  | – | ❌ |  |
@@ -101,10 +101,10 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 
 ## Per photo: openai/gpt-5.4-nano
 
-| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+| Photo | Real dish | Confidence | Candidates | Asked @0.8 | Question → answer | Right without | Right with |
 |---|---|---|---|---|---|---|---|
 | u-wiener-schnitzel | Veal schnitzel | 0.34 | breaded schnitzel · chicken parmesan cutlet · breaded pork cutlet | yes | Which main protein is it? → _no matching chip_ | ✅ |  |
-| u-chicken-schnitzel | Chicken schnitzel | 0.72 | Breaded schnitzel · Chicken cutlet · Fish and chips |  | Which main protein is it? → Chicken cutlet | ❌ | ✅ |
+| u-chicken-schnitzel | Chicken schnitzel | 0.72 | Breaded schnitzel · Chicken cutlet · Fish and chips | yes | Which main protein is it? → Chicken cutlet | ❌ | ✅ |
 | u-tonkatsu | Pork cutlet (tonkatsu) | 0.66 | Breaded fried pork cutlet with sauce · Chicken schnitzel with sauce · Breaded fried cutlet (pork) with Worcest | yes | Is the main meat pork or chicken? → Pork | ✅ | ✅ |
 | u-grilled-cod | Grilled cod | 0.52 | Coconut macaroons · Shortbread cookies · Sugar cookies | yes | Which dough is it mainly made from? → _no matching chip_ | ❌ |  |
 | u-chicken-breast | Grilled chicken breast | 0.36 | Grilled chicken with sausage and zucchin · Sausage with roasted vegetables and chic · Roasted chicken with grilled zucchini | yes | Which main protein is featured? → Chicken | ✅ | ✅ |
@@ -117,18 +117,18 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | u-chickpea-curry | Chickpea curry | 0.58 | Chana masala (chickpea curry) · Lentil dal with beans · Spanish-style chickpea stew | yes | What is the main legume? → Chickpeas | ✅ | ✅ |
 | u-chicken-curry | Chicken curry | 0.45 | Tropical yellow curry with potatoes and · Japanese-style curry rice · Curry stew with boiled eggs | yes | What is the curry main protein? → Chicken or meat | ❌ | ✅ |
 | u-veggie-burger | Veggie burger | 0.68 | BBQ pulled pork sandwich · Smoked brisket sandwich · Reuben sandwich | yes | Which main protein is it? → _no matching chip_ | ✅ |  |
-| u-pork-dumplings | Pork dumplings | 0.72 | Boiled dumplings (wontons) · Steamed dumplings · Pierogi |  | Which main filling is it? → Meat (pork/chicken) | ✅ | ✅ |
+| u-pork-dumplings | Pork dumplings | 0.72 | Boiled dumplings (wontons) · Steamed dumplings · Pierogi | yes | Which main filling is it? → Meat (pork/chicken) | ✅ | ✅ |
 | u-shrimp-tacos | Shrimp tacos | 0.45 | Cilantro-lime shrimp tacos with guacamol · Fish tacos with guacamole · Shrimp burritos with guacamole | yes | Main cooked protein in the filling? → Shrimp | ✅ | ✅ |
 | u-savoury-crepe | Savoury buckwheat crepe (galette) | 0.63 | Ham and cheese crêpe with fried egg · Buckwheat galette with ham and egg · Crepe with ham and egg | yes | Which main pastry is it? → _no matching chip_ | ✅ |  |
 | u-beef-tacos | Beef tacos | 0.58 | Steak burrito bowl with avocado · Tacos with steak and avocado crema · Fajita burrito with avocado crema | yes | Is the main base a tortilla or a bowl/rice? → _no matching chip_ | ✅ |  |
 | u-swedish-meatballs | Swedish meatballs (beef and pork) | 0.62 | Swedish meatballs with egg noodles · Italian-style meatballs with pasta · Chicken meatballs with pasta | yes | Are the meatballs made from beef/pork or chicken? → Beef/pork | ✅ | ✅ |
 | u-fish-fingers | Fish fingers | 0.35 | Fried breaded chicken · Fried breaded pork cutlet · Chicken with sausage pieces | yes | Main protein is which? → _no matching chip_ | ✅ |  |
-| c-grilled-salmon | Grilled salmon | 0.74 | Grilled salmon salad · Grilled trout salad · Grilled chicken salad |  | Which main protein is it? → Salmon | ✅ | ✅ |
+| c-grilled-salmon | Grilled salmon | 0.74 | Grilled salmon salad · Grilled trout salad · Grilled chicken salad | yes | Which main protein is it? → Salmon | ✅ | ✅ |
 | c-margherita | Margherita pizza | 0.86 | Margherita pizza · Mozzarella pizza · Tomato-basil pizza |  | – | ✅ |  |
-| c-nigiri | Nigiri sushi | 0.78 | Tuna nigiri · Salmon nigiri · Tuna sashimi |  | Is the main fish tuna or salmon? → _no matching chip_ | ✅ |  |
+| c-nigiri | Nigiri sushi | 0.78 | Tuna nigiri · Salmon nigiri · Tuna sashimi | yes | Is the main fish tuna or salmon? → _no matching chip_ | ✅ |  |
 | c-shakshuka | Shakshuka | 0.78 | Spinach tomato shakshuka · Eggs with spinach and tomato sauce (brea · Shakshuka with greens and feta |  | – | ❌ |  |
 | c-carbonara | Spaghetti carbonara | 0.86 | Carbonara pasta · Spaghetti carbonara with bacon · Bacon spaghetti |  | What’s the main sauce base? → Egg & cheese (carbonara) | ✅ | ✅ |
-| c-caesar-salad | Caesar salad | 0.78 | Caesar salad · Romaine Caesar with bacon · Caesar salad with Parmesan |  | Is the salad made with what main greens? → _no matching chip_ | ❌ |  |
+| c-caesar-salad | Caesar salad | 0.78 | Caesar salad · Romaine Caesar with bacon · Caesar salad with Parmesan | yes | Is the salad made with what main greens? → _no matching chip_ | ❌ |  |
 | c-pancakes | Pancakes | 0.78 | Bacon-topped pancakes · Bacon breakfast pancakes · Pancakes with bacon |  | – | ✅ |  |
 | c-croissant | Croissant | 0.92 | Croissant · Brioche · Danish pastry |  | – | ✅ |  |
 | c-hummus | Hummus | 0.62 | Hummus with chickpeas and paprika · Baba ghanoush with chickpeas · Chickpea stew on hummus | yes | Which base is visible under the chickpeas? → Hummus (creamy chickpea dip) | ✅ | ✅ |
@@ -147,14 +147,14 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 
 ## Per photo: google/gemini-2.5-flash-lite
 
-| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+| Photo | Real dish | Confidence | Candidates | Asked @0.8 | Question → answer | Right without | Right with |
 |---|---|---|---|---|---|---|---|
 | u-wiener-schnitzel | Veal schnitzel | 0.9 | Wiener Schnitzel · Cotoletta alla Milanese · Pork Schnitzel |  | What type of meat is used? → Veal | ✅ | ✅ |
 | u-chicken-schnitzel | Chicken schnitzel | 0.9 | Wiener Schnitzel · Breaded Pork Cutlet · Chicken Schnitzel |  | – | ❌ |  |
 | u-tonkatsu | Pork cutlet (tonkatsu) | 0.9 | Pork cutlet with sauce · Chicken cutlet with sauce · Fried fish with sauce |  | What type of meat is in the cutlet? → Pork | ✅ | ✅ |
 | u-grilled-cod | Grilled cod | 0.7 | coconut cookies · rice crackers · shortbread |  | – | ❌ |  |
 | u-chicken-breast | Grilled chicken breast | 0.9 | Grilled chicken with zucchini · Pan-seared chicken with zucchini · Baked chicken with zucchini |  | – | ✅ |  |
-| u-lamb-kebab | Lamb kebab | 0.7 | Kofta · Kebab · Meatballs |  | What is the main ingredient? → Ground lamb | ❌ | ✅ |
+| u-lamb-kebab | Lamb kebab | 0.7 | Kofta · Kebab · Meatballs | yes | What is the main ingredient? → Ground lamb | ❌ | ✅ |
 | u-chicken-kebab | Chicken kebab | 0.9 | Chicken shish kebab · Chicken shawarma · Doner kebab |  | – | ✅ |  |
 | u-lamb-stew | Lamb stew | 0.9 | lamb stew · beef stew · eggplant stew |  | – | ✅ |  |
 | u-pulled-pork | Pulled pork sandwich | 0.89 | Pulled Pork Slider · BBQ Pork Sandwich · Shredded Pork Bun |  | – | ✅ |  |
@@ -193,19 +193,19 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 
 ## Per photo: openai/gpt-6-luna
 
-| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+| Photo | Real dish | Confidence | Candidates | Asked @0.8 | Question → answer | Right without | Right with |
 |---|---|---|---|---|---|---|---|
-| u-wiener-schnitzel | Veal schnitzel | 0.76 | breaded fried pork cutlet · breaded fried chicken cutlet · breaded fried veal cutlet |  | Which protein is the cutlet made from? → veal | ✅ | ✅ |
-| u-chicken-schnitzel | Chicken schnitzel | 0.73 | breaded fried pork cutlet · chicken schnitzel · breaded fried fish |  | Which main protein is the cutlet? → chicken | ❌ | ✅ |
+| u-wiener-schnitzel | Veal schnitzel | 0.76 | breaded fried pork cutlet · breaded fried chicken cutlet · breaded fried veal cutlet | yes | Which protein is the cutlet made from? → veal | ✅ | ✅ |
+| u-chicken-schnitzel | Chicken schnitzel | 0.73 | breaded fried pork cutlet · chicken schnitzel · breaded fried fish | yes | Which main protein is the cutlet? → chicken | ❌ | ✅ |
 | u-tonkatsu | Pork cutlet (tonkatsu) | 0.95 | Pork tonkatsu · Chicken katsu |  | – | ✅ |  |
 | u-grilled-cod | Grilled cod | 0.48 | cassava cakes · taro cakes · rice cakes | yes | Which main ingredient are these cakes made from? → _no matching chip_ | ❌ |  |
 | u-chicken-breast | Grilled chicken breast | 0.87 | Grilled chicken with zucchini · Baked chicken with zucchini · Grilled fish with zucchini |  | – | ✅ |  |
 | u-lamb-kebab | Lamb kebab | 0.57 | Spicy fried chicken · Chicken pakora · Fried fish | yes | What is the main ingredient? → _no matching chip_ | ❌ |  |
-| u-chicken-kebab | Chicken kebab | 0.76 | Chicken shawarma wrap · Chicken kebab wrap · Chicken fajita wrap |  | Which style should the recipe use? → Chicken shawarma wrap | ✅ | ✅ |
+| u-chicken-kebab | Chicken kebab | 0.76 | Chicken shawarma wrap · Chicken kebab wrap · Chicken fajita wrap | yes | Which style should the recipe use? → Chicken shawarma wrap | ✅ | ✅ |
 | u-lamb-stew | Lamb stew | 0.64 | Turkish lamb stew · Turkish beef stew · Chicken stew |  | – | ✅ |  |
-| u-pulled-pork | Pulled pork sandwich | 0.78 | Pulled pork sandwich · Barbecue beef sandwich |  | Which meat is in the sandwich? → Pulled pork sandwich | ✅ | ✅ |
+| u-pulled-pork | Pulled pork sandwich | 0.78 | Pulled pork sandwich · Barbecue beef sandwich | yes | Which meat is in the sandwich? → Pulled pork sandwich | ✅ | ✅ |
 | u-tofu-stir-fry | Tofu stir-fry | 0.69 | Stir-fried noodles with chicken · Stir-fried noodles with pork · Vegetable stir-fried noodles | yes | Which protein is in the noodles? → _no matching chip_ | ❌ |  |
-| u-paneer-tikka | Paneer tikka | 0.76 | Tandoori paneer tikka · Tandoori chicken tikka |  | What is the main ingredient on the skewer? → Paneer | ✅ | ✅ |
+| u-paneer-tikka | Paneer tikka | 0.76 | Tandoori paneer tikka · Tandoori chicken tikka | yes | What is the main ingredient on the skewer? → Paneer | ✅ | ✅ |
 | u-chickpea-curry | Chickpea curry | 0.88 | Chickpea curry · Chana masala |  | – | ✅ |  |
 | u-chicken-curry | Chicken curry | 0.81 | Vegetable curry rice bowl · Japanese curry rice · Vegetable stew with rice |  | Which dish is it? → _no matching chip_ | ❌ |  |
 | u-veggie-burger | Veggie burger | 0.98 | burger and fries |  | – | ✅ |  |
@@ -214,7 +214,7 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | u-savoury-crepe | Savoury buckwheat crepe (galette) | 0.96 | Buckwheat galette with ham, egg, and che |  | – | ✅ |  |
 | u-beef-tacos | Beef tacos | 0.91 | Mexican street tacos · Carne asada tacos · Al pastor tacos |  | – | ✅ |  |
 | u-swedish-meatballs | Swedish meatballs (beef and pork) | 0.86 | Meatballs with egg noodles in creamy sau · Swedish meatballs with egg noodles · Beef meatballs with pasta and cream sauc |  | – | ✅ |  |
-| u-fish-fingers | Fish fingers | 0.75 | Breaded fish sticks · Breaded chicken strips |  | What is the main ingredient? → Fish | ✅ | ✅ |
+| u-fish-fingers | Fish fingers | 0.75 | Breaded fish sticks · Breaded chicken strips | yes | What is the main ingredient? → Fish | ✅ | ✅ |
 | c-grilled-salmon | Grilled salmon | 0.96 | Grilled salmon steak |  | – | ✅ |  |
 | c-margherita | Margherita pizza | 0.98 | Margherita pizza |  | – | ✅ |  |
 | c-nigiri | Nigiri sushi | 0.97 | Assorted nigiri sushi |  | – | ✅ |  |
@@ -230,7 +230,7 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | c-apple-pie | Apple pie | 0.72 | Apple and raisin turnover · Apple strudel · Apple hand pie |  | – | ✅ |  |
 | c-tomato-soup | Tomato soup | 0.83 | Tomato soup in a bread bowl · Tomato sauce in a bread bowl |  | – | ✅ |  |
 | c-greek-salad | Greek salad | 0.98 | Greek salad |  | – | ✅ |  |
-| c-fried-egg | Fried egg | 0.78 | Breakfast hash with fried eggs · Eggs Benedict · Breakfast sandwich with fried eggs |  | What is the base under the eggs? → _no matching chip_ | ✅ |  |
+| c-fried-egg | Fried egg | 0.78 | Breakfast hash with fried eggs · Eggs Benedict · Breakfast sandwich with fried eggs | yes | What is the base under the eggs? → _no matching chip_ | ✅ |  |
 | c-cheesecake | Cheesecake | 0.91 | Cheesecake with berry sauce · Berry-topped sponge cake |  | – | ✅ |  |
 | c-bagel | Bagel with cream cheese and lox | 0.91 | Smoked salmon bagel sandwich · Smoked salmon open-faced sandwich · Tomato and onion bagel sandwich |  | – | ✅ |  |
 | c-omelette | Omelette | 0.73 | Herb omelet with salad · Scrambled eggs with salad |  | – | ✅ |  |
@@ -239,7 +239,7 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 
 ## Per photo: qwen/qwen3.8-flash
 
-| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+| Photo | Real dish | Confidence | Candidates | Asked @0.8 | Question → answer | Right without | Right with |
 |---|---|---|---|---|---|---|---|
 | u-wiener-schnitzel | Veal schnitzel | 0.9 | Schnitzel · Breaded fish fillet |  | – | ✅ |  |
 | u-chicken-schnitzel | Chicken schnitzel | 0.95 | Veal Schnitzel · Pork Schnitzel · Chicken Schnitzel |  | What type of meat is used for the schnitzel? → Chicken | ❌ | ✅ |
@@ -248,10 +248,10 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | u-chicken-breast | Grilled chicken breast | 0.9 | Grilled chicken with zucchini · Chicken and vegetable skewers |  | – | ✅ |  |
 | u-lamb-kebab | Lamb kebab | 0.85 | Veg Seekh Kebab · Paneer Tikka · Mushroom Tikka |  | – | ❌ |  |
 | u-chicken-kebab | Chicken kebab | 0.9 | Chicken tikka · Grilled chicken skewers · Chicken fajitas |  | – | ✅ |  |
-| u-lamb-stew | Lamb stew | 0.75 | Beef stew · Lamb stew · Pork stew |  | What is the main protein in this stew? → Lamb | ✅ | ✅ |
+| u-lamb-stew | Lamb stew | 0.75 | Beef stew · Lamb stew · Pork stew | yes | What is the main protein in this stew? → Lamb | ✅ | ✅ |
 | u-pulled-pork | Pulled pork sandwich | 0.85 | Pulled pork slider · Beef brisket slider |  | – | ✅ |  |
 | u-tofu-stir-fry | Tofu stir-fry | 0.6 | Char Kway Teow · Hokkien Mee · Stir-fried Noodles | yes | What is the main ingredient in the noodles? → _no matching chip_ | ❌ |  |
-| u-paneer-tikka | Paneer tikka | 0.75 | Paneer Tikka · Tandoori Chicken · Soy Chunks Seekh |  | What is the main protein in these skewers? → Paneer | ✅ | ✅ |
+| u-paneer-tikka | Paneer tikka | 0.75 | Paneer Tikka · Tandoori Chicken · Soy Chunks Seekh | yes | What is the main protein in these skewers? → Paneer | ✅ | ✅ |
 | u-chickpea-curry | Chickpea curry | 0.85 | Chana Masala · Curry Chickpeas · Masala Chole |  | – | ✅ |  |
 | u-chicken-curry | Chicken curry | 0.85 | Chicken curry rice bowl · Japanese curry with toppings · Curry rice set |  | – | ❌ |  |
 | u-veggie-burger | Veggie burger | 0.95 | Beef Burger with Fries · Veggie Burger with Fries |  | – | ✅ |  |
@@ -260,7 +260,7 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | u-savoury-crepe | Savoury buckwheat crepe (galette) | 0.95 | galette complète · savory buckwheat crepe |  | – | ✅ |  |
 | u-beef-tacos | Beef tacos | 0.85 | Tacos al Pastor · Carne Asada Tacos · Carnitas Tacos |  | – | ✅ |  |
 | u-swedish-meatballs | Swedish meatballs (beef and pork) | 0.95 | Swedish meatballs with cream sauce and e · Creamy meatball pasta |  | – | ✅ |  |
-| u-fish-fingers | Fish fingers | 0.75 | Breaded fish sticks · Breaded chicken tenders · Breaded tofu sticks |  | What is the main ingredient inside the breading? → Fish | ✅ | ✅ |
+| u-fish-fingers | Fish fingers | 0.75 | Breaded fish sticks · Breaded chicken tenders · Breaded tofu sticks | yes | What is the main ingredient inside the breading? → Fish | ✅ | ✅ |
 | c-grilled-salmon | Grilled salmon | 0.95 | Pan-Seared Salmon with Salad · Grilled Salmon Fillet · Seared Trout |  | – | ✅ |  |
 | c-margherita | Margherita pizza | 0.98 | Pizza Margherita |  | – | ✅ |  |
 | c-nigiri | Nigiri sushi | 0.95 | Nigiri sushi assortment |  | – | ✅ |  |
@@ -281,11 +281,11 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | c-bagel | Bagel with cream cheese and lox | 0.95 | Smoked Salmon Bagel · Bagel with Cream Cheese and Smoked Salmo · Lox Bagel |  | – | ✅ |  |
 | c-omelette | Omelette | 0.9 | scrambled eggs with salad · omelette with salad |  | – | ✅ |  |
 | c-french-fries | French fries | 0.95 | French fries |  | – | ✅ |  |
-| c-ice-cream | Ice cream | 0.7 | Affogato · Vanilla Ice Cream Sundae · Tiramisu Parfait |  | Is there a shot of espresso poured over the ice cream? → No, just vanilla ice cream | ✅ | ✅ |
+| c-ice-cream | Ice cream | 0.7 | Affogato · Vanilla Ice Cream Sundae · Tiramisu Parfait | yes | Is there a shot of espresso poured over the ice cream? → No, just vanilla ice cream | ✅ | ✅ |
 
 ## Per photo: anthropic/claude-sonnet-5.5@low
 
-| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+| Photo | Real dish | Confidence | Candidates | Asked @0.8 | Question → answer | Right without | Right with |
 |---|---|---|---|---|---|---|---|
 | u-wiener-schnitzel | Veal schnitzel | 0.8 | Wiener schnitzel · Pork schnitzel · Chicken schnitzel |  | Which meat is the schnitzel made from? → Veal | ✅ | ✅ |
 | u-chicken-schnitzel | Chicken schnitzel | 0.8 | Wiener Schnitzel · Pork schnitzel · Chicken schnitzel |  | Which meat is the schnitzel made from? → Chicken | ❌ | ✅ |
@@ -331,10 +331,10 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 
 ## Per photo: thinkingmachines/inkling-2-mini
 
-| Photo | Real dish | Confidence | Candidates | Asked @0.7 | Question → answer | Right without | Right with |
+| Photo | Real dish | Confidence | Candidates | Asked @0.8 | Question → answer | Right without | Right with |
 |---|---|---|---|---|---|---|---|
 | u-wiener-schnitzel | Veal schnitzel | 0.72 | Wiener Schnitzel · breaded veal schnitzel · fried schnitzel |  | – | ✅ |  |
-| u-chicken-schnitzel | Chicken schnitzel | 0.78 | fried fish cutlet · breaded pork schnitzel · fried chicken cutlet |  | What is the breaded main? → fried chicken cutlet | ❌ | ✅ |
+| u-chicken-schnitzel | Chicken schnitzel | 0.78 | fried fish cutlet · breaded pork schnitzel · fried chicken cutlet | yes | What is the breaded main? → fried chicken cutlet | ❌ | ✅ |
 | u-tonkatsu | Pork cutlet (tonkatsu) | 0.86 | Tonkatsu with sauce · Breaded cutlet with brown sauce · Japanese pork cutlet dish |  | – | ✅ |  |
 | u-grilled-cod | Grilled cod | 0.55 | fried plantain chips · cassava/yuca crisps · fried cassava or root-tuber slices | yes | Which would match these slices best? → _no matching chip_ | ❌ |  |
 | u-chicken-breast | Grilled chicken breast | 0.78 | grilled chicken with zucchini slices · breaded chicken with grilled zucchini · herb-seasoned chicken and vegetables |  | – | ✅ |  |
@@ -342,13 +342,13 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | u-chicken-kebab | Chicken kebab | 0.78 | grilled chicken pita plate · chicken shawarmas/kebab wrap · grilled chicken bowl |  | – | ✅ |  |
 | u-lamb-stew | Lamb stew | 0.65 | stew with lamb/beef, peppers and potato · meat curry · tomato-based meat stew |  | – | ✅ |  |
 | u-pulled-pork | Pulled pork sandwich | 0.78 | pulled barbecue sandwich · pulled pork slider · sandwich with shredded meat and onions |  | – | ✅ |  |
-| u-tofu-stir-fry | Tofu stir-fry | 0.72 | Stir-fried noodles with crispy tofu · Lo Mein/chow mein with meat strips · Fried noodles with pork/beef strips |  | What are the brown strips likely made of? → Crispy tofu | ❌ | ✅ |
-| u-paneer-tikka | Paneer tikka | 0.72 | grilled eggplant skewer/kebab · grilled fish kebab · grilled vegetable kebab |  | What is the grilled main? → _no matching chip_ | ✅ |  |
+| u-tofu-stir-fry | Tofu stir-fry | 0.72 | Stir-fried noodles with crispy tofu · Lo Mein/chow mein with meat strips · Fried noodles with pork/beef strips | yes | What are the brown strips likely made of? → Crispy tofu | ❌ | ✅ |
+| u-paneer-tikka | Paneer tikka | 0.72 | grilled eggplant skewer/kebab · grilled fish kebab · grilled vegetable kebab | yes | What is the grilled main? → _no matching chip_ | ✅ |  |
 | u-chickpea-curry | Chickpea curry | 0.72 | chickpea stew · chana masala · chickpea ragout with tomato |  | – | ✅ |  |
 | u-chicken-curry | Chicken curry | 0.82 | Japanese curry rice bowl · Chicken/veg curry rice · Sweet potato and carrot curry rice |  | – | ❌ |  |
 | u-veggie-burger | Veggie burger | 0.82 | burger and fries · double cheeseburger with fries · sandwich with chips |  | – | ✅ |  |
 | u-pork-dumplings | Pork dumplings | 0.9 | steamed dumplings · potstickers · wontons |  | – | ✅ |  |
-| u-shrimp-tacos | Shrimp tacos | 0.74 | shrimp fajita wrap · chicken/shrimp burrito with guacamole · fajitas wrap with peppers and cheese |  | What is the main protein in the wrap? → shrimp | ✅ | ✅ |
+| u-shrimp-tacos | Shrimp tacos | 0.74 | shrimp fajita wrap · chicken/shrimp burrito with guacamole · fajitas wrap with peppers and cheese | yes | What is the main protein in the wrap? → shrimp | ✅ | ✅ |
 | u-savoury-crepe | Savoury buckwheat crepe (galette) | 0.82 | savoury crepe with ham and cheese · savoury galette · crepe with egg and ham |  | – | ✅ |  |
 | u-beef-tacos | Beef tacos | 0.9 | Mexican meat tacos · Tacos al pastor / carnitas · Baja fish tacos |  | – | ✅ |  |
 | u-swedish-meatballs | Swedish meatballs (beef and pork) | 0.82 | meatball stroganoff with egg noodles · creamy meatballs over wide egg noodles · sausage/meatball casserole with noodles |  | – | ✅ |  |
@@ -368,7 +368,7 @@ Rule (ADR 035 D6): clear photos ask at most 10%; among thresholds that pass, the
 | c-apple-pie | Apple pie | 0.82 | apple raisin pastry · apple strudel slice · cinnamon apple bake |  | – | ✅ |  |
 | c-tomato-soup | Tomato soup | 0.86 | bread bowl tomato soup · tomato soup in baked bread bowl · vegetable/tomato soup |  | – | ✅ |  |
 | c-greek-salad | Greek salad | 0.92 | Greek salad · Mediterranean salad · Feta salad |  | – | ✅ |  |
-| c-fried-egg | Fried egg | 0.74 | breakfast sandwich with eggs · hash and eggs plate · biscuit/toast with fried eggs |  | What is the main base under the eggs? → _no matching chip_ | ✅ |  |
+| c-fried-egg | Fried egg | 0.74 | breakfast sandwich with eggs · hash and eggs plate · biscuit/toast with fried eggs | yes | What is the main base under the eggs? → _no matching chip_ | ✅ |  |
 | c-cheesecake | Cheesecake | 0.86 | cheesecake with berry compote · baked cheesecake slice · berry-topped custard pie |  | – | ✅ |  |
 | c-bagel | Bagel with cream cheese and lox | 0.86 | smoked salmon bagel/open sandwich · open-faced smoked salmon bagel with toma |  | – | ✅ |  |
 | c-omelette | Omelette | 0.82 | scrambled eggs with salad · omelet with greens · egg dish with cheese and salad |  | – | ✅ |  |
