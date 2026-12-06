@@ -210,6 +210,24 @@ export function inventKindAfterGate(plan: InventGatePlan, kind: ContentKind): Co
   return plan.onlyToAsk && kind === 'unrelated' ? 'plated_dish' : kind;
 }
 
+/**
+ * Whether a clarify check that failed is run again as the plain food check, so asking never fails a
+ * photo that was guessed before. On "Guess instead?" (`onlyToAsk`) the food check already passed,
+ * so a failure there just guesses.
+ */
+export function retriesPlainGateOnError(plan: InventGatePlan): boolean {
+  return plan.clarify && !plan.onlyToAsk;
+}
+
+/**
+ * The usage-log status of the gate's verdict. An "unrelated" that a re-check only to ask overrode
+ * goes on to a charged recipe, so it is logged apart from real rejections.
+ */
+export function inventGateLogStatus(plan: InventGatePlan, kind: ContentKind): 'ok' | 'rejected' | 'overridden' {
+  if (kind !== 'unrelated') return 'ok';
+  return inventKindAfterGate(plan, kind) === 'unrelated' ? 'rejected' : 'overridden';
+}
+
 export async function classifyContent(
   input: ClassifyContentInput,
   options: ClassifyContentOptions = {},

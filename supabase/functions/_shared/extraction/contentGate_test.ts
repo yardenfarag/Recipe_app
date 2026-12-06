@@ -6,9 +6,11 @@ import {
   classifyContent,
   CLARIFY_CONFIDENCE_THRESHOLD,
   type DishClarification,
+  inventGateLogStatus,
   inventKindAfterGate,
   parseDishClarification,
   planInventGate,
+  retriesPlainGateOnError,
   shouldAskClarifyingQuestions,
 } from './contentGate.ts';
 
@@ -217,6 +219,24 @@ Deno.test('inventKindAfterGate: a re-check only to ask cannot reject a photo the
 Deno.test('inventKindAfterGate: a first food check still rejects non-food', () => {
   assertEquals(inventKindAfterGate(planInventGate({ ...PLAN_DEFAULTS, canClarify: true }), 'unrelated'), 'unrelated');
   assertEquals(inventKindAfterGate(planInventGate(PLAN_DEFAULTS), 'unrelated'), 'unrelated');
+});
+
+Deno.test('retriesPlainGateOnError: a failed clarify check falls back to the plain food check', () => {
+  assert(retriesPlainGateOnError(planInventGate({ ...PLAN_DEFAULTS, canClarify: true })));
+});
+
+Deno.test('retriesPlainGateOnError: not on "Guess instead?", which guesses anyway, nor on a plain check', () => {
+  assertFalse(retriesPlainGateOnError(planInventGate({ ...PLAN_DEFAULTS, canClarify: true, alreadyGated: true })));
+  assertFalse(retriesPlainGateOnError(planInventGate(PLAN_DEFAULTS)));
+});
+
+Deno.test('inventGateLogStatus: an "unrelated" overridden to a charged recipe is not logged as a rejection', () => {
+  const onlyToAsk = planInventGate({ ...PLAN_DEFAULTS, canClarify: true, alreadyGated: true });
+  assertEquals(inventGateLogStatus(onlyToAsk, 'unrelated'), 'overridden');
+  assertEquals(inventGateLogStatus(onlyToAsk, 'plated_dish'), 'ok');
+  assertEquals(inventGateLogStatus(planInventGate({ ...PLAN_DEFAULTS, canClarify: true }), 'unrelated'), 'rejected');
+  assertEquals(inventGateLogStatus(planInventGate(PLAN_DEFAULTS), 'unrelated'), 'rejected');
+  assertEquals(inventGateLogStatus(planInventGate(PLAN_DEFAULTS), 'mixed'), 'ok');
 });
 
 Deno.test('shouldAskClarifyingQuestions takes another threshold for the eval sweep', () => {

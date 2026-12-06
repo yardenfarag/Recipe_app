@@ -5,9 +5,11 @@ import { classifyLlmRecipe } from '../_shared/extraction/classifyRecipe.ts';
 import {
   buildContentGateInput,
   type DishClarification,
+  inventGateLogStatus,
   inventKindAfterGate,
   mayAskClarifyingQuestions,
   planInventGate,
+  retriesPlainGateOnError,
   runContentGate,
   shouldAskClarifyingQuestions,
   shouldSkipThinSocialGate,
@@ -283,8 +285,9 @@ serve('invent-recipe', async (req) => {
     : `invent|photo|${imageBase64 ?? ''}`;
 
   // Every uploaded photo is kept, whatever the outcome, until the account is deleted. When this
-  // call may answer with clarifying questions only, it is kept once the gate has decided, so a
-  // photo that gets questions is stored by the call that writes its recipe, not twice (PIN-64).
+  // call may answer with clarifying questions only, it is kept once the gate has decided, or when
+  // the call fails or returns early, so a photo that gets questions is stored by the call that
+  // writes its recipe, not twice (PIN-64).
   const questionsDone = clarificationReply !== null;
   let uploadedPhoto: Promise<string | undefined> | null = null;
   const keepPhoto = () => (uploadedPhoto ??= keepUploadedPhoto(platform, imageBase64, imageMime, userId));
@@ -311,6 +314,7 @@ serve('invent-recipe', async (req) => {
     }
 
     if (!admin) {
+      keepPhoto();
       return jsonResponse(
         { status: 'failed' as JobStatus, platform, code: 'metering_error', message: 'metering_error' },
         500,
@@ -342,20 +346,39 @@ serve('invent-recipe', async (req) => {
     let clarification: DishClarification | undefined;
 
     if (gatePlan.runGate) {
-      const gate = await runContentGate({
+      const gateInput = buildContentGateInput({
+        imageBase64,
+        mimeType: imageMime,
+        platform,
+        contentId,
+        meta,
+        youtubeThumbnailUrl: contentId ? youTubeThumbnail(contentId) : null,
+      });
+      let clarifyRan = gatePlan.clarify;
+      let gate = await runContentGate({
         admin,
         userId,
         guestInstallId,
-        input: buildContentGateInput({
-          imageBase64,
-          mimeType: imageMime,
-          platform,
-          contentId,
-          meta,
-          youtubeThumbnailUrl: contentId ? youTubeThumbnail(contentId) : null,
-        }),
-        options: gatePlan.clarify ? { clarify: { language } } : undefined,
+        input: gateInput,
+        options: clarifyRan ? { clarify: { language } } : undefined,
       });
+      // The clarify check is bigger and slower than the plain one. If it fails, run the plain food
+      // check instead of failing a photo that would have been guessed before (PIN-64).
+      if (gate.status === 'error' && retriesPlainGateOnError(gatePlan)) {
+        await logUsageEvent(admin, {
+          userId,
+          guestInstallId: userId ? null : guestInstallId,
+          action: 'content_gate',
+          platform,
+          status: 'error',
+          tokensCharged: 0,
+          durationMs: Date.now() - started,
+          errorMessage: gate.error.slice(0, 500),
+          metadata: { job: 'invent', clarify: true, asked: false, clarify_fallback: true },
+        });
+        clarifyRan = false;
+        gate = await runContentGate({ admin, userId, guestInstallId, input: gateInput });
+      }
       if (gate.status !== 'ok') keepPhoto();
 
       // D7: on the Extract → "Guess instead?" path the food check already passed and this run is
@@ -423,7 +446,7 @@ serve('invent-recipe', async (req) => {
           guestInstallId: userId ? null : guestInstallId,
           action: 'content_gate',
           platform,
-          status: gate.kind === 'unrelated' ? 'rejected' : 'ok',
+          status: inventGateLogStatus(gatePlan, gate.kind),
           usages: gate.usage ? [gate.usage] : [],
           tokensCharged: 0,
           durationMs: Date.now() - started,
@@ -431,7 +454,7 @@ serve('invent-recipe', async (req) => {
             kind: gate.kind,
             dish_guess: gate.dishGuess,
             job: 'invent',
-            ...(gatePlan.clarify
+            ...(clarifyRan
               ? {
                 clarify: true,
                 confidence: clarification?.confidence ?? null,
@@ -750,6 +773,7 @@ serve('invent-recipe', async (req) => {
     });
   } catch (err) {
     console.error('invent-recipe error:', err);
+    keepPhoto();
     if (userId && creditReservation && admin) {
       const refunded = await compensateSignedIn(admin, userId, creditReservation, 'invent_error');
       compensationPending = !refunded;
