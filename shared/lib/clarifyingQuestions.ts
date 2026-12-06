@@ -34,10 +34,14 @@ export type Clarification = {
   other: boolean;
 };
 
-/** Trims, removes control characters, folds runs of whitespace and cuts to `max` characters (not UTF-16 units). */
+/**
+ * Trims, removes control characters, folds runs of whitespace and cuts to `max` characters (not UTF-16 units).
+ * Invisible format characters (zero-width spaces and joiners, direction overrides, tag characters) are
+ * dropped outright, so they can't hide text from the logs or make a repeated question look new.
+ */
 export function cleanClarifyingText(value: unknown, max: number): string {
   if (typeof value !== 'string') return '';
-  const flat = value.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const flat = value.replace(/\p{Cf}+/gu, '').replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim();
   return Array.from(flat).slice(0, max).join('').trim();
 }
 

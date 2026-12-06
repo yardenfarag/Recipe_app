@@ -31,6 +31,12 @@ describe('cleanClarifyingText', () => {
     expect(cleanClarifyingText(`fish${String.fromCharCode(0)}${String.fromCharCode(27)}cake`, 80)).toBe('fish cake');
   });
 
+  it('drops invisible format characters: zero-width, direction overrides and tag characters', () => {
+    const hidden = [0x200b, 0x200d, 0x202e, 0x2066, 0xfeff].map((code) => String.fromCharCode(code)).join('');
+    const tags = [0xe0069, 0xe0067, 0xe006e].map((code) => String.fromCodePoint(code)).join('');
+    expect(cleanClarifyingText(`Pro${hidden}tein${tags}?`, 80)).toBe('Protein?');
+  });
+
   it('cuts by characters, not UTF-16 units, so emoji and Hebrew survive whole', () => {
     expect(cleanClarifyingText('🐟🐟🐟', 2)).toBe('🐟🐟');
     expect(cleanClarifyingText('דג סלמון', 2)).toBe('דג');
@@ -80,6 +86,12 @@ describe('sanitizeClarifyingQuestions', () => {
     const result = sanitizeClarifyingQuestions(many);
     expect(result).toHaveLength(MAX_CLARIFYING_QUESTIONS);
     expect(result.map((q) => q.question)).toEqual(["What's the protein?", 'How is it cooked?', 'Sweet or savoury?']);
+  });
+
+  it('treats a question with hidden zero-width characters as a repeat', () => {
+    const hidden = { ...PROTEIN, question: PROTEIN.question.replace('pro', `pro${String.fromCharCode(0x200b)}`) };
+    expect(hidden.question).not.toBe(PROTEIN.question);
+    expect(sanitizeClarifyingQuestions([PROTEIN, hidden])).toEqual([PROTEIN]);
   });
 
   it('cuts long questions and options', () => {
