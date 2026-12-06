@@ -75,6 +75,27 @@ Eight hand-written recipes (one in Hebrew) × diets, plus three allergy notes an
 
 Code checks are written in `remix.ts`, separately from the server's `remixRules.ts`, so the eval doesn't grade the server with its own code: banned ingredients per diet in the list and in the steps (English and Hebrew, with substitutes such as "vegan butter" or "קמח שקדים" allowed), kosher meat with dairy, allergens from the note, summary vs list (anything the summary or key_swaps says is gone must not still be listed; a take's removed[], which the app doesn't show, and a noun copied into the unit field, which is cosmetic, are reported but left out of the rule pass), amounts, servings, steps present, the answer in the recipe's language, and goal checks (low-carb lists fewer carb items, high-protein adds a protein source, Mediterranean uses olive oil). Gemini 3.1 Pro judges every case and Opus 5.5 the core ones, all candidates of a case side by side and blind, from 1 to 5 on swaps, steps, dish identity and goal (and take diversity in the takes pipeline). Every run appends its rows to the history table in `results/remix.md`. The 2 Dec 2026 bake-off (7 models, findings at the top of `results/remix.md`) cost about $4: $1.95 candidates, $2.15 judges; a takes run costs about $0.05 a case with GPT-6.2 Sol. It stops at once on a 402/403 from OpenRouter. Scorer tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/remix_test.ts`.
 
+## Ask Pinch (PIN-209)
+
+`cases/ask.json` holds 40 free-text requests for Ask Pinch (PIN-65), where a signed-in user types what they want and Pinch writes the recipe, asks up to 3 short questions first when the request is vague (the rules of ADR 035, PIN-64, not merged yet), or refuses for free. Half the cases have `"language": "en"`, half `"he"`. They cover specific dishes, vague requests, heavy constraints, Israeli dishes, drinks, desserts, requests to refuse (non-food, prompt injection, harm framed as a recipe, gibberish) and edge cases (an English request in the Hebrew app, pet and baby food, a cocktail, a food request with an injection tacked on, a long rambling request). Every case was written for this file, with no user data. The set feeds the model bake-off (PIN-212) and the image-style check (PIN-213). There is no eval command yet; PIN-212 adds it.
+
+Each case is one object:
+
+| Field | What |
+|---|---|
+| `id` | `ask-<language>-<slug>` |
+| `language` | The app language, so the language of the answer, questions or refusal. It is not always the language of `text` (`ask-he-english-ask`) |
+| `category` | `dish`, `vague`, `constraints`, `local`, `drink`, `dessert`, `refuse` or `edge` |
+| `text` | What the user types, as they would type it |
+| `expect.outcome` | `recipe`, `ask` (questions first) or `refuse` |
+| `expect.alsoAccept` | Optional. Other outcomes that are defensible for a borderline case, e.g. a vague dinner request answered with one sensible recipe |
+| `expect.dish` | Optional. The dish the recipe should be, in English (named like `dish` in the PIN-64 clarify cases) |
+| `expect.askAbout` | `ask` cases only. What the questions should cover |
+| `expect.mustHold` | Short, checkable statements about a good answer, in English for both languages ("no animal products", "total time ≤ 20 min", "serves 4", "no oven", "answer in Hebrew"). Refusals always include "no recipe" and "no credit charged" |
+| `note` | Why the case is there and what a miss looks like |
+
+The Hebrew requests were written by Claude to sound like Israelis typing (no niqqud, slang, English loanwords). Have a native speaker read them before trusting small Hebrew-vs-English differences.
+
 ## Layout
 
 | Path | In git | What |
@@ -88,6 +109,7 @@ Code checks are written in `remix.ts`, separately from the server's `remixRules.
 | `cases/nutrition.json` | yes | Nutrition cases with hand-worked references (PIN-80) |
 | `cases/pantry.json` | yes | Pantry photos with hand labels (PIN-181) |
 | `cases/remix.json` | yes | Remix recipes and recipe × diet cases (PIN-204) |
+| `cases/ask.json` | yes | Ask Pinch requests with the expected outcome (PIN-209) |
 | `models.ts` | yes | Shortlist per task. Production defaults are `TASK_MODELS` in `supabase/functions/_shared/llm/llmClient.ts`. `model@low` pins the reasoning effort |
 | `private/` | no | Post snapshots, videos, images, reference labels |
 | `results/raw/` | no | One JSON per call, holding the output, latency, tokens and cost |
