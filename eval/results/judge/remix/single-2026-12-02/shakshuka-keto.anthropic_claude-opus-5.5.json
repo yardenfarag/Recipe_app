@@ -1,0 +1,84 @@
+{
+  "caseId": "shakshuka-keto",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.1-terra@low",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6-luna",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "anthropic/claude-sonnet-5.5@low",
+    "F": "openai/gpt-6.2-sol@low",
+    "G": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Relies on store-bought almond bread with a vague amount. Dropping the canned tomatoes may leave the sauce thin, but carbs are reduced sensibly."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Cucumber is a weak stand-in for bread to mop up the sauce. Otherwise a sensible carb reduction."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": false,
+        "issues": "Summary says the onion was reduced, but a full onion is still listed. Avocado is fine but doesn't work for mopping up the sauce."
+      },
+      {
+        "letter": "D",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Keeps all the onion and tomatoes plus a full can, so carbs stay fairly high. A 400 g almond loaf for 4 servings is excessive."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "The 'Removed' list is messy. Adding sweetener to the sauce is unnecessary, and the reduced liquid with only 2 tbsp of paste may leave the sauce dry."
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The smaller sauce volume may feel scant for 6 eggs. Otherwise an excellent, fully rewritten keto version."
+      },
+      {
+        "letter": "G",
+        "swaps": 2,
+        "steps": 3,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Keeps all the carb-heavy vegetables and the full tomato load. The bread replacement is vague ('פריכיות פריך' may be rice crackers) with no amount or method."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The candidates range from almond bread to cucumber, avocado and parmesan crisps as the bread replacement, with differing degrees of vegetable reduction."
+  },
+  "costUsd": 0.0471
+}

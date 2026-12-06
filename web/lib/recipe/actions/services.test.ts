@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetRemixJobsForTests } from "@shared/lib/remixJobs";
+import { REMIX_TAKES } from "@shared/lib/supabase/transformRecipe";
 import { CURRENT_TRANSLATION_VERSION } from "@shared/lib/translationVersion";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -13,6 +15,7 @@ const calls = vi.hoisted(() => ({
   translateRecipe: vi.fn(),
   transformRecipe: vi.fn(),
   createRecipeShare: vi.fn(),
+  logTap: vi.fn(),
 }));
 
 vi.mock("@shared/lib/supabase/recipes", async (original) => ({
@@ -25,10 +28,14 @@ vi.mock("@shared/lib/supabase/recipeTranslations", () => ({
   upsertRecipeTranslation: calls.upsertRecipeTranslation,
 }));
 vi.mock("@shared/lib/supabase/translateRecipe", () => ({ translateRecipe: calls.translateRecipe }));
-vi.mock("@shared/lib/supabase/transformRecipe", () => ({ transformRecipe: calls.transformRecipe }));
+vi.mock("@shared/lib/supabase/transformRecipe", async (original) => ({
+  ...(await original<typeof import("@shared/lib/supabase/transformRecipe")>()),
+  transformRecipe: calls.transformRecipe,
+}));
 vi.mock("@shared/lib/supabase/recipeShare", () => ({ createRecipeShare: calls.createRecipeShare }));
+vi.mock("@/lib/activity/activityLog", () => ({ logTap: calls.logTap }));
 
-import { runRemix } from "@/lib/recipe/actions/remix";
+import { remixFailureMessage, remixFailureOf, remixKind, requestRemix, startRemix } from "@/lib/recipe/actions/remix";
 import { saveRecipeContent } from "@/lib/recipe/actions/saveContent";
 import { shareRecipeLink } from "@/lib/recipe/actions/share";
 import { translateRecipeTo } from "@/lib/recipe/actions/translate";
@@ -138,32 +145,70 @@ describe("translateRecipeTo", () => {
   });
 });
 
-describe("runRemix", () => {
-  it("adds the reader's allergies to a remix, as mobile does", async () => {
+describe("requestRemix", () => {
+  it("adds the reader's allergies to a remix, as mobile does, and asks for a few takes", async () => {
     calls.transformRecipe.mockResolvedValue({ status: "ok", recipe: { summary: "ok" } });
-    await runRemix(display, { kind: "remix", variant: "vegan" }, "I am allergic to peanuts");
+    await requestRemix(display, { kind: "remix", variant: "vegan" }, "I am allergic to peanuts");
     expect(calls.transformRecipe).toHaveBeenCalledWith(
       "vegan",
       expect.objectContaining({ id: "r1", title: "Pancakes", servings: 2, original_url: "https://example.com/p" }),
       "I am allergic to peanuts",
+      { takes: REMIX_TAKES },
     );
-    await runRemix(display, { kind: "remix", variant: "custom", instruction: "for 2" }, "I am allergic to peanuts");
-    expect(calls.transformRecipe).toHaveBeenLastCalledWith("custom", expect.anything(), "for 2. I am allergic to peanuts");
+    await requestRemix(display, { kind: "remix", variant: "custom", instruction: "for 2" }, "I am allergic to peanuts");
+    expect(calls.transformRecipe).toHaveBeenLastCalledWith("custom", expect.anything(), "for 2. I am allergic to peanuts", { takes: REMIX_TAKES });
   });
 
-  it("sends 'Make it without these' as it is", async () => {
+  it("sends 'Make it without these' as it is, for one take", async () => {
     calls.transformRecipe.mockResolvedValue({ status: "ok", recipe: { summary: "ok" } });
-    await runRemix(display, { kind: "fix", instruction: "No peanuts" }, "I am allergic to peanuts");
-    expect(calls.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "No peanuts");
+    await requestRemix(display, { kind: "fix", instruction: "No peanuts" }, "I am allergic to peanuts");
+    expect(calls.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "No peanuts", { takes: 1 });
   });
 
-  it("names the reason a remix failed", async () => {
-    calls.transformRecipe.mockResolvedValue({ status: "failed", code: "recipe_limit" });
-    expect(await runRemix(display, { kind: "remix", variant: "keto" }, null)).toEqual({ status: "failed", reason: "limit" });
-    calls.transformRecipe.mockResolvedValue({ status: "failed", code: "instruction_unrelated" });
-    expect(await runRemix(display, { kind: "remix", variant: "keto" }, null)).toEqual({ status: "failed", reason: "unrelated" });
-    calls.transformRecipe.mockRejectedValue(new Error("offline"));
-    expect(await runRemix(display, { kind: "remix", variant: "keto" }, null)).toEqual({ status: "failed", reason: "other" });
+  it("names the reason a remix failed", () => {
+    expect(remixFailureOf({ status: "failed", code: "recipe_limit" })).toEqual({ reason: "limit" });
+    expect(remixFailureOf({ status: "failed", code: "daily_limit" })).toEqual({ reason: "limit" });
+    expect(remixFailureOf({ status: "failed", code: "instruction_unrelated" })).toEqual({ reason: "unrelated" });
+    expect(remixFailureOf({ status: "failed", code: "insufficient_credits", tokens_required: 2 })).toEqual({ reason: "no_credits", needed: 2 });
+    expect(remixFailureOf({ status: "failed", code: "client_timeout" })).toEqual({ reason: "timeout" });
+    expect(remixFailureOf({ status: "failed" })).toEqual({ reason: "other" });
+    expect(remixFailureMessage("timeout")).toEqual(["recipe.remixTimedOut"]);
+  });
+});
+
+describe("startRemix", () => {
+  beforeEach(() => {
+    resetRemixJobsForTests();
+    calls.logTap.mockReset();
+  });
+
+  it("runs 'Make it without these' as the recipe's remix job, and logs how it ended once", async () => {
+    calls.transformRecipe.mockResolvedValue({ status: "failed", code: "client_timeout" });
+    const first = startRemix(display, { kind: "fix", instruction: "No peanuts" }, null);
+    // A second start while it works joins the same request.
+    const second = startRemix(display, { kind: "remix", variant: "vegan" }, null);
+    const settled = await first;
+    expect(await second).toBe(settled);
+    expect(settled.status).toBe("failed");
+    expect(remixKind("r1")).toBe("fix");
+    expect(calls.transformRecipe).toHaveBeenCalledTimes(1);
+    expect(calls.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "No peanuts", { takes: 1 });
+    await vi.waitFor(() => expect(calls.logTap).toHaveBeenCalledTimes(1));
+    expect(calls.logTap).toHaveBeenCalledWith("recipe.remix.answer", {
+      ms: expect.any(Number),
+      status: "failed",
+      code: "client_timeout",
+      takes: 0,
+      fix: true,
+    });
+  });
+
+  it("logs the number of takes for a remix that worked", async () => {
+    calls.transformRecipe.mockResolvedValue({ status: "ok", recipe: { summary: "ok", ingredients: [], instructions: [], servings: 2 } });
+    await startRemix(display, { kind: "remix", variant: "vegan" }, null);
+    await vi.waitFor(() =>
+      expect(calls.logTap).toHaveBeenCalledWith("recipe.remix.answer", expect.objectContaining({ status: "done", code: "none", takes: 1, fix: false })),
+    );
   });
 });
 

@@ -10,10 +10,10 @@ Pinch: Recipe Library is the app at pinch-app.io. It isn't related to other apps
 - Write out the amounts and steps that are only said out loud or shown on screen.
 - Save recipes from recipe websites, cookbook page photos, handwritten recipe cards, and PDFs.
 - Import the recipes shared in a WhatsApp chat: the exported chat is read on the device, and only the recipes you pick are imported.
-- Plan the week: Pinch fills breakfast, lunch and dinner (and snacks, if you want them) from your recipes and the Cooking Hub, following your diet, allergies and dislikes. Planning is free. On iPhone and the web now; Android gets it with the next app update.
+- Plan the week: Pinch fills breakfast, lunch and dinner (and snacks, if you want them) from your recipes and the Cooking Hub, following your diet, allergies and dislikes. Planning is free.
 - Build one shopping list from several recipes or the week's plan: same ingredients merge into one line, grouped by aisle, and what's already in the pantry stays off.
-- Fill the pantry from photos of the fridge, freezer and cupboards, then see which saved recipes you can cook with what you have. On iPhone and the web now; Android gets it with the next app update.
-- Share the shopping list and pantry with up to 8 people in a household, with live updates. Recipes and credits stay personal. On iPhone and the web now; Android gets it with the next app update.
+- Fill the pantry from photos of the fridge, freezer and cupboards, then see which saved recipes you can cook with what you have.
+- Share the shopping list and pantry with up to 8 people in a household, with live updates. Recipes and credits stay personal.
 - Remix a recipe with AI (healthier, vegetarian, vegan, gluten-free, dairy-free, halal, kosher and more), swap an ingredient, scale servings, switch metric and US units, or translate it.
 - Calories, protein, carbs and fat per serving on every recipe.
 - Cook mode with step-by-step instructions, timers and steps read aloud, next to the source video.

@@ -1,0 +1,32 @@
+{
+  "caseId": "shrimp-kosher",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "google/gemini-3.5-flash@low",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ]
+  },
+  "costUsd": 0.009268
+}

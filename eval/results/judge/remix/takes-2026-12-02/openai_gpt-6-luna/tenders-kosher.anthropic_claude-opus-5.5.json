@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Doesn't flag checking BBQ sauce for dairy or kosher certification, a minor omission."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Baking a dry flour dredge can leave floury patches and less crunch than frying. Otherwise sound."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Air-frying a flour dredge needs thorough oil coverage to avoid chalky spots. Otherwise fine."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "All three share identical dairy-free swaps and differ only in cooking method (fry, bake, air-fry), which is a real but narrow choice."
+  },
+  "costUsd": 0.022108
+}

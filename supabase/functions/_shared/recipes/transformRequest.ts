@@ -9,21 +9,27 @@ const MAX_INSTRUCTIONS = 50;
 const MAX_INGREDIENT_NAME_CHARS = 160;
 const MAX_UNIT_CHARS = 40;
 const MAX_INSTRUCTION_CHARS = 1_000;
+const MAX_QUANTITY = 1_000_000;
+const MAX_SERVINGS = 1_000;
+const MAX_CALORIES = 10_000_000;
 
 interface RequestBody {
   variant?: string;
   instruction?: string;
   kitchen_auto_apply?: boolean;
+  takes?: unknown;
+  stream?: unknown;
+  request_id?: unknown;
   recipe_id?: string;
   original_url?: string;
   recipe?: {
     id?: string;
     original_url?: string;
     title?: string;
-    servings?: number;
-    ingredients?: { name?: string; quantity?: number; unit?: string }[];
-    instructions?: { step?: number; text?: string }[];
-    calories?: number;
+    servings?: unknown;
+    ingredients?: unknown[];
+    instructions?: unknown[];
+    calories?: unknown;
   };
 }
 
@@ -32,6 +38,21 @@ export interface TransformRequest {
   variant?: RecipeVariantKey;
   /** What the app asked for. The handler still checks the user's kitchen setting. */
   kitchenAutoApply: boolean;
+  /**
+   * PIN-204: how many takes the app asked for, 1 to 3. Null when it didn't ask: an app from before Remix 2.0, which
+   * gets the old answer with only `recipe`.
+   */
+  takes: number | null;
+  /**
+   * PIN-206: the app reads the takes as they are ready (from `remix_results.partial_takes`, by request id), so each one
+   * is kept as it passes. Only with a request id and more than one take.
+   */
+  stream: boolean;
+  /**
+   * The app's id for this remix (a UUID), or null from an app that sends none. The answer is kept under it, so the
+   * app can fetch an answer it never received, and a resent request gets the kept answer (PIN-204).
+   */
+  requestId: string | null;
   title: string;
   servings: number;
   ingredients: { name: string; quantity: number; unit: string }[];
@@ -43,10 +64,57 @@ export interface TransformRequest {
 
 const bad = (message: string) => HttpError.legacy(400, message);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** A number, or a string that is one ("2.5"); null otherwise. */
+function finiteNumber(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value.trim()) : Number.NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Rounded and held to 1–1000; missing or not a number is 1. */
+export function repairServings(value: unknown): number {
+  const n = finiteNumber(value);
+  if (n === null) return 1;
+  return Math.min(MAX_SERVINGS, Math.max(1, Math.round(n)));
+}
+
 /**
- * transform-recipe's request: `{ variant | instruction, recipe, recipe_id?, original_url?, kitchen_auto_apply? }`,
- * checked and trimmed. Bad requests get the old `{ error }` 400 bodies. Like the code it came from, a body that isn't
- * an object (`null`, say) or a non-string `variant` / `instruction` throws a TypeError, which is a 500.
+ * One ingredient as the model gets it. No name (or not an object) drops it. An amount that is missing, not a number,
+ * negative or huge becomes 0, which the prompt shows by name only ("oil for frying", PIN-202). A long name or unit is
+ * cut, and a unit that isn't text is left empty.
+ */
+export function repairIngredient(raw: unknown): { name: string; quantity: number; unit: string } | null {
+  if (!isRecord(raw) || typeof raw.name !== 'string') return null;
+  const name = raw.name.trim().slice(0, MAX_INGREDIENT_NAME_CHARS).trim();
+  if (!name) return null;
+  const quantity = finiteNumber(raw.quantity);
+  return {
+    name,
+    quantity: quantity !== null && quantity >= 0 && quantity <= MAX_QUANTITY ? quantity : 0,
+    unit: typeof raw.unit === 'string' ? raw.unit.trim().slice(0, MAX_UNIT_CHARS).trim() : '',
+  };
+}
+
+export const MAX_TAKES = 3;
+
+/** `takes` from the body: left out (or null) is null; anything else is a whole number from 1 to MAX_TAKES. */
+export function parseTakes(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : Number.NaN;
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(MAX_TAKES, Math.max(1, Math.round(n)));
+}
+
+/**
+ * transform-recipe's request: `{ variant | instruction, recipe, recipe_id?, original_url?, kitchen_auto_apply?, takes?,
+ * stream?, request_id? }`,
+ * checked and trimmed. Only a request with no goal, no title, no named ingredient, or too many ingredients or steps
+ * is refused, with the old `{ error }` 400 bodies; fields out of shape are repaired (repairIngredient, repairServings).
+ * Like the code it came from, a body that isn't an object (`null`, say) or a non-string `variant` / `instruction`
+ * throws a TypeError, which is a 500.
  */
 export function parseTransformRequest(raw: unknown): TransformRequest {
   const body = raw as RequestBody;
@@ -59,83 +127,42 @@ export function parseTransformRequest(raw: unknown): TransformRequest {
 
   const recipe = body.recipe;
   if (!recipe?.title?.trim()) throw bad('Missing "recipe.title" in request body');
-  if (recipe.title.trim().length > MAX_TITLE_CHARS) {
-    throw bad(`Recipe title must be ${MAX_TITLE_CHARS} characters or fewer`);
-  }
   if (!Array.isArray(recipe.ingredients) || recipe.ingredients.length > MAX_INGREDIENTS) {
     throw bad(`Recipe may include at most ${MAX_INGREDIENTS} ingredients`);
   }
   if (!Array.isArray(recipe.instructions) || recipe.instructions.length > MAX_INSTRUCTIONS) {
     throw bad(`Recipe may include at most ${MAX_INSTRUCTIONS} instructions`);
   }
-  if (
-    recipe.ingredients.some(
-      (ingredient) =>
-        typeof ingredient?.name !== 'string' ||
-        !ingredient.name.trim() ||
-        ingredient.name.trim().length > MAX_INGREDIENT_NAME_CHARS ||
-        typeof ingredient?.unit !== 'string' ||
-        !ingredient.unit.trim() ||
-        ingredient.unit.trim().length > MAX_UNIT_CHARS ||
-        typeof ingredient?.quantity !== 'number' ||
-        !Number.isFinite(ingredient.quantity) ||
-        ingredient.quantity < 0 ||
-        ingredient.quantity > 1_000_000,
-    )
-  ) {
-    throw bad('Recipe contains an invalid ingredient');
-  }
-  if (
-    recipe.instructions.some(
-      (instruction) =>
-        typeof instruction?.step !== 'number' ||
-        !Number.isInteger(instruction.step) ||
-        instruction.step < 1 ||
-        typeof instruction?.text !== 'string' ||
-        !instruction.text.trim() ||
-        instruction.text.trim().length > MAX_INSTRUCTION_CHARS,
-    )
-  ) {
-    throw bad('Recipe contains an invalid instruction');
-  }
-  if (
-    recipe.servings != null &&
-    (!Number.isInteger(recipe.servings) || recipe.servings < 1 || recipe.servings > 1_000)
-  ) {
-    throw bad('Recipe servings must be between 1 and 1000');
-  }
-  if (
-    recipe.calories != null &&
-    (!Number.isFinite(recipe.calories) || recipe.calories < 0 || recipe.calories > 10_000_000)
-  ) {
-    throw bad('Recipe calories are invalid');
-  }
 
-  const ingredients = (recipe.ingredients ?? [])
-    .filter(
-      (i): i is { name: string; quantity: number; unit: string } =>
-        Boolean(i.name?.trim()) && i.quantity != null && Boolean(i.unit?.trim()),
-    )
-    .map((i) => ({ name: i.name.trim(), quantity: i.quantity, unit: i.unit.trim() }));
-
-  const instructions = (recipe.instructions ?? [])
-    .filter(
-      (s): s is { step: number; text: string } =>
-        s.step != null && typeof s.text === 'string' && s.text.trim().length > 0,
-    )
-    .map((s) => ({ step: s.step, text: s.text.trim() }));
-
+  // The apps send the recipe as it is on screen (scaled, translated or swapped), so a field out of shape is repaired
+  // here, not refused: a 400 for a fractional serving or a null amount stopped real remixes (PIN-204).
+  const ingredients = recipe.ingredients
+    .map(repairIngredient)
+    .filter((i): i is TransformRequest['ingredients'][number] => i !== null);
   if (ingredients.length === 0) throw bad('Recipe must include at least one ingredient');
+
+  // Blank steps are dropped, long ones cut, and all numbered 1, 2, 3… in the order sent, whatever their numbers were.
+  const instructions = recipe.instructions
+    .map((step) => (isRecord(step) && typeof step.text === 'string' ? step.text.trim() : ''))
+    .filter(Boolean)
+    .map((text, index) => ({ step: index + 1, text: text.slice(0, MAX_INSTRUCTION_CHARS).trim() }));
+
+  const calories = finiteNumber(recipe.calories);
+  const takes = parseTakes(body.takes);
+  const requestId = parseRecipeId(body.request_id);
 
   return {
     instruction,
     variant,
     kitchenAutoApply,
-    title: recipe.title.trim(),
-    servings: recipe.servings && recipe.servings > 0 ? recipe.servings : 1,
+    takes,
+    stream: body.stream === true && requestId !== null && (takes ?? 1) > 1,
+    requestId,
+    title: recipe.title.trim().slice(0, MAX_TITLE_CHARS).trim(),
+    servings: repairServings(recipe.servings),
     ingredients,
     instructions,
-    calories: recipe.calories,
+    calories: calories !== null && calories >= 0 && calories <= MAX_CALORIES ? calories : undefined,
     recipeId: parseRecipeId(body.recipe_id) ?? parseRecipeId(recipe.id),
     sourceUrl: parseSourceUrl(body.original_url) ?? parseSourceUrl(recipe.original_url),
   };

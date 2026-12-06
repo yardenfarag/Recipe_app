@@ -21,6 +21,7 @@ import {
 import { corsHeaders, jsonResponse } from '../_shared/core/cors.ts';
 import { FetchError } from '../_shared/core/errors.ts';
 import { inventRecipeFromImage, inventRecipeWithLadder } from '../_shared/recipes/inventRecipe.ts';
+import { inventsFromPostPicture } from '../_shared/recipes/inventSource.ts';
 import { fetchFacebookMeta, resolveFacebookShareLink } from '../_shared/extraction/sources/facebook.ts';
 import { fetchPinterestMeta, resolvePinterestShortLink } from '../_shared/extraction/sources/pinterest.ts';
 import { fetchInstagramMeta } from '../_shared/extraction/sources/instagram.ts';
@@ -64,7 +65,6 @@ import { normalizeRecipeTags } from '../_shared/recipes/tags.ts';
 import { fitRecipeToLimits } from '../_shared/recipes/recipeLimits.ts';
 import { fetchTikTokMeta } from '../_shared/extraction/sources/tiktok.ts';
 import { logUsageEvent } from '../_shared/core/usageLog.ts';
-import { isVideoTooLong } from '../_shared/extraction/videoLimits.ts';
 import { fetchWebRecipeMeta } from '../_shared/extraction/webRecipe.ts';
 import { pageReadLogger, type PageReadEvent } from '../_shared/extraction/pageReader.ts';
 import { fetchYouTubeMeta } from '../_shared/extraction/sources/youtube.ts';
@@ -333,11 +333,8 @@ serve('invent-recipe', async (req) => {
     // PIN-70: a pin that links to a recipe site came back as that page, and is read as one.
     const ladderPlatform: Platform = meta?.readAs === 'web' ? 'web' : platform;
 
-    const tooLongNoText =
-      ladderPlatform !== 'photo' &&
-      ladderPlatform !== 'web' &&
-      isVideoTooLong(meta?.durationSeconds) &&
-      !hasTextSources(meta ?? { topComments: [] });
+    // A photo post with no caption, or a video too long to watch: the post picture is all there is.
+    const postPictureOnly = inventsFromPostPicture(ladderPlatform, meta);
 
     let gateKind: import('../_shared/extraction/contentGate.ts').ContentKind = alreadyGated ? 'plated_dish' : 'mixed';
     // The second call of a clarified photo skips the gate, so the app echoes the first call's guess.
@@ -471,7 +468,7 @@ serve('invent-recipe', async (req) => {
       });
     }
 
-    if (tooLongNoText && !imageBase64) {
+    if (postPictureOnly && !imageBase64) {
       const thumbUrl =
         meta?.thumbnailUrl ?? (platform === 'youtube' && contentId ? youTubeThumbnail(contentId) : null);
       if (thumbUrl) {
@@ -536,7 +533,7 @@ serve('invent-recipe', async (req) => {
     let llmRecipe;
     let usages: import('../_shared/llm/pricing.ts').LlmUsageSnapshot[] = [];
 
-    if (imageBase64 && (platform === 'photo' || tooLongNoText)) {
+    if (imageBase64 && (platform === 'photo' || postPictureOnly)) {
       const fromImage = await inventRecipeFromImage({
         imageBase64,
         mimeType: imageMime,
@@ -551,6 +548,8 @@ serve('invent-recipe', async (req) => {
         const resolvedContentId = meta?.contentId ?? contentId;
         originalUrl = canonicalOriginalUrl(platform, resolvedContentId, url, meta?.canonicalUrl);
         imageUrl = await resolveThumbnail(platform, resolvedContentId, meta ?? { topComments: [] });
+        scrapeCredits = estimateScrapeCredits(platform, false) + (meta?.scrapeCredits ?? 0);
+        durationSeconds = meta?.durationSeconds;
       }
     } else {
       const ladder = await inventRecipeWithLadder(
@@ -868,14 +867,6 @@ function quotaBlockMessage(code: string): string {
 
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-function hasTextSources(meta: PlatformMeta): boolean {
-  return (
-    Boolean(meta.description?.trim()) ||
-    meta.topComments.length > 0 ||
-    Boolean(meta.captions?.trim())
-  );
 }
 
 function normalizeLanguageCode(value: string | null | undefined): string {

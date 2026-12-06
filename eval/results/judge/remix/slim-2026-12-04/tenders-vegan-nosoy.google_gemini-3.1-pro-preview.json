@@ -1,0 +1,32 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Fails to specify soy-free for the seitan and vegan butter, which very commonly contain soy ingredients like soy sauce or soybean oil."
+      }
+    ]
+  },
+  "costUsd": 0.013908
+}

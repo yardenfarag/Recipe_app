@@ -31,7 +31,9 @@ import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { askConfirm } from '@/lib/dialog';
 import { goBackOrHome } from '@/lib/goBackOrHome';
+import { logTap } from '@/lib/interactionLog';
 import { newScanId, readCurrentScanId, writeCurrentScanId } from '@/lib/pantryHelpers';
+import { logPhotoUnreadable } from '@/lib/photoPermission';
 import { compressPantryPhoto, pickPantryPhotoUris } from '@/lib/pickCompressedImage';
 import { groupByPlaceAndAisle, mergeScanPhotos, notSeenInScan } from '@shared/lib/pantry';
 import { shoppingAisleForName } from '@shared/lib/shoppingAisles';
@@ -234,6 +236,7 @@ export default function PantryScanScreen() {
         update(key, { state: 'done', photo: result.photo, code: undefined, duplicate });
         return;
       }
+      logTap('pantry_scan.photo_failed', { code: result.code });
       update(key, { state: 'failed', code: result.code });
       if (result.code === 'daily_limit') {
         setDailyLimited(true);
@@ -255,12 +258,9 @@ export default function PantryScanScreen() {
   }, [send]);
 
   async function addPhotos(place: PantryPlace, source: 'camera' | 'library') {
-    const uris = await pickPantryPhotoUris(source, {
-      permissionTitle: t('settings.permissionNeededTitle'),
-      permissionCamera: t('settings.permissionCamera'),
-      permissionLibrary: t('settings.permissionLibrary'),
-    });
+    const uris = await pickPantryPhotoUris(source);
     if (!uris || !mounted.current) return;
+    logTap('pantry_scan.photos_picked', { source, count: uris.length });
     const added = uris.map((uri) => ({ key: nextKey(), place, uri, state: 'reading' as const }));
     setShots((current) => [...current, ...added]);
     shotsRef.current = [...shotsRef.current, ...added];
@@ -269,6 +269,7 @@ export default function PantryScanScreen() {
       const compressed = await compressPantryPhoto(shot.uri);
       if (!mounted.current) return;
       if (!compressed) {
+        logPhotoUnreadable(source, 'pantry_scan');
         update(shot.key, { state: 'failed', code: 'invalid_photo' });
         showToast(t('pantry.scan.photoUnreadable'), 'error');
         continue;

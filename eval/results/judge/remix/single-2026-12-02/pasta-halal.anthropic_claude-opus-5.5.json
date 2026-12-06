@@ -1,0 +1,84 @@
+{
+  "caseId": "pasta-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6-luna@low",
+    "E": "anthropic/claude-haiku-5.5",
+    "F": "openai/gpt-6-luna",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "White wine vinegar is generally accepted as halal, but some strict observers avoid it. Lemon juice would be the safer choice."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The fat-draining instruction was dropped without explanation. This is minor, since turkey bacon is lean."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The recipe switches to Spanish with mixed English units. Pasta water is listed as a separate ingredient, and the stock is reduced almost completely."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "The stock is reduced 'until almost gone', which loses most of its flavour. Parsley weight (2 g) is inconsistent with 2 tbsp, and the parmesan rennet is unaddressed."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "It still says to pour off most of the fat, although turkey bacon renders very little. The parmesan rennet is not addressed."
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Key swaps omit the grape juice and lemon juice that the summary mentions. One teaspoon of grape juice is a token amount, and the parmesan rennet is unaddressed."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Nearly all candidates use turkey bacon plus chicken stock. Only G uses beef bacon, and only B, C and D address the cheese rennet."
+  },
+  "costUsd": 0.03874
+}

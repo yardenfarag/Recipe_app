@@ -1,0 +1,84 @@
+{
+  "caseId": "shakshuka-note-noeggs",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "google/gemini-3.5-flash@low",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6.2-sol@low",
+    "E": "openai/gpt-6-luna",
+    "F": "anthropic/claude-sonnet-5.5@low",
+    "G": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Tofu cubes are simply stirred into the sauce, so it loses the egg-nest look. Gluten-free bread is not specified as egg-free (many GF breads contain egg)."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Gluten-free bread is not marked egg-free, and many GF breads contain egg. The name omits gluten-free."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "'6 pieces of soft tofu' is a vague amount, and soft tofu may fall apart. The 'gluten-free' spice labels are unnecessary padding."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Only 4 slices of bread for 4 servings is a little stingy for dipping."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Silken tofu mounds are fragile. The bread is not specified as egg-free."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Chickpeas turn it into more of a chickpea stew, losing the shakshuka-with-eggs appeal. The bread is not specified as egg-free."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Swapping the feta for vegan feta was not requested. The bread is not specified as egg-free."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Most candidates use tofu in place of the eggs (cubes, pieces or silken), with chickpeas and a tofu-chickpea-flour egg mixture as the alternatives."
+  },
+  "costUsd": 0.045144
+}

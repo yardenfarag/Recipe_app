@@ -465,3 +465,60 @@ Deno.test({
     assertEquals(missing, [], `retired or unknown slugs: ${missing.join(', ')}`);
   },
 });
+
+Deno.test('remix plans on Luna and writes takes on GPT-6.2 Sol, with Sonnet as the fallback (PIN-204)', () => {
+  assertEquals(resolveTaskModel('remix_plan'), {
+    model: 'openai/gpt-6-luna',
+    fallbacks: ['anthropic/claude-haiku-5.5'],
+    reasoning: 'none',
+  });
+  assertEquals(resolveTaskModel('remix_take'), {
+    model: 'openai/gpt-6.2-sol',
+    fallbacks: ['anthropic/claude-sonnet-5.5'],
+    reasoning: 'low',
+  });
+});
+
+/** Headers arrive at once; the body sends half an answer and then nothing, until the request is aborted. */
+function stallingBody(): Response {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{"choices":[{"message":'));
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'Content-Type': 'application/json' } });
+}
+
+Deno.test('the timeout covers a body that stalls after the headers (PIN-204)', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test', OPENROUTER_FALLBACKS_TEXT: 'none' }, async () => {
+    const stub = stubFetch(() => stallingBody());
+    const started = Date.now();
+    try {
+      const err = await assertRejects(
+        () => generateLlmJson({ ...TEXT_CALL, timeoutMs: 200 }),
+        Error,
+        'OpenRouter request failed',
+      );
+      assert((err as Error).message.includes('timedOut=true'), (err as Error).message);
+      assert(Date.now() - started < 3_000, 'gave up long after the timeout');
+    } finally {
+      stub.restore();
+    }
+  }));
+
+Deno.test('a stalled error body is cut off by the timeout too', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test', OPENROUTER_FALLBACKS_TEXT: 'none' }, async () => {
+    const stub = stubFetch(() => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('upstream'));
+        },
+      });
+      return new Response(stream, { status: 502 });
+    });
+    try {
+      await assertRejects(() => generateLlmJson({ ...TEXT_CALL, timeoutMs: 200 }), Error, 'OpenRouter request failed');
+    } finally {
+      stub.restore();
+    }
+  }));

@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": false,
+        "issues": "Key swaps falsely map flour→farro and cornstarch→chickpeas; the breading is simply dropped, so these are no longer crispy tenders. Lemon juice is listed twice; otherwise the Mediterranean goal is met well."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 2,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Chickpeas and cauliflower replace the chicken, so it is no longer chicken tenders but a grain bowl. A flour dusting over oiled chickpeas is unlikely to crisp well."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Grilling yogurt-and-flour-coated white fish tenders on a grate is likely to stick and fall apart; baking or pan-searing would be safer. Swapping chicken for fish was not required, since chicken is not red meat."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The takes go three distinct ways (roasted chicken, plant-based and fish), though all share the same farro or quinoa, chickpea and lemon-BBQ formula."
+  },
+  "costUsd": 0.026768
+}

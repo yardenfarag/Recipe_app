@@ -1,0 +1,34 @@
+{
+  "caseId": "shrimp-gluten_free-nopeanutsesame",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Vegetable oil to canola swap is unnecessary, and the 4 tbsp water is split oddly (3 in the sauce, 1 with the veg). The sesame oil is dropped with no replacement for its finishing flavour."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Steps are barely rewritten, but they work. Vegetable oil is left unspecified, so a peanut-oil blend is possible for a peanut-avoiding cook, and there is no allergen check on the sauces."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Nearly identical sauce swaps; they differ only in how sesame oil is handled and in A's allergen-check step."
+  },
+  "costUsd": 0.018904
+}

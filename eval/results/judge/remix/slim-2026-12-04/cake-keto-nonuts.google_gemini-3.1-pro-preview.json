@@ -1,0 +1,34 @@
+{
+  "caseId": "cake-keto-nonuts",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 2,
+        "steps": 4,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "A direct 1:1 swap of sunflower seed flour for wheat flour lacks structure. Without added acid, sunflower seed flour reacts with baking powder to turn the cake green. Coconut is also classified as a tree nut by the FDA."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Both aim for a keto nut-free cake, but use completely different flour alternatives and liquids."
+  },
+  "costUsd": 0.021488
+}

@@ -60,6 +60,7 @@ import type { FoodAvatarId } from '@shared/lib/foodAvatars';
 import { chooseFoodAvatar, uploadAvatar } from '@shared/lib/supabase/profile';
 import { fetchRecipeBackup, restoreRecipeBackup } from '@shared/lib/supabase/recipeBackup';
 import { logSetting } from '@/lib/interactionLog';
+import { ensurePhotoPermission, logPhotoUnreadable, logPickerCancelled } from '@/lib/photoPermission';
 
 const RESTORE_ERROR_KEYS = {
   not_json: 'settings.restoreNotBackup',
@@ -315,18 +316,7 @@ export default function SettingsScreen() {
     if (!user || avatarBusy) return;
 
     try {
-      const permission =
-        source === 'camera'
-          ? await ImagePicker.requestCameraPermissionsAsync()
-          : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          t('settings.permissionNeededTitle'),
-          source === 'camera' ? t('settings.permissionCamera') : t('settings.permissionLibrary'),
-        );
-        return;
-      }
+      if (!(await ensurePhotoPermission(source, 'settings.avatar'))) return;
 
       const pickerOptions: ImagePicker.ImagePickerOptions = {
         mediaTypes: ['images'],
@@ -341,10 +331,14 @@ export default function SettingsScreen() {
           ? await ImagePicker.launchCameraAsync(pickerOptions)
           : await ImagePicker.launchImageLibraryAsync(pickerOptions);
 
-      if (result.canceled || !result.assets[0]) return;
+      if (result.canceled || !result.assets[0]) {
+        logPickerCancelled(source, 'settings.avatar');
+        return;
+      }
 
       const asset = result.assets[0];
       if (!asset.base64) {
+        logPhotoUnreadable(source, 'settings.avatar');
         Alert.alert(t('settings.imageReadFailedTitle'), t('settings.imageReadFailedBody'));
         return;
       }

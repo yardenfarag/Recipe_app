@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low#1",
+    "B": "openai/gpt-6.2-sol@low#2",
+    "C": "openai/gpt-6.2-sol@low#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Apple puree is an unusual substitution for honey in a glaze, as it won't provide the same sticky texture or syrupy consistency."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Dropping the BBQ sauce completely changes the flavor profile of the dish, even though the dipping sauce fits the diet well."
+      },
+      {
+        "letter": "C",
+        "swaps": 2,
+        "steps": 5,
+        "identity": 2,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Swapping flour for farro changes the dish from breaded tenders to a grain bowl, completely losing the identity of the original recipe."
+      }
+    ],
+    "diversity": 5,
+    "diversity_note": "The candidates offer distinct approaches: one bakes breaded tenders with a modified glaze, one creates a nut-and-legume crust with a yogurt dip, and one transforms the dish into a grilled chicken grain bowl."
+  },
+  "costUsd": 0.00992
+}

@@ -1,0 +1,54 @@
+{
+  "caseId": "shrimp-vegan",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6-luna@low",
+    "D": "openai/gpt-6.1-terra@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 2,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 3 instructs the cook to use a 'cornstarch-free sauce base' and extra cornstarch, which are not listed in the ingredients or accounted for in the prep."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All candidates make the exact same swaps (tofu and vegan oyster sauce) with very similar step modifications."
+  },
+  "costUsd": 0.014326
+}

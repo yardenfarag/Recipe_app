@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-high_protein",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Protein gain is small: Greek yogurt marinade mostly drips off and the chickpea flour is only half the flour, so maybe +4–6 g per serving, well short of +10 g. Key swaps say all-purpose flour → chickpea flour, yet 0.5 cup AP flour remains, and butter is removed without being listed as a swap."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "A thin coat of cottage cheese marinade plus 50 g Parmesan across 4 servings adds only about +5 g protein per serving, below target. Dropping the honey loses much of the 'hot honey' character."
+      },
+      {
+        "letter": "C",
+        "swaps": 2,
+        "steps": 3,
+        "identity": 3,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Edamame sprinkled on hot fried tenders won't stick, and the 130 g only adds about +4 g protein per serving. Removing the honey guts the hot honey identity, and the 'for frying vegetable oil' line is garbled."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The takes use distinct protein routes and cooking methods (yogurt with chickpea flour and air-frying, cottage cheese with Parmesan and baking, edamame topping with frying), though none reaches the +10 g target."
+  },
+  "costUsd": 0.025944
+}

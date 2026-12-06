@@ -16,6 +16,7 @@ import {
   findAvoidMatches,
   fitInstruction,
   makeWithoutInstruction,
+  withoutNegatedPhrases,
   type AllergenKey,
   type AvoidList,
 } from './avoidList';
@@ -73,6 +74,7 @@ describe('findAvoidMatches: allergens', () => {
     'rice noodles',
     'water chestnuts',
     'oyster mushrooms',
+    'פטריות אויסטר',
     'vegan butter',
     'dairy-free cheese',
     'olive oil',
@@ -292,5 +294,33 @@ describe('remix instructions', () => {
   it('drops a whole sentence that does not fit, never half of one', () => {
     expect(fitInstruction(['abc', 'defgh', 'ij'], 8)).toBe('abc. ij');
     expect(fitInstruction([null, null])).toBeNull();
+  });
+});
+
+describe('"X-free" ingredients (PIN-204)', () => {
+  const tomatoes = { ...NOTHING, dislikes: ['tomato'] };
+
+  it.each([
+    'vegan tomato-free chilli-garlic sauce',
+    'tomato free ketchup',
+    'chilli sauce without tomato',
+    'רוטב צ׳ילי ללא עגבניות',
+  ])('%s is not tomato', (name) => {
+    expect(findAvoidMatches([name], tomatoes).dislikes).toEqual([]);
+  });
+
+  it('still finds the thing itself next to an X-free word', () => {
+    expect(findAvoidMatches(['tomato-free sauce', 'cherry tomatoes'], tomatoes).byIngredient).toEqual([null, 'dislike']);
+  });
+
+  it('fish-free sauce is not fish, and gluten-free flour stays clear', () => {
+    const allergic = { ...NOTHING, allergies: ['fish', 'gluten'] as AllergenKey[] };
+    const matches = findAvoidMatches(['fish-free Schezwan sauce', 'gluten-free flour', 'anchovies'], allergic);
+    expect(matches.byIngredient).toEqual([null, null, 'allergy']);
+  });
+
+  it('withoutNegatedPhrases takes the phrase out', () => {
+    expect(withoutNegatedPhrases('vegan tomato-free chilli-garlic sauce')).toBe('vegan chilli-garlic sauce');
+    expect(withoutNegatedPhrases('sauce free of nuts')).toBe('sauce');
   });
 });

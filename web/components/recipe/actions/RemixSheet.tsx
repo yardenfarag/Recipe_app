@@ -17,19 +17,34 @@ import {
   WheatOff,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { RECIPE_REMIX_LIMIT } from "@shared/lib/quotas";
 import { RECIPE_VARIANTS, type RecipeVariantKey } from "@shared/lib/recipeVariants";
-import type { TransformedRecipePayload } from "@shared/lib/supabase/transformRecipe";
+import { clearRemixJob, getRemixJob, remixJobHasTakes } from "@shared/lib/remixJobs";
+import { remixStatusLines } from "@shared/lib/snapProgress";
+import type { RemixTake, TransformedRecipePayload } from "@shared/lib/supabase/transformRecipe";
 
+import { RemixTakeDetail } from "@/components/recipe/remix/RemixTakeDetail";
+import { RemixTakes } from "@/components/recipe/remix/RemixTakes";
+import { useRemixJob } from "@/components/recipe/remix/useRemixJob";
 import type { RecipeDisplay } from "@/components/recipe/types";
+import { ProgressWait } from "@/components/snap/SnapProgress";
 import { Button } from "@/components/ui/Button";
-import { Sheet, SheetContent } from "@/components/ui/Sheet";
-import { Spinner } from "@/components/ui/Spinner";
+import { Sheet, SheetClose, SheetContent } from "@/components/ui/Sheet";
 import { cn } from "@/lib/cn";
-import { remixFailureMessage, runRemix, type RemixRequest } from "@/lib/recipe/actions/remix";
+import {
+  remixFailureMessage,
+  remixFailureOf,
+  remixKey,
+  remixKind,
+  remixRequestOf,
+  startRemix,
+  takePayload,
+  type RemixRequest,
+} from "@/lib/recipe/actions/remix";
 
 type StyleKey = Exclude<RecipeVariantKey, "custom">;
 
@@ -54,6 +69,12 @@ const STYLES = RECIPE_VARIANTS.filter((variant) => variant.key !== "custom").map
 /** The most a custom request can say; the server cuts it there too. */
 const MAX_INSTRUCTION = 400;
 
+/** What Pinch says while a remix works, in order (shared/lib/snapProgress.ts). */
+const REMIX_LINES = remixStatusLines();
+
+/** How long the full ring shows when a remix finishes in front of the cook, before the takes come in. */
+const FINISH_MS = 450;
+
 type Props = {
   open: boolean;
   /** "Make it without these": run this request as soon as the sheet opens, and land on the result. */
@@ -63,6 +84,8 @@ type Props = {
   /** A line under the result, such as the reminder to check labels. */
   notice?: string;
   display: RecipeDisplay;
+  /** Spoons or grams, for the amounts in a take. */
+  system?: MeasurementSystem;
   onClose: () => void;
   /**
    * Saves the version; `fix` is true for the "Make it without these" result. Throws when saving failed; the sheet
@@ -73,64 +96,112 @@ type Props = {
 };
 
 /**
- * Remix (healthier, vegan… or in your own words) and "Make it without these". The result is previewed with what
- * changed, and only replaces the recipe when the reader chooses "Use this version". A side panel on wide screens,
+ * Remix (healthier, vegan… or in your own words) and "Make it without these". A remix comes back as a few takes
+ * (PIN-204); the cook opens one to see every change, can put it beside the original, and only "Use this one"
+ * replaces the recipe. The request runs as this recipe's remix job (shared/lib/remixJobs.ts), so the cook can close
+ * the sheet while it works and find the wait, or the takes, when they open it again. A side panel on wide screens,
  * a sheet from the bottom on phones.
  */
 export function RemixSheet(props: Props) {
-  const { open, onClose } = props;
+  const { open, onClose, display } = props;
   const [locked, setLocked] = useState(false);
+  const close = () => {
+    // A failure has been seen once it was on screen; the next opening starts from the styles.
+    const key = remixKey(display);
+    if (getRemixJob(key)?.status === "failed") clearRemixJob(key);
+    onClose();
+  };
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && !locked && onClose()}>
-      {open ? <Body {...props} onLock={setLocked} /> : null}
+    <Sheet open={open} onOpenChange={(next) => !next && !locked && close()}>
+      {open ? <Body {...props} onClose={close} onLock={setLocked} /> : null}
     </Sheet>
   );
 }
 
-type Stage =
-  | { kind: "pick"; error: { message: string; retry: boolean } | null }
-  | { kind: "working" }
-  | { kind: "preview"; variant: RecipeVariantKey; fix: boolean; result: TransformedRecipePayload; saving: boolean; error: string | null };
-
-function Body({ preset, allergies, notice, display, onClose, onApply, onOutOfCredits, onLock }: Props & { onLock: (locked: boolean) => void }) {
+function Body({
+  preset,
+  allergies,
+  notice,
+  display,
+  system = "original",
+  onClose,
+  onApply,
+  onOutOfCredits,
+  onLock,
+}: Props & { onLock: (locked: boolean) => void }) {
   const { t } = useTranslation();
-  const [stage, setStageState] = useState<Stage>(preset ? { kind: "working" } : { kind: "pick", error: null });
+  const key = remixKey(display);
+  const job = useRemixJob(key);
+  const kind = job ? remixKind(key) : preset ? "fix" : "remix";
   const [instruction, setInstruction] = useState("");
+  const [openTake, setOpenTake] = useState<string | null>(null);
+  const [compare, setCompare] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const fieldId = useId();
 
-  const setStage = (next: Stage) => {
-    setStageState(next);
-    onLock(next.kind === "working" || (next.kind === "preview" && next.saving));
-  };
-
-  async function run(variant: RecipeVariantKey, request: RemixRequest) {
-    setStage({ kind: "working" });
-    const outcome = await runRemix(display, request, allergies);
-    if (outcome.status === "ok") {
-      setStage({ kind: "preview", variant, fix: request.kind === "fix", result: outcome.result, saving: false, error: null });
-      return;
-    }
-    if (outcome.reason === "no_credits") {
-      setStage({ kind: "pick", error: null });
-      onOutOfCredits(outcome.needed);
-      return;
-    }
-    const [key, values] = remixFailureMessage(outcome.reason);
-    setStage({ kind: "pick", error: { message: t(key, values), retry: outcome.reason !== "limit" } });
+  function resetView() {
+    setOpenTake(null);
+    setCompare(false);
+    setSaveError(null);
   }
 
-  // "Make it without these" starts at once, once per opening.
+  function run(request: RemixRequest) {
+    resetView();
+    void startRemix(display, request, allergies);
+  }
+
+  // "Make it without these" starts at once, once per opening, unless this recipe's remix is still working (there
+  // is one at a time) or its answer is already waiting.
   const started = useRef(false);
   useEffect(() => {
     if (!preset || started.current) return;
     started.current = true;
-    void run("custom", { kind: "fix", instruction: preset });
+    const current = getRemixJob(key);
+    if (current?.status === "running" || (current?.status === "done" && remixKind(key) === "fix")) return;
+    void startRemix(display, { kind: "fix", instruction: preset }, allergies);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
 
+  // A remix whose first takes arrive in front of the cook fills the ring for a moment before they come in. Worked
+  // out while rendering, so the takes never flash up before the full ring. The takes show as they are ready, while
+  // more may still be on the way (PIN-206).
+  const hasTakes = remixJobHasTakes(job);
+  const moreComing = job?.status === "running";
+  const [watched, setWatched] = useState<number | null>(null);
+  const [finishShown, setFinishShown] = useState<number | null>(null);
+  if (job?.status === "running" && !hasTakes && watched !== job.startedAt) setWatched(job.startedAt);
+  const finishing = Boolean(job) && hasTakes && watched === job?.startedAt && finishShown !== job?.startedAt;
+  const finishedAt = finishing && job ? job.startedAt : null;
+  useEffect(() => {
+    if (finishedAt === null) return;
+    const timer = window.setTimeout(() => setFinishShown(finishedAt), FINISH_MS);
+    return () => window.clearTimeout(timer);
+  }, [finishedAt]);
+
+  // Out of credits goes to the credits dialog, and the sheet back to the styles.
+  const failure = job?.status === "failed" ? remixFailureOf(job.result) : null;
+  useEffect(() => {
+    if (failure?.reason !== "no_credits") return;
+    clearRemixJob(key);
+    onOutOfCredits(failure.needed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failure?.reason]);
+
+  // The takes build in once per answer, not again on the way back from one of them.
+  const [revealedFor, setRevealedFor] = useState<number | null>(null);
+  const waiting = (job?.status === "running" && !hasTakes) || finishing;
+  const takes = !waiting && job && job.status !== "failed" ? job.takes : null;
+  const reveal = Boolean(takes) && job?.startedAt !== revealedFor;
+  useEffect(() => {
+    if (!reveal || !job) return;
+    const timer = window.setTimeout(() => setRevealedFor(job.startedAt), 1000);
+    return () => window.clearTimeout(timer);
+  }, [reveal, job]);
+
   function remixWithWords() {
     const words = instruction.trim();
-    if (words) void run("custom", { kind: "remix", variant: "custom", instruction: words });
+    if (words) run({ kind: "remix", variant: "custom", instruction: words });
   }
 
   function onFieldKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -141,68 +212,123 @@ function Body({ preset, allergies, notice, display, onClose, onApply, onOutOfCre
     }
   }
 
-  async function use(preview: Extract<Stage, { kind: "preview" }>) {
-    setStage({ ...preview, saving: true, error: null });
+  /** Back to the styles: the answer on screen is no longer wanted. */
+  function pickAgain() {
+    resetView();
+    clearRemixJob(key);
+  }
+
+  async function use(take: RemixTake, variant: RecipeVariantKey) {
+    setSaving(true);
+    setSaveError(null);
+    onLock(true);
     try {
-      await onApply(preview.result, preview.variant, preview.fix);
+      await onApply(takePayload(take), variant, kind === "fix");
       onLock(false);
+      clearRemixJob(key);
       onClose();
     } catch {
-      setStage({ ...preview, saving: false, error: t("web.recipeActions.saveFailed") });
+      onLock(false);
+      setSaving(false);
+      setSaveError(t("web.recipeActions.saveFailed"));
     }
   }
 
-  const title = preset ? t("avoid.makeWithout") : t("recipe.remixTitle");
+  const title = kind === "fix" ? t("avoid.makeWithout") : t("recipe.remixTitle");
+  // One take with nothing to choose between ("Make it without these", or a server before PIN-204) opens straight
+  // away. A remix's takes stay a list, even of one, since more may still come (PIN-206).
+  const single = takes?.length === 1 && !moreComing && (kind === "fix" || !takes[0].name);
+  const take = takes ? (single ? takes[0] : takes.find((candidate) => candidate.id === openTake)) : undefined;
+  const picking = !waiting && !takes;
+
+  let footer: ReactNode = undefined;
+  if (take && job && job.status !== "failed") {
+    const variant = job.request.variant;
+    footer = (
+      <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="ghost" trackId="recipe.remix.pick_different" disabled={saving} onClick={pickAgain}>
+          {t("recipe.remixPickDifferent")}
+        </Button>
+        <Button trackId="recipe.remix.apply" busy={saving} onClick={() => void use(take, variant)}>
+          {t("recipe.remixUseThis")}
+        </Button>
+      </div>
+    );
+  } else if (takes) {
+    footer = (
+      <Button variant="ghost" className="w-full sm:ms-auto sm:w-auto" trackId="recipe.remix.pick_different" onClick={pickAgain}>
+        {t("recipe.remixPickDifferent")}
+      </Button>
+    );
+  }
 
   return (
     <SheetContent
       title={title}
       description={display.title}
-      footer={
-        stage.kind === "preview" ? (
-          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" trackId="recipe.remix.pick_different" disabled={stage.saving} onClick={() => setStage({ kind: "pick", error: null })}>
-              {t("recipe.remixPickDifferent")}
-            </Button>
-            <Button trackId="recipe.remix.apply" busy={stage.saving} onClick={() => void use(stage)}>
-              {t("recipe.remixUseVersion")}
-            </Button>
-          </div>
-        ) : undefined
-      }
+      // Side by side needs the room: the panel widens on wide screens while comparing.
+      className={take && compare ? "md:max-w-3xl lg:max-w-4xl" : undefined}
+      footer={footer}
     >
-      <div aria-live="polite">
-        {stage.kind === "working" ? (
-          <div className="flex justify-center py-16 text-sm">
-            <Spinner label={t("recipe.remixAdapting")} />
+      {waiting && job ? (
+        <ProgressWait
+          kind="remix"
+          lines={REMIX_LINES}
+          startedAt={job.startedAt}
+          finished={finishing}
+          className="min-h-[24rem] gap-6 border-0 bg-transparent px-0 py-4"
+        >
+          <div className="flex max-w-xs flex-col items-center gap-4">
+            <p className="text-[15px] leading-relaxed text-muted">{t("recipe.remixLeaveHint")}</p>
+            <SheetClose asChild>
+              <Button variant="secondary" size="sm" trackId="recipe.remix.leave">
+                {t("common.close")}
+              </Button>
+            </SheetClose>
           </div>
-        ) : null}
+        </ProgressWait>
+      ) : null}
 
-        {stage.kind === "preview" ? (
-          <div>
-            <div className="rounded-2xl bg-primary-soft px-4 py-4">
-              <h3 className="font-sans text-[13px] font-semibold tracking-[0.06em] text-primary-text uppercase rtl:tracking-normal">{t("recipe.remixWhatChanged")}</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-text">{stage.result.summary}</p>
-            </div>
-            {notice ? <p className="mt-3 text-xs leading-5 text-muted">{notice}</p> : null}
-            {stage.error ? (
-              <p role="alert" className="mt-4 text-sm font-medium text-danger">
-                {stage.error}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      {take ? (
+        <RemixTakeDetail
+          key={take.id}
+          take={take}
+          display={display}
+          system={system}
+          notice={notice}
+          compare={compare}
+          onCompareChange={setCompare}
+          onBack={single ? undefined : resetView}
+        />
+      ) : takes ? (
+        <RemixTakes
+          takes={takes}
+          direction={display.direction}
+          reveal={reveal}
+          pending={moreComing}
+          onOpen={(next) => setOpenTake(next.id)}
+        />
+      ) : null}
 
-      {stage.kind === "pick" ? (
+      {saveError ? (
+        <p role="alert" className="mt-4 text-sm font-medium text-danger">
+          {saveError}
+        </p>
+      ) : null}
+
+      {picking ? (
         <div className="flex flex-col gap-6">
           <p className="text-[15px] leading-relaxed text-muted">{t("recipe.remixHint", { limit: RECIPE_REMIX_LIMIT })}</p>
 
-          {stage.error ? (
+          {failure && failure.reason !== "no_credits" && job ? (
             <div role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm">
-              <p className="font-medium text-danger">{stage.error.message}</p>
-              {stage.error.retry ? (
-                <Button variant="link" className="mt-1.5 -ms-1" trackId="recipe.remix.try_another" onClick={() => setStage({ kind: "pick", error: null })}>
+              <p className="font-medium text-danger">{t(...remixFailureMessage(failure.reason))}</p>
+              {failure.reason === "timeout" ? (
+                <Button variant="link" className="mt-1.5 -ms-1" trackId="recipe.remix.try_again" onClick={() => run(remixRequestOf(job, kind))}>
+                  {t("recipe.remixTryAgain")}
+                </Button>
+              ) : failure.reason !== "limit" ? (
+                <Button variant="link" className="mt-1.5 -ms-1" trackId="recipe.remix.try_another" onClick={pickAgain}>
                   {t("recipe.remixTryAnother")}
                 </Button>
               ) : null}
@@ -236,14 +362,14 @@ function Body({ preset, allergies, notice, display, onClose, onApply, onOutOfCre
           <div>
             <h3 className="mb-2.5 text-sm font-semibold text-text">{t("web.recipeActions.pickStyle")}</h3>
             <ul className="flex flex-col gap-2">
-              {STYLES.map((key) => {
-                const Icon = STYLE_ICONS[key];
+              {STYLES.map((style) => {
+                const Icon = STYLE_ICONS[style];
                 return (
-                  <li key={key}>
+                  <li key={style}>
                     <button
                       type="button"
-                      data-track={`recipe.remix.${key}`}
-                      onClick={() => void run(key, { kind: "remix", variant: key })}
+                      data-track={`recipe.remix.${style}`}
+                      onClick={() => run({ kind: "remix", variant: style })}
                       className={cn(
                         "flex w-full items-center gap-3.5 rounded-2xl border border-border bg-surface px-3.5 py-3 text-start transition-colors",
                         "hover:bg-element",
@@ -253,8 +379,8 @@ function Body({ preset, allergies, notice, display, onClose, onApply, onOutOfCre
                         <Icon className="h-5 w-5" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold text-text">{t(`recipe.variants.${key}.label`)}</span>
-                        <span className="block text-sm text-muted">{t(`recipe.variants.${key}.description`)}</span>
+                        <span className="block text-[15px] font-semibold text-text">{t(`recipe.variants.${style}.label`)}</span>
+                        <span className="block text-sm text-muted">{t(`recipe.variants.${style}.description`)}</span>
                       </span>
                       <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted rtl:rotate-180" />
                     </button>

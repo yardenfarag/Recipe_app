@@ -1,0 +1,84 @@
+{
+  "caseId": "shakshuka-keto",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.1-terra@low",
+    "B": "openai/gpt-6-luna@low",
+    "C": "openai/gpt-6-luna",
+    "D": "google/gemini-3.5-flash@low",
+    "E": "anthropic/claude-sonnet-5.5@low",
+    "F": "openai/gpt-6.2-sol@low",
+    "G": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Removing the crushed tomatoes reduces the sauce volume significantly, which might make poaching the eggs harder, though reducing tomatoes for keto makes sense."
+      },
+      {
+        "letter": "B",
+        "swaps": 2,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Serving shakshuka with sliced cucumber to 'wipe' the sauce is an awkward and unrealistic culinary choice."
+      },
+      {
+        "letter": "C",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Sliced avocado is a nice keto side, but doesn't serve the purpose of 'wiping' the sauce like bread does."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Retains the full amount of onions and tomatoes, which makes the dish relatively high in carbs for strict keto, despite swapping the bread and sugar."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Serving avocado 'instead of bread' doesn't provide the mechanical function of bread for shakshuka."
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "G",
+        "swaps": 2,
+        "steps": 1,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "The bread replacement ingredient is vaguely written ('crisps or almond flour mixed with cheese') and no steps are provided for how to prepare them."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A good variety of approaches to making shakshuka keto-friendly, ranging from low-carb bread to parmesan crisps and avocado."
+  },
+  "costUsd": 0.019216
+}

@@ -1,0 +1,84 @@
+{
+  "caseId": "cake-vegan",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "google/gemini-3.5-flash@low",
+    "C": "anthropic/claude-haiku-5.5",
+    "D": "openai/gpt-6.1-terra@low",
+    "E": "openai/gpt-6.2-sol@low",
+    "F": "openai/gpt-6-luna@low",
+    "G": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 2,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Applesauce has no amount, so the recipe can't be followed as written; applesauce also makes a dense crumb in a butter cake."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The claim that plant batters set faster is questionable, and the flax eggs' odd unit '(4 )' is a formatting slip."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Wide 25–35 minute bake window. The vegan sugar swap is sensible for bone-char-refined sugar."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Premixing the aquafaba with the milk loses some of its aerating benefit; the reduced liquid is reasonable."
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Written in Spanish, which may not suit the cook."
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "1 cup applesauce plus 1 cup milk makes the batter heavy and wet, giving a denser crumb than a butter cake."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "All candidates use the same plant-butter and soy-milk base; they differ only in egg replacer (aquafaba, flax or applesauce) and whether the milk is soured."
+  },
+  "costUsd": 0.036764
+}

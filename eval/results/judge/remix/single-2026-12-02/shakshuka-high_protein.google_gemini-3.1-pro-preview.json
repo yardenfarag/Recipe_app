@@ -1,0 +1,54 @@
+{
+  "caseId": "shakshuka-high_protein",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-haiku-5.5",
+    "B": "openai/gpt-6-luna",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6-luna@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Mixing egg whites and cottage cheese into the sauce before cooking is slightly unusual for shakshuka, but it functions to hide the extra protein."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Swapping black pepper for lentils in the 'Key swaps' metadata is nonsensical, although salt and pepper are retained in the actual ingredients."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Dollops of 1% cottage cheese on top at the end will be quite cold compared to the hot shakshuka."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Adding 400g of cold 0% cottage cheese on top of the cooked shakshuka might make it unpleasant to eat."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Most candidates relied heavily on cottage cheese and/or egg whites to boost protein."
+  },
+  "costUsd": 0.012146
+}

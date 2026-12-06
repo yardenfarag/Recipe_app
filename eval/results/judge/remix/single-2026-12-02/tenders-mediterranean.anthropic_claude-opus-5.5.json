@@ -1,0 +1,84 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna@low",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "anthropic/claude-haiku-5.5",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6-luna",
+    "F": "openai/gpt-6.1-terra@low",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Modest vegetable/legume boost (chickpea flour, parsley only). Removed list says flour removed though whole-wheat replaces it, which is fine."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Drops honey and BBQ entirely, so it loses the hot honey BBQ identity. Buttermilk is kept, though it is a minor dairy item."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": false,
+        "issues": "Summary claims an olive-oil-based glaze, but the glaze has no olive oil. Removing the honey loses the hot honey character, and the vegetable boost is minimal."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Crushed tomato glaze is less BBQ-like. The name mentions harissa but there is no harissa in the recipe."
+      },
+      {
+        "letter": "E",
+        "swaps": 3,
+        "steps": 3,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "Several ingredients have no amounts and cornstarch is kept. Steps are written in Spanish, and there is barely any Mediterranean shift beyond baking."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": true,
+        "issues": "No herbs or vegetables were added. Garlic powder is not listed as removed, which is correct since it is kept, and the Mediterranean change is minimal."
+      },
+      {
+        "letter": "G",
+        "swaps": 2,
+        "steps": 4,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Half a cup of tomato paste with a quarter cup of lemon juice makes a harsh, pasty glaze. It loses the sweet hot-honey character, and despite the 'herb' name no herbs are added."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Most candidates bake the tenders with a yogurt marinade and whole-wheat flour. B and D diverge with tomato or harissa glazes and B's side of chickpeas."
+  },
+  "costUsd": 0.048592
+}

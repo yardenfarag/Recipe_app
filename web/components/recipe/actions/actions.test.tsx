@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Recipe } from "@shared/types/recipe";
+import { getRemixJob, resetRemixJobsForTests } from "@shared/lib/remixJobs";
+import type { RemixTake, TransformRecipeResult } from "@shared/lib/supabase/transformRecipe";
+import type { Ingredient, Recipe } from "@shared/types/recipe";
 
 import { EditTagsDialog } from "@/components/recipe/actions/EditTagsDialog";
 import { fakeActions } from "@/components/recipe/actions/fakeActions";
@@ -17,10 +19,10 @@ import i18n from "@/lib/i18n";
 
 const swapLib = vi.hoisted(() => ({ findAlternatives: vi.fn(), stepsAfterSwap: vi.fn() }));
 vi.mock("@/lib/recipe/actions/swap", () => swapLib);
-const remixLib = vi.hoisted(() => ({ runRemix: vi.fn() }));
-vi.mock("@/lib/recipe/actions/remix", async (original) => ({
-  ...(await original<typeof import("@/lib/recipe/actions/remix")>()),
-  runRemix: remixLib.runRemix,
+const remixLib = vi.hoisted(() => ({ transformRecipe: vi.fn() }));
+vi.mock("@shared/lib/supabase/transformRecipe", async (original) => ({
+  ...(await original<typeof import("@shared/lib/supabase/transformRecipe")>()),
+  transformRecipe: remixLib.transformRecipe,
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -65,7 +67,8 @@ beforeAll(() => addRecipeActionStrings());
 beforeEach(() => {
   swapLib.findAlternatives.mockReset();
   swapLib.stepsAfterSwap.mockReset();
-  remixLib.runRemix.mockReset();
+  remixLib.transformRecipe.mockReset();
+  resetRemixJobsForTests();
 });
 
 describe("SwapDialog", () => {
@@ -125,48 +128,225 @@ describe("SwapDialog", () => {
 });
 
 describe("RemixSheet", () => {
+  const take = (id: string, name: string, summary: string, ingredients: Ingredient[], swaps: RemixTake["key_swaps"] = []): RemixTake => ({
+    id,
+    name,
+    summary,
+    key_swaps: swaps,
+    recipe: { servings: 2, summary: `${name}: the model's own summary`, ingredients, instructions: [{ step: 1, text: `Cook the ${name}.` }] },
+  });
+  const oat = take(
+    "t1",
+    "Oat milk pancakes",
+    "Swapped milk for oat milk.",
+    [
+      { name: "flour", quantity: 1, unit: "cup" },
+      { name: "oat milk", quantity: 0.5, unit: "cup" },
+    ],
+    [{ old: "milk", new: "oat milk" }],
+  );
+  const soy = take(
+    "t2",
+    "Fluffy soy stack",
+    "Soy milk and a little more flour.",
+    [
+      { name: "flour", quantity: 1.5, unit: "cup" },
+      { name: "soy milk", quantity: 0.5, unit: "cup" },
+    ],
+    [{ old: "milk", new: "soy milk" }],
+  );
+  const banana = take("t3", "Banana pancakes", "Banana instead of milk.", [{ name: "banana", quantity: 1, unit: "" }]);
+  const takes: TransformRecipeResult = { status: "ok", takes: [oat, soy, banana], recipe: oat.recipe };
   const result = { servings: 2, summary: "Swapped milk for oat milk.", ingredients: [], instructions: [] };
 
-  it("remixes by style, previews what changed, and saves only on 'Use this version'", async () => {
-    remixLib.runRemix.mockResolvedValue({ status: "ok", result });
+  /** A remix that answers only when told to, to look at the wait. */
+  function deferred() {
+    let resolve: (value: TransformRecipeResult) => void = () => undefined;
+    remixLib.transformRecipe.mockImplementation(() => new Promise<TransformRecipeResult>((done) => (resolve = done)));
+    return (value: TransformRecipeResult) => act(async () => resolve(value));
+  }
+
+  const sheet = (patch: Partial<React.ComponentProps<typeof RemixSheet>> = {}) => (
+    <RemixSheet open preset={null} allergies={null} display={display} onClose={vi.fn()} onApply={vi.fn()} onOutOfCredits={vi.fn()} {...patch} />
+  );
+
+  it("waits like Snap, then shows the takes; one opens in full, and only 'Use this one' saves it", async () => {
+    const answer = deferred();
     const onApply = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
-    wrap(<RemixSheet open preset={null} allergies="I am allergic to peanuts" display={display} onClose={onClose} onApply={onApply} onOutOfCredits={vi.fn()} />);
+    wrap(sheet({ allergies: "I am allergic to peanuts", onApply, onClose }));
     fireEvent.click(screen.getByRole("button", { name: /^Vegan/ }));
-    expect(remixLib.runRemix).toHaveBeenCalledWith(display, { kind: "remix", variant: "vegan" }, "I am allergic to peanuts");
-    expect(await screen.findByText("Swapped milk for oat milk.")).toBeDefined();
+
+    expect(screen.getByRole("progressbar")).toBeDefined();
+    expect(screen.getByRole("status").textContent).toBe(i18n.t("recipe.remixStatusReading"));
+    expect(screen.getByText(i18n.t("recipe.remixLeaveHint"))).toBeDefined();
+    expect(remixLib.transformRecipe).toHaveBeenCalledWith("vegan", expect.objectContaining({ id: "r1" }), "I am allergic to peanuts", { takes: 3, onTakes: expect.any(Function) });
+
+    await answer(takes);
+    expect(await screen.findByText("Pick your take")).toBeDefined();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    const tile = screen.getByRole("button", { name: /Oat milk pancakes/ });
+    expect(tile.textContent).toContain("Swapped milk for oat milk.");
+    expect(tile.textContent).toContain("oat milk instead of milk");
+    expect(screen.getByRole("button", { name: /Banana pancakes/ })).toBeDefined();
     expect(onApply).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Use this version" }));
-    await waitFor(() => expect(onApply).toHaveBeenCalledWith(result, "vegan", false));
+
+    fireEvent.click(tile);
+    expect(screen.getByRole("heading", { name: "Oat milk pancakes" })).toBeDefined();
+    const rows = Array.from(document.querySelectorAll("[data-change]")).map((row) => [row.getAttribute("data-change"), row.textContent]);
+    expect(rows).toEqual([
+      ["same", "1 cupflour"],
+      ["added", "½ cupoat milkNew"],
+      ["removed", "½ cupmilkRemoved"],
+    ]);
+    expect(screen.getByText("Cook the Oat milk pancakes.")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use this one" }));
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith({ ...oat.recipe, summary: "Swapped milk for oat milk." }, "vegan", false));
     expect(onClose).toHaveBeenCalled();
+    expect(getRemixJob("r1")).toBeUndefined();
   });
 
   it("sends the cook's own words with Ctrl+Enter", async () => {
-    remixLib.runRemix.mockResolvedValue({ status: "ok", result });
-    wrap(<RemixSheet open preset={null} allergies={null} display={display} onClose={vi.fn()} onApply={vi.fn()} onOutOfCredits={vi.fn()} />);
+    remixLib.transformRecipe.mockResolvedValue(takes);
+    wrap(sheet());
     const field = screen.getByLabelText("What should change?");
     fireEvent.change(field, { target: { value: "for 2, no cream" } });
     fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
-    expect(remixLib.runRemix).toHaveBeenCalledWith(display, { kind: "remix", variant: "custom", instruction: "for 2, no cream" }, null);
-    await screen.findByText("Swapped milk for oat milk.");
+    expect(remixLib.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "for 2, no cream", { takes: 3, onTakes: expect.any(Function) });
+    await screen.findByText("Pick your take");
   });
 
-  it("'Make it without these' starts at once, and is saved as a kitchen fix", async () => {
-    remixLib.runRemix.mockResolvedValue({ status: "ok", result });
+  it("'Make it without these' asks for one take, opens it straight away, and is saved as a kitchen fix", async () => {
+    remixLib.transformRecipe.mockResolvedValue({ status: "ok", recipe: result });
     const onApply = vi.fn().mockResolvedValue(undefined);
-    wrap(<RemixSheet open preset="No peanuts" allergies={null} display={display} onClose={vi.fn()} onApply={onApply} onOutOfCredits={vi.fn()} />);
+    wrap(sheet({ preset: "No peanuts", onApply }));
     expect(screen.getByRole("dialog", { name: "Make it without these" })).toBeDefined();
     await screen.findByText("Swapped milk for oat milk.");
-    expect(remixLib.runRemix).toHaveBeenCalledWith(display, { kind: "fix", instruction: "No peanuts" }, null);
-    fireEvent.click(screen.getByRole("button", { name: "Use this version" }));
+    expect(remixLib.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "No peanuts", { takes: 1 });
+    expect(screen.queryByText("Pick your take")).toBeNull();
+    expect(screen.queryByRole("button", { name: "All takes" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Use this one" }));
     await waitFor(() => expect(onApply).toHaveBeenCalledWith(result, "custom", true));
   });
 
+  it("compares a take with the original, switching sides on a phone, and goes back to all takes", async () => {
+    remixLib.transformRecipe.mockResolvedValue(takes);
+    wrap(sheet());
+    fireEvent.click(screen.getByRole("button", { name: /^Vegan/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Fluffy soy stack/ }));
+
+    const compare = screen.getByRole("button", { name: "Compare with the original" });
+    expect(compare.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(compare);
+    expect(compare.getAttribute("aria-pressed")).toBe("true");
+    const original = screen.getByRole("region", { name: "Original" });
+    const mine = screen.getByRole("region", { name: "This take" });
+    expect(original.textContent).toContain("Whisk the flour and milk.");
+    expect(mine.querySelector('[data-change="changed"]')?.textContent).toBe("1 cup1½ cupsflourChanged");
+    // On a phone one side shows at a time; this take first.
+    expect(original.className).toContain("hidden");
+    fireEvent.click(screen.getByRole("radio", { name: "Original" }));
+    expect(original.className).not.toContain("hidden");
+    expect(mine.className).toContain("hidden");
+
+    fireEvent.click(screen.getByRole("button", { name: "All takes" }));
+    expect(screen.getByText("Pick your take")).toBeDefined();
+  });
+
+  it("can be closed while it works, and shows the takes when opened again", async () => {
+    const answer = deferred();
+    const onClose = vi.fn();
+    const { rerender } = wrap(sheet({ onClose }));
+    fireEvent.click(screen.getByRole("button", { name: /^Vegan/ }));
+    const leave = screen.getAllByRole("button", { name: "Close" }).find((button) => button.textContent === "Close");
+    fireEvent.click(leave!);
+    expect(onClose).toHaveBeenCalled();
+    const reopen = (open: boolean) =>
+      rerender(
+        <I18nextProvider i18n={i18n}>
+          <TooltipProvider>{sheet({ open, onClose })}</TooltipProvider>
+        </I18nextProvider>,
+      );
+    reopen(false);
+    reopen(true);
+    // Still working: the wait, not a second request.
+    expect(screen.getByRole("progressbar")).toBeDefined();
+    expect(remixLib.transformRecipe).toHaveBeenCalledTimes(1);
+    reopen(false);
+    await answer(takes);
+    reopen(true);
+    expect(screen.getByText("Pick your take")).toBeDefined();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("says when it took too long, and tries the same remix again", async () => {
+    remixLib.transformRecipe.mockResolvedValueOnce({ status: "failed", code: "client_timeout", message: "late" }).mockResolvedValueOnce(takes);
+    wrap(sheet({ allergies: "I am allergic to peanuts" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Keto/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain(i18n.t("recipe.remixTimedOut"));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(remixLib.transformRecipe).toHaveBeenCalledTimes(2);
+    expect(remixLib.transformRecipe).toHaveBeenLastCalledWith("keto", expect.anything(), "I am allergic to peanuts", { takes: 3, onTakes: expect.any(Function) });
+    expect(await screen.findByText("Pick your take")).toBeDefined();
+  });
+
   it("says when the free remixes are used up", async () => {
-    remixLib.runRemix.mockResolvedValue({ status: "failed", reason: "limit" });
-    wrap(<RemixSheet open preset={null} allergies={null} display={display} onClose={vi.fn()} onApply={vi.fn()} onOutOfCredits={vi.fn()} />);
+    remixLib.transformRecipe.mockResolvedValue({ status: "failed", code: "recipe_limit" });
+    wrap(sheet());
     fireEvent.click(screen.getByRole("button", { name: /^Keto/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("You’ve used all 5 free remixes for this recipe.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("sends the cook to the credits when a remix needs them", async () => {
+    remixLib.transformRecipe.mockResolvedValue({ status: "failed", code: "insufficient_credits", tokens_required: 2 });
+    const onOutOfCredits = vi.fn();
+    wrap(sheet({ onOutOfCredits }));
+    fireEvent.click(screen.getByRole("button", { name: /^Keto/ }));
+    await waitFor(() => expect(onOutOfCredits).toHaveBeenCalledWith(2));
+    expect(getRemixJob("r1")).toBeUndefined();
+  });
+
+  it("stays on the take and says why when saving fails", async () => {
+    remixLib.transformRecipe.mockResolvedValue({ status: "ok", recipe: result });
+    const onClose = vi.fn();
+    wrap(sheet({ preset: "No peanuts", onClose, onApply: vi.fn().mockRejectedValue(new Error("offline")) }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use this one" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t save the change");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(getRemixJob("r1")?.status).toBe("done");
+  });
+
+  it("shows each take as it is ready, says more are coming, and one can be used before the rest (PIN-206)", async () => {
+    let resolve: (value: TransformRecipeResult) => void = () => undefined;
+    let push: (list: RemixTake[]) => void = () => undefined;
+    remixLib.transformRecipe.mockImplementation((_v, _r, _i, options: { onTakes: (list: RemixTake[]) => void }) => {
+      push = options.onTakes;
+      return new Promise<TransformRecipeResult>((done) => (resolve = done));
+    });
+    const onApply = vi.fn().mockResolvedValue(undefined);
+    wrap(sheet({ onApply }));
+    fireEvent.click(screen.getByRole("button", { name: /^Vegan/ }));
+    expect(screen.getByRole("progressbar")).toBeDefined();
+
+    await act(async () => push([oat]));
+    expect(await screen.findByText("Pick your take")).toBeDefined();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByText(i18n.t("recipe.remixMoreComing"))).toBeDefined();
+    // One take of a remix stays a tile while more are coming: it doesn't open by itself.
+    expect(screen.getByRole("button", { name: /Oat milk pancakes/ })).toBeDefined();
+
+    await act(async () => push([oat, banana]));
+    expect(screen.getByRole("button", { name: /Banana pancakes/ })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /Banana pancakes/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Use this one" }));
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ summary: "Banana instead of milk." }), "vegan", false));
+    expect(getRemixJob("r1")).toBeUndefined();
+    await act(async () => resolve(takes));
+    expect(getRemixJob("r1")).toBeUndefined();
   });
 });
 

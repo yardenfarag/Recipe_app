@@ -1,0 +1,52 @@
+{
+  "caseId": "cake-high_protein",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6-luna@low",
+    "D": "openai/gpt-6.1-terra@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "The added ingredients only increase the protein by about 2-3g per serving, falling well short of the +10g goal."
+      },
+      {
+        "letter": "B",
+        "swaps": 2,
+        "steps": 3,
+        "identity": 3,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Summary claims flour was partially replaced, but the original amount remains. Adding yogurt, egg whites, and whey without reducing other liquids or flour throws off the batter's hydration and volume. Fails to reach the +10g protein goal."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Replacing 1 cup of flour with 1.25 cups of whey protein might result in a slightly tough or dry texture, but the generous amount of Greek yogurt and instructions not to overmix compensate well."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Lowering the oven temperature to prevent the whey protein from browning too quickly is an excellent technical adjustment."
+      }
+    ]
+  },
+  "costUsd": 0.021034
+}

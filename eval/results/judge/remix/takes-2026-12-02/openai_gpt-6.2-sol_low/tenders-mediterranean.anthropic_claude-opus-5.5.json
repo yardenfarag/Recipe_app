@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low#1",
+    "B": "openai/gpt-6.2-sol@low#2",
+    "C": "openai/gpt-6.2-sol@low#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Apple purée is a weak stand-in for honey, and a thin whole-wheat dredge will be less crisp than the original coating. Cornstarch was dropped without being listed in the key swaps."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The hot honey BBQ glaze is gone entirely, so the dish's defining sweet-hot sticky appeal is lost, though the summary does say so."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 2,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "This is a grain bowl, not tenders: there is no coating or crunch. Calling the farro a swap for the flour misrepresents what changed."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Glazed baked tenders, a nut-crusted version with a yogurt dip, and a farro bowl are genuinely different directions, though A and B share the same yogurt marinade and broccoli side."
+  },
+  "costUsd": 0.026812
+}

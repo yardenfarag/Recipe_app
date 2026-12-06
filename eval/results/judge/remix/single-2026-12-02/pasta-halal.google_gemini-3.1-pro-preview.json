@@ -1,0 +1,84 @@
+{
+  "caseId": "pasta-halal",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "openai/gpt-6-luna@low",
+    "E": "anthropic/claude-haiku-5.5",
+    "F": "openai/gpt-6-luna",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Regular Parmesan cheese often contains animal rennet which is not halal. The candidate missed addressing the cheese."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Translated the recipe to Spanish, which was not requested but the swaps and goal are correct."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Regular Parmesan contains animal rennet (not halal), which was overlooked."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Missed swapping the Parmesan cheese, which usually contains animal rennet."
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 2,
+        "summary_honest": true,
+        "issues": "Failed to replace the Parmesan cheese, which typically contains animal rennet."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Most candidates followed a very similar path (turkey bacon/beef bacon and chicken stock). The primary difference was whether they correctly identified the need to swap Parmesan for a halal alternative."
+  },
+  "costUsd": 0.014868
+}

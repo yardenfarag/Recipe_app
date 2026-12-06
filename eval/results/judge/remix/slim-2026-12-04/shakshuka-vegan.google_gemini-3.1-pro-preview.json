@@ -1,0 +1,34 @@
+{
+  "caseId": "shakshuka-vegan",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "google/gemini-3.5-flash@low",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Firm tofu is cut into shapes and put in holes to heat; a decent swap, though texture differs from eggs. Steps and swaps are generally fine."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Using kala namak for the egg flavor is a very nice touch for a vegan shakshuka. Swaps and steps are well executed."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Both candidates use tofu to replace the eggs and vegan feta to replace the cheese. Candidate B adds kala namak which is a nice differentiation, but overall concepts are very similar."
+  },
+  "costUsd": 0.00791
+}

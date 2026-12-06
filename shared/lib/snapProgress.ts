@@ -15,7 +15,9 @@ export type SnapTimingKind =
   | 'web'
   | 'photo'
   | 'pdf'
-  | 'invent';
+  | 'invent'
+  /** Remix 2.0 (PIN-204): a few takes made side by side, each checked against the remix's rules. */
+  | 'remix';
 
 /**
  * Seconds. `usual` is about the median and `slow` about the 90th percentile of successful imports. The links come
@@ -34,11 +36,15 @@ export const SNAP_TIMINGS: Record<SnapTimingKind, { usual: number; slow: number 
   photo: { usual: 12, slow: 22 },
   pdf: { usual: 15, slow: 35 },
   invent: { usual: 10, slow: 18 },
+  // PIN-204: a short planning call, then 3 takes on GPT-6.2 Sol in parallel, then the rule check. Production, 2–4 Dec
+  // 2026: 17–25 s typical; the server stops waiting for late takes at 30 s.
+  remix: { usual: 22, slow: 34 },
 };
 
 /** The progress when the countdown reaches zero. After that it only creeps, and never fills until the answer. */
 export const PROGRESS_AT_COUNTDOWN_END = 0.9;
-const PROGRESS_CEILING = 0.97;
+/** The most the ring ever shows before the answer. */
+export const PROGRESS_CEILING = 0.97;
 
 /** Which timing a Snap uses. A link that isn't a known platform is read as a web page. A PDF is only ever a Snap. */
 export function snapTimingKind(
@@ -150,4 +156,15 @@ export function snapStatusKeyAt(lines: SnapStatusLine[], progress: number): stri
   let key = lines[0].key;
   for (const line of lines) if (progress >= line.from) key = line.key;
   return key;
+}
+
+/** What Pinch says while a remix works (PIN-204). Same rules as the Snap lines: in order, the last one stays. */
+export function remixStatusLines(): SnapStatusLine[] {
+  return [
+    { key: 'recipe.remixStatusReading', from: 0 },
+    { key: 'recipe.remixStatusPlanning', from: 0.12 },
+    { key: 'recipe.remixStatusSwapping', from: 0.3 },
+    { key: 'recipe.remixStatusChecking', from: 0.72 },
+    { key: 'recipe.remixStatusAlmost', from: 0.86 },
+  ];
 }

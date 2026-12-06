@@ -1,0 +1,34 @@
+{
+  "caseId": "burger-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@minimal",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Non-dairy slices may not fully melt, but the steps acknowledge they only soften."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Cook time after the flip is slightly long before the slice goes on, which could overcook the patties a bit."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both make the same three pareve swaps with nearly identical steps."
+  },
+  "costUsd": 0.0161
+}

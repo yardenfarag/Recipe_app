@@ -1,0 +1,84 @@
+{
+  "caseId": "pasta-kosher",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6-luna@low",
+    "D": "openai/gpt-6.1-terra@low",
+    "E": "anthropic/claude-sonnet-5.5@low",
+    "F": "openai/gpt-6-luna",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "1 cup of nutritional yeast is an excessive amount and would make the sauce very pasty."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Recipe is in Spanish, which might not be expected, but the swaps and steps are solid."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "E",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Summary says 'Turkey Bacon' in the title but uses beef bacon in the ingredients and steps."
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "G",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Soy milk is much thinner than heavy cream, so simmering it for 3 minutes won't thicken it the same way."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Good variety of dairy-free cream alternatives (oat, coconut, soy) and meat substitutes (turkey, beef bacon)."
+  },
+  "costUsd": 0.015034
+}

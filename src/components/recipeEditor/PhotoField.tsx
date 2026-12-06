@@ -40,10 +40,7 @@ export function PhotoField({ photo, imageUrl, generated, drawing, onChange }: Ph
   const showsDrawing = photo.kind === 'keep' && Boolean(imageUrl) && generated;
 
   async function pick(from: 'camera' | 'library') {
-    const image = await pickCompressedRecipeImage(from, {
-      permissionTitle: t('settings.permissionNeededTitle'),
-      permissionCamera: t('settings.permissionCamera'),
-      permissionLibrary: t('settings.permissionLibrary'),
+    const image = await pickCompressedRecipeImage(from, 'recipe_editor.photo', {
       readFailedTitle: t('settings.imageReadFailedTitle'),
       readFailedBody: t('snap.photoTooLarge'),
     });

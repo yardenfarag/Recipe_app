@@ -1,0 +1,84 @@
+{
+  "caseId": "shrimp-paleo",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6-luna",
+    "C": "openai/gpt-6.1-terra@low",
+    "D": "anthropic/claude-haiku-5.5",
+    "E": "google/gemini-3.5-flash@low",
+    "F": "openai/gpt-6-luna@low",
+    "G": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Dry sherry is technically a grain-free wine but not always strictly paleo depending on the source; however, fish sauce is a good swap for oyster sauce."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 2,
+        "identity": 4,
+        "goal": 2,
+        "summary_honest": false,
+        "issues": "Shaoxing wine contains rice/wheat (grain), which violates the paleo goal. Summary says it is served without rice but ingredients/steps don't mention a replacement, leaving a heavy sauce with nothing to soak it up. Steps don't address cooking the cauliflower rice if it were included, and it's missing from ingredients entirely."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Minced mushrooms instead of oyster sauce is a decent umami substitute, though texture differs. Cauliflower rice is properly cooked in a separate step."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 5 awkwardly mentions cooking cauliflower rice briefly in a dry pan at the end of the serving step instead of giving it its own proper cooking step."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 3,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Ingredients list 'cooked cauliflower rice' but doesn't explain how or when to cook it, assuming it's already cooked."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Replacing sesame oil with another tablespoon of avocado oil loses the distinct sesame flavor, but fish sauce and lime juice make a nice paleo flavor profile."
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Drops the sweet element and oyster sauce umami entirely, leaning more towards a tangy coconut aminos/lime sauce, but steps and substitutions are solid."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A good variety of paleo approaches to replacing the soy sauce, oyster sauce, and rice. Some use fish sauce, mushrooms, or lime juice, and handle cooking cauliflower rice differently."
+  },
+  "costUsd": 0.017902
+}

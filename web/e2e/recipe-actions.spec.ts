@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
 import { signInWithPassword } from "./helpers";
 import { writeAccountPrefs } from "./prefsSeed";
-import { remixHandler, repairHandler, stubFunctions, swapHandler, translateHandler } from "./recipeActionsSeed";
+import { remixHandler, remixTakesHandler, repairHandler, stubFunctions, swapHandler, translateHandler } from "./recipeActionsSeed";
 import { TEST_USER } from "./testUser";
 
 /**
@@ -108,7 +108,7 @@ test("remix to a style, then go back to the original", async ({ page }) => {
   const sheet = page.getByRole("dialog", { name: "Remix this recipe" });
   await sheet.getByRole("button", { name: /^Vegan/ }).click();
   await expect(sheet).toContainText("Swapped the milk and egg for plant-based ones.");
-  await sheet.getByRole("button", { name: "Use this version" }).click();
+  await sheet.getByRole("button", { name: "Use this one" }).click();
   await expect(sheet).toBeHidden();
   await expect(ingredients(page)).toContainText("soy milk");
   await expect(page.getByText("Vegan version")).toBeVisible();
@@ -119,6 +119,69 @@ test("remix to a style, then go back to the original", async ({ page }) => {
   await expect(ingredients(page)).not.toContainText("soy milk");
   await page.reload();
   await expect(ingredients(page)).not.toContainText("soy milk");
+});
+
+test("remix into takes: open one, compare it with the original, and use it", async ({ page }) => {
+  const takes = [
+    {
+      id: "t1",
+      name: "Oat milk stack",
+      summary: "Oat milk and a flax egg keep them fluffy.",
+      key_swaps: [
+        { old: "milk", new: "oat milk" },
+        { old: "egg", new: "flax egg" },
+      ],
+      recipe: {
+        servings: 2,
+        summary: "Oat milk and a flax egg.",
+        ingredients: [
+          { name: "flour", quantity: 1, unit: "cup" },
+          { name: "oat milk", quantity: 0.5, unit: "cup" },
+          { name: "flax egg", quantity: 1, unit: "" },
+        ],
+        instructions: [{ step: 1, text: "Whisk the flour, oat milk and flax egg, then cook." }],
+      },
+    },
+    {
+      id: "t2",
+      name: "Banana pancakes",
+      summary: "Banana holds them together instead of the egg.",
+      key_swaps: [{ old: "egg", new: "banana" }],
+      recipe: {
+        servings: 2,
+        summary: "Banana for the egg.",
+        ingredients: [
+          { name: "flour", quantity: 1.5, unit: "cup" },
+          { name: "milk", quantity: 0.5, unit: "cup" },
+          { name: "banana", quantity: 1, unit: "" },
+        ],
+        instructions: [{ step: 1, text: "Mash the banana, whisk in the rest and cook." }],
+      },
+    },
+  ];
+  const calls = await stubFunctions(page, { "transform-recipe": remixTakesHandler(takes) });
+  await openRecipe(page, [PANCAKES]);
+  await actionBar(page).getByRole("button", { name: "Remix" }).click();
+  const sheet = page.getByRole("dialog", { name: "Remix this recipe" });
+  await sheet.getByRole("button", { name: /^Vegan/ }).click();
+  await expect(sheet.getByRole("heading", { name: "Pick your take" })).toBeVisible();
+  expect(calls[0].body).toMatchObject({ variant: "vegan", takes: 3 });
+  await expect(sheet.getByRole("button", { name: /Oat milk stack/ })).toContainText("flax egg instead of egg");
+
+  await sheet.getByRole("button", { name: /Banana pancakes/ }).click();
+  await expect(sheet.getByRole("heading", { name: "Banana pancakes" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Compare with the original" }).click();
+  await expect(sheet.getByRole("region", { name: "Original" })).toContainText("Whisk the flour and milk.");
+  await expect(sheet.getByRole("region", { name: "This take" })).toContainText("Mash the banana");
+  await sheet.getByRole("button", { name: "All takes" }).click();
+
+  await sheet.getByRole("button", { name: /Oat milk stack/ }).click();
+  await sheet.getByRole("button", { name: "Use this one" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(ingredients(page)).toContainText("flax egg");
+  await expect(page.getByText("Vegan version")).toBeVisible();
+  await page.reload();
+  await expect(ingredients(page)).toContainText("oat milk");
 });
 
 test("a remix that fails says why and changes nothing", async ({ page }) => {

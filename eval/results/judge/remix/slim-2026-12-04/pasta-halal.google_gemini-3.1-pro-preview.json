@@ -1,0 +1,34 @@
+{
+  "caseId": "pasta-halal",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 2 mentions pouring off fat, which may not be necessary for beef bacon as it is leaner than pork."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Both candidates used similar substitutes for bacon (poultry/beef bacon) and the same substitute for wine (chicken stock)."
+  },
+  "costUsd": 0.009308
+}

@@ -1,0 +1,34 @@
+{
+  "caseId": "cake-keto-nonuts",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Oat fiber, whey and flax is a workable keto flour blend, though the texture may be drier and less tender than the original. Oat fiber is grain-derived but carb-free; this is acceptable for keto."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "A 1:1 volume swap of sunflower flour with no binder and only 4 eggs risks a crumbly cake. Sunflower flour can turn green with baking powder unless acid is added. Coconut is classed as a tree nut by the FDA, which may conflict with the cook's note."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The two use different flour bases (oat fiber/whey/flax vs sunflower seed) and different sweeteners."
+  },
+  "costUsd": 0.018176
+}

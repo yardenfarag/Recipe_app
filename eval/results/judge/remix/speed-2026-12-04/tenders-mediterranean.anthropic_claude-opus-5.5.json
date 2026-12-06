@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@minimal"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Swapping chicken for cod changes the dish more than needed, since chicken is not red meat. The summary says 'without honey' but never notes the hot honey element is gone, and store-bought BBQ sauce is less Mediterranean."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Keeps the buttermilk marinade (dairy, though not butter or cream). The 'BBQ' and honey character is lost in the roasted pepper glaze."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Both use the same baked panko-almond crust and chickpea salad. They differ in protein (cod vs chicken) and glaze (sugar-free BBQ sauce vs roasted pepper)."
+  },
+  "costUsd": 0.020888
+}

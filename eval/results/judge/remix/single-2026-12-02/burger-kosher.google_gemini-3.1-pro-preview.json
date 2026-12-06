@@ -1,0 +1,84 @@
+{
+  "caseId": "burger-kosher",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low",
+    "C": "openai/gpt-6-luna@low",
+    "D": "anthropic/claude-haiku-5.5",
+    "E": "openai/gpt-6.1-terra@low",
+    "F": "openai/gpt-6-luna",
+    "G": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 2,
+        "steps": 5,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The key swaps section incorrectly maps cheddar cheese to brioche buns. The recipe is called a Cheeseburger but completely removes the cheese without a substitute."
+      },
+      {
+        "letter": "D",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "E",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "F",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "G",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Most candidates use very similar approaches (substituting dairy cheese with vegan/pareve alternatives and butter with margarine or oil). A few remove the cheese entirely."
+  },
+  "costUsd": 0.025866
+}

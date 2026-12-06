@@ -1,0 +1,84 @@
+{
+  "caseId": "pasta-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "anthropic/claude-haiku-5.5",
+    "C": "openai/gpt-6-luna@low",
+    "D": "openai/gpt-6.1-terra@low",
+    "E": "anthropic/claude-sonnet-5.5@low",
+    "F": "openai/gpt-6-luna",
+    "G": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Lists wine as removed while it is kept as kosher wine, a minor labeling slip. Otherwise a thorough rewrite: turkey bacon is cooked in oil and set aside."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "1 cup (60 g) nutritional yeast is far too much and will overpower the sauce. Coconut cream adds coconut flavor, and the extra olive oil is added without being listed as a swap."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Written in Spanish, unlike the original recipe. Beef bacon is not marked kosher, and draining fat from lean beef bacon is unnecessary."
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Coconut cream shifts the flavor. Listing wine as removed is inaccurate."
+      },
+      {
+        "letter": "E",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": false,
+        "issues": "Titled 'Turkey Bacon' but uses beef bacon. The beef bacon is not marked kosher, and coconut cream changes the flavor."
+      },
+      {
+        "letter": "F",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Neither the turkey bacon nor the dairy-free cheese is specified as kosher. Pouring off fat from turkey bacon is unnecessary."
+      },
+      {
+        "letter": "G",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Soy milk is too thin to replace heavy cream and gives a watery sauce. Turkey bacon is not specified as kosher."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "All candidates follow the same template of turkey or beef bacon plus a non-dairy cream and nutritional yeast or vegan cheese. The only real variation is the choice of cream substitute."
+  },
+  "costUsd": 0.041464
+}

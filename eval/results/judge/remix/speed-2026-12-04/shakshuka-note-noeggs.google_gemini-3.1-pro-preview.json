@@ -1,0 +1,34 @@
+{
+  "caseId": "shakshuka-note-noeggs",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@minimal"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The tofu chunks sitting in the sauce indentations like eggs is a bit odd texturally compared to the traditional scrambled/crumbled tofu approach, but it works."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Similar to A, placing whole pieces of tofu in the sauce indentations is an okay but slightly rigid way to mimic eggs. Otherwise solid."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates use the exact same ingredients (tofu for eggs, GF/vegan bread for regular bread) and follow almost identical steps."
+  },
+  "costUsd": 0.007694
+}

@@ -17,10 +17,6 @@
     "googlePlay": "Disponible en Google Play",
     "web": "Continuar en la web"
   },
-  "availability": {
-    "chip": "iPhone y web · pronto en Android",
-    "note": "Ya está en iPhone y en la web. Llega a Android con la próxima actualización de la app."
-  },
   "hero": {
     "tagline": "Míralo. Guárdalo. Cocínalo.",
     "title": "Guarda recetas de <span>TikTok, Instagram y YouTube</span>",
@@ -150,11 +146,11 @@
       },
       {
         "q": "¿Pinch puede planificar mis comidas de la semana?",
-        "a": "Sí. Toca Planificar mi semana y Pinch completa el desayuno, la comida y la cena con tus recetas guardadas y el Cooking Hub, siguiendo tu dieta y dejando fuera tus alergias. Planificar es gratis. Enviar a la lista pone en tu lista de la compra lo que necesitas y deja fuera lo que ya tienes. Ya está en iPhone y en la web, y llega a Android con la próxima actualización de la app."
+        "a": "Sí. Toca Planificar mi semana y Pinch completa el desayuno, la comida y la cena con tus recetas guardadas y el Cooking Hub, siguiendo tu dieta y dejando fuera tus alergias. Planificar es gratis. Enviar a la lista pone en tu lista de la compra lo que necesitas y deja fuera lo que ya tienes."
       },
       {
         "q": "¿Puedo compartir mi lista de la compra con mi familia?",
-        "a": "Sí. Crea un hogar en Ajustes e invita a quienes viven contigo con un enlace o un código QR. Toda la casa comparte una sola lista de la compra y una sola despensa, y todos ven los cambios al momento. Las recetas y los créditos siguen siendo tuyos. Un hogar admite hasta 8 personas. Ya está en iPhone y en la web, y llega a Android con la próxima actualización de la app."
+        "a": "Sí. Crea un hogar en Ajustes e invita a quienes viven contigo con un enlace o un código QR. Toda la casa comparte una sola lista de la compra y una sola despensa, y todos ven los cambios al momento. Las recetas y los créditos siguen siendo tuyos. Un hogar admite hasta 8 personas."
       },
       {
         "q": "¿Puedo importar recetas de un chat de WhatsApp?",

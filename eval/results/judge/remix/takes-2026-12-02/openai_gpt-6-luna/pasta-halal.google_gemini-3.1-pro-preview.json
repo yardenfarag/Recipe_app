@@ -1,0 +1,44 @@
+{
+  "caseId": "pasta-halal",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "takes",
+  "letters": {
+    "A": "openai/gpt-6-luna#1",
+    "B": "openai/gpt-6-luna#2",
+    "C": "openai/gpt-6-luna#3"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Step 2 tells the cook to pour off most of the fat from frying turkey bacon, but turkey bacon typically produces very little to no fat."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "Provides different halal protein substitutions (turkey bacon, beef bacon, chicken breast) that offer reasonably diverse choices for a home cook."
+  },
+  "costUsd": 0.007392
+}

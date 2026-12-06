@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-low_carb",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@minimal"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Buttermilk keeps a few carbs, but that is minor. The frying temperature was sensibly lowered for the almond coating."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The 325°F oil may give a slightly less crisp crust, but the longer frying time compensates. Otherwise solid."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates are nearly identical: the same swaps and amounts, differing only in frying temperature and step grouping."
+  },
+  "costUsd": 0.017516
+}

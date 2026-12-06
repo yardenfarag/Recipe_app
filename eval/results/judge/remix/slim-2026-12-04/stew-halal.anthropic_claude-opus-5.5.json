@@ -1,0 +1,34 @@
+{
+  "caseId": "stew-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Liquid volume drops from 4 cups to about 3.1 cups, and only half a cup of grape juice stands in for 2 cups of wine, so the stew is less rich. Still sensible overall."
+      },
+      {
+        "letter": "B",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "1.75 cups of pomegranate juice plus a quarter cup of vinegar, reduced by half, risks an overly sweet-tart stew. Red grape vinegar is less common; red wine vinegar is the typical choice, though some halal cooks avoid it."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Both replace the wine with fruit juice plus vinegar. A uses grape juice with cider vinegar and extra broth; B uses pomegranate juice and a larger amount of vinegar."
+  },
+  "costUsd": 0.018608
+}

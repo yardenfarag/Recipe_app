@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "google/gemini-3.5-flash@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Seitan, BBQ sauce and butter are all specified soy-free, which covers the usual hidden soy. The Removed list oddly includes the frying oil, which was only renamed to canola oil."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 3,
+        "summary_honest": false,
+        "issues": "The vegan butter isn't specified soy-free, though many brands contain soy. The seitan isn't marked soy-free either, and store seitan often has soy sauce. The summary implies the whole recipe is soy-free without securing these."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "Both candidates make nearly identical swaps: seitan, oat milk with lemon, maple syrup and vegan butter."
+  },
+  "costUsd": 0.018664
+}

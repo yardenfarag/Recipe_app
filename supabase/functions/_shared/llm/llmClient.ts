@@ -40,6 +40,8 @@ export type LlmTaskKind =
   | 'translate'
   | 'translate_background'
   | 'transform'
+  | 'remix_plan'
+  | 'remix_take'
   | 'substitution'
   | 'fridge_match'
   | 'content_gate'
@@ -89,6 +91,14 @@ const QWEN_MAX = 'qwen/qwen4-max';
 export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   text: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   transform: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // Remix 2.0 (PIN-204). The plan proposes the takes' angles: a short answer, so it stays on Luna.
+  remix_plan: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // Every remix recipe: each take, its one repair, and the one-take remix of older apps and kitchen auto-apply.
+  // Remix eval of 2 Dec 2026 (eval/results/remix.md, 21 hard cases, Gemini 3.1 Pro and Opus 5.5 judges): 6.2 Sol broke
+  // no rule and scored best on goal (4.93), swaps (4.71) and steps (5.00), at $0.012 a take, about $0.04 a 3-take
+  // remix. Luna broke a diet or allergy rule in 29% and drifted into Spanish on English recipes. Sonnet 5.5 (from
+  // another vendor, also no broken rule) is the fallback; it rejects `none`, so the task runs at `low`.
+  remix_take: { model: SOL_62, fallbacks: [SONNET], reasoning: 'low' },
   substitution: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   fridge_match: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   remix_related: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
@@ -493,9 +503,51 @@ async function requestOpenRouterJson<T>(
   });
 
   const controller = new AbortController();
+  // Covers the whole call, body included: OpenRouter can send the headers and then stall on the body, and a
+  // timer cleared once the headers arrived left `res.json()` waiting with no limit (PIN-204).
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const started = Date.now();
+  try {
+    return await requestOpenRouterJsonWithin<T>(options, apiKey, attempt, body, controller.signal, started);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
+/** Rejects with an AbortError when `signal` aborts first, and cancels the body it was reading. */
+function readBodyWithin<T>(res: Response, read: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    res.body?.cancel().catch(() => {});
+    return Promise.reject(new DOMException('The body read timed out', 'AbortError'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      res.body?.cancel().catch(() => {});
+      reject(new DOMException('The body read timed out', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    read.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
+async function requestOpenRouterJsonWithin<T>(
+  options: GenerateLlmJsonOptions,
+  apiKey: string,
+  attempt: { model: string; fallbacks: string[]; reasoning: ReasoningEffort | string; timeoutMs: number },
+  body: Record<string, unknown>,
+  signal: AbortSignal,
+  started: number,
+): Promise<GenerateLlmJsonResult<T>> {
+  const { model, timeoutMs } = attempt;
   let res: Response;
   try {
     res = await fetch(OPENROUTER_URL, {
@@ -507,24 +559,10 @@ async function requestOpenRouterJson<T>(
         'X-Title': 'Pinch',
       },
       body: JSON.stringify(body),
-      signal: controller.signal,
+      signal,
     });
   } catch (err) {
-    const isTimeout = err instanceof Error && err.name === 'AbortError';
-    console.error('[openrouter] fetch failed', {
-      model,
-      kind: options.kind,
-      ms: Date.now() - started,
-      timedOut: isTimeout,
-    });
-    throw new FetchError(options.context, 'OpenRouter request failed', {
-      timedOut: isTimeout,
-      timeoutMs,
-      model,
-      originalError: err instanceof Error ? err.message : String(err),
-    });
-  } finally {
-    clearTimeout(timeout);
+    throw requestFailed(options, err, { model, timeoutMs, started });
   }
 
   const durationMs = Date.now() - started;
@@ -536,7 +574,12 @@ async function requestOpenRouterJson<T>(
   });
 
   if (!res.ok) {
-    const errText = await res.text();
+    let errText = '';
+    try {
+      errText = await readBodyWithin(res, res.text(), signal);
+    } catch (err) {
+      throw requestFailed(options, err, { model, timeoutMs, started });
+    }
     throw new FetchError(options.context, 'OpenRouter API returned an error', {
       status: res.status,
       body: errText.slice(0, 800),
@@ -544,7 +587,14 @@ async function requestOpenRouterJson<T>(
     });
   }
 
-  const payload = (await res.json()) as {
+  let rawPayload: unknown;
+  try {
+    rawPayload = await readBodyWithin(res, res.json(), signal);
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') throw requestFailed(options, err, { model, timeoutMs, started });
+    throw err;
+  }
+  const payload = rawPayload as {
     model?: string;
     provider?: string;
     choices?: { message?: { content?: unknown }; finish_reason?: string; native_finish_reason?: string }[];
@@ -617,6 +667,27 @@ async function requestOpenRouterJson<T>(
     durationMs,
     ...(Number.isFinite(costUsd) ? { costUsd } : {}),
   };
+}
+
+/** A request that failed or timed out, before or while its body was read. */
+function requestFailed(
+  options: GenerateLlmJsonOptions,
+  err: unknown,
+  at: { model: string; timeoutMs: number; started: number },
+): FetchError {
+  const isTimeout = err instanceof Error && err.name === 'AbortError';
+  console.error('[openrouter] fetch failed', {
+    model: at.model,
+    kind: options.kind,
+    ms: Date.now() - at.started,
+    timedOut: isTimeout,
+  });
+  return new FetchError(options.context, 'OpenRouter request failed', {
+    timedOut: isTimeout,
+    timeoutMs: at.timeoutMs,
+    model: at.model,
+    originalError: err instanceof Error ? err.message : String(err),
+  });
 }
 
 /** Calls OpenRouter with the task's model and fallbacks. */

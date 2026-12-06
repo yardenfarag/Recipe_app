@@ -1,0 +1,54 @@
+{
+  "caseId": "burger-vegan",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6-luna",
+    "B": "openai/gpt-6.1-terra@low",
+    "C": "openai/gpt-6-luna@low",
+    "D": "anthropic/claude-haiku-5.5"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 3,
+        "steps": 4,
+        "identity": 3,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Tofu slabs instead of ground meat patties changes the texture and identity of a classic burger significantly."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "D",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Making a custom tofu-chickpea patty is a bit more complex than just swapping ground meat, but it works well."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "The candidates offer a good range of approaches, from simple plant-based meat swaps to tofu slabs and custom veggie patties."
+  },
+  "costUsd": 0.009812
+}
