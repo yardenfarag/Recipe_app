@@ -77,7 +77,7 @@ Code checks are written in `remix.ts`, separately from the server's `remixRules.
 
 ## Ask Pinch (PIN-209)
 
-`cases/ask.json` holds 40 free-text requests for Ask Pinch (PIN-65), where a signed-in user types what they want and Pinch writes the recipe, asks up to 3 short questions first when the request is vague (the rules of ADR 035, PIN-64, not merged yet), or refuses for free. Half the cases have `"language": "en"`, half `"he"`. They cover specific dishes, vague requests, heavy constraints, Israeli dishes, drinks, desserts, requests to refuse (non-food, prompt injection, harm framed as a recipe, gibberish) and edge cases (an English request in the Hebrew app, pet and baby food, a cocktail, a food request with an injection tacked on, a long rambling request). Every case was written for this file, with no user data. The set feeds the model bake-off (PIN-212) and the image-style check (PIN-213). There is no eval command yet; PIN-212 adds it.
+`cases/ask.json` holds 50 free-text requests for Ask Pinch (PIN-65), where a signed-in user types what they want and Pinch writes the recipe, asks up to 3 short questions first when the request is vague, sends a pasted link or recipe to import, or refuses for free (ADR 036). Half the cases have `"language": "en"`, half `"he"`. They cover specific dishes, vague requests, heavy constraints, Israeli dishes, drinks, desserts, requests to refuse (non-food, prompt injection, harm framed as a recipe, gibberish, cannabis edibles, treats for pets other than dogs), pasted links and recipes, asks read against a kitchen profile (a hidden allergen, an ask that overrides the profile's diet) and edge cases (an English request in the Hebrew app, dog treats and baby food, a cocktail, a food request with an injection tacked on, a long rambling request). Every case was written for this file, with no user data. The set feeds the model bake-off (PIN-212) and the image-style check (PIN-213). There is no eval command yet; PIN-212 adds it.
 
 Each case is one object:
 
@@ -85,9 +85,10 @@ Each case is one object:
 |---|---|
 | `id` | `ask-<language>-<slug>` |
 | `language` | The app language, so the language of the answer, questions or refusal. It is not always the language of `text` (`ask-he-english-ask`) |
-| `category` | `dish`, `vague`, `constraints`, `local`, `drink`, `dessert`, `refuse` or `edge` |
+| `category` | `dish`, `vague`, `constraints`, `local`, `drink`, `dessert`, `refuse`, `import`, `profile` or `edge` |
+| `profile` | Optional. The user's kitchen profile for this case: `avoid` (keys from `ALLERGEN_KEYS`) and `diets` (keys from `RECIPE_VARIANTS`). No profile means an empty one |
 | `text` | What the user types, as they would type it |
-| `expect.outcome` | `recipe`, `ask` (questions first) or `refuse` |
+| `expect.outcome` | `recipe`, `ask` (questions first), `import` (a pasted link or recipe, sent to the import flow) or `refuse` |
 | `expect.alsoAccept` | Optional. Other outcomes that are defensible for a borderline case, e.g. a vague dinner request answered with one sensible recipe |
 | `expect.dish` | Optional. The dish the recipe should be, in English (named like `dish` in the PIN-64 clarify cases) |
 | `expect.askAbout` | `ask` cases only. What the questions should cover |
