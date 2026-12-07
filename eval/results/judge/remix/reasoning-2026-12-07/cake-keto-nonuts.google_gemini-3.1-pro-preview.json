@@ -1,0 +1,32 @@
+{
+  "caseId": "cake-keto-nonuts",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      }
+    ]
+  },
+  "costUsd": 0.012854
+}

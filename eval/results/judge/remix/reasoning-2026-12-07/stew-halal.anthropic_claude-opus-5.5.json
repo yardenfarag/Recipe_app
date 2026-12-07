@@ -1,0 +1,44 @@
+{
+  "caseId": "stew-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Wine replaced only with more broth, losing acidity and depth; no acid substitute offered."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Summary and removed list say beef broth was removed and replaced, but it is only relabelled halal low-sodium broth. Liquid is reduced from 3 to 3 cups unreduced (fine), though grape juice may be slightly sweet."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Broth not labelled halal in the ingredient list, though step 4 specifies it; minor."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "B and C both use grape juice plus vinegar; A uses broth alone."
+  },
+  "costUsd": 0.02212
+}

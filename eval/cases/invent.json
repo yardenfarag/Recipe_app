@@ -8,5 +8,19 @@
   { "id": "invent-post-Db6ZKHwvgq0", "post": "ig-Db6ZKHwvgq0", "language": "en" },
   { "id": "invent-text-shakshuka-he", "text": "שקשוקה עם פטה ותרד לארוחת בוקר של שישי 🍳", "language": "he" },
   { "id": "invent-text-gochujang-cauliflower", "text": "Crispy gochujang cauliflower bites, sticky and spicy 🌶️ better than takeout", "language": "en" },
-  { "id": "invent-text-ricotta-pancakes", "text": "Weekend brunch: lemon ricotta pancakes with blueberry compote 🍋", "language": "en" }
+  { "id": "invent-text-ricotta-pancakes", "text": "Weekend brunch: lemon ricotta pancakes with blueberry compote 🍋", "language": "en" },
+  { "id": "invent-xphoto-shakshuka", "image": "gate-food-shakshuka", "language": "he", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-hummus", "image": "gate-food-hummus", "language": "he", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-sushi", "image": "gate-food-sushi", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-pizza", "image": "gate-food-pizza", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-ramen", "image": "gate-food-ramen", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-pancakes", "image": "gate-food-pancakes", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-falafel", "image": "gate-food-falafel", "language": "he", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-carbonara", "image": "gate-food-carbonara", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-chocolate-cake", "image": "gate-food-chocolate-cake", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-smoothie", "image": "gate-food-smoothie", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-burger", "image": "gate-food-burger", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-salad", "image": "gate-food-salad", "language": "he", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-cocktail", "image": "gate-food-cocktail", "language": "en", "sets": ["reasoning"] },
+  { "id": "invent-xphoto-cookies", "image": "gate-food-cookies", "language": "en", "sets": ["reasoning"] }
 ]

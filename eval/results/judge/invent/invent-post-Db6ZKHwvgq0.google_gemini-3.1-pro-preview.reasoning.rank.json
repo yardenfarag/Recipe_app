@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-post-Db6ZKHwvgq0",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@low",
+    "B": "anthropic/claude-sonnet-5.5@high",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@high",
+    "F": "openai/gpt-6.1-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 1,
+        "quality": 5,
+        "issues": "Completely hallucinated a recipe that was not present in the source text. However, the recipe itself is well-written and functional."
+      },
+      {
+        "letter": "B",
+        "accuracy": 1,
+        "quality": 5,
+        "issues": "Completely hallucinated a recipe. The source text does not contain any ingredients or instructions. The recipe is otherwise coherent."
+      },
+      {
+        "letter": "C",
+        "accuracy": 1,
+        "quality": 5,
+        "issues": "Hallucinated the recipe. The prompt asked for extraction, but the provided text has no recipe to extract."
+      },
+      {
+        "letter": "D",
+        "accuracy": 1,
+        "quality": 5,
+        "issues": "Hallucinated the recipe entirely since the source text only contains comments asking for the recipe."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 1,
+        "issues": "Correctly identified that there is no recipe in the source text to extract, avoiding hallucination, though an empty template is not a usable recipe."
+      },
+      {
+        "letter": "F",
+        "accuracy": 1,
+        "quality": 5,
+        "issues": "Hallucinated the ingredients and instructions, failing the extraction task, even though the resulting recipe is plausible."
+      }
+    ],
+    "ranking": [
+      "E",
+      "A",
+      "F",
+      "B",
+      "C",
+      "D"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The applesauce and tomato paste glaze is a creative way to avoid processed BBQ sauce and sugar, but might lack the tangy punch of true BBQ sauce."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "While it meets the fat and meat constraints well, it misses the opportunity to add a substantial vegetable or legume component as requested by the Mediterranean goal."
+      }
+    ]
+  },
+  "costUsd": 0.019052
+}

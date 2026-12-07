@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-pizza",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "The instructions do not specify how to easily transfer the topped pizza onto the hot baking stone (e.g., using a pizza peel or parchment paper), which could result in a messy transfer for a home cook."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "No significant issues. The inclusion of parchment paper makes the transfer to the hot stone much more manageable for home cooks."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

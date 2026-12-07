@@ -138,6 +138,23 @@ Deno.test('env overrides per kind: model, fallbacks, reasoning', () =>
     },
   ));
 
+Deno.test('OPENROUTER_REASONING_<KIND> accepts high and ignores unknown values', () => {
+  withEnv({ OPENROUTER_REASONING_TEXT: 'high' }, () => {
+    assertEquals(resolveTaskModel('text').reasoning, 'high');
+  });
+  withEnv({ OPENROUTER_REASONING_TEXT: 'max' }, () => {
+    assertEquals(resolveTaskModel('text').reasoning, TASK_MODELS.text.reasoning);
+  });
+});
+
+Deno.test('invent from a photo runs Sonnet at high, with a fallback that fits the time limit at high', () => {
+  assertEquals(resolveTaskModel('invent_photo'), {
+    model: 'anthropic/claude-sonnet-5.5',
+    fallbacks: ['anthropic/claude-haiku-5.5'],
+    reasoning: 'high',
+  });
+});
+
 Deno.test('OPENROUTER_FALLBACKS_<KIND>=none disables fallbacks', () =>
   withEnv({ OPENROUTER_FALLBACKS_TEXT: 'none' }, () => {
     assertEquals(resolveTaskModel('text').fallbacks, []);

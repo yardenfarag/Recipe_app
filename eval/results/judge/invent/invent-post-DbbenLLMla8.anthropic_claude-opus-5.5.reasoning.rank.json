@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-post-DbbenLLMla8",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@low",
+    "B": "anthropic/claude-sonnet-5.5@medium",
+    "C": "openai/gpt-6.1-sol@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@high",
+    "F": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "The source contains no actual recipe, so this one is invented. There is no cinnamon in the dough, so the churro flavour comes only from the coating. Otherwise it is coherent, with two sheets, an oven temperature and chilling times."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "8 oz of cream cheese is far more than 12 mounds of about 1 tbsp each, so the amounts don't match. It calls for only one baking sheet for 12 cookies and never mentions batches. The butter brush is a nice churro touch."
+      },
+      {
+        "letter": "C",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "This recipe is also invented. It is thorough and coherent: cinnamon in both dough and coating, two sheets with rack positions, and sensible times. The 'remaining' wording for the coating sugar is slightly odd."
+      },
+      {
+        "letter": "D",
+        "accuracy": 4,
+        "quality": 3,
+        "issues": "It is terse. The vanilla split appears only in the steps. 8 oz of cream cheese makes a heavy filling for 12 cookies. The amount of coating sugar is large. The number of pans is unclear."
+      },
+      {
+        "letter": "E",
+        "accuracy": 1,
+        "quality": 1,
+        "issues": "Empty output, with no recipe at all."
+      },
+      {
+        "letter": "F",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "It uses a raw egg yolk in a filling that is then frozen. The sheet use is confusing: the filling sheet is reused while a second sheet is lined. It bakes on one sheet with 2-inch spacing. The detail is otherwise good."
+      }
+    ],
+    "ranking": [
+      "C",
+      "A",
+      "F",
+      "B",
+      "D",
+      "E"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-sushi",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Captures the main platter components: tuna, salmon, white fish, shrimp nigiri, ikura gunkan and tuna hosomaki. It omits the uni, mackerel/silver fish and eel seen in the photo. The 1:1 water ratio is slightly low but workable. Steps are clear and detailed, with good slice dimensions and gunkan strip width."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 3,
+        "issues": "Covers the same components and also omits uni, mackerel and eel. Slicing fish 1 cm thick is too thick for nigiri; about 5 mm is typical. The method is terser, with less guidance on rice shaping and roll borders. Only 2 tbsp of ginger for a full platter."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

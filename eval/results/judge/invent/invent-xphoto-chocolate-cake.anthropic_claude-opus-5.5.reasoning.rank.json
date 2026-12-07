@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-chocolate-cake",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Closely matches the photo: chocolate base, cream and ladyfinger layers, cocoa dusting, coffee beans, syrup drizzle and mint. Units are inconsistent: the list gives 240 ml cream but the step says 1 cup. Only 4 mint sprigs for 8 slices. The yolks are only warmed, so they are not clearly cooked to a safe temperature. 'Press' is a vague way to fit a cake base into the pan."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 3,
+        "issues": "The 9x5-inch loaf pan is cramped for 24 ladyfingers and 500 g mascarpone plus 1 cup cream. It also yields narrow slices unlike the broad slice in the photo. The cake base is not sized to the pan. Only 4 mint leaves for 8 slices. The egg-free cream is simpler and less rich, but it is workable."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

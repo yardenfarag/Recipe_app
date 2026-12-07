@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-cocktail",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Instructs to garnish with a mint sprig that is not listed in the ingredients. Using both muddled lime wedges and 1 oz of lime juice might make the drink overly tart."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Mentions a mint sprig for garnish in the instructions that is not included in the ingredient list."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

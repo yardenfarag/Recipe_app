@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-carbonara",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Solid, classic method. Minor gaps: 'extra cheese' for serving is not listed in the ingredients. The 1-minute cool-down is a little long and risks a stiff sauce. It doesn't say how much pasta water to add. '3 liter' should read '3 liters'."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Thorough and precise: gives a cup-to-gram conversion for the cheese, a pasta-water range of 4–6 tbsp, and careful heat control. Minor issues: 'extra cheese' for serving is not listed, and '4 liter' should read '4 liters'."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

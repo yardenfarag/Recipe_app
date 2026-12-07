@@ -1,0 +1,44 @@
+{
+  "caseId": "burger-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Does not remind the cook to buy kosher beef or check that the packaged items are pareve-certified."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Checks the packaged items for kosher and pareve labels but doesn't say to buy kosher beef."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "All three make the same swaps: vegan cheese, dairy-free buns and margarine. They differ only in kosher guidance."
+  },
+  "costUsd": 0.020212
+}

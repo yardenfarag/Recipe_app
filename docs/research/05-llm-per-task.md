@@ -177,7 +177,7 @@ Compare 2 to 3 models per task and log JSON validity, p50/p95 latency and cost a
 | `text`, `remix`, `substitution*`, `fridge_match`, and the classifications | `openai/gpt-6-luna` | `anthropic/claude-haiku-5.5` (was `qwen/qwen3.8-flash`, 16 s typical) | none |
 | `photo`, `repair` | `anthropic/claude-sonnet-5.5`, with `provider.ignore: ['azure']` | `openai/gpt-6.1-sol` | low |
 | `translate` | `openai/gpt-6.2-sol` (was 6.1 Sol) | `openai/gpt-6-luna` | **low** (Sol rejects `none`) |
-| `invent_photo` | `anthropic/claude-sonnet-5.5`, with `provider.ignore: ['azure']` | `openai/gpt-6.1-sol` | **low** (both reject `none`) |
+| `invent_photo` | `anthropic/claude-sonnet-5.5`, with `provider.ignore: ['azure']` | `anthropic/claude-haiku-5.5` (was 6.1 Sol, which times out at high) | **high** since 7 Dec 2026 (was low; `eval/results/reasoning-2026-12-07.md`) |
 | `invent_text` | `openai/gpt-6.1-sol` | `openai/gpt-6-luna` | **low** (Sol rejects `none`) |
 | `content_gate` | `thinkingmachines/inkling-2-mini` (was Mistral Small) | `mistralai/mistral-small-2603` | none |
 | `video` | `meta/muse-ember` for inline clips (since 23 Nov 2026); `google/gemini-3.5-flash` for YouTube URLs (`urlVideoModel`, no fallbacks) | `google/gemini-3.5-flash`, then `qwen/qwen3.8-omni-flash` | low |

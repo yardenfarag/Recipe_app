@@ -1,0 +1,44 @@
+{
+  "caseId": "pasta-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@high",
+    "C": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Listing 4 liters of water as an ingredient is awkward, and 0.5 cup cashews gives a thinner sauce than 1 cup of cream."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "The 'Removed' list names dry white wine even though kosher wine is still in the recipe. The egg yolks are never brought to a safe temperature."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All three use turkey bacon, nutritional yeast and olive oil, and differ only in the cream substitute (cashew, soy or oat)."
+  },
+  "costUsd": 0.022732
+}

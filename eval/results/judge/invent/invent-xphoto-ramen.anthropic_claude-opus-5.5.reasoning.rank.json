@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-ramen",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Solid and coherent. Simmering the leek for 3 minutes suits the image. Minor gaps: ginger and garlic are never removed, shiitake stems are not discarded, and there is no instruction to taste and adjust the broth."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "More thorough: it discards stems, removes the aromatics, uses an ice bath and has the cook taste the broth. However, thick raw leek as a topping is sharp and may not soften enough. Noodles are portioned early and may clump. The step order for the chicken is slightly awkward, and the ingredient line '2 clove garlic cloves' is clumsy."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

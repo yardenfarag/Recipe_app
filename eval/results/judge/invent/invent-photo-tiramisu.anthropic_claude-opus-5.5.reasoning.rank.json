@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-tiramisu",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6.1-sol@low",
+    "C": "anthropic/claude-sonnet-5.5@high",
+    "D": "openai/gpt-6.1-sol@medium",
+    "E": "anthropic/claude-sonnet-5.5@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "A solid classic tiramisu, but the serving dish size is not given. It is built as a large dish cut into squares rather than the individual plated stack shown. The zabaglione has no target temperature."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "The individual plated portions and loose milk-custard cream match the photo well. Using 1.5 biscuits per plate is a little awkward, and the cream may be quite soft, though that suits the image."
+      },
+      {
+        "letter": "C",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "A good classic method that includes a temperature cue and uses every ingredient. The dish size is not specified, and the dish-or-plates choice is vague."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "The individual stacks with cream draping down the sides match the photo closely. Amounts are clear, the cooked yolk base has a safe temperature, and the coffee split is handled. Only minor issues."
+      },
+      {
+        "letter": "E",
+        "accuracy": 4,
+        "quality": 3,
+        "issues": "The final step says to spoon extra cream over each piece, but no cream is reserved, which is inconsistent. The dish size is missing and there is no temperature cue for the yolks."
+      }
+    ],
+    "ranking": [
+      "D",
+      "B",
+      "C",
+      "A",
+      "E"
+    ]
+  }
+}

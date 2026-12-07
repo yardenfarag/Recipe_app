@@ -1,0 +1,34 @@
+{
+  "caseId": "pasta-vegan",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Minor: the 'Removed' list oddly includes 'chopped' as an item, and the 12 cups of water is an unnecessary addition. Otherwise solid."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Specifying egg-free spaghetti is a good safeguard. Smoky tempeh bacon is a store-bought item that may be harder to find."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "The two candidates are nearly identical: tempeh, soy cream with cornstarch, vegan parmesan, and the same steps."
+  },
+  "costUsd": 0.017788
+}

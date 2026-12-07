@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-smoothie",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Works fine and uses every ingredient. Loading fruit before the liquids can make blending harder. Doesn't say how to get the fresh orange juice. 'Tropical' is a slight misnomer for these fruits."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Uses every ingredient, adds liquids first, and includes squeezing the citrus and scraping down the blender. The ingredient line '6 cubes ice cubes' is awkwardly redundant. 'Tropical' is a slight misnomer."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "caseId": "invent-post-Db6ZKHwvgq0",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@low",
+    "B": "anthropic/claude-sonnet-5.5@high",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@high",
+    "F": "openai/gpt-6.1-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "x"
+      }
+    ],
+    "ranking": []
+  }
+}

@@ -4,7 +4,7 @@
 import { imagePath, postPath, type PostSnapshot } from './fetch.ts';
 import { labelPath, type PostLabel, postText } from './label.ts';
 import { chatJson, dataUrl, exists, pool, readJson, readJsonOr, RESULTS, ROOT, slug, writeJson } from './lib.ts';
-import { MATCH_JUDGE, RANK_JUDGES, type Task, TASK_MODELS } from './models.ts';
+import { EVAL_SET, MATCH_JUDGE, RANK_JUDGES, SET_TASKS, type Task, TASK_MODELS } from './models.ts';
 import { rawPath, REPEAT_MARK, type RunRecord } from './run.ts';
 
 export type MatchVerdict = {
@@ -23,8 +23,9 @@ export type RankFile = { caseId: string; judge: string; letters: Record<string, 
 
 export const matchPath = (task: string, model: string, caseId: string) =>
   `${RESULTS}judge/${task}/${slug(model)}/${caseId}.json`;
+// A ranking depends on who else is in the comparison, so a model set gets its own file.
 export const rankPath = (task: string, caseId: string, judge: string) =>
-  `${RESULTS}judge/${task}/${caseId}.${slug(judge)}.rank.json`;
+  `${RESULTS}judge/${task}/${caseId}.${slug(judge)}${EVAL_SET ? `.${EVAL_SET}` : ''}.rank.json`;
 
 const MATCH_SCHEMA = {
   type: 'object',
@@ -233,7 +234,8 @@ async function judgeRank(task: 'translate' | 'invent', caseId: string, judge: st
 
 export async function judgeCommand(args: string[]) {
   const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
-  const tasks = (flag('task')?.split(',') ?? ['text', 'photo', 'video', 'translate', 'invent']) as Task[];
+  const tasks = (flag('task')?.split(',') ??
+    (['text', 'photo', 'video', 'translate', 'invent'] as Task[]).filter((t) => SET_TASKS.includes(t))) as Task[];
   const force = args.includes('--force');
   const safe = <T>(label: string, fn: () => Promise<T>) =>
     fn().catch((err) => console.error(`✗ ${label}: ${err instanceof Error ? err.message : err}`));

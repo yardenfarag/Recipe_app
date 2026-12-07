@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-bibimbap",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@medium",
+    "B": "anthropic/claude-sonnet-5.5@low",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "openai/gpt-6.1-sol@low",
+    "E": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 2,
+        "quality": 5,
+        "issues": "Completely misses the bao bun and slaw plate shown in the image. Also misses the eggplant/darker cubes in the rice bowl, only including tofu."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "Captures both the rice bowl and the bao bun plate well, but misses the eggplant (or similar dark vegetable) mixed with the tofu in the bowl."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "No major issues. Accurately identifies and provides a recipe for both the rice bowl (including the eggplant and tofu) and the bao bun plate."
+      },
+      {
+        "letter": "D",
+        "accuracy": 3,
+        "quality": 5,
+        "issues": "Accurately identifies the components of the rice bowl including the eggplant, but completely ignores the bao bun and slaw plate."
+      },
+      {
+        "letter": "E",
+        "accuracy": 3,
+        "quality": 4,
+        "issues": "Misses the bao bun plate entirely. There is an ingredient discrepancy: calls for 1 cup of kimchi in the ingredients list but only uses 1/2 cup in the instructions."
+      }
+    ],
+    "ranking": [
+      "C",
+      "B",
+      "D",
+      "A",
+      "E"
+    ]
+  }
+}

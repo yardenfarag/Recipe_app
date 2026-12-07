@@ -1,0 +1,44 @@
+{
+  "caseId": "shakshuka-keto",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@medium",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Only 2 tomatoes for 6 eggs makes a very thin, scant sauce. The almond crackers work but are more effort than needed."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Zucchini changes the sauce character somewhat. The 'Removed' list says the fresh tomatoes were replaced, but crushed tomatoes are still used, which is fine."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Three tomatoes is a bit lean for a 4-serving shakshuka, but workable."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "All three swap the bread for an almond-flour bread and cut the sugar. B differs by bulking the sauce with zucchini."
+  },
+  "costUsd": 0.026584
+}

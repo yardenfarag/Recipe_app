@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-text-ricotta-pancakes",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "openai/gpt-6.1-sol@low",
+    "C": "anthropic/claude-sonnet-5.5@low",
+    "D": "anthropic/claude-sonnet-5.5@medium",
+    "E": "openai/gpt-6.1-sol@medium",
+    "F": "openai/gpt-6.1-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "1.5 cups flour to only 1/2 cup milk plus ricotta, with no fat in the batter, will likely make a stiff, heavy batter. Otherwise complete: every ingredient is used, there is a warming oven and a yield."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Balanced ratios, and the sugar, lemon and butter are divided correctly. Clear steps with a warming oven and yield. No real issues."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "'A squeeze of the lemon juice' is vague for the compote split. No yield or keep-warm step. Otherwise coherent, with whipped whites for lift."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Solid separated-egg method that uses every ingredient. Missing a yield, servings and a keep-warm step."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Minor typo ('2 eggs Large eggs'). Good ratios, drained ricotta, divided ingredients tracked correctly, and thorough doneness cues."
+      },
+      {
+        "letter": "F",
+        "accuracy": 1,
+        "quality": 1,
+        "issues": "Empty output: no title, ingredients or instructions."
+      }
+    ],
+    "ranking": [
+      "E",
+      "B",
+      "D",
+      "A",
+      "C",
+      "F"
+    ]
+  }
+}

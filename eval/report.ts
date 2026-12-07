@@ -4,7 +4,7 @@ import type { ImageCase } from './fetch.ts';
 import { hasRecipeShape, matchPath, type MatchVerdict, type RankFile, rankPath } from './judge.ts';
 import { type GateCase, gateCaseLabel, labelPath, type PostLabel } from './label.ts';
 import { percentile, readJson, readJsonOr, RESULTS, ROOT, slug, writeJson } from './lib.ts';
-import { MATCH_JUDGE, RANK_JUDGES, type Task, TASK_MODELS } from './models.ts';
+import { EVAL_SET, MATCH_JUDGE, RANK_JUDGES, SET_TASKS, type Task, TASK_MODELS } from './models.ts';
 import { REPEAT_MARK, type RunRecord } from './run.ts';
 
 type Row = Record<string, string | number | null>;
@@ -53,6 +53,9 @@ async function base(task: Task, model: string, rs: RunRecord[], schemaOk: (r: Ru
     p50: sec(percentile(ms, 50)),
     p95: sec(percentile(ms, 95)),
     '$/call': ok.length ? usd(avg(ok.map((r) => r.costUsd))!) : null,
+    ...(EVAL_SET === 'reasoning'
+      ? { 'reasoning tokens': ok.length ? Math.round(avg(ok.map((r) => r.reasoningTokens ?? 0))!) : null }
+      : {}),
   };
 }
 
@@ -206,20 +209,25 @@ function table(rows: Row[]): string {
 }
 
 export async function reportCommand() {
-  const sections: [string, Row[]][] = [
-    ['Text extract (20 posts)', await matchRows('text')],
-    ['Text extract, Hebrew posts only', await matchRows('text', 'he')],
-    ['Photo extract (10 cards, 3 handwritten)', await matchRows('photo')],
-    ['Video extract, video only, no caption (27 posts, 16 Hebrew)', await matchRows('video')],
-    ['Video extract, Hebrew posts only', await matchRows('video', 'he')],
-    ['Translate (15 recipes × he/ar/ru)', await rankRows('translate')],
-    ['Translate, Hebrew only', await rankRows('translate', (id) => id.endsWith('--he'))],
-    ['Invent (5 photos, 5 text)', await rankRows('invent')],
-    ['Content gate (20 food, 10 not)', await contentGateRows()],
-    ['Extract gate (30 posts, 10 Hebrew)', await extractGateRows()],
+  const all: [Task, string, () => Promise<Row[]>][] = [
+    ['text', 'Text extract (20 posts)', () => matchRows('text')],
+    ['text', 'Text extract, Hebrew posts only', () => matchRows('text', 'he')],
+    ['photo', 'Photo extract (10 cards, 3 handwritten)', () => matchRows('photo')],
+    ['video', 'Video extract, video only, no caption (27 posts, 16 Hebrew)', () => matchRows('video')],
+    ['video', 'Video extract, Hebrew posts only', () => matchRows('video', 'he')],
+    ['translate', 'Translate (15 recipes × he/ar/ru)', () => rankRows('translate')],
+    ['translate', 'Translate, Hebrew only', () => rankRows('translate', (id) => id.endsWith('--he'))],
+    ['invent', 'Invent (5 photos, 5 text)', () => rankRows('invent', (id) => !id.startsWith('invent-xphoto'))],
+    ['invent', 'Invent, photos only', () => rankRows('invent', (id) => id.startsWith('invent-photo'))],
+    ['invent', 'Invent, text only', () => rankRows('invent', (id) => !/^invent-x?photo/.test(id))],
+    ['invent', 'Invent, 14 more food photos (reasoning set only)', () => rankRows('invent', (id) => id.startsWith('invent-xphoto'))],
+    ['content_gate', 'Content gate (20 food, 10 not)', contentGateRows],
+    ['extract_gate', 'Extract gate (30 posts, 10 Hebrew)', extractGateRows],
   ];
+  const sections: [string, Row[]][] = [];
+  for (const [task, title, rows] of all) if (SET_TASKS.includes(task)) sections.push([title, await rows()]);
   let total = 0;
-  for (const task of Object.keys(TASK_MODELS) as Task[]) {
+  for (const task of SET_TASKS) {
     for (const m of TASK_MODELS[task]) for (const r of await allRecords(task, m)) total += r.costUsd;
   }
   const md = [
@@ -233,7 +241,8 @@ export async function reportCommand() {
     '',
     ...sections.flatMap(([title, rows]) => [`## ${title}`, '', table(rows)]),
   ].join('\n');
-  await Deno.writeTextFile(`${RESULTS}summary.md`, md);
-  await writeJson(`${RESULTS}summary.json`, Object.fromEntries(sections));
+  const name = EVAL_SET ? `summary-${EVAL_SET}` : 'summary';
+  await Deno.writeTextFile(`${RESULTS}${name}.md`, md);
+  await writeJson(`${RESULTS}${name}.json`, Object.fromEntries(sections));
   console.log(md);
 }

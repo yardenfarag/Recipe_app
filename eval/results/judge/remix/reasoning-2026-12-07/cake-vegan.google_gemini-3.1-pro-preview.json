@@ -1,0 +1,44 @@
+{
+  "caseId": "cake-vegan",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@high",
+    "C": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Summary claims 'granulated sugar -> vegan granulated sugar' but sugar wasn't removed in the 'Removed' section correctly."
+      }
+    ],
+    "diversity": 4,
+    "diversity_note": "A uses soy yogurt as an egg replacer, B and C use aquafaba. B adds cornstarch and cream of tartar for stability, while C just uses aquafaba."
+  },
+  "costUsd": 0.008188
+}

@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-chocolate-cake",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "The instructions mention '1 cup cold heavy cream' while the ingredients list specifies '240 ml'. Also, the recipe creates a 5-layer filling (cream, ladyfingers, cream, ladyfingers, cream) whereas the photo appears to show only one ladyfinger layer sandwiched between two cream layers over the base."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "The assembly places ladyfingers directly on the chocolate base, but the photo clearly shows a layer of cream separating the dark chocolate base from the coffee-soaked sponge layer."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "caseId": "pasta-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Turkey bacon is very lean, so cooking it in only 1 tbsp butter may stick. Otherwise a solid halal swap."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Reserving the bacon to keep it crisp and tempering the yolks are good touches. No real issues."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Frying lean turkey bacon in a dry pan risks sticking. The lemon juice going into a cream-and-yolk sauce is minor but slightly odd."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All three use the same turkey bacon, stock and microbial-rennet cheese approach. They differ only in stock type and the lemon."
+  },
+  "costUsd": 0.022248
+}

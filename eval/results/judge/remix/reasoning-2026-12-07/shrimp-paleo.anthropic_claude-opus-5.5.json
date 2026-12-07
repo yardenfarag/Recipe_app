@@ -1,0 +1,44 @@
+{
+  "caseId": "shrimp-paleo",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@high",
+    "C": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sauce is a bit flat without oyster/sesame replacement (no fish sauce or umami boost); otherwise solid and fully paleo."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sesame seeds are paleo-acceptable; minor: ingredient list drops prep notes but steps cover them."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Good fish sauce umami; loses the sesame finish entirely."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All three use nearly identical coconut aminos/arrowroot/avocado oil/cauliflower rice approach; differences are only fish sauce and sesame seeds."
+  },
+  "costUsd": 0.024032
+}
