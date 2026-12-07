@@ -601,7 +601,11 @@ const IMAGE_RECIPE_SCHEMA = {
   },
 };
 
-const IMAGE_TIMEOUT_MS = 45_000;
+/**
+ * A whole recipe from one photo takes Sonnet 35-50 s (Dec 2026), and OpenRouter's fallback to Sol about 75 s.
+ * 45 s cut off a slow but working answer while the body was still arriving (7 Dec 2026).
+ */
+export const IMAGE_TIMEOUT_MS = 90_000;
 
 /** What the photo model said about a photo of the dish in the image. Unchecked: photoCover.ts reads it. */
 export interface DishPhotoAnswer {
@@ -609,11 +613,16 @@ export interface DishPhotoAnswer {
   dish_photo_box?: unknown;
 }
 
-export async function extractRecipeFromImage(input: {
-  imageBase64: string;
-  mimeType?: string;
-}): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null; dishPhoto: DishPhotoAnswer }> {
-  const { data, usage, durationMs } = await generateLlmJson<LlmRecipe & DishPhotoAnswer>({
+/** `deadlineAt` (epoch ms) shortens the call's timeout when the request's own deadline is closer. */
+export async function extractRecipeFromImage(
+  input: {
+    imageBase64: string;
+    mimeType?: string;
+    deadlineAt?: number;
+  },
+  generate: typeof generateLlmJson = generateLlmJson,
+): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null; dishPhoto: DishPhotoAnswer }> {
+  const { data, usage, durationMs } = await generate<LlmRecipe & DishPhotoAnswer>({
     systemPrompt: IMAGE_SYSTEM_PROMPT,
     parts: [
       {
@@ -623,7 +632,7 @@ export async function extractRecipeFromImage(input: {
       { text: 'Extract the recipe from this photo.' },
     ],
     responseSchema: IMAGE_RECIPE_SCHEMA,
-    timeoutMs: IMAGE_TIMEOUT_MS,
+    timeoutMs: stepTimeout(IMAGE_TIMEOUT_MS, input.deadlineAt),
     maxOutputTokens: TEXT_MAX_OUTPUT_TOKENS,
     kind: 'photo',
     context: 'recipeExtraction.ts: extractRecipeFromImage',
