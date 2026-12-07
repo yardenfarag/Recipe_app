@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-18
+**Updated:** 2026-12-07 (§3 and §5 describe the wrapper as PIN-34 built it)
 **Deciders:** Yarden (PIN-31, under PIN-29)
 
 ## Context
@@ -63,40 +64,54 @@ supabase/functions/
 
 Each `_test.ts` moves with the module it tests.
 
-¹ `recipeLookup` mixes the signed-in client (`createAuthedSupabase`, which belongs in core) with recipe and platform lookups. It moves to `core/` whole, and PIN-34 splits it. `quotas` and `remixUsage` know about extract and remix, but they are metering every billable function goes through, so they sit with `dailyAiUsage` in `core/`.
+¹ `recipeLookup` mixed the signed-in client (`createAuthedSupabase`, which belongs in core) with recipe and platform lookups. It moved to `core/` whole. PIN-34 moved `createAuthedSupabase` to `core/supabaseAdmin.ts`; `recipeLookup` still re-exports it, and its recipe lookups, which import `extraction/platform.ts`, still sit in `core/`. They move to `extraction/` when that file is next touched. `quotas` and `remixUsage` know about extract and remix, but they are metering every billable function goes through, so they sit with `dailyAiUsage` in `core/`.
 
 ### 3. How to write a function
 
-Every function is a thin `index.ts`: a config object and a handler, built with the wrapper in `core/handler.ts` (PIN-34 builds it). The wrapper does the repeated work, in this order:
+Every function is a thin `index.ts`: a config object and a handler, built with the wrapper `handler()` in `core/handler.ts` (PIN-34). Its header comment and types are the reference; this section is the summary. The wrapper starts the function through `serve()` in `core/observe.ts` and does the repeated work, always in this order:
 
-1. CORS preflight and the method check
-2. body size limit and JSON parsing
-3. auth: `user` (sign-in required), `optional`, `admin` (`is_current_user_admin()`), `webhook` (the function checks the signature itself) or `none`
-4. input validation with a zod schema (`npm:zod`, pinned)
-5. calls the handler with `{ input, user, admin, requestId, log }`
-6. maps errors to responses and logs one line per request
+1. CORS preflight (`cors: false` for server-to-server functions), then the method check (`methods`, default `['POST']`)
+2. the `Content-Length` check against `maxBodyBytes`, before any sign-in work
+3. auth, then the service client. Modes: `user` (sign-in required), `admin` (`is_current_user_admin()`), `optional` (the user or null, for guests), `secret` (a shared secret in a header, checked by an RPC: cron jobs and triggers), `webhook` (the function checks the signature itself) or `none`
+4. reading the body (`body: 'json'`, `'text'` for signatures, or `'none'`), with the size checked again on the real bytes
+5. input validation (`input`): a parse function that returns the input or throws `HttpError`, or anything with zod's `safeParse`. The wrapper doesn't import zod; a function that uses it pins `npm:zod@x.y.z`
+6. the handler, called with `{ req, input, user, authed, admin, requestId, startedAt, requireUser, fail, log }`. It returns a JSON-able object (sent as 200) or a `Response`
+
+`serve()` writes one log line per request and reports unexpected errors to Sentry (§5).
 
 ```ts
-// translate-recipe/index.ts (target shape)
-import { handler, HttpError } from '../_shared/core/handler.ts';
-import { withDailyAiUsage } from '../_shared/core/dailyAiUsage.ts';
-import { translateRecipe, TranslateInput } from '../_shared/recipes/translateRecipe.ts';
-
-// handler() calls Deno.serve itself.
+// translate-recipe/index.ts (shortened)
 handler(
-  { name: 'translate-recipe', auth: 'user', maxBodyBytes: 64_000, input: TranslateInput },
-  async ({ input, user, admin, log }) => {
-    const result = await withDailyAiUsage(admin, user.id, 'translation', 10, () => translateRecipe(input));
-    if (!result.title) throw new HttpError(502, 'translation_empty', "Couldn't translate this recipe. Try again.");
-    log.usage({ action: 'translate', usages: result.usages });
-    return { status: 'ok', target_language: input.target_language, recipe: result.recipe };
+  {
+    name: 'translate-recipe',
+    auth: 'user',
+    maxBodyBytes: MAX_TRANSLATE_BODY_BYTES,
+    legacyErrorShape: true,
+    errors: { authMissing: signIn, authInvalid: signIn, misconfigured: meteringError },
+    input: parseTranslateRequest, // _shared/recipes/translateRequest.ts
   },
+  async ({ input, user, admin, log }) =>
+    // A thrown error gives today's use back.
+    await withDailyAiUsage(admin, user.id, 'translation', DAILY_TRANSLATION_LIMIT, async () => {
+      const translated = await translateRecipeWithLlm(input);
+      await log.usage({ action: 'translate', status: 'ok', usages: [translated.usage], tokensCharged: 0 });
+      return { status: 'ok', target_language: input.targetLanguage, recipe: translated };
+    }),
 );
 ```
 
-**Quotas and credits.** `withDailyAiUsage` and the credit helpers in `quotas` reserve before the work and refund automatically if it throws. Write no refund code in handlers.
+**When a function's checks ran in another order.** A converted function keeps its old order of checks, because a request with two problems must still get the old answer. When it read the body before checking sign-in (`recipe-share`, `extract-recipe`, `repair-recipe`), it uses `auth: 'none'` and keeps its own sign-in check where the old one was. `auth: 'optional'` with `requireUser()` does the same for a function that needs no custom sign-in code.
 
-**Errors.** Throw `HttpError(status, code, message)` for expected failures. Anything else is unexpected: the wrapper returns 500, logs it and reports it to Sentry. `code` is a stable snake_case string the app can switch on. `message` is what the user may see.
+**Request checks** go in a parse function in a module next to the feature (`recipes/translateRequest.ts`, `extraction/extractRequest.ts`), with a test. It throws `HttpError` with the function's own 400 bodies.
+
+**Quotas and credits.**
+
+- **Daily AI quota:** `withDailyAiUsage` reserves before the work and gives the day's use back if the work throws. Write no refund code around it.
+- **Credits** (`extract-recipe`, `invent-recipe`, `repair-recipe`): reserve, finalize, refund and compensation stay explicit in the handler. A credit is finalized only once the result is good, and some failures answer normally after refunding, so no single wrapper fits them.
+- **Exceptions:** a few daily-quota functions keep explicit quota code where `withDailyAiUsage` can't express what they do. `transform-recipe` refunds in a set order; `save-recipe-edit` still saves past the limit.
+- **Request ids:** the id that stops one request being charged twice comes from the body's `request_id`, which the app keeps across retries. The wrapper's `requestId` is new on every request, so it's for logs only.
+
+**Errors.** Throw `HttpError(status, code, message)` for expected failures, at any status, 200 included when a function has always answered a failure that way. `HttpError.withBody` sends any other body; `HttpError.legacy` sends the old `{ error }` body. The wrapper's own failures (method, size, JSON, auth, missing configuration) have default bodies, and `errors` overrides each per function; the handler can throw one with `fail('<key>')`. Anything else is unexpected: `serve()` returns 500, logs it and reports it to Sentry. `code` is a stable snake_case string the app can switch on. `message` is what the user may see.
 
 **Response shapes are a contract.** App builds stay in users' hands for weeks, so a response shape never changes in place:
 
@@ -117,7 +132,7 @@ The admin client (`createServiceSupabase`, which bypasses RLS) is used only insi
 
 ### 5. Logging and error tracking
 
-- `core/observe.ts`'s `serve('<name>', handler)` (PIN-37), which every function uses in place of `Deno.serve` and which the handler wrapper will build on, writes one JSON log line per request: `fn`, `request_id`, `user_id`, `status`, `code`, `duration_ms`. Feature code logs through `log`, not bare `console.log`, so every line carries the `request_id`.
+- `core/observe.ts`'s `serve('<name>', handler)` (PIN-37), which the handler wrapper calls (and the four payment functions call directly) in place of `Deno.serve`, writes one JSON log line per request: `fn`, `request_id`, `user_id`, `status`, `code`, `duration_ms`. Feature code logs through `log`, not bare `console.log`, so every line carries the `request_id`.
 - **Sentry, free tier** (`npm:@sentry/deno`), initialised in `core/`, with the DSN in the `SENTRY_DSN` secret. Only unexpected errors are reported, tagged with the function, request id and user id. No request bodies or recipe content. PIN-37 sets it up.
 - `ai_usage_events` (`usageLog`) stays the record of AI cost per call. It's analytics, not error tracking.
 
@@ -137,6 +152,6 @@ The admin client (`createServiceSupabase`, which bypasses RLS) is used only insi
 ## Consequences
 
 - PIN-113 (B4a) moves the files in one PR, before the second developer's first branch.
-- PIN-34 (B4) builds `core/handler.ts` and converts functions as they're touched, starting with the largest: `extract-recipe`, `invent-recipe`, `repair-recipe`.
+- PIN-34 (B4) built `core/handler.ts` and moved 20 functions onto it in four PRs (#136, #137, #169 and the `invent-recipe` PR). The four payment functions (`polar-webhook`, `paddle-webhook`, `revenuecat-webhook`, `polar-checkout`) stay on `serve()` directly: they move money, they're already small, and they're hard to test without real purchases. Convert one when it's next changed for another reason.
 - PIN-37 (B7) adds Sentry and the per-request log line.
 - New functions use the wrapper from the day it exists.
