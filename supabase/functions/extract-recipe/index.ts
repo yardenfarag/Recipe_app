@@ -691,6 +691,7 @@ async function extractRecipe(
       const fromImage = await extractRecipeFromImage({
         imageBase64,
         mimeType: imageMime,
+        deadlineAt: ladderDeadlineAt,
       });
       llmRecipe = fromImage.recipe;
       dishPhoto = fromImage.dishPhoto;

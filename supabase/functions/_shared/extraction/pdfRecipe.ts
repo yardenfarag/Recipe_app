@@ -69,7 +69,7 @@ async function readPageText(doc: PdfDocument, pageNumber: number, budget: number
 }
 
 const TEXT_TIMEOUT_MS = 35_000;
-/** Reading up to five page images takes the photo model longer than one photo (45 s). */
+/** Up to five page images for the photo model. The request's deadline can shorten it. */
 const FILE_TIMEOUT_MS = 75_000;
 /** Below this much time left, a call isn't started: it would be cut off before it could answer. */
 const MIN_TEXT_MS = 8_000;
