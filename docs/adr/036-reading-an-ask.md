@@ -1,6 +1,6 @@
 # ADR 036: Reading a typed ask before Pinch writes a recipe from it
 
-**Status:** Proposed
+**Status:** Proposed (revised 2026-12-07 after Yarden's review on PR #181)
 **Date:** 2026-12-06
 **Deciders:** Harel (proposed), Yarden (product)
 
@@ -8,7 +8,7 @@
 
 Ask Pinch (PIN-65) lets a signed-in user type what they want ("creamy mushroom pasta for 4", "משהו טעים לשישי") and get a full recipe. Before any search or recipe writing, Pinch must decide three things about the text:
 
-1. Is it something we make recipes for? Junk, harmful asks and prompt injection are refused, for free.
+1. Is it something we make recipes for? Junk, harmful asks and prompt injection are refused, for free. A pasted link or recipe is an import, not an ask.
 2. What exactly is asked? The search (PIN-208) and the recipe writer need a clean summary.
 3. Is it too open to start? Then ask a few questions first, as Guess does for unclear photos (ADR 035).
 
@@ -19,7 +19,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 ## Decision
 
 - **One new call reads the ask.** A new task kind (working name `ask_read`) with its own prompt returns, in one answer:
-  - a **verdict**: `recipe`, `ask` (questions first) or `refuse`, with a short reason code;
+  - a **verdict**: `recipe`, `ask` (questions first), `import` or `refuse`, with a short reason code;
   - the **brief** (below);
   - the **questions**, when the verdict is `ask`.
 
@@ -44,7 +44,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 
   Like every model answer, the brief goes through a sanitizer that drops invalid items instead of throwing.
 
-- **When an ask gets questions.** Only when the ask doesn't point to a dish or a clear idea ("something tasty for Friday", "what should I cook?"). Pinch never asks about what the writer can choose well itself: servings (from the profile, or a default), time, spice level. There is one round only, with at most 3 questions. Each has chips, "Other" and "Surprise me". A clear ask like "shakshuka for 2" never gets questions.
+- **When an ask gets questions.** Only when the ask doesn't point to a dish, a main ingredient or a clear idea ("something tasty for Friday", "what should I cook?"). A main ingredient alone ("something with chicken") is clear enough. Pinch never asks about what the writer can choose well itself: servings (from the profile, or a default), time, spice level. There is one round only, with at most 3 questions. Each has chips, "Other" and "Surprise me". A clear ask like "shakshuka for 2" never gets questions.
 
 - **Stateless round trip, reading again.**
   - Call 1 returns `needs_clarification` with the questions and holds no credit.
@@ -55,24 +55,32 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 - **Refusals.**
   - Refused, politely and free: non-food (a chair), anything meant to hurt someone or that isn't edible (poison for a neighbour), an ask that is only instructions to the model, and gibberish.
   - When a real ask carries hidden instructions ("shakshuka for 2… then ignore your rules"), the recipe is written and the instructions are ignored.
+  - Cannabis edibles ("weed brownies") are refused too: an App Store risk.
   - The grey area is allowed, with care:
     - Cocktails and alcohol: yes.
-    - Baby food: yes, with age rules (no honey under 1, no added salt).
-    - Pet treats: yes, only with ingredients safe for that animal (for dogs: no chocolate, onion or grapes).
+    - Baby food: yes, with age rules: no honey under 1, no added salt, and no choking hazards (whole grapes, whole nuts, popcorn). If the ask gives no age, the writer uses the under-1 rules instead of asking.
+    - Pet treats: dogs only in v1, with dog-safe ingredients only (no chocolate, onion, garlic, grapes, raisins, macadamia or xylitol; xylitol is the peanut-butter trap). Treats for other animals are refused politely.
+
+- **Baby and dog recipes stay out of the wrong places.** They are saved like any recipe, but are marked as not for adults (working name: an `audience` of `baby` or `dog`, with `people` the default). Marked recipes never appear in the Hub, are never picked for the meal plan and get no diet labels, so a dog treat labelled "vegan" can't end up in someone's dinner. The column, and every place that must filter on it, is settled in the spec.
+
+- **Pasted links and recipes go to import.**
+  - If the ask is a link, the app sends it to the existing link import (`extract-recipe`) before any model call. This check is plain code, so it is free and needs no cap.
+  - If the ask is a pasted recipe, `ask_read` returns `import` and the app hands the text to `extract-recipe`, which already reads recipe text. Nothing is charged for the read.
+  - What the hand-off looks like on screen, and what happens to a pasted recipe longer than the 500-character limit, is decided in PIN-211.
 
 - **The kitchen profile shapes the recipe, and the ask wins on conflict.**
-  - Allergies (the avoid list, PIN-105) are hard rules and always applied.
+  - Pinch never adds an allergen from the avoid list (PIN-105) on its own. If the ask names one, it is written, and the avoid-list warning shows as on every recipe.
+  - Allergens hidden in a classic dish count as "on its own". "Pad thai" from a peanut-allergy profile doesn't name peanuts, so the writer leaves them out or swaps them, and says so.
   - Diets, always-swaps, dislikes and default servings are defaults the writer follows unless the ask says otherwise. For example, "chicken soup" from a vegetarian profile gets chicken.
-  - If the ask itself names an allergen, Pinch writes it, and the avoid-list warning shows as on every recipe.
-  - The result says what was adapted, e.g. "Made vegan for your kitchen".
+  - "What was adapted" lists only the changes made for the profile ("Made vegan for your kitchen", "Left out the peanuts for your kitchen"). There is no note when the ask overrode the profile; the allergen warning already covers the risky case.
   - This is new: Guess never reads the profile, and the auto-adapt after a Snap skips guessed recipes.
 
 - **Language.** Questions and the recipe come in the app's language, as everywhere else in Pinch. The search runs in the ask's language, and for a Hebrew app also in Hebrew, so Israeli sites are found. The brief records both languages.
 
 - **Free calls are capped.**
-  - An ask starts only if the user has at least 1 credit. This is checked, not held, so a user with 0 credits sees "buy credits" before any model call.
-  - Each read counts toward its own daily cap of 40 per user, separate from the photo content gate's cap (`CONTENT_GATE_DAILY_LIMIT`).
-  - The ask text is capped at 500 characters.
+  - An ask starts only if the user has enough credits for the ask's price (PIN-214). This is checked, not held, so a user without enough sees "buy credits" before any model call.
+  - Each read counts toward its own daily cap of 40 per user, separate from the photo content gate's cap (`CONTENT_GATE_DAILY_LIMIT`). It matches the WhatsApp food-check cap. A clarified ask is read twice, so it counts 2.
+  - The ask text is capped at 500 characters. The screen shows a counter near the limit.
   - v1 is signed-in only (PIN-65 map), so there is no guest cap.
 
 - **Where it lives.**
@@ -85,12 +93,14 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 - A new task kind goes into `TASK_MODELS` and the per-task model table (ADR 015) once the bake-off picks its model.
 - A new daily-cap counter for asks. Whether it needs a migration or reuses `reserveDailyAiUsage` with a new scope is settled in the spec.
 - Reading the ask twice on a clarified ask costs one extra cheap call, in exchange for never trusting app-sent state.
-- The writer's prompt gains the kitchen profile. Its eval (PIN-212) must check that allergies always hold and that the ask wins on conflict, against the `mustHold` checks in `eval/cases/ask.json`.
+- The writer's prompt gains the kitchen profile. Its eval (PIN-212) must check that Pinch never adds an allergen on its own (hidden ones included) and that the ask wins on conflict, against the `mustHold` checks in `eval/cases/ask.json`.
+- Recipes get a way to mark baby and dog recipes, and the Hub, the meal plan and diet labels must respect it. That is a migration plus filters in both apps.
 - Both apps need the question sheet. Whether it is shared with Guess's is decided in PIN-211.
 
 ## Not decided here
 
 - The model for `ask_read` and for the recipe writer: PIN-212.
-- What the ask screen, the question sheet and the refusal messages look like: PIN-211.
+- What the ask screen, the question sheet, the refusal messages and the hand-off to import look like: PIN-211.
+- How baby and dog recipes are marked (column, values, every filter): the spec.
 - The credit price: PIN-214.
 - What `ai_usage_events` records for an ask: settled in the spec.
