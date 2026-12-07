@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-text-gochujang-cauliflower",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "openai/gpt-6.1-sol@medium",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@low",
+    "F": "openai/gpt-6.1-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Uses all ingredients. Panko gives a crisp coating and the short 5-minute glaze bake keeps it crisp. Minor redundancy in '2 cloves garlic cloves'. Could mention patting the florets dry."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Solid method with a pat-dry step and a burn warning. Plain water batter with no panko is less crispy. The 10-minute glaze bake risks scorching and softening the coating. Has a typo, 'scallions scallions'."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Works, but the milk batter alone with only 1 tbsp oil may be less crisp and could stick. No pat-dry step."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Nearly identical to C. All the oil goes on the sheet and none on top, so browning on top is weaker. No panko and no drying step."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Crispiest approach, with baking powder in the batter, panko, and a pat-dry step. Uses every ingredient with good timing. Leaves the parchment unoiled, but oil is drizzled on top. Minor oddities in capitalisation and 'scallions Scallions'."
+      },
+      {
+        "letter": "F",
+        "accuracy": 1,
+        "quality": 1,
+        "issues": "Empty output with no title, ingredients or instructions."
+      }
+    ],
+    "ranking": [
+      "E",
+      "A",
+      "B",
+      "C",
+      "D",
+      "F"
+    ]
+  }
+}

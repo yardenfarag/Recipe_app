@@ -1,0 +1,44 @@
+{
+  "caseId": "shrimp-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@high",
+    "C": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sound swaps: cod for shrimp, mushroom sauce for oyster sauce. Sensible insect-check step added."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sauvignon Blanc is a bit specific but works; no insect-check note for the broccoli."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "1-inch chunks of cod may break up in the wok, but the gentle handling mitigates this."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "All three are essentially the same cod and mushroom-sauce remix with near-identical steps."
+  },
+  "costUsd": 0.023868
+}

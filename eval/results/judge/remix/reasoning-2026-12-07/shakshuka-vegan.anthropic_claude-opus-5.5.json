@@ -1,0 +1,44 @@
+{
+  "caseId": "shakshuka-vegan",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@high",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The bread is only flagged as animal-free in the step, not in the ingredient list. Silken tofu rounds are a reasonable stand-in for eggs."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Mashed soft tofu loses the distinct egg-in-a-well look. Listing the bread as both removed and swapped is a little redundant."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Bread is listed generically, though the step tells the cook to check its label for animal ingredients."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All three use near-identical swaps: tofu, kala namak and coconut-based vegan feta."
+  },
+  "costUsd": 0.024812
+}

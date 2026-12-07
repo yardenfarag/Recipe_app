@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-mediterranean",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 3,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Buttermilk is kept as the marinade. That is minor dairy, not butter or cream, so it is acceptable. The tomato paste and applesauce glaze drifts from both BBQ and hot honey, and the name drops the honey identity. The removed list oddly includes garlic powder while fresh garlic is added."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Adds few vegetables or legumes beyond parsley, so the 'more vegetables' goal is only lightly met. Store-bought no-added-sugar BBQ sauce is still processed but keeps the dish's identity."
+      }
+    ],
+    "diversity": 3,
+    "diversity_note": "Both bake a crumb-and-nut coating in olive oil. They differ in glaze approach (tomato/applesauce vs BBQ sauce/dates) and in whether sides are added."
+  },
+  "costUsd": 0.022156
+}

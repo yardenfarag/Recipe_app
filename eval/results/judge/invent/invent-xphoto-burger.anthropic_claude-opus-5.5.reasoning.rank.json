@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-burger",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Patties and eggs are cooked before the second fry of the potatoes, so the burgers sit and cool. The egg is seasoned with a pinch of salt beyond the listed 2 tsp. The ketchup/hot sauce matches the photo."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Burgers wait while the fries finish their second fry. The eggs go unseasoned, and the mayo step comes late after the buns were set aside. No condiment is included even though hot sauce appears in the photo."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-pizza",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Terse. Doesn't explain how to transfer the dough onto the hot stone (no peel or parchment), doesn't say to bake the two pizzas in turn, and gives no guidance on splitting the sauce and cheese between the two bases."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Thorough and practical: parchment transfer, sequential bakes, sauce and cheese divided in half, volume conversions included. One minor flaw: it says to let instant yeast sit for 5 minutes, which is unnecessary."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-salad",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Missed the whole yellow pepper (pepperoncini) on the side of the salad. Suggests dividing the feta into four slices, whereas the photo shows a single large block on top."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Missed the yellow pepper (pepperoncini). The tzatziki method lacks resting the grated cucumber with salt to draw out moisture before squeezing."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

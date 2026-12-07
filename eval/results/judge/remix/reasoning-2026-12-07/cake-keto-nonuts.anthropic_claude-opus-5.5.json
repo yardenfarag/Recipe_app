@@ -1,0 +1,34 @@
+{
+  "caseId": "cake-keto-nonuts",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Sunflower flour can turn green with baking powder (no acid added), and there is no binder, so the crumb may be fragile. Baking powder is listed as removed though it was only swapped for a starch-free version."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Minor: the extra egg and xanthan gum aren't mentioned in the summary. The vinegar helps offset sunflower greening and the gum aids structure, which makes for stronger swaps."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Both candidates take nearly identical approaches: sunflower flour, allulose, diluted cream and a 325°F oven."
+  },
+  "costUsd": 0.018572
+}

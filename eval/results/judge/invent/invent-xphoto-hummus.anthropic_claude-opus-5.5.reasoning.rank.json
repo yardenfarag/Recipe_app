@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-hummus",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Clean, consistent quantities, and the salt split adds up. It omits the crushed garlic and lemon topping visible on the chickpeas in the photo. 'שיניים שיני שום' is redundant phrasing. Only 60 ml of water for the full batch may leave the hummus a bit thick, though cooking water is reserved."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Closely matches the photo, including the crushed garlic and lemon topping on the warm chickpeas. The baking soda doesn't add up: 1 tsp is listed, but 1 tsp goes into the soak and another ½ tsp into the cooking. Extra lemon and a pinch of salt for the topping are unlisted. Same redundant garlic phrasing."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

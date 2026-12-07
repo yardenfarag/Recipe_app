@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-cookies",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "A solid, workable classic recipe that matches the photo. Egg size is not specified. Decimal amounts like 2.25 cups and 0.75 cup read awkwardly for home cooks."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Essentially the same recipe, but it specifies large eggs and a medium bowl. The steps use friendlier fractions (2 1/4, 3/4), though these don't match the decimal ingredient list. 0.5 tsp salt with unsalted butter is slightly low but acceptable."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

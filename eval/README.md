@@ -19,6 +19,10 @@ Each step skips work that's already on disk. Pass `--force` to redo it. A full r
 
 `--repeat=N` runs each case N times. Runs 2..N are saved as `<case>~rN.json` and only feed the latency columns; scores come from run 1. Latency is the wall clock of the call: llmClient's `durationMs` stops at the response headers, before the body is read, so it undercounts. Video times include uploading the clip from your machine, so compare models with each other, not with production. Keep video `--concurrency` at 2: at 5, uploads of 10–20 MB clips fail with `fetch failed` for every model.
 
+## Model sets (`EVAL_SET`)
+
+`EVAL_SET=reasoning` swaps the photo, video and invent model lists for the reasoning sweep in `models.ts` (each production model at `@low`, `@medium`, `@high`). `run`, `judge` and `report` then cover only those tasks, rankings are saved as `<case>.<judge>.reasoning.rank.json`, the report goes to `results/summary-reasoning.md`, and invent cases marked `"sets": ["reasoning"]` in `cases/invent.json` (14 more food photos) join in. The bake-off files stay as they are. Findings: `results/reasoning-2026-12-07.md`.
+
 ## Appliances (PIN-26)
 
 ```bash

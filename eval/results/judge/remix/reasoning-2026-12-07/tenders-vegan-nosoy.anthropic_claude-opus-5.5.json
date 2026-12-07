@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-vegan-nosoy",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@high",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Removed list omits BBQ sauce, though it was swapped to vegan soy-free; minor."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Frying oil has no amount listed; BBQ sauce swap is not mentioned in key swaps."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": false,
+        "issues": "Butter is replaced with canola oil, which gives a less rich glaze, and the summary and key swaps don't mention this butter swap."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All three use the same seitan/oat milk/maple approach and differ only in small details."
+  },
+  "costUsd": 0.022692
+}

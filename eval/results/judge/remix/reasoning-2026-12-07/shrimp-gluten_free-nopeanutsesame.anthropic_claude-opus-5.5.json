@@ -1,0 +1,44 @@
+{
+  "caseId": "shrimp-gluten_free-nopeanutsesame",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@low",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Drops the nutty finishing oil entirely, so some of the aroma is lost; otherwise solid."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Walnut oil is a tree nut, which is fine per the note, but worth flagging for nut-allergic diners."
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Pumpkin seed oil is a good nut-free finish but is less common in shops; otherwise solid."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All three use the same core swaps and differ only in the finishing oil (none, walnut, pumpkin seed)."
+  },
+  "costUsd": 0.023344
+}

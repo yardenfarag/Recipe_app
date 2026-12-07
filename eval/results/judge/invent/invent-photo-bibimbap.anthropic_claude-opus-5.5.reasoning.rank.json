@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-bibimbap",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@medium",
+    "B": "anthropic/claude-sonnet-5.5@low",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "openai/gpt-6.1-sol@low",
+    "E": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 3,
+        "quality": 4,
+        "issues": "Omits the eggplant visible among the tofu and ignores the bao bun entirely. Otherwise solid and complete: proper rice ratio, pressed tofu, and every listed ingredient is used."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 3,
+        "issues": "Covers both the bowl and the bao but leaves out the eggplant. Relies on pre-cooked pulled pork and store-bought buns. 3 tbsp soy sauce makes the glaze salty, and the slaw is cabbage only."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "The most faithful version: bowl with tofu and eggplant, plus the bao with slaw. Pork and buns are pre-made, and the glaze is fairly salty. Otherwise clear and complete."
+      },
+      {
+        "letter": "D",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "Captures the bowl well, including the eggplant, with a coherent method and good amounts. Skips the bao. 1 tbsp oil is a bit low for eggplant, though the water splash compensates."
+      },
+      {
+        "letter": "E",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Good bowl with eggplant but no bao. 1 cup kimchi is listed while the method says 1/2 cup without clarifying it is per bowl. Has a 'small small' typo. Adds scallion, which isn't shown."
+      }
+    ],
+    "ranking": [
+      "C",
+      "D",
+      "E",
+      "B",
+      "A"
+    ]
+  }
+}

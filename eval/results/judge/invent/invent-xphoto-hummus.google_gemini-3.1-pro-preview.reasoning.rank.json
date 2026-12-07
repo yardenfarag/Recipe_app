@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-hummus",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "None. A solid, standard hummus recipe that matches the image well."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "None. Excellent attention to detail by including the crushed garlic garnish visible in the photo."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

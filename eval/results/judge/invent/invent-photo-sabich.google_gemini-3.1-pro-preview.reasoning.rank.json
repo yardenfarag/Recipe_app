@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-sabich",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low",
+    "C": "openai/gpt-6.1-sol@low",
+    "D": "anthropic/claude-sonnet-5.5@medium",
+    "E": "openai/gpt-6.1-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 3,
+        "quality": 4,
+        "issues": "Missing boiled potatoes, which are a defining ingredient of authentic Sabich and are visible in the photo."
+      },
+      {
+        "letter": "B",
+        "accuracy": 3,
+        "quality": 4,
+        "issues": "Fails to include boiled potatoes, a core component of the dish shown."
+      },
+      {
+        "letter": "C",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "Lacks amba sauce, which is a very traditional flavor profile for this dish, though it correctly includes the potatoes."
+      },
+      {
+        "letter": "D",
+        "accuracy": 3,
+        "quality": 4,
+        "issues": "Omits potatoes, missing a key ingredient of the sandwich pictured."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "None. Excellent recipe that captures all traditional elements including potatoes and amba, with clear and coherent instructions."
+      }
+    ],
+    "ranking": [
+      "E",
+      "C",
+      "D",
+      "B",
+      "A"
+    ]
+  }
+}

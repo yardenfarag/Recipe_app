@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-text-shakshuka-he",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@medium",
+    "B": "openai/gpt-6.1-sol@low",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@high",
+    "E": "anthropic/claude-sonnet-5.5@low",
+    "F": "openai/gpt-6.1-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Complete and precise, with pan size, lid, heat levels and times. Uses every listed ingredient. Minor: 6 eggs split into four portions is slightly awkward."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Solid and clear, with pan size given. No bell pepper, so the flavour is simpler. 800 g tomatoes in a 28 cm pan is a lot, but workable. Three servings of two eggs each is coherent."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Well developed and uses all ingredients. No exact pan size; 'wide and deep' is vague. 400 g tomatoes is on the lean side for 6 eggs, though the tomato paste helps."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Odd word choice 'משתטח' for the onion. No pan size or lid mentioned in the ingredients setup. No black pepper. Otherwise coherent and uses all ingredients."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 3,
+        "issues": "Typo 'וסוברים' instead of 'ושוברים'. No pan size. Vague heat instructions. Nearly identical to C."
+      },
+      {
+        "letter": "F",
+        "accuracy": 1,
+        "quality": 1,
+        "issues": "Empty output; no recipe at all."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B",
+      "D",
+      "C",
+      "E",
+      "F"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-salad",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Typos: 'שן שן שום' and 'המסחט'. The salad oil runs slightly over the 4 tbsp listed (3 tbsp plus 1 tsp per portion). It omits the yellow pepperoncini shown in the photo. Otherwise thorough: the cucumber is salted and drained, and quantities are clear."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Duplicated wording: 'שיניים שיני שום'. The cucumber is not salted before squeezing. Drizzles of 'מעט' oil push past the 5 tbsp listed. The yellow pepperoncini is missing. Instructions are terser, but the quantities otherwise add up and the whole feta block matches the photo."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-falafel",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Misses the pickled turnips/radishes visible in the foreground, as well as the green chili peppers and the tahini drizzle on the falafel. The Hebrew has some translation artifacts (e.g., 'ספוג' instead of 'מושרה' for soaked, 'שיניים שיני שום', and the awkward 'גומחה מסתובבת')."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Accurately identifies the pickled carrots and turnips, but misses the green chili peppers and the tahini drizzle on the falafel balls. Also suffers from similar Hebrew translation artifacts (e.g., 'ספוג', 'שיניים שיני', and the strange phrasing 'המנה הממרחת')."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

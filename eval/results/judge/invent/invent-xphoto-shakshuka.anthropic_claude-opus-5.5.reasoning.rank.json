@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-shakshuka",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Solid shakshuka with 5 eggs that matches the photo. The 800g can is a lot of sauce for one skillet, and pan size isn't given. The awkward phrasing '4 שיניים שיני שום' and the redundant 'מקופסה' are minor. The steps are fairly terse."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Matches the photo well; the fresh tomatoes reflect the chunky texture shown. Every ingredient is used, and the onions and peppers are staged sensibly with clear times. The minor awkward phrasing 'שיניים שיני שום' and the missing pan size are small issues."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

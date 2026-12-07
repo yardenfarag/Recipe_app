@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-sushi",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "Misses some specific toppings seen in the photo (such as uni, eel, and squid), but otherwise provides a solid, well-detailed recipe for an assorted sushi platter."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Also misses several toppings from the image. 1 cm is a bit too thick for slicing nigiri fish. Cutting 2 whole nori sheets into strips for just 40g of roe is excessive."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

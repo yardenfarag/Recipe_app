@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-pad-thai",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@medium",
+    "B": "openai/gpt-6.1-sol@low",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@high",
+    "E": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "The noodle amount is phrased awkwardly as '0.5 package (400 g package)', though the steps clarify 200 g. Otherwise thorough and well-sequenced: tofu is browned properly and shrimp are removed so they don't overcook."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Omits the tofu visible in the photo. The method is otherwise sound and uses every ingredient, but 160 g of noodles for two is slightly lean."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Tofu fried with garlic for only 1 minute won't turn golden. Topping with 2 tsp chili flakes rather than serving them on the side is heavy. Water appears only in the method, not the ingredient list."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "The serving step calls for 'extra chives', but all the chives were already added. Shrimp stay in the wok through the noodle toss and may overcook. Otherwise good, with a nice shallot addition and a clear bean-sprout split."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 3,
+        "issues": "Shrimp are never removed and cook through the whole noodle toss, so they will overcook. All the oil goes in at once. Tofu gets barely 1 minute. Only 2 lime wedges, and amounts are on the small side."
+      }
+    ],
+    "ranking": [
+      "A",
+      "D",
+      "C",
+      "B",
+      "E"
+    ]
+  }
+}

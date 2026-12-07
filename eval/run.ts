@@ -30,7 +30,7 @@ import {
   ROUTES,
 } from './label.ts';
 import { chatJson, exists, fileBase64, jevDecide, mimeForPath, pool, readJson, RESULTS, ROOT, slug, writeJson } from './lib.ts';
-import { type Task, TASK_MODELS } from './models.ts';
+import { EVAL_SET, SET_TASKS, type Task, TASK_MODELS } from './models.ts';
 
 export type RunRecord = {
   task: Task;
@@ -45,6 +45,8 @@ export type RunRecord = {
   costUsd: number;
   promptTokens: number;
   outputTokens: number;
+  /** Reasoning tokens, also counted in outputTokens. */
+  reasoningTokens?: number;
   output?: unknown;
   /** Set when transient errors (429/5xx/timeouts) forced a retry. */
   attempts?: number;
@@ -136,9 +138,10 @@ async function buildCases(task: Task, model: string): Promise<Case[]> {
     }
     case 'invent': {
       const cases = await readJson<
-        { id: string; image?: string; post?: string; text?: string; language: string }[]
+        { id: string; image?: string; post?: string; text?: string; language: string; sets?: string[] }[]
       >(`${ROOT}cases/invent.json`);
-      return cases.map((c) => ({
+      // A case with `sets` runs only in those model sets (EVAL_SET), so the bake-off set stays as it was.
+      return cases.filter((c) => !c.sets || (EVAL_SET !== null && c.sets.includes(EVAL_SET))).map((c) => ({
         id: c.id,
         run: async () => {
           if (c.image) {
@@ -291,6 +294,7 @@ async function runOne(task: Task, model: string, c: Case): Promise<RunRecord> {
   for (const r of store.results) {
     record.promptTokens += r.usage.promptTokenCount;
     record.outputTokens += r.usage.candidatesTokenCount + r.usage.thoughtsTokenCount;
+    record.reasoningTokens = (record.reasoningTokens ?? 0) + r.usage.thoughtsTokenCount;
     record.costUsd += r.costUsd ?? estimateLlmCostUsd(r.usage);
   }
   return record;
@@ -298,7 +302,7 @@ async function runOne(task: Task, model: string, c: Case): Promise<RunRecord> {
 
 export async function runCommand(args: string[]) {
   const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
-  const tasks = (flag('task')?.split(',') ?? Object.keys(TASK_MODELS)) as Task[];
+  const tasks = (flag('task')?.split(',') ?? SET_TASKS) as Task[];
   const onlyModels = flag('models')?.split(',');
   const limit = Number(flag('limit') ?? Infinity);
   const concurrency = Number(flag('concurrency') ?? 6);

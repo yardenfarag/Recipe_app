@@ -1,0 +1,44 @@
+{
+  "caseId": "stew-keto",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@medium",
+    "B": "openai/gpt-6.2-sol@high",
+    "C": "openai/gpt-6.2-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Cauliflower can turn mushy, but the short add-at-end timing handles it. The celery is not described as an ingredient prep item in the list, but it is cut in step 1."
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 4,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Cooking the mushrooms and onion together in 1 tbsp butter may crowd the pan. Using 4 tbsp of melted butter as the xanthan slurry is heavy but works."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "B and C are nearly identical (radish plus mushroom); only A uses cauliflower and celery."
+  },
+  "costUsd": 0.0243
+}

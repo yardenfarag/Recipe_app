@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-text-gochujang-cauliflower",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "openai/gpt-6.1-sol@medium",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@low",
+    "F": "openai/gpt-6.1-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Minor typo in ingredients ('2 cloves garlic cloves'). Otherwise, a solid recipe that uses panko for extra crispiness."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Minor typo in ingredients ('2 scallions scallions'). Omits panko, relying only on a wet batter, which may yield a slightly less crispy result than breaded versions, but still a coherent and functional recipe."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Similar to B, it relies on a wet batter without breadcrumbs. Only 1 tbsp of oil is used for the sheet, which might not be enough to help the batter crisp up in the oven."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 3,
+        "issues": "Instructs to brush the baking sheet with a full 2 tbsp of oil, which is excessive and will likely cause pooling, smoking, or a greasy bottom on the cauliflower."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Minor typo in ingredients ('2 scallions Scallions'). Excellent technique using baking powder, cornstarch, and panko to ensure maximum crispiness before tossing in the sticky sauce."
+      },
+      {
+        "letter": "F",
+        "accuracy": 1,
+        "quality": 1,
+        "issues": "The recipe is completely empty."
+      }
+    ],
+    "ranking": [
+      "E",
+      "A",
+      "B",
+      "C",
+      "D",
+      "F"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-cocktail",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Using both 3 muddled lime wedges and 1 oz lime juice against only 2 tsp sugar risks an overly tart drink. The mint sprig garnish is not in the ingredient list. 1 cup of crushed ice may not fill a tall glass. Ingredient wording is redundant ('12 leaves fresh mint leaves')."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "The recipe lists 1 cup of crushed ice, but the steps fill the glass halfway and then to the rim, which likely needs more. The optional mint sprig is not listed. Otherwise the drink is well balanced and closely matches the photo's dried lime garnish."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

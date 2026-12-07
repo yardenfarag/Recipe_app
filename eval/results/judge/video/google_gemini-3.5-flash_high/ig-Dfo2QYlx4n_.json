@@ -1,0 +1,63 @@
+{
+  "ingredients": [
+    {
+      "ref_index": 0,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 1,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 2,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 3,
+      "status": "missing"
+    },
+    {
+      "ref_index": 4,
+      "status": "ok"
+    },
+    {
+      "ref_index": 5,
+      "status": "missing"
+    },
+    {
+      "ref_index": 6,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 7,
+      "status": "missing"
+    },
+    {
+      "ref_index": 8,
+      "status": "missing"
+    },
+    {
+      "ref_index": 9,
+      "status": "missing"
+    },
+    {
+      "ref_index": 10,
+      "status": "ok"
+    },
+    {
+      "ref_index": 11,
+      "status": "ok"
+    },
+    {
+      "ref_index": 12,
+      "status": "ok"
+    }
+  ],
+  "extra_ingredients": [
+    "minced garlic",
+    "ground spice mix",
+    "olive oil"
+  ],
+  "steps_score": 2,
+  "note": "Most quantities were dropped, several ingredients (sweet potato, breadcrumbs, salt, chicken soup powder, sumac) are missing, and garlic, olive oil and a spice mix were invented."
+}

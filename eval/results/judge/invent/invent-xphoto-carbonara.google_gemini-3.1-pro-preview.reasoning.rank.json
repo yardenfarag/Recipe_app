@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-carbonara",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Good recipe, but steps are slightly less detailed compared to B."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "No major issues. Very clear and detailed instructions."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

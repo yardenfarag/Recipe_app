@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-low_carb",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@medium",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Buttermilk adds a few carbs but is minor. Lowering the oil to 325°F suits the almond/pork rind coating, which browns fast."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "350°F risks over-browning an almond flour coating. The name drops 'Hot Honey', weakening the dish identity."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Cutting the syrup to 1 tbsp from 1/4 cup makes the glaze much less honey-sweet, and the summary doesn't mention the reduction."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "All three are nearly identical: almond flour + pork rinds, sugar-free BBQ sauce and honey syrup."
+  },
+  "costUsd": 0.023068
+}

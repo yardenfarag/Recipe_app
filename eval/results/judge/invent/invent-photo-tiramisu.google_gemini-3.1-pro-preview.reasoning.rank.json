@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-tiramisu",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "openai/gpt-6.1-sol@low",
+    "C": "anthropic/claude-sonnet-5.5@high",
+    "D": "openai/gpt-6.1-sol@medium",
+    "E": "anthropic/claude-sonnet-5.5@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 2,
+        "quality": 5,
+        "issues": "Instructs to assemble in a single dish and serve in squares, which contradicts the individually plated stack shown in the photo."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Instructs to use 1.5 biscuits per plate, while the photo clearly shows 2 intact biscuits side-by-side. The use of a milk-based custard instead of cream is a bit unconventional for tiramisu, though workable."
+      },
+      {
+        "letter": "C",
+        "accuracy": 3,
+        "quality": 5,
+        "issues": "Mentions individual plates as an option, but the overall assembly instructions are geared toward a large dish to be cut into portions later."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "No significant issues. The method of stacking 2 ladyfingers side-by-side on individual plates perfectly matches the photo."
+      },
+      {
+        "letter": "E",
+        "accuracy": 2,
+        "quality": 5,
+        "issues": "Describes making a large batch in a single dish and cutting it into portions, rather than the freestanding individual stacks seen in the image."
+      }
+    ],
+    "ranking": [
+      "D",
+      "B",
+      "C",
+      "E",
+      "A"
+    ]
+  }
+}

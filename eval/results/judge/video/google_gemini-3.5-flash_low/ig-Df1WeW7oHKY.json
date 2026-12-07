@@ -1,0 +1,39 @@
+{
+  "ingredients": [
+    {
+      "ref_index": 0,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 1,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 2,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 3,
+      "status": "missing"
+    },
+    {
+      "ref_index": 4,
+      "status": "missing"
+    },
+    {
+      "ref_index": 5,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 6,
+      "status": "missing"
+    },
+    {
+      "ref_index": 7,
+      "status": "wrong_quantity"
+    }
+  ],
+  "extra_ingredients": [],
+  "steps_score": 2,
+  "note": "Most quantities are missing or wrong (2 eggs instead of 3), milk, vanilla and pudding are omitted, and the steps skip the oven temperature, layering and bake time."
+}

@@ -1,0 +1,62 @@
+{
+  "ingredients": [
+    {
+      "ref_index": 0,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 1,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 2,
+      "status": "ok"
+    },
+    {
+      "ref_index": 3,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 4,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 5,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 6,
+      "status": "missing"
+    },
+    {
+      "ref_index": 7,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 8,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 9,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 10,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 11,
+      "status": "ok"
+    },
+    {
+      "ref_index": 12,
+      "status": "ok"
+    }
+  ],
+  "extra_ingredients": [
+    "מים (Water)",
+    "שומשום (Sesame seeds)"
+  ],
+  "steps_score": 3,
+  "note": "Most quantities are missing, dill replaces cilantro, baharat is omitted, and the steps add braiding and sesame while dropping the oven temperature, baking time and cooling."
+}

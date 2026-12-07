@@ -1,0 +1,34 @@
+{
+  "caseId": "tenders-high_protein",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "Much of the protein gain comes from simply adding 0.5 lb more chicken, which the goal discourages; the plain yogurt dip is unseasoned. Chickpea flour and the dip do add real protein, and the steps fully cover the switch to baking."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 4,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "1.5 cups of yogurt dip across 4 servings is very generous. The 1 cup chickpea flour is listed at 92 g, which is plausible. The protein gain comes mostly from the chickpea crust and seasoned yogurt dip, with only a modest extra 0.25 lb of chicken."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "Both take the same approach: chickpea flour crust, Greek yogurt marinade and dip, baking instead of frying, and a butter-free glaze."
+  },
+  "costUsd": 0.020136
+}

@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-kosher",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@medium",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Odd 0.9375 cup soy milk amount; otherwise solid."
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 4,
+        "identity": 5,
+        "goal": 4,
+        "summary_honest": true,
+        "issues": "BBQ sauce listed generically, kosher/pareve guidance buried in the glaze step rather than the ingredient list. Name drops 'BBQ'."
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Whisking canola oil into the glaze gives a slightly less glossy, rich result than margarine would."
+      }
+    ],
+    "diversity": 2,
+    "diversity_note": "All three use the same plant-milk-plus-lemon marinade and a dairy-free fat in the glaze; they differ only in the milk and fat chosen."
+  },
+  "costUsd": 0.021848
+}

@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-text-shakshuka-he",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@medium",
+    "B": "openai/gpt-6.1-sol@low",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@high",
+    "E": "anthropic/claude-sonnet-5.5@low",
+    "F": "openai/gpt-6.1-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "None. Very detailed and clear recipe with exact measurements and cooking times."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Good recipe, though it omits bell peppers which are a standard base ingredient for shakshuka, making the base a bit simpler."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Contains an odd word choice in step 1: 'משתטח' (flattens) instead of softening or becoming translucent."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "None. Excellent, well-balanced flavor profile adding a touch of sugar and chili, with perfectly clear steps."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Contains a typo in step 6 ('סוברים' instead of 'שוברים'). Otherwise a very solid recipe."
+      },
+      {
+        "letter": "F",
+        "accuracy": 1,
+        "quality": 1,
+        "issues": "The recipe is completely empty (no title, no ingredients, no instructions)."
+      }
+    ],
+    "ranking": [
+      "D",
+      "A",
+      "B",
+      "E",
+      "C",
+      "F"
+    ]
+  }
+}

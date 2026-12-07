@@ -1,0 +1,62 @@
+{
+  "ingredients": [
+    {
+      "ref_index": 0,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 1,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 2,
+      "status": "missing"
+    },
+    {
+      "ref_index": 3,
+      "status": "missing"
+    },
+    {
+      "ref_index": 4,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 5,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 6,
+      "status": "wrong_quantity"
+    },
+    {
+      "ref_index": 7,
+      "status": "missing"
+    },
+    {
+      "ref_index": 8,
+      "status": "missing"
+    },
+    {
+      "ref_index": 9,
+      "status": "missing"
+    },
+    {
+      "ref_index": 10,
+      "status": "ok"
+    },
+    {
+      "ref_index": 11,
+      "status": "ok"
+    },
+    {
+      "ref_index": 12,
+      "status": "ok"
+    }
+  ],
+  "extra_ingredients": [
+    "spice blend (curry/seasoning)",
+    "olive oil"
+  ],
+  "steps_score": 2,
+  "note": "Candidate omits the potato, sweet potato and several seasonings, drops most amounts, invents 2 eggs and olive oil, and skips the grating and squeezing steps."
+}

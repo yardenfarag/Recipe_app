@@ -1,0 +1,60 @@
+{
+  "caseId": "invent-post-DbbenLLMla8",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@low",
+    "B": "anthropic/claude-sonnet-5.5@medium",
+    "C": "openai/gpt-6.1-sol@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@high",
+    "F": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "No cinnamon in the dough, which means the churro flavor relies entirely on the coating. Otherwise a solid recipe with clear measurements."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "8 oz of cream cheese is a very large amount of filling to divide between just 12 cookies, which might make them hard to seal and prone to leaking."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "No major issues. The dough-to-filling ratio is sensible, baking instructions are thorough, and all ingredients are properly utilized."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 3,
+        "issues": "Vanilla extract isn't divided in the ingredient list but is used in two different steps. The instructions are a bit rushed and brief."
+      },
+      {
+        "letter": "E",
+        "accuracy": 1,
+        "quality": 1,
+        "issues": "Completely empty. Although the prompt asked to extract a recipe that wasn't in the text, providing nothing fails the practical goal of generating a recipe."
+      },
+      {
+        "letter": "F",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "No major issues. Excellent addition of an egg yolk to the cheesecake filling so it sets up beautifully during baking. Clear and accurate steps."
+      }
+    ],
+    "ranking": [
+      "F",
+      "C",
+      "A",
+      "B",
+      "D",
+      "E"
+    ]
+  }
+}

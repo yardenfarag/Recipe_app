@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-falafel",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Accurate hummus-falafel plate in Hebrew, with sesame-coated falafel like the photo. Omits the pickled turnip and pickled peppers. The 3 tbsp olive oil all go on top, leaving none for the salad. The salt for the hummus is vague. Otherwise coherent and well portioned."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 3,
+        "issues": "Includes the pickled turnip, and cooking chickpeas from dry is authentic. However, baking soda is listed once at 0.5 tsp but used twice (hummus cooking and falafel). The 2 tbsp olive oil are used in the salad and again as garnish. Sesame is mixed into the falafel rather than coating it as in the photo. 500 ml of oil is a little low for deep frying."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

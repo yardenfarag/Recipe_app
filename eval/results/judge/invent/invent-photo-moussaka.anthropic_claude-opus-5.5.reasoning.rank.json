@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-moussaka",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "openai/gpt-6.1-sol@medium",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Turmeric custard and cheese match the yellow, browned top well. Method is coherent and every ingredient is used. Only flaws are the 'garlic cloves' duplication in the ingredient list and an optional extra pinch of turmeric not listed."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Paprika with no turmeric or cheese gives a less golden custard than the photo shows. It also lacks a cheesy browned top. Otherwise workable, though it says 'set out' a dish without greasing it and has duplicated words in the ingredient list."
+      },
+      {
+        "letter": "C",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Close match to the photo. The layering is slightly odd: beef on the bottom, then a third of the potatoes, then the rest on top. Milk instead of cream makes the custard thinner, and the ingredient list duplicates 'garlic cloves'."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Curry and turmeric give a bobotie-style yellow custard that suits the image. Steps are clear and every ingredient is used. It has only a single potato layer on top, and the ingredient list duplicates 'garlic cloves'."
+      },
+      {
+        "letter": "E",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Paprika and thyme with no turmeric or cheese make it less yellow than the photo. Splitting the butter between greasing the dish and brushing the top is a little awkward, and 1 tsp of thyme is somewhat strong. The foil-then-uncover bake is sound."
+      }
+    ],
+    "ranking": [
+      "A",
+      "D",
+      "C",
+      "E",
+      "B"
+    ]
+  }
+}

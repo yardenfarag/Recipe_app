@@ -4,7 +4,7 @@
 // task's reasoning effort; `model@low` pins it (Muse Ember refuses `none`, so it runs @low on
 // text tasks). The PIN-44 (12 Oct) rows are in git history; findings: results/bakeoff-2026-11-23.md.
 
-export const TASK_MODELS = {
+const BAKEOFF_MODELS = {
   text: [
     'openai/gpt-6-luna',
     'qwen/qwen3.8-flash',
@@ -60,7 +60,51 @@ export const TASK_MODELS = {
   extract_gate: ['jev:typesafe/jev-1.13', 'jev:typesafe/jev-1.14', 'jev:openai/gpt-6-luna-decisions', 'openai/gpt-6-luna'],
 } as const;
 
-export type Task = keyof typeof TASK_MODELS;
+export type Task = keyof typeof BAKEOFF_MODELS;
+
+/**
+ * Reasoning sweep (7 Dec 2026): each production model at low, medium and high, run fresh so the three
+ * levels meet the same model version. Picked with EVAL_SET=reasoning; its rankings and report get their
+ * own file names, so the bake-off results stay as they are. Remix runs through eval/remix.ts --models.
+ */
+const REASONING_SWEEP: Partial<Record<Task, readonly string[]>> = {
+  photo: ['anthropic/claude-sonnet-5.5@low', 'anthropic/claude-sonnet-5.5@medium', 'anthropic/claude-sonnet-5.5@high'],
+  video: [
+    'meta/muse-ember@low',
+    'meta/muse-ember@medium',
+    'meta/muse-ember@high',
+    'google/gemini-3.5-flash@low',
+    'google/gemini-3.5-flash@medium',
+    'google/gemini-3.5-flash@high',
+  ],
+  invent: [
+    'anthropic/claude-sonnet-5.5@low',
+    'anthropic/claude-sonnet-5.5@medium',
+    'anthropic/claude-sonnet-5.5@high',
+    'openai/gpt-6.1-sol@low',
+    'openai/gpt-6.1-sol@medium',
+    'openai/gpt-6.1-sol@high',
+    // Fallback candidates for invent_photo at high (a fallback runs at the primary's reasoning). Run on the photo
+    // cases only, after the rankings, so they show time and failures but no rank.
+    'openai/gpt-6.2-sol@high',
+    'anthropic/claude-haiku-5.5@high',
+  ],
+};
+
+const SETS: Record<string, Partial<Record<Task, readonly string[]>>> = { reasoning: REASONING_SWEEP };
+
+/** A named model set from EVAL_SET, or null for the bake-off lists. */
+export const EVAL_SET: string | null = Deno.env.get('EVAL_SET')?.trim() || null;
+if (EVAL_SET && !SETS[EVAL_SET]) throw new Error(`Unknown EVAL_SET "${EVAL_SET}". Known: ${Object.keys(SETS).join(', ')}`);
+
+/** The tasks the active set covers: every task without a set. */
+export const SET_TASKS: Task[] = EVAL_SET
+  ? (Object.keys(SETS[EVAL_SET]) as Task[])
+  : (Object.keys(BAKEOFF_MODELS) as Task[]);
+
+export const TASK_MODELS: Record<Task, readonly string[]> = EVAL_SET
+  ? { ...BAKEOFF_MODELS, ...SETS[EVAL_SET] }
+  : BAKEOFF_MODELS;
 
 /**
  * PIN-181 pantry scan (eval/pantry.ts, its own runner). The ticket's shortlist, Opus 5.5 as a ceiling to

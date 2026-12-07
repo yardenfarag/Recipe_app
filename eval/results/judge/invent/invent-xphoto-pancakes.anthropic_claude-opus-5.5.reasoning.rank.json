@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-pancakes",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@low",
+    "B": "anthropic/claude-sonnet-5.5@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Solid, workable recipe that matches the photo. The 'low oven' for keeping pancakes warm has no temperature. The syrup is served warm but there is no step for warming it. The batter may be slightly thick at this flour-to-milk ratio. No yield is given."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Clear, well-balanced recipe with gram/ml equivalents and a yield (about 12). It adds a useful overmixing warning. The only gap is that the syrup is called warm with no warming step."
+      }
+    ],
+    "ranking": [
+      "B",
+      "A"
+    ]
+  }
+}

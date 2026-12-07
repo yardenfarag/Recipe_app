@@ -1,0 +1,44 @@
+{
+  "caseId": "tenders-low_carb",
+  "judge": "google/gemini-3.1-pro-preview",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@medium",
+    "C": "openai/gpt-6.2-sol@high"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 4,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "The amount of sugar-free honey syrup is drastically reduced from 0.25 cup to 1 tbsp, which may throw off the intended flavor balance of the glaze."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "All three candidates use the exact same approach for the breading (almond flour and pork rinds) and the glaze (sugar-free BBQ sauce and sugar-free honey syrup), with only minor variations in frying temperature and syrup quantity."
+  },
+  "costUsd": 0.016502
+}

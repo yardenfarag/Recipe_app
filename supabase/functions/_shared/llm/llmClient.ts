@@ -26,7 +26,7 @@ export type LlmPart =
    */
   | { pdfBase64: string; filename?: string };
 
-export type ReasoningEffort = 'none' | 'low' | 'medium';
+export type ReasoningEffort = 'none' | 'low' | 'medium' | 'high';
 
 /** Every `kind` that calls generateLlmJson. Keep in sync with TASK_MODELS. */
 export type LlmTaskKind =
@@ -114,7 +114,11 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   recipe_estimates: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   photo: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
   repair: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
-  invent_photo: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
+  // Reasoning sweep of 7 Dec 2026 (eval/results/reasoning-2026-12-07.md): Sonnet at high won 27 of 28 blind
+  // comparisons with low on 14 food photos (both judges), quality 4.57 vs 4.14, for 15% more ($0.029) and a p95 of
+  // 34 s. A fallback runs at the same reasoning, and GPT-6.1 Sol at high ran past the 45 s limit on every photo
+  // (GPT-6.2 Sol on 4 of 19), so the fallback is Haiku 5.5, which finished all 19 within 31 s.
+  invent_photo: { model: SONNET, fallbacks: [HAIKU], reasoning: 'high' },
   // Bake-off: GPT-6.2 Sol ranked best with both judges (first 43% of the time vs 20% for 6.1 Sol),
   // about 30% faster, same price.
   translate: { model: SOL_62, fallbacks: [LUNA], reasoning: 'low' },
@@ -240,7 +244,7 @@ export function resolveTaskModel(kind: string, tier?: 'fast' | 'standard'): Task
       : (splitModels(rawFallbacks) ?? base.fallbacks).filter((m) => m !== model);
   const rawReasoning = Deno.env.get(`OPENROUTER_REASONING_${suffix}`)?.trim().toLowerCase();
   const reasoning: ReasoningEffort =
-    rawReasoning === 'none' || rawReasoning === 'low' || rawReasoning === 'medium'
+    rawReasoning === 'none' || rawReasoning === 'low' || rawReasoning === 'medium' || rawReasoning === 'high'
       ? rawReasoning
       : base.reasoning;
   return { model, fallbacks, reasoning, ...(base.urlVideoModel ? { urlVideoModel: base.urlVideoModel } : {}) };

@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-sabich",
+  "judge": "anthropic/claude-opus-5.5",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low",
+    "C": "openai/gpt-6.1-sol@low",
+    "D": "anthropic/claude-sonnet-5.5@medium",
+    "E": "openai/gpt-6.1-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Omits the boiled potato slices visible in the photo. The amba amount is inconsistent: the step says a teaspoon per pita but gives a total of 4 tablespoons. Otherwise a solid fried-eggplant sabich that uses every ingredient."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Omits the potato. Eggs are listed as already hard-boiled, so there is no cooking step for them. The salad is salted with extra salt, since all the listed salt goes on the eggplant. Clear and workable otherwise."
+      },
+      {
+        "letter": "C",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Includes the potato seen in the photo. Eggplant is oven-roasted rather than fried, which is less traditional. No amba or hummus, and it serves only 2. Method is coherent and all ingredients are used."
+      },
+      {
+        "letter": "D",
+        "accuracy": 4,
+        "quality": 3,
+        "issues": "Omits the potato. Eggs are pre-boiled with no step. All the salt and lemon are used up, yet the salad step calls for more salt and lemon. Assembly amounts are vague."
+      },
+      {
+        "letter": "E",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Matches the photo well with eggplant, potato, egg and tahini. Eggplant is baked instead of fried, a minor authenticity point. Salt and all other ingredients are fully accounted for."
+      }
+    ],
+    "ranking": [
+      "E",
+      "C",
+      "A",
+      "B",
+      "D"
+    ]
+  }
+}

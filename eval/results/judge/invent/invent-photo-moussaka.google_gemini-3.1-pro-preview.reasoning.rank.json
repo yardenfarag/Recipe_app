@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-moussaka",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "openai/gpt-6.1-sol@medium",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@low",
+    "E": "openai/gpt-6.1-sol@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 4,
+        "issues": "Contains a minor typo in the ingredients ('2 cloves garlic cloves'). Adding cheese on top might obscure the potato pattern, though it can blend in if finely grated."
+      },
+      {
+        "letter": "B",
+        "accuracy": 4,
+        "quality": 2,
+        "issues": "There are several glaring typos in the ingredient list ('potatoes medium potatoes', 'onion onion', 'eggs eggs'). Lacks a spice like turmeric to achieve the vibrant yellow color seen in the photo."
+      },
+      {
+        "letter": "C",
+        "accuracy": 4,
+        "quality": 3,
+        "issues": "Has the '2 cloves garlic cloves' typo. Placing all the meat on the very bottom with an odd 1/3 to 2/3 split of potatoes on top isn't the most structurally sound layering for a gratin."
+      },
+      {
+        "letter": "D",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Has the '2 cloves garlic cloves' typo. Putting a thick layer of ground beef directly on the bottom of the pan without a starch layer underneath might cause it to become greasy or stick."
+      },
+      {
+        "letter": "E",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "Capitalized ingredient names are slightly awkward. It lacks turmeric or curry powder, which is likely responsible for the distinct bright yellow hue of the custard in the photo."
+      }
+    ],
+    "ranking": [
+      "A",
+      "E",
+      "D",
+      "C",
+      "B"
+    ]
+  }
+}

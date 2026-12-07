@@ -1,0 +1,28 @@
+{
+  "caseId": "invent-xphoto-burger",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "anthropic/claude-sonnet-5.5@high",
+    "B": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "None. Very well-written and includes a sauce which matches the bottle seen in the background."
+      },
+      {
+        "letter": "B",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "None. The recipe is coherent, scales well for two servings, and all ingredients are correctly used."
+      }
+    ],
+    "ranking": [
+      "A",
+      "B"
+    ]
+  }
+}

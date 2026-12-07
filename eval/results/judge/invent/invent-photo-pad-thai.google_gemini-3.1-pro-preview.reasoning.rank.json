@@ -1,0 +1,52 @@
+{
+  "caseId": "invent-photo-pad-thai",
+  "judge": "google/gemini-3.1-pro-preview",
+  "letters": {
+    "A": "openai/gpt-6.1-sol@medium",
+    "B": "openai/gpt-6.1-sol@low",
+    "C": "anthropic/claude-sonnet-5.5@medium",
+    "D": "anthropic/claude-sonnet-5.5@high",
+    "E": "anthropic/claude-sonnet-5.5@low"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "The image features long, raw garlic chives and raw bean sprouts prominently placed on the side. The recipe calls for slicing the chives into short pieces and mostly just garnishing with them, while fully cooking all the bean sprouts."
+      },
+      {
+        "letter": "B",
+        "accuracy": 3,
+        "quality": 4,
+        "issues": "Missing firm tofu entirely, which is a classic Pad Thai ingredient visibly scattered throughout the dish in the image. Also cooks all the bean sprouts and chives into the noodles rather than serving a raw portion on the side as pictured."
+      },
+      {
+        "letter": "C",
+        "accuracy": 4,
+        "quality": 5,
+        "issues": "Accurately includes tofu and reserves raw bean sprouts for the side, but it does not reserve any of the chives to serve raw alongside the peanuts and chili as shown."
+      },
+      {
+        "letter": "D",
+        "accuracy": 5,
+        "quality": 5,
+        "issues": "Very well written. Accurately calls for serving raw sprouts, extra chives, peanuts, chili, and lime on the side to match the picture, though the chives in the photo meant for the side are left long rather than strictly cut to 4cm."
+      },
+      {
+        "letter": "E",
+        "accuracy": 4,
+        "quality": 4,
+        "issues": "Uses all listed ingredients, but does not reserve raw chives for the side as pictured. The cooking sequence instructs adding all chives to the pan."
+      }
+    ],
+    "ranking": [
+      "D",
+      "C",
+      "E",
+      "A",
+      "B"
+    ]
+  }
+}

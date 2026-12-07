@@ -1,0 +1,44 @@
+{
+  "caseId": "porkrice-halal",
+  "judge": "anthropic/claude-opus-5.5",
+  "mode": "candidates",
+  "letters": {
+    "A": "openai/gpt-6.2-sol@low",
+    "B": "openai/gpt-6.2-sol@high",
+    "C": "openai/gpt-6.2-sol@medium"
+  },
+  "verdict": {
+    "candidates": [
+      {
+        "letter": "A",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "B",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": ""
+      },
+      {
+        "letter": "C",
+        "swaps": 5,
+        "steps": 5,
+        "identity": 5,
+        "goal": 5,
+        "summary_honest": true,
+        "issues": "Slightly more vinegar and less sugar than mirin's sweetness suggests, but it is fine."
+      }
+    ],
+    "diversity": 1,
+    "diversity_note": "All three candidates are nearly identical: chicken thighs, rice vinegar plus sugar, and alcohol-free soy sauce."
+  },
+  "costUsd": 0.020752
+}
