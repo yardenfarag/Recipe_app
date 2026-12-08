@@ -3,14 +3,19 @@
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert@1';
 
 import {
+  type ClassifiedContent,
   classifyContent,
+  classifyWithSecondOpinion,
   CLARIFY_CONFIDENCE_THRESHOLD,
+  type ContentKind,
   type DishClarification,
   inventGateLogStatus,
   inventKindAfterGate,
   parseDishClarification,
   planInventGate,
   retriesPlainGateOnError,
+  secondOpinionMetadata,
+  secondOpinionModel,
   shouldAskClarifyingQuestions,
 } from './contentGate.ts';
 
@@ -237,6 +242,85 @@ Deno.test('inventGateLogStatus: an "unrelated" overridden to a charged recipe is
   assertEquals(inventGateLogStatus(planInventGate({ ...PLAN_DEFAULTS, canClarify: true }), 'unrelated'), 'rejected');
   assertEquals(inventGateLogStatus(planInventGate(PLAN_DEFAULTS), 'unrelated'), 'rejected');
   assertEquals(inventGateLogStatus(planInventGate(PLAN_DEFAULTS), 'mixed'), 'ok');
+});
+
+// Second opinion ---------------------------------------------------------------------------------
+
+const MISTRAL = 'mistralai/mistral-small-2603';
+const INKLING = 'thinkingmachines/inkling-2-mini';
+
+type FakeAnswer = { kind: ContentKind; dishGuess?: string; model: string } | Error;
+
+/** A classifier that gives `answers` in turn and records which model each call asked for. */
+function fakeClassify(answers: FakeAnswer[]) {
+  const asked: Array<string | undefined> = [];
+  const classify = (_input: unknown, options: { model?: string } = {}): Promise<ClassifiedContent> => {
+    asked.push(options.model);
+    const answer = answers[asked.length - 1];
+    if (answer instanceof Error) return Promise.reject(answer);
+    return Promise.resolve({
+      kind: answer.kind,
+      dishGuess: answer.dishGuess ?? '',
+      model: answer.model,
+      usage: { model: answer.model, kind: 'content_gate', promptTokenCount: 1, candidatesTokenCount: 1, thoughtsTokenCount: 0, totalTokenCount: 2 },
+    });
+  };
+  return { classify, asked };
+}
+
+const TEXT_POST = { description: 'This has no business being this good #pickle' };
+
+Deno.test('second opinion: food on the first answer asks no one else', async () => {
+  const { classify, asked } = fakeClassify([{ kind: 'plated_dish', dishGuess: 'Pickle cups', model: MISTRAL }]);
+  const result = await classifyWithSecondOpinion(TEXT_POST, {}, classify);
+  assertEquals(result.kind, 'plated_dish');
+  assertEquals(result.usages.length, 1);
+  assertEquals(result.secondOpinion, undefined);
+  assertEquals(asked, [undefined]);
+});
+
+Deno.test('second opinion: "unrelated" is checked by the other model, and its food answer wins', async () => {
+  const { classify, asked } = fakeClassify([
+    { kind: 'unrelated', model: MISTRAL },
+    { kind: 'plated_dish', dishGuess: 'Pickle cups', model: INKLING },
+  ]);
+  const result = await classifyWithSecondOpinion(TEXT_POST, {}, classify);
+  assertEquals(asked, [undefined, INKLING]);
+  assertEquals(result.kind, 'plated_dish');
+  assertEquals(result.dishGuess, 'Pickle cups');
+  assertEquals(result.usages.map((u) => u.model), [MISTRAL, INKLING]);
+  assertEquals(result.secondOpinion, { firstModel: MISTRAL, model: INKLING, kind: 'plated_dish' });
+  assertEquals(secondOpinionMetadata(result.secondOpinion), {
+    second_opinion: { first_model: MISTRAL, model: INKLING, kind: 'plated_dish' },
+  });
+});
+
+Deno.test('second opinion: a post both models call unrelated is rejected', async () => {
+  const { classify } = fakeClassify([{ kind: 'unrelated', model: MISTRAL }, { kind: 'unrelated', model: INKLING }]);
+  const result = await classifyWithSecondOpinion(TEXT_POST, {}, classify);
+  assertEquals(result.kind, 'unrelated');
+  assertEquals(result.usages.length, 2);
+  assertEquals(result.secondOpinion, { firstModel: MISTRAL, model: INKLING, kind: 'unrelated' });
+});
+
+Deno.test('second opinion: when the fallback answered first, Mistral gives the second opinion', async () => {
+  const { classify, asked } = fakeClassify([{ kind: 'unrelated', model: INKLING }, { kind: 'mixed', model: MISTRAL }]);
+  const result = await classifyWithSecondOpinion(TEXT_POST, {}, classify);
+  assertEquals(asked, [undefined, MISTRAL]);
+  assertEquals(result.kind, 'mixed');
+});
+
+Deno.test('second opinion: a failed second call keeps the first answer', async () => {
+  const { classify } = fakeClassify([{ kind: 'unrelated', model: MISTRAL }, new Error('timed out')]);
+  const result = await classifyWithSecondOpinion(TEXT_POST, {}, classify);
+  assertEquals(result.kind, 'unrelated');
+  assertEquals(result.usages.length, 1);
+  assertEquals(result.secondOpinion, { firstModel: MISTRAL, model: INKLING, kind: null });
+});
+
+Deno.test('secondOpinionModel matches a model OpenRouter reports with a suffix', () => {
+  assertEquals(secondOpinionModel(`${MISTRAL}-20261201`), INKLING);
+  assertEquals(secondOpinionModel(INKLING), MISTRAL);
 });
 
 Deno.test('shouldAskClarifyingQuestions takes another threshold for the eval sweep', () => {

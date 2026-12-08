@@ -7,7 +7,7 @@ import {
   reserveDailyAiUsage,
   reserveGuestDailyAiUsage,
 } from '../core/dailyAiUsage.ts';
-import { generateLlmJson } from '../llm/llmClient.ts';
+import { generateLlmJson, resolveTaskModel } from '../llm/llmClient.ts';
 import {
   type ClarifyingQuestion,
   cleanClarifyingText,
@@ -54,15 +54,28 @@ export type DishClarification = {
 export type ClassifyContentOptions = {
   /** Also rate the dish guess and write clarifying questions, in this language code. */
   clarify?: { language: string };
+  /** Ask this model instead of the task's own (the second opinion). */
+  model?: string;
 };
 
 export type ContentGateOk = {
   status: 'ok';
   kind: ContentKind;
   dishGuess: string;
-  usage: LlmUsageSnapshot | null;
+  /** One per model call: two when a second model was asked. */
+  usages: LlmUsageSnapshot[];
   /** Only when `clarify` was asked for and the content is food. */
   clarification?: DishClarification;
+  /** Set when the first model said "unrelated" and another model was asked (see runContentGate). */
+  secondOpinion?: SecondOpinion;
+};
+
+export type SecondOpinion = {
+  /** The model that said "unrelated" first. */
+  firstModel: string;
+  /** The model asked second, and its answer (null when that call failed). */
+  model: string;
+  kind: ContentKind | null;
 };
 
 export type ContentGateResult =
@@ -229,31 +242,40 @@ export function inventGateLogStatus(plan: InventGatePlan, kind: ContentKind): 'o
   return inventKindAfterGate(plan, kind) === 'unrelated' ? 'rejected' : 'overridden';
 }
 
-export async function classifyContent(
-  input: ClassifyContentInput,
-  options: ClassifyContentOptions = {},
-): Promise<{
+/**
+ * The input with its thumbnail downloaded into `imageBase64` when the gate will look at it, so a
+ * second model call doesn't download it again. A caption or page already gives the classifier
+ * enough to work with; downloading a thumbnail and sending it as vision adds a round trip.
+ */
+export async function withGateImage(input: ClassifyContentInput): Promise<ClassifyContentInput> {
+  if (input.imageBase64?.trim() || !input.thumbnailUrl?.trim()) return input;
+  const textLen = (input.title?.trim().length ?? 0) + (input.description?.trim().length ?? 0);
+  if (textLen >= 280) return { ...input, thumbnailUrl: null };
+  const fetched = await fetchImageAsBase64({
+    sourceUrl: input.thumbnailUrl,
+    referer: input.thumbnailReferer ?? undefined,
+  });
+  return fetched
+    ? { ...input, imageBase64: fetched.base64, mimeType: fetched.mimeType, thumbnailUrl: null }
+    : { ...input, thumbnailUrl: null };
+}
+
+export type ClassifiedContent = {
   kind: ContentKind;
   dishGuess: string;
   usage: LlmUsageSnapshot | null;
+  /** The model that answered (a fallback when the first one failed). */
+  model: string;
   clarification?: DishClarification;
-}> {
-  let imageBase64 = input.imageBase64?.trim() || null;
-  let mimeType = input.mimeType ?? 'image/jpeg';
+};
 
-  const textLen = (input.title?.trim().length ?? 0) + (input.description?.trim().length ?? 0);
-  // A caption or page already gives the classifier enough to work with.
-  // Downloading a thumbnail and sending it as vision adds a round trip.
-  if (!imageBase64 && input.thumbnailUrl?.trim() && textLen < 280) {
-    const fetched = await fetchImageAsBase64({
-      sourceUrl: input.thumbnailUrl,
-      referer: input.thumbnailReferer ?? undefined,
-    });
-    if (fetched) {
-      imageBase64 = fetched.base64;
-      mimeType = fetched.mimeType;
-    }
-  }
+export async function classifyContent(
+  rawInput: ClassifyContentInput,
+  options: ClassifyContentOptions = {},
+): Promise<ClassifiedContent> {
+  const input = await withGateImage(rawInput);
+  const imageBase64 = input.imageBase64?.trim() || null;
+  const mimeType = input.mimeType ?? 'image/jpeg';
 
   const textBits: string[] = [];
   if (input.title?.trim()) textBits.push(`Title: ${input.title.trim().slice(0, 200)}`);
@@ -273,14 +295,15 @@ export async function classifyContent(
   parts.push({ text });
 
   const clarify = options.clarify;
-  const { data, usage } = await generateLlmJson<Record<string, unknown>>({
+  const { data, usage, model } = await generateLlmJson<Record<string, unknown>>({
     systemPrompt: clarify ? SYSTEM_PROMPT + clarifyPrompt(clarify.language) : SYSTEM_PROMPT,
     parts,
     responseSchema: clarify ? CLARIFY_SCHEMA : SCHEMA,
-    timeoutMs: 20_000,
+    timeoutMs: options.model ? SECOND_OPINION_TIMEOUT_MS : 20_000,
     maxOutputTokens: clarify ? 700 : 256,
     kind: 'content_gate',
     context: 'contentGate.ts: classifyContent',
+    ...(options.model ? { model: options.model } : {}),
   });
 
   const kind = KINDS.includes(data.kind as ContentKind)
@@ -293,8 +316,79 @@ export async function classifyContent(
         ? data.dish_guess.trim().slice(0, 80)
         : '';
 
-  if (!clarify || kind === 'unrelated') return { kind, dishGuess, usage };
-  return { kind, dishGuess, usage, clarification: parseDishClarification(data) };
+  if (!clarify || kind === 'unrelated') return { kind, dishGuess, usage, model };
+  return { kind, dishGuess, usage, model, clarification: parseDishClarification(data) };
+}
+
+/** The usage-log fields for a second opinion, so rejections both models agreed on can be told apart. */
+export function secondOpinionMetadata(opinion: SecondOpinion | undefined): Record<string, unknown> {
+  if (!opinion) return {};
+  return {
+    second_opinion: { first_model: opinion.firstModel, model: opinion.model, kind: opinion.kind },
+  };
+}
+
+/** The second opinion is a short call; it must not double how long a rejection takes. */
+const SECOND_OPINION_TIMEOUT_MS = 12_000;
+
+/**
+ * The gate model to ask when `answeredBy` said "unrelated": the first of the task's models that
+ * didn't answer. Null when there is no other model.
+ */
+export function secondOpinionModel(answeredBy: string): string | null {
+  const task = resolveTaskModel('content_gate');
+  const others = [task.model, ...task.fallbacks].filter(
+    (m) => answeredBy !== m && !answeredBy.startsWith(`${m}-`),
+  );
+  return others[0] ?? null;
+}
+
+/**
+ * One model's "unrelated" turns real food away: on 8 Dec 2026 Mistral Small called a pickle reel
+ * unrelated three times out of three, and Inkling did the same to a cheesecake recipe one time in
+ * three. They never failed on the same post. So a rejection is checked once by the other model,
+ * and the post is turned away only when both agree. This adds a call only to rejections (about 5%).
+ * When the second call fails, the first answer stands, as before.
+ */
+export async function classifyWithSecondOpinion(
+  input: ClassifyContentInput,
+  options: ClassifyContentOptions = {},
+  classify: typeof classifyContent = classifyContent,
+): Promise<Omit<ContentGateOk, 'status'>> {
+  const withImage = await withGateImage(input);
+  const first = await classify(withImage, options);
+  const usages = first.usage ? [first.usage] : [];
+  const firstResult = {
+    kind: first.kind,
+    dishGuess: first.dishGuess,
+    usages,
+    ...(first.clarification ? { clarification: first.clarification } : {}),
+  };
+  if (first.kind !== 'unrelated') return firstResult;
+
+  const model = secondOpinionModel(first.model);
+  if (!model) return firstResult;
+  let second: ClassifiedContent;
+  try {
+    second = await classify(withImage, { ...options, model });
+  } catch (err) {
+    console.warn('[content-gate] second opinion failed; the first answer stands', {
+      model,
+      error: err instanceof Error ? err.message.slice(0, 200) : String(err),
+    });
+    return { ...firstResult, secondOpinion: { firstModel: first.model, model, kind: null } };
+  }
+  if (second.usage) usages.push(second.usage);
+  const secondOpinion = { firstModel: first.model, model: second.model, kind: second.kind };
+  console.log('[content-gate] second opinion', secondOpinion);
+  if (second.kind === 'unrelated') return { ...firstResult, secondOpinion };
+  return {
+    kind: second.kind,
+    dishGuess: second.dishGuess,
+    usages,
+    ...(second.clarification ? { clarification: second.clarification } : {}),
+    secondOpinion,
+  };
 }
 
 export async function runContentGate(opts: {
@@ -320,14 +414,8 @@ export async function runContentGate(opts: {
   if (reserved === 'limited') return { status: 'limited' };
 
   try {
-    const classified = await classifyContent(input, options);
-    return {
-      status: 'ok',
-      kind: classified.kind,
-      dishGuess: classified.dishGuess,
-      usage: classified.usage,
-      ...(classified.clarification ? { clarification: classified.clarification } : {}),
-    };
+    const classified = await classifyWithSecondOpinion(input, options);
+    return { status: 'ok', ...classified };
   } catch (err) {
     if (userId) {
       await refundDailyAiUsage(admin, userId, 'content_gate', usageDate);

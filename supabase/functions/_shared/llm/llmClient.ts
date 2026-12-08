@@ -170,6 +170,12 @@ export interface GenerateLlmJsonOptions {
   parts: LlmPart[];
   responseSchema: Record<string, unknown>;
   timeoutMs: number;
+  /**
+   * The most the first model gets, out of `timeoutMs`. When it times out, the call is retried on
+   * the next fallback with the time left. OpenRouter's own fallbacks only cover provider errors,
+   * never a model that is up but slow, so without this a stalled model uses up the whole call.
+   */
+  attemptTimeoutMs?: number;
   maxOutputTokens: number;
   /** Error context prefix, e.g. "translateRecipe.ts: translateRecipeWithLlm". */
   context: string;
@@ -478,6 +484,11 @@ export function describeInvalidJson(text: string, err: unknown): Record<string, 
   };
 }
 
+/** A request that ran out of time, before or while its body was read. */
+function isTimeout(err: unknown): boolean {
+  return err instanceof FetchError && err.details?.timedOut === true;
+}
+
 /** The models after `usedModel` in the chain. A slug OpenRouter reports with a suffix still matches. */
 function modelsAfter(chain: string[], usedModel: string): string[] {
   const at = chain.findIndex((m) => usedModel === m || usedModel.startsWith(`${m}-`));
@@ -497,15 +508,35 @@ export async function generateOpenRouterJson<T>(
   const fallbacks = pinned || hasUrlVideo ? [] : task.fallbacks.filter((m) => m !== model);
   const reasoning = evalHook?.reasoning?.() ?? task.reasoning;
   const started = Date.now();
+  const firstTimeoutMs = options.attemptTimeoutMs && fallbacks.length > 0
+    ? Math.min(options.attemptTimeoutMs, options.timeoutMs)
+    : options.timeoutMs;
 
   try {
     return await requestOpenRouterJson<T>(options, apiKey, {
       model,
       fallbacks,
       reasoning,
-      timeoutMs: options.timeoutMs,
+      timeoutMs: firstTimeoutMs,
     });
   } catch (err) {
+    if (firstTimeoutMs < options.timeoutMs && isTimeout(err)) {
+      const remainingMs = options.timeoutMs - (Date.now() - started);
+      if (remainingMs < MIN_RETRY_MS) throw err;
+      console.warn('[openrouter] timed out, retrying on fallback', {
+        failedModel: model,
+        model: fallbacks[0],
+        kind: options.kind,
+        attemptTimeoutMs: firstTimeoutMs,
+        remainingMs,
+      });
+      return await requestOpenRouterJson<T>(options, apiKey, {
+        model: fallbacks[0],
+        fallbacks: fallbacks.slice(1),
+        reasoning,
+        timeoutMs: remainingMs,
+      });
+    }
     if (!(err instanceof InvalidLlmJsonError || err instanceof EmptyLlmContentError)) throw err;
     // OpenRouter's models[] only covers provider errors. A 200 with broken JSON (extract-recipe,
     // 21 Nov 2026) or with no content at all never reaches the fallback, so retry on it here.

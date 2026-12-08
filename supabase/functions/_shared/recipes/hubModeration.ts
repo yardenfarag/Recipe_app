@@ -183,7 +183,12 @@ export async function moderateHubRecipe(
       systemPrompt: MODERATION_SYSTEM_PROMPT,
       parts: [{ text: buildModerationUserText(recipe) }],
       responseSchema: MODERATION_SCHEMA,
-      timeoutMs: options.timeoutMs ?? 15_000,
+      // Luna answers in under 6 s (Nov–Dec 2026). On 8 Dec it slowed to 8–14 s for hours and two cards
+      // timed out at 15 s and stayed private, though Haiku was there as the fallback: OpenRouter falls
+      // back only on errors, never on a slow model. So give Luna 8 s, then Haiku the rest. This runs
+      // after the response, so the wait costs no one.
+      timeoutMs: options.timeoutMs ?? 25_000,
+      attemptTimeoutMs: 8_000,
       maxOutputTokens: 60,
       context: 'hubModeration.ts: moderateHubRecipe',
     });
