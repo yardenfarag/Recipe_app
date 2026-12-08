@@ -41,8 +41,20 @@ The first, free model call on a Snap or Guess. It decides whether the input is f
 _Avoid_: Classifier, filter
 
 **Clarifying question**:
-A short multiple-choice question Pinch asks before guessing a recipe from a photo, when the dish is unclear and the candidates would make different recipes. At most 3, each with "Other" and "Just guess". Asking is free. See ADR 035.
+A short multiple-choice question Pinch asks before writing a recipe: before guessing from a photo when the dish is unclear and the candidates would make different recipes (ADR 035), or when an Ask Pinch ask doesn't say what to cook (ADR 036). At most 3, each with "Other" and a skip ("Just guess", "Surprise me"). Asking is free.
 _Avoid_: Follow-up, quiz
+
+**Ask Pinch**:
+The way to add a recipe by typing what you want ("creamy mushroom pasta for 4"). Pinch reads the **ask**, may ask a few questions, looks at popular versions on the web, and writes a new recipe with an image (PIN-65). Signed-in only.
+_Avoid_: Prompt, chat, generate
+
+**Ask**:
+The text a user types into Ask Pinch, at most 500 characters.
+_Avoid_: Prompt, query, request (in user-facing text)
+
+**Brief**:
+What Pinch reads out of an ask before writing the recipe: the dish or idea, constraints mapped to Pinch's diets, allergens and appliances, and a search query. The server builds it again on every call and never takes it from the app. See ADR 036.
+_Avoid_: Spec, parsed prompt
 
 **Appliance**:
 A piece of kitchen equipment a recipe uses, from the fixed **appliance catalog**: machines (oven, blender, stand mixer…) and tools that change the result (mortar and pestle, meat thermometer, kitchen scale…). Everyday basics (knife, pot, bowl) are never listed. Each one on a recipe is **required** (no workaround) or **optional** (shown under "Makes it better", with a **benefit** and a workaround), and points to the step that uses it. A recipe's appliance list is either "not analysed" (older recipes; nothing shown) or a list, which may be empty. See ADR 017.
