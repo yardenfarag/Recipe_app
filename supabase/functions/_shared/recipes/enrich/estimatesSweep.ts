@@ -37,8 +37,8 @@ export interface EstimatesSweepDb {
   /** Full rows missing any of the four, not tried yet, newest first, at most `limit`. */
   fetchPending(limit: number): Promise<EstimatesSweepRow[]>;
   /**
-   * Writes the patch and marks the row tried, only while every patched field is still empty; false when the row
-   * changed between our read and our write.
+   * Writes the patch and marks the row tried, only while every patched field still holds what we read (empty, or
+   * the model's 0 calories); false when the row changed between our read and our write.
    */
   save(row: EstimatesSweepRow, patch: EstimatePatch): Promise<boolean>;
   /** Marks the row tried without changing anything else. */

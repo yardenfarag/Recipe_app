@@ -59,6 +59,17 @@ Deno.test('asks only for the missing fields and saves what came back', async () 
   assertEquals(saved.map((s) => s.id), ['a', 'b']);
 });
 
+Deno.test('0 calories is asked for again and replaced', async () => {
+  const { db, saved } = fakeDb([row('a', { calories: 0, estimated_time_minutes: 30 })]);
+  const asked: string[][] = [];
+  await run(db, (_r, fields) => {
+    asked.push(fields);
+    return Promise.resolve({ patch: { calories: 1200 }, usage: null });
+  });
+  assertEquals(asked, [['calories']]);
+  assertEquals(saved, [{ id: 'a', patch: { calories: 1200 } }]);
+});
+
 Deno.test('fields the cook locked are never asked for; a row with only locked gaps is just marked tried', async () => {
   const { db, saved, tried } = fakeDb([
     row('a', { locked_fields: ['calories'] }),

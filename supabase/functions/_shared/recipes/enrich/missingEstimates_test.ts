@@ -3,14 +3,47 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
 import type { EstimateInput } from '../recipeEstimates.ts';
-import { estimateMissing, estimatePatch, missingEstimates, patchedFields } from './missingEstimates.ts';
+import {
+  estimateMissing,
+  estimatePatch,
+  missingEstimates,
+  patchedFields,
+  withoutZeroCalories,
+} from './missingEstimates.ts';
 
 Deno.test('missingEstimates lists the empty fields, leaving locked ones out', () => {
-  assertEquals(missingEstimates({ calories: 0, estimated_time_minutes: null, cost_estimate: '', effort_level: 'Easy' }), [
+  assertEquals(missingEstimates({ calories: 500, estimated_time_minutes: null, cost_estimate: '', effort_level: 'Easy' }), [
     'estimated_time_minutes',
     'cost_estimate',
   ]);
   assertEquals(missingEstimates({}, ['calories']), ['estimated_time_minutes', 'cost_estimate', 'effort_level']);
+});
+
+Deno.test("0 calories or minutes is the model's 'can't tell': missing, unless the cook locked it", () => {
+  const zero = { calories: 0, estimated_time_minutes: 0, cost_estimate: '$', effort_level: 'Easy' };
+  assertEquals(missingEstimates(zero), ['calories', 'estimated_time_minutes']);
+  assertEquals(missingEstimates(zero, ['calories', 'estimated_time_minutes']), []);
+});
+
+Deno.test('withoutZeroCalories drops 0 calories and their 0/0/0 macros, and leaves a real count alone', () => {
+  const recipe: { title: string; calories?: number; protein_g?: number; carbs_g?: number; fat_g?: number } = {
+    title: 'Hot chocolate',
+    calories: 0,
+    protein_g: 0,
+    carbs_g: 0,
+    fat_g: 0,
+  };
+  assertEquals(withoutZeroCalories(recipe), {
+    title: 'Hot chocolate',
+    calories: undefined,
+    protein_g: undefined,
+    carbs_g: undefined,
+    fat_g: undefined,
+  });
+  const real = { title: 'Soup', calories: 900, protein_g: 30 };
+  assertEquals(withoutZeroCalories(real), real);
+  const none = { title: 'Soup' };
+  assertEquals(withoutZeroCalories(none), none);
 });
 
 Deno.test('a patch carries only settled values, with their reasoning and macros', () => {

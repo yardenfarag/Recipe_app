@@ -157,7 +157,10 @@ export async function estimateRecipeFields(
   });
 
   if (fields.has('calories')) {
-    const total = typeof data.calories === 'number' ? normalizeStoredCalories(data.calories, input.servings) : null;
+    // 0 is the model's "can't tell", not an estimate.
+    const total = typeof data.calories === 'number' && data.calories > 0
+      ? normalizeStoredCalories(data.calories, input.servings)
+      : null;
     const fitted = total === null ? null : fitRecipeToLimits({ calories: total }).calories ?? null;
     const nutrition = fitted === null ? null : normalizeStoredNutrition(data, input.servings);
     values.calories = { calories: fitted, reasoning: reasoning(data.calories_reasoning), nutrition };

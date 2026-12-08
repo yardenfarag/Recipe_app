@@ -56,7 +56,7 @@ const MAX_COMMENT_CHARS = 500;
 const MAX_MESSAGE_CHARS = 20_000;
 
 export const CALORIE_RULES = `- calories_reasoning: one short phrase naming the main caloric ingredients and confirming calories is TOTAL for all servings.
-- calories: combined kcal for ALL portions at the stated servings (not per-portion). Example: 12 cookies ≈150 kcal each → servings=12, calories=1800.
+- calories: combined kcal for ALL portions at the stated servings (not per-portion). Example: 12 cookies ≈150 kcal each → servings=12, calories=1800. Never 0: when amounts are missing or vague ("a can", "a bag"), estimate from typical amounts for this dish.
 - servings: equal portions the recipe yields (usually 1–12). Do not confuse grams or item counts with servings unless each item is one portion.
 ${NUTRITION_RULES}`;
 

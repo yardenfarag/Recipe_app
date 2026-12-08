@@ -24,10 +24,23 @@ export interface EstimatedRecipe {
   effort_level?: string | null;
 }
 
-/** The four fields the recipe lacks, leaving out any the cook set by hand (`locked_fields`). */
+/**
+ * The four fields the recipe lacks, leaving out any the cook set by hand (`locked_fields`). A calorie count or time
+ * of 0 is missing too: the extraction model writes 0 when it can't work the total out ("amounts are unspecified"),
+ * which showed "0 kcal" on 151 Library recipes and 175 Hub cards (Dec 2026).
+ */
 export function missingEstimates(recipe: EstimatedRecipe, locked: readonly string[] = []): MissingEstimateField[] {
-  return ESTIMATE_FIELDS.filter((field) => recipe[field] == null || recipe[field] === '')
-    .filter((field) => !locked.includes(field));
+  return ESTIMATE_FIELDS.filter((field) => {
+    const value = recipe[field];
+    return value == null || value === '' || (typeof value === 'number' && value <= 0);
+  }).filter((field) => !locked.includes(field));
+}
+
+/** An extraction's 0 calories (and the 0/0/0 macros that come with them) mean "no estimate": drop them. */
+export function withoutZeroCalories<T extends object>(recipe: T): T {
+  const calories = (recipe as { calories?: unknown }).calories;
+  if (typeof calories !== 'number' || calories > 0) return recipe;
+  return { ...recipe, calories: undefined, protein_g: undefined, carbs_g: undefined, fat_g: undefined } as T;
 }
 
 /** Columns to write. Only fields the model settled with a value; reasoning and macros ride with theirs. */
