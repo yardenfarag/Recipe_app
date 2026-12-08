@@ -60,15 +60,6 @@ function safeHost(url: string): string | null {
   }
 }
 
-function encodeBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
 /** Downloads a clip and returns it as an inline video part, or null with the reason. */
 export async function downloadVideoAsPart(
   url: string,
@@ -109,7 +100,8 @@ export async function downloadVideoAsPart(
       mimeType,
       ms: Date.now() - started,
     });
-    return { part: { imageBase64: encodeBase64(bytes), mimeType }, bytes: bytes.byteLength };
+    // Raw bytes: llmClient writes their base64 straight into the request body (encodeRequestBody).
+    return { part: { videoBytes: bytes, mimeType }, bytes: bytes.byteLength };
   } catch (err) {
     console.warn('[video] download failed', {
       host: safeHost(url),

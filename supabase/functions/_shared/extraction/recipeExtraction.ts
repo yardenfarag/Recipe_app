@@ -800,7 +800,7 @@ async function extractRecipeWithVideo(
 
   console.log('[extract] multimodal call', {
     timeoutMs,
-    inline: 'imageBase64' in video.part,
+    inline: 'videoBytes' in video.part,
     bytes: video.bytes,
     durationSeconds: input.durationSeconds ?? null,
     resolveMs: Date.now() - resolveStarted,
