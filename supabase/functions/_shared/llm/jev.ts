@@ -11,7 +11,7 @@
 
 import { buildTextContext, type ExtractInput } from '../extraction/recipeExtraction.ts';
 import { resolveOpenRouterApiKey } from './llmClient.ts';
-import { isVideoTooLong } from '../extraction/videoLimits.ts';
+import { hasWatchableVideo } from '../extraction/videoLimits.ts';
 
 const DECISIONS_URL = 'https://openrouter.ai/api/alpha/decisions';
 const DEFAULT_JEV_MODEL = 'openai/gpt-6-luna-decisions';
@@ -162,5 +162,5 @@ export function appliedExtractRoute(decision: ExtractGateDecision | null): Extra
 
 /** needs_video skips the text call only when there is a video the ladder can watch. */
 export function skipsTextStep(route: ExtractRoute | null, input: ExtractInput): boolean {
-  return route === 'needs_video' && Boolean(input.videoUrl?.trim()) && !isVideoTooLong(input.durationSeconds);
+  return route === 'needs_video' && hasWatchableVideo(input);
 }

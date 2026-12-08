@@ -15,6 +15,11 @@ export function isVideoTooLong(durationSeconds: number | null | undefined): bool
   );
 }
 
+/** A video the ladder can watch: a video link, and not over the length limit. */
+export function hasWatchableVideo(input: { videoUrl?: string | null; durationSeconds?: number | null }): boolean {
+  return Boolean(input.videoUrl?.trim()) && !isVideoTooLong(input.durationSeconds);
+}
+
 /** True when a video is long enough that the smallest available quality should be downloaded. */
 export function wantsSmallestVideo(durationSeconds: number | null | undefined): boolean {
   return (

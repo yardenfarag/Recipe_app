@@ -11,6 +11,7 @@ import {
   runContentGate,
   secondOpinionMetadata,
   shouldSkipThinSocialGate,
+  stopsAtLooksLikeDish,
 } from '../_shared/extraction/contentGate.ts';
 import {
   beginTextExtraction,
@@ -104,7 +105,7 @@ import { normalizeRecipeTags } from '../_shared/recipes/tags.ts';
 import { fitRecipeToLimits } from '../_shared/recipes/recipeLimits.ts';
 import { fetchTikTokMeta } from '../_shared/extraction/sources/tiktok.ts';
 import { logUsageEvent } from '../_shared/core/usageLog.ts';
-import { formatMaxVideoDurationLabel, isVideoTooLong } from '../_shared/extraction/videoLimits.ts';
+import { formatMaxVideoDurationLabel, hasWatchableVideo, isVideoTooLong } from '../_shared/extraction/videoLimits.ts';
 import { fetchWebRecipeMeta } from '../_shared/extraction/webRecipe.ts';
 import { pageReadLogger, type PageReadEvent } from '../_shared/extraction/pageReader.ts';
 import { fetchYouTubeMeta } from '../_shared/extraction/sources/youtube.ts';
@@ -615,7 +616,8 @@ async function extractRecipe(
       });
     }
 
-    if (!forceExtract && (gateKind === 'plated_dish' || tooLongNoText)) {
+    const watchableVideo = ladderInput !== null && ladderInput.platform !== 'web' && hasWatchableVideo(ladderInput);
+    if (stopsAtLooksLikeDish({ kind: gateKind, forceExtract, tooLongNoText, watchableVideo })) {
       return jsonResponse({
         status: 'failed' as ExtractionStatus,
         platform,
@@ -793,6 +795,7 @@ async function extractRecipe(
         metadata: {
           ...compensationMetadata(creditReservation, guestReservation, compensationPending),
           ...extractRouteMetadata(extractGate, extractRoute, requestId),
+        ...dishVideoMetadata(gateKind, forceExtract),
           ...videoMetadata(durationSeconds, usedInstagramVideoDownload),
           ...pdfMetadata(pdf, pdfText, pdfRoute),
           ...textMetadata(recipeText),
@@ -1094,6 +1097,7 @@ async function extractRecipe(
             }
           : {}),
         ...extractRouteMetadata(extractGate, extractRoute, requestId),
+        ...dishVideoMetadata(gateKind, forceExtract),
         ...videoMetadata(durationSeconds, usedInstagramVideoDownload),
         ...pdfMetadata(pdf, pdfText, pdfRoute),
         ...textMetadata(recipeText),
@@ -1342,6 +1346,14 @@ function extractRouteMetadata(
   requestId: string,
 ): Record<string, unknown> {
   return gate ? { request_id: requestId, extract_route: route } : {};
+}
+
+/**
+ * Marks an import the food check called a plated dish that was read anyway because it has a video
+ * (stopsAtLooksLikeDish), so how often those find a recipe can be counted.
+ */
+function dishVideoMetadata(gateKind: string, forceExtract: boolean): Record<string, unknown> {
+  return gateKind === 'plated_dish' && !forceExtract ? { read_dish_video: true } : {};
 }
 
 /** PIN-62: what a video import cost us depends on its length and whether we had to download it. */

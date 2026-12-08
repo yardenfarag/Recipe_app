@@ -17,7 +17,9 @@ import {
   secondOpinionMetadata,
   secondOpinionModel,
   shouldAskClarifyingQuestions,
+  stopsAtLooksLikeDish,
 } from './contentGate.ts';
+import { hasWatchableVideo } from './videoLimits.ts';
 
 type SentBody = {
   messages: { role: string; content: unknown }[];
@@ -321,6 +323,35 @@ Deno.test('second opinion: a failed second call keeps the first answer', async (
 Deno.test('secondOpinionModel matches a model OpenRouter reports with a suffix', () => {
   assertEquals(secondOpinionModel(`${MISTRAL}-20261201`), INKLING);
   assertEquals(secondOpinionModel(INKLING), MISTRAL);
+});
+
+// Looks like a dish --------------------------------------------------------------------------------
+
+const DISH = { kind: 'plated_dish' as const, forceExtract: false, tooLongNoText: false, watchableVideo: false };
+
+Deno.test('looks like a dish: a dish post with a video it can watch is read, not stopped', () => {
+  assertFalse(stopsAtLooksLikeDish({ ...DISH, watchableVideo: true }));
+});
+
+Deno.test('looks like a dish: a dish with nothing more to read still offers the guess', () => {
+  assert(stopsAtLooksLikeDish(DISH));
+  assert(stopsAtLooksLikeDish({ ...DISH, kind: 'written_recipe', tooLongNoText: true }));
+  assert(stopsAtLooksLikeDish({ ...DISH, tooLongNoText: true, watchableVideo: true }));
+});
+
+Deno.test('looks like a dish: recipes are read, and Extract anyway always reads', () => {
+  assertFalse(stopsAtLooksLikeDish({ ...DISH, kind: 'written_recipe' }));
+  assertFalse(stopsAtLooksLikeDish({ ...DISH, kind: 'mixed' }));
+  assertFalse(stopsAtLooksLikeDish({ ...DISH, forceExtract: true }));
+  assertFalse(stopsAtLooksLikeDish({ ...DISH, forceExtract: true, tooLongNoText: true }));
+});
+
+Deno.test('hasWatchableVideo needs a video link within the length limit', () => {
+  assert(hasWatchableVideo({ videoUrl: 'https://cdn.example/v.mp4', durationSeconds: 179 }));
+  assert(hasWatchableVideo({ videoUrl: 'https://cdn.example/v.mp4' }));
+  assertFalse(hasWatchableVideo({ videoUrl: '  ', durationSeconds: 60 }));
+  assertFalse(hasWatchableVideo({ durationSeconds: 60 }));
+  assertFalse(hasWatchableVideo({ videoUrl: 'https://cdn.example/v.mp4', durationSeconds: 721 }));
 });
 
 Deno.test('shouldAskClarifyingQuestions takes another threshold for the eval sweep', () => {
