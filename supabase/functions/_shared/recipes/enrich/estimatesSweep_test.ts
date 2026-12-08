@@ -70,6 +70,21 @@ Deno.test('0 calories is asked for again and replaced', async () => {
   assertEquals(saved, [{ id: 'a', patch: { calories: 1200 } }]);
 });
 
+Deno.test('1 serving of a big dish gets its servings; an answer of 1 leaves the row as it was', async () => {
+  const turkey = row('a', { servings: 1, calories: 8_500, estimated_time_minutes: 240 });
+  const shake = row('b', { servings: 1, calories: 1_600, estimated_time_minutes: 5 });
+  const { db, saved, tried } = fakeDb([turkey, shake]);
+  const asked: Record<string, string[]> = {};
+  const result = await run(db, (r, fields) => {
+    asked[r.id] = fields;
+    return Promise.resolve({ patch: r.id === 'a' ? { servings: 10 } : {}, usage: null });
+  });
+  assertEquals(asked, { a: ['servings'], b: ['servings'] });
+  assertEquals(saved, [{ id: 'a', patch: { servings: 10 } }]);
+  assertEquals(tried, ['b']);
+  assertEquals(result.unfilled, 1);
+});
+
 Deno.test('fields the cook locked are never asked for; a row with only locked gaps is just marked tried', async () => {
   const { db, saved, tried } = fakeDb([
     row('a', { locked_fields: ['calories'] }),

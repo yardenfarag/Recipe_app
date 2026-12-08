@@ -57,7 +57,7 @@ const MAX_MESSAGE_CHARS = 20_000;
 
 export const CALORIE_RULES = `- calories_reasoning: one short phrase naming the main caloric ingredients and confirming calories is TOTAL for all servings.
 - calories: combined kcal for ALL portions at the stated servings (not per-portion). Example: 12 cookies ≈150 kcal each → servings=12, calories=1800. Always a real estimate, never 0 or a placeholder: when amounts are missing or vague ("a can", "a bag"), assume typical amounts for this dish.
-- servings: equal portions the recipe yields (usually 1–12). Do not confuse grams or item counts with servings unless each item is one portion.
+- servings: equal portions the recipe yields (usually 1–12). When the source doesn't say, estimate how many people it feeds at typical portions: a loaf, cake, pie, tray or pot is several (a whole turkey ≈ 10, a loaf of bread ≈ 12 slices, a 9x13 pan ≈ 12, a pot of soup ≈ 6); 1 only for one person's portion. Do not confuse grams or item counts with servings unless each item is one portion.
 ${NUTRITION_RULES}`;
 
 export const TIME_RULES = `- time_reasoning: one short phrase (prep + cook/bake + waits).

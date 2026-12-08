@@ -31,13 +31,19 @@ import { fitNutrition, fitRecipeToLimits } from './recipeLimits.ts';
 import { normalizeRecipeTags } from './tags.ts';
 
 export type EstimateField = Exclude<RecalcField, 'appliances'>;
+/**
+ * Servings too, for a recipe whose source didn't say how many it feeds (missingEstimates.ts). Not an editor field:
+ * the cook sets servings by hand.
+ */
+export type EstimateRequestField = EstimateField | 'servings';
 
 export interface EstimateInput {
   title: string;
+  /** Ignored when `servings` is asked for: the stored count is then the model's guess, not the source's. */
   servings: number;
   ingredients: Ingredient[];
   instructions: Instruction[];
-  fields: EstimateField[];
+  fields: EstimateRequestField[];
   /** 0-based rows that need metric/spoons, when `ingredient_amounts` is asked for. */
   amountRows: number[];
   /** Default 30 s. Extraction passes what's left before its deadline. */
@@ -50,6 +56,8 @@ export interface EstimateInput {
  * the database range (an estimate outside its range is no estimate). Retrying would only repeat it.
  */
 export interface EstimateValues {
+  /** Portions the recipe makes, within the database range. Calories and macros stay totals for all of them. */
+  servings?: number;
   /** Macros ride with calories: null when the model left them out or they don't fit the calories. */
   calories?: { calories: number | null; reasoning: string | null; nutrition: RecipeNutrition | null };
   estimated_time_minutes?: { minutes: number | null; reasoning: string | null };
@@ -72,13 +80,19 @@ ${TAG_RULES}
 ${MEASUREMENT_RULES}
 - Return ONLY data matching the schema.`;
 
-function schemaFor(fields: Set<EstimateField>, hasRows: boolean): Record<string, unknown> {
+function schemaFor(fields: Set<EstimateRequestField>, hasRows: boolean): Record<string, unknown> {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
   const add = (key: string, schema: unknown) => {
     properties[key] = schema;
     required.push(key);
   };
+  // Before calories, which are the total for these servings. The reasoning first, like calories and time: without
+  // it, one sourdough loaf came back as 1 serving.
+  if (fields.has('servings')) {
+    add('servings_reasoning', { type: 'string' });
+    add('servings', { type: 'integer' });
+  }
   if (fields.has('calories')) {
     add('calories_reasoning', { type: 'string' });
     add('calories', { type: 'integer' });
@@ -108,7 +122,7 @@ function schemaFor(fields: Set<EstimateField>, hasRows: boolean): Record<string,
 function userText(input: EstimateInput, rows: number[]): string {
   const lines = [
     `Title: ${input.title}`,
-    `Servings: ${input.servings}`,
+    `Servings: ${input.fields.includes('servings') ? 'not stated' : input.servings}`,
     'Ingredients:',
     ...input.ingredients.map((item, i) => `${i + 1}. ${item.quantity || ''} ${item.unit} ${item.name}`.replace(/\s+/g, ' ').trim()),
     'Steps:',
@@ -119,6 +133,7 @@ function userText(input: EstimateInput, rows: number[]): string {
 }
 
 type Raw = {
+  servings?: unknown;
   calories?: unknown;
   calories_reasoning?: unknown;
   protein_g?: unknown;
@@ -156,13 +171,17 @@ export async function estimateRecipeFields(
     context: 'recipeEstimates.ts: estimateRecipeFields',
   });
 
+  if (fields.has('servings') && typeof data.servings === 'number' && Number.isInteger(data.servings) && data.servings >= 1) {
+    values.servings = fitRecipeToLimits({ servings: data.servings }).servings;
+  }
+  const servings = values.servings ?? input.servings;
   if (fields.has('calories')) {
     // 0 (or 1) is the model's "can't tell", not an estimate.
     const total = typeof data.calories === 'number' && data.calories >= MIN_ESTIMATED_TOTAL_CALORIES
-      ? normalizeStoredCalories(data.calories, input.servings)
+      ? normalizeStoredCalories(data.calories, servings)
       : null;
     const fitted = total === null ? null : fitRecipeToLimits({ calories: total }).calories ?? null;
-    const nutrition = fitted === null ? null : normalizeStoredNutrition(data, input.servings);
+    const nutrition = fitted === null ? null : normalizeStoredNutrition(data, servings);
     values.calories = { calories: fitted, reasoning: reasoning(data.calories_reasoning), nutrition };
   }
   if (fields.has('estimated_time_minutes')) {

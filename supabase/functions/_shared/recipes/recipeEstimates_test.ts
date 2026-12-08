@@ -77,6 +77,36 @@ for (const calories of [0, 1]) {
   });
 }
 
+// The post didn't say how many the turkey feeds: the model is told so, and its count comes back in range.
+Deno.test('servings asked for: the stored 1 is not shown as the source count, and the answer is fitted', async () => {
+  const original = globalThis.fetch;
+  const key = Deno.env.get('OPENROUTER_API_KEY');
+  Deno.env.set('OPENROUTER_API_KEY', 'test-key');
+  const sent: string[] = [];
+  const answers = [{ servings: 10, calories_reasoning: 'r', calories: 8_500 }, { servings: 500 }, { servings: 2.5 }];
+  globalThis.fetch = ((_url: string, init: RequestInit) => {
+    sent.push(String(init.body));
+    return Promise.resolve(Response.json({
+      model: 'openai/gpt-6-luna',
+      choices: [{ message: { content: JSON.stringify(answers[sent.length - 1]) }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120, cost: 0.00001 },
+    }));
+  }) as typeof fetch;
+  try {
+    const turkey = { ...brownies, title: 'Roast turkey', fields: ['servings' as const, 'calories' as const] };
+    const first = await estimateRecipeFields(turkey);
+    assertEquals(first.values.servings, 10);
+    assertEquals(first.values.calories?.calories, 8_500);
+    assertEquals(sent[0].includes('Servings: not stated'), true);
+    assertEquals((await estimateRecipeFields({ ...turkey, fields: ['servings'] })).values.servings, 100);
+    assertEquals((await estimateRecipeFields({ ...turkey, fields: ['servings'] })).values.servings, undefined);
+  } finally {
+    globalThis.fetch = original;
+    if (key === undefined) Deno.env.delete('OPENROUTER_API_KEY');
+    else Deno.env.set('OPENROUTER_API_KEY', key);
+  }
+});
+
 Deno.test('a requested estimate the model left out settles as unknown', async () => {
   await withModel({ effort_level: 'Medium' }, async () => {
     const { values } = await estimateRecipeFields(brownies);
