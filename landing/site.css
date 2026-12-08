@@ -71,13 +71,23 @@ header.top {
   fill: var(--pink);
 }
 
-/* Social profiles, at the start of the header, opposite the language menu. */
+/* Social profiles, at the start of the header (opposite the language menu) and above the footer's
+   copyright line. */
 .social {
+  display: flex;
+  gap: 8px;
+}
+header .social {
   grid-column: 1;
   grid-row: 1;
   justify-self: start;
-  display: flex;
-  gap: 8px;
+}
+footer .social {
+  justify-content: center;
+  margin-top: 32px;
+}
+footer .social + p {
+  margin-top: 16px;
 }
 .social a {
   display: inline-flex;
@@ -88,21 +98,15 @@ header.top {
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--glass);
+  padding: 0;
   color: var(--muted);
 }
 .social a:hover {
   color: var(--cream);
 }
 .social svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.social svg .fill {
+  width: 17px;
+  height: 17px;
   fill: currentColor;
 }
 
