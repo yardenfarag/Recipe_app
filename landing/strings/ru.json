@@ -4,6 +4,11 @@
     "banner": "Читать эту страницу на русском",
     "dismiss": "Закрыть"
   },
+  "social": {
+    "label": "Pinch в соцсетях",
+    "instagram": "Pinch в Instagram",
+    "linkedin": "Pinch в LinkedIn"
+  },
   "meta": {
     "title": "Pinch: Recipe Library | Сохраняйте рецепты из TikTok, Instagram и YouTube",
     "description": "Поделитесь кулинарным видео из TikTok, Instagram или YouTube, и Pinch запишет рецепт и список покупок. Без подписки: 10 бесплатных кредитов на рецепты каждый месяц, один кредит на рецепт.",

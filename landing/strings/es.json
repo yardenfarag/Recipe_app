@@ -4,6 +4,11 @@
     "banner": "Leer esta página en español",
     "dismiss": "Cerrar"
   },
+  "social": {
+    "label": "Pinch en redes sociales",
+    "instagram": "Pinch en Instagram",
+    "linkedin": "Pinch en LinkedIn"
+  },
   "meta": {
     "title": "Pinch: Recipe Library | Guarda recetas de TikTok, Instagram y YouTube",
     "description": "Comparte un video de cocina de TikTok, Instagram o YouTube y Pinch te escribe la receta y la lista de la compra. Sin suscripción: 10 créditos de recetas gratis cada mes, uno por receta.",

@@ -48,6 +48,7 @@ const LANDING_PLACEHOLDERS = [
   'STRUCTURED_DATA',
   'LANG_BANNER',
   'LANG_MENU',
+  'SOCIAL_LINKS',
   'FAQ',
   'SUPPORT_TEXT',
 ];
@@ -64,6 +65,7 @@ const GUIDE_PLACEHOLDERS = [
   'STRUCTURED_DATA',
   'LANG_BANNER',
   'LANG_MENU',
+  'SOCIAL_LINKS',
   'HOME',
   'BODY',
   'MORE_GUIDES',
@@ -235,6 +237,33 @@ function renderAlternates(site, page) {
   return [...all.map((v) => [v.code, v.path]), ['x-default', all[0].path]]
     .map(([code, path]) => `<link rel="alternate" hreflang="${code}" href="${SITE_URL}${path}" />`)
     .join('\n    ');
+}
+
+// Pinch's social profiles. The header shows them as icons; the Organization's sameAs lists them.
+const SOCIAL_PROFILES = [
+  {
+    key: 'instagram',
+    url: 'https://www.instagram.com/pinch_recipe_library/',
+    icon: '<rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" class="fill" />',
+  },
+  {
+    key: 'linkedin',
+    url: 'https://www.linkedin.com/company/pinch-rl',
+    icon: '<rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 10.5V17M8 7.25v.01M11.5 17v-6.5M11.5 13.25c0-1.6 1.1-2.75 2.5-2.75s2.5 1.05 2.5 2.75V17" />',
+  },
+];
+
+function renderSocialLinks(site, page) {
+  const t = translator(site, page.lang);
+  const links = SOCIAL_PROFILES.map(
+    ({ key, url, icon }) =>
+      `<a href="${url}" target="_blank" rel="noopener me" aria-label="${escapeHtml(t(`social.${key}`))}">
+          <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>
+        </a>`,
+  ).join('\n        ');
+  return `<nav class="social" aria-label="${escapeHtml(t('social.label'))}">
+        ${links}
+      </nav>`;
 }
 
 // Real links, so it works without JavaScript and crawlers can follow it to every language.
@@ -427,7 +456,7 @@ function landingStructuredData(site, lang) {
         url: `${SITE_URL}/`,
         logo: `${SITE_URL}/icon-512.png`,
         disambiguatingDescription: t('meta.disambiguation'),
-        sameAs: [APP_STORE_URL, PLAY_STORE_URL],
+        sameAs: [APP_STORE_URL, PLAY_STORE_URL, ...SOCIAL_PROFILES.map((p) => p.url)],
       },
       mobileApp('ios-app', 'iOS', APP_STORE_URL),
       mobileApp('android-app', 'Android', PLAY_STORE_URL),
@@ -546,6 +575,7 @@ export function buildLanding(landingHtml, site, lang = DEFAULT_LANGUAGE) {
     STRUCTURED_DATA: landingStructuredData(site, lang),
     LANG_BANNER: renderLanguageBanner(site, page),
     LANG_MENU: renderLanguageMenu(site, page),
+    SOCIAL_LINKS: renderSocialLinks(site, page),
     FAQ: renderFaq(t('faq.items')),
     SUPPORT_TEXT: supportText(t),
   };
@@ -581,6 +611,7 @@ export function buildGuidePage(templateHtml, site, guide) {
     STRUCTURED_DATA: guideStructuredData(guide, url),
     LANG_BANNER: renderLanguageBanner(site, page),
     LANG_MENU: renderLanguageMenu(site, page),
+    SOCIAL_LINKS: renderSocialLinks(site, page),
     HOME: homePath(lang),
     BODY: localizeGuideLinks(guide.html, site, lang),
     MORE_GUIDES: renderGuideLinks(site, lang, others),

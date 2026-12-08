@@ -4,6 +4,11 @@
     "banner": "Read this page in English",
     "dismiss": "Close"
   },
+  "social": {
+    "label": "Pinch on social media",
+    "instagram": "Pinch on Instagram",
+    "linkedin": "Pinch on LinkedIn"
+  },
   "meta": {
     "title": "Pinch: Recipe Library | Save Recipes from TikTok, Instagram & YouTube",
     "description": "Share a cooking video from TikTok, Instagram, or YouTube and Pinch writes out the recipe and your shopping list. No subscription: 10 free recipe credits every month, one per recipe.",
