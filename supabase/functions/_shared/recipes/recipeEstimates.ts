@@ -10,7 +10,7 @@
  * Output is normalised and fitted to the database limits here, so callers can store it as is.
  */
 
-import { normalizeStoredCalories } from './calories.ts';
+import { MIN_ESTIMATED_TOTAL_CALORIES, normalizeStoredCalories } from './calories.ts';
 import {
   normalizeStoredNutrition,
   NUTRITION_SCHEMA_PROPERTIES,
@@ -157,8 +157,8 @@ export async function estimateRecipeFields(
   });
 
   if (fields.has('calories')) {
-    // 0 is the model's "can't tell", not an estimate.
-    const total = typeof data.calories === 'number' && data.calories > 0
+    // 0 (or 1) is the model's "can't tell", not an estimate.
+    const total = typeof data.calories === 'number' && data.calories >= MIN_ESTIMATED_TOTAL_CALORIES
       ? normalizeStoredCalories(data.calories, input.servings)
       : null;
     const fitted = total === null ? null : fitRecipeToLimits({ calories: total }).calories ?? null;

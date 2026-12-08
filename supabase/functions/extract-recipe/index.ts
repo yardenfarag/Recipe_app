@@ -90,7 +90,7 @@ import {
   estimateMissing,
   missingEstimates,
   patchedFields,
-  withoutZeroCalories,
+  withoutPlaceholderCalories,
 } from '../_shared/recipes/enrich/missingEstimates.ts';
 import { estimateRecipeFields } from '../_shared/recipes/recipeEstimates.ts';
 import {
@@ -735,7 +735,7 @@ async function extractRecipe(
       });
     }
 
-    llmRecipe = withoutZeroCalories(llmRecipe);
+    llmRecipe = withoutPlaceholderCalories(llmRecipe);
     const { status, missingFields } = classify(llmRecipe);
 
     if (status === 'failed') {

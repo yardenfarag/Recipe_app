@@ -24,9 +24,9 @@ const ESTIMATE_TIMEOUT_MS = 25_000;
 /** No row starts after this; the slowest one then still ends well inside the 150 s limit. */
 const RUN_BUDGET_MS = 100_000;
 
-// 0 calories is the extraction model's "can't tell" (missingEstimates.ts).
+// Under 20 kcal for a whole recipe is the extraction model's "can't tell" (MIN_ESTIMATED_TOTAL_CALORIES).
 const NEEDS_ESTIMATES =
-  'calories.is.null,calories.eq.0,estimated_time_minutes.is.null,cost_estimate.is.null,effort_level.is.null';
+  'calories.is.null,calories.lt.20,estimated_time_minutes.is.null,cost_estimate.is.null,effort_level.is.null';
 
 function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
   // The columns read and written exist on both tables; typed as recipes so one set of filters serves both.

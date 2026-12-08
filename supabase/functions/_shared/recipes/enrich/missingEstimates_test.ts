@@ -8,7 +8,7 @@ import {
   estimatePatch,
   missingEstimates,
   patchedFields,
-  withoutZeroCalories,
+  withoutPlaceholderCalories,
 } from './missingEstimates.ts';
 
 Deno.test('missingEstimates lists the empty fields, leaving locked ones out', () => {
@@ -19,13 +19,15 @@ Deno.test('missingEstimates lists the empty fields, leaving locked ones out', ()
   assertEquals(missingEstimates({}, ['calories']), ['estimated_time_minutes', 'cost_estimate', 'effort_level']);
 });
 
-Deno.test("0 calories or minutes is the model's 'can't tell': missing, unless the cook locked it", () => {
+Deno.test("0 or 1 kcal, or 0 minutes, is the model's 'can't tell': missing, unless the cook locked it", () => {
   const zero = { calories: 0, estimated_time_minutes: 0, cost_estimate: '$', effort_level: 'Easy' };
   assertEquals(missingEstimates(zero), ['calories', 'estimated_time_minutes']);
   assertEquals(missingEstimates(zero, ['calories', 'estimated_time_minutes']), []);
+  assertEquals(missingEstimates({ ...zero, calories: 1, estimated_time_minutes: 10 }), ['calories']);
+  assertEquals(missingEstimates({ ...zero, calories: 20, estimated_time_minutes: 10 }), []);
 });
 
-Deno.test('withoutZeroCalories drops 0 calories and their 0/0/0 macros, and leaves a real count alone', () => {
+Deno.test('withoutPlaceholderCalories drops 0 or 1 kcal and their 0/0/0 macros, and leaves a real count alone', () => {
   const recipe: { title: string; calories?: number; protein_g?: number; carbs_g?: number; fat_g?: number } = {
     title: 'Hot chocolate',
     calories: 0,
@@ -33,7 +35,7 @@ Deno.test('withoutZeroCalories drops 0 calories and their 0/0/0 macros, and leav
     carbs_g: 0,
     fat_g: 0,
   };
-  assertEquals(withoutZeroCalories(recipe), {
+  assertEquals(withoutPlaceholderCalories(recipe), {
     title: 'Hot chocolate',
     calories: undefined,
     protein_g: undefined,
@@ -41,9 +43,10 @@ Deno.test('withoutZeroCalories drops 0 calories and their 0/0/0 macros, and leav
     fat_g: undefined,
   });
   const real = { title: 'Soup', calories: 900, protein_g: 30 };
-  assertEquals(withoutZeroCalories(real), real);
+  assertEquals(withoutPlaceholderCalories(real), real);
+  assertEquals(withoutPlaceholderCalories({ ...recipe, calories: 1 }).calories, undefined);
   const none = { title: 'Soup' };
-  assertEquals(withoutZeroCalories(none), none);
+  assertEquals(withoutPlaceholderCalories(none), none);
 });
 
 Deno.test('a patch carries only settled values, with their reasoning and macros', () => {

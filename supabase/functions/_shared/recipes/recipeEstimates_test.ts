@@ -65,15 +65,17 @@ Deno.test('an estimate outside the database range settles as unknown, not as a f
 });
 
 // The model's "amounts are unspecified" answer: 0 kcal with 0/0/0 macros. Never stored as "0 kcal".
-Deno.test('0 calories settles as unknown, with no macros', async () => {
-  await withModel(
-    { calories_reasoning: 'cannot tell', calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, effort_level: 'Easy' },
-    async () => {
-      const { values } = await estimateRecipeFields(brownies);
-      assertEquals(values.calories, { calories: null, reasoning: 'cannot tell', nutrition: null });
-    },
-  );
-});
+for (const calories of [0, 1]) {
+  Deno.test(`${calories} kcal settles as unknown, with no macros`, async () => {
+    await withModel(
+      { calories_reasoning: 'cannot tell', calories, protein_g: 0, carbs_g: 0, fat_g: 0, effort_level: 'Easy' },
+      async () => {
+        const { values } = await estimateRecipeFields(brownies);
+        assertEquals(values.calories, { calories: null, reasoning: 'cannot tell', nutrition: null });
+      },
+    );
+  });
+}
 
 Deno.test('a requested estimate the model left out settles as unknown', async () => {
   await withModel({ effort_level: 'Medium' }, async () => {
