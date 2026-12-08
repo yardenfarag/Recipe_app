@@ -21,6 +21,12 @@ export type LlmPart =
   /** Inline image or video (mimeType video/* becomes a video_url data URL). */
   | { imageBase64: string; mimeType?: string }
   /**
+   * A downloaded clip as raw bytes, sent as a video_url data URL. Its base64 is written straight into the request
+   * body (encodeRequestBody), so a clip of tens of MB is never held as a base64 string, a data URL and a JSON text
+   * as well. A 35.8 MB clip held those copies and ran the Edge Function out of memory (Dec 2026).
+   */
+  | { videoBytes: Uint8Array; mimeType: string }
+  /**
    * An inline PDF. OpenRouter hands it to the model as is when the model reads PDFs (billed as input tokens), and
    * otherwise parses it first with its OCR engine (PIN-72).
    */
@@ -129,9 +135,11 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   translate_background: { model: TERRA, fallbacks: [QWEN_MAX], reasoning: 'low' },
   // Bake-off: 6.1 Sol still ranked first for text prompts, ahead of 6.2 Sol.
   invent_text: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
-  // Bake-off: 30/30 vs Mistral's 29/30, same speed, a third of the price. Its providers are small,
-  // so Mistral stays as the fallback.
-  content_gate: { model: INKLING_MINI, fallbacks: [MISTRAL_SMALL], reasoning: 'none' },
+  // Inkling 2 Mini led the bake-off (30/30 vs Mistral's 29/30) and ran from 23 Nov to 8 Dec 2026, but in
+  // production it rejected 3.2% of extract posts against Mistral's 0.2%, and it turned away plain food captions
+  // ("Viral Cheesecake Yogurt Hack", a peanut-butter burger) 2 and 3 times in 5. Mistral passed both 10 times
+  // in 10. A wrong "not food" stops an import outright, so Mistral is the primary again; Inkling only on errors.
+  content_gate: { model: MISTRAL_SMALL, fallbacks: [INKLING_MINI], reasoning: 'none' },
   // Bake-off: on uploaded clips (Instagram, TikTok, Facebook) Muse Ember matched Gemini 3.5 Flash's
   // ingredient recall (69%; 78% on Hebrew) at about 1/18 the cost. Gemini is the first fallback, and
   // the only model for YouTube, which goes as a URL (urlVideoModel).
@@ -277,12 +285,28 @@ function schemaName(kind: string): string {
   return cleaned || 'result';
 }
 
+/** Random per process, so no caption or prompt text can contain a placeholder. */
+const PLACEHOLDER_NONCE = crypto.randomUUID().replaceAll('-', '');
+
+/** Stands in for a raw clip's data URL in the JSON until encodeRequestBody writes the clip in its place. */
+function inlineVideoPlaceholder(index: number): string {
+  return `__pinch_inline_video_${PLACEHOLDER_NONCE}_${index}__`;
+}
+
+/** The raw clips in `parts`, in the order their placeholders appear. */
+export function inlineVideos(parts: LlmPart[]): Array<{ videoBytes: Uint8Array; mimeType: string }> {
+  return parts.filter((part): part is { videoBytes: Uint8Array; mimeType: string } => 'videoBytes' in part);
+}
+
 export function partsToOpenRouterContent(
   parts: LlmPart[],
 ): string | Array<Record<string, unknown>> {
   const content: Array<Record<string, unknown>> = [];
+  let videoIndex = 0;
   for (const part of parts) {
-    if ('text' in part) {
+    if ('videoBytes' in part) {
+      content.push({ type: 'video_url', video_url: { url: inlineVideoPlaceholder(videoIndex++) } });
+    } else if ('text' in part) {
       content.push({ type: 'text', text: part.text });
     } else if ('imageBase64' in part) {
       const mime = part.mimeType?.trim() || 'image/jpeg';
@@ -308,6 +332,75 @@ export function partsToOpenRouterContent(
     return String(content[0].text);
   }
   return content;
+}
+
+const BASE64_ALPHABET = new TextEncoder().encode(
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',
+);
+
+/** Writes `bytes` as base64 into `out` at `offset` and returns the offset after it. */
+function writeBase64(bytes: Uint8Array, out: Uint8Array, offset: number): number {
+  const table = BASE64_ALPHABET;
+  let o = offset;
+  let i = 0;
+  for (; i + 2 < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    out[o++] = table[(n >> 18) & 63];
+    out[o++] = table[(n >> 12) & 63];
+    out[o++] = table[(n >> 6) & 63];
+    out[o++] = table[n & 63];
+  }
+  const left = bytes.length - i;
+  if (left > 0) {
+    const n = (bytes[i] << 16) | (left === 2 ? bytes[i + 1] << 8 : 0);
+    out[o++] = table[(n >> 18) & 63];
+    out[o++] = table[(n >> 12) & 63];
+    out[o++] = left === 2 ? table[(n >> 6) & 63] : 61; // '='
+    out[o++] = 61;
+  }
+  return o;
+}
+
+/**
+ * The request body: the JSON text, or, when `videos` holds raw clips, one byte buffer with each clip's data URL
+ * written in place of its placeholder. The clip is then held twice at most (its bytes and the body), not five times.
+ */
+export function encodeRequestBody(
+  body: Record<string, unknown>,
+  videos: Array<{ videoBytes: Uint8Array; mimeType: string }>,
+): string | Uint8Array<ArrayBuffer> {
+  const json = JSON.stringify(body);
+  if (videos.length === 0) return json;
+  const encoder = new TextEncoder();
+  const pieces: Array<{ text: Uint8Array } | { prefix: Uint8Array; bytes: Uint8Array }> = [];
+  let rest = json;
+  videos.forEach((video, index) => {
+    const placeholder = inlineVideoPlaceholder(index);
+    const at = rest.indexOf(placeholder);
+    if (at < 0) throw new Error(`encodeRequestBody: no placeholder for clip ${index}`);
+    pieces.push({ text: encoder.encode(rest.slice(0, at)) });
+    pieces.push({ prefix: encoder.encode(`data:${video.mimeType};base64,`), bytes: video.videoBytes });
+    rest = rest.slice(at + placeholder.length);
+  });
+  pieces.push({ text: encoder.encode(rest) });
+
+  const size = pieces.reduce(
+    (sum, piece) =>
+      sum + ('text' in piece ? piece.text.length : piece.prefix.length + 4 * Math.ceil(piece.bytes.length / 3)),
+    0,
+  );
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const piece of pieces) {
+    if ('text' in piece) {
+      out.set(piece.text, offset);
+      offset += piece.text.length;
+    } else {
+      out.set(piece.prefix, offset);
+      offset = writeBase64(piece.bytes, out, offset + piece.prefix.length);
+    }
+  }
+  return out;
 }
 
 /**
@@ -490,7 +583,8 @@ async function requestOpenRouterJson<T>(
     (p) => 'imageBase64' in p && !(p.mimeType ?? '').startsWith('video/'),
   );
   const hasVideo = options.parts.some(
-    (p) => 'fileData' in p || ('imageBase64' in p && (p.mimeType ?? '').startsWith('video/')),
+    (p) =>
+      'fileData' in p || 'videoBytes' in p || ('imageBase64' in p && (p.mimeType ?? '').startsWith('video/')),
   );
   const hasPdf = options.parts.some((p) => 'pdfBase64' in p);
   console.log('[openrouter] start', {
@@ -562,7 +656,7 @@ async function requestOpenRouterJsonWithin<T>(
         'HTTP-Referer': 'https://pinch-app.io',
         'X-Title': 'Pinch',
       },
-      body: JSON.stringify(body),
+      body: encodeRequestBody(body, inlineVideos(options.parts)),
       signal,
     });
   } catch (err) {

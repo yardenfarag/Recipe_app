@@ -69,7 +69,7 @@ Cost per call uses the average production token counts above.
 | Extract gate (new, `extract_gate`) | `typesafe/jev-1.13` | none (fail open → run text extract) | ~$0.00006 | See "Jev decision gates" |
 | Remix relatedness (`remix_related`) | `typesafe/jev-1.13` | `openai/gpt-6-luna` | ~$0.00001 | A yes/no question about text, which is what Jev is built for |
 | Recipe edit check (`recipe_edit_check`, PIN-79) | `openai/gpt-6-luna-decisions` (Decisions API) | none (fails open: save on the hard limits) | ~$0.0001 | One call per save: the content check over the changed parts, a yes/no per AI field the edit might affect, and the language of a written recipe. Not a `TASK_MODELS` kind |
-| Recipe estimates after an edit (`recipe_estimates`, PIN-79) | `openai/gpt-6-luna` | `qwen/qwen3.8-flash` | ~$0.0005 (est.) | Calories, time, effort, cost, tags and metric/spoons for a hand-edited or written recipe. Not in the eval; these fields came from the Luna text extract, so it follows `text` |
+| Recipe estimates after an edit (`recipe_estimates`, PIN-79) | `openai/gpt-6-luna` | `qwen/qwen3.8-flash` | ~$0.0005 (est.) | Calories, time, effort, cost, tags and metric/spoons for a hand-edited or written recipe. Since 8 Dec 2026 it also fills calories, time, cost and effort the extraction left out, in extract-recipe and in the `fill-recipe-estimates` sweep. Not in the eval; these fields came from the Luna text extract, so it follows `text` |
 
 Price check: GPT-6 Luna ($0.10 / $0.50) is the cheap OpenAI tier. There is no 6.1 Luna. `gpt-6.1-sol` costs $2 / $10, 20× more.
 
@@ -172,6 +172,8 @@ Compare 2 to 3 models per task and log JSON validity, p50/p95 latency and cost a
 
 > **Updated 23 Nov 2026** after a bake-off against newer models ([results](../../eval/results/bakeoff-2026-11-23.md)): the Luna tasks fall back to Claude Haiku 5.5, translate runs on GPT-6.2 Sol, the content gate on Inkling 2 Mini, and uploaded video clips on Meta Muse Ember. YouTube video stays on Gemini 3.5 Flash, the only model that opens a YouTube URL.
 
+> **Updated 8 Dec 2026:** the content gate is back on Mistral Small. In production Inkling 2 Mini rejected 3.2% of extract posts as not food (18 of 562), against Mistral's 0.2% (1 of 411), and it turned away plain food captions ("Viral Cheesecake Yogurt Hack", a peanut-butter burger) 2 and 3 times in 5 runs. Mistral passed both 10 times in 10. Inkling stays as the fallback, for errors only.
+
 | `kind` | Primary | Fallback | Reasoning |
 |---|---|---|---|
 | `text`, `remix`, `substitution*`, `fridge_match`, and the classifications | `openai/gpt-6-luna` | `anthropic/claude-haiku-5.5` (was `qwen/qwen3.8-flash`, 16 s typical) | none |
@@ -179,7 +181,7 @@ Compare 2 to 3 models per task and log JSON validity, p50/p95 latency and cost a
 | `translate` | `openai/gpt-6.2-sol` (was 6.1 Sol) | `openai/gpt-6-luna` | **low** (Sol rejects `none`) |
 | `invent_photo` | `anthropic/claude-sonnet-5.5`, with `provider.ignore: ['azure']` | `anthropic/claude-haiku-5.5` (was 6.1 Sol, which times out at high) | **high** since 7 Dec 2026 (was low; `eval/results/reasoning-2026-12-07.md`) |
 | `invent_text` | `openai/gpt-6.1-sol` | `openai/gpt-6-luna` | **low** (Sol rejects `none`) |
-| `content_gate` | `thinkingmachines/inkling-2-mini` (was Mistral Small) | `mistralai/mistral-small-2603` | none |
+| `content_gate` | `mistralai/mistral-small-2603` again since 8 Dec 2026 (Inkling 2 Mini from 23 Nov) | `thinkingmachines/inkling-2-mini` | none |
 | `video` | `meta/muse-ember` for inline clips (since 23 Nov 2026); `google/gemini-3.5-flash` for YouTube URLs (`urlVideoModel`, no fallbacks) | `google/gemini-3.5-flash`, then `qwen/qwen3.8-omni-flash` | low |
 | `invent_video` | `google/gemini-3.5-flash` via OpenRouter `video_url` | `qwen/qwen3.8-omni-flash` (unwrap a top-level array; allow about 2 min) | low |
 | `extract_gate` (new) | `openai/gpt-6-luna-decisions` (was `typesafe/jev-1.13` until 2026-11-08) | none (fail open) | — |

@@ -9,7 +9,9 @@ import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
   defaultModelSlugs,
   describeInvalidJson,
+  encodeRequestBody,
   generateLlmJson,
+  inlineVideos,
   partsToOpenRouterContent,
   resolveTaskModel,
   TASK_MODELS,
@@ -46,7 +48,8 @@ function stubFetch(handler: (body: Record<string, unknown>) => Response): { call
   const original = globalThis.fetch;
   const calls: Record<string, unknown>[] = [];
   globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    const raw = init?.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : String(init?.body ?? '{}');
+    const body = JSON.parse(raw) as Record<string, unknown>;
     calls.push(body);
     return Promise.resolve(handler(body));
   }) as typeof fetch;
@@ -76,7 +79,7 @@ Deno.test('photo tasks use Sonnet with low reasoning; text tasks use Luna with n
   assertEquals(resolveTaskModel('photo'), { model: 'anthropic/claude-sonnet-5.5', fallbacks: ['openai/gpt-6.1-sol'], reasoning: 'low' });
   assertEquals(resolveTaskModel('text'), { model: 'openai/gpt-6-luna', fallbacks: ['anthropic/claude-haiku-5.5'], reasoning: 'none' });
   assertEquals(resolveTaskModel('translate'), { model: 'openai/gpt-6.2-sol', fallbacks: ['openai/gpt-6-luna'], reasoning: 'low' });
-  assertEquals(resolveTaskModel('content_gate'), { model: 'thinkingmachines/inkling-2-mini', fallbacks: ['mistralai/mistral-small-2603'], reasoning: 'none' });
+  assertEquals(resolveTaskModel('content_gate'), { model: 'mistralai/mistral-small-2603', fallbacks: ['thinkingmachines/inkling-2-mini'], reasoning: 'none' });
   assertEquals(resolveTaskModel('video'), {
     model: 'meta/muse-ember',
     fallbacks: ['google/gemini-3.5-flash', 'qwen/qwen3.8-omni-flash'],
@@ -182,6 +185,59 @@ Deno.test('video parts become video_url: YouTube by URL, clips as data URLs', ()
   assertEquals(content[1], { type: 'video_url', video_url: { url: 'data:video/mp4;base64,AAAA' } });
   assertEquals(content[2], { type: 'image_url', image_url: { url: 'data:image/png;base64,BBBB' } });
 });
+
+/** The data URL encodeRequestBody wrote for the first video part of a body. */
+function videoUrlOf(body: string | Uint8Array): string {
+  const json = JSON.parse(typeof body === 'string' ? body : new TextDecoder().decode(body));
+  const content = json.messages[0].content as Array<Record<string, { url: string }>>;
+  return content.find((part) => part.type === ('video_url' as unknown))!.video_url.url;
+}
+
+Deno.test('a raw clip is written into the body as the same data URL its base64 would make', () => {
+  // Every remainder of 3 (0, 1 and 2 padding characters), and bytes over 127.
+  for (const length of [0, 1, 2, 3, 4, 5, 6, 255, 1000]) {
+    const bytes = Uint8Array.from({ length }, (_, i) => (i * 37 + 11) % 256);
+    const parts = [{ text: 'before' }, { videoBytes: bytes, mimeType: 'video/mp4' }, { text: 'after' }];
+    const body = encodeRequestBody({ messages: [{ role: 'user', content: partsToOpenRouterContent(parts) }] }, inlineVideos(parts));
+    assert(body instanceof Uint8Array);
+    assertEquals(videoUrlOf(body), `data:video/mp4;base64,${btoa(String.fromCharCode(...bytes))}`);
+  }
+});
+
+Deno.test('a body without raw clips stays plain JSON text', () => {
+  const parts = [{ imageBase64: 'AAAA', mimeType: 'video/mp4' }, { text: 'hi' }];
+  const body = encodeRequestBody({ messages: [{ role: 'user', content: partsToOpenRouterContent(parts) }] }, inlineVideos(parts));
+  assertEquals(typeof body, 'string');
+  assertEquals(videoUrlOf(body), 'data:video/mp4;base64,AAAA');
+});
+
+Deno.test('text that looks like a placeholder is sent as written', () => {
+  const parts = [{ videoBytes: new Uint8Array([1, 2, 3]), mimeType: 'video/mp4' }, { text: '__pinch_inline_video_0__' }];
+  const body = encodeRequestBody({ messages: [{ role: 'user', content: partsToOpenRouterContent(parts) }] }, inlineVideos(parts));
+  const json = JSON.parse(new TextDecoder().decode(body as Uint8Array));
+  assertEquals(json.messages[0].content[0].video_url.url, 'data:video/mp4;base64,AQID');
+  assertEquals(json.messages[0].content[1].text, '__pinch_inline_video_0__');
+});
+
+Deno.test('a raw clip reaches OpenRouter as a video_url data URL', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test' }, async () => {
+    const stub = stubFetch(() => completion('{"title":"Cake"}'));
+    try {
+      await generateLlmJson<{ title: string }>({
+        kind: 'video',
+        systemPrompt: 'sys',
+        parts: [{ videoBytes: new Uint8Array([104, 105]), mimeType: 'video/mp4' }, { text: 'go' }],
+        responseSchema: OBJECT_SCHEMA,
+        timeoutMs: 5_000,
+        maxOutputTokens: 100,
+        context: 'test',
+      });
+      const user = (stub.calls[0].messages as Array<{ content: Array<Record<string, unknown>> }>)[1];
+      assertEquals(user.content[0], { type: 'video_url', video_url: { url: 'data:video/mp4;base64,aGk=' } });
+    } finally {
+      stub.restore();
+    }
+  }));
 
 Deno.test('request body carries the task model, fallbacks, reasoning and provider rules', () =>
   withEnv({ OPENROUTER_API_KEY: 'test' }, async () => {
