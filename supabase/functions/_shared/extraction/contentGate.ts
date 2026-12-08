@@ -466,6 +466,28 @@ export function buildContentGateInput(opts: {
   };
 }
 
+/**
+ * Whether extract-recipe stops at "looks like a dish" and offers Guess the recipe, instead of reading.
+ *
+ * The food check sees only the cover and the caption, so it calls many cooking videos a plated dish. A
+ * post with a video the ladder can watch is read instead: in the 30 days to 9 Dec 2026, "Extract anyway"
+ * on such posts found a full recipe 37 times in 42, and a guess costs more than a video read. If the read
+ * finds nothing it is free, and the `no_recipe` answer still offers the guess. A post with nothing more
+ * to read (a photo, a page, a video over the length limit with no recipe text) still stops here.
+ */
+export function stopsAtLooksLikeDish(opts: {
+  kind: ContentKind;
+  forceExtract: boolean;
+  /** A video over the length limit, with no caption or comments to read instead. */
+  tooLongNoText: boolean;
+  /** The post has a video the ladder can watch (hasWatchableVideo). */
+  watchableVideo: boolean;
+}): boolean {
+  if (opts.forceExtract) return false;
+  if (opts.tooLongNoText) return true;
+  return opts.kind === 'plated_dish' && !opts.watchableVideo;
+}
+
 /** IG/TikTok/Facebook/Pinterest posts with no thumbnail and no caption cannot be classified; let video/extract proceed. */
 export function shouldSkipThinSocialGate(opts: {
   platform: string;
