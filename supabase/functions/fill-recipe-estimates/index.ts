@@ -1,5 +1,6 @@
 import { handler } from '../_shared/core/handler.ts';
 import { type Db, toJson } from '../_shared/core/supabaseAdmin.ts';
+import { SINGLE_PORTION_MAX_CALORIES } from '../_shared/recipes/calories.ts';
 import {
   type EstimatesSweepDb,
   type EstimatesSweepRow,
@@ -14,8 +15,9 @@ import { estimateRecipeFields } from '../_shared/recipes/recipeEstimates.ts';
  * POST from the cron job (migration 20261208120000_fill_recipe_estimates: every 10 minutes, x-email-cron-secret)
  * -> { status: 'ok', recipe_cards: {...}, recipes: {...} }
  *
- * Gives full Hub cards and Library recipes the calories, cooking time, cost and effort they lack, about 20 of
- * each a run (estimatesSweep.ts). Cards first: Hub saves copy them. About 0.0003 dollars a row (recipe_estimates).
+ * Gives full Hub cards and Library recipes the calories, cooking time, cost and effort they lack, and servings when
+ * the source didn't say (1 serving of 1,500 kcal or more), about 20 of each a run (estimatesSweep.ts). Cards first:
+ * Hub saves copy them. About 0.0003 dollars a row (recipe_estimates).
  */
 
 const PER_TABLE = 20;
@@ -24,9 +26,10 @@ const ESTIMATE_TIMEOUT_MS = 25_000;
 /** No row starts after this; the slowest one then still ends well inside the 150 s limit. */
 const RUN_BUDGET_MS = 100_000;
 
-// Under 20 kcal for a whole recipe is the extraction model's "can't tell" (MIN_ESTIMATED_TOTAL_CALORIES).
-const NEEDS_ESTIMATES =
-  'calories.is.null,calories.lt.20,estimated_time_minutes.is.null,cost_estimate.is.null,effort_level.is.null';
+// Under 20 kcal for a whole recipe is the extraction model's "can't tell" (MIN_ESTIMATED_TOTAL_CALORIES); 1 serving
+// of 1,500 kcal or more is its "the source didn't say" (SINGLE_PORTION_MAX_CALORIES).
+const NEEDS_ESTIMATES = 'calories.is.null,calories.lt.20,estimated_time_minutes.is.null,cost_estimate.is.null,' +
+  `effort_level.is.null,and(servings.lte.1,calories.gte.${SINGLE_PORTION_MAX_CALORIES})`;
 
 function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
   // The columns read and written exist on both tables; typed as recipes so one set of filters serves both.
@@ -62,7 +65,7 @@ function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
       }
       let query = from().update(update as never).eq('id', row.id);
       // A no-op when the cook (or the editor) changed one of them since our read.
-      for (const field of ['calories', 'estimated_time_minutes', 'cost_estimate', 'effort_level'] as const) {
+      for (const field of ['servings', 'calories', 'estimated_time_minutes', 'cost_estimate', 'effort_level'] as const) {
         if (patch[field] === undefined) continue;
         const read = row[field];
         query = read == null ? query.is(field, null) : query.eq(field, read);

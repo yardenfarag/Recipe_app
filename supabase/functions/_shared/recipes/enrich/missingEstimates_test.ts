@@ -8,6 +8,7 @@ import {
   estimatePatch,
   missingEstimates,
   patchedFields,
+  servingsLookUnstated,
   withoutPlaceholderCalories,
 } from './missingEstimates.ts';
 
@@ -20,11 +21,25 @@ Deno.test('missingEstimates lists the empty fields, leaving locked ones out', ()
 });
 
 Deno.test("0 or 1 kcal, or 0 minutes, is the model's 'can't tell': missing, unless the cook locked it", () => {
-  const zero = { calories: 0, estimated_time_minutes: 0, cost_estimate: '$', effort_level: 'Easy' };
+  const zero = { servings: 4, calories: 0, estimated_time_minutes: 0, cost_estimate: '$', effort_level: 'Easy' };
   assertEquals(missingEstimates(zero), ['calories', 'estimated_time_minutes']);
   assertEquals(missingEstimates(zero, ['calories', 'estimated_time_minutes']), []);
   assertEquals(missingEstimates({ ...zero, calories: 1, estimated_time_minutes: 10 }), ['calories']);
   assertEquals(missingEstimates({ ...zero, calories: 20, estimated_time_minutes: 10 }), []);
+});
+
+// A roast turkey saved as 1 serving of 8,500 kcal: the post didn't say how many it feeds (Dec 2026).
+Deno.test('1 serving for a big dish, or with no calories yet, asks for servings too', () => {
+  const filled = { estimated_time_minutes: 90, cost_estimate: '$$', effort_level: 'Medium' };
+  assertEquals(missingEstimates({ ...filled, servings: 1, calories: 8_500 }), ['servings']);
+  assertEquals(missingEstimates({ ...filled, servings: 1, calories: 1_500 }), ['servings']);
+  assertEquals(missingEstimates({ ...filled, servings: 1, calories: null }), ['calories', 'servings']);
+  assertEquals(missingEstimates({ ...filled, servings: 1, calories: 0 }), ['calories', 'servings']);
+  // A real single portion, a stated yield, or calories the cook set by hand: left alone.
+  assertEquals(missingEstimates({ ...filled, servings: 1, calories: 900 }), []);
+  assertEquals(missingEstimates({ ...filled, servings: 6, calories: 8_500 }), []);
+  assertEquals(missingEstimates({ ...filled, servings: 1, calories: 8_500 }, ['calories']), []);
+  assertEquals(servingsLookUnstated({ servings: 0, calories: 2_000 }, false), true);
 });
 
 Deno.test('withoutPlaceholderCalories drops 0 or 1 kcal and their 0/0/0 macros, and leaves a real count alone', () => {
@@ -62,6 +77,12 @@ Deno.test('a patch carries only settled values, with their reasoning and macros'
     effort_level: 'Medium',
   });
   assertEquals(patchedFields(patch), ['calories', 'effort_level']);
+});
+
+Deno.test('estimated servings go in the patch only when more than 1', () => {
+  assertEquals(estimatePatch({ servings: 10 }), { servings: 10 });
+  assertEquals(patchedFields(estimatePatch({ servings: 10 })), ['servings']);
+  assertEquals(estimatePatch({ servings: 1 }), {});
 });
 
 Deno.test('estimateMissing asks for the given fields over the recipe as written', async () => {

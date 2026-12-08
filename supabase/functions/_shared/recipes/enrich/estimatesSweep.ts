@@ -1,5 +1,6 @@
 /**
- * Fills calories, time, cost and effort on full Hub cards and Library recipes that lack them (missingEstimates.ts).
+ * Fills calories, time, cost and effort on full Hub cards and Library recipes that lack them, and servings the source
+ * didn't give (missingEstimates.ts).
  *
  * fill-recipe-estimates runs this from a cron job. It catches what extract-recipe couldn't fill before it
  * answered (out of time, a failed call), recipes saved before Dec 2026, and any other path that saves a full
@@ -34,7 +35,7 @@ export interface EstimatesSweepRow extends EstimateSource {
 }
 
 export interface EstimatesSweepDb {
-  /** Full rows missing any of the four, not tried yet, newest first, at most `limit`. */
+  /** Full rows missing any of them, not tried yet, newest first, at most `limit`. */
   fetchPending(limit: number): Promise<EstimatesSweepRow[]>;
   /**
    * Writes the patch and marks the row tried, only while every patched field still holds what we read (empty, or

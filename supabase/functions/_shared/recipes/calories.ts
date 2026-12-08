@@ -4,6 +4,13 @@
  */
 export const MIN_ESTIMATED_TOTAL_CALORIES = 20;
 
+/**
+ * A recipe with 1 serving and at least this many kcal almost surely feeds more than one: the source didn't say how
+ * many, and the extraction model wrote 1. Its "per serving" showed the whole pot, e.g. 8,500 kcal for a roast turkey
+ * (Dec 2026). Its servings are estimated again (missingEstimates.ts).
+ */
+export const SINGLE_PORTION_MAX_CALORIES = 1_500;
+
 /** Below this kcal/serving, the stored total is likely mislabeled (per-serving stored as total). */
 const MIN_PLAUSIBLE_PER_SERVING = 20;
 

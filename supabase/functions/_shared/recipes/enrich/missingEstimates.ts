@@ -7,18 +7,22 @@
  *
  * extract-recipe fills them before it answers; fill-recipe-estimates sweeps Library recipes and Hub cards
  * that still lack them (the call ran out of time or failed, or they were saved before this).
+ *
+ * Servings too, when the source didn't say how many the recipe feeds: the model then writes 1, and "per serving"
+ * shows the whole pot (servingsLookUnstated).
  */
 
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
-import { MIN_ESTIMATED_TOTAL_CALORIES } from '../calories.ts';
+import { MIN_ESTIMATED_TOTAL_CALORIES, SINGLE_PORTION_MAX_CALORIES } from '../calories.ts';
 import type { RecipeNutrition } from '../nutrition.ts';
 import type { CostEstimate, EffortLevel, Ingredient, Instruction } from '../recipeEditTypes.ts';
 import type { EstimateInput, EstimateValues } from '../recipeEstimates.ts';
 
-export const ESTIMATE_FIELDS = ['calories', 'estimated_time_minutes', 'cost_estimate', 'effort_level'] as const;
+export const ESTIMATE_FIELDS = ['calories', 'estimated_time_minutes', 'cost_estimate', 'effort_level', 'servings'] as const;
 export type MissingEstimateField = (typeof ESTIMATE_FIELDS)[number];
 
 export interface EstimatedRecipe {
+  servings?: number | null;
   calories?: number | null;
   estimated_time_minutes?: number | null;
   cost_estimate?: string | null;
@@ -36,11 +40,24 @@ export function isPlaceholderCalories(calories: unknown): boolean {
  * are unspecified"), which showed "0 kcal" on 151 Library recipes and 175 Hub cards (Dec 2026).
  */
 export function missingEstimates(recipe: EstimatedRecipe, locked: readonly string[] = []): MissingEstimateField[] {
-  return ESTIMATE_FIELDS.filter((field) => {
+  const missing = ESTIMATE_FIELDS.filter((field) => {
+    if (field === 'servings') return false;
     const value = recipe[field];
     if (field === 'calories' && isPlaceholderCalories(value)) return true;
     return value == null || value === '' || (typeof value === 'number' && value <= 0);
   }).filter((field) => !locked.includes(field));
+  // Calories the cook set by hand are for the servings they kept.
+  if (!locked.includes('calories') && servingsLookUnstated(recipe, missing.includes('calories'))) missing.push('servings');
+  return missing;
+}
+
+/**
+ * 1 serving (or none) for a dish of SINGLE_PORTION_MAX_CALORIES or more, or one whose calories are being estimated
+ * anyway: the source likely didn't say how many it feeds. The model answers 1 again for a real single portion.
+ */
+export function servingsLookUnstated(recipe: EstimatedRecipe, caloriesMissing: boolean): boolean {
+  if (typeof recipe.servings === 'number' && recipe.servings > 1) return false;
+  return caloriesMissing || (typeof recipe.calories === 'number' && recipe.calories >= SINGLE_PORTION_MAX_CALORIES);
 }
 
 /** An extraction's placeholder calories (and the 0/0/0 macros that come with them) are no estimate: drop them. */
@@ -51,6 +68,8 @@ export function withoutPlaceholderCalories<T extends object>(recipe: T): T {
 
 /** Columns to write. Only fields the model settled with a value; reasoning and macros ride with theirs. */
 export interface EstimatePatch {
+  /** Only more than 1: an answer of 1 confirms what's stored. */
+  servings?: number;
   calories?: number;
   calories_reasoning?: string | null;
   nutrition?: RecipeNutrition | null;
@@ -62,6 +81,7 @@ export interface EstimatePatch {
 
 export function estimatePatch(values: EstimateValues): EstimatePatch {
   const patch: EstimatePatch = {};
+  if (values.servings !== undefined && values.servings > 1) patch.servings = values.servings;
   if (values.calories?.calories != null) {
     patch.calories = values.calories.calories;
     patch.calories_reasoning = values.calories.reasoning;
