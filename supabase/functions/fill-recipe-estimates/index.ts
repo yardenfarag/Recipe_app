@@ -24,8 +24,9 @@ const ESTIMATE_TIMEOUT_MS = 25_000;
 /** No row starts after this; the slowest one then still ends well inside the 150 s limit. */
 const RUN_BUDGET_MS = 100_000;
 
+// Under 20 kcal for a whole recipe is the extraction model's "can't tell" (MIN_ESTIMATED_TOTAL_CALORIES).
 const NEEDS_ESTIMATES =
-  'calories.is.null,estimated_time_minutes.is.null,cost_estimate.is.null,effort_level.is.null';
+  'calories.is.null,calories.lt.20,estimated_time_minutes.is.null,cost_estimate.is.null,effort_level.is.null';
 
 function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
   // The columns read and written exist on both tables; typed as recipes so one set of filters serves both.
@@ -60,9 +61,11 @@ function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
         update.missing_fields = remainingMissingFields(row.missing_fields, patch);
       }
       let query = from().update(update as never).eq('id', row.id);
-      // A no-op when the cook (or the editor) set one of them since our read.
+      // A no-op when the cook (or the editor) changed one of them since our read.
       for (const field of ['calories', 'estimated_time_minutes', 'cost_estimate', 'effort_level'] as const) {
-        if (patch[field] !== undefined) query = query.is(field, null);
+        if (patch[field] === undefined) continue;
+        const read = row[field];
+        query = read == null ? query.is(field, null) : query.eq(field, read);
       }
       const { data, error } = await query.select('id');
       if (error) throw new Error(error.message);

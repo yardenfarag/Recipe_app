@@ -1,3 +1,9 @@
+/**
+ * A whole recipe's total below this is no estimate: the extraction model writes 0 (or 1 when told not to write 0)
+ * when the amounts are vague. Such a total is treated as missing and estimated again (missingEstimates.ts).
+ */
+export const MIN_ESTIMATED_TOTAL_CALORIES = 20;
+
 /** Below this kcal/serving, the stored total is likely mislabeled (per-serving stored as total). */
 const MIN_PLAUSIBLE_PER_SERVING = 20;
 

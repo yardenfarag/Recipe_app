@@ -10,6 +10,7 @@
  */
 
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
+import { MIN_ESTIMATED_TOTAL_CALORIES } from '../calories.ts';
 import type { RecipeNutrition } from '../nutrition.ts';
 import type { CostEstimate, EffortLevel, Ingredient, Instruction } from '../recipeEditTypes.ts';
 import type { EstimateInput, EstimateValues } from '../recipeEstimates.ts';
@@ -24,10 +25,28 @@ export interface EstimatedRecipe {
   effort_level?: string | null;
 }
 
-/** The four fields the recipe lacks, leaving out any the cook set by hand (`locked_fields`). */
+/** A total the model wrote instead of an estimate: 0 or 1 kcal for a whole recipe (MIN_ESTIMATED_TOTAL_CALORIES). */
+export function isPlaceholderCalories(calories: unknown): boolean {
+  return typeof calories === 'number' && calories < MIN_ESTIMATED_TOTAL_CALORIES;
+}
+
+/**
+ * The four fields the recipe lacks, leaving out any the cook set by hand (`locked_fields`). A placeholder calorie
+ * count and a time of 0 are missing too: the extraction model writes 0 when it can't work the total out ("amounts
+ * are unspecified"), which showed "0 kcal" on 151 Library recipes and 175 Hub cards (Dec 2026).
+ */
 export function missingEstimates(recipe: EstimatedRecipe, locked: readonly string[] = []): MissingEstimateField[] {
-  return ESTIMATE_FIELDS.filter((field) => recipe[field] == null || recipe[field] === '')
-    .filter((field) => !locked.includes(field));
+  return ESTIMATE_FIELDS.filter((field) => {
+    const value = recipe[field];
+    if (field === 'calories' && isPlaceholderCalories(value)) return true;
+    return value == null || value === '' || (typeof value === 'number' && value <= 0);
+  }).filter((field) => !locked.includes(field));
+}
+
+/** An extraction's placeholder calories (and the 0/0/0 macros that come with them) are no estimate: drop them. */
+export function withoutPlaceholderCalories<T extends object>(recipe: T): T {
+  if (!isPlaceholderCalories((recipe as { calories?: unknown }).calories)) return recipe;
+  return { ...recipe, calories: undefined, protein_g: undefined, carbs_g: undefined, fat_g: undefined } as T;
 }
 
 /** Columns to write. Only fields the model settled with a value; reasoning and macros ride with theirs. */

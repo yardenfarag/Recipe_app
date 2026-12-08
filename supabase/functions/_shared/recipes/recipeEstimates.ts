@@ -10,7 +10,7 @@
  * Output is normalised and fitted to the database limits here, so callers can store it as is.
  */
 
-import { normalizeStoredCalories } from './calories.ts';
+import { MIN_ESTIMATED_TOTAL_CALORIES, normalizeStoredCalories } from './calories.ts';
 import {
   normalizeStoredNutrition,
   NUTRITION_SCHEMA_PROPERTIES,
@@ -60,7 +60,7 @@ export interface EstimateValues {
   ingredient_amounts?: Map<number, { metric?: IngredientAmount; spoons?: IngredientAmount }>;
 }
 
-const SYSTEM_PROMPT = `You are a master chef. A home cook has edited this recipe by hand. Estimate only the fields the schema asks for, from the recipe exactly as written. Do not change the recipe.
+const SYSTEM_PROMPT = `You are a master chef. Estimate only the fields the schema asks for, for this recipe as written. Do not change the recipe. Always give a real estimate for every field asked: when amounts are missing or vague, assume typical amounts for this dish.
 
 Rules:
 ${CALORIE_RULES}
@@ -157,7 +157,10 @@ export async function estimateRecipeFields(
   });
 
   if (fields.has('calories')) {
-    const total = typeof data.calories === 'number' ? normalizeStoredCalories(data.calories, input.servings) : null;
+    // 0 (or 1) is the model's "can't tell", not an estimate.
+    const total = typeof data.calories === 'number' && data.calories >= MIN_ESTIMATED_TOTAL_CALORIES
+      ? normalizeStoredCalories(data.calories, input.servings)
+      : null;
     const fitted = total === null ? null : fitRecipeToLimits({ calories: total }).calories ?? null;
     const nutrition = fitted === null ? null : normalizeStoredNutrition(data, input.servings);
     values.calories = { calories: fitted, reasoning: reasoning(data.calories_reasoning), nutrition };
