@@ -1388,6 +1388,7 @@ export type Database = {
           diets: string[] | null
           effort_level: string | null
           estimated_time_minutes: number | null
+          estimates_tried_at: string | null
           extract_hit_count: number
           extraction_source: string | null
           extraction_status: string
@@ -1421,6 +1422,7 @@ export type Database = {
           diets?: string[] | null
           effort_level?: string | null
           estimated_time_minutes?: number | null
+          estimates_tried_at?: string | null
           extract_hit_count?: number
           extraction_source?: string | null
           extraction_status?: string
@@ -1454,6 +1456,7 @@ export type Database = {
           diets?: string[] | null
           effort_level?: string | null
           estimated_time_minutes?: number | null
+          estimates_tried_at?: string | null
           extract_hit_count?: number
           extraction_source?: string | null
           extraction_status?: string
@@ -1721,6 +1724,7 @@ export type Database = {
           diets: string[] | null
           effort_level: string | null
           estimated_time_minutes: number | null
+          estimates_tried_at: string | null
           extraction_source: string | null
           extraction_status: string
           id: string
@@ -1758,6 +1762,7 @@ export type Database = {
           diets?: string[] | null
           effort_level?: string | null
           estimated_time_minutes?: number | null
+          estimates_tried_at?: string | null
           extraction_source?: string | null
           extraction_status?: string
           id?: string
@@ -1795,6 +1800,7 @@ export type Database = {
           diets?: string[] | null
           effort_level?: string | null
           estimated_time_minutes?: number | null
+          estimates_tried_at?: string | null
           extraction_source?: string | null
           extraction_status?: string
           id?: string
@@ -2356,6 +2362,7 @@ export type Database = {
           diets: string[] | null
           effort_level: string | null
           estimated_time_minutes: number | null
+          estimates_tried_at: string | null
           extract_hit_count: number
           extraction_source: string | null
           extraction_status: string
@@ -2414,6 +2421,7 @@ export type Database = {
           diets: string[] | null
           effort_level: string | null
           estimated_time_minutes: number | null
+          estimates_tried_at: string | null
           extract_hit_count: number
           extraction_source: string | null
           extraction_status: string

@@ -40,6 +40,8 @@ export interface EstimateInput {
   fields: EstimateField[];
   /** 0-based rows that need metric/spoons, when `ingredient_amounts` is asked for. */
   amountRows: number[];
+  /** Default 30 s. Extraction passes what's left before its deadline. */
+  timeoutMs?: number;
 }
 
 /**
@@ -148,7 +150,7 @@ export async function estimateRecipeFields(
     systemPrompt: SYSTEM_PROMPT,
     parts: [{ text: userText(input, rows) }],
     responseSchema: schemaFor(fields, rows.length > 0),
-    timeoutMs: 30_000,
+    timeoutMs: input.timeoutMs ?? 30_000,
     maxOutputTokens: 2_048,
     kind: 'recipe_estimates',
     context: 'recipeEstimates.ts: estimateRecipeFields',

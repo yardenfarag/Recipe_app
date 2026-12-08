@@ -86,6 +86,13 @@ import {
 } from '../_shared/core/quotas.ts';
 import { appliancesForRecipe } from '../_shared/recipes/enrich/recipeAppliances.ts';
 import {
+  type EstimatePatch,
+  estimateMissing,
+  missingEstimates,
+  patchedFields,
+} from '../_shared/recipes/enrich/missingEstimates.ts';
+import { estimateRecipeFields } from '../_shared/recipes/recipeEstimates.ts';
+import {
   createAuthedSupabase,
   extractVideoIdForPlatform,
   findExistingRecipeForUser,
@@ -854,13 +861,37 @@ async function extractRecipe(
     // Two sequential calls share what's left before the deadline; too little left, and the
     // recipe saves as "not analysed", which the editor's Save fills in later.
     const appliancesMs = deadlineAt - Date.now() - 3_000;
-    const { appliances, metadata: applianceMetadata } = isPartial
-      ? { appliances: null, metadata: {} }
+    // A full recipe always gets calories, time, cost and effort: the extraction model often leaves some out
+    // (mostly from video), so the estimate task fills them alongside the appliance call. Out of time or a failed
+    // call, and fill-recipe-estimates fills them in the saved recipe and the Hub card later.
+    const missingEstimateFields = isPartial ? [] : missingEstimates(llmRecipe);
+    const estimating = missingEstimateFields.length === 0
+      ? Promise.resolve({ patch: {} as EstimatePatch, metadata: {} })
       : appliancesMs < MIN_APPLIANCES_MS
-      ? { appliances: null, metadata: { appliances_skipped: 'out_of_time' } }
-      : await appliancesForRecipe(llmRecipe, usages, {
-          timeoutMs: Math.min(15_000, Math.floor(appliancesMs / 2)),
+      ? Promise.resolve({ patch: {} as EstimatePatch, metadata: { estimates_skipped: 'out_of_time' } })
+      : estimateMissing(llmRecipe, missingEstimateFields, estimateRecipeFields, Math.min(20_000, appliancesMs))
+        .then(({ patch, usage }) => {
+          if (usage) usages.push(usage);
+          return { patch, metadata: { estimates_filled: patchedFields(patch) } };
+        })
+        .catch((error) => {
+          console.warn('[extract-recipe] estimates failed', error);
+          return {
+            patch: {} as EstimatePatch,
+            metadata: { estimates_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
+          };
         });
+    const [{ appliances, metadata: applianceMetadata }, estimates] = await Promise.all([
+      isPartial
+        ? { appliances: null, metadata: {} }
+        : appliancesMs < MIN_APPLIANCES_MS
+        ? { appliances: null, metadata: { appliances_skipped: 'out_of_time' } }
+        : appliancesForRecipe(llmRecipe, usages, {
+            timeoutMs: Math.min(15_000, Math.floor(appliancesMs / 2)),
+          }),
+      estimating,
+    ]);
+    const estimatedFields: string[] = patchedFields(estimates.patch);
 
     if (cover) {
       const result = await cover;
@@ -896,8 +927,10 @@ async function extractRecipe(
       calories_reasoning: llmRecipe.calories_reasoning?.trim() || null,
       time_reasoning: llmRecipe.time_reasoning?.trim() || null,
       tags: normalizeRecipeTags(llmRecipe.tags),
-      missing_fields: missingFields,
+      missing_fields: missingFields.filter((field) => !estimatedFields.includes(field)),
       appliances,
+      // Already normalised and fitted by the estimate task.
+      ...estimates.patch,
     });
 
     let snapshot: QuotaSnapshot | null = creditReservation?.snapshot ?? null;
@@ -1056,6 +1089,7 @@ async function extractRecipe(
         ...pdfMetadata(pdf, pdfText, pdfRoute),
         ...textMetadata(recipeText),
         ...applianceMetadata,
+        ...estimates.metadata,
         ...coverMetadata,
       },
     });

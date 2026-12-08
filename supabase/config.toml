@@ -36,6 +36,10 @@ verify_jwt = false
 [functions.household-activity]
 verify_jwt = false
 
+# Missing calories, time, cost and effort. The cron job sends its own secret (x-email-cron-secret), not a JWT.
+[functions.fill-recipe-estimates]
+verify_jwt = false
+
 # "I'm going shopping": a signed-in member.
 [functions.household-going-shopping]
 verify_jwt = true
