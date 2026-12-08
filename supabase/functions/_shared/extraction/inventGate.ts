@@ -14,6 +14,7 @@ import {
   planInventGate,
   retriesPlainGateOnError,
   runContentGate,
+  secondOpinionMetadata,
   shouldAskClarifyingQuestions,
   shouldSkipThinSocialGate,
 } from './contentGate.ts';
@@ -182,13 +183,14 @@ export async function runInventGate(opts: {
         action: 'content_gate',
         platform,
         status: inventGateLogStatus(gatePlan, gate.kind),
-        usages: gate.usage ? [gate.usage] : [],
+        usages: gate.usages,
         tokensCharged: 0,
         durationMs: Date.now() - started,
         metadata: {
           kind: gate.kind,
           dish_guess: gate.dishGuess,
           job: 'invent',
+          ...secondOpinionMetadata(gate.secondOpinion),
           ...(clarifyRan
             ? {
               clarify: true,

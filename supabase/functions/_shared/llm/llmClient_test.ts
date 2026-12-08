@@ -579,6 +579,41 @@ Deno.test('the timeout covers a body that stalls after the headers (PIN-204)', (
     }
   }));
 
+Deno.test('with attemptTimeoutMs, a stalled first model hands the call to the fallback with the time left', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test' }, async () => {
+    const stub = stubFetch((body) =>
+      body.model === 'openai/gpt-6-luna'
+        ? stallingBody()
+        : completion('{"title":"Falafel"}', { model: 'anthropic/claude-haiku-5.5' }),
+    );
+    const started = Date.now();
+    try {
+      const result = await generateLlmJson<{ title: string }>({ ...TEXT_CALL, timeoutMs: 6_000, attemptTimeoutMs: 200 });
+      assertEquals(stub.calls.map((c) => c.model), ['openai/gpt-6-luna', 'anthropic/claude-haiku-5.5']);
+      assertEquals(stub.calls[1].models, undefined);
+      assertEquals(result.data, { title: 'Falafel' });
+      assertEquals(result.model, 'anthropic/claude-haiku-5.5');
+      assert(Date.now() - started < 3_000, 'waited past the first attempt');
+    } finally {
+      stub.restore();
+    }
+  }));
+
+Deno.test('with attemptTimeoutMs, no retry when too little of the timeout is left', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test' }, async () => {
+    const stub = stubFetch(() => stallingBody());
+    try {
+      await assertRejects(
+        () => generateLlmJson({ ...TEXT_CALL, timeoutMs: 1_000, attemptTimeoutMs: 200 }),
+        Error,
+        'timedOut=true',
+      );
+      assertEquals(stub.calls.length, 1);
+    } finally {
+      stub.restore();
+    }
+  }));
+
 Deno.test('a stalled error body is cut off by the timeout too', () =>
   withEnv({ OPENROUTER_API_KEY: 'test', OPENROUTER_FALLBACKS_TEXT: 'none' }, async () => {
     const stub = stubFetch(() => {

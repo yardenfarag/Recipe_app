@@ -9,6 +9,7 @@ import { classifyLlmRecipe } from '../_shared/extraction/classifyRecipe.ts';
 import {
   buildContentGateInput,
   runContentGate,
+  secondOpinionMetadata,
   shouldSkipThinSocialGate,
 } from '../_shared/extraction/contentGate.ts';
 import {
@@ -551,10 +552,16 @@ async function extractRecipe(
         action: 'content_gate',
         platform,
         status: gate.kind === 'unrelated' ? 'rejected' : 'ok',
-        usages: gate.usage ? [gate.usage] : [],
+        usages: gate.usages,
         tokensCharged: 0,
         durationMs: Date.now() - started,
-        metadata: { kind: gate.kind, dish_guess: gate.dishGuess, job: 'extract', ...textMetadata(recipeText) },
+        metadata: {
+          kind: gate.kind,
+          dish_guess: gate.dishGuess,
+          job: 'extract',
+          ...secondOpinionMetadata(gate.secondOpinion),
+          ...textMetadata(recipeText),
+        },
       });
     }
 

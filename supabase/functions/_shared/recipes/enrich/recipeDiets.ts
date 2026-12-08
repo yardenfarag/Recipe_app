@@ -243,7 +243,10 @@ export async function deriveRecipeDiets(
       systemPrompt: DIETS_SYSTEM_PROMPT,
       parts: [{ text: buildDietsUserText(recipe) }],
       responseSchema: DIETS_SCHEMA,
-      timeoutMs: options.timeoutMs ?? 15_000,
+      // Luna answers in under 6 s (Nov–Dec 2026). On 8 Dec it slowed to 7–12 s for hours, so give it
+      // 8 s and then hand the call to Haiku. This runs after the response, so the wait costs no one.
+      timeoutMs: options.timeoutMs ?? 25_000,
+      attemptTimeoutMs: 8_000,
       maxOutputTokens: 600,
       context: 'recipeDiets.ts: deriveRecipeDiets',
     });
