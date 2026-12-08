@@ -238,3 +238,20 @@ Deno.test('sendPush counts every message as failed when Expo is down', async () 
   });
   assertEquals(result, { ok: [], unregistered: [], failed: ['a'] });
 });
+
+Deno.test('an address Resend would refuse gets no email, so it does not fail on every run', async () => {
+  const { admin, inserted } = fakeAdmin({ day1: [candidate({ email: 'name.@pinch.invalid', push_tokens: [] })] });
+  let emails = 0;
+  const result = await runNudges({
+    admin,
+    functionsBase: 'https://x.supabase.co',
+    sendPush: () => Promise.resolve({ ok: [], unregistered: [], failed: [] }),
+    sendEmail: () => {
+      emails++;
+      return Promise.resolve('id');
+    },
+  });
+  assertEquals(emails, 0);
+  assertEquals(result, { email: 0, push: 0, failed: 0 });
+  assertEquals(inserted, []);
+});
