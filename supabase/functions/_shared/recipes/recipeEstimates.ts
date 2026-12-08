@@ -60,7 +60,7 @@ export interface EstimateValues {
   ingredient_amounts?: Map<number, { metric?: IngredientAmount; spoons?: IngredientAmount }>;
 }
 
-const SYSTEM_PROMPT = `You are a master chef. A home cook has edited this recipe by hand. Estimate only the fields the schema asks for, from the recipe exactly as written. Do not change the recipe.
+const SYSTEM_PROMPT = `You are a master chef. Estimate only the fields the schema asks for, for this recipe as written. Do not change the recipe. Always give a real estimate for every field asked: when amounts are missing or vague, assume typical amounts for this dish.
 
 Rules:
 ${CALORIE_RULES}
