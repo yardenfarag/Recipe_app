@@ -342,7 +342,7 @@ details>*:not(summary){margin-bottom:12px}
       <rect class="box y" x="830" y="70" width="310" height="92"/>
       <text class="t" x="848" y="98">OpenRouter</text><text class="s" x="848" y="118">text extract · vision · translate · remix · swap · gates</text><text class="s" x="848" y="136">+ Decisions API (gpt-6-luna-decisions)</text><text class="s" x="848" y="152">one API key; Luna · Sonnet 5.5 · Sol · Mistral Small · Gemini 3.5 Flash</text>
       <rect class="box y" x="830" y="180" width="310" height="64"/>
-      <text class="t" x="848" y="208">Video via OpenRouter too</text><text class="s" x="848" y="228">YouTube by URL; IG/TikTok/Facebook clips downloaded, sent inline (≤20 MB)</text>
+      <text class="t" x="848" y="208">Video via OpenRouter too</text><text class="s" x="848" y="228">YouTube by URL; IG/TikTok/Facebook clips downloaded, sent inline (≤40 MB)</text>
       <rect class="box y" x="830" y="262" width="310" height="64"/>
       <text class="t" x="848" y="290">ScrapeCreators</text><text class="s" x="848" y="310">Instagram, TikTok and Facebook post data, video download</text>
       <rect class="box y" x="830" y="344" width="310" height="64"/>
@@ -570,7 +570,7 @@ details>*:not(summary){margin-bottom:12px}
     <tbody>
       <tr><td class="k">llmClient.ts</td><td>The one entry point for AI: <code>generateLlmJson()</code>. <code>TASK_MODELS</code> maps each task <code>kind</code> to a primary model, fallbacks and reasoning effort. Sends the JSON schema, records OpenRouter's exact cost. Read this first.</td></tr>
       <tr><td class="k">gemini.ts</td><td>Extraction prompts, the content ladder (<code>extractRecipeWithLadder</code>), photo extraction, repair. The file name is historical; every call goes through <code>llmClient.ts</code>.</td></tr>
-      <tr><td class="k">videoInput.ts</td><td>Turns a video URL into something OpenRouter accepts: YouTube URLs pass through, Instagram, TikTok and Facebook clips are downloaded and sent inline as base64 (20 MB cap).</td></tr>
+      <tr><td class="k">videoInput.ts</td><td>Turns a video URL into something OpenRouter accepts: YouTube URLs pass through, Instagram, TikTok and Facebook clips are downloaded and sent inline as base64 (40 MB cap).</td></tr>
       <tr><td class="k">jev.ts</td><td>The extract gate (PIN-46). A cheap typed decision before the expensive extraction.</td></tr>
       <tr><td class="k">contentGate.ts</td><td>"Is this food?" classifier with a daily cap.</td></tr>
       <tr><td class="k">classifyRecipe.ts</td><td>Decides <code>full</code>, <code>partial</code> or <code>failed</code>.</td></tr>
@@ -753,7 +753,7 @@ curl -X POST 'https://ccobefeofhnncpgifxel.supabase.co/functions/v1/extract-reci
       <table>
         <tbody>
           <tr><td class="k">Rung 1: text</td><td>One call with all text sources together. If the result is full (title, ingredients and steps), stop here. If partial, keep it and continue.</td></tr>
-          <tr><td class="k">Rung 2: video</td><td>Only if there is a video shorter than 3 minutes. The clip is downloaded in the function and sent inline (20 MB cap). If Instagram's CDN refuses, a ScrapeCreators-hosted copy is fetched instead. The model gets the video plus all the text.</td></tr>
+          <tr><td class="k">Rung 2: video</td><td>Only if there is a video shorter than 3 minutes. The clip is downloaded in the function and sent inline (40 MB cap). If Instagram's CDN refuses, a ScrapeCreators-hosted copy is fetched instead. The model gets the video plus all the text.</td></tr>
           <tr><td class="k">Winner</td><td>The more complete result. Score: title 1, ingredients 2, steps 2.</td></tr>
           <tr><td class="k">Photos</td><td>Skip the ladder. One vision call.</td></tr>
         </tbody>
@@ -779,7 +779,7 @@ curl -X POST 'https://ccobefeofhnncpgifxel.supabase.co/functions/v1/extract-reci
     <thead><tr><th>Task (<code>kind</code>)</th><th>Before PIN-45</th><th>Now: primary, fallback, reasoning</th><th>Why that choice</th></tr></thead>
     <tbody>
       <tr><td class="k" style="white-space:normal">Extract gate<br><code>extract_gate</code></td><td>Jev (PIN-46)</td><td><code>openai/gpt-6-luna-decisions</code> via the Decisions API, no fallback (fails open)</td><td>Typed yes/no and pick-one answers, about 0.4 s, almost free. 100% route accuracy in the November rerun (Jev 1.13: 97%) and zero real recipes rejected. Fails open.</td></tr>
-      <tr><td class="k">Content gate<br><code>content_gate</code></td><td><code>gemini-2.5-flash-lite</code></td><td><code>mistralai/mistral-small-2603</code> → <code>openai/gpt-5.4-nano</code>, none</td><td>Runs before any credit, so it must be fast and cheap. Mistral Small: 97% accuracy at 1.6 s vs 5.2 s today.</td></tr>
+      <tr><td class="k">Content gate<br><code>content_gate</code></td><td><code>gemini-2.5-flash-lite</code></td><td><code>mistralai/mistral-small-2603</code> → <code>thinkingmachines/inkling-2-mini</code>, none</td><td>Runs before any credit, so it must be fast and cheap. Mistral Small: 97% accuracy at 1.6 s vs 5.2 s today.</td></tr>
       <tr><td class="k">Text extract<br><code>text</code></td><td><code>gemini-2.5-flash-lite</code></td><td><code>openai/gpt-6-luna</code> → <code>qwen/qwen3.8-flash</code>, none</td><td>Luna: 100% ingredient recall, 98% amounts, 0.7 s median vs 7.8 s today, a fifth of the cost.</td></tr>
       <tr><td class="k">Remix, swap, fridge match<br><code>transform</code>, <code>substitution</code>, <code>fridge_match</code></td><td><code>gemini-2.5-flash-lite</code></td><td><code>openai/gpt-6-luna</code> → <code>qwen/qwen3.8-flash</code>, none</td><td>Interactive and free, so speed matters most. Follows the text-extract result.</td></tr>
       <tr><td class="k">Translate<br><code>translate</code></td><td><code>gemini-2.5-flash-lite</code></td><td><code>openai/gpt-6.1-sol</code> → <code>openai/gpt-6-luna</code>, low</td><td>Sol ranked first in 62% of cases and 80% of Hebrew cases. Sonnet was last on Hebrew. Translations are cached, so each is paid once.</td></tr>

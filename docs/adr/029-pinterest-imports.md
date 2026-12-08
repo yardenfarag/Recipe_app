@@ -44,6 +44,6 @@ The research is in `docs/research/10-pinterest-import.md`. In short: a public pi
 
 - Pinterest's terms and `robots.txt` don't permit automated reading. That is the same position as Instagram, TikTok and Facebook, on one more platform.
 - The creator's caption comes from Pinterest's internal page data, which can change without notice. The link, the video and the captions come from the public markup and survive such a change. The `[pinterest] fetchMeta done` log line records where the caption came from.
-- Only the 720p MP4 is offered, so a video pin longer than about 90 s is over the 20 MB inline cap and skips the video step.
+- Only the 720p MP4 is offered, so a video pin longer than about 3 minutes is over the 40 MB inline cap (20 MB, about 90 s, until Dec 2026) and skips the video step.
 - The migration has to be applied before the Edge Functions are deployed, or the app can't save a recipe with platform `pinterest`. The deploy workflow runs migrations first.
 - App builds from before this change detect pins as web links. They still send them, and get back `platform: 'pinterest'`, which they label "Video".

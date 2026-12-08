@@ -13,8 +13,14 @@ import type { LlmPart } from '../llm/llmClient.ts';
 import type { Platform } from './platform.ts';
 import { readBodyCapped, safeFetch } from '../core/safeFetch.ts';
 
-/** Inline video cap. Qwen rejects ~16 MB clips with 413; Gemini's inline limit is 20 MB. */
-export const MAX_INLINE_VIDEO_BYTES = 20_000_000;
+/**
+ * Inline video cap. It was 20 MB (Gemini's limit on its own API) until Dec 2026, and Instagram has no smaller
+ * quality to fall back to, so Reels of about 80 s and longer (22 to 36 MB) skipped the video step and failed with
+ * "No recipe found". Through OpenRouter, Muse Ember and Gemini 3.5 Flash both read a 35.8 MB clip inline. Qwen,
+ * the last fallback, still rejects ~16 MB clips with 413. The clip is held as bytes, base64 and a JSON body at
+ * once, so the cap also keeps a call well inside the Edge Function's 256 MB.
+ */
+export const MAX_INLINE_VIDEO_BYTES = 40_000_000;
 const DOWNLOAD_TIMEOUT_MS = 25_000;
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';

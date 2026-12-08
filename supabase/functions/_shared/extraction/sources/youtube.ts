@@ -37,7 +37,7 @@ export interface YouTubeMeta {
 /**
  * The URL the video step may send to the model, or undefined to keep the video out.
  *
- * AI Studio fetches YouTube links itself, so the inline 20 MB cap never trims a long
+ * AI Studio fetches YouTube links itself, so the inline 40 MB cap never trims a long
  * video and the model would bill every frame of a multi-hour upload. Other platforms
  * treat an unknown length as "not too long"; for YouTube it means "don't send".
  * Known lengths over the limit still get a URL so the ladder's too-long path

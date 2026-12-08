@@ -119,3 +119,28 @@ Deno.test('readBodyCapped returns the body under the cap and null over it', asyn
   assertEquals(await readBodyCapped(new Response('hello'), 10), new TextEncoder().encode('hello'));
   assertEquals(await readBodyCapped(new Response('x'.repeat(11)), 10), null);
 });
+
+/** A streamed body in the given chunks, with a content-length that may be wrong. */
+function chunkedResponse(chunks: string[], contentLength?: number): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+  const headers = contentLength === undefined ? undefined : { 'content-length': String(contentLength) };
+  return new Response(body, { headers });
+}
+
+Deno.test('readBodyCapped reads a body whose content-length is right, short or too long', async () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  assertEquals(await readBodyCapped(chunkedResponse(['abc', 'def'], 6), 10), bytes('abcdef'));
+  // Fewer bytes than declared: only what arrived.
+  assertEquals(await readBodyCapped(chunkedResponse(['abc'], 6), 10), bytes('abc'));
+  // More bytes than declared: all of them, as long as they fit under the cap.
+  assertEquals(await readBodyCapped(chunkedResponse(['abc', 'def', 'gh'], 4), 10), bytes('abcdefgh'));
+  assertEquals(await readBodyCapped(chunkedResponse(['abc', 'def', 'ghijk'], 4), 10), null);
+  // A declared length over the cap doesn't preallocate and still stops at the cap.
+  assertEquals(await readBodyCapped(chunkedResponse(['abc'], 99), 10), bytes('abc'));
+});

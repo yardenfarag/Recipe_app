@@ -76,7 +76,7 @@ Deno.test('photo tasks use Sonnet with low reasoning; text tasks use Luna with n
   assertEquals(resolveTaskModel('photo'), { model: 'anthropic/claude-sonnet-5.5', fallbacks: ['openai/gpt-6.1-sol'], reasoning: 'low' });
   assertEquals(resolveTaskModel('text'), { model: 'openai/gpt-6-luna', fallbacks: ['anthropic/claude-haiku-5.5'], reasoning: 'none' });
   assertEquals(resolveTaskModel('translate'), { model: 'openai/gpt-6.2-sol', fallbacks: ['openai/gpt-6-luna'], reasoning: 'low' });
-  assertEquals(resolveTaskModel('content_gate'), { model: 'thinkingmachines/inkling-2-mini', fallbacks: ['mistralai/mistral-small-2603'], reasoning: 'none' });
+  assertEquals(resolveTaskModel('content_gate'), { model: 'mistralai/mistral-small-2603', fallbacks: ['thinkingmachines/inkling-2-mini'], reasoning: 'none' });
   assertEquals(resolveTaskModel('video'), {
     model: 'meta/muse-ember',
     fallbacks: ['google/gemini-3.5-flash', 'qwen/qwen3.8-omni-flash'],

@@ -129,9 +129,11 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   translate_background: { model: TERRA, fallbacks: [QWEN_MAX], reasoning: 'low' },
   // Bake-off: 6.1 Sol still ranked first for text prompts, ahead of 6.2 Sol.
   invent_text: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
-  // Bake-off: 30/30 vs Mistral's 29/30, same speed, a third of the price. Its providers are small,
-  // so Mistral stays as the fallback.
-  content_gate: { model: INKLING_MINI, fallbacks: [MISTRAL_SMALL], reasoning: 'none' },
+  // Inkling 2 Mini led the bake-off (30/30 vs Mistral's 29/30) and ran from 23 Nov to 8 Dec 2026, but in
+  // production it rejected 3.2% of extract posts against Mistral's 0.2%, and it turned away plain food captions
+  // ("Viral Cheesecake Yogurt Hack", a peanut-butter burger) 2 and 3 times in 5. Mistral passed both 10 times
+  // in 10. A wrong "not food" stops an import outright, so Mistral is the primary again; Inkling only on errors.
+  content_gate: { model: MISTRAL_SMALL, fallbacks: [INKLING_MINI], reasoning: 'none' },
   // Bake-off: on uploaded clips (Instagram, TikTok, Facebook) Muse Ember matched Gemini 3.5 Flash's
   // ingredient recall (69%; 78% on Hebrew) at about 1/18 the cost. Gemini is the first fallback, and
   // the only model for YouTube, which goes as a URL (urlVideoModel).

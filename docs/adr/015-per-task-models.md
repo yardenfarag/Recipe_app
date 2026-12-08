@@ -27,7 +27,7 @@ Two production facts shaped the design. OpenRouter rejects the whole request whe
 - Every request sets `provider.require_parameters: true` so hosts that ignore `response_format` are skipped, and `provider.ignore: ['azure']` for `anthropic/*` models, whose Azure host cuts JSON off with a content filter.
 - Sonnet 5.5 and GPT-6.1 Sol reject `reasoning: none`, so their tasks send `low`.
 - A top-level JSON array is unwrapped to its first object when the schema asks for an object (Qwen wraps most video answers).
-- **Video goes through OpenRouter.** `videoInput.ts` resolves the clip: YouTube URLs pass through as `video_url`; every other clip is downloaded in the function (20 MB cap, 25 s) and sent inline as a base64 `video_url`. Instagram's CDN serves the clip to a browser-style fetch, so the paid ScrapeCreators `download_media` copy is only fetched when the CDN refuses (it used to be fetched every time, about 10 extra credits per video rung). Clips that cannot be downloaded or are too large skip the video rung, as before.
+- **Video goes through OpenRouter.** `videoInput.ts` resolves the clip: YouTube URLs pass through as `video_url`; every other clip is downloaded in the function (40 MB cap since Dec 2026, was 20 MB; 25 s) and sent inline as a base64 `video_url`. Instagram's CDN serves the clip to a browser-style fetch, so the paid ScrapeCreators `download_media` copy is only fetched when the CDN refuses (it used to be fetched every time, about 10 extra credits per video rung). Clips that cannot be downloaded or are too large skip the video rung, as before.
 - **Native Gemini is removed.** `geminiClient.ts` is deleted and `GEMINI_API_KEY` is no longer read.
 - **Cost** is recorded from OpenRouter's `usage.cost` on every call (`LlmUsageSnapshot.costUsd`). The rate table in `pricing.ts` is only a fallback and now has a row for every default slug.
 - `llmClient_test.ts` has a live test that checks every default slug against `GET /api/v1/models`. Run it before deploying a model change.
@@ -36,6 +36,6 @@ Two production facts shaped the design. OpenRouter rejects the whole request whe
 
 - One secret for all AI: `OPENROUTER_API_KEY`. Fewer moving parts, one bill, one place to change models.
 - Text extraction and the food gate get several seconds faster; translation quality in Hebrew improves; photo extraction gets more accurate at a higher per-call cost that the credit already covers.
-- Video needs the function to download the clip. That adds a few seconds and memory per video rung, and clips over 20 MB have no video rung at all. Qwen as a fallback is slow (about a minute); the rung's 120 s budget covers the normal case.
+- Video needs the function to download the clip. That adds a few seconds and memory per video rung, and clips over 40 MB (20 MB until Dec 2026) have no video rung at all. Instagram offers no smaller quality, so at 20 MB Reels of about 80 s and longer failed; Muse Ember and Gemini 3.5 Flash read a 35.8 MB clip inline through OpenRouter. Qwen as a fallback is slow (about a minute); the rung's 120 s budget covers the normal case.
 - Sonnet 5.5 refuses some harmless captions outright. The fallback catches most of these; refusals are logged as `OpenRouter returned no content` with the finish reason.
 - Rerun the eval (`eval/README.md`) when a default changes, and keep `eval/models.ts` in step with `TASK_MODELS`.
