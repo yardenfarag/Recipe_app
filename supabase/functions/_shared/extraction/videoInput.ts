@@ -12,6 +12,7 @@ import { isInstagramCdnUrl, resolveInstagramVideoForModel } from './sources/inst
 import type { LlmPart } from '../llm/llmClient.ts';
 import type { Platform } from './platform.ts';
 import { readBodyCapped, safeFetch } from '../core/safeFetch.ts';
+import { estimateClipBytes, videoMemory, type VideoMemoryLease } from './videoMemory.ts';
 
 /**
  * Inline video cap. It was 20 MB (Gemini's limit on its own API) until Dec 2026, and Instagram has no smaller
@@ -30,11 +31,27 @@ export type VideoSkipReason =
   | 'instagram_unavailable'
   | 'download_failed'
   | 'too_large'
-  | 'not_video';
+  | 'not_video'
+  /** No room in the worker's video budget before the deadline (videoMemory.ts). */
+  | 'busy';
 
 export type ResolvedVideoPart =
-  | { part: LlmPart; usedInstagramVideoDownload: boolean; bytes: number | null }
+  | {
+    part: LlmPart;
+    usedInstagramVideoDownload: boolean;
+    bytes: number | null;
+    /** Holds the clip's room in the worker's budget: release it once the model call has ended. */
+    lease: VideoMemoryLease | null;
+  }
   | { part: null; usedInstagramVideoDownload: boolean; reason: VideoSkipReason };
+
+/** Options for a download that waits for room in the worker's video budget (videoMemory.ts). */
+export type VideoBudgetOptions = {
+  /** The video's length, for the size reserved before the download. */
+  durationSeconds?: number | null;
+  /** Give up waiting for room at this time (ms since epoch). */
+  waitUntil?: number;
+};
 
 export function isYouTubeUrl(url: string): boolean {
   try {
@@ -60,15 +77,21 @@ function safeHost(url: string): string | null {
   }
 }
 
-/** Downloads a clip and returns it as an inline video part, or null with the reason. */
+/**
+ * Downloads a clip and returns it as an inline video part, or null with the reason. The clip's room in the
+ * worker's video budget is reserved first; on success the caller owns the lease and must release it.
+ */
 export async function downloadVideoAsPart(
   url: string,
-  options: { referer?: string; maxBytes?: number } = {},
-): Promise<{ part: LlmPart; bytes: number } | { part: null; reason: VideoSkipReason }> {
+  options: { referer?: string; maxBytes?: number } & VideoBudgetOptions = {},
+): Promise<{ part: LlmPart; bytes: number; lease: VideoMemoryLease } | { part: null; reason: VideoSkipReason }> {
   const maxBytes = options.maxBytes ?? MAX_INLINE_VIDEO_BYTES;
+  const lease = await videoMemory.reserve(estimateClipBytes(options.durationSeconds, maxBytes), options.waitUntil);
+  if (!lease) return { part: null, reason: 'busy' };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
   const started = Date.now();
+  let kept = false;
   try {
     const headers: Record<string, string> = { 'User-Agent': USER_AGENT, Accept: 'video/*,*/*;q=0.8' };
     if (options.referer) headers.Referer = options.referer;
@@ -101,7 +124,9 @@ export async function downloadVideoAsPart(
       ms: Date.now() - started,
     });
     // Raw bytes: llmClient writes their base64 straight into the request body (encodeRequestBody).
-    return { part: { videoBytes: bytes, mimeType }, bytes: bytes.byteLength };
+    lease.resize(bytes.byteLength);
+    kept = true;
+    return { part: { videoBytes: bytes, mimeType }, bytes: bytes.byteLength, lease };
   } catch (err) {
     console.warn('[video] download failed', {
       host: safeHost(url),
@@ -112,6 +137,7 @@ export async function downloadVideoAsPart(
     return { part: null, reason: 'download_failed' };
   } finally {
     clearTimeout(timeout);
+    if (!kept) lease.release();
   }
 }
 
@@ -123,23 +149,31 @@ export async function downloadVideoAsPart(
  *   download fine from the function; when the CDN refuses, a ScrapeCreators-
  *   hosted copy (download_media, ~10 extra credits) is fetched instead.
  */
-export async function resolveVideoPart(input: {
-  platform: Platform;
-  sourceUrl: string;
-  videoUrl?: string;
-}): Promise<ResolvedVideoPart> {
+export async function resolveVideoPart(
+  input: {
+    platform: Platform;
+    sourceUrl: string;
+    videoUrl?: string;
+    durationSeconds?: number;
+  },
+  options: { waitUntil?: number } = {},
+): Promise<ResolvedVideoPart> {
   const videoUri = input.videoUrl?.trim();
   if (!videoUri) return { part: null, usedInstagramVideoDownload: false, reason: 'no_url' };
 
   if (isYouTubeUrl(videoUri)) {
-    return { part: { fileData: { fileUri: videoUri } }, usedInstagramVideoDownload: false, bytes: null };
+    return { part: { fileData: { fileUri: videoUri } }, usedInstagramVideoDownload: false, bytes: null, lease: null };
   }
 
-  const direct = await downloadVideoAsPart(videoUri, { referer: refererFor(input.platform) });
+  const budget = { durationSeconds: input.durationSeconds, waitUntil: options.waitUntil };
+  const direct = await downloadVideoAsPart(videoUri, { referer: refererFor(input.platform), ...budget });
   if (direct.part) {
-    return { part: direct.part, usedInstagramVideoDownload: false, bytes: direct.bytes };
+    return { part: direct.part, usedInstagramVideoDownload: false, bytes: direct.bytes, lease: direct.lease };
   }
-  if (direct.reason === 'too_large' || input.platform !== 'instagram' || !isInstagramCdnUrl(videoUri)) {
+  if (
+    direct.reason === 'too_large' || direct.reason === 'busy' || input.platform !== 'instagram' ||
+    !isInstagramCdnUrl(videoUri)
+  ) {
     return { part: null, usedInstagramVideoDownload: false, reason: direct.reason };
   }
 
@@ -163,9 +197,9 @@ export async function resolveVideoPart(input: {
   if (!hosted || isInstagramCdnUrl(hosted)) {
     return { part: null, usedInstagramVideoDownload: true, reason: 'instagram_unavailable' };
   }
-  const viaHosted = await downloadVideoAsPart(hosted);
+  const viaHosted = await downloadVideoAsPart(hosted, budget);
   if (!viaHosted.part) {
     return { part: null, usedInstagramVideoDownload: true, reason: viaHosted.reason };
   }
-  return { part: viaHosted.part, usedInstagramVideoDownload: true, bytes: viaHosted.bytes };
+  return { part: viaHosted.part, usedInstagramVideoDownload: true, bytes: viaHosted.bytes, lease: viaHosted.lease };
 }
