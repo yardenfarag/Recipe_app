@@ -15,7 +15,7 @@ import {
   type RenderedEmail,
 } from './render.ts';
 import { totalCredits } from './purchase.ts';
-import { EMAIL_CATEGORY, EMAIL_FROM, sendEmail, sendOnce, teamCopy } from './send.ts';
+import { EMAIL_CATEGORY, EMAIL_FROM, isSendableAddress, sendEmail, sendOnce, teamCopy } from './send.ts';
 
 const SUPABASE_URL = 'https://example.supabase.co';
 const UNSUBSCRIBE = {
@@ -40,6 +40,41 @@ function allKinds(locale: (typeof EMAIL_LOCALES)[number]): RenderedEmail[] {
     }),
   ];
 }
+
+Deno.test('isSendableAddress: ordinary addresses pass', () => {
+  for (
+    const address of [
+      'cook@example.com',
+      'first.last+pinch@mail.example.co.il',
+      "o'brien@example.ie",
+      'a@b.io',
+      'user@xn--bcher-kva.example',
+      ' cook@example.com ',
+    ]
+  ) {
+    assert(isSendableAddress(address), address);
+  }
+});
+
+Deno.test('isSendableAddress: addresses Resend refuses are caught', () => {
+  for (
+    const address of [
+      'name.@example.com', // 7 Dec 2026: a dot before the @
+      '.name@example.com',
+      'na..me@example.com',
+      'name@example',
+      'name@-example.com',
+      'name@example..com',
+      'name@@example.com',
+      'na me@example.com',
+      '@example.com',
+      'name@',
+      '',
+    ]
+  ) {
+    assertEquals(isSendableAddress(address), false, address);
+  }
+});
 
 Deno.test('pickLocale falls back to English', () => {
   assertEquals(pickLocale('he'), 'he');
@@ -385,6 +420,28 @@ Deno.test('sendOnce skips an optional email for an account that opted out', asyn
     );
     assertEquals(subscribed.reads, ['profiles', 'email_sends']);
     assertEquals(sends, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+Deno.test('sendOnce skips an address Resend would refuse, without calling it', async () => {
+  Deno.env.set('RESEND_API_KEY', 're_test');
+  let sends = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (() => {
+    sends++;
+    return Promise.resolve(new Response(JSON.stringify({ message: 'Invalid `to` field.' }), { status: 422 }));
+  }) as typeof fetch;
+  try {
+    const email = renderWelcomeEmail({ locale: 'en', unsubscribe: UNSUBSCRIBE });
+    const out = onceAdmin(false);
+    assertEquals(
+      await sendOnce(out.admin, { kind: 'welcome', dedupeKey: 'u1', userId: 'u1', to: 'name.@b.co', email }),
+      false,
+    );
+    assertEquals(sends, 0);
+    assertEquals(out.inserted, []);
   } finally {
     globalThis.fetch = realFetch;
   }

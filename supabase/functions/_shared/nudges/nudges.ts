@@ -6,6 +6,7 @@ import type { Db } from '../core/supabaseAdmin.ts';
 import { fill, pickLocale, type EmailLocale } from '../email/copy.ts';
 import { NUDGE_COPY, type NudgeKind } from '../email/nudgeCopy.ts';
 import { APP_URL, renderNudgeEmail, type RenderedEmail } from '../email/render.ts';
+import { isSendableAddress } from '../email/send.ts';
 import { unsubscribeLinks } from '../email/unsubscribe.ts';
 import type { PushMessage, PushResult } from './expoPush.ts';
 
@@ -120,7 +121,8 @@ export async function runNudges(deps: NudgeDeps): Promise<NudgeRunResult> {
         }
       }
 
-      if (!row.email_sent && row.email && row.unsubscribe_token) {
+      // An address Resend refuses would fail on every run (isSendableAddress).
+      if (!row.email_sent && row.email && isSendableAddress(row.email) && row.unsubscribe_token) {
         try {
           const unsubscribe = unsubscribeLinks(deps.functionsBase, row.user_id, row.unsubscribe_token, locale);
           // sendEmail adds the one-click unsubscribe headers (RFC 8058) from the email itself.
