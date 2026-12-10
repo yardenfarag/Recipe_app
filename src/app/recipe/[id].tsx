@@ -89,7 +89,8 @@ export default function RecipeDetailScreen() {
     translating,
     waitingForTranslation,
     translationError,
-    applyManualTranslation,
+    showManualTranslation,
+    persistTranslation,
     loadCached,
   } = useLocalizedRecipe(recipe ?? null, recipe?.id);
 
@@ -467,9 +468,8 @@ export default function RecipeDetailScreen() {
         localizedContent={displayContent}
         localizedLanguage={activeLanguage}
         translating={translating}
-        onTranslationPersist={(language, content) => {
-          return applyManualTranslation(language, content);
-        }}
+        onTranslationPersist={persistTranslation}
+        onTranslationShown={showManualTranslation}
         getCachedTranslation={loadCached}
       />
       {savedMoment === 'flight' ? (

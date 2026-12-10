@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '@/components/ui/Pressable';
 
 import { SheetModal } from '@/components/SheetModal';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
@@ -32,10 +33,11 @@ interface RecipeTranslateModalProps {
     language: RecipeLanguageCode,
   ) => Promise<RecipeTranslationContent | null> | RecipeTranslationContent | null;
   onClose: () => void;
-  onApply: (
-    result: TranslatedRecipePayload,
-    language: RecipeLanguageCode,
-  ) => void | Promise<void>;
+  /** Saves the picked translation while the sheet is open; if it throws, the sheet says so and stays. */
+  onSave?: (result: TranslatedRecipePayload, language: RecipeLanguageCode) => Promise<void>;
+  /** Puts the saved translation on screen, once the sheet has gone (iOS stall, PIN-207). */
+  onApply: (result: TranslatedRecipePayload, language: RecipeLanguageCode) => void;
+  /** Goes back to the recipe's own language, once the sheet has gone. */
   onShowOriginal: () => void;
 }
 
@@ -51,6 +53,7 @@ export function RecipeTranslateModal({
   activeLanguage,
   getCachedTranslation,
   onClose,
+  onSave,
   onApply,
   onShowOriginal,
 }: RecipeTranslateModalProps) {
@@ -60,10 +63,18 @@ export function RecipeTranslateModal({
   const { chevronForward } = useRtl();
   const [loadingLanguage, setLoadingLanguage] = useState<RecipeLanguageCode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const sheetGone = useAfterSheetDismiss();
 
   function handleClose() {
     if (loadingLanguage) return;
     setError(null);
+    onClose();
+  }
+
+  async function saveAndClose(recipe: TranslatedRecipePayload, language: RecipeLanguageCode) {
+    await onSave?.(recipe, language);
+    setError(null);
+    sheetGone.run(() => onApply(recipe, language));
     onClose();
   }
 
@@ -80,15 +91,7 @@ export function RecipeTranslateModal({
     try {
       const cached = (await getCachedTranslation?.(language)) ?? null;
       if (cached) {
-        await onApply(
-          {
-            ...cached,
-            ingredients: localizeIngredientUnits(cached.ingredients, language),
-          },
-          language,
-        );
-        setError(null);
-        onClose();
+        await saveAndClose({ ...cached, ingredients: localizeIngredientUnits(cached.ingredients, language) }, language);
         return;
       }
 
@@ -105,9 +108,7 @@ export function RecipeTranslateModal({
         return;
       }
 
-      await onApply(result.recipe, language);
-      setError(null);
-      onClose();
+      await saveAndClose(result.recipe, language);
     } catch {
       setError(t('recipe.translationSaveFailed'));
       announce(t('recipe.translationSaveFailed'));
@@ -118,7 +119,7 @@ export function RecipeTranslateModal({
 
   function handleShowOriginal() {
     if (loadingLanguage) return;
-    onShowOriginal();
+    sheetGone.run(onShowOriginal);
     setError(null);
     onClose();
   }
@@ -128,6 +129,7 @@ export function RecipeTranslateModal({
       trackId="recipe_translate.sheet"
       visible={visible}
       onClose={handleClose}
+      onDismiss={sheetGone.onDismiss}
       title={t('recipe.translateTitle')}
       maxWidth={480}
     >
