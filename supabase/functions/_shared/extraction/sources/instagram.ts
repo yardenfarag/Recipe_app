@@ -174,16 +174,27 @@ export async function fetchInstagramMediaWithFallback(
 }
 
 /**
- * ScrapeCreators sometimes takes longer than 15 s on a post it answers quickly a moment later, so a
- * timeout gets one more try before the user sees an error.
+ * Most posts answer in 3-7 s, but some take longer every time: an older reel took 18-19 s on each try
+ * (Dec 2026), so a 15 s limit failed it twice. The first try waits 30 s.
  */
+export const INSTAGRAM_POST_TIMEOUT_MS = 30_000;
+/**
+ * ScrapeCreators sometimes stalls on a post it answers quickly a moment later, so a timeout gets one
+ * shorter try before the user sees an error. At most 45 s in all, well inside extract-recipe's deadline.
+ */
+export const INSTAGRAM_POST_RETRY_TIMEOUT_MS = 15_000;
+
 async function getInstagramPostRetryingTimeout(fetchUrl: string): Promise<Record<string, unknown>> {
   try {
-    return await scrapeCreatorsGet<Record<string, unknown>>('/v1/instagram/post', { url: fetchUrl });
+    return await scrapeCreatorsGet<Record<string, unknown>>('/v1/instagram/post', { url: fetchUrl }, {
+      timeoutMs: INSTAGRAM_POST_TIMEOUT_MS,
+    });
   } catch (err) {
     if (!isScrapeCreatorsTimeout(err)) throw err;
     console.warn('[instagram] scrapeCreators timed out, retrying once', { fetchUrl });
-    return await scrapeCreatorsGet<Record<string, unknown>>('/v1/instagram/post', { url: fetchUrl });
+    return await scrapeCreatorsGet<Record<string, unknown>>('/v1/instagram/post', { url: fetchUrl }, {
+      timeoutMs: INSTAGRAM_POST_RETRY_TIMEOUT_MS,
+    });
   }
 }
 
