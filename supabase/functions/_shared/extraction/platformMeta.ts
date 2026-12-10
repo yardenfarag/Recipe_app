@@ -19,6 +19,8 @@ export interface PlatformMeta {
   topComments: PostComment[];
   /** Direct MP4/CDN URL for the video step of the ladder. */
   videoUrl?: string;
+  /** A photo post's slides, in order (TikTok photo mode, slides.ts). Such a post has no `videoUrl`. */
+  slideUrls?: string[];
   /** ScrapeCreators credits this fetch spent on top of the platform's usual estimate (YouTube transcript). */
   scrapeCredits?: number;
   /** Source video length in seconds when the platform reports it. */
