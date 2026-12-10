@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
@@ -33,12 +34,21 @@ export function PlanMyWeekSheet(props: {
   libraryStatus: (meals: PlanMeal[]) => LibraryOnlyStatus;
   hasMeals: boolean;
   onSavePrefs: (prefs: MealPlanPrefs) => Promise<void>;
-  onFill: (request: FillRequest) => Promise<FillOutcome>;
+  /** Fills the plan; `showWhen` gets the step that puts the new week on screen, to run once the sheet has gone. */
+  onFill: (request: FillRequest, showWhen: (show: () => void) => void) => Promise<FillOutcome>;
 }) {
   const { t } = useTranslation();
+  // The filled week goes on screen once the sheet has gone (iOS stall, PIN-207). Held here: Body unmounts on close.
+  const sheetGone = useAfterSheetDismiss();
   return (
-    <SheetModal visible={props.visible} onClose={props.onClose} title={t('plan.fill.title')} trackId="plan.fill">
-      {props.visible ? <Body {...props} /> : null}
+    <SheetModal
+      visible={props.visible}
+      onClose={props.onClose}
+      onDismiss={sheetGone.onDismiss}
+      title={t('plan.fill.title')}
+      trackId="plan.fill"
+    >
+      {props.visible ? <Body {...props} showWhen={sheetGone.run} /> : null}
     </SheetModal>
   );
 }
@@ -53,7 +63,8 @@ function Body({
   onSavePrefs,
   onFill,
   onClose,
-}: Parameters<typeof PlanMyWeekSheet>[0]) {
+  showWhen,
+}: Parameters<typeof PlanMyWeekSheet>[0] & { showWhen: (show: () => void) => void }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const type = useTypography();
@@ -90,7 +101,7 @@ function Body({
         useHub: useHub || hubForced,
         leftovers,
         adjust: { ...adjust, skipFoods },
-      });
+      }, showWhen);
       if (outcome.filled === 0 && outcome.empty === 0) {
         setError(t('plan.fill.nothingToFill'));
         setBusy(false);

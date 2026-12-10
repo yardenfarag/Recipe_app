@@ -5,6 +5,7 @@ import { Pressable } from '@/components/ui/Pressable';
 
 import { SheetModal } from '@/components/SheetModal';
 import { TextInput } from '@/components/text-input';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 
@@ -28,6 +29,7 @@ export function CookedNoteModal({
   const { colors } = useThemePreference();
   const { textAlign } = useRtl();
   const [draft, setDraft] = useState(initialValue);
+  const sheetGone = useAfterSheetDismiss();
 
   useEffect(() => {
     if (!visible) return;
@@ -39,6 +41,7 @@ export function CookedNoteModal({
       trackId="cooked_note.sheet"
       visible={visible}
       onClose={onClose}
+      onDismiss={sheetGone.onDismiss}
       title={t('recipe.cookedNoteTitle')}
       maxWidth={480}
       showCloseButton={false}
@@ -50,7 +53,9 @@ export function CookedNoteModal({
       headerRight={
         <Pressable trackId="cooked_note.save"
           onPress={() => {
-            onSave(draft.trim());
+            // The note lands on the recipe once the sheet has gone (iOS stall, PIN-207).
+            const note = draft.trim();
+            sheetGone.run(() => onSave(note));
             onClose();
           }}
           hitSlop={12}

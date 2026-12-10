@@ -29,7 +29,10 @@ type SheetModalProps = {
   trackId?: string;
   /** Called once the modal is really on screen (the `Modal`'s own `onShow`). */
   onShow?: () => void;
-  /** iOS: called once the native sheet has finished going away (the `Modal`'s own `onDismiss`). */
+  /**
+   * iOS: called once the native sheet has finished going away (the `Modal`'s own `onDismiss`). A sheet that changes
+   * the screen behind it as it closes passes `useAfterSheetDismiss().onDismiss` here (PIN-207).
+   */
   onDismiss?: () => void;
 };
 

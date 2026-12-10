@@ -127,8 +127,17 @@ export function useMealPlan(week: PlanWeek) {
     [userId],
   );
 
+  /**
+   * Fills the plan and then shows it. `showWhen` decides when the week on screen catches up: the "Plan my week"
+   * sheet holds it until the sheet has gone (iOS stall, PIN-207). By default it happens before `fill` resolves.
+   */
   const fill = useCallback(
-    async (request: FillRequest, onlySlot?: { date: string; meal: PlanMeal }, exclude: string[] = []): Promise<FillOutcome> => {
+    async (
+      request: FillRequest,
+      onlySlot?: { date: string; meal: PlanMeal },
+      exclude: string[] = [],
+      showWhen?: (show: () => void) => void,
+    ): Promise<FillOutcome> => {
       if (!userId || !entries) return { filled: 0, empty: 0, reasons: {}, savedHubRecipes: false };
       // The whole Library first: planning from a part of it would bring in Hub recipes the cook already has.
       await whenLibraryLoaded();
@@ -165,9 +174,13 @@ export function useMealPlan(week: PlanWeek) {
         onlySlot,
         exclude,
       );
-      setReasons((previous) => ({ ...previous, ...outcome.reasons }));
-      if (outcome.savedHubRecipes) void refreshRecipes();
-      await load();
+      const show = async () => {
+        setReasons((previous) => ({ ...previous, ...outcome.reasons }));
+        if (outcome.savedHubRecipes) void refreshRecipes();
+        await load();
+      };
+      if (showWhen) showWhen(() => void show());
+      else await show();
       return outcome;
     },
     [entries, homeNames, language, load, refreshRecipes, userId, whenLibraryLoaded],

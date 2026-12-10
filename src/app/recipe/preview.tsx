@@ -90,7 +90,7 @@ export default function RecipePreviewScreen() {
     translating,
     waitingForTranslation,
     translationError,
-    applyManualTranslation,
+    showManualTranslation,
   } = useLocalizedRecipe(recipeToSave, undefined);
 
   // As on the saved recipe's page: a translation that failed says why, and the recipe shows in its own language.
@@ -334,9 +334,10 @@ export default function RecipePreviewScreen() {
         localizedLanguage={activeLanguage}
         translating={translating}
         onTranslationPersist={(language, content) => {
+          // Not saved yet: the translation goes with the recipe when it is saved.
           pendingTranslation.current = { language, content };
-          return applyManualTranslation(language, content);
         }}
+        onTranslationShown={showManualTranslation}
       />
     </Screen>
   );
