@@ -26,6 +26,7 @@ import { resolvePinterestShortLink } from '../_shared/extraction/sources/pintere
 import { detectPlatform, LIVE_PLATFORMS, type Platform } from '../_shared/extraction/platform.ts';
 import type { PlatformMeta } from '../_shared/extraction/platformMeta.ts';
 import { keepUploadedPhoto } from '../_shared/extraction/persistThumbnail.ts';
+import { imageLinkAsPhoto } from '../_shared/extraction/imageLink.ts';
 import { GUEST_EXTRACT_LIMIT } from '../_shared/llm/pricing.ts';
 import {
   canStartExtract,
@@ -63,6 +64,12 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
   const started = startedAt;
   const { guestInstallId, requestId, language, alreadyGated, canClarify, clarificationReply } = input;
   let { url, imageBase64, imageMime } = input;
+
+  // A link straight to a picture is guessed from like an uploaded photo (imageLink.ts).
+  if (!imageBase64 && detectPlatform(url) === 'web') {
+    const picture = await imageLinkAsPhoto(url);
+    if (picture) ({ base64: imageBase64, mimeType: imageMime } = picture);
+  }
 
   const platform: Platform = imageBase64 ? 'photo' : detectPlatform(url);
   if (platform !== 'photo' && !LIVE_PLATFORMS.includes(platform)) {

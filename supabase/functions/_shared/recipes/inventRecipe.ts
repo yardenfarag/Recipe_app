@@ -18,6 +18,8 @@ import { formatMaxVideoDurationLabel, isVideoTooLong } from '../extraction/video
 
 const TEXT_TIMEOUT_MS = 45_000;
 const VIDEO_TIMEOUT_MS = 120_000;
+/** The longest a guess waits for room in the worker's video budget (videoMemory.ts) before skipping the clip. */
+const VIDEO_ROOM_WAIT_MS = 30_000;
 const IMAGE_TIMEOUT_MS = 45_000;
 const MAX_OUTPUT_TOKENS = 6_144;
 const MAX_DESCRIPTION_CHARS = 10_000;
@@ -230,7 +232,7 @@ async function inventWithVideo(
     return inventFromParts(input, language, TEXT_TIMEOUT_MS, 'text');
   }
 
-  const video = await resolveVideoPart(input);
+  const video = await resolveVideoPart(input, { waitUntil: Date.now() + VIDEO_ROOM_WAIT_MS });
   if (!video.part) {
     console.log('[invent] skipping video — no usable video', { reason: video.reason });
     return {
@@ -240,8 +242,13 @@ async function inventWithVideo(
     };
   }
 
-  const result = await inventFromParts(input, language, VIDEO_TIMEOUT_MS, 'video', [video.part]);
-  return { ...result, usedInstagramVideoDownload: video.usedInstagramVideoDownload };
+  try {
+    const result = await inventFromParts(input, language, VIDEO_TIMEOUT_MS, 'video', [video.part]);
+    return { ...result, usedInstagramVideoDownload: video.usedInstagramVideoDownload };
+  } finally {
+    // Gives the clip's room in the worker's video budget back (videoMemory.ts).
+    video.lease?.release();
+  }
 }
 
 function buildInventContext(input: ExtractInput): string {

@@ -46,6 +46,7 @@ import {
 import type { PlatformMeta } from '../_shared/extraction/platformMeta.ts';
 import { keepUploadedPhoto, persistSocialThumbnail } from '../_shared/extraction/persistThumbnail.ts';
 import { resolvePhotoCover } from '../_shared/extraction/photoCover.ts';
+import { imageLinkAsPhoto } from '../_shared/extraction/imageLink.ts';
 import {
   type DecodedPdf,
   extractRecipeFromPdf,
@@ -171,8 +172,15 @@ async function extractRecipe(
   const started = startedAt;
   const deadlineAt = started + RESPONSE_DEADLINE_MS;
   const ladderDeadlineAt = deadlineAt - AFTER_LADDER_MS;
-  const { imageBase64, imageMime, pdf, recipeText, guestInstallId, requestId, forceExtract } = input;
+  const { pdf, recipeText, guestInstallId, requestId, forceExtract } = input;
+  let { imageBase64, imageMime } = input;
   let url = input.url;
+
+  // A link straight to a picture is Snapped like an uploaded photo (imageLink.ts).
+  if (!imageBase64 && !pdf && recipeText === null && detectPlatform(url) === 'web') {
+    const picture = await imageLinkAsPhoto(url);
+    if (picture) ({ base64: imageBase64, mimeType: imageMime } = picture);
+  }
 
   const platform: InputPlatform = recipeText !== null
     ? 'text'
@@ -523,6 +531,10 @@ async function extractRecipe(
         );
       }
       if (gate.status === 'error') {
+        // The food check only saves the cost of reading posts that aren't food. When both its models fail
+        // (Mistral stalled past 20 s on 10 Dec 2026 and the import failed), the import goes on as if the
+        // check had said "mixed": a post with no recipe still ends as "No recipe found", with no charge.
+        console.warn('[extract-recipe] food check failed; importing without it', { error: gate.error.slice(0, 200) });
         await logUsageEvent(admin, {
           userId,
           guestInstallId: userId ? null : guestInstallId,
@@ -532,39 +544,30 @@ async function extractRecipe(
           tokensCharged: 0,
           durationMs: Date.now() - started,
           errorMessage: gate.error.slice(0, 500),
-          metadata: textMetadata(recipeText),
+          metadata: { job: 'extract', went_on_without_check: true, ...textMetadata(recipeText) },
         });
-        return jsonResponse(
-          {
-            status: 'failed' as ExtractionStatus,
-            platform,
-            code: 'gate_unavailable',
-            message: 'Could not check if this is food. Please try again.',
+      } else {
+        gateKind = gate.kind;
+        dishGuess = gate.dishGuess;
+
+        await logUsageEvent(admin, {
+          userId,
+          guestInstallId: userId ? null : guestInstallId,
+          action: 'content_gate',
+          platform,
+          status: gate.kind === 'unrelated' ? 'rejected' : 'ok',
+          usages: gate.usages,
+          tokensCharged: 0,
+          durationMs: Date.now() - started,
+          metadata: {
+            kind: gate.kind,
+            dish_guess: gate.dishGuess,
+            job: 'extract',
+            ...secondOpinionMetadata(gate.secondOpinion),
+            ...textMetadata(recipeText),
           },
-          503,
-        );
+        });
       }
-
-      gateKind = gate.kind;
-      dishGuess = gate.dishGuess;
-
-      await logUsageEvent(admin, {
-        userId,
-        guestInstallId: userId ? null : guestInstallId,
-        action: 'content_gate',
-        platform,
-        status: gate.kind === 'unrelated' ? 'rejected' : 'ok',
-        usages: gate.usages,
-        tokensCharged: 0,
-        durationMs: Date.now() - started,
-        metadata: {
-          kind: gate.kind,
-          dish_guess: gate.dishGuess,
-          job: 'extract',
-          ...secondOpinionMetadata(gate.secondOpinion),
-          ...textMetadata(recipeText),
-        },
-      });
     }
 
     let extractRoute: ExtractRoute | null = null;

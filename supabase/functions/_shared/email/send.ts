@@ -22,6 +22,24 @@ export function teamCopy(raw: string | null | undefined = Deno.env.get('EMAIL_BC
   return [/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) ? value : SUPPORT_INBOX];
 }
 
+// Dot-atom (RFC 5322): words joined by single dots, so no dot first, last or twice in a row. Non-ASCII is let through.
+const LOCAL_WORD = String.raw`[A-Za-z0-9!#$%&'*+/=?^_\x60{|}~\-\u0080-\uFFFF]+`;
+const DOMAIN_LABEL = String.raw`[A-Za-z0-9\u0080-\uFFFF](?:[A-Za-z0-9\-\u0080-\uFFFF]*[A-Za-z0-9\u0080-\uFFFF])?`;
+const SENDABLE_ADDRESS = new RegExp(
+  String.raw`^${LOCAL_WORD}(?:\.${LOCAL_WORD})*@(?:${DOMAIN_LABEL}\.)+${DOMAIN_LABEL}$`,
+);
+
+/**
+ * False for an address Resend refuses ("Invalid `to` field", 422). Sign-up lets some through: on 7 Dec 2026 an
+ * account was created as `name.@example.com`, and its welcome email failed every 5 minutes for two days. Such an
+ * address is skipped, not retried: it will never be sent to.
+ */
+export function isSendableAddress(address: string): boolean {
+  const value = address.trim();
+  const at = value.lastIndexOf('@');
+  return value.length <= 254 && at > 0 && at <= 64 && SENDABLE_ADDRESS.test(value);
+}
+
 export class EmailSendError extends Error {
   constructor(
     message: string,
@@ -115,7 +133,8 @@ export async function emailOptedOut(admin: Db, userId: string): Promise<boolean>
 
 /**
  * Sends an email at most once per (kind, dedupeKey), using public.email_sends as the record.
- * Returns false when it was already sent, or when it is optional and the account opted out. A failed
+ * Returns false when it was already sent, when it is optional and the account opted out, or when the address can't
+ * be sent to (isSendableAddress). A failed
  * send leaves no row, so the next attempt tries again.
  */
 export async function sendOnce(
@@ -137,6 +156,11 @@ export async function sendOnce(
     if (!input.email.unsubscribe) throw new EmailSendError(`A ${input.kind} email needs an unsubscribe link`, 500);
     if (!input.userId) throw new EmailSendError(`A ${input.kind} email needs an account to check the opt-out`, 500);
     if (await emailOptedOut(admin, input.userId)) return false;
+  }
+
+  if (!isSendableAddress(input.to)) {
+    console.warn('[email] skipped an address that cannot be sent to', { kind: input.kind, userId: input.userId });
+    return false;
   }
 
   const { data: existing, error: readError } = await admin
