@@ -358,3 +358,41 @@ Deno.test('shouldAskClarifyingQuestions takes another threshold for the eval swe
   assertFalse(shouldAskClarifyingQuestions({ ...ASKABLE, confidence: 0.55 }, 0.5));
   assert(shouldAskClarifyingQuestions({ ...ASKABLE, confidence: 0.55 }, 0.6));
 });
+
+// 10 Dec 2026: Mistral stalled for all 20 s and the import failed. A stalled first model now hands over.
+Deno.test('a stalled gate model hands over to its fallback within the 20 s', async () => {
+  const original = globalThis.fetch;
+  const key = Deno.env.get('OPENROUTER_API_KEY');
+  Deno.env.set('OPENROUTER_API_KEY', 'test-key');
+  const models: string[] = [];
+  globalThis.fetch = ((_url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    models.push(body.model);
+    if (models.length === 1) {
+      // Never answers; only the abort ends it.
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+    }
+    return Promise.resolve(
+      Response.json({
+        model: body.model,
+        choices: [{ message: { content: JSON.stringify({ kind: 'plated_dish', dish_guess: 'Toffee' }) } }],
+        usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120, cost: 0.00001 },
+      }),
+    );
+  }) as typeof fetch;
+  const started = Date.now();
+  try {
+    const result = await classifyContent(PHOTO);
+    assertEquals(result.kind, 'plated_dish');
+    assertEquals(models.length, 2);
+    assert(models[0] !== models[1], 'the second call goes to the fallback model');
+    const waited = Date.now() - started;
+    assert(waited >= 7_500 && waited < 12_000, `handed over after ${waited} ms`);
+  } finally {
+    globalThis.fetch = original;
+    if (key === undefined) Deno.env.delete('OPENROUTER_API_KEY');
+    else Deno.env.set('OPENROUTER_API_KEY', key);
+  }
+});

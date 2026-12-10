@@ -522,6 +522,10 @@ async function extractRecipe(
         );
       }
       if (gate.status === 'error') {
+        // The food check only saves the cost of reading posts that aren't food. When both its models fail
+        // (Mistral stalled past 20 s on 10 Dec 2026 and the import failed), the import goes on as if the
+        // check had said "mixed": a post with no recipe still ends as "No recipe found", with no charge.
+        console.warn('[extract-recipe] food check failed; importing without it', { error: gate.error.slice(0, 200) });
         await logUsageEvent(admin, {
           userId,
           guestInstallId: userId ? null : guestInstallId,
@@ -531,39 +535,30 @@ async function extractRecipe(
           tokensCharged: 0,
           durationMs: Date.now() - started,
           errorMessage: gate.error.slice(0, 500),
-          metadata: textMetadata(recipeText),
+          metadata: { job: 'extract', went_on_without_check: true, ...textMetadata(recipeText) },
         });
-        return jsonResponse(
-          {
-            status: 'failed' as ExtractionStatus,
-            platform,
-            code: 'gate_unavailable',
-            message: 'Could not check if this is food. Please try again.',
+      } else {
+        gateKind = gate.kind;
+        dishGuess = gate.dishGuess;
+
+        await logUsageEvent(admin, {
+          userId,
+          guestInstallId: userId ? null : guestInstallId,
+          action: 'content_gate',
+          platform,
+          status: gate.kind === 'unrelated' ? 'rejected' : 'ok',
+          usages: gate.usages,
+          tokensCharged: 0,
+          durationMs: Date.now() - started,
+          metadata: {
+            kind: gate.kind,
+            dish_guess: gate.dishGuess,
+            job: 'extract',
+            ...secondOpinionMetadata(gate.secondOpinion),
+            ...textMetadata(recipeText),
           },
-          503,
-        );
+        });
       }
-
-      gateKind = gate.kind;
-      dishGuess = gate.dishGuess;
-
-      await logUsageEvent(admin, {
-        userId,
-        guestInstallId: userId ? null : guestInstallId,
-        action: 'content_gate',
-        platform,
-        status: gate.kind === 'unrelated' ? 'rejected' : 'ok',
-        usages: gate.usages,
-        tokensCharged: 0,
-        durationMs: Date.now() - started,
-        metadata: {
-          kind: gate.kind,
-          dish_guess: gate.dishGuess,
-          job: 'extract',
-          ...secondOpinionMetadata(gate.secondOpinion),
-          ...textMetadata(recipeText),
-        },
-      });
     }
 
     let extractRoute: ExtractRoute | null = null;

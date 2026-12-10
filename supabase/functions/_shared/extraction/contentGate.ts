@@ -300,6 +300,9 @@ export async function classifyContent(
     parts,
     responseSchema: clarify ? CLARIFY_SCHEMA : SCHEMA,
     timeoutMs: options.model ? SECOND_OPINION_TIMEOUT_MS : 20_000,
+    // Mistral answers in about 1 s (5 s at the slowest, Dec 2026); a call still waiting is stalled, so the
+    // fallback gets the rest of the time (10 Dec 2026: a stalled call used all 20 s and the import failed).
+    ...(options.model ? {} : { attemptTimeoutMs: clarify ? CLARIFY_ATTEMPT_TIMEOUT_MS : GATE_ATTEMPT_TIMEOUT_MS }),
     maxOutputTokens: clarify ? 700 : 256,
     kind: 'content_gate',
     context: 'contentGate.ts: classifyContent',
@@ -330,6 +333,10 @@ export function secondOpinionMetadata(opinion: SecondOpinion | undefined): Recor
 
 /** The second opinion is a short call; it must not double how long a rejection takes. */
 const SECOND_OPINION_TIMEOUT_MS = 12_000;
+
+/** How long the first gate model gets before its fallback is asked. Asking also writes questions: more time. */
+const GATE_ATTEMPT_TIMEOUT_MS = 8_000;
+const CLARIFY_ATTEMPT_TIMEOUT_MS = 12_000;
 
 /**
  * The gate model to ask when `answeredBy` said "unrelated": the first of the task's models that
