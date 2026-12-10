@@ -13,6 +13,7 @@ import { NUTRITION_RULES, NUTRITION_SCHEMA_PROPERTIES } from '../recipes/nutriti
 import { generateLlmJson, resolveTaskModel, type LlmPart } from '../llm/llmClient.ts';
 import type { Platform } from './platform.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
+import { fetchSlides } from './slides.ts';
 import { resolveVideoPart } from './videoInput.ts';
 import { formatMaxVideoDurationLabel, isVideoTooLong } from './videoLimits.ts';
 
@@ -236,6 +237,8 @@ export interface ExtractInput {
   videoUrl?: string;
   /** Source video length in seconds — skips multimodal when over the app limit. */
   durationSeconds?: number;
+  /** A photo post's slides, in order: read in the video step when there is no video (slides.ts). */
+  slideUrls?: string[];
   description?: string;
   captions?: string;
   topComments: { text: string; isCreator: boolean }[];
@@ -441,7 +444,7 @@ export async function extractRecipeWithLadder(
       : { recipe: EMPTY_RECIPE, source: 'web', usages };
   }
 
-  if (!input.videoUrl?.trim() && textCandidate) {
+  if (!input.videoUrl?.trim() && !input.slideUrls?.length && textCandidate) {
     console.log('[extract] skipping video step — no videoUrl, keeping partial text');
     return { recipe: textCandidate.recipe, source: textCandidate.source, usages };
   }
@@ -746,6 +749,10 @@ async function extractRecipeWithVideo(
     captions: true,
   });
 
+  if (!input.videoUrl?.trim() && input.slideUrls?.length) {
+    return extractRecipeFromSlides(input.platform, input.slideUrls, textContext, deadlineAt);
+  }
+
   if (!input.videoUrl?.trim()) {
     console.log('[extract] video step — no videoUrl, falling back to text-only');
     return callExtractionModel(
@@ -813,6 +820,68 @@ async function extractRecipeWithVideo(
     'video',
   );
   return { ...result, usedInstagramVideoDownload: video.usedInstagramVideoDownload };
+}
+
+const SLIDES_SYSTEM_PROMPT = `You are a master chef. The pictures are the slides of one social media post, in order, with the
+post's caption and comments below them. Extract the recipe they show.
+
+Rules:
+- Read every slide. A slideshow recipe is often written over the photos, one ingredient or step a slide ("1 cup brown
+  sugar" over a measuring cup). Put the pieces together in order.
+- Use ONLY what the slides, caption and comments show: do not guess or invent ingredients or steps.
+- Include ingredients with measurements, and step-by-step instructions when present.
+${MEASUREMENT_RULES}
+${INSTRUCTION_RULES}
+- Estimate a cost tier from 1-3 dollar signs and an effort level when you can infer them.
+${TIME_RULES}
+${CALORIE_RULES}
+${TAG_RULES}
+${LANGUAGE_RULE}
+- If the slides genuinely contain no recipe, set found_recipe to false and leave other fields empty.
+- Do NOT invent instructions if none are present: return what you found and leave instructions empty instead.
+- Return ONLY data matching the schema.`;
+
+/**
+ * The video step for a photo post: its slides go to the photo model (the one that reads recipe cards for Snap),
+ * with the caption and comments. Logged as the video step: the slides are the post's media, as a video would be.
+ */
+async function extractRecipeFromSlides(
+  platform: Platform,
+  slideUrls: string[],
+  textContext: string,
+  deadlineAt: number | undefined,
+): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null; outOfTime?: boolean }> {
+  const slides = await fetchSlides(slideUrls, slideReferer(platform));
+  if (slides.length === 0) {
+    console.log('[extract] slides step — no slide loaded, falling back to text-only');
+    return callExtractionModel(
+      TEXT_SYSTEM_PROMPT,
+      [{ text: textContext }],
+      stepTimeout(TEXT_TIMEOUT_MS, deadlineAt),
+      'text',
+    );
+  }
+  const timeoutMs = stepTimeout(IMAGE_TIMEOUT_MS, deadlineAt);
+  if (timeoutMs < MIN_VIDEO_MS) {
+    console.log('[extract] slides call skipped — out of time', { timeoutMs });
+    return { recipe: EMPTY_RECIPE, usage: null, outOfTime: true };
+  }
+  console.log('[extract] slides call', { slides: slides.length, of: slideUrls.length, timeoutMs });
+  const { data, usage, durationMs, model } = await generateLlmJson<LlmRecipe>({
+    systemPrompt: SLIDES_SYSTEM_PROMPT,
+    parts: [...slides, { text: textContext }],
+    responseSchema: RECIPE_SCHEMA,
+    timeoutMs,
+    maxOutputTokens: TEXT_MAX_OUTPUT_TOKENS,
+    kind: 'photo',
+    context: 'recipeExtraction.ts: extractRecipeFromSlides',
+  });
+  console.log('[extract] slides call ok', { model, ms: durationMs, usage });
+  return { recipe: normalizeLlmRecipe(data), usage };
+}
+
+function slideReferer(platform: Platform): string | undefined {
+  return platform === 'tiktok' ? 'https://www.tiktok.com/' : undefined;
 }
 
 export function normalizeLlmRecipe(recipe: LlmRecipe): LlmRecipe {

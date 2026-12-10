@@ -25,6 +25,8 @@ interface TikTokCommentsResponse {
 export interface TikTokAwemeDetail {
   aweme_id?: string;
   desc?: string;
+  /** A photo post (TikTok photo mode): its slides. Its `video` is the music only. */
+  image_post_info?: { images?: { display_image?: { url_list?: string[] } }[] };
   author?: { unique_id?: string; nickname?: string; uid?: string };
   video?: TikTokCoverFields & {
     duration?: number;
@@ -87,7 +89,9 @@ export async function fetchTikTokMeta(url: string): Promise<PlatformMeta> {
   // TikTok's oEmbed used to be a fallback here; it stopped returning thumbnail_url (checked 2026-11-22).
   const thumbnailCandidates = extractTikTokThumbnails(detail.video, videoResponse as Record<string, unknown>);
 
-  const durationSeconds = parseDurationMilliseconds(detail.video?.duration);
+  const slideUrls = tiktokSlideUrls(detail);
+  // A photo post's "video" is its music: there is nothing to watch (slides.ts).
+  const durationSeconds = slideUrls.length > 0 ? undefined : parseDurationMilliseconds(detail.video?.duration);
 
   return {
     description: detail.desc?.trim() || undefined,
@@ -95,7 +99,8 @@ export async function fetchTikTokMeta(url: string): Promise<PlatformMeta> {
     thumbnailCandidates,
     captions: transcript || undefined,
     topComments,
-    videoUrl: resolveTikTokVideoUrl(videoResponse, detail, durationSeconds),
+    videoUrl: slideUrls.length > 0 ? undefined : resolveTikTokVideoUrl(videoResponse, detail, durationSeconds),
+    ...(slideUrls.length > 0 ? { slideUrls } : {}),
     contentId: videoId,
     durationSeconds,
   };
@@ -117,6 +122,16 @@ function mapTikTokComments(
       return { text, isCreator };
     })
     .filter((comment) => comment.text.length > 0);
+}
+
+/** A photo post's slides in order, each as a JPEG when TikTok offers one (it lists HEIC first). */
+export function tiktokSlideUrls(detail: TikTokAwemeDetail): string[] {
+  return (detail.image_post_info?.images ?? [])
+    .map((image) => {
+      const urls = (image.display_image?.url_list ?? []).filter((url) => typeof url === 'string' && url.trim());
+      return urls.find((url) => /\.jpe?g(\?|$)/i.test(url)) ?? urls.find((url) => !/\.heic(\?|$)/i.test(url));
+    })
+    .filter((url): url is string => Boolean(url));
 }
 
 /** The URL of the smallest quality on offer, by file size, then bit rate. */

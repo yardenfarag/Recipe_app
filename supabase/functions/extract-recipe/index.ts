@@ -425,6 +425,7 @@ async function extractRecipe(
             sourceUrl: url,
             videoUrl: ladderPlatform === 'web' ? undefined : meta?.videoUrl,
             durationSeconds: ladderPlatform === 'web' ? undefined : meta?.durationSeconds,
+            slideUrls: ladderPlatform === 'web' ? undefined : meta?.slideUrls,
             description: meta?.description,
             captions: meta?.captions,
             topComments: meta?.topComments ?? [],
@@ -616,7 +617,9 @@ async function extractRecipe(
       });
     }
 
-    const watchableVideo = ladderInput !== null && ladderInput.platform !== 'web' && hasWatchableVideo(ladderInput);
+    // A photo post's slides are read like a video (slides.ts), so a dish on its first slide doesn't stop the import.
+    const watchableVideo = ladderInput !== null && ladderInput.platform !== 'web' &&
+      (hasWatchableVideo(ladderInput) || Boolean(ladderInput.slideUrls?.length));
     if (stopsAtLooksLikeDish({ kind: gateKind, forceExtract, tooLongNoText, watchableVideo })) {
       return jsonResponse({
         status: 'failed' as ExtractionStatus,
