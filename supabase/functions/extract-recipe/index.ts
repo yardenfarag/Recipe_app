@@ -46,6 +46,7 @@ import {
 import type { PlatformMeta } from '../_shared/extraction/platformMeta.ts';
 import { keepUploadedPhoto, persistSocialThumbnail } from '../_shared/extraction/persistThumbnail.ts';
 import { resolvePhotoCover } from '../_shared/extraction/photoCover.ts';
+import { imageLinkAsPhoto } from '../_shared/extraction/imageLink.ts';
 import {
   type DecodedPdf,
   extractRecipeFromPdf,
@@ -171,8 +172,15 @@ async function extractRecipe(
   const started = startedAt;
   const deadlineAt = started + RESPONSE_DEADLINE_MS;
   const ladderDeadlineAt = deadlineAt - AFTER_LADDER_MS;
-  const { imageBase64, imageMime, pdf, recipeText, guestInstallId, requestId, forceExtract } = input;
+  const { pdf, recipeText, guestInstallId, requestId, forceExtract } = input;
+  let { imageBase64, imageMime } = input;
   let url = input.url;
+
+  // A link straight to a picture is Snapped like an uploaded photo (imageLink.ts).
+  if (!imageBase64 && !pdf && recipeText === null && detectPlatform(url) === 'web') {
+    const picture = await imageLinkAsPhoto(url);
+    if (picture) ({ base64: imageBase64, mimeType: imageMime } = picture);
+  }
 
   const platform: InputPlatform = recipeText !== null
     ? 'text'
