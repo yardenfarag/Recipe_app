@@ -10,6 +10,8 @@ import { isVideoTooLong } from '../extraction/videoLimits.ts';
  */
 export function inventsFromPostPicture(platform: Platform, meta: PlatformMeta | null): boolean {
   if (platform === 'photo' || platform === 'web' || !meta) return false;
+  // A photo post's slides are all read in the ladder, not just its first picture (slides.ts).
+  if (meta.slideUrls?.length) return false;
   if (hasTextSources(meta)) return false;
   return !meta.videoUrl?.trim() || isVideoTooLong(meta.durationSeconds);
 }

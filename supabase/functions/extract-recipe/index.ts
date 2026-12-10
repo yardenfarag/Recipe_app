@@ -621,8 +621,9 @@ async function extractRecipe(
     }
 
     // A photo post's slides are read like a video (slides.ts), so a dish on its first slide doesn't stop the import.
+    // A single picture is what the food check already saw: a plated dish there still stops at "looks like a dish".
     const watchableVideo = ladderInput !== null && ladderInput.platform !== 'web' &&
-      (hasWatchableVideo(ladderInput) || Boolean(ladderInput.slideUrls?.length));
+      (hasWatchableVideo(ladderInput) || (ladderInput.slideUrls?.length ?? 0) > 1);
     if (stopsAtLooksLikeDish({ kind: gateKind, forceExtract, tooLongNoText, watchableVideo })) {
       return jsonResponse({
         status: 'failed' as ExtractionStatus,
