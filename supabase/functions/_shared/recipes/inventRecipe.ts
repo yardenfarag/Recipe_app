@@ -13,6 +13,7 @@ import { FetchError } from '../core/errors.ts';
 import { generateLlmJson, type LlmPart } from '../llm/llmClient.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
 import { type Clarification, sanitizeClarifications } from '../extraction/clarifyingQuestions.ts';
+import { fetchSlides, slideReferer } from '../extraction/slides.ts';
 import { resolveVideoPart } from '../extraction/videoInput.ts';
 import { formatMaxVideoDurationLabel, isVideoTooLong } from '../extraction/videoLimits.ts';
 
@@ -21,6 +22,8 @@ const VIDEO_TIMEOUT_MS = 120_000;
 /** The longest a guess waits for room in the worker's video budget (videoMemory.ts) before skipping the clip. */
 const VIDEO_ROOM_WAIT_MS = 30_000;
 const IMAGE_TIMEOUT_MS = 45_000;
+/** A photo post's slides: up to 25 pictures for Sonnet at high reasoning, so more time than one photo. */
+const SLIDES_TIMEOUT_MS = 90_000;
 const MAX_OUTPUT_TOKENS = 6_144;
 const MAX_DESCRIPTION_CHARS = 10_000;
 /** About 30 minutes of speech, so a long video whose recipe is only spoken is read to the end (PIN-151). */
@@ -124,7 +127,11 @@ export async function inventRecipeWithLadder(
   let usedInstagramVideoDownload = false;
   let textCandidate: LlmRecipe | null = null;
 
-  if (hasAnyText) {
+  // A photo post's slides are read with its caption in one call below; a guess from the caption alone ("Easy
+  // cookies from scratch!") would come back "full" and the slides would never be read.
+  const hasSlides = !input.videoUrl?.trim() && Boolean(input.slideUrls?.length);
+
+  if (hasAnyText && !hasSlides) {
     try {
       const fromText = await inventFromParts(input, language, TEXT_TIMEOUT_MS, 'text');
       if (fromText.usage) usages.push(fromText.usage);
@@ -199,7 +206,7 @@ async function inventFromParts(
   input: ExtractInput,
   language: string,
   timeoutMs: number,
-  kind: 'text' | 'video',
+  kind: 'text' | 'video' | 'slides',
   extraParts: LlmPart[] = [],
 ): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null }> {
   const textContext = buildInventContext(input);
@@ -214,7 +221,8 @@ async function inventFromParts(
     responseSchema: RECIPE_SCHEMA,
     timeoutMs,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
-    kind: kind === 'video' ? 'invent_video' : 'invent_text',
+    // Slides go to the photo model, the one that guesses from a Snapped dish.
+    kind: kind === 'video' ? 'invent_video' : kind === 'slides' ? 'invent_photo' : 'invent_text',
     context: `inventRecipe.ts: ${kind}`,
   });
   return { recipe: normalizeLlmRecipe(data), usage };
@@ -228,6 +236,14 @@ async function inventWithVideo(
   usage: LlmUsageSnapshot | null;
   usedInstagramVideoDownload?: boolean;
 }> {
+  if (!input.videoUrl?.trim() && input.slideUrls?.length) {
+    const slides = await fetchSlides(input.slideUrls, slideReferer(input.platform));
+    if (slides.length > 0) {
+      console.log('[invent] reading slides', { slides: slides.length, of: input.slideUrls.length });
+      return inventFromParts(input, language, SLIDES_TIMEOUT_MS, 'slides', slides);
+    }
+  }
+
   if (!input.videoUrl?.trim()) {
     return inventFromParts(input, language, TEXT_TIMEOUT_MS, 'text');
   }

@@ -13,7 +13,7 @@ import { NUTRITION_RULES, NUTRITION_SCHEMA_PROPERTIES } from '../recipes/nutriti
 import { generateLlmJson, resolveTaskModel, type LlmPart } from '../llm/llmClient.ts';
 import type { Platform } from './platform.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
-import { fetchSlides } from './slides.ts';
+import { fetchSlides, slideReferer } from './slides.ts';
 import { type ResolvedVideoPart, resolveVideoPart } from './videoInput.ts';
 import { formatMaxVideoDurationLabel, isVideoTooLong } from './videoLimits.ts';
 
@@ -901,10 +901,6 @@ async function extractRecipeFromSlides(
   });
   console.log('[extract] slides call ok', { model, ms: durationMs, usage });
   return { recipe: normalizeLlmRecipe(data), usage };
-}
-
-function slideReferer(platform: Platform): string | undefined {
-  return platform === 'tiktok' ? 'https://www.tiktok.com/' : undefined;
 }
 
 export function normalizeLlmRecipe(recipe: LlmRecipe): LlmRecipe {

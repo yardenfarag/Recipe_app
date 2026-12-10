@@ -92,6 +92,8 @@ export async function fetchInstagramMeta(url: string): Promise<PlatformMeta> {
   const description = extractInstagramCaption(media);
   const durationSeconds = extractInstagramDurationSeconds(media, response);
   const videoUrl = extractInstagramVideoUrl(media, durationSeconds);
+  // A photo post (one picture or a carousel) has nothing to watch: its pictures are read instead (slides.ts).
+  const slideUrls = videoUrl ? [] : extractInstagramSlides(media);
   console.log('[instagram] fetchMeta done', {
     fetchUrl,
     ownerUsername,
@@ -102,6 +104,7 @@ export async function fetchInstagramMeta(url: string): Promise<PlatformMeta> {
     videoHost: videoUrl ? safeHost(videoUrl) : null,
     isCdnVideo: videoUrl ? isInstagramCdnUrl(videoUrl) : null,
     durationSeconds: durationSeconds ?? null,
+    slides: slideUrls.length,
   });
 
   return {
@@ -111,6 +114,7 @@ export async function fetchInstagramMeta(url: string): Promise<PlatformMeta> {
     captions: undefined,
     topComments,
     videoUrl,
+    ...(slideUrls.length > 0 ? { slideUrls } : {}),
     durationSeconds,
     contentId: readString(media, 'shortcode') ?? readString(media, 'code') ?? shortcode,
   };
@@ -289,6 +293,66 @@ export function extractInstagramThumbnails(media: Record<string, unknown>): stri
   if (first?.thumbnail_src) candidates.push({ url: first.thumbnail_src });
 
   return rankImageCandidates(candidates);
+}
+
+/**
+ * A photo post's pictures in order: every picture of a carousel (its videos left out), or the one picture of a
+ * single-photo post. A video post has none. Reads the GraphQL shape (`edge_sidecar_to_children`) and the v1 shape
+ * (`carousel_media`, `image_versions2`).
+ */
+export function extractInstagramSlides(media: Record<string, unknown>): string[] {
+  const items = instagramCarouselItems(media);
+  if (items.length > 0) {
+    return items
+      .filter((item) => !isInstagramVideoItem(item))
+      .map(instagramPicture)
+      .filter((url): url is string => Boolean(url));
+  }
+  if (isInstagramVideoItem(media)) return [];
+  const picture = instagramPicture(media);
+  return picture ? [picture] : [];
+}
+
+function instagramCarouselItems(media: Record<string, unknown>): Record<string, unknown>[] {
+  const edges = readPath<unknown[]>(media, 'edge_sidecar_to_children', 'edges');
+  const list = Array.isArray(edges) ? edges : Array.isArray(media.carousel_media) ? media.carousel_media : [];
+  return list
+    .map((item) => {
+      if (!item || typeof item !== 'object') return undefined;
+      const record = item as Record<string, unknown>;
+      const inner = record.node ?? record.media;
+      return inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : record;
+    })
+    .filter((item): item is Record<string, unknown> => Boolean(item));
+}
+
+function isInstagramVideoItem(item: Record<string, unknown>): boolean {
+  return (
+    item.is_video === true ||
+    item.media_type === 2 ||
+    Boolean(readString(item, 'video_url')) ||
+    (Array.isArray(item.video_versions) && item.video_versions.length > 0) ||
+    String(item.__typename ?? '').includes('Video')
+  );
+}
+
+/** One picture's largest version. */
+function instagramPicture(item: Record<string, unknown>): string | undefined {
+  const display = readString(item, 'display_url');
+  if (display) return display;
+  const candidates = readPath<unknown[]>(item, 'image_versions2', 'candidates');
+  if (Array.isArray(candidates)) {
+    let best: { url: string; width: number } | undefined;
+    for (const candidate of candidates) {
+      if (!candidate || typeof candidate !== 'object') continue;
+      const { url, width } = candidate as { url?: unknown; width?: unknown };
+      if (typeof url !== 'string' || !url) continue;
+      const w = typeof width === 'number' ? width : 0;
+      if (!best || w > best.width) best = { url, width: w };
+    }
+    if (best) return best.url;
+  }
+  return readString(item, 'thumbnail_src');
 }
 
 /** Public oEmbed fallback when ScrapeCreators omits image fields. */

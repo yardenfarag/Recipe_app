@@ -6,6 +6,7 @@
  */
 
 import { readBodyCapped, safeFetch } from '../core/safeFetch.ts';
+import type { Platform } from './platform.ts';
 
 /** Slides read at most: TikTok allows 35, and the S'mores post had 22. About 1,600 tokens a slide. */
 export const MAX_SLIDES = 25;
@@ -14,6 +15,13 @@ const MAX_SLIDE_BYTES = 1_500_000;
 const SLIDE_TIMEOUT_MS = 10_000;
 
 export type SlidePart = { imageBase64: string; mimeType: string };
+
+/** The Referer a platform's image CDN expects for its slides. */
+export function slideReferer(platform: Platform): string | undefined {
+  if (platform === 'tiktok') return 'https://www.tiktok.com/';
+  if (platform === 'instagram') return 'https://www.instagram.com/';
+  return undefined;
+}
 
 /**
  * Downloads the slides in order, side by side, and keeps the ones that load. One timer covers them all, so a slow

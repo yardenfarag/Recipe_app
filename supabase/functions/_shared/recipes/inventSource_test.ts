@@ -51,3 +51,9 @@ Deno.test('uploaded photos, web pages and missing meta are not affected', () => 
   assertEquals(inventsFromPostPicture('web', PHOTO_POST), false);
   assertEquals(inventsFromPostPicture('instagram', null), false);
 });
+
+Deno.test('a photo post with slides goes to the ladder, which reads every slide', () => {
+  const meta: PlatformMeta = { ...PHOTO_POST, slideUrls: ['https://cdn.example/1.jpg', 'https://cdn.example/2.jpg'] };
+  assertEquals(inventsFromPostPicture('tiktok', meta), false);
+  assertEquals(inventsFromPostPicture('instagram', meta), false);
+});

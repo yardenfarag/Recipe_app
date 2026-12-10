@@ -229,6 +229,7 @@ export async function inventFromSource(opts: {
         sourceUrl: url,
         videoUrl: ladderPlatform === 'web' ? undefined : meta?.videoUrl,
         durationSeconds: ladderPlatform === 'web' ? undefined : meta?.durationSeconds,
+        slideUrls: ladderPlatform === 'web' ? undefined : meta?.slideUrls,
         description: meta?.description,
         captions: meta?.captions,
         topComments: meta?.topComments ?? [],
