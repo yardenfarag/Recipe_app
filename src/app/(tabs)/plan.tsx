@@ -235,7 +235,7 @@ export default function PlanScreen() {
         libraryStatus={plan.libraryStatus}
         hasMeals={entries.some((entry) => openDays.includes(entry.date))}
         onSavePrefs={plan.savePrefs}
-        onFill={plan.fill}
+        onFill={(request, showWhen) => plan.fill(request, undefined, [], showWhen)}
       />
       <SendWeekSheet
         visible={sendOpen}

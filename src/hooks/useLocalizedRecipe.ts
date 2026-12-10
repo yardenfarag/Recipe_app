@@ -181,9 +181,9 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipeKey, ready, preferredLanguage, loadCached, persistTranslation, t]);
 
-  const applyManualTranslation = useCallback(
-    async (language: RecipeLanguageCode, content: RecipeTranslationContent) => {
-      await persistTranslation(language, content);
+  /** Shows a translation picked in the translate sheet. Save it first with `persistTranslation`. */
+  const showManualTranslation = useCallback(
+    (language: RecipeLanguageCode, content: RecipeTranslationContent) => {
       setState({
         display: content,
         activeLanguage: language,
@@ -193,7 +193,7 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
         firstTranslation: false,
       });
     },
-    [persistTranslation, openedFor],
+    [openedFor],
   );
 
   const showOriginal = useCallback(() => {
@@ -240,7 +240,7 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
     /** Opening a recipe written in another language: show "Translating recipe…" instead of the recipe. */
     waitingForTranslation,
     translationError: state?.error ?? null,
-    applyManualTranslation,
+    showManualTranslation,
     showOriginal,
     persistTranslation,
     loadCached,

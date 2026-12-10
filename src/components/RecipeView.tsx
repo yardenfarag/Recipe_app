@@ -86,7 +86,7 @@ import {
 } from '@shared/lib/recipeLanguages';
 import { keptOriginalLanguage, stampKeptOriginalLanguage } from '@shared/lib/keptOriginal';
 import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
-import { normalizeRecipeTags, translateRecipeTag } from '@shared/lib/recipeTags';
+import { translateRecipeTag } from '@shared/lib/recipeTags';
 import { RecipeVariantKey } from '@shared/lib/recipeVariants';
 import { remixJobKey } from '@shared/lib/remixJobs';
 import { recipeSourceShareUrl, shareRecipe } from '@/lib/shareRecipe';
@@ -166,6 +166,8 @@ interface RecipeViewProps {
     language: RecipeLanguageCode,
     content: RecipeTranslationContent,
   ) => void | Promise<void>;
+  /** A translation picked in the translate sheet goes on screen (after `onTranslationPersist`, once the sheet has gone). */
+  onTranslationShown?: (language: RecipeLanguageCode, content: RecipeTranslationContent) => void;
   /** Prefer cache before Gemini when picking a language in the modal. */
   getCachedTranslation?: (
     language: RecipeLanguageCode,
@@ -233,6 +235,7 @@ export function RecipeView({
   localizedLanguage = null,
   translating = false,
   onTranslationPersist,
+  onTranslationShown,
   getCachedTranslation,
   onRepairApplied,
   onCookedChange,
@@ -831,10 +834,16 @@ export function RecipeView({
     }
   }
 
-  async function handleApplyTranslation(
-    result: TranslatedRecipePayload,
-    language: RecipeLanguageCode,
-  ) {
+  async function handleSaveTranslation(result: TranslatedRecipePayload, language: RecipeLanguageCode) {
+    await onTranslationPersist?.(language, {
+      title: result.title,
+      ingredients: result.ingredients,
+      instructions: result.instructions,
+    });
+  }
+
+  /** Runs once the translate sheet has gone (iOS stall, PIN-207), after `handleSaveTranslation`. */
+  function handleApplyTranslation(result: TranslatedRecipePayload, language: RecipeLanguageCode) {
     if (!translationSourceRef.current) {
       translationSourceRef.current = {
         title: recipe.title,
@@ -845,7 +854,7 @@ export function RecipeView({
         nutrition,
       };
     }
-    await onTranslationPersist?.(language, {
+    onTranslationShown?.(language, {
       title: result.title,
       ingredients: result.ingredients,
       instructions: result.instructions,
@@ -1981,13 +1990,14 @@ export function RecipeView({
         onClose={() => setEditTagsOpen(false)}
         onSave={async (nextTags) => {
           if (!recipeId) return;
-          const normalized = normalizeRecipeTags(nextTags);
           if (recipeId.startsWith('guest-')) {
-            await setGuestRecipeTags(recipeId, normalized);
+            await setGuestRecipeTags(recipeId, nextTags);
           } else {
-            await setRecipeTags(recipeId, normalized);
+            await setRecipeTags(recipeId, nextTags);
           }
-          setTags(normalized);
+        }}
+        onSaved={(nextTags) => {
+          if (recipeId) setTags(nextTags);
         }}
       />
 
@@ -2059,6 +2069,7 @@ export function RecipeView({
           ((language) => recipe.translations?.[language] ?? null)
         }
         onClose={() => setTranslateModalOpen(false)}
+        onSave={handleSaveTranslation}
         onApply={handleApplyTranslation}
         onShowOriginal={handleShowOriginalLanguage}
       />

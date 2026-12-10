@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 
 import { SheetModal } from '@/components/SheetModal';
 import { TextInput } from '@/components/text-input';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { logTap } from '@/lib/interactionLog';
@@ -22,16 +23,20 @@ interface EditTagsModalProps {
   visible: boolean;
   tags: string[];
   onClose: () => void;
+  /** Saves the tags while the sheet is open; if it throws, the sheet says so and stays. */
   onSave: (tags: string[]) => Promise<void>;
+  /** Shows the saved tags, once the sheet has gone (iOS stall, PIN-207). */
+  onSaved?: (tags: string[]) => void;
 }
 
-export function EditTagsModal({ visible, tags, onClose, onSave }: EditTagsModalProps) {
+export function EditTagsModal({ visible, tags, onClose, onSave, onSaved }: EditTagsModalProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const [draft, setDraft] = useState<string[]>([]);
   const [input, setInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sheetGone = useAfterSheetDismiss();
 
   useEffect(() => {
     if (!visible) return;
@@ -55,7 +60,9 @@ export function EditTagsModal({ visible, tags, onClose, onSave }: EditTagsModalP
     setSaving(true);
     setError(null);
     try {
-      await onSave(normalizeRecipeTags(draft));
+      const next = normalizeRecipeTags(draft);
+      await onSave(next);
+      if (onSaved) sheetGone.run(() => onSaved(next));
       onClose();
     } catch (err) {
       const message = err instanceof Error ? err.message : t('tags.saveFailed');
@@ -71,6 +78,7 @@ export function EditTagsModal({ visible, tags, onClose, onSave }: EditTagsModalP
       trackId="tags.edit.sheet"
       visible={visible}
       onClose={onClose}
+      onDismiss={sheetGone.onDismiss}
       title={t('tags.editTitle')}
       maxWidth={480}
       showCloseButton={false}

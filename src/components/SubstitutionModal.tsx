@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '@/components/ui/Pressable';
 
 import { SheetModal } from '@/components/SheetModal';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
@@ -60,6 +61,7 @@ export function SubstitutionModal({
   const [applyingName, setApplyingName] = useState<string | null>(null);
   const [alternatives, setAlternatives] = useState<SubstitutionAlternative[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const sheetGone = useAfterSheetDismiss();
 
   useEffect(() => {
     if (!visible || !ingredient) return;
@@ -124,13 +126,21 @@ export function SubstitutionModal({
       // Local name patch already prepared above.
     }
 
-    onApply(alt, nextInstructions);
+    // The swap lands on the recipe once the sheet has gone (iOS stall, PIN-207).
+    sheetGone.run(() => onApply(alt, nextInstructions));
     setApplyingName(null);
+    onClose();
   }
 
   return (
     <SheetModal
-      trackId="substitution.sheet" visible={visible} onClose={onClose} title={t('recipe.swapTitle')} maxWidth={480}>
+      trackId="substitution.sheet"
+      visible={visible}
+      onClose={onClose}
+      onDismiss={sheetGone.onDismiss}
+      title={t('recipe.swapTitle')}
+      maxWidth={480}
+    >
       <ScrollView className="flex-1 px-5" showsVerticalScrollIndicator={false}>
         {ingredient && (
           <View
