@@ -13,7 +13,7 @@ import { NUTRITION_RULES, NUTRITION_SCHEMA_PROPERTIES } from '../recipes/nutriti
 import { generateLlmJson, resolveTaskModel, type LlmPart } from '../llm/llmClient.ts';
 import type { Platform } from './platform.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
-import { resolveVideoPart } from './videoInput.ts';
+import { type ResolvedVideoPart, resolveVideoPart } from './videoInput.ts';
 import { formatMaxVideoDurationLabel, isVideoTooLong } from './videoLimits.ts';
 
 export type { LlmUsageSnapshot } from '../llm/pricing.ts';
@@ -757,16 +757,18 @@ async function extractRecipeWithVideo(
   }
 
   const resolveStarted = Date.now();
+  const downloadDeadline = deadlineAt === undefined ? undefined : deadlineAt - MIN_VIDEO_MS;
   // The Instagram fallback can chain a hosted resolve and a second download, so the download
   // is raced against the deadline too (an abandoned download finishes in the background).
-  const video = await beforeDeadline(
-    resolveVideoPart(input),
-    deadlineAt === undefined ? undefined : deadlineAt - MIN_VIDEO_MS,
-  );
+  // Waiting for room in the worker's video budget stops at the same time.
+  const resolving = resolveVideoPart(input, { waitUntil: downloadDeadline });
+  const video = await beforeDeadline(resolving, downloadDeadline);
   if (video === null) {
     console.log('[extract] video download abandoned — out of time', {
       ms: Date.now() - resolveStarted,
     });
+    // The abandoned download still holds its room in the budget when it lands.
+    void resolving.then((late) => (late.part ? late.lease?.release() : undefined)).catch(() => {});
     return { recipe: EMPTY_RECIPE, usage: null, outOfTime: true };
   }
   if (!video.part) {
@@ -781,9 +783,30 @@ async function extractRecipeWithVideo(
       recipe: EMPTY_RECIPE,
       usage: null,
       usedInstagramVideoDownload: video.usedInstagramVideoDownload,
+      // No room in the worker before the deadline: the same answer as running out of time.
+      ...(video.reason === 'busy' ? { outOfTime: true } : {}),
     };
   }
+  try {
+    return await callVideoModel(input, video, textContext, resolveStarted, deadlineAt);
+  } finally {
+    video.lease?.release();
+  }
+}
 
+/** The video step's model call, once the clip is in hand. */
+async function callVideoModel(
+  input: ExtractInput,
+  video: Extract<ResolvedVideoPart, { part: LlmPart }>,
+  textContext: string,
+  resolveStarted: number,
+  deadlineAt: number | undefined,
+): Promise<{
+  recipe: LlmRecipe;
+  usage: LlmUsageSnapshot | null;
+  usedInstagramVideoDownload?: boolean;
+  outOfTime?: boolean;
+}> {
   const timeoutMs = stepTimeout(VIDEO_TIMEOUT_MS, deadlineAt);
   if (timeoutMs < MIN_VIDEO_MS) {
     console.log('[extract] multimodal call skipped — out of time', {
