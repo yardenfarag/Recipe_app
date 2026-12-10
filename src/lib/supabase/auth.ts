@@ -8,6 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { authRedirectUri } from '@/lib/authRedirect';
+import { setGoogleAuthSessionOpen } from '@/lib/googleAuthSession';
 import { flushInteractions, logAuth } from '@/lib/interactionLog';
 import { unregisterPushNotifications } from '@/lib/pushNotifications';
 import { supabase } from '@/lib/supabase/client';
@@ -130,17 +131,23 @@ export async function signInWithGoogle() {
     return new Promise<never>(() => {});
   }
 
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, {
-    showInRecents: true,
-  });
+  // Until the code is used, the router leaves the pinch://auth-callback link to this screen (Android).
+  setGoogleAuthSessionOpen(true);
+  try {
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, {
+      showInRecents: true,
+    });
 
-  if (result.type !== 'success') {
-    // User dismissed the browser — not an error worth surfacing.
-    return { cancelled: true as const };
+    if (result.type !== 'success') {
+      // User dismissed the browser — not an error worth surfacing.
+      return { cancelled: true as const };
+    }
+
+    await completeOAuthFromCallbackUrl(result.url);
+    return { cancelled: false as const };
+  } finally {
+    setGoogleAuthSessionOpen(false);
   }
-
-  await completeOAuthFromCallbackUrl(result.url);
-  return { cancelled: false as const };
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
