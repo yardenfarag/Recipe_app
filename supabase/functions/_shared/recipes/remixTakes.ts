@@ -41,7 +41,8 @@ export const REMIX_DEADLINE_MS = 55_000;
 const PLAN_TIMEOUT_MS = 10_000;
 /**
  * Sol writes a take in 12–18 s. A call still open at 30 s has stalled (the 4 Dec calls hung to 35 s on "The body read
- * timed out"), and ending it there leaves a one-take remix enough time for its retry on the fallback model.
+ * timed out"), and ending it there leaves a one-take remix enough time for its retry on the fallback model. A one-take
+ * remix doesn't wait that long for the fallback: it asks it at HEDGE_AFTER_MS.
  */
 const TAKE_TIMEOUT_MS = 30_000;
 const REPAIR_TIMEOUT_MS = 30_000;
@@ -62,6 +63,12 @@ export const TAKE_GRACE_MS = 10_000;
  * appliances call (Luna, a few seconds) comes after, so the cook has an answer by about 35 s at worst.
  */
 export const COLLECT_BY_MS = 30_000;
+/**
+ * A one-take remix (kitchen auto-apply, older apps) has no other take to show when its call stalls. Healthy ones end
+ * by 23 s, appliances included (Nov–Dec 2026), so a take still open at 20 s gets the fallback model writing it too,
+ * and the first good answer wins. Waiting out Sol's 30 s first left Sonnet 21 s, too little (11 Dec 2026).
+ */
+export const HEDGE_AFTER_MS = 20_000;
 /** Kept free for the appliances call after the takes. */
 const APPLIANCES_RESERVE_MS = 4_000;
 /** Per appliances call (Luna, no reasoning: a few seconds). A failed one leaves the recipe's current list. */
@@ -74,12 +81,14 @@ export interface RemixTiming {
   graceMs: number;
   collectByMs: number;
   minFullTakeMs: number;
+  hedgeAfterMs: number;
 }
 
 const DEFAULT_TIMING: RemixTiming = {
   graceMs: TAKE_GRACE_MS,
   collectByMs: COLLECT_BY_MS,
   minFullTakeMs: MIN_FULL_TAKE_MS,
+  hedgeAfterMs: HEDGE_AFTER_MS,
 };
 
 /**
@@ -91,6 +100,7 @@ export const STREAM_TIMING: RemixTiming = {
   graceMs: 25_000,
   collectByMs: 45_000,
   minFullTakeMs: MIN_FULL_TAKE_MS,
+  hedgeAfterMs: HEDGE_AFTER_MS,
 };
 
 /** The take as the app receives it (shared/lib/supabase/transformRecipe.ts, RemixTake). */
@@ -128,6 +138,8 @@ export interface RemixRunStats {
   repairs_tried: number;
   /** Takes whose call threw and were tried once more on the fallback model. */
   retries_tried: number;
+  /** One-take remixes whose take was still open at HEDGE_AFTER_MS, so the fallback model wrote it too. */
+  hedges_tried: number;
   /** Violations found on first check, over all takes. */
   rule_violations_found: number;
   /** Of those, the ones on takes that passed after their repair. */
@@ -364,29 +376,86 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
 
   let repairsTried = 0;
   let retriesTried = 0;
+  let hedgesTried = 0;
   const fallbackModel = resolveTaskModel('remix_take').fallbacks[0];
+
+  /**
+   * A take's first draft. The task model writes it, and the fallback model writes it too, once, when:
+   *  - the call threw (OpenAI refused a prompt as flagged, 2 Dec 2026), which OpenRouter doesn't fall back on for a 400;
+   *  - or a one-take remix is still waiting at hedgeAfterMs (HEDGE_AFTER_MS): the call has probably stalled.
+   * Either only when a whole take still fits. The first good draft wins, and the other call is left to end on its own
+   * timeout (the LLM client takes no abort signal). Rejects with the task model's error when neither answers.
+   */
+  const firstDraft = (index: number): Promise<RemixTakeDraft> => {
+    const angle = angles[index];
+    const primary = generateRemixTake(input, { angle, otherAngles: names, timeoutMs: takeTimeout });
+    if (!fallbackModel) return primary;
+    return new Promise<RemixTakeDraft>((resolve, reject) => {
+      let settled = false;
+      let running = 1;
+      let backupStarted = false;
+      let primaryError: unknown;
+      let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+      const finish = () => {
+        settled = true;
+        clearTimeout(hedgeTimer);
+      };
+      const succeed = (draft: RemixTakeDraft) => {
+        if (settled) return;
+        finish();
+        resolve(draft);
+      };
+      const fail = (err: unknown) => {
+        running -= 1;
+        if (settled || running > 0) return;
+        finish();
+        reject(primaryError ?? err);
+      };
+      const startBackup = (): boolean => {
+        if (backupStarted || settled) return false;
+        const budget = fullTakeBudget(TAKE_TIMEOUT_MS);
+        if (budget === 0) return false;
+        backupStarted = true;
+        running += 1;
+        stages[index] = 'retry';
+        generateRemixTake(input, { angle, otherAngles: names, model: fallbackModel, timeoutMs: budget }).then(
+          succeed,
+          (err) => {
+            if (!collected && !settled) console.error('[remix] take failed on the fallback model', err);
+            fail(err);
+          },
+        );
+        return true;
+      };
+      if (count === 1) {
+        hedgeTimer = setTimeout(() => {
+          if (!startBackup()) return;
+          hedgesTried += 1;
+          console.warn('[remix] take still open, asking the fallback model too', {
+            model: fallbackModel,
+            after_ms: timing.hedgeAfterMs,
+          });
+        }, timing.hedgeAfterMs);
+      }
+      primary.then(succeed, (err) => {
+        primaryError = err;
+        if (!collected && !settled) {
+          console.error('[remix] take failed', err);
+          if (startBackup()) retriesTried += 1;
+        }
+        fail(err);
+      });
+    });
+  };
 
   const makeTake = async (index: number): Promise<CheckedTake> => {
     const angle = angles[index];
     let draft: RemixTakeDraft;
     try {
-      draft = await generateRemixTake(input, { angle, otherAngles: names, timeoutMs: takeTimeout });
+      draft = await firstDraft(index);
     } catch (takeError) {
       if (collected) return late;
-      console.error('[remix] take failed', takeError);
-      // A take whose call threw (OpenAI refused a prompt as flagged, 2 Dec 2026) is tried once more on the task's
-      // fallback model, which OpenRouter doesn't do for a 400; only when a whole take still fits.
-      const budget = fallbackModel ? fullTakeBudget(TAKE_TIMEOUT_MS) : 0;
-      if (budget === 0) return { ok: false, reason: 'error', found: [], error: takeError };
-      retriesTried += 1;
-      stages[index] = 'retry';
-      try {
-        draft = await generateRemixTake(input, { angle, otherAngles: names, model: fallbackModel, timeoutMs: budget });
-      } catch (err) {
-        if (collected) return late;
-        console.error('[remix] take failed on the fallback too', err);
-        return { ok: false, reason: 'error', found: [], error: takeError };
-      }
+      return { ok: false, reason: 'error', found: [], error: takeError };
     }
     if (collected) return late;
     if (draft.usage) usages.push(draft.usage);
@@ -536,6 +605,7 @@ export async function runRemix(input: TransformRecipeInput, options: RemixRunOpt
     plan: planSource,
     repairs_tried: repairsTried,
     retries_tried: retriesTried,
+    hedges_tried: hedgesTried,
     rule_violations_found: checked.reduce((sum, c) => sum + c.found.length, 0),
     rule_violations_repaired: repairedCount,
     rule_codes: [...firedCodes],
