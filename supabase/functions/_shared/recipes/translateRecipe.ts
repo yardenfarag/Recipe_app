@@ -11,6 +11,13 @@ import { assertTranslationIdentity } from './translationIntegrity.ts';
 import { glossaryFor } from './translationGlossary.ts';
 
 const REQUEST_TIMEOUT_MS = 45_000;
+/**
+ * How long the background model gets before its fallback is asked. A healthy background run (four languages side by
+ * side) took 11 s at the median and 24 s at p99 (Nov–Dec 2026). On 10 Dec terra stalled mid-answer: once three
+ * languages at the full 45 s, once after 29 s, which left the fallback 16 s, too little for a Russian recipe. The
+ * total stays 45 s: this runs after extract-recipe has answered, inside the same 150 s worker.
+ */
+export const BACKGROUND_ATTEMPT_TIMEOUT_MS = 22_000;
 const MAX_OUTPUT_TOKENS = 8_192;
 
 export const TRANSLATE_LANGUAGE_CODES = ['en', 'es', 'he', 'ru', 'ar', 'de', 'fr'] as const;
@@ -173,6 +180,16 @@ export function isTranslateLanguageCode(value: string): value is TranslateLangua
 /** `translate` when a cook waits for it (translate-recipe); `translate_background` when nobody does (PIN-77). */
 export type TranslateTaskKind = 'translate' | 'translate_background';
 
+/**
+ * The call's time limits. In the background a stalled model hands over to its fallback while there is still time to
+ * translate; a cook waiting (translate-recipe) keeps one limit for the whole call.
+ */
+export function translateTimeouts(kind: TranslateTaskKind): { timeoutMs: number; attemptTimeoutMs?: number } {
+  return kind === 'translate_background'
+    ? { timeoutMs: REQUEST_TIMEOUT_MS, attemptTimeoutMs: BACKGROUND_ATTEMPT_TIMEOUT_MS }
+    : { timeoutMs: REQUEST_TIMEOUT_MS };
+}
+
 export async function translateRecipeWithLlm(
   input: TranslateRecipeInput,
   options: { kind?: TranslateTaskKind } = {},
@@ -184,7 +201,7 @@ export async function translateRecipeWithLlm(
     systemPrompt: SYSTEM_PROMPT,
     parts: [{ text }],
     responseSchema: TRANSLATE_SCHEMA,
-    timeoutMs: REQUEST_TIMEOUT_MS,
+    ...translateTimeouts(options.kind ?? 'translate'),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     kind: options.kind ?? 'translate',
     context: 'translateRecipe.ts: translateRecipeWithLlm',

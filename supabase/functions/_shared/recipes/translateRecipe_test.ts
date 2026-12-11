@@ -7,6 +7,7 @@ import {
   recipeAlreadyInLanguage,
   resolveTranslatedUnit,
   translateRecipeWithLlm,
+  translateTimeouts,
 } from './translateRecipe.ts';
 import { glossaryFor } from './translationGlossary.ts';
 
@@ -135,6 +136,19 @@ Deno.test('translateRecipeWithLlm sends the style notes and glossary, and never 
       assertStringIncludes(system, '350°F stays 350°F');
     },
   );
+});
+
+Deno.test('a stalled background translation leaves its fallback time to translate (10 Dec 2026)', () => {
+  const background = translateTimeouts('translate_background');
+  assert(background.attemptTimeoutMs !== undefined);
+  // Four languages side by side end by 24 s at p99, so a healthy single call is rarely cut off...
+  assert(background.attemptTimeoutMs >= 20_000);
+  // ...and the fallback gets at least 20 s, not the 16 s that failed a Russian recipe.
+  assert(background.timeoutMs - background.attemptTimeoutMs >= 20_000);
+  // Still within the 45 s that fits after extract-recipe's answer, inside the 150 s worker.
+  assert(background.timeoutMs <= 45_000);
+  // A cook waiting keeps one limit for the whole call.
+  assertEquals(translateTimeouts('translate').attemptTimeoutMs, undefined);
 });
 
 Deno.test('the app expects the same translation version the function writes', async () => {
