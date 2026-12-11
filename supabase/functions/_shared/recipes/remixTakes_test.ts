@@ -346,6 +346,72 @@ Deno.test('a take whose call is refused (a 400) is tried once more on the fallba
   );
 });
 
+Deno.test('a one-take remix whose take stalls asks the fallback model early, and gets its take (11 Dec bug)', async () => {
+  const primary = TASK_MODELS.remix_take.model;
+  const fallback = TASK_MODELS.remix_take.fallbacks[0];
+  const stall = stalled();
+  await withRouter(
+    (kind, _text, body) => {
+      if (kind === 'appliances') return completion(APPLIANCES);
+      if (body.model === primary) return stall.response;
+      return completion(veganTake('Crispy tofu', 'tofu'), body.model);
+    },
+    async (calls) => {
+      const started = Date.now();
+      const run = await runRemix(TENDERS, { takes: 1, deadline: FAR_DEADLINE(), timing: { hedgeAfterMs: 100 } });
+      const elapsed = Date.now() - started;
+      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu']);
+      assert(elapsed >= 100 && elapsed < 2_000, `answered after ${elapsed} ms`);
+      assertEquals(run.stats.hedges_tried, 1);
+      assertEquals(run.stats.retries_tried, 0);
+      assertEquals(run.stats.take_models, [fallback]);
+      assertEquals(calls.filter((c) => kindOf(c) === 'remix_take').map((c) => c.model), [primary, fallback]);
+      assertEquals(run.error, undefined);
+      stall.release();
+      await settle();
+    },
+  );
+});
+
+Deno.test('a slow take that answers before the fallback still wins', async () => {
+  const primary = TASK_MODELS.remix_take.model;
+  await withRouter(
+    (kind, _text, body) => {
+      if (kind === 'appliances') return completion(APPLIANCES);
+      if (body.model === primary) return after(200, completion(veganTake('Crispy tofu', 'tofu'), primary));
+      return after(500, completion(veganTake('Seitan tenders', 'seitan'), body.model));
+    },
+    async () => {
+      const run = await runRemix(TENDERS, { takes: 1, deadline: FAR_DEADLINE(), timing: { hedgeAfterMs: 50 } });
+      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu']);
+      assertEquals(run.stats.hedges_tried, 1);
+      assertEquals(run.stats.take_models, [primary]);
+      // Let the fallback's answer arrive: it is ignored.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      assertEquals(run.takes.map((t) => t.name), ['Crispy tofu']);
+    },
+  );
+});
+
+Deno.test('takes of a three-take remix are not hedged: the other takes cover a slow one', () => {
+  const fallback = TASK_MODELS.remix_take.fallbacks[0];
+  return withRouter(
+    (kind, text) => {
+      if (kind === 'remix_plan') return completion(PLAN);
+      if (kind === 'appliances') return completion(APPLIANCES);
+      const angle = angleIn(text);
+      const take = completion(veganTake(angle, mainFor(angle)));
+      return angle === 'Cauliflower bites' ? after(200, take) : take;
+    },
+    async (calls) => {
+      const run = await runRemix(TENDERS, { takes: 3, deadline: FAR_DEADLINE(), timing: { hedgeAfterMs: 50 } });
+      assertEquals(run.takes.length, 3);
+      assertEquals(run.stats.hedges_tried, 0);
+      assertEquals(calls.some((c) => c.model === fallback), false);
+    },
+  );
+});
+
 /** A response held back until `release()`, like the 4 Dec call that hung until its timeout. */
 function stalled() {
   let release = () => {};
