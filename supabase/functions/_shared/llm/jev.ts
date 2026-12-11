@@ -164,3 +164,22 @@ export function appliedExtractRoute(decision: ExtractGateDecision | null): Extra
 export function skipsTextStep(route: ExtractRoute | null, input: ExtractInput): boolean {
   return route === 'needs_video' && hasWatchableVideo(input);
 }
+
+/**
+ * Whether the post's clip starts downloading before the text has been read (videoInput.ts: prefetchVideo). The
+ * download is free, so it starts for every post that may still need its video: every route but a recipe that is
+ * already in the text, and a post with no recipe at all (unless the user asked to read it anyway).
+ */
+export function downloadsVideoEarly(route: ExtractRoute | null, forceExtract: boolean): boolean {
+  if (route === 'full_recipe_in_text') return false;
+  return route !== 'no_recipe' || forceExtract;
+}
+
+/**
+ * Whether the video is read alongside the text, not after it. On `partial` the text holds only part of the recipe,
+ * so the video call was going to run anyway once the text call had answered: starting both together takes the text
+ * call's 5 to 10 s off the import. The video call costs money, so no other route starts it before the text is in.
+ */
+export function readsVideoAlongsideText(route: ExtractRoute | null): boolean {
+  return route === 'partial';
+}

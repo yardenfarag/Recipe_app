@@ -14,7 +14,7 @@ import { generateLlmJson, resolveTaskModel, type LlmPart } from '../llm/llmClien
 import type { Platform } from './platform.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
 import { fetchSlides, slideReferer } from './slides.ts';
-import { type ResolvedVideoPart, resolveVideoPart } from './videoInput.ts';
+import { prefetchVideo, type ResolvedVideoPart, resolveVideoPart, type VideoPrefetch } from './videoInput.ts';
 import { formatMaxVideoDurationLabel, isVideoTooLong } from './videoLimits.ts';
 
 export type { LlmUsageSnapshot } from '../llm/pricing.ts';
@@ -28,7 +28,7 @@ const MIN_VIDEO_MS = 25_000;
 const MIN_VIDEO_RUNG_MS = MIN_VIDEO_MS + 10_000;
 
 /** Resolves to the promise's value, or null if `at` (epoch ms) comes first. No deadline: waits. */
-async function beforeDeadline<T>(promise: Promise<T>, at: number | undefined): Promise<T | null> {
+export async function beforeDeadline<T>(promise: Promise<T>, at: number | undefined): Promise<T | null> {
   if (at === undefined) return await promise;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<null>((resolve) => {
@@ -207,10 +207,27 @@ export interface LlmRecipe {
   tags?: string[];
 }
 
+/** How long the ladder's own steps took, in ms (stepTimings.ts). A step that didn't run is left out. */
+export type LadderTimings = {
+  text_ms?: number;
+  /** The clip's download, from its start (which may be before the ladder: beginVideoDownload). */
+  video_download_ms?: number;
+  /** The video call, or the slides call of a photo post. */
+  video_ms?: number;
+};
+
 export interface LadderResult {
   recipe: LlmRecipe;
   source: ExtractionSource;
   usages: LlmUsageSnapshot[];
+  /** The ladder's own; an invented recipe (inventRecipe.ts) has none. */
+  timings?: LadderTimings;
+  /**
+   * Set when the video was read alongside the text call (`videoAlongsideText`): `used` when the ladder went on to
+   * the video's answer, `discarded` when the text was a whole recipe and the video call was given up. A given-up
+   * call's cost is not in `usages` (it never answered), so counting these says what reading side by side costs.
+   */
+  videoAlongsideText?: 'used' | 'discarded';
   /** True when Instagram download_media was needed for the video rung. */
   usedInstagramVideoDownload?: boolean;
   /**
@@ -288,8 +305,8 @@ function textExtractionSource(
 }
 
 export type EarlyTextExtract =
-  | { ok: true; result: { recipe: LlmRecipe; usage: LlmUsageSnapshot | null } }
-  | { ok: false; timedOut: boolean; error: unknown };
+  | { ok: true; ms: number; result: { recipe: LlmRecipe; usage: LlmUsageSnapshot | null } }
+  | { ok: false; ms: number; timedOut: boolean; error: unknown };
 
 /** Starts the text rung so it can overlap the content gate. Null when there is no text. */
 export function beginTextExtraction(
@@ -304,7 +321,7 @@ export function beginTextExtraction(
   const timeoutMs = stepTimeout(TEXT_TIMEOUT_MS, deadlineAt);
   if (timeoutMs < MIN_TEXT_MS) {
     console.log('[extract] text step skipped — out of time', { timeoutMs, early: true });
-    return Promise.resolve({ ok: false as const, timedOut: true, error: new Error('out_of_time') });
+    return Promise.resolve({ ok: false as const, ms: 0, timedOut: true, error: new Error('out_of_time') });
   }
   console.log('[extract] text step start', { timeoutMs, early: true });
   const textStarted = Date.now();
@@ -320,16 +337,48 @@ export function beginTextExtraction(
         found: llmFoundRecipe(result.recipe),
         full: isFullLlmRecipe(result.recipe),
       });
-      return { ok: true as const, result };
+      return { ok: true as const, ms: Date.now() - textStarted, result };
     },
     (error) => {
       console.error('[extract] text step failed', {
         ms: Date.now() - textStarted,
         error: error instanceof Error ? error.message : String(error),
       });
-      return { ok: false as const, timedOut: isLlmTimeout(error), error };
+      return { ok: false as const, ms: Date.now() - textStarted, timedOut: isLlmTimeout(error), error };
     },
   );
+}
+
+/**
+ * Starts the clip's download so it overlaps the food check and the text call (videoInput.ts: prefetchVideo). Null
+ * when there is no clip to download (a page, a YouTube link, a video over the length limit), or too little time
+ * left for the video step to use it. The caller hands it to the ladder, and discards it if the ladder never runs.
+ */
+export function beginVideoDownload(input: ExtractInput, deadlineAt?: number): VideoPrefetch | null {
+  if (input.platform === 'web') return null;
+  if (stepTimeout(Number.POSITIVE_INFINITY, deadlineAt) < MIN_VIDEO_RUNG_MS) return null;
+  return prefetchVideo(input, { waitUntil: deadlineAt === undefined ? undefined : deadlineAt - MIN_VIDEO_MS });
+}
+
+type VideoStepResult = Awaited<ReturnType<typeof extractRecipeWithVideo>>;
+type VideoStepSettled = { ok: true; value: VideoStepResult } | { ok: false; error: unknown };
+
+/** The video step as a promise that never rejects, so it can run while the text call is still being waited for. */
+function startVideoStep(
+  input: ExtractInput,
+  deadlineAt: number | undefined,
+  prefetch: VideoPrefetch | null,
+  timings: LadderTimings,
+): { settled: Promise<VideoStepSettled>; done: () => VideoStepSettled | null; giveUp: () => void } {
+  const controller = new AbortController();
+  let done: VideoStepSettled | null = null;
+  const settled = extractRecipeWithVideo(input, deadlineAt, { prefetch, signal: controller.signal, timings })
+    .then(
+      (value): VideoStepSettled => ({ ok: true, value }),
+      (error): VideoStepSettled => ({ ok: false, error }),
+    )
+    .then((result) => (done = result));
+  return { settled, done: () => done, giveUp: () => controller.abort() };
 }
 
 /**
@@ -343,6 +392,14 @@ export async function extractRecipeWithLadder(
     pendingText?: Promise<EarlyTextExtract | null> | null;
     /** The extract gate said the text has no recipe: go straight to video. */
     skipText?: boolean;
+    /** The clip, already downloading (beginVideoDownload). The ladder discards it when it is done. */
+    pendingVideo?: VideoPrefetch | null;
+    /**
+     * The extract gate said the text holds only part of the recipe (jev.ts: readsVideoAlongsideText): the video is
+     * read alongside the text call, not after it. Only with a clip that is already downloading, so a YouTube
+     * video (no download, and the dearest call) is still read after the text.
+     */
+    videoAlongsideText?: boolean;
     /**
      * Epoch ms by which the ladder must be done. Each call's timeout shrinks to fit, and a rung
      * that can't fit isn't started, so the caller can still answer before the platform's request
@@ -350,6 +407,27 @@ export async function extractRecipeWithLadder(
      */
     deadlineAt?: number;
   },
+): Promise<LadderResult> {
+  const prefetch = options?.pendingVideo ?? null;
+  const timings: LadderTimings = {};
+  // The video step, started at most once: alongside the text call, or after it.
+  const video: { step: ReturnType<typeof startVideoStep> | null } = { step: null };
+  try {
+    return await runLadder(input, options, prefetch, timings, video);
+  } finally {
+    // However the ladder ended, nothing reads the video any more: a call still running is given up, and the
+    // clip's room in the worker's budget goes back (both do nothing once the video step has finished).
+    video.step?.giveUp();
+    prefetch?.discard();
+  }
+}
+
+async function runLadder(
+  input: ExtractInput,
+  options: Parameters<typeof extractRecipeWithLadder>[1],
+  prefetch: VideoPrefetch | null,
+  timings: LadderTimings,
+  video: { step: ReturnType<typeof startVideoStep> | null },
 ): Promise<LadderResult> {
   const deadlineAt = options?.deadlineAt;
   const hasDescription = Boolean(input.description?.trim());
@@ -359,6 +437,8 @@ export async function extractRecipeWithLadder(
   const usages: LlmUsageSnapshot[] = [];
   let usedInstagramVideoDownload = false;
   let textCandidate: { recipe: LlmRecipe; source: ExtractionSource } | null = null;
+  const alongside = options?.videoAlongsideText === true && hasAnyText && !options.skipText && prefetch !== null &&
+    stepTimeout(Number.POSITIVE_INFINITY, deadlineAt) >= MIN_VIDEO_RUNG_MS;
 
   console.log('[extract] ladder start', {
     platform: input.platform,
@@ -373,13 +453,21 @@ export async function extractRecipeWithLadder(
     durationSeconds: input.durationSeconds ?? null,
     videoTooLong: isVideoTooLong(input.durationSeconds),
     skipText: options?.skipText === true,
+    videoPrefetched: prefetch !== null,
+    videoAlongsideText: alongside,
   });
+
+  if (alongside) {
+    console.log('[extract] video step start — alongside the text call');
+    video.step = startVideoStep(input, deadlineAt, prefetch, timings);
+  }
 
   if (hasAnyText && !options?.skipText) {
     const textStarted = Date.now();
     let fromText: { recipe: LlmRecipe; usage: LlmUsageSnapshot | null } | null = null;
     const settled = options?.pendingText ? await options.pendingText : null;
     if (settled) {
+      if (settled.ms > 0) timings.text_ms = settled.ms;
       if (!settled.ok) {
         if (!settled.timedOut) throw settled.error;
       } else {
@@ -406,6 +494,8 @@ export async function extractRecipeWithLadder(
           error: err instanceof Error ? err.message : String(err),
         });
         if (!isLlmTimeout(err)) throw err;
+      } finally {
+        timings.text_ms = Date.now() - textStarted;
       }
     }
     if (fromText) {
@@ -425,7 +515,13 @@ export async function extractRecipeWithLadder(
         if (isFullLlmRecipe(recipe)) {
           // A second video pass only to attach step timestamps blocks the response
           // for up to 90s after the recipe is already complete.
-          return { recipe, source, usages };
+          if (!video.step) return { recipe, source, usages, timings };
+          // The video was being read alongside, and isn't needed after all. A call that had already answered
+          // was paid for, so its cost is still logged.
+          const answered = video.step.done();
+          if (answered?.ok && answered.value.usage) usages.push(answered.value.usage);
+          console.log('[extract] text step full — giving up the video read alongside it');
+          return { recipe, source, usages, timings, videoAlongsideText: 'discarded' };
         }
         textCandidate = { recipe, source };
         console.log('[extract] text step partial — trying video before returning');
@@ -440,53 +536,65 @@ export async function extractRecipeWithLadder(
   if (input.platform === 'web') {
     console.log('[extract] web platform — skipping multimodal video step');
     return textCandidate
-      ? { recipe: textCandidate.recipe, source: textCandidate.source, usages }
-      : { recipe: EMPTY_RECIPE, source: 'web', usages };
+      ? { recipe: textCandidate.recipe, source: textCandidate.source, usages, timings }
+      : { recipe: EMPTY_RECIPE, source: 'web', usages, timings };
   }
 
   if (!input.videoUrl?.trim() && !input.slideUrls?.length && textCandidate) {
     console.log('[extract] skipping video step — no videoUrl, keeping partial text');
-    return { recipe: textCandidate.recipe, source: textCandidate.source, usages };
+    return { recipe: textCandidate.recipe, source: textCandidate.source, usages, timings };
   }
 
-  console.log('[extract] video step start');
+  if (!video.step) console.log('[extract] video step start');
   if (isVideoTooLong(input.durationSeconds)) {
     console.log('[extract] video step skipped — duration over limit', {
       durationSeconds: input.durationSeconds,
       limitLabel: formatMaxVideoDurationLabel(),
     });
     if (textCandidate) {
-      return { recipe: textCandidate.recipe, source: textCandidate.source, usages };
+      return { recipe: textCandidate.recipe, source: textCandidate.source, usages, timings };
     }
     return {
       recipe: EMPTY_RECIPE,
       source: 'video',
       usages,
+      timings,
       usedInstagramVideoDownload,
       videoSkippedReason: 'too_long',
     };
   }
 
-  if (stepTimeout(Number.POSITIVE_INFINITY, deadlineAt) < MIN_VIDEO_RUNG_MS) {
+  // A video step already running alongside the text call has its own time limits: it isn't cut off here.
+  if (!video.step && stepTimeout(Number.POSITIVE_INFINITY, deadlineAt) < MIN_VIDEO_RUNG_MS) {
     console.log('[extract] video step skipped — out of time', {
       msLeft: stepTimeout(Number.POSITIVE_INFINITY, deadlineAt),
     });
     if (textCandidate) {
-      return { recipe: textCandidate.recipe, source: textCandidate.source, usages };
+      return { recipe: textCandidate.recipe, source: textCandidate.source, usages, timings };
     }
-    return { recipe: EMPTY_RECIPE, source: 'video', usages, videoSkippedReason: 'out_of_time' };
+    return { recipe: EMPTY_RECIPE, source: 'video', usages, timings, videoSkippedReason: 'out_of_time' };
   }
 
+  /** The answer of a ladder that went on to the video step. */
+  const afterVideo = (result: Omit<LadderResult, 'usages' | 'timings' | 'videoAlongsideText'>): LadderResult => ({
+    ...result,
+    usages,
+    timings,
+    ...(alongside ? { videoAlongsideText: 'used' as const } : {}),
+  });
+
   try {
-    const fromVideo = await extractRecipeWithVideo(input, deadlineAt);
+    video.step ??= startVideoStep(input, deadlineAt, prefetch, timings);
+    const settled = await video.step.settled;
+    if (!settled.ok) throw settled.error;
+    const fromVideo = settled.value;
     if (fromVideo.outOfTime && !textCandidate) {
-      return {
+      return afterVideo({
         recipe: EMPTY_RECIPE,
         source: 'video',
-        usages,
         usedInstagramVideoDownload: fromVideo.usedInstagramVideoDownload === true,
         videoSkippedReason: 'out_of_time',
-      };
+      });
     }
     if (fromVideo.usage) usages.push(fromVideo.usage);
     usedInstagramVideoDownload = fromVideo.usedInstagramVideoDownload === true;
@@ -501,40 +609,29 @@ export async function extractRecipeWithLadder(
       llmFoundRecipe(videoRecipe) &&
       (!textCandidate || recipeCompleteness(videoRecipe) >= recipeCompleteness(textCandidate.recipe))
     ) {
-      return {
-        recipe: videoRecipe,
-        source: 'video',
-        usages,
-        usedInstagramVideoDownload,
-      };
+      return afterVideo({ recipe: videoRecipe, source: 'video', usedInstagramVideoDownload });
     }
     if (textCandidate) {
-      return { recipe: textCandidate.recipe, source: textCandidate.source, usages };
+      return afterVideo({ recipe: textCandidate.recipe, source: textCandidate.source });
     }
-    return {
-      recipe: videoRecipe,
-      source: 'video',
-      usages,
-      usedInstagramVideoDownload,
-    };
+    return afterVideo({ recipe: videoRecipe, source: 'video', usedInstagramVideoDownload });
   } catch (err) {
     console.error('[extract] video step failed', {
       error: err instanceof Error ? err.message : String(err),
     });
     if (textCandidate) {
-      return { recipe: textCandidate.recipe, source: textCandidate.source, usages };
+      return afterVideo({ recipe: textCandidate.recipe, source: textCandidate.source });
     }
     if (isLlmTimeout(err)) {
-      return {
+      return afterVideo({
         recipe: EMPTY_RECIPE,
         source: 'video',
-        usages,
         usedInstagramVideoDownload,
         // Cut short by the caller's deadline: the video may well hold a recipe.
         ...(deadlineAt !== undefined && Date.now() >= deadlineAt - 1_000
           ? { videoSkippedReason: 'out_of_time' as const }
           : {}),
-      };
+      });
     }
     throw err;
   }
@@ -736,6 +833,13 @@ export async function repairPartialRecipe(input: {
 async function extractRecipeWithVideo(
   input: ExtractInput,
   deadlineAt?: number,
+  step: {
+    /** The clip's download, when it started before this step (beginVideoDownload). */
+    prefetch?: VideoPrefetch | null;
+    /** Gives the video call up (the text turned out to be the whole recipe). */
+    signal?: AbortSignal;
+    timings?: LadderTimings;
+  } = {},
 ): Promise<{
   recipe: LlmRecipe;
   usage: LlmUsageSnapshot | null;
@@ -749,8 +853,14 @@ async function extractRecipeWithVideo(
     captions: true,
   });
 
+  const timings = step.timings ?? {};
   if (!input.videoUrl?.trim() && input.slideUrls?.length) {
-    return extractRecipeFromSlides(input.platform, input.slideUrls, textContext, deadlineAt);
+    const slidesStarted = Date.now();
+    try {
+      return await extractRecipeFromSlides(input.platform, input.slideUrls, textContext, deadlineAt);
+    } finally {
+      timings.video_ms = Date.now() - slidesStarted;
+    }
   }
 
   if (!input.videoUrl?.trim()) {
@@ -768,8 +878,19 @@ async function extractRecipeWithVideo(
   // The Instagram fallback can chain a hosted resolve and a second download, so the download
   // is raced against the deadline too (an abandoned download finishes in the background).
   // Waiting for room in the worker's video budget stops at the same time.
-  const resolving = resolveVideoPart(input, { waitUntil: downloadDeadline });
+  const prefetch = step.prefetch ?? null;
+  const resolving = resolveVideoPart(input, { waitUntil: downloadDeadline, prefetched: prefetch?.download });
   const video = await beforeDeadline(resolving, downloadDeadline);
+  // A YouTube link goes to the model as it is: there is no download to time.
+  const sentAsLink = Boolean(video?.part && 'fileData' in video.part);
+  if (!sentAsLink) {
+    // An early download that was in before this step began took its own time, not the wait since then.
+    const finishedAt = prefetch?.finishedAt() ?? null;
+    timings.video_download_ms =
+      prefetch && finishedAt !== null && finishedAt <= resolveStarted && !video?.usedInstagramVideoDownload
+        ? finishedAt - prefetch.startedAt
+        : Date.now() - (prefetch?.startedAt ?? resolveStarted);
+  }
   if (video === null) {
     console.log('[extract] video download abandoned — out of time', {
       ms: Date.now() - resolveStarted,
@@ -794,9 +915,13 @@ async function extractRecipeWithVideo(
       ...(video.reason === 'busy' ? { outOfTime: true } : {}),
     };
   }
+  const callStarted = Date.now();
   try {
-    return await callVideoModel(input, video, textContext, resolveStarted, deadlineAt);
+    // Given up while the clip was downloading: no call is made (and no 30 MB request body is built for it).
+    if (step.signal?.aborted) return { recipe: EMPTY_RECIPE, usage: null };
+    return await callVideoModel(input, video, textContext, resolveStarted, deadlineAt, step.signal);
   } finally {
+    timings.video_ms = Date.now() - callStarted;
     video.lease?.release();
   }
 }
@@ -808,6 +933,7 @@ async function callVideoModel(
   textContext: string,
   resolveStarted: number,
   deadlineAt: number | undefined,
+  signal?: AbortSignal,
 ): Promise<{
   recipe: LlmRecipe;
   usage: LlmUsageSnapshot | null;
@@ -841,6 +967,7 @@ async function callVideoModel(
     [video.part, { text: textContext }],
     timeoutMs,
     'video',
+    signal,
   );
   return { ...result, usedInstagramVideoDownload: video.usedInstagramVideoDownload };
 }
@@ -935,6 +1062,7 @@ async function callExtractionModel(
   parts: LlmPart[],
   timeoutMs: number,
   kind: 'text' | 'video',
+  signal?: AbortSignal,
 ): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null }> {
   const { data: recipe, usage, durationMs, model } = await generateLlmJson<LlmRecipe>({
     systemPrompt,
@@ -944,6 +1072,7 @@ async function callExtractionModel(
     maxOutputTokens: kind === 'video' ? VIDEO_MAX_OUTPUT_TOKENS : TEXT_MAX_OUTPUT_TOKENS,
     kind,
     context: 'recipeExtraction.ts: callExtractionModel',
+    ...(signal ? { signal } : {}),
   });
 
   console.log('[extract] callExtractionModel ok', {

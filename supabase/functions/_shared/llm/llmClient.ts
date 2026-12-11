@@ -176,6 +176,11 @@ export interface GenerateLlmJsonOptions {
    * never a model that is up but slow, so without this a stalled model uses up the whole call.
    */
   attemptTimeoutMs?: number;
+  /**
+   * Lets the caller give the call up (a video read started alongside the text call, when the text turns out to be
+   * enough). An abandoned call fails like any other, and is never retried on a fallback.
+   */
+  signal?: AbortSignal;
   maxOutputTokens: number;
   /** Error context prefix, e.g. "translateRecipe.ts: translateRecipeWithLlm". */
   context: string;
@@ -185,6 +190,7 @@ export interface GenerateLlmJsonResult<T> {
   data: T;
   usage: LlmUsageSnapshot;
   model: string;
+  /** The whole call, until the answer was read. It stopped at the response headers until Dec 2026. */
   durationMs: number;
   /** USD cost reported by OpenRouter (`usage.cost`). */
   costUsd?: number;
@@ -520,6 +526,7 @@ export async function generateOpenRouterJson<T>(
       timeoutMs: firstTimeoutMs,
     });
   } catch (err) {
+    if (options.signal?.aborted) throw err;
     if (firstTimeoutMs < options.timeoutMs && isTimeout(err)) {
       const remainingMs = options.timeoutMs - (Date.now() - started);
       if (remainingMs < MIN_RETRY_MS) throw err;
@@ -635,11 +642,15 @@ async function requestOpenRouterJson<T>(
   // Covers the whole call, body included: OpenRouter can send the headers and then stall on the body, and a
   // timer cleared once the headers arrived left `res.json()` waiting with no limit (PIN-204).
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const abandon = () => controller.abort();
+  if (options.signal?.aborted) abandon();
+  else options.signal?.addEventListener('abort', abandon, { once: true });
   const started = Date.now();
   try {
     return await requestOpenRouterJsonWithin<T>(options, apiKey, attempt, body, controller.signal, started);
   } finally {
     clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', abandon);
   }
 }
 
@@ -694,11 +705,11 @@ async function requestOpenRouterJsonWithin<T>(
     throw requestFailed(options, err, { model, timeoutMs, started });
   }
 
-  const durationMs = Date.now() - started;
+  // The headers only: OpenRouter sends them while the model is still writing.
   console.log('[openrouter] response', {
     model,
     kind: options.kind,
-    ms: durationMs,
+    ms: Date.now() - started,
     status: res.status,
   });
 
@@ -793,7 +804,7 @@ async function requestOpenRouterJsonWithin<T>(
     data,
     usage,
     model: usedModel,
-    durationMs,
+    durationMs: Date.now() - started,
     ...(Number.isFinite(costUsd) ? { costUsd } : {}),
   };
 }
@@ -804,15 +815,26 @@ function requestFailed(
   err: unknown,
   at: { model: string; timeoutMs: number; started: number },
 ): FetchError {
-  const isTimeout = err instanceof Error && err.name === 'AbortError';
-  console.error('[openrouter] fetch failed', {
-    model: at.model,
-    kind: options.kind,
-    ms: Date.now() - at.started,
-    timedOut: isTimeout,
-  });
+  // Given up by the caller is not a timeout: nothing is retried, and nobody is told the model was slow.
+  const abandoned = options.signal?.aborted === true;
+  const isTimeout = !abandoned && err instanceof Error && err.name === 'AbortError';
+  if (abandoned) {
+    console.log('[openrouter] call given up by the caller', {
+      model: at.model,
+      kind: options.kind,
+      ms: Date.now() - at.started,
+    });
+  } else {
+    console.error('[openrouter] fetch failed', {
+      model: at.model,
+      kind: options.kind,
+      ms: Date.now() - at.started,
+      timedOut: isTimeout,
+    });
+  }
   return new FetchError(options.context, 'OpenRouter request failed', {
     timedOut: isTimeout,
+    ...(abandoned ? { abandoned: true } : {}),
     timeoutMs: at.timeoutMs,
     model: at.model,
     originalError: err instanceof Error ? err.message : String(err),
