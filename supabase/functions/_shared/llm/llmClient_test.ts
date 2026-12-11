@@ -614,6 +614,67 @@ Deno.test('with attemptTimeoutMs, no retry when too little of the timeout is lef
     }
   }));
 
+Deno.test('a call the caller gives up stops at once and is not retried on the fallback', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test' }, async () => {
+    const stub = stubFetch(() => stallingBody());
+    const caller = new AbortController();
+    const started = Date.now();
+    try {
+      const call = generateLlmJson({ ...TEXT_CALL, timeoutMs: 6_000, attemptTimeoutMs: 3_000, signal: caller.signal });
+      setTimeout(() => caller.abort(), 50);
+      // Not a timeout: the ladder must not read it as a slow model.
+      await assertRejects(() => call, Error, 'timedOut=false');
+      assertEquals(stub.calls.length, 1);
+      assert(Date.now() - started < 2_000, 'waited for the timeout');
+    } finally {
+      stub.restore();
+    }
+  }));
+
+Deno.test('a call given up before it starts is never sent on to the fallback', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test' }, async () => {
+    const stub = stubFetch(() => stallingBody());
+    const caller = new AbortController();
+    caller.abort();
+    try {
+      await assertRejects(
+        () => generateLlmJson({ ...TEXT_CALL, timeoutMs: 6_000, attemptTimeoutMs: 3_000, signal: caller.signal }),
+        Error,
+        'abandoned=true',
+      );
+      assert(stub.calls.length <= 1);
+    } finally {
+      stub.restore();
+    }
+  }));
+
+Deno.test('durationMs covers the whole call, not only the response headers', () =>
+  withEnv({ OPENROUTER_API_KEY: 'test', OPENROUTER_FALLBACKS_TEXT: 'none' }, async () => {
+    // The headers arrive at once; the body takes 150 ms more, like a model still writing.
+    const stub = stubFetch(() => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          setTimeout(() => {
+            controller.enqueue(new TextEncoder().encode(JSON.stringify({
+              model: 'openai/gpt-6-luna',
+              choices: [{ message: { content: '{"title":"Falafel"}' }, finish_reason: 'stop' }],
+              usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+            })));
+            controller.close();
+          }, 150);
+        },
+      });
+      return new Response(stream, { headers: { 'content-type': 'application/json' } });
+    });
+    try {
+      const result = await generateLlmJson<{ title: string }>({ ...TEXT_CALL, timeoutMs: 5_000 });
+      assertEquals(result.data, { title: 'Falafel' });
+      assert(result.durationMs >= 140, `durationMs stopped early: ${result.durationMs}`);
+    } finally {
+      stub.restore();
+    }
+  }));
+
 Deno.test('a stalled error body is cut off by the timeout too', () =>
   withEnv({ OPENROUTER_API_KEY: 'test', OPENROUTER_FALLBACKS_TEXT: 'none' }, async () => {
     const stub = stubFetch(() => {

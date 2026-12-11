@@ -14,7 +14,9 @@ import {
   stopsAtLooksLikeDish,
 } from '../_shared/extraction/contentGate.ts';
 import {
+  beforeDeadline,
   beginTextExtraction,
+  beginVideoDownload,
   type DishPhotoAnswer,
   extractRecipeFromImage,
   extractRecipeWithLadder,
@@ -27,8 +29,10 @@ import { fetchInstagramMeta } from '../_shared/extraction/sources/instagram.ts';
 import {
   appliedExtractRoute,
   decideExtractRoute,
+  downloadsVideoEarly,
   type ExtractGateDecision,
   type ExtractRoute,
+  readsVideoAlongsideText,
   shouldRunExtractGate,
   skipsTextStep,
 } from '../_shared/llm/jev.ts';
@@ -47,6 +51,8 @@ import type { PlatformMeta } from '../_shared/extraction/platformMeta.ts';
 import { keepUploadedPhoto, persistSocialThumbnail } from '../_shared/extraction/persistThumbnail.ts';
 import { resolvePhotoCover } from '../_shared/extraction/photoCover.ts';
 import { imageLinkAsPhoto } from '../_shared/extraction/imageLink.ts';
+import { createStepTimer } from '../_shared/extraction/stepTimings.ts';
+import type { VideoPrefetch } from '../_shared/extraction/videoInput.ts';
 import {
   type DecodedPdf,
   extractRecipeFromPdf,
@@ -139,8 +145,25 @@ const RESPONSE_DEADLINE_MS = 138_000;
 const AFTER_LADDER_MS = 22_000;
 /** Below this much time left, the appliance call is skipped (ADR 017: saved as not analysed). */
 const MIN_APPLIANCES_MS = 8_000;
-/** Below this much time left, a social thumbnail isn't copied to Storage; the CDN URL is kept. */
-const MIN_THUMBNAIL_COPY_MS = 15_000;
+/**
+ * The thumbnail's copy to Storage runs while the post is read. An answer this close to the deadline stops waiting
+ * for it; the CDN URL is kept.
+ */
+const THUMBNAIL_GIVE_UP_MS = 3_000;
+
+/**
+ * Work the answer doesn't depend on (a log row): it finishes after the response has gone out. Where there is no
+ * background runtime (a local run, a test) it is waited for, so nothing is left running.
+ */
+function afterResponse(work: Promise<unknown>): Promise<void> {
+  const settled = work.then(
+    () => {},
+    (error) => console.error('[extract-recipe] background work failed', error),
+  );
+  if (typeof EdgeRuntime === 'undefined') return settled;
+  EdgeRuntime.waitUntil(settled);
+  return Promise.resolve();
+}
 
 /**
  * POST { url | image_base64 | pdf_base64 | text, guest_install_id? } -> { status, platform, recipe?, message?, cached?, ... }
@@ -175,6 +198,16 @@ async function extractRecipe(
   const { pdf, recipeText, guestInstallId, requestId, forceExtract } = input;
   let { imageBase64, imageMime } = input;
   let url = input.url;
+  /** Where the time went, for the import's usage row (stepTimings.ts). */
+  const timer = createStepTimer();
+
+  // Sign-in is checked while the link is looked at (a picture link, a share link's redirects): neither needs the
+  // other. It is read below, where the sign-in check always was.
+  const authHeader = req.headers.get('Authorization');
+  const authedClient = authHeader ? createAuthedSupabase(authHeader) : null;
+  const signingIn = authedClient ? authedClient.auth.getUser() : null;
+  // An answer thrown before it is read (a link Pinch can't import) must not leave a failure unhandled.
+  signingIn?.catch(() => {});
 
   // A link straight to a picture is Snapped like an uploaded photo (imageLink.ts).
   if (!imageBase64 && !pdf && recipeText === null && detectPlatform(url) === 'web') {
@@ -200,7 +233,6 @@ async function extractRecipe(
     });
   }
 
-  const authHeader = req.headers.get('Authorization');
   if (platform === 'facebook' && authHeader) {
     // PIN-66: a share link only names its reel or post after a redirect. Resolving it here lets
     // the saved-recipe check below recognise a repeat before any scrape is paid for.
@@ -244,32 +276,42 @@ async function extractRecipe(
   let creditReservation: CreditReservation | null = null;
   let guestReservation: GuestExtractionReservation | null = null;
   let compensationPending = false;
-  let authedClient = authHeader ? createAuthedSupabase(authHeader) : null;
+  /** The credit check, started with the two lookups below and read after them. */
+  let creditCheck: ReturnType<typeof canStartExtract> | null = null;
 
-  if (authedClient) {
+  if (authedClient && signingIn) {
     const {
       data: { user },
-    } = await authedClient.auth.getUser();
+    } = await signingIn;
     userId = user?.id ?? null;
 
-    if (userId && platform !== 'photo' && platform !== 'text') {
-      const existing = await findExistingRecipeForUser(authedClient, url, platform, contentId);
-      if (existing) {
-        return await savedRecipeResponse({ admin, existing, platform, userId, started });
-      }
+    // The saved-recipe check, the Hub card and the credit check don't depend on each other, so they take one
+    // round trip, not three in a row. They are still answered in the same order as before.
+    const savedLookup = userId && platform !== 'photo' && platform !== 'text'
+      ? findExistingRecipeForUser(authedClient, url, platform, contentId)
+      : null;
+    const hubLookup = !forceExtract && platform !== 'photo' && platform !== 'text'
+      ? findRecipeCard(admin, platform, url, contentId)
+      : null;
+    creditCheck = userId ? canStartExtract(admin, userId) : null;
+    // An earlier answer returns without reading the later ones.
+    hubLookup?.catch(() => {});
+    creditCheck?.catch(() => {});
+
+    const existing = await savedLookup;
+    if (existing && userId && platform !== 'photo' && platform !== 'text') {
+      return await savedRecipeResponse({ admin, existing, platform, userId, started });
     }
 
-    if (!forceExtract && platform !== 'photo' && platform !== 'text') {
-      const hubCard = await findRecipeCard(admin, platform, url, contentId);
-      if (hubCard) {
-        return await recipeCardHitResponse({
-          admin,
-          card: hubCard,
-          platform,
-          userId,
-          started,
-        });
-      }
+    const hubCard = await hubLookup;
+    if (hubCard && platform !== 'photo' && platform !== 'text') {
+      return await recipeCardHitResponse({
+        admin,
+        card: hubCard,
+        platform,
+        userId,
+        started,
+      });
     }
   }
 
@@ -285,7 +327,7 @@ async function extractRecipe(
 
   // No credits: say so now, before the scrape and model calls below cost anything. The
   // reservation further down is still the real check (credits can run out in between).
-  const precheck = await canStartExtract(admin, userId);
+  const precheck = await (creditCheck ?? canStartExtract(admin, userId));
   if (!precheck.ok && precheck.code === 'insufficient_credits') {
     await logUsageEvent(admin, {
       userId,
@@ -332,6 +374,12 @@ async function extractRecipe(
     ? Promise.resolve(undefined)
     : keepUploadedPhoto(platform, imageBase64, imageMime, userId);
 
+  /** The post's clip, downloading ahead of the video step. Discarded when the import ends, used or not. */
+  let pendingVideo: Promise<VideoPrefetch | null> = Promise.resolve(null);
+  /** How the ladder read the video, for the usage row. */
+  let readMetadata: Record<string, unknown> = {};
+  timer.set('checks_ms', Date.now() - started);
+
   // From here on, answers are returned, never thrown: the catch below refunds the credit and answers `try_again`
   // for anything thrown.
   try {
@@ -363,12 +411,13 @@ async function extractRecipe(
     let meta: PlatformMeta | null = null;
 
     if (platform !== 'photo' && platform !== 'text') {
-      meta = await fetchPlatformMeta(
-        platform,
-        url,
-        contentId,
-        pageReadLogger(admin, { userId, guestInstallId, forAction: 'extract' }),
-      );
+      meta = await timer.time('scrape_ms', () =>
+        fetchPlatformMeta(
+          platform,
+          url,
+          contentId,
+          pageReadLogger(admin, { userId, guestInstallId, forAction: 'extract' }),
+        ));
       console.log('[extract-recipe] meta ready', {
         platform,
         contentId: meta.contentId ?? contentId,
@@ -451,6 +500,15 @@ async function extractRecipe(
           return beginTextExtraction(ladderInput, ladderDeadlineAt);
         })
       : null;
+    // The clip starts downloading as soon as the router has answered, while the food check is still running
+    // (videoInput.ts: prefetchVideo). The download is free. The video call itself stays behind the food check.
+    if (ladderInput) {
+      pendingVideo = (extractGate ?? Promise.resolve(null)).then((decision) =>
+        downloadsVideoEarly(appliedExtractRoute(decision), forceExtract)
+          ? beginVideoDownload(ladderInput, ladderDeadlineAt)
+          : null
+      );
+    }
 
     // A PDF skips the food check: it can't send a PDF, and there is no Guess the recipe from a PDF to hand off to.
     // Reading it is the check (no recipe found is free). It still takes one of the check's daily slots, so PDFs
@@ -495,19 +553,20 @@ async function extractRecipe(
     }
 
     if (!skipGate) {
-      const gate = await runContentGate({
-        admin,
-        userId,
-        guestInstallId,
-        input: recipeText !== null ? textGateInput(recipeText) : buildContentGateInput({
-          imageBase64,
-          mimeType: imageMime,
-          platform,
-          contentId,
-          meta,
-          youtubeThumbnailUrl: contentId ? youTubeThumbnail(contentId) : null,
-        }),
-      });
+      const gate = await timer.time('food_check_ms', () =>
+        runContentGate({
+          admin,
+          userId,
+          guestInstallId,
+          input: recipeText !== null ? textGateInput(recipeText) : buildContentGateInput({
+            imageBase64,
+            mimeType: imageMime,
+            platform,
+            contentId,
+            meta,
+            youtubeThumbnailUrl: contentId ? youTubeThumbnail(contentId) : null,
+          }),
+        }));
 
       if (gate.status === 'limited') {
         await logUsageEvent(admin, {
@@ -535,7 +594,7 @@ async function extractRecipe(
         // (Mistral stalled past 20 s on 10 Dec 2026 and the import failed), the import goes on as if the
         // check had said "mixed": a post with no recipe still ends as "No recipe found", with no charge.
         console.warn('[extract-recipe] food check failed; importing without it', { error: gate.error.slice(0, 200) });
-        await logUsageEvent(admin, {
+        await afterResponse(logUsageEvent(admin, {
           userId,
           guestInstallId: userId ? null : guestInstallId,
           action: 'content_gate',
@@ -545,12 +604,13 @@ async function extractRecipe(
           durationMs: Date.now() - started,
           errorMessage: gate.error.slice(0, 500),
           metadata: { job: 'extract', went_on_without_check: true, ...textMetadata(recipeText) },
-        });
+        }));
       } else {
         gateKind = gate.kind;
         dishGuess = gate.dishGuess;
 
-        await logUsageEvent(admin, {
+        // The import goes on while this row is written (afterResponse).
+        await afterResponse(logUsageEvent(admin, {
           userId,
           guestInstallId: userId ? null : guestInstallId,
           action: 'content_gate',
@@ -566,7 +626,7 @@ async function extractRecipe(
             ...secondOpinionMetadata(gate.secondOpinion),
             ...textMetadata(recipeText),
           },
-        });
+        }));
       }
     }
 
@@ -576,7 +636,8 @@ async function extractRecipe(
       const decision = await extractGate;
       extractRoute = appliedExtractRoute(decision);
       skipText = skipsTextStep(extractRoute, ladderInput);
-      await logExtractGate(admin, { decision, userId, platform, requestId, skipText, forceExtract });
+      timer.set('route_ms', decision.ms);
+      await afterResponse(logExtractGate(admin, { decision, userId, platform, requestId, skipText, forceExtract }));
     }
 
     // A written text the food check turned away costs nothing. `no_recipe` (food talk, no recipe in it) leaves the
@@ -662,29 +723,33 @@ async function extractRecipe(
       });
     }
 
-    const reserved = await reserveExtractCredits({
-      admin,
-      userId,
-      guestInstallId,
-      requestId,
-      // The credit pays for this link or photo only; a reused request id can't buy another.
-      scope: imageBase64
-        ? `photo|${imageBase64}`
-        : pdf
-        ? `pdf|${pdf.base64}`
-        : recipeText !== null
-        ? `text|${recipeText}`
-        : `${platform}|${meta?.contentId ?? contentId ?? url}`,
-      platform,
-      started,
-    });
+    const reserved = await timer.time('reserve_ms', () =>
+      reserveExtractCredits({
+        admin,
+        userId,
+        guestInstallId,
+        requestId,
+        // The credit pays for this link or photo only; a reused request id can't buy another.
+        scope: imageBase64
+          ? `photo|${imageBase64}`
+          : pdf
+          ? `pdf|${pdf.base64}`
+          : recipeText !== null
+          ? `text|${recipeText}`
+          : `${platform}|${meta?.contentId ?? contentId ?? url}`,
+        platform,
+        started,
+      }));
     if (reserved.response) return reserved.response;
     creditReservation = reserved.creditReservation;
     guestReservation = reserved.guestReservation;
     guestRemaining = reserved.guestRemaining;
 
     if (pdf && pdfText) {
-      const fromPdf = await extractRecipeFromPdf({ pdf, text: pdfText, deadlineAt: ladderDeadlineAt });
+      const fromPdf = await timer.time(
+        'read_ms',
+        () => extractRecipeFromPdf({ pdf, text: pdfText!, deadlineAt: ladderDeadlineAt }),
+      );
       llmRecipe = fromPdf.recipe;
       usages = fromPdf.usages;
       source = 'photo';
@@ -699,7 +764,10 @@ async function extractRecipe(
         instructions: llmRecipe.instructions?.length ?? 0,
       });
     } else if (platform === 'text') {
-      const fromText = await extractRecipeFromText({ text: recipeText!, deadlineAt: ladderDeadlineAt });
+      const fromText = await timer.time(
+        'read_ms',
+        () => extractRecipeFromText({ text: recipeText!, deadlineAt: ladderDeadlineAt }),
+      );
       llmRecipe = fromText.recipe;
       usages = fromText.usages;
       source = 'text';
@@ -712,33 +780,50 @@ async function extractRecipe(
         instructions: llmRecipe.instructions?.length ?? 0,
       });
     } else if (platform === 'photo' && imageBase64) {
-      const fromImage = await extractRecipeFromImage({
-        imageBase64,
-        mimeType: imageMime,
-        deadlineAt: ladderDeadlineAt,
-      });
+      const photo = imageBase64;
+      const fromImage = await timer.time(
+        'read_ms',
+        () => extractRecipeFromImage({ imageBase64: photo, mimeType: imageMime, deadlineAt: ladderDeadlineAt }),
+      );
       llmRecipe = fromImage.recipe;
       dishPhoto = fromImage.dishPhoto;
       if (fromImage.usage) usages = [fromImage.usage];
       source = 'photo';
       originalUrl = null;
     } else {
-      const ladder = await extractRecipeWithLadder(ladderInput!, {
-        pendingText,
-        skipText,
-        deadlineAt: ladderDeadlineAt,
-      });
+      const resolvedContentId = meta?.contentId ?? contentId;
+      // The cover is copied to Storage while the post is read. It used to start once the models had answered,
+      // which added the copy (a download and an upload) to every link import. Never throws: without a copy the
+      // source's own link is kept, as when the copy fails.
+      const thumbnailCopy = timer
+        .time('thumbnail_ms', () => resolveThumbnail(platform, resolvedContentId, meta ?? { topComments: [] }))
+        .catch((error) => {
+          console.warn('[extract-recipe] thumbnail copy failed', error);
+          return null;
+        });
+      const clip = await pendingVideo;
+      const ladder = await timer.time('read_ms', () =>
+        extractRecipeWithLadder(ladderInput!, {
+          pendingText,
+          skipText,
+          deadlineAt: ladderDeadlineAt,
+          pendingVideo: clip,
+          videoAlongsideText: readsVideoAlongsideText(extractRoute),
+        }));
+      timer.merge(ladder.timings);
+      readMetadata = {
+        ...(clip ? { video_prefetched: true } : {}),
+        ...(ladder.videoAlongsideText ? { video_alongside_text: ladder.videoAlongsideText } : {}),
+      };
       llmRecipe = ladder.recipe;
       source = ladder.source;
       usages = ladder.usages;
       usedInstagramVideoDownload = ladder.usedInstagramVideoDownload === true;
       videoSkippedReason = ladder.videoSkippedReason;
       scrapeCredits = estimateScrapeCredits(platform, usedInstagramVideoDownload) + (meta?.scrapeCredits ?? 0);
-      const resolvedContentId = meta?.contentId ?? contentId;
-      imageUrl = deadlineAt - Date.now() >= MIN_THUMBNAIL_COPY_MS
-        ? await resolveThumbnail(platform, resolvedContentId, meta ?? { topComments: [] })
-        : (meta?.thumbnailUrl ??
-          (platform === 'youtube' && resolvedContentId ? youTubeThumbnail(resolvedContentId) : null));
+      imageUrl = (await beforeDeadline(thumbnailCopy, deadlineAt - THUMBNAIL_GIVE_UP_MS)) ??
+        meta?.thumbnailUrl ??
+        (platform === 'youtube' && resolvedContentId ? youTubeThumbnail(resolvedContentId) : null);
       sourceVideoUrl = ladderPlatform === 'web' ? meta?.videoUrl ?? null : null;
       originalUrl = canonicalOriginalUrl(platform, resolvedContentId, url, meta?.canonicalUrl);
       durationSeconds = meta?.durationSeconds;
@@ -802,10 +887,12 @@ async function extractRecipe(
         metadata: {
           ...compensationMetadata(creditReservation, guestReservation, compensationPending),
           ...extractRouteMetadata(extractGate, extractRoute, requestId),
-        ...dishVideoMetadata(gateKind, forceExtract),
+          ...dishVideoMetadata(gateKind, forceExtract),
           ...videoMetadata(durationSeconds, usedInstagramVideoDownload),
           ...pdfMetadata(pdf, pdfText, pdfRoute),
           ...textMetadata(recipeText),
+          ...readMetadata,
+          ...timer.metadata(),
         },
       });
 
@@ -900,16 +987,17 @@ async function extractRecipe(
             metadata: { estimates_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
           };
         });
-    const [{ appliances, metadata: applianceMetadata }, estimates] = await Promise.all([
-      isPartial
-        ? { appliances: null, metadata: {} }
-        : appliancesMs < MIN_APPLIANCES_MS
-        ? { appliances: null, metadata: { appliances_skipped: 'out_of_time' } }
-        : appliancesForRecipe(llmRecipe, usages, {
-            timeoutMs: Math.min(15_000, Math.floor(appliancesMs / 2)),
-          }),
-      estimating,
-    ]);
+    const [{ appliances, metadata: applianceMetadata }, estimates] = await timer.time('enrich_ms', () =>
+      Promise.all([
+        isPartial
+          ? { appliances: null, metadata: {} }
+          : appliancesMs < MIN_APPLIANCES_MS
+          ? { appliances: null, metadata: { appliances_skipped: 'out_of_time' } }
+          : appliancesForRecipe(llmRecipe, usages, {
+              timeoutMs: Math.min(15_000, Math.floor(appliancesMs / 2)),
+            }),
+        estimating,
+      ]));
     const estimatedFields: string[] = patchedFields(estimates.patch);
 
     if (cover) {
@@ -987,10 +1075,10 @@ async function extractRecipe(
         guestRemaining = guestRemainingFromCount(await getGuestExtractCount(admin, guestInstallId));
       }
     } else if (userId && admin && creditReservation) {
-      const finalized = await finalizeSignedInExtract(
-        admin,
-        userId,
-        creditReservation.reservationId,
+      const reservationId = creditReservation.reservationId;
+      const finalized = await timer.time(
+        'finalize_ms',
+        () => finalizeSignedInExtract(admin, userId, reservationId),
       );
       if (!finalized) {
         const compensated = await compensateSignedInExtract(
@@ -1083,7 +1171,9 @@ async function extractRecipe(
       }
     }
 
-    await logUsageEvent(admin, {
+    // Written after the answer has gone out (afterResponse): the row is complete here, and the app isn't waiting
+    // on it.
+    await afterResponse(logUsageEvent(admin, {
       userId,
       guestInstallId: userId ? null : guestInstallId,
       action: 'extract',
@@ -1111,8 +1201,10 @@ async function extractRecipe(
         ...applianceMetadata,
         ...estimates.metadata,
         ...coverMetadata,
+        ...readMetadata,
+        ...timer.metadata(),
       },
-    });
+    }));
 
     if (admin) {
       // Publishing to the Hub includes a moderation check (PIN-153) and then the diet check
@@ -1196,6 +1288,7 @@ async function extractRecipe(
         ...compensationMetadata(creditReservation, guestReservation, compensationPending),
         ...pdfMetadata(pdf, pdfText, pdfRoute),
         ...textMetadata(recipeText),
+        ...timer.metadata(),
       },
     });
 
@@ -1234,6 +1327,9 @@ async function extractRecipe(
       },
       500,
     );
+  } finally {
+    // An import that ended before the ladder (turned away, out of credits, an error) never used its clip.
+    void pendingVideo.then((clip) => clip?.discard());
   }
 }
 

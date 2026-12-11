@@ -21,9 +21,11 @@ export async function findExistingRecipeForUser(
   videoId: string | null,
   origin: 'extracted' | 'invented' = 'extracted',
 ): Promise<Record<string, unknown> | null> {
+  // Only the columns the match needs. This runs before every import, and it used to load every saved recipe
+  // whole (ingredients, steps, translations) to compare links: slower with every recipe in the Library.
   const { data: recipes, error } = await supabase
     .from('recipes')
-    .select('*')
+    .select('id, original_url, platform, extraction_source')
     .not('original_url', 'is', null);
 
   if (error || !recipes) {
@@ -31,6 +33,31 @@ export async function findExistingRecipeForUser(
     return null;
   }
 
+  const match = matchingSavedRecipe(recipes, inputUrl, platform, videoId, origin);
+  if (!match) return null;
+
+  const { data: recipe, error: recipeError } = await supabase
+    .from('recipes')
+    .select('*')
+    .eq('id', match.id)
+    .maybeSingle();
+  if (recipeError || !recipe) {
+    console.error('recipeLookup fetch error:', recipeError);
+    return null;
+  }
+  return recipe;
+}
+
+/** The saved recipe that came from this link, of the wanted kind (extracted or invented), if any. */
+export function matchingSavedRecipe<
+  T extends { original_url: string | null; platform: string | null; extraction_source: string | null },
+>(
+  recipes: T[],
+  inputUrl: string,
+  platform: Platform,
+  videoId: string | null,
+  origin: 'extracted' | 'invented' = 'extracted',
+): T | null {
   const wantInvented = origin === 'invented';
   return (
     recipes.find((recipe) => {
@@ -39,8 +66,8 @@ export async function findExistingRecipeForUser(
       return recipeUrlsMatch(
         inputUrl,
         videoId,
-        recipe.original_url as string | undefined,
-        (recipe.platform as Platform | undefined) ?? platform,
+        recipe.original_url ?? undefined,
+        (recipe.platform as Platform | undefined | null) ?? platform,
       );
     }) ?? null
   );

@@ -12,6 +12,7 @@ import { isInstagramCdnUrl, resolveInstagramVideoForModel } from './sources/inst
 import type { LlmPart } from '../llm/llmClient.ts';
 import type { Platform } from './platform.ts';
 import { readBodyCapped, safeFetch } from '../core/safeFetch.ts';
+import { hasWatchableVideo } from './videoLimits.ts';
 import { estimateClipBytes, videoMemory, type VideoMemoryLease } from './videoMemory.ts';
 
 /**
@@ -44,6 +45,11 @@ export type ResolvedVideoPart =
     lease: VideoMemoryLease | null;
   }
   | { part: null; usedInstagramVideoDownload: boolean; reason: VideoSkipReason };
+
+/** One download: the clip as an inline part with its room in the worker's budget, or why there is none. */
+export type DownloadedVideo =
+  | { part: LlmPart; bytes: number; lease: VideoMemoryLease }
+  | { part: null; reason: VideoSkipReason };
 
 /** Options for a download that waits for room in the worker's video budget (videoMemory.ts). */
 export type VideoBudgetOptions = {
@@ -83,13 +89,24 @@ function safeHost(url: string): string | null {
  */
 export async function downloadVideoAsPart(
   url: string,
-  options: { referer?: string; maxBytes?: number } & VideoBudgetOptions = {},
-): Promise<{ part: LlmPart; bytes: number; lease: VideoMemoryLease } | { part: null; reason: VideoSkipReason }> {
+  options: {
+    referer?: string;
+    maxBytes?: number;
+    /** Stops the download when the clip turns out not to be needed (a prefetch, see prefetchVideo). */
+    signal?: AbortSignal;
+  } & VideoBudgetOptions = {},
+): Promise<DownloadedVideo> {
   const maxBytes = options.maxBytes ?? MAX_INLINE_VIDEO_BYTES;
   const lease = await videoMemory.reserve(estimateClipBytes(options.durationSeconds, maxBytes), options.waitUntil);
   if (!lease) return { part: null, reason: 'busy' };
+  if (options.signal?.aborted) {
+    lease.release();
+    return { part: null, reason: 'download_failed' };
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+  const stop = () => controller.abort();
+  options.signal?.addEventListener('abort', stop, { once: true });
   const started = Date.now();
   let kept = false;
   try {
@@ -137,8 +154,67 @@ export async function downloadVideoAsPart(
     return { part: null, reason: 'download_failed' };
   } finally {
     clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', stop);
     if (!kept) lease.release();
   }
+}
+
+/**
+ * A clip on its way before the video step is reached (Dec 2026). The video step used to start its download only
+ * once the text call had answered, so every import that needed the video waited for the text first, then for the
+ * download, then for the model. The download costs nothing (the platform's own link), so it now starts as soon as
+ * the post might need its video, and the video step picks it up.
+ *
+ * Only this free download runs early. The paid hosted copy of an Instagram clip (resolveVideoPart) still waits for
+ * the video step, so nothing is paid for a post the food check then turns away.
+ */
+export type VideoPrefetch = {
+  /** The direct download. Never rejects. */
+  download: Promise<DownloadedVideo>;
+  startedAt: number;
+  /** When the download ended, or null while it runs. */
+  finishedAt: () => number | null;
+  /**
+   * Stops the download and gives the clip's room in the worker's budget back. Call it whenever the import ends,
+   * used or not: after the video step it does nothing, as the step has released the clip itself.
+   */
+  discard: () => void;
+};
+
+/**
+ * Starts downloading a post's clip ahead of the video step. Null when there is nothing to download: no video, a
+ * YouTube link (the model opens it itself) or a video over the length limit (never watched).
+ */
+export function prefetchVideo(
+  input: { platform: Platform; videoUrl?: string; durationSeconds?: number },
+  options: { waitUntil?: number } = {},
+  download: typeof downloadVideoAsPart = downloadVideoAsPart,
+): VideoPrefetch | null {
+  const videoUri = input.videoUrl?.trim();
+  if (!videoUri || isYouTubeUrl(videoUri) || !hasWatchableVideo(input)) return null;
+
+  const controller = new AbortController();
+  const startedAt = Date.now();
+  let finishedAt: number | null = null;
+  const downloading = download(videoUri, {
+    referer: refererFor(input.platform),
+    durationSeconds: input.durationSeconds,
+    waitUntil: options.waitUntil,
+    signal: controller.signal,
+  }).then((result) => {
+    finishedAt = Date.now();
+    return result;
+  });
+  console.log('[video] download started early', { host: safeHost(videoUri) });
+  return {
+    download: downloading,
+    startedAt,
+    finishedAt: () => finishedAt,
+    discard: () => {
+      controller.abort();
+      void downloading.then((result) => (result.part ? result.lease.release() : undefined)).catch(() => {});
+    },
+  };
 }
 
 /**
@@ -156,7 +232,11 @@ export async function resolveVideoPart(
     videoUrl?: string;
     durationSeconds?: number;
   },
-  options: { waitUntil?: number } = {},
+  options: {
+    waitUntil?: number;
+    /** The direct download, when it was started ahead of the video step (prefetchVideo). */
+    prefetched?: Promise<DownloadedVideo>;
+  } = {},
 ): Promise<ResolvedVideoPart> {
   const videoUri = input.videoUrl?.trim();
   if (!videoUri) return { part: null, usedInstagramVideoDownload: false, reason: 'no_url' };
@@ -166,7 +246,8 @@ export async function resolveVideoPart(
   }
 
   const budget = { durationSeconds: input.durationSeconds, waitUntil: options.waitUntil };
-  const direct = await downloadVideoAsPart(videoUri, { referer: refererFor(input.platform), ...budget });
+  const direct = await (options.prefetched ??
+    downloadVideoAsPart(videoUri, { referer: refererFor(input.platform), ...budget }));
   if (direct.part) {
     return { part: direct.part, usedInstagramVideoDownload: false, bytes: direct.bytes, lease: direct.lease };
   }
