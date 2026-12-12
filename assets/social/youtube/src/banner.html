@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- YouTube channel banner, 2560 x 1440. TVs show all of it, desktops only the middle 423 px strip, and phones
+     only the middle 1546 x 423. So all the words and the cast sit in that middle box. #guides outlines it.
+     Same look as the Instagram grid; the cast comes from the fridge episodes. Render with render.sh. -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../../store/appstore/src/shared.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Lora:ital,wght@0,600;0,700;1,600&display=block">
+<style>
+  :root { --sans: "Inter", sans-serif; --serif: "Lora", Georgia, serif; }
+  body { width: 2560px; height: 1440px; position: relative;
+    background:
+      radial-gradient(1300px 900px at 15% 10%, #2a2140 0%, transparent 70%),
+      radial-gradient(1300px 900px at 88% 92%, #2e2238 0%, transparent 70%),
+      linear-gradient(180deg, #17131f, #110e17); }
+  .food, .sparkle, .shelf, svg.trail { position: absolute; }
+  #safe { position: absolute; left: 507px; top: 508px; width: 1546px; height: 423px; }
+  .headline { position: absolute; left: 0; right: 0; top: 22px; text-align: center; font-size: 116px; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; }
+  .sub { position: absolute; left: 0; right: 0; top: 160px; text-align: center; font-size: 38px; }
+  #cast { position: absolute; left: 70px; right: 70px; bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+  #cast svg { width: 148px; height: 148px; overflow: visible; display: block; }
+  .shelf { left: 0; right: 0; top: 913px; height: 5px; background: linear-gradient(90deg, rgba(184,168,212,.12), rgba(184,168,212,.55) 30%, rgba(184,168,212,.55) 70%, rgba(184,168,212,.12)); }
+  #guides { display: none; position: absolute; inset: 0; }
+  #guides div { position: absolute; top: 508px; height: 423px; border: 3px dashed #0f0; }
+</style></head><body>
+  <div class="orb" style="left:780px; top:330px; width:1000px; height:700px; background:#6d5e8a; opacity:.42"></div>
+  <div class="orb" style="left:1800px; top:700px; width:900px; height:800px; background:#c45c7a; opacity:.24"></div>
+  <div class="orb" style="left:-250px; top:800px; width:900px; height:800px; background:#546980; opacity:.35"></div>
+
+  <svg class="trail" width="2560" height="1440" viewBox="0 0 2560 1440" style="left:0; top:0">
+    <defs><linearGradient id="tg"><stop offset="0" stop-color="#e27c9b"/><stop offset=".5" stop-color="#b8a8d4"/><stop offset="1" stop-color="#e27c9b"/></linearGradient></defs>
+    <path d="M -40 330 C 400 480, 800 120, 1280 250 S 2150 420, 2620 180 M -40 1180 C 450 1040, 850 1330, 1300 1190 S 2100 1020, 2620 1240"
+      fill="none" stroke="url(#tg)" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 30" opacity=".7"/>
+  </svg>
+
+  <div class="food" data-food="pasta" data-bg="transparent" style="left:120px; top:-60px; width:470px; height:470px; transform:rotate(-10deg)"></div>
+  <div class="food" data-food="ramen" data-bg="transparent" style="left:1960px; top:-70px; width:480px; height:480px; transform:rotate(8deg)"></div>
+  <div class="food" data-food="salad" data-bg="transparent" style="left:150px; top:1010px; width:460px; height:460px"></div>
+  <div class="food" data-food="shakshuka" data-bg="transparent" style="left:1930px; top:1000px; width:500px; height:500px; transform:rotate(-8deg)"></div>
+  <div class="food" data-food="lemon" data-bg="transparent" style="left:1120px; top:60px; width:210px; height:210px; transform:rotate(-18deg)"></div>
+  <div class="food" data-food="cookie" data-bg="transparent" style="left:1160px; top:1090px; width:230px; height:230px; transform:rotate(12deg)"></div>
+
+  <div class="shelf"></div>
+  <div id="safe">
+    <h1 class="headline">See it. Snap it. <em>Cook it.</em></h1>
+    <p class="sub">Plus whatever’s going on in the fridge.</p>
+    <div id="cast"></div>
+  </div>
+  <div id="guides"><div style="left:0; right:0"></div><div style="left:507px; width:1546px"></div></div>
+
+  <script src="../../instagram/src/reels/cast.js"></script>
+  <script>
+    // [who, mood, where their feet are in the 100 x 100 drawing], so everyone stands on the shelf
+    const ROW = [['Broccoli','happy',96],['Lemon','sad',86],['Ketchup','smug',92],['Spinach','shock',97],['Fridge light','shock',86],
+                 ['Egg','happy',94],['Yogurt','meh',92],['Takeout','happy',92],['Parsley','happy',96]];
+    document.getElementById('cast').innerHTML = ROW.map(([n, mood, foot]) =>
+      `<svg viewBox="0 ${foot - 100} 100 100">${CAST[n].draw(mood).replace(/<ellipse cx="50" cy="96"[^>]*>/, '')}</svg>`).join('');  // without Egg's shadow: it would hang below the shelf
+    const SPARK = 'M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z';
+    for (const [x, y, s, c] of [[300,560,96,'#e27c9b'],[410,690,44,'#b8a8d4'],[2180,590,80,'#b8a8d4'],[2300,720,46,'#e27c9b'],[820,330,54,'#9bb4d0'],[1740,1080,60,'#b8a8d4'],[760,1110,50,'#e27c9b'],[1640,150,48,'#e27c9b']])
+      document.body.insertAdjacentHTML('beforeend', `<svg class="sparkle" style="left:${x}px; top:${y}px" width="${s}" height="${s}" viewBox="0 0 24 24"><path d="${SPARK}" fill="${c}"/></svg>`);
+    if (location.hash === '#guides') document.getElementById('guides').style.display = 'block';
+  </script>
+  <script src="../../../store/appstore/src/food.js"></script>
+</body></html>
