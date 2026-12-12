@@ -1,7 +1,8 @@
 "use client";
 
 import { CalendarDays, ShoppingCart, Sparkles } from "lucide-react";
-import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { translatedIngredientNames } from "@shared/lib/cachedTranslation";
@@ -10,13 +11,14 @@ import { showToast } from "@shared/lib/toast";
 import { PLAN_MEALS, type MealPlanEntry, type PlanMeal } from "@shared/types/mealPlan";
 
 import { useLanguage } from "@/components/LanguageProvider";
+import { PlanSkeleton } from "@/components/PageSkeletons";
 import { MealCard, reasonText } from "@/components/plan/MealCard";
 import { PlanMyWeekDialog } from "@/components/plan/PlanMyWeekDialog";
 import { SendWeekDialog } from "@/components/plan/SendWeekDialog";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 import { haveCount, slotKey } from "@/lib/plan/planModel";
 import { usePlan } from "@/lib/plan/usePlan";
@@ -48,7 +50,14 @@ export function PlanPage() {
   const today = toPlanDate(new Date());
   const weekStart = weekStartFor(language);
   const { thisWeek, nextWeek } = planningWeeks(today, weekStart);
-  const [which, setWhich] = useState<"this" | "next">(() => (defaultPlanWeek(today, weekStart).start === thisWeek.start ? "this" : "next"));
+  // `/plan?send=1` is "Add from this week's plan" on the empty shopping list. Read from the router: on the way here
+  // from another page `window.location` is still that page's.
+  const params = useSearchParams();
+  const [toSend, setToSend] = useState(() => params.has("send"));
+  const [which, setWhich] = useState<"this" | "next">(() =>
+    // This week, also on the days the page would open on the next one.
+    toSend || defaultPlanWeek(today, weekStart).start === thisWeek.start ? "this" : "next",
+  );
   const week = which === "this" ? thisWeek : nextWeek;
   const plan = usePlan(week);
   const [view, setView] = useState<View>("week");
@@ -57,6 +66,23 @@ export function PlanPage() {
   const [fillOpen, setFillOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [busySlot, setBusySlot] = useState<string | null>(null);
+
+  // Sent from the list: open "Send to list" once the week is in. A week with nothing left to cook has nothing to send,
+  // and an empty one already offers to fill it.
+  const ready = !plan.loading && !plan.failed;
+  const hasMealsToCook = (plan.entries ?? []).some((entry) => entry.date >= today && !entry.leftoverOf && !entry.cookedAt);
+  useEffect(() => {
+    if (!ready || !toSend) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("send");
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    // Opening what the address asked for is the point of this effect; it runs once.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setToSend(false);
+    if (hasMealsToCook) setSendOpen(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [ready, toSend, hasMealsToCook]);
 
   const weekdayFormat = useMemo(() => new Intl.DateTimeFormat(language, { weekday: "short" }), [language]);
   const dayFormat = useMemo(() => new Intl.DateTimeFormat(language, { day: "numeric", month: "short" }), [language]);
@@ -142,20 +168,23 @@ export function PlanPage() {
     );
   }
 
+  // An empty week has one thing to do, and its button is in the middle of the page.
+  const emptyWeek = ready && editable && entries.length === 0;
+
   const header = (
     <PageHeader
       title={which === "this" ? t("plan.title") : t("plan.nextWeekTitle")}
       tabTitle={t("plan.tabTitle")}
       subtitle={t("plan.range", { from: dayFormat.format(asDate(week.days[0])), to: dayFormat.format(asDate(week.days[6])) })}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        emptyWeek ? undefined : <div className="flex flex-wrap items-center gap-2">
           {editable ? (
             <Button variant="outline" trackId="plan.open_fill" disabled={plan.loading || openDays.length === 0} onClick={() => setFillOpen(true)}>
               <Sparkles aria-hidden className="h-[18px] w-[18px]" />
               {t("plan.planMyWeek")}
             </Button>
           ) : null}
-          <Button trackId="plan.open_send" disabled={entries.length === 0} onClick={() => setSendOpen(true)}>
+          <Button trackId="plan.open_send" disabled={!hasMealsToCook} onClick={() => setSendOpen(true)}>
             <ShoppingCart aria-hidden className="h-[18px] w-[18px] rtl:-scale-x-100" />
             {t("plan.sendToList")}
           </Button>
@@ -177,7 +206,7 @@ export function PlanPage() {
     return (
       <>
         {header}
-        <LoadingState className="min-h-64" />
+        <PlanSkeleton view={showWeek ? "week" : "days"} />
       </>
     );
   }
@@ -211,7 +240,7 @@ export function PlanPage() {
         ) : null}
       </div>
 
-      {entries.length === 0 && editable ? (
+      {emptyWeek ? (
         <EmptyState
           className="mb-6"
           icon={<CalendarDays aria-hidden className="h-7 w-7" />}

@@ -50,6 +50,33 @@ export default {
     "continue": "Continuar",
     "upgrade": "Mejorar plan"
   },
+  "states": {
+    "offline": "Sin conexión",
+    "offlineHint": "No tienes conexión. Tus recetas guardadas se siguen abriendo.",
+    "cantSaveOffline": "No se pudo guardar. No tienes conexión.",
+    "notSavedTitle": "Esta receta aún no está en tu teléfono",
+    "notSavedBody": "No tienes conexión. Conéctate una vez para abrirla y se quedará aquí para la próxima.",
+    "backToLibrary": "Volver a tus recetas",
+    "pickFromHub": "Elegir del Hub",
+    "searchTitle": "No tienes nada de «{{query}}»",
+    "searchBody": "Puede que alguien ya haya compartido una en el Hub.",
+    "searchHub": "Buscar en el Hub",
+    "showAll": "Ver todas las recetas",
+    "collectionTitle": "«{{name}}» está vacía",
+    "collectionBody": "Una colección junta recetas que van de la mano, como cenas rápidas o tartas de cumpleaños.",
+    "collectionAction": "Añadir recetas",
+    "collectionAddTitle": "Añadir a «{{name}}»",
+    "collectionAddHint": "Marca las recetas que van aquí.",
+    "collectionAdded": "Añadido a «{{name}}»",
+    "collectionAddFailed": "No se pudieron añadir las recetas. Inténtalo de nuevo.",
+    "cookedTitle": "Aún no has cocinado nada",
+    "cookedBody": "Cada plato que cocines tendrá su sitio aquí, con tu foto si le haces una.",
+    "cookedAction": "Cocinar la de esta noche",
+    "fromPlan": "Añadir del plan de esta semana",
+    "hubFiltersBody": "Nada en el Hub cumple todos estos filtros. Quítalos para ver más.",
+    "openPantry": "Añadir a tu despensa",
+    "chooseRecipes": "Elegir recetas"
+  },
   "inAppMessages": {
     "update": "Actualizar",
     "notNow": "Ahora no",
@@ -1086,7 +1113,6 @@ export default {
     "combineOneLine": "Juntar en una línea",
     "emptyTitle": "La lista está vacía",
     "emptyBody": "Añade un producto, o abre una receta y pulsa Añadir a la lista.",
-    "browseRecipes": "Ver recetas",
     "progress": "{{left}} pendientes · {{checked}} marcados",
     "checkedSection": "Marcados",
     "aisles": {
@@ -1611,7 +1637,6 @@ export default {
       "edit": "Editar",
       "write": "Escribir una receta",
       "writeHint": "Escribe una receta de familia o una que te sepas de memoria",
-      "libraryEmptyLink": "O escribe tú una receta"
     },
     "updating": "Actualizando…",
     "originChip": "Escrita"

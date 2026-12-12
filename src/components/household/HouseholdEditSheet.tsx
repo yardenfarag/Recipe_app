@@ -8,6 +8,7 @@ import { TextField } from '@/components/text-input';
 import { Button } from '@/components/ui/Button';
 import { useHousehold } from '@/hooks/useHousehold';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import {
   householdAvatarIdFrom,
   householdAvatarValue,
@@ -64,7 +65,7 @@ export function HouseholdEditSheet({
       if (err instanceof HouseholdError && err.code === 'name_required') {
         setNameError(t('household.setup.nameRequired'));
       } else {
-        showToast(t('household.saveError'), 'error');
+        showToast(saveFailedText(err, t, t('household.saveError')), 'error');
       }
     } finally {
       setSaving(false);

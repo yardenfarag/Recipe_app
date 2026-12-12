@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchX } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useState } from "react";
@@ -9,6 +10,7 @@ import { deleteRecipe } from "@shared/lib/supabase/recipes";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 
+import { RecipeSkeleton } from "@/components/PageSkeletons";
 import { useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { RecipeActionsProvider } from "@/components/recipe/actions/RecipeActionsProvider";
 import { AutoSavedNotice } from "@/components/recipe/AutoSavedNotice";
@@ -18,7 +20,7 @@ import type { RecipeDisplay } from "@/components/recipe/types";
 import { buttonClasses } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { usePageTitle } from "@/components/ui/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { removeFromLibrary } from "@/lib/library/libraryCache";
 import { useRecipe } from "@/lib/recipe/useRecipe";
 
@@ -35,21 +37,16 @@ export default function RecipePage() {
 
   usePageTitle(display?.title ?? (state.status === "missing" ? t("library.recipeNotFound") : t("tabs.library")));
 
-  const backToLibrary = (
-    <Link href="/" data-track="recipe.back" className={buttonClasses({ variant: "secondary" })}>
+  const backToLibrary = (variant: "primary" | "ghost") => (
+    <Link href="/" data-track="recipe.back" className={buttonClasses({ variant })}>
       {t("cookbook.backToLibrary")}
     </Link>
   );
 
-  if (state.status === "loading") return <LoadingState label={t("a11y.loading")} />;
-  if (state.status === "missing") return <EmptyState icon={null} title={t("library.recipeNotFound")} action={backToLibrary} />;
+  if (state.status === "loading") return <RecipeSkeleton immersive />;
+  if (state.status === "missing") return <EmptyState icon={<SearchX aria-hidden />} title={t("library.recipeNotFound")} action={backToLibrary("primary")} />;
   if (state.status === "error" || !display) {
-    return (
-      <div className="flex flex-col items-center">
-        <ErrorState title={t("recipe.loadFailedTitle")} trackId="recipe.load_error" onRetry={state.reload} className="pb-4" />
-        {backToLibrary}
-      </div>
-    );
+    return <ErrorState title={t("recipe.loadFailedTitle")} trackId="recipe.load_error" onRetry={state.reload} second={backToLibrary("ghost")} />;
   }
 
   return (

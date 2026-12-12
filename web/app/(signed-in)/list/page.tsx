@@ -1,7 +1,8 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { CircleAlert, Eraser, Info, MoreHorizontal, ShoppingBasket, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { CalendarDays, CircleAlert, Eraser, Info, MoreHorizontal, ShoppingBasket, Trash2, UtensilsCrossed, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,11 +22,12 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { AddFromRecipesDialog } from "@/components/list/AddFromRecipesDialog";
 import { AddItemForm } from "@/components/list/AddItemForm";
 import { ShoppingItemRow, type MoveTarget } from "@/components/list/ShoppingItemRow";
-import { Button } from "@/components/ui/Button";
+import { ShoppingListSkeleton } from "@/components/PageSkeletons";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile, TileBadge, TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { useHousehold } from "@/lib/household/HouseholdProvider";
@@ -228,6 +230,7 @@ export default function ListPage() {
   });
 
   const loadFailed = Boolean(error) && items.length === 0 && !loading;
+  const empty = !loading && !loadFailed && items.length === 0;
   const wide = groups.length > 1;
 
   return (
@@ -237,10 +240,13 @@ export default function ListPage() {
         subtitle={items.length > 0 ? t("list.progress", { left: items.length - checkedCount, checked: checkedCount }) : t("list.subtitle")}
         actions={
           <>
-            <Button variant="secondary" trackId="shopping_list.from_recipes" onClick={() => setFromRecipesOpen(true)}>
-              <UtensilsCrossed aria-hidden className="h-[18px] w-[18px]" />
-              {t("list.fromRecipes")}
-            </Button>
+            {/* On an empty list the same button is the page's main one, below. */}
+            {empty ? null : (
+              <Button variant="secondary" trackId="shopping_list.from_recipes" onClick={() => setFromRecipesOpen(true)}>
+                <UtensilsCrossed aria-hidden className="h-[18px] w-[18px]" />
+                {t("list.fromRecipes")}
+              </Button>
+            )}
             <Menu.Root>
               <Menu.Trigger asChild>
                 <IconButton
@@ -296,17 +302,23 @@ export default function ListPage() {
           </div>
 
           {loading ? (
-            <LoadingState label={t("a11y.loading")} />
-          ) : items.length === 0 ? (
+            <ShoppingListSkeleton />
+          ) : empty ? (
             <EmptyState
               icon={<ShoppingBasket aria-hidden />}
               title={t("list.emptyTitle")}
               body={t("web.list.emptyBody")}
               action={
-                <Button variant="secondary" trackId="shopping_list.from_recipes" onClick={() => setFromRecipesOpen(true)}>
+                <Button trackId="shopping_list.from_recipes" onClick={() => setFromRecipesOpen(true)}>
                   <UtensilsCrossed aria-hidden className="h-[18px] w-[18px]" />
                   {t("list.fromRecipes")}
                 </Button>
+              }
+              second={
+                <Link href="/plan?send=1" data-track="shopping_list.empty.from_plan" className={buttonClasses({ variant: "ghost" })}>
+                  <CalendarDays aria-hidden className="h-[18px] w-[18px]" />
+                  {t("states.fromPlan")}
+                </Link>
               }
             />
           ) : (

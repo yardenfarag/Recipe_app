@@ -50,6 +50,33 @@ export default {
     "continue": "متابعة",
     "upgrade": "ترقية"
   },
+  "states": {
+    "offline": "لا يوجد اتصال",
+    "offlineHint": "لا يوجد اتصال بالإنترنت. وصفاتك المحفوظة ما زالت تُفتح.",
+    "cantSaveOffline": "الحفظ لم يتم. لا يوجد اتصال بالإنترنت.",
+    "notSavedTitle": "هذه الوصفة ليست على هاتفك بعد",
+    "notSavedBody": "لا يوجد اتصال بالإنترنت. اتصل مرة واحدة لفتحها، وستبقى هنا للمرة القادمة.",
+    "backToLibrary": "العودة إلى وصفاتك",
+    "pickFromHub": "اختر من الـHub",
+    "searchTitle": "لا يوجد «{{query}}» في وصفاتك",
+    "searchBody": "ربما شارك أحدهم واحدة في الـHub.",
+    "searchHub": "ابحث في الـHub",
+    "showAll": "عرض كل الوصفات",
+    "collectionTitle": "مجموعة «{{name}}» فارغة",
+    "collectionBody": "المجموعة تحفظ معًا الوصفات المتشابهة، مثل العشاء السريع أو كعكات أعياد الميلاد.",
+    "collectionAction": "أضف وصفات",
+    "collectionAddTitle": "إضافة إلى «{{name}}»",
+    "collectionAddHint": "حدّد الوصفات التي مكانها هنا.",
+    "collectionAdded": "أُضيفت إلى «{{name}}»",
+    "collectionAddFailed": "لم تتم إضافة الوصفات. جرّب مرة ثانية.",
+    "cookedTitle": "لم تطبخ شيئًا بعد",
+    "cookedBody": "كل طبق تطبخه يأخذ مكانه هنا، مع صورتك إن صوّرته.",
+    "cookedAction": "اطبخ اختيار الليلة",
+    "fromPlan": "أضف من خطة هذا الأسبوع",
+    "hubFiltersBody": "لا توجد وصفة في الـHub تناسب كل هذه الفلاتر. امسحها لترى المزيد.",
+    "openPantry": "أضف إلى المؤونة",
+    "chooseRecipes": "اختر وصفات"
+  },
   "inAppMessages": {
     "update": "تحديث",
     "notNow": "ليس الآن",
@@ -1161,7 +1188,6 @@ export default {
     "combineOneLine": "دمج في سطر واحد",
     "emptyTitle": "القائمة فارغة",
     "emptyBody": "أضف عنصر، أو افتح وصفة واضغط إضافة إلى القائمة.",
-    "browseRecipes": "تصفح الوصفات",
     "progress": "متبقي {{left}} · محدد {{checked}}",
     "checkedSection": "المحدد",
     "aisles": {
@@ -1704,7 +1730,6 @@ export default {
       "edit": "تعديل",
       "write": "اكتب وصفة",
       "writeHint": "اكتب وصفة عائلية أو وصفة تحفظها عن ظهر قلب",
-      "libraryEmptyLink": "أو اكتب وصفة بنفسك"
     },
     "updating": "جارٍ التحديث…",
     "originChip": "مكتوبة"

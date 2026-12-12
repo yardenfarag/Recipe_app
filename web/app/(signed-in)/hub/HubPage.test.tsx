@@ -82,10 +82,19 @@ describe("Hub page", () => {
     expect(screen.getByRole("link", { name: "Snap a recipe" }).getAttribute("href")).toBe("/add");
   });
 
-  it("with a search and nothing found, offers to clear the filters", () => {
+  it("with a search and nothing found, offers to clear it, or to snap a recipe", () => {
     hub = { ...base(), search: "zzz" };
     renderPage();
     expect(screen.getByRole("heading", { name: "No recipes match" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Snap a recipe" }).getAttribute("href")).toBe("/add");
+    // The search field has its own small X; this is the button in the middle of the page.
+    fireEvent.click(screen.getByText("Clear search"));
+    expect(hub.clearFilters).toHaveBeenCalled();
+  });
+
+  it("with filters that fit nothing, offers to clear them", () => {
+    hub = { ...base(), platform: "tiktok" };
+    renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(hub.clearFilters).toHaveBeenCalled();
   });

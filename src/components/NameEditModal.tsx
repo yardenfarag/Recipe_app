@@ -10,6 +10,7 @@ import { HAIRLINE, Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { logTap } from '@/lib/interactionLog';
 import { translateAppError } from '@shared/lib/translateAppError';
 
@@ -65,7 +66,7 @@ export function NameEditModal({
       await onSave(trimmed);
       onClose();
     } catch (err) {
-      const message = translateAppError(err, t, 'library.couldNotSave');
+      const message = saveFailedText(err, t, translateAppError(err, t, 'library.couldNotSave'));
       setError(message);
       announce(message);
     } finally {

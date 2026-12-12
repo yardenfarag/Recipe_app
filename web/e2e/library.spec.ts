@@ -60,12 +60,49 @@ test("search narrows the list, '/' jumps to it, and opening a recipe goes to its
   await expect(cards(page)).toHaveCount(1);
 });
 
-test("no matches says so and can clear the filters", async ({ page }) => {
+test("a search with no matches can be cleared, or carried on in the Hub", async ({ page }) => {
   await openLibrary(page);
-  await page.getByRole("searchbox", { name: "Snap a recipe or search yours" }).fill("zzzz");
-  await expect(page.getByRole("heading", { name: "No matches" })).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  const search = page.getByRole("searchbox", { name: "Snap a recipe or search yours" });
+  await search.fill("zzzz");
+  await expect(page.getByRole("heading", { name: "No “zzzz” in your Library" })).toBeVisible();
+  await page.locator("[data-track='library.filters.clear']").click();
   await expect(cards(page)).toHaveCount(3);
+
+  await search.fill("zz top");
+  await page.getByRole("link", { name: "Search the Hub" }).click();
+  await expect(page).toHaveURL(/\/app\/hub\?q=zz\+top$/);
+  await expect(page.getByRole("searchbox").filter({ visible: true })).toHaveValue("zz top");
+});
+
+test("an empty collection is filled right where it is", async ({ page }) => {
+  await openLibrary(page);
+  const group = page.getByRole("group", { name: "Collections" });
+  await group.getByRole("button", { name: "New collection" }).click();
+  const create = page.getByRole("dialog", { name: "New collection" });
+  await create.getByLabel("Collection name").fill("Weeknight");
+  await create.getByRole("button", { name: "New", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "“Weeknight” is empty" })).toBeVisible();
+  await page.getByRole("button", { name: "Add recipes" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to “Weeknight”" });
+  await dialog.getByRole("checkbox", { name: /Green Salad/ }).click();
+  await dialog.getByRole("checkbox", { name: /Lemon Pasta/ }).click();
+  await dialog.getByRole("button", { name: "Add recipes" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cards(page)).toHaveCount(2);
+
+  // Saved, not only shown.
+  await page.reload();
+  await expect(cards(page)).toHaveCount(2);
+});
+
+test("nothing cooked yet points at tonight's pick, and opens cook mode on it", async ({ page }) => {
+  await openLibrary(page);
+  await page.getByRole("button", { name: "Cooked", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Nothing cooked yet" })).toBeVisible();
+  await page.getByRole("link", { name: "Cook tonight’s pick" }).click();
+  await expect(page).toHaveURL(/\/app\/recipe\//);
+  await expect(page.getByRole("dialog")).toBeVisible();
 });
 
 test("favorites: the heart saves, and the Favorites filter shows only hearted recipes", async ({ page }) => {

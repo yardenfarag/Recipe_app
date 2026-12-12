@@ -50,6 +50,33 @@ export default {
     "continue": "המשך",
     "upgrade": "שדרוג"
   },
+  "states": {
+    "offline": "אין חיבור",
+    "offlineHint": "אין חיבור לאינטרנט. המתכונים השמורים עדיין נפתחים.",
+    "cantSaveOffline": "לא הצלחנו לשמור. אין חיבור לאינטרנט.",
+    "notSavedTitle": "המתכון הזה עוד לא שמור בטלפון",
+    "notSavedBody": "אין חיבור לאינטרנט. התחברו פעם אחת כדי לפתוח אותו, והוא יישאר כאן לפעם הבאה.",
+    "backToLibrary": "חזרה למתכונים",
+    "pickFromHub": "לבחור מה־Hub",
+    "searchTitle": "אין אצלכם „{{query}}”",
+    "searchBody": "אולי מישהו כבר שיתף כזה ב־Hub.",
+    "searchHub": "חיפוש ב־Hub",
+    "showAll": "הצגת כל המתכונים",
+    "collectionTitle": "האוסף „{{name}}” ריק",
+    "collectionBody": "אוסף שומר יחד מתכונים ששייכים זה לזה, כמו ארוחות מהירות או עוגות יום הולדת.",
+    "collectionAction": "הוספת מתכונים",
+    "collectionAddTitle": "הוספה אל „{{name}}”",
+    "collectionAddHint": "סמנו את המתכונים ששייכים לכאן.",
+    "collectionAdded": "נוספו אל „{{name}}”",
+    "collectionAddFailed": "לא הצלחנו להוסיף את המתכונים. נסו שוב.",
+    "cookedTitle": "עוד לא בישלתם כלום",
+    "cookedBody": "כל מנה שתבשלו תקבל כאן מקום, עם התמונה שלכם אם צילמתם.",
+    "cookedAction": "לבשל את הבחירה להערב",
+    "fromPlan": "הוספה מהתכנון של השבוע",
+    "hubFiltersBody": "אין ב־Hub מתכון שמתאים לכל הסינונים. נקו אותם כדי לראות עוד.",
+    "openPantry": "הוספה למזווה",
+    "chooseRecipes": "בחירת מתכונים"
+  },
   "inAppMessages": {
     "update": "עדכון",
     "notNow": "לא עכשיו",
@@ -1086,7 +1113,6 @@ export default {
     "combineOneLine": "איחוד לשורה אחת",
     "emptyTitle": "הרשימה ריקה",
     "emptyBody": "אפשר להוסיף פריט, או לפתוח מתכון ולהקיש הוספה לרשימה.",
-    "browseRecipes": "למתכונים",
     "progress": "{{left}} נשארו · {{checked}} סומנו",
     "checkedSection": "סומנו",
     "aisles": {
@@ -1611,7 +1637,6 @@ export default {
       "edit": "עריכה",
       "write": "כתיבת מתכון",
       "writeHint": "הקלידו מתכון משפחתי או מתכון שאתם יודעים בעל פה",
-      "libraryEmptyLink": "או כתבו מתכון בעצמכם"
     },
     "updating": "מתעדכן…",
     "originChip": "נכתב"

@@ -39,7 +39,7 @@ export function useMealPlan(week: PlanWeek) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const { language } = useLanguagePreference();
-  const { recipes, loading: recipesLoading, hasMore, error: recipesError, ensureAllLoaded, refresh: refreshRecipes } = useRecipes({ pageSize: 40 });
+  const { recipes, loading: recipesLoading, hasMore, error: recipesError, ensureAllLoaded, refresh: refreshRecipes } = useRecipes({ paged: true });
   const { profile } = useKitchenProfile();
   const { staples } = useStaples();
   const { items: pantryItems } = usePantry();

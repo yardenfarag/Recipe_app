@@ -29,6 +29,7 @@ import { setPantryCache } from '@/hooks/usePantry';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { askConfirm } from '@/lib/dialog';
+import { saveFailedText } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { logTap } from '@/lib/interactionLog';
 import { newScanId, readCurrentScanId, writeCurrentScanId } from '@/lib/pantryHelpers';
@@ -412,9 +413,9 @@ export default function PantryScanScreen() {
       }));
     try {
       await saveScan(userId, scanId, keep, [...removeIds]);
-    } catch {
+    } catch (err) {
       setSaving(false);
-      showToast(t('pantry.saveFailed'), 'error');
+      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
       return;
     }
     await writeCurrentScanId(userId, null);

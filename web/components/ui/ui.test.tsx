@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hideToast, showToast } from "@shared/lib/toast";
 
+import { RecipeCardsSkeleton, RecipeSkeleton } from "@/components/PageSkeletons";
 import { ConfirmDialog, Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/Sheet";
 import { EmptyState, ErrorState } from "@/components/ui/States";
@@ -132,6 +133,28 @@ describe("States", () => {
     wrap(<EmptyState icon={<svg />} title="No recipes yet" body="Snap one to start." action={<button>Snap</button>} />);
     expect(screen.getByRole("heading", { name: "No recipes yet" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Snap" })).toBeDefined();
+  });
+
+  it("an empty state can offer a second, quieter way", () => {
+    wrap(<EmptyState title="List is empty" action={<button>From recipes</button>} second={<button>From the plan</button>} />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["From recipes", "From the plan"]);
+  });
+});
+
+describe("Skeleton", () => {
+  it("is one thing to a screen reader, and pulses only where motion is welcome", () => {
+    const { container } = wrap(<RecipeCardsSkeleton layout="grid" label="Library" className="grid-cols-2" />);
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("status").textContent).toBe("Library");
+    const shapes = [...container.querySelectorAll("[data-skeleton]")];
+    expect(shapes.length).toBeGreaterThan(8);
+    for (const shape of shapes) expect(shape.className).toMatch(/(^| )motion-safe:animate-pulse( |$)/);
+    expect(container.querySelector(".animate-pulse")).toBeNull();
+  });
+
+  it("a recipe that is loading still has its way back to the Library", () => {
+    wrap(<RecipeSkeleton immersive />);
+    expect(screen.getByRole("link", { name: "Back to Library" }).getAttribute("href")).toBe("/");
   });
 });
 

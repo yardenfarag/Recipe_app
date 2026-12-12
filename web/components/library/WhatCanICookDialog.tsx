@@ -14,9 +14,10 @@ import type { Recipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
 import { whenText } from "@/components/pantry/places";
+import { RowsSkeleton } from "@/components/PageSkeletons";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
 import { addToShoppingList } from "@/lib/list/shoppingListSync";
 import { ingredientToListItem } from "@/lib/list/shoppingListView";
 import { rememberPantry } from "@/lib/pantry/pantryCache";
@@ -86,7 +87,7 @@ function Body({ recipes }: { recipes: Recipe[] }) {
       />
     );
   } else if (!home) {
-    body = <LoadingState />;
+    body = <RowsSkeleton />;
   } else if (recipes.length === 0) {
     body = (
       <div className="flex flex-col items-start gap-4">
@@ -115,7 +116,17 @@ function Body({ recipes }: { recipes: Recipe[] }) {
           </div>
         ) : null}
         {ranked.length === 0 ? (
-          <p className="text-[15px] text-muted">{t("pantry.cook.noMatches")}</p>
+          <div className="flex flex-col items-start gap-4">
+            <p className="text-[15px] text-muted">{t("pantry.cook.noMatches")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/add" data-track="what_can_i_cook.no_match.snap" className={buttonClasses({ variant: "primary" })}>
+                {t("snap.title")}
+              </Link>
+              <Link href="/settings/pantry" data-track="what_can_i_cook.no_match.pantry" className={buttonClasses({ variant: "ghost" })}>
+                {t("states.openPantry")}
+              </Link>
+            </div>
+          </div>
         ) : (
           <ul className="-mx-1 flex max-h-[min(28rem,60dvh)] flex-col gap-2 overflow-y-auto px-1">
             {ranked.map((entry) => (

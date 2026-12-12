@@ -15,13 +15,14 @@ import { HouseholdAvatar, MemberAvatar } from "@/components/household/HouseholdA
 import { PicturePicker } from "@/components/household/HouseholdFields";
 import { InviteDialog } from "@/components/household/InviteDialog";
 import { SetupHousehold, WhatYouShare } from "@/components/household/SetupHousehold";
+import { CardsSkeleton } from "@/components/PageSkeletons";
 import { SettingsCard } from "@/components/settings/controls";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog, Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { TextField } from "@/components/ui/TextField";
 import { Tile, TileBadge } from "@/components/ui/Tile";
 import { logSetting } from "@/lib/activity/activityLog";
@@ -54,7 +55,7 @@ export function HouseholdSettings() {
       <PageHeader title={t("household.title")} subtitle={subtitle} />
       <div className="flex flex-col gap-4">
         {!household && (loading || !failed) ? (
-          <LoadingState />
+          <CardsSkeleton cards={2} className="flex flex-col gap-4" />
         ) : !household ? (
           <ErrorState body={t("household.loadError")} trackId="household.load_error" onRetry={() => void refresh()} />
         ) : !household.isSetUp ? (

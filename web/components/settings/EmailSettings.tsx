@@ -7,9 +7,10 @@ import { fetchMessagePreferences, saveMessagePreference, type MessagePreferences
 import { showToast } from "@shared/lib/toast";
 
 import { useAuth } from "@/components/AuthProvider";
+import { CardsSkeleton } from "@/components/PageSkeletons";
 import { SettingsCard, SwitchRow } from "@/components/settings/controls";
 import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
 import { logSetting } from "@/lib/activity/activityLog";
 
 /**
@@ -82,7 +83,7 @@ export function EmailSettings() {
       ) : failed ? (
         <ErrorState body={t("messages.loadFailed")} onRetry={retry} trackId="settings.emails" />
       ) : (
-        <LoadingState />
+        <CardsSkeleton cards={1} className="flex flex-col gap-4" />
       )}
     </>
   );

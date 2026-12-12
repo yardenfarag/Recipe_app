@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AvoidFlagChip, type AvoidFlag } from '@/components/AvoidFlagChip';
 import { CookieMark } from '@/components/CookieMark';
+import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
 import { RecipeImage } from '@/components/RecipeImage';
 import { RecipeListRow } from '@/components/RecipeListRow';
 import { Screen } from '@/components/Screen';
@@ -24,12 +25,13 @@ import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { LibraryTabs } from '@/components/LibraryTabs';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { TopBar } from '@/components/ui/TopBar';
 import { Pressable } from '@/components/ui/Pressable';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
-import { HAIRLINE, Radii, usePhotoColors, withAlpha, type IconName } from '@/components/ui/tokens';
+import { HAIRLINE, Radii, usePhotoColors, withAlpha } from '@/components/ui/tokens';
 import { useCookingHub } from '@/hooks/useCookingHub';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
 import { useRtl } from '@/hooks/useRtl';
@@ -104,16 +106,30 @@ export default function CookingHubScreen() {
   const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
   // The tags are always on show; Filter holds the source and the sort.
   const sourceOrSortSet = sort !== 'popular' || platform !== 'all';
-  const filtersActive = selectedTags.length > 0 || sourceOrSortSet;
+  /** Filters that leave recipes out; the sort only moves them. */
+  const narrowed = selectedTags.length > 0 || platform !== 'all';
   const [filtersOpen, setFiltersOpen] = useState(sourceOrSortSet);
   const hasQuery = Boolean(search.trim());
+  const clearFilters = useCallback(() => {
+    clearTags();
+    setPlatform('all');
+  }, [clearTags, setPlatform]);
+
+  // The Library sends a search it found nothing for (?q=, PIN-197): look for it in the whole Hub.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  useEffect(() => {
+    if (!q) return;
+    clearFilters();
+    setSearch(q);
+    router.setParams({ q: undefined });
+  }, [clearFilters, q, setSearch]);
   const showSearching = loading || querying;
   const grid = layout === 'grid';
 
   const showInlineError = Boolean(error) && cards.length > 0;
   useEffect(() => {
-    if (error && !showSearching) announce(error);
-  }, [error, showSearching]);
+    if (showInlineError && !showSearching) announce(t('hub.loadFailedTitle'));
+  }, [showInlineError, showSearching, t]);
 
   useEffect(() => {
     if (listEpoch === 0) return;
@@ -305,7 +321,7 @@ export default function CookingHubScreen() {
         >
           <Ionicons name="refresh" size={16} color={colors.danger} accessible={false} importantForAccessibility="no" />
           <Text variant="caption" weight="semibold" tone="danger" style={{ flex: 1 }}>
-            {error}
+            {t('hub.loadFailedTitle')}
           </Text>
         </Pressable>
       ) : null}
@@ -369,23 +385,50 @@ export default function CookingHubScreen() {
         ListEmptyComponent={
           <View style={numColumns > 1 ? { marginHorizontal: GRID_GAP / 2 } : undefined}>
             {showSearching ? (
-              <LoadingCards grid={grid} label={t('hub.searching')} />
+              <RecipeCardsSkeleton columns={numColumns} label={t('hub.searching')} />
             ) : error ? (
-              <StateTile
-                icon="cloud-offline-outline"
-                danger
+              <ErrorState
+                trackId="hub.error"
                 title={t('hub.loadFailedTitle')}
-                body={error}
+                body={t('list.loadFailedBody')}
+                onRetry={() => void refresh()}
+              />
+            ) : narrowed ? (
+              <EmptyState
+                icon="options-outline"
+                title={t('hub.noMatches')}
+                body={t('states.hubFiltersBody')}
                 action={
-                  <Button trackId="hub.error_retry" icon="refresh" onPress={() => void refresh()}>
-                    {t('common.tryAgainAction')}
+                  <Button trackId="hub.no_results.clear_filters" onPress={clearFilters}>
+                    {t('library.clearFilters')}
+                  </Button>
+                }
+                second={
+                  hasQuery ? (
+                    <Button variant="link" trackId="hub.no_results.clear_search" onPress={() => setSearch('')}>
+                      {t('library.clearSearch')}
+                    </Button>
+                  ) : null
+                }
+              />
+            ) : hasQuery ? (
+              <EmptyState
+                icon="search-outline"
+                title={t('hub.noMatches')}
+                body={t('hub.noMatchesHint')}
+                action={
+                  <Button trackId="hub.no_results.clear_search" onPress={() => setSearch('')}>
+                    {t('library.clearSearch')}
+                  </Button>
+                }
+                second={
+                  <Button variant="link" trackId="hub.no_results.snap" onPress={() => router.push('/add')}>
+                    {t('hub.snapFirst')}
                   </Button>
                 }
               />
-            ) : filtersActive || hasQuery ? (
-              <StateTile icon="search-outline" title={t('hub.noMatches')} body={t('hub.noMatchesHint')} />
             ) : (
-              <StateTile
+              <EmptyState
                 icon="compass-outline"
                 title={t('hub.emptyTitle')}
                 body={t('hub.emptyBody')}
@@ -509,74 +552,3 @@ const HubCard = memo(function HubCard({ card, recipe, flag }: { card: RecipeCard
     </Pressable>
   );
 });
-
-/** Grey outlines of the cards while the first page loads, so the page doesn't jump when they arrive. */
-function LoadingCards({ grid, label }: { grid: boolean; label: string }) {
-  const { colors } = useThemePreference();
-  return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityState={{ busy: true }}>
-      {grid ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 20 }}>
-          {Array.from({ length: 4 }, (_, index) => (
-            <View key={index} style={{ width: '50%', paddingHorizontal: GRID_GAP / 2, gap: 10 }}>
-              <View style={{ aspectRatio: 1, borderRadius: 18, backgroundColor: colors.backgroundElement }} />
-              <View style={{ height: 14, width: '80%', borderRadius: 7, backgroundColor: colors.backgroundElement }} />
-            </View>
-          ))}
-        </View>
-      ) : (
-        <View style={{ gap: 12 }}>
-          {Array.from({ length: 4 }, (_, index) => (
-            <Tile key={index} size="md" style={{ height: 100 }} />
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
-
-/** An empty, no-match or failed Hub: an icon on a soft square, a title, a line and maybe a button, on a tile. */
-function StateTile({
-  icon,
-  title,
-  body,
-  action,
-  danger = false,
-}: {
-  icon: IconName;
-  title: string;
-  body: string;
-  action?: ReactNode;
-  danger?: boolean;
-}) {
-  const { colors } = useThemePreference();
-  return (
-    <Tile
-      accessibilityLiveRegion="polite"
-      style={{ alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingVertical: 36 }}
-    >
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          width: 56,
-          height: 56,
-          marginBottom: 4,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: Radii.inner,
-          backgroundColor: danger ? colors.dangerSoft : colors.primarySoft,
-        }}
-      >
-        <Ionicons name={icon} size={28} color={danger ? colors.danger : colors.primaryText} />
-      </View>
-      <Text variant="h3" align="center" style={{ fontSize: 20, lineHeight: 25 }}>
-        {title}
-      </Text>
-      <Text variant="bodySmall" tone="muted" align="center">
-        {body}
-      </Text>
-      {action ? <View style={{ marginTop: 10, alignItems: 'center' }}>{action}</View> : null}
-    </Tile>
-  );
-}

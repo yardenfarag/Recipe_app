@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ApplianceIcon } from '@/components/ApplianceIcon';
 import { AvoidListEditor } from '@/components/AvoidListEditor';
+import { TilesSkeleton } from '@/components/PageSkeletons';
 import { FieldInput } from '@/components/text-input';
 import { MeasurementToggle } from '@/components/MeasurementToggle';
 import { UnitSystemToggle } from '@/components/UnitSystemToggle';
@@ -151,7 +152,7 @@ export default function RecipeSettingsScreen() {
   if (loading) {
     return (
       <SettingsDetailScreen>
-        <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} style={{ paddingVertical: 40 }} />
+        <TilesSkeleton tiles={3} />
       </SettingsDetailScreen>
     );
   }

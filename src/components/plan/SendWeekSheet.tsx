@@ -20,6 +20,7 @@ import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import { saveFailedText } from '@/lib/failureText';
 
 /** `original`: the ingredient's name in the recipe's own language, when `ingredient` is from a translation. */
 type Line = { key: string; entry: MealPlanEntry; ingredient: Ingredient; original: string | null };
@@ -117,8 +118,8 @@ function Body({
       );
       showToast(t('plan.send.done'));
       onDone();
-    } catch {
-      showToast(t('plan.send.failed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('plan.send.failed')), 'error');
       setBusy(false);
     }
   }

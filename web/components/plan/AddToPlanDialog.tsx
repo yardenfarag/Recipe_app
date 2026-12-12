@@ -13,9 +13,9 @@ import type { Recipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
+import { RowsSkeleton } from "@/components/PageSkeletons";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
-import { LoadingState } from "@/components/ui/States";
 import { Stepper } from "@/components/ui/Stepper";
 import { cn } from "@/lib/cn";
 
@@ -110,7 +110,7 @@ function Body({ recipe, title, onDone }: { recipe: Recipe; title: string; onDone
       }
     >
       {planned == null ? (
-        <LoadingState className="min-h-48" />
+        <RowsSkeleton />
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">

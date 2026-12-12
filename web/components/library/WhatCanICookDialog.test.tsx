@@ -46,4 +46,14 @@ describe("WhatCanICookDialog", () => {
     await vi.waitFor(() => expect(sync.addToShoppingList).toHaveBeenCalled());
     expect(sync.addToShoppingList).toHaveBeenCalledWith("u1", [{ name: "cheddar", quantity: 227, unit: "g", sourceRecipeId: "r1" }], "merge");
   });
+
+  it("with nothing that fits, offers a new recipe or the pantry", async () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <WhatCanICookDialog open onOpenChange={vi.fn()} recipes={[{ ...recipe, ingredients: [{ name: "squid", quantity: 1, unit: "" }] } as unknown as Recipe]} />
+      </I18nextProvider>,
+    );
+    expect((await screen.findByRole("link", { name: "Snap a recipe" })).getAttribute("href")).toBe("/add");
+    expect(screen.getByRole("link", { name: "Add to your pantry" }).getAttribute("href")).toBe("/settings/pantry");
+  });
 });

@@ -13,8 +13,13 @@ import {
 import { logAuth } from '@/lib/interactionLog';
 import { migrateGuestDataToSupabase } from '@/lib/migrateGuestData';
 import { clearPurchasesUser, configurePurchases } from '@/lib/purchases';
+import { subscribeOffline, isOffline } from '@/lib/network';
+import { forgetSavedRecipes, retryFailedReads } from '@/lib/recipeCache';
 import { forgetPantryCopy } from '@/lib/savedPantry';
+import { readSavedSession, renewSessionNow } from '@/lib/savedSession';
+import { setSignedIn } from '@/lib/signedInFlag';
 import { createAuthActivityTracker } from '@shared/lib/authActivity';
+import { isNetworkError } from '@shared/lib/networkError';
 import { runSingleFlight } from '@shared/lib/singleFlight';
 import { supabase } from '@/lib/supabase/client';
 
@@ -47,7 +52,11 @@ function logAuthChange(event: string, nextSession: Session | null) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSessionState] = useState<Session | null>(null);
+  const setSession = useCallback((next: Session | null) => {
+    setSignedIn(next != null);
+    setSessionState(next);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [migrationError, setMigrationError] = useState<string | null>(null);
   const [migrationStatus, setMigrationStatus] = useState<MigrationStatus>('idle');
@@ -75,13 +84,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [runMigration, session?.user?.id]);
 
   useEffect(() => {
+    // The session as it was saved on this phone, shown at once (PIN-198). `getSession` first renews an old one, which
+    // takes up to half a minute without a connection, and then answers "nobody". The server still has the last word:
+    // a session it turns down ends in SIGNED_OUT.
+    const saved = readSavedSession().catch(() => null);
+    let answered = false;
+    void saved.then((stored) => {
+      if (!stored || answered) return;
+      setSession(stored);
+      setLoading(false);
+    });
+
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(async ({ data, error }) => {
+        if (!data.session && isNetworkError(error) && (await saved)) return;
+        answered = true;
         setSession(data.session);
         setLoading(false);
         if (!data.session) {
           setMigrationStatus('idle');
+          // Nobody is signed in here any more: nor should their recipes be.
+          void forgetSavedRecipes().catch(() => undefined);
           return;
         }
         // Cold start with an existing session never fires SIGNED_IN — still
@@ -92,11 +116,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }, 0);
       })
       .catch(() => {
+        answered = true;
         setSession(null);
         setLoading(false);
       });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      // "Nobody" at start-up can also mean the session couldn't be renewed. getSession, above, tells the two apart.
+      if (event === 'INITIAL_SESSION' && !nextSession) {
+        void saved.then((stored) => logAuthChange(event, stored));
+        return;
+      }
+      answered = true;
       setSession(nextSession);
       setLoading(false);
       logAuthChange(event, nextSession);
@@ -117,11 +148,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setMigrationError(null);
         // The copy of the pantry Tonight's pick reads (PIN-195) doesn't outlast the session on this phone.
         void forgetPantryCopy().catch(() => undefined);
+        // Nor does the saved copy of their Library (PIN-198).
+        void forgetSavedRecipes().catch(() => undefined);
       }
+
+      // What was asked for while the session couldn't be renewed.
+      if (event === 'TOKEN_REFRESHED') setTimeout(retryFailedReads, 0);
     });
 
-    return () => sub.subscription.unsubscribe();
-  }, [runMigration]);
+    // Back online: renew an expired session now, not at supabase-js's next try up to a minute later.
+    const stopWatching = subscribeOffline(() => {
+      if (!isOffline()) void renewSessionNow();
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+      stopWatching();
+    };
+  }, [runMigration, setSession]);
 
   useEffect(() => {
     if (loading) return;

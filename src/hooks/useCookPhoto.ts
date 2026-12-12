@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
 
+import { saveFailedText } from '@/lib/failureText';
 import type { PhotoSource } from '@/lib/photoPermission';
 import { pickCompressedRecipeImage } from '@/lib/pickCompressedImage';
 import { addCookPhoto, removeCookPhoto, setCookPhotoAsCover, type CookPhotoFields } from '@shared/lib/supabase/cookPhotos';
@@ -53,8 +54,8 @@ export function useCookPhoto(
     try {
       patch(recipeId, await enqueue(() => addCookPhoto(recipeId, base64)));
       showToast(t('recipe.cookPhoto.saved'));
-    } catch {
-      showToast(t('recipe.cookPhoto.saveFailed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('recipe.cookPhoto.saveFailed')), 'error');
     } finally {
       busy.current = false;
       setSaving(false);
@@ -85,9 +86,9 @@ export function useCookPhoto(
           sending = true;
           void upload(current.id, image.base64);
         }
-      } catch {
+      } catch (err) {
         // The camera or the library wouldn't open.
-        showToast(t('recipe.cookPhoto.saveFailed'), 'error');
+        showToast(saveFailedText(err, t, t('recipe.cookPhoto.saveFailed')), 'error');
       } finally {
         if (!sending) busy.current = false;
       }
@@ -100,9 +101,9 @@ export function useCookPhoto(
       enqueue(() => setCookPhotoAsCover(recipeId, next)).then(
         // Again, in case a change saved before this one put the old value back on screen.
         () => patch(recipeId, { cook_photo_is_cover: next }),
-        () => {
+        (err: unknown) => {
           patch(recipeId, { cook_photo_is_cover: !next });
-          showToast(t('recipe.cookPhoto.coverFailed'), 'error');
+          showToast(saveFailedText(err, t, t('recipe.cookPhoto.coverFailed')), 'error');
         },
       );
     },
@@ -111,7 +112,7 @@ export function useCookPhoto(
       const recipeId = recipe.id;
       enqueue(() => removeCookPhoto(recipeId)).then(
         (change) => patch(recipeId, change),
-        () => showToast(t('recipe.cookPhoto.removeFailed'), 'error'),
+        (err: unknown) => showToast(saveFailedText(err, t, t('recipe.cookPhoto.removeFailed')), 'error'),
       );
     },
   };

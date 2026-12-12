@@ -11,6 +11,7 @@ import { type KitchenDietKey, type KitchenProfile } from "@shared/lib/kitchenPro
 import { RECIPE_VARIANTS } from "@shared/lib/recipeVariants";
 import type { UnitSystem } from "@shared/lib/unitSystem";
 
+import { CardsSkeleton } from "@/components/PageSkeletons";
 import { AppliancesSettings } from "@/components/settings/AppliancesSettings";
 import { AvoidListEditor } from "@/components/settings/AvoidListEditor";
 import {
@@ -28,7 +29,7 @@ import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
 import { Stepper } from "@/components/ui/Stepper";
 import { cn } from "@/lib/cn";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
@@ -62,7 +63,7 @@ export function RecipeSettings() {
         {kitchen.loadFailed ? (
           <ErrorState body={t("common.tryAgain")} trackId="settings.kitchen.load_error" onRetry={() => void kitchen.retry()} />
         ) : !kitchen.profile ? (
-          <LoadingState />
+          <CardsSkeleton cards={4} className="flex flex-col gap-4" />
         ) : (
           <KitchenCards
             profile={kitchen.profile}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Flame, Heart, SearchX } from "lucide-react";
+import { ChefHat, Compass, Flame, Folder, Heart, Plus, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +28,7 @@ import { isCollectionNameTaken, isRecipeNameTaken } from "@shared/lib/uniqueName
 import type { Recipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
+import { AddRecipesDialog } from "@/components/library/AddRecipesDialog";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
 import { WhatCanICookDialog } from "@/components/library/WhatCanICookDialog";
 import { CookVerdictCard } from "@/components/library/CookVerdictCard";
@@ -36,11 +37,12 @@ import { LibraryTabs } from "@/components/library/LibraryTabs";
 import { LayoutToggle, LibraryToolbar } from "@/components/library/LibraryToolbar";
 import { NameDialog } from "@/components/library/NameDialog";
 import { FirstRecipeGuide } from "@/components/onboarding/FirstRecipeGuide";
+import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { SnapBarField } from "@/components/snapbar/SnapBarField";
 import { useSnapBar } from "@/components/snapbar/SnapBarProvider";
 import { Notice } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
@@ -122,7 +124,7 @@ export function LibraryScreen() {
     address.current = params.toString();
   }, [params]);
   const { recipes, loading, loadingMore, hasMore, total, error, refresh, loadMore, ensureAllLoaded, patchRecipe, toggleFavorite } = useRecipes(40);
-  const { collections, createCollection, renameCollection, deleteCollection, setMembershipsForRecipe } = useCollections();
+  const { collections, createCollection, renameCollection, deleteCollection, setMembershipsForRecipe, addRecipesToCollection } = useCollections();
   const { layout, setLayout } = useLibraryLayout();
 
   // What is typed in the Snap bar. A link there is about to be imported, so it isn't a search.
@@ -141,6 +143,7 @@ export function LibraryScreen() {
   const [collectionDialog, setCollectionDialog] = useState<CollectionDialog>(null);
   const [deleteCollectionId, setDeleteCollectionId] = useState<string | null>(null);
   const [collectionRecipe, setCollectionRecipe] = useState<Recipe | null>(null);
+  const [fillCollectionId, setFillCollectionId] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<Recipe | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -210,6 +213,7 @@ export function LibraryScreen() {
       setCollectionDialog(null);
       setDeleteCollectionId(null);
       setCollectionRecipe(null);
+      setFillCollectionId(null);
       setRenameTarget(null);
       setDeleteTarget(null);
     };
@@ -350,6 +354,20 @@ export function LibraryScreen() {
   const countText = t("library.recipeCount", { count });
   const libraryEmpty = !loading && !error && recipes.length === 0 && total === 0;
 
+  function noResultsReason(): NoResultsKind {
+    const query = deferredSearch.trim();
+    // How many different things narrow the list: a message about one of them is only true when it is the only one.
+    const narrowing = [query.length > 0, selectedTags.length > 0, selectedCollectionId != null, favoritesOnly, cookTonight].filter(Boolean).length + quick.length;
+    if (query) return { kind: "search", query, otherFilters: narrowing > 1 };
+    if (narrowing === 1) {
+      const collection = collections.find((c) => c.id === selectedCollectionId);
+      if (collection && collection.recipeIds.length === 0) return { kind: "collection", name: collection.name };
+      if (quick.includes("cooked")) return { kind: "cooked" };
+      if (favoritesOnly) return { kind: "favorites" };
+    }
+    return { kind: cookTonight ? "tonight" : "matches" };
+  }
+
   const searching = search.trim().length > 0;
   const credits = quota?.totalCredits;
 
@@ -453,7 +471,7 @@ export function LibraryScreen() {
           ) : null}
 
           {loading ? (
-            <Skeleton layout={layout} label={t("library.title")} />
+            <RecipeCardsSkeleton layout={layout} label={t("library.title")} className={layout === "grid" ? GRID : ROWS} />
           ) : error && recipes.length === 0 ? (
             <ErrorState title={t("library.loadFailedTitle")} trackId="library.load_error" onRetry={() => void refresh()} />
           ) : libraryEmpty ? (
@@ -467,14 +485,13 @@ export function LibraryScreen() {
               </p>
               {displayed.length === 0 ? (
                 <NoResults
-                  kind={
-                    cookTonight
-                      ? "tonight"
-                      : favoritesOnly && !search.trim() && selectedTags.length === 0 && !selectedCollectionId && quick.length === 0
-                        ? "favorites"
-                        : "matches"
-                  }
+                  reason={noResultsReason()}
+                  pick={pick}
                   onClear={clearFilters}
+                  onFillCollection={() => {
+                    void ensureAllLoaded();
+                    setFillCollectionId(selectedCollectionId);
+                  }}
                 />
               ) : (
                 <ul className={cn("grid list-none", layout === "grid" ? GRID : ROWS)}>
@@ -504,6 +521,13 @@ export function LibraryScreen() {
         onClose={() => setCollectionRecipe(null)}
         onCreate={createCollection}
         onSave={setMembershipsForRecipe}
+      />
+
+      <AddRecipesDialog
+        collection={collections.find((c) => c.id === fillCollectionId) ?? null}
+        recipes={recipes}
+        onClose={() => setFillCollectionId(null)}
+        onAdd={addRecipesToCollection}
       />
 
       <NameDialog
@@ -563,41 +587,83 @@ export function LibraryScreen() {
   );
 }
 
-function NoResults({ kind, onClear }: { kind: "tonight" | "favorites" | "matches"; onClear: () => void }) {
+/** Why nothing is showing: the one thing that was asked for, or (`matches`) several filters at once. */
+type NoResultsKind =
+  | { kind: "search"; query: string; otherFilters: boolean }
+  | { kind: "collection"; name: string }
+  | { kind: "cooked" | "tonight" | "favorites" | "matches" };
+
+/** A Library with recipes, and none to show. Each reason has its own way on (PIN-197). */
+function NoResults({ reason, pick, onClear, onFillCollection }: { reason: NoResultsKind; pick: Recipe | null; onClear: () => void; onFillCollection: () => void }) {
   const { t } = useTranslation();
-  const copy = {
-    tonight: { icon: <Flame aria-hidden />, title: t("library.noCookTonight"), body: t("library.noCookTonightHint") },
-    favorites: { icon: <Heart aria-hidden />, title: t("library.noFavorites"), body: t("library.noFavoritesHint") },
-    matches: { icon: <SearchX aria-hidden />, title: t("library.noMatches"), body: t("library.noMatchesHint") },
-  }[kind];
-  return (
-    <EmptyState
-      icon={copy.icon}
-      title={copy.title}
-      body={copy.body}
-      action={
-        <Button variant="secondary" trackId="library.filters.clear" onClick={onClear}>
-          {t("library.clearFilters")}
-        </Button>
-      }
-    />
+  const clear = (variant: "primary" | "ghost", label: string) => (
+    <Button variant={variant} trackId="library.filters.clear" onClick={onClear}>
+      {label}
+    </Button>
   );
+  switch (reason.kind) {
+    case "search":
+      return (
+        <EmptyState
+          icon={<SearchX aria-hidden />}
+          title={t("states.searchTitle", { query: reason.query })}
+          body={t("states.searchBody")}
+          action={
+            <Link href={`/hub?q=${encodeURIComponent(reason.query)}`} data-track="library.no_results.search_hub" className={buttonClasses({ variant: "primary" })}>
+              <Compass aria-hidden className="h-[18px] w-[18px]" />
+              {t("states.searchHub")}
+            </Link>
+          }
+          second={clear("ghost", reason.otherFilters ? t("library.clearFilters") : t("library.clearSearch"))}
+        />
+      );
+    case "collection":
+      return (
+        <EmptyState
+          icon={<Folder aria-hidden />}
+          title={t("states.collectionTitle", { name: reason.name })}
+          body={t("states.collectionBody")}
+          action={
+            <Button trackId="library.collection_empty.add" onClick={onFillCollection}>
+              <Plus aria-hidden className="h-[18px] w-[18px]" />
+              {t("states.collectionAction")}
+            </Button>
+          }
+        />
+      );
+    case "cooked":
+      return (
+        <EmptyState
+          icon={<ChefHat aria-hidden />}
+          title={t("states.cookedTitle")}
+          body={t("states.cookedBody")}
+          action={
+            pick ? (
+              <Link href={`/recipe/${pick.id}?cook=1`} data-track="library.cooked_empty.cook_pick" className={buttonClasses({ variant: "primary" })}>
+                {t("states.cookedAction")}
+              </Link>
+            ) : (
+              clear("primary", t("states.showAll"))
+            )
+          }
+        />
+      );
+    case "tonight":
+      return (
+        <EmptyState
+          icon={<Flame aria-hidden />}
+          title={t("library.noCookTonight")}
+          body={t("library.noCookTonightHint")}
+          action={clear("primary", t("states.showAll"))}
+        />
+      );
+    case "favorites":
+      return (
+        <EmptyState icon={<Heart aria-hidden />} title={t("library.noFavorites")} body={t("library.noFavoritesHint")} action={clear("primary", t("states.showAll"))} />
+      );
+    case "matches":
+      return (
+        <EmptyState icon={<SearchX aria-hidden />} title={t("library.noMatches")} body={t("library.noMatchesHint")} action={clear("primary", t("library.clearFilters"))} />
+      );
+  }
 }
-
-/** Grey outlines of the cards while the first page loads, so the page doesn't jump when they arrive. */
-function Skeleton({ layout, label }: { layout: "grid" | "list"; label: string }) {
-  return (
-    <div role="status" aria-busy="true">
-      <span className="sr-only">{label}</span>
-      <div
-        aria-hidden
-        className={cn("grid motion-safe:animate-pulse", layout === "grid" ? GRID : ROWS)}
-      >
-        {Array.from({ length: layout === "grid" ? 8 : 6 }, (_, index) => (
-          <div key={index} className={cn("rounded-[22px] bg-element", layout === "grid" ? "aspect-[4/3]" : "h-24")} />
-        ))}
-      </div>
-    </div>
-  );
-}
-

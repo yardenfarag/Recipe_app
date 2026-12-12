@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/Text';
 import { HAIRLINE } from '@/components/ui/tokens';
 import { setPantryCache } from '@/hooks/usePantry';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import { saveFailedText } from '@/lib/failureText';
 import { pantryItemsUsedBy } from '@shared/lib/pantry';
 import { deletePantryItems, fetchPantryItems } from '@shared/lib/supabase/pantry';
 import { showToast } from '@shared/lib/toast';
@@ -87,8 +88,8 @@ export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId }: Pan
         .then((pantry) => setPantryCache(userId, pantry))
         .catch(() => {});
       close();
-    } catch {
-      showToast(t('pantry.saveFailed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
     } finally {
       setRemoving(false);
     }

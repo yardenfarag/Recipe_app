@@ -12,12 +12,14 @@ import {
 } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
 import { FieldInput } from '@/components/text-input';
 import { RecipeImage } from '@/components/RecipeImage';
 import { Screen } from '@/components/Screen';
 import { SelectRecipesList } from '@/components/SelectRecipesList';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
 import { HAIRLINE } from '@/components/ui/tokens';
@@ -49,7 +51,7 @@ export default function CookbookScreen() {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const { isMediumUp } = useBreakpoint();
-  const { recipes, loading } = useRecipes();
+  const { recipes, loading, error: loadError, refresh } = useRecipes();
   const { collections } = useCollections();
   const { system: measurementSystem } = useMeasurementPreference();
   const { units } = useUnitSystemPreference();
@@ -205,8 +207,8 @@ export default function CookbookScreen() {
 
   if (loading) {
     return (
-      <Screen edges={['left', 'right', 'bottom']} style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.primary} size="large" accessibilityLabel={t('a11y.loading')} />
+      <Screen edges={['left', 'right', 'bottom']} style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+        <RecipeCardsSkeleton columns={1} />
       </Screen>
     );
   }
@@ -214,31 +216,25 @@ export default function CookbookScreen() {
   if (recipes.length === 0) {
     return (
       <Screen edges={['left', 'right', 'bottom']} style={{ justifyContent: 'center', paddingHorizontal: 20 }}>
-        <Tile padding={24} style={{ alignItems: 'center', gap: 12 }}>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 16,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.backgroundElement,
-            }}
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Ionicons name="book-outline" size={26} color={colors.textSecondary} />
-          </View>
-          <Text variant="h2" align="center">
-            {t('cookbook.title')}
-          </Text>
-          <Text variant="bodySmall" tone="muted" align="center">
-            {t('cookbook.emptyLibrary')}
-          </Text>
-          <Button trackId="cookbook.empty.add_recipe" icon="add" onPress={() => router.push('/add')} style={{ marginTop: 4 }}>
-            {t('library.snapFirst')}
-          </Button>
-        </Tile>
+        {loadError ? (
+          <ErrorState
+            trackId="cookbook.load"
+            title={t('library.loadFailedTitle')}
+            body={t('list.loadFailedBody')}
+            onRetry={() => void refresh()}
+          />
+        ) : (
+          <EmptyState
+            icon="book-outline"
+            title={t('cookbook.title')}
+            body={t('cookbook.emptyLibrary')}
+            action={
+              <Button trackId="cookbook.empty.add_recipe" icon="add" onPress={() => router.push('/add')}>
+                {t('library.snapFirst')}
+              </Button>
+            }
+          />
+        )}
       </Screen>
     );
   }

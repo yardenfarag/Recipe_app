@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  addRecipeToCollection,
   createCollection as createRemote,
   deleteCollection as deleteRemote,
   fetchCollections,
@@ -76,5 +77,30 @@ export function useCollections() {
     );
   }, []);
 
-  return { collections, loading, error, refresh, createCollection, renameCollection, deleteCollection, setMembershipsForRecipe };
+  /** Adds recipes to a collection. If it stops part-way, the ones already added show, and it throws. */
+  const addRecipesToCollection = useCallback(async (collectionId: string, recipeIds: string[]) => {
+    const added: string[] = [];
+    try {
+      for (const recipeId of recipeIds) {
+        await addRecipeToCollection(collectionId, recipeId);
+        added.push(recipeId);
+      }
+    } finally {
+      setCollections((previous) =>
+        previous.map((c) => (c.id === collectionId ? { ...c, recipeIds: [...c.recipeIds.filter((id) => !added.includes(id)), ...added] } : c)),
+      );
+    }
+  }, []);
+
+  return {
+    collections,
+    loading,
+    error,
+    refresh,
+    createCollection,
+    renameCollection,
+    deleteCollection,
+    setMembershipsForRecipe,
+    addRecipesToCollection,
+  };
 }

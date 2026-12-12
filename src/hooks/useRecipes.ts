@@ -1,161 +1,146 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { backfillRecipeThumbnails } from '@/lib/backfillRecipeThumbnails';
 import { getGuestRecipes } from '@/lib/guestRecipes';
-import { localizeRecipes } from '@shared/lib/localizeRecipes';
+import { isOffline } from '@/lib/network';
+import {
+  forgetSavedRecipe,
+  keepOnlyLanguage,
+  libraryKey,
+  needsWholeRead,
+  patchSavedRecipe,
+  readFirstPage,
+  readNextPage,
+  readWholeLibrary,
+  type LibraryData,
+} from '@/lib/recipeCache';
+import { normalizeRecipes, toggleRecipeFavorite } from '@/lib/recipeFavorites';
 import { withDisplayTitles } from '@shared/lib/recipeDisplayTitle';
-import { normalizeRecipeFavorite, normalizeRecipes, toggleRecipeFavorite } from '@/lib/recipeFavorites';
-import { fetchRecipes, fetchRecipesPage } from '@shared/lib/supabase/recipes';
 import { Recipe } from '@shared/types/recipe';
 
 type UseRecipesOptions = {
-  /** When set, signed-in libraries load this many recipes per scroll page. */
-  pageSize?: number;
+  /** Show the Library from its first page on. Without it, the caller wants every recipe, and `loading` waits for them. */
+  paged?: boolean;
 };
 
+const NO_RECIPES: Recipe[] = [];
+/** Cache-key stand-in for someone without an account; their recipes are on the phone already. */
+const GUEST = 'guest';
+/** How long the first page has the connection to itself before the rest of the Library is read for offline use. */
+const WHOLE_READ_DELAY_MS = 3000;
+
+async function readGuestLibrary(language: string): Promise<LibraryData> {
+  // A guest's translations are already on the recipe (device storage).
+  const recipes = withDisplayTitles(await backfillRecipeThumbnails(normalizeRecipes(await getGuestRecipes())), language);
+  return { recipes, total: recipes.length, wholeAt: Date.now() };
+}
+
 /**
- * Loads the current user's recipes — guest (AsyncStorage) or Supabase,
- * depending on auth state — and refreshes whenever the screen regains
- * focus (e.g. after saving a recipe or signing in/out).
+ * The current person's recipes: an account's from the phone's saved copy at once (src/lib/recipeCache.ts, PIN-198),
+ * then from the server; a guest's from device storage. Read again whenever the screen regains focus (e.g. after
+ * saving a recipe) and when the connection comes back. Every screen shares one copy.
  *
  * Waits for guest→cloud migration to finish so the library does not flash empty.
- * `loading` stays true while the saved session is still being read, and until the first load for whoever is signed
- * in has come back: an empty list then means an empty Library, not "not loaded yet".
+ * `loading` is true only while there is nothing to show yet: an empty list then means an empty Library.
  */
 export function useRecipes(options?: UseRecipesOptions) {
-  const pageSize = options?.pageSize;
+  const wantsAll = !options?.paged;
   const { user, loading: authLoading, migrationStatus } = useAuth();
   const userId = user?.id ?? null;
-  const { language: preferredLanguage } = useLanguagePreference();
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [loading, setLoading] = useState(true);
-  /** Whose recipes are in `recipes`: a user id, null for a guest, undefined before the first load. */
-  const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
+  const { language } = useLanguagePreference();
+  // Not as a guest while the saved session is still being read: that would show an empty Library first.
+  const ready = !authLoading && !(userId && migrationStatus === 'running');
+
+  const query = useQuery({
+    queryKey: libraryKey(userId ?? GUEST, language),
+    queryFn: () => (userId ? readFirstPage(userId, language) : readGuestLibrary(language)),
+    enabled: ready,
+    // After a language change, the Library in the old language stays until the new one is here. Never another account's.
+    placeholderData: (previous: LibraryData | undefined, from) =>
+      from?.queryKey[2] === (userId ?? GUEST) ? previous : undefined,
+  });
+  const { data, refetch, isPlaceholderData } = query;
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [total, setTotal] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const nextOffsetRef = useRef(0);
-  const requestIdRef = useRef(0);
+  const [moreError, setMoreError] = useState<unknown>(null);
 
-  const decorate = useCallback(
-    async (data: Recipe[]) => {
-      const backfilled = await backfillRecipeThumbnails(normalizeRecipes(data));
-      // A guest's translations are already on the recipe (device storage).
-      return user
-        ? localizeRecipes(backfilled, preferredLanguage)
-        : withDisplayTitles(backfilled, preferredLanguage);
-    },
-    [preferredLanguage, user],
-  );
-
-  const commit = useCallback(
-    (decorated: Recipe[], loadedCount: number, nextTotal: number, replace: boolean) => {
-      setRecipes((prev) => {
-        if (replace) return decorated;
-        const seen = new Set(prev.map((recipe) => recipe.id));
-        return [...prev, ...decorated.filter((recipe) => !seen.has(recipe.id))];
-      });
-      nextOffsetRef.current = loadedCount;
-      setTotal(nextTotal);
-      setHasMore(pageSize != null && loadedCount < nextTotal);
-    },
-    [pageSize],
-  );
+  const complete = data ? !userId || data.recipes.length >= data.total : false;
+  const hasMore = Boolean(data) && !complete;
 
   const refresh = useCallback(async () => {
-    const requestId = ++requestIdRef.current;
-    const loadingFor = user?.id ?? null;
-    setError(null);
+    setMoreError(null);
+    await refetch({ cancelRefetch: false });
+  }, [refetch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (ready) void refresh();
+    }, [ready, refresh]),
+  );
+
+  const more = useCallback(async (read: () => Promise<void>) => {
+    setLoadingMore(true);
+    setMoreError(null);
     try {
-      if (!user) {
-        const data = await getGuestRecipes();
-        const decorated = await decorate(data);
-        if (requestIdRef.current !== requestId) return;
-        commit(decorated, decorated.length, decorated.length, true);
-        return;
-      }
-
-      if (pageSize == null) {
-        const data = await fetchRecipes();
-        const decorated = await decorate(data);
-        if (requestIdRef.current !== requestId) return;
-        commit(decorated, decorated.length, decorated.length, true);
-        return;
-      }
-
-      const result = await fetchRecipesPage(0, pageSize);
-      const decorated = await decorate(result.recipes);
-      if (requestIdRef.current !== requestId) return;
-      commit(decorated, result.recipes.length, result.total, true);
+      await read();
     } catch (err) {
-      if (requestIdRef.current !== requestId) return;
-      setError(err instanceof Error ? err.message : 'Could not load your recipes.');
+      setMoreError(err);
     } finally {
-      if (requestIdRef.current === requestId) {
-        setLoading(false);
-        setLoadedFor(loadingFor);
-      }
+      setLoadingMore(false);
     }
-  }, [commit, decorate, pageSize, user]);
+  }, []);
 
   const loadMore = useCallback(() => {
-    if (!user || pageSize == null || loading || loadingMore || !hasMore) return;
-    const requestId = ++requestIdRef.current;
-    const offset = nextOffsetRef.current;
-    setLoadingMore(true);
-    void (async () => {
-      try {
-        const result = await fetchRecipesPage(offset, pageSize);
-        const decorated = await decorate(result.recipes);
-        if (requestIdRef.current !== requestId) return;
-        commit(decorated, offset + result.recipes.length, result.total, false);
-      } catch (err) {
-        if (requestIdRef.current !== requestId) return;
-        setError(err instanceof Error ? err.message : 'Could not load your recipes.');
-      } finally {
-        if (requestIdRef.current === requestId) setLoadingMore(false);
-      }
-    })();
-  }, [commit, decorate, hasMore, loading, loadingMore, pageSize, user]);
+    if (!userId || isPlaceholderData || !hasMore || loadingMore) return;
+    void more(() => readNextPage(userId, language));
+  }, [hasMore, isPlaceholderData, language, loadingMore, more, userId]);
 
   const ensureAllLoaded = useCallback(async () => {
-    if (!user || pageSize == null || !hasMore) return;
-    const requestId = ++requestIdRef.current;
-    setLoadingMore(true);
-    try {
-      const data = await fetchRecipes();
-      const decorated = await decorate(data);
-      if (requestIdRef.current !== requestId) return;
-      commit(decorated, decorated.length, decorated.length, true);
-    } catch (err) {
-      if (requestIdRef.current !== requestId) return;
-      setError(err instanceof Error ? err.message : 'Could not load your recipes.');
-    } finally {
-      if (requestIdRef.current === requestId) setLoadingMore(false);
-    }
-  }, [commit, decorate, hasMore, pageSize, user]);
+    if (!userId || isPlaceholderData || !hasMore) return;
+    await more(() => readWholeLibrary(userId, language));
+  }, [hasMore, isPlaceholderData, language, more, userId]);
 
-  const patchRecipe = useCallback((id: string, patch: Partial<Recipe>) => {
-    setRecipes((prev) =>
-      prev.map((recipe) =>
-        recipe.id === id ? normalizeRecipeFavorite({ ...recipe, ...patch }) : recipe,
-      ),
-    );
-  }, []);
+  // A caller that wants every recipe reads the rest at once.
+  useEffect(() => {
+    if (wantsAll && hasMore) void ensureAllLoaded();
+  }, [ensureAllLoaded, hasMore, wantsAll]);
+
+  // The rest is also read quietly once a day, so the whole Library opens offline.
+  const wholeDue = Boolean(userId && data && !isPlaceholderData && query.isFetchedAfterMount && needsWholeRead(data));
+  useEffect(() => {
+    if (!userId || !wholeDue) return;
+    const timer = setTimeout(() => {
+      // A failed read leaves what is here; the next visit tries again.
+      if (!isOffline()) void readWholeLibrary(userId, language).catch(() => undefined);
+    }, WHOLE_READ_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [language, userId, wholeDue]);
+
+  // One language is enough on the phone.
+  const fresh = Boolean(data) && !isPlaceholderData;
+  useEffect(() => {
+    if (userId && fresh) keepOnlyLanguage(userId, language);
+  }, [fresh, language, userId]);
+
+  const patchRecipe = useCallback(
+    (id: string, patch: Partial<Recipe>) => patchSavedRecipe(userId ?? GUEST, id, patch),
+    [userId],
+  );
+
+  const removeRecipe = useCallback((id: string) => forgetSavedRecipe(userId ?? GUEST, id), [userId]);
 
   const toggleFavorite = useCallback(
     async (recipe: Recipe) => {
       const previous = recipe.is_favorite === true;
       const next = !previous;
-
       patchRecipe(recipe.id, { is_favorite: next });
-
       try {
         await toggleRecipeFavorite(recipe, next);
+        // Again, now that the server has it: a read that started before the save finished still carries the old heart.
+        patchRecipe(recipe.id, { is_favorite: next });
       } catch (err) {
         patchRecipe(recipe.id, { is_favorite: previous });
         throw err;
@@ -164,36 +149,21 @@ export function useRecipes(options?: UseRecipesOptions) {
     [patchRecipe],
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      // Not as a guest while the saved session is still being read: that would show an empty Library first.
-      if (authLoading) return;
-      if (user && migrationStatus === 'running') {
-        setLoading(true);
-        return;
-      }
-      refresh();
-    }, [authLoading, refresh, user, migrationStatus]),
-  );
-
-  useEffect(() => {
-    if (!user) return;
-    if (migrationStatus === 'done' || migrationStatus === 'error') {
-      void refresh();
-    }
-  }, [user, migrationStatus, refresh]);
-
+  const error: unknown = query.error ?? moreError;
   return {
-    recipes,
-    loading: loading || authLoading || loadedFor !== userId,
+    recipes: data?.recipes ?? NO_RECIPES,
+    loading: authLoading || (!data && !query.error) || (wantsAll && hasMore && !error),
     loadingMore,
     hasMore,
-    total,
+    total: data?.total ?? 0,
+    /** True until the server has answered: what is shown is the phone's saved copy. */
+    fromSavedCopy: !query.isFetchedAfterMount,
     error,
     refresh,
     loadMore,
     ensureAllLoaded,
     patchRecipe,
+    removeRecipe,
     toggleFavorite,
   };
 }

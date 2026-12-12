@@ -151,6 +151,28 @@ export function useCollections() {
     [collections, user],
   );
 
+  /** Several recipes into one collection. The ones that went in are shown even when a later one fails. */
+  const addRecipesToCollection = useCallback(
+    async (collectionId: string, recipeIds: string[]) => {
+      const inCollection = new Set(collections.find((c) => c.id === collectionId)?.recipeIds ?? []);
+      const added: string[] = [];
+      try {
+        for (const recipeId of recipeIds) {
+          if (inCollection.has(recipeId)) continue;
+          if (user) await addRecipeToCollectionRemote(collectionId, recipeId);
+          added.push(recipeId);
+        }
+      } finally {
+        const next = collections.map((c) =>
+          c.id === collectionId ? { ...c, recipeIds: [...c.recipeIds, ...added] } : c,
+        );
+        if (!user) await setGuestCollections(next);
+        setCollections(next);
+      }
+    },
+    [collections, user],
+  );
+
   const collectionsForRecipe = useCallback(
     (recipeId: string) => collections.filter((c) => c.recipeIds.includes(recipeId)),
     [collections],
@@ -183,6 +205,7 @@ export function useCollections() {
     deleteCollection,
     setMembershipsForRecipe,
     addRecipeToCollection,
+    addRecipesToCollection,
     collectionsForRecipe,
   };
 }

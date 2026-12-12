@@ -1,8 +1,9 @@
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { RecipeSkeleton } from '@/components/PageSkeletons';
 import { RecipeTranslatingScreen } from '@/components/recipe/RecipeTranslatingScreen';
 import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
@@ -11,11 +12,12 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Text } from '@/components/ui/Text';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useLocalizedRecipe } from '@/hooks/useLocalizedRecipe';
-import { useThemePreference } from '@/hooks/useThemePreference';
 import { captureRecipeSaved } from '@/lib/analytics';
 import { DEFAULT_SOURCE_LANGUAGE } from '@shared/lib/appLanguages';
+import { translateAppError } from '@shared/lib/translateAppError';
 import { askConfirm, showNotice } from '@/lib/dialog';
 import { ensureRecipeTranslation } from '@/lib/ensureRecipeTranslation';
+import { alertSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
@@ -44,7 +46,6 @@ import type { RecipeTranslationContent } from '@shared/types/recipe';
 export default function RecipePreviewScreen() {
   const { t } = useTranslation();
   const initialDraft = useRef(peekRecipeDraft()).current;
-  const { colors } = useThemePreference();
   const { language: preferredLanguage } = useLanguagePreference();
   const navigation = useNavigation();
   const [saving, setSaving] = useState(false);
@@ -205,11 +206,8 @@ export default function RecipePreviewScreen() {
 
   if (draftLoading) {
     return (
-      <Screen edges={['top', 'bottom']}>
-        {backRow}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} />
-        </View>
+      <Screen edges={[]}>
+        <RecipeSkeleton immersive />
       </Screen>
     );
   }
@@ -304,10 +302,7 @@ export default function RecipePreviewScreen() {
         router.dismissTo('/?saved=1');
       }
     } catch (err) {
-      Alert.alert(
-        t('recipe.saveFailedTitle'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
-      );
+      alertSaveFailed(err, t, t('recipe.saveFailedTitle'), translateAppError(err, t));
     } finally {
       saveInFlight.current = false;
       setSaving(false);

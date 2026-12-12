@@ -13,6 +13,7 @@ import { HAIRLINE, KitIcon, Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { logTap } from '@/lib/interactionLog';
 import { translateAppError } from '@shared/lib/translateAppError';
 import type { RecipeCollection } from '@shared/types/collection';
@@ -74,7 +75,7 @@ export function AddToCollectionModal({
       setChecked((prev) => new Set([...prev, created.id]));
       setNewName('');
     } catch (err) {
-      const message = translateAppError(err, t, 'library.couldNotCreateCollection');
+      const message = saveFailedText(err, t, translateAppError(err, t, 'library.couldNotCreateCollection'));
       setError(message);
       announce(message);
     } finally {
@@ -89,7 +90,7 @@ export function AddToCollectionModal({
       await onSave([...checked]);
       onClose();
     } catch (err) {
-      const message = translateAppError(err, t, 'library.couldNotUpdateCollections');
+      const message = saveFailedText(err, t, translateAppError(err, t, 'library.couldNotUpdateCollections'));
       setError(message);
       announce(message);
     } finally {

@@ -21,9 +21,10 @@ import type { RecipeCard } from "@shared/types/recipeCard";
 import { useAuth } from "@/components/AuthProvider";
 import { PinchLogo } from "@/components/CookieMark";
 import { RecipeThumb } from "@/components/cookbook/RecipeThumb";
+import { PicksSkeleton } from "@/components/PageSkeletons";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
 import { captureFirstRecipesPicked } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { afterOnboardingPath } from "@/lib/onboarding/paths";
@@ -109,7 +110,7 @@ export function FirstRecipesPicker() {
           subtitle={hasDiets ? t("firstRecipes.subtitleDiets") : t("firstRecipes.subtitle")}
         />
 
-        {state.kind === "loading" ? <LoadingState label={t("a11y.loading")} /> : null}
+        {state.kind === "loading" ? <PicksSkeleton label={t("a11y.loading")} /> : null}
 
         {state.kind === "error" ? (
           <div className="space-y-4">

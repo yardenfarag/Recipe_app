@@ -81,6 +81,7 @@ import { recipeCover } from '@shared/lib/recipeCover';
 import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
+import { patchSavedRecipe } from '@/lib/recipeCache';
 import { getRecipePlatformLabel, getRecipeVideoInfo } from '@/lib/recipeVideo';
 import { recordCookForReviewPrompt } from '@/lib/reviewPrompt';
 import { getCalorieDisplay } from '@shared/lib/recipeCalories';
@@ -2073,6 +2074,7 @@ export function RecipeView({
             await setGuestRecipeTags(recipeId, nextTags);
           } else {
             await setRecipeTags(recipeId, nextTags);
+            if (user) patchSavedRecipe(user.id, recipeId, { tags: nextTags });
           }
         }}
         onSaved={(nextTags) => {

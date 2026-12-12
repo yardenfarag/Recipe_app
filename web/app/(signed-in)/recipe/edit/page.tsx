@@ -1,11 +1,16 @@
 "use client";
 
+import { SearchX } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { RecipeEditor } from "@/components/editor/RecipeEditor";
+import { CardsSkeleton } from "@/components/PageSkeletons";
+import { SnapLink } from "@/components/shell/ComingSoon";
+import { buttonClasses } from "@/components/ui/Button";
 import { usePageTitle } from "@/components/ui/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { useEditorRecipe } from "@/lib/editor/useEditorRecipe";
 
 /**
@@ -25,7 +30,7 @@ export default function RecipeEditPage() {
     return (
       <>
         {tab}
-        <LoadingState label={t("a11y.loadingRecipe")} />
+        <CardsSkeleton label={t("a11y.loadingRecipe")} cards={3} className="flex flex-col gap-4" />
       </>
     );
   }
@@ -34,7 +39,19 @@ export default function RecipeEditPage() {
       <>
         {tab}
         {/* A partial import whose draft is gone (finished, or another browser): nothing to finish. */}
-        <EmptyState icon={null} title={fromImport ? t("recipe.noPreview") : t("library.recipeNotFound")} />
+        <EmptyState
+          icon={<SearchX aria-hidden />}
+          title={fromImport ? t("recipe.noPreview") : t("library.recipeNotFound")}
+          action={
+            fromImport ? (
+              <SnapLink trackId="recipe_editor.missing.snap" />
+            ) : (
+              <Link href="/" data-track="recipe_editor.missing.library" className={buttonClasses({ variant: "primary" })}>
+                {t("cookbook.backToLibrary")}
+              </Link>
+            )
+          }
+        />
       </>
     );
   }

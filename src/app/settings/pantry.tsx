@@ -2,15 +2,17 @@ import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
-import { PantryBadgeIcon, PantrySignInPrompt } from '@/components/pantry/PantryParts';
+import { TilesSkeleton } from '@/components/PageSkeletons';
+import { PantrySignInPrompt } from '@/components/pantry/PantryParts';
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
 import { FieldInput } from '@/components/text-input';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileBadge } from '@/components/ui/Tile';
 import { KitIcon, Radii } from '@/components/ui/tokens';
@@ -21,6 +23,7 @@ import { trackPantryWrite, usePantry } from '@/hooks/usePantry';
 import { useStaples } from '@/hooks/useStaples';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { joinNames } from '@/lib/householdHelpers';
 import { daysSinceLastScan, pantryWhen } from '@/lib/pantryHelpers';
 import { isShared, otherMembers } from '@shared/lib/household';
@@ -97,7 +100,7 @@ export default function PantryScreen() {
   if (authLoading || status === 'loading') {
     return (
       <SettingsDetailScreen>
-        <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} style={{ paddingVertical: 40 }} />
+        <TilesSkeleton tiles={4} />
       </SettingsDetailScreen>
     );
   }
@@ -105,14 +108,7 @@ export default function PantryScreen() {
   if (status === 'failed') {
     return (
       <SettingsDetailScreen>
-        <Tile padding={20} style={{ gap: 12 }}>
-          <Text variant="bodySmall" tone="danger" accessibilityLiveRegion="polite">
-            {t('pantry.loadFailed')}
-          </Text>
-          <Button trackId="pantry.retry" variant="secondary" icon="refresh" onPress={() => void reload()}>
-            {t('common.tryAgainAction')}
-          </Button>
-        </Tile>
+        <ErrorState trackId="pantry" body={t('pantry.loadFailed')} onRetry={() => void reload()} />
       </SettingsDetailScreen>
     );
   }
@@ -132,10 +128,10 @@ export default function PantryScreen() {
     startUndo(item);
     try {
       await trackPantryWrite(deletePantryItems([item.id]));
-    } catch {
+    } catch (err) {
       replace(before);
       setUndo(null);
-      showToast(t('pantry.saveFailed'), 'error');
+      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
     }
   }
 
@@ -151,8 +147,8 @@ export default function PantryScreen() {
         ]),
       );
       replace([...itemsRef.current.filter((row) => !saved.some((s) => s.id === row.id)), ...saved]);
-    } catch {
-      showToast(t('pantry.saveFailed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
     }
   }
 
@@ -161,9 +157,9 @@ export default function PantryScreen() {
     replace(before.map((row) => (row.id === item.id ? { ...row, place } : row)));
     try {
       await trackPantryWrite(movePantryItem(item.id, place));
-    } catch {
+    } catch (err) {
       replace(before);
-      showToast(t('pantry.saveFailed'), 'error');
+      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
     }
   }
 
@@ -189,8 +185,8 @@ export default function PantryScreen() {
       replace([...itemsRef.current.filter((row) => !saved.some((s) => s.id === row.id)), ...saved]);
       setDraft('');
       showToast(t('pantry.added', { name }));
-    } catch {
-      showToast(t('pantry.saveFailed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
     } finally {
       setAdding(false);
     }
@@ -232,24 +228,21 @@ export default function PantryScreen() {
         </Pressable>
       ) : null}
       {empty ? (
-        <Tile padding={24} style={{ alignItems: 'center', gap: 14 }}>
-          <PantryBadgeIcon icon="basket-outline" />
-          <Text variant="h3" align="center">
-            {t('pantry.emptyTitle')}
-          </Text>
-          <Text variant="bodySmall" tone="muted" align="center">
-            {t('pantry.emptyBody')}
-          </Text>
-          <Button
-            trackId="pantry.scan_kitchen"
-            size="lg"
-            fullWidth
-            icon="camera-outline"
-            onPress={() => router.push('/pantry/scan')}
-          >
-            {t('pantry.scanKitchen')}
-          </Button>
-        </Tile>
+        <EmptyState
+          icon="basket-outline"
+          title={t('pantry.emptyTitle')}
+          body={t('pantry.emptyBody')}
+          action={
+            <Button
+              trackId="pantry.scan_kitchen"
+              size="lg"
+              icon="camera-outline"
+              onPress={() => router.push('/pantry/scan')}
+            >
+              {t('pantry.scanKitchen')}
+            </Button>
+          }
+        />
       ) : (
         <Tile padding={20} style={{ gap: 14 }}>
           <View style={{ gap: 4 }}>

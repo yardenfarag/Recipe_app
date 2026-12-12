@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { addDays, mealsOfDay, parsePlanDate, toPlanDate } from '@shared/lib/mealPlan/week';
 import { fetchCloudKitchenProfile } from '@shared/lib/supabase/kitchen';
@@ -8,6 +8,7 @@ import { fetchMealPlanPrefs, fetchMealPlanWithTitles, replacePlanMeal } from '@s
 import { showToast } from '@shared/lib/toast';
 import type { MealPlanEntry, PlanMeal } from '@shared/types/mealPlan';
 
+import { PlanSkeleton } from '@/components/PageSkeletons';
 import { SheetModal } from '@/components/SheetModal';
 import { Button } from '@/components/ui/Button';
 import { Pressable } from '@/components/ui/Pressable';
@@ -17,6 +18,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { usePantry } from '@/hooks/usePantry';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import { saveFailedText } from '@/lib/failureText';
 import { scheduleMealReminders } from '@/lib/mealPlanReminders';
 
 type Planned = MealPlanEntry & { title: string };
@@ -80,13 +82,13 @@ function Body({ recipeId, recipeServings, title, onDone }: { recipeId: string; r
       void scheduleMealReminders(userId, t, pantry ?? [], language);
       showToast(t('plan.add.done'));
       onDone();
-    } catch {
-      showToast(t('plan.add.failed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('plan.add.failed')), 'error');
       setBusy(false);
     }
   }
 
-  if (planned == null) return <ActivityIndicator style={{ paddingVertical: 32 }} color={colors.primary} />;
+  if (planned == null) return <PlanSkeleton />;
 
   return (
     <View style={{ gap: 16, paddingBottom: 8 }}>

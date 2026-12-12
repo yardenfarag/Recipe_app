@@ -13,9 +13,9 @@ import type { ShoppingListIncomingItem } from "@shared/types/shoppingList";
 
 import { useAuth } from "@/components/AuthProvider";
 import { IngredientPicker } from "@/components/list/IngredientPicker";
+import { RowsSkeleton } from "@/components/PageSkeletons";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
-import { LoadingState } from "@/components/ui/States";
 import { ingredientChoices, initialSelection, type IngredientChoice } from "@/lib/list/ingredientChoices";
 import { addToShoppingList, type AddToListResult } from "@/lib/list/shoppingListSync";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
@@ -60,7 +60,7 @@ function Body({ onOpenChange, recipeId, recipeTitle, ingredients, system, unitLa
   return (
     <DialogContent title={t("addToList.title")} description={recipeTitle} className="max-w-lg">
       {staples == null ? (
-        <LoadingState className="min-h-40" label={t("a11y.loading")} />
+        <RowsSkeleton />
       ) : (
         <Picker
           choices={choices}

@@ -3,6 +3,8 @@ import '../global.css';
 import '@/lib/supabase/client';
 
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { useIsRestoring } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -30,6 +32,7 @@ import { ShareIntentRouter } from '@/hooks/useShareIntentRouter';
 import { ThemeProvider, useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { I18nProvider } from '@/i18n';
+import { persistOptions, queryClient } from '@/lib/recipeCache';
 
 // expo-share-intent needs native code, so it can't do anything in Expo Go —
 // disabling it there avoids a console warning and pointless listener setup.
@@ -77,7 +80,9 @@ function RootNavigator() {
   const { ready: onboardingReady } = useOnboarding();
   const { loading: authLoading } = useAuth();
   // Screens open once it's known who is signed in, so a returning cook never sees the signed-out, empty app first.
-  const sessionKnown = useDoneOrTimedOut(!authLoading, SESSION_WAIT_MS);
+  // The saved copy of the Library is read in the same moment, so the app opens on recipes (PIN-198).
+  const restoring = useIsRestoring();
+  const sessionKnown = useDoneOrTimedOut(!authLoading && !restoring, SESSION_WAIT_MS);
   const ready = onboardingReady && sessionKnown;
 
   useEffect(() => {
@@ -273,7 +278,18 @@ function RootNavigator() {
   );
 }
 
+/**
+ * The saved copy of the Library is read from the phone while the fonts load (PIN-198), so neither waits for the other.
+ */
 export default function RootLayout() {
+  return (
+    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+      <App />
+    </PersistQueryClientProvider>
+  );
+}
+
+function App() {
   // Loaded at runtime (not by a config plugin), so the fonts ship over the air. A font that fails to load falls back
   // to the system font rather than keeping the app behind the splash screen.
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);

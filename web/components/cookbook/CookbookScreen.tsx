@@ -13,10 +13,11 @@ import type { Recipe } from "@shared/types/recipe";
 import { BookPanel, COOKBOOK_TITLE_FIELD } from "@/components/cookbook/BookPanel";
 import { BuildDialog } from "@/components/cookbook/BuildDialog";
 import { RecipePicker } from "@/components/cookbook/RecipePicker";
+import { CookbookSkeleton } from "@/components/PageSkeletons";
 import { SnapLink } from "@/components/shell/ComingSoon";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { addAllToBook, moveInBook, readDraft, removeFromBook, writeDraft } from "@/lib/cookbook/bookSelection";
 import { useCookbookBuild } from "@/lib/cookbook/useCookbookBuild";
@@ -125,7 +126,7 @@ export function CookbookScreen() {
     return (
       <>
         {header}
-        <LoadingState label={t("a11y.loadingRecipes")} />
+        <CookbookSkeleton label={t("a11y.loadingRecipes")} />
       </>
     );
   }
@@ -198,6 +199,11 @@ export function CookbookScreen() {
             onRemove={(id) => setIds((previous) => removeFromBook(previous, [id]))}
             onClear={() => setIds([])}
             onCreate={create}
+            onChooseRecipes={() => {
+              const picker = document.getElementById("cookbook-pick-heading")?.closest("section");
+              picker?.scrollIntoView({ block: "start", behavior: "smooth" });
+              picker?.querySelector<HTMLInputElement>("input[type=search]")?.focus({ preventScroll: true });
+            }}
             createError={createError}
             busy={busy}
           />

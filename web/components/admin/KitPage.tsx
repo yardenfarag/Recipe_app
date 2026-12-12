@@ -1,18 +1,20 @@
 "use client";
 
-import { Heart, LayoutGrid, List, MoreHorizontal, Play, Scale, Share, UtensilsCrossed } from "lucide-react";
+import { Heart, LayoutGrid, List, MoreHorizontal, Play, Scale, Share, ShoppingBasket, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { HOUSEHOLD_AVATAR_IDS, householdAvatarValue } from "@shared/lib/householdAvatars";
 
 import { AvatarStack, HouseholdAvatar, MemberAvatar } from "@/components/household/HouseholdAvatar";
+import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
 import { SnapBarField } from "@/components/snapbar/SnapBarField";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Stepper } from "@/components/ui/Stepper";
 import { TextField } from "@/components/ui/TextField";
 import { FactTile, PhotoTile, StatTile, Tile, TileBadge, TileLabel } from "@/components/ui/Tile";
@@ -200,6 +202,28 @@ export function KitPage() {
           <FactTile value="310" label={t("recipeEditor.fields.calories")} />
           <FactTile value="●●○" label={t("recipeEditor.fields.cost")} />
         </Tile>
+      </Section>
+
+      <Section title="Empty and failed">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Tile>
+            <EmptyState
+              icon={<ShoppingBasket aria-hidden />}
+              title={t("list.emptyTitle")}
+              body={t("web.list.emptyBody")}
+              action={<Button>{t("list.fromRecipes")}</Button>}
+              second={<Button variant="ghost">{t("states.fromPlan")}</Button>}
+            />
+          </Tile>
+          <Tile>
+            <ErrorState title={t("list.loadFailedTitle")} onRetry={() => undefined} />
+          </Tile>
+        </div>
+      </Section>
+
+      <Section title="Loading">
+        <RecipeCardsSkeleton layout="grid" label={t("library.title")} className="grid-cols-2 gap-4 md:grid-cols-4" />
+        <RecipeCardsSkeleton layout="list" label={t("library.title")} className="gap-3 xl:grid-cols-2" />
       </Section>
 
       <Section title="Household pictures and people">

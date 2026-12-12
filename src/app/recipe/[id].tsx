@@ -1,10 +1,12 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 
+import { OfflineNote } from '@/components/OfflineNote';
+import { RecipeSkeleton } from '@/components/PageSkeletons';
 import { RecipeTranslatingScreen } from '@/components/recipe/RecipeTranslatingScreen';
 import { SavedFlight } from '@/components/recipe/SnapReveal';
 import { usePlanGap } from '@/hooks/usePlanGap';
@@ -12,28 +14,39 @@ import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
-import { Tile } from '@/components/ui/Tile';
 import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useCookPhoto } from '@/hooks/useCookPhoto';
-import { useLocalizedRecipe } from '@/hooks/useLocalizedRecipe';
+import { useLocalizedRecipe, type KeptTranslations } from '@/hooks/useLocalizedRecipe';
 import { useRecipeRecalc } from '@/hooks/useRecipeRecalc';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { announce } from '@/lib/a11y';
 import { backfillRecipeThumbnails } from '@/lib/backfillRecipeThumbnails';
+import { alertSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
+import { isOffline, useOffline } from '@/lib/network';
 import { openRecipeEditor } from '@/lib/openRecipeEditor';
 import { offerRemindersOnce } from '@/lib/pushPrompt';
+import {
+  forgetSavedRecipe,
+  patchSavedRecipe,
+  readRecipe,
+  rememberRecipe,
+  rememberTranslation,
+  savedRecipe,
+  savedTranslation,
+} from '@/lib/recipeCache';
 import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } from '@/lib/guestRecipes';
 import { cookCountAfter } from '@shared/lib/cooks';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { toggleRecipeFavorite } from '@/lib/recipeFavorites';
 import type { CookPhotoFields } from '@shared/lib/supabase/cookPhotos';
-import { deleteRecipe, fetchRecipeById, setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
+import { deleteRecipe, setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
 import { showToast } from '@shared/lib/toast';
+import { isNetworkError } from '@shared/lib/networkError';
 import { translateAppError } from '@shared/lib/translateAppError';
 import type { RepairedRecipePayload } from '@/lib/supabase/repairRecipe';
 import { Recipe } from '@shared/types/recipe';
@@ -71,20 +84,62 @@ export default function RecipeDetailScreen() {
   );
   const forgetAutoStart = useCallback(() => setAutoStart(null), []);
   const [removing, setRemoving] = useState(false);
-  const [recipe, setRecipe] = useState<Recipe | null | undefined>(undefined);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  /** What is on screen: the phone's saved copy at once, then the server's (PIN-198). Undefined: nothing to show yet. */
+  const [recipe, setRecipe] = useState<Recipe | null | undefined>(() => savedRecipe(userId, id) ?? undefined);
+  const recipeRef = useRef<Recipe | null>(recipe ?? null);
+  const [loadFailure, setLoadFailure] = useState<'offline' | 'failed' | null>(null);
+  const offline = useOffline();
   const { colors } = useThemePreference();
-  const recipeRef = useRef<Recipe | null>(null);
   // A new Snap fills a gap in this week's plan (PIN-195): "Add to Thursday · Dinner" under the Saved strip.
   const planGap = usePlanGap(recipe, justSaved === '1' && savedMoment === 'landed');
   const persistQueue = useRef(Promise.resolve());
-  const { user } = useAuth();
+  /** Counts changes made here, so a read that started before one doesn't put the old recipe back on screen. */
+  const changes = useRef(0);
+  /** True while RecipeView takes in a recipe that changed under it. What it reports meanwhile is still the old one. */
+  const settling = useRef(false);
+
+  const show = useCallback((next: Recipe | null | undefined) => {
+    recipeRef.current = next ?? null;
+    setRecipe(next);
+  }, []);
+  const showFromServer = useCallback(
+    (next: Recipe) => {
+      const current = recipeRef.current;
+      if (JSON.stringify(current) === JSON.stringify(next)) return;
+      settling.current = current != null && !recipeContentEquals(current, next);
+      show(next);
+    },
+    [show],
+  );
+  /** A row the server just saved: on screen and in the saved copy. */
+  const showSaved = useCallback(
+    (saved: Recipe) => {
+      show(saved);
+      if (userId && !saved.id.startsWith('guest-')) rememberRecipe(userId, saved);
+    },
+    [show, userId],
+  );
 
   // ADR 018: fields a hand edit is recalculating show "Updating…" until the new values land.
   const updatingFields = useRecipeRecalc(recipe, (next) => {
-    setRecipe(next);
-    recipeRef.current = next;
+    showFromServer(next);
+    if (userId) rememberRecipe(userId, next);
   });
+
+  const keptTranslations = useMemo<KeptTranslations | undefined>(
+    () =>
+      userId && id && !id.startsWith('guest-')
+        ? {
+            read: (shown, language) => savedTranslation(userId, id, shown, language),
+            keep: (shown, language, content) => {
+              if (recipeRef.current) rememberTranslation(userId, { ...recipeRef.current, ...shown }, language, content);
+            },
+          }
+        : undefined,
+    [id, userId],
+  );
 
   const {
     displayContent,
@@ -95,7 +150,7 @@ export default function RecipeDetailScreen() {
     showManualTranslation,
     persistTranslation,
     loadCached,
-  } = useLocalizedRecipe(recipe ?? null, recipe?.id);
+  } = useLocalizedRecipe(recipe ?? null, recipe?.id, keptTranslations);
 
   useEffect(() => {
     const title = displayContent?.title ?? recipe?.title;
@@ -113,12 +168,7 @@ export default function RecipeDetailScreen() {
     if (!translationError) lastTranslationError.current = null;
   }, [translationError, t]);
 
-  useEffect(() => {
-    if (loadError) announce(`${t('recipe.loadFailedTitle')}. ${loadError}`);
-  }, [loadError, t]);
-
   // A Snap was just saved for them: now there is something to cook, so offer the cooking reminders (once).
-  const userId = user?.id;
   const offeredReminders = useRef(false);
   useEffect(() => {
     if (justSaved !== '1' || !userId || !recipe || offeredReminders.current) return;
@@ -127,52 +177,60 @@ export default function RecipeDetailScreen() {
   }, [justSaved, userId, recipe, t]);
 
   const loadRecipe = useCallback(async () => {
-    setLoadError(null);
-
     if (!id) {
-      setRecipe(null);
-      recipeRef.current = null;
+      show(null);
       return;
     }
-
+    const before = changes.current;
     try {
+      const guest = id.startsWith('guest-') ? await getGuestRecipeById(id) : null;
       const found = id.startsWith('guest-')
-        ? await getGuestRecipeById(id)
-        : await fetchRecipeById(id);
-      const backfilled = found ? (await backfillRecipeThumbnails([found]))[0] : null;
-      setRecipe(backfilled);
-      recipeRef.current = backfilled;
+        ? guest && (await backfillRecipeThumbnails([guest]))[0]
+        : await readRecipe(userId, id);
+      setLoadFailure(null);
+      // Changed here while it was being read: what is on screen is newer.
+      if (changes.current !== before) return;
+      if (found) showFromServer(found);
+      else show(null);
     } catch (err) {
-      setRecipe(null);
-      recipeRef.current = null;
-      setLoadError(err instanceof Error ? err.message : t('recipe.loadFailed'));
+      // With a copy on screen the cook can go on; the Offline note says the rest.
+      setLoadFailure(isOffline() || isNetworkError(err) ? 'offline' : 'failed');
     }
-  }, [id, t]);
+  }, [id, show, showFromServer, userId]);
 
+  // The copy on this phone at once, whenever the page comes to the front, then whatever the server has.
   useFocusEffect(
     useCallback(() => {
-      setRecipe(undefined);
+      const kept = savedRecipe(userId, id);
+      if (kept) showFromServer(kept);
+      else if (recipeRef.current?.id !== id) show(undefined);
       void loadRecipe();
-    }, [loadRecipe]),
+    }, [id, loadRecipe, show, showFromServer, userId]),
   );
+
+  // Back online: read what couldn't be read.
+  const loadFailed = loadFailure != null;
+  useEffect(() => {
+    if (!offline && loadFailed) void loadRecipe();
+    // Only when the connection comes back, not on each failure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offline]);
 
   async function handleToggleFavorite() {
     if (!recipe) return;
     const previous = recipe.is_favorite === true;
     const next = !previous;
-    const updated = { ...recipe, is_favorite: next };
-    setRecipe(updated);
-    recipeRef.current = updated;
+    const setHeart = (is_favorite: boolean) => {
+      if (recipeRef.current) show({ ...recipeRef.current, is_favorite });
+    };
+    changes.current += 1;
+    setHeart(next);
     try {
       await toggleRecipeFavorite(recipe, next);
+      if (userId) patchSavedRecipe(userId, recipe.id, { is_favorite: next });
     } catch (err) {
-      const rolled = { ...recipe, is_favorite: previous };
-      setRecipe(rolled);
-      recipeRef.current = rolled;
-      Alert.alert(
-        t('recipe.favoriteFailedTitle'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
-      );
+      setHeart(previous);
+      alertSaveFailed(err, t, t('recipe.favoriteFailedTitle'), translateAppError(err, t));
     }
   }
 
@@ -196,7 +254,11 @@ export default function RecipeDetailScreen() {
       const kitchenTouched = content.kitchen_adapted_summary !== undefined;
       const languageChanged =
         content.source_language !== undefined && content.source_language !== current.source_language;
-      if (recipeContentEquals(current, content) && !kitchenTouched && !languageChanged) return;
+      if (recipeContentEquals(current, content) && !kitchenTouched && !languageChanged) {
+        settling.current = false;
+        return;
+      }
+      if (settling.current && !kitchenTouched && !languageChanged) return;
 
       const { kitchen_adapted_summary: kitchenSummary, kitchen_original: kitchenOriginal, ...rest } =
         content;
@@ -211,27 +273,21 @@ export default function RecipeDetailScreen() {
         // A swap on a translation writes the kept original's language in (PIN-188).
         optimistic.kitchen_original = kitchenOriginal;
       }
-      setRecipe(optimistic);
-      recipeRef.current = optimistic;
+      changes.current += 1;
+      show(optimistic);
 
       persistQueue.current = persistQueue.current
         .then(async () => {
           const saved = id.startsWith('guest-')
             ? await updateGuestRecipeContent(id, content)
             : await updateRecipeContent(id, content);
-          if (saved) {
-            setRecipe(saved);
-            recipeRef.current = saved;
-          }
+          if (saved) showSaved(saved);
         })
         .catch((err) => {
-          Alert.alert(
-            t('recipe.saveFailedTitle'),
-            err instanceof Error ? err.message : t('recipe.saveFailedBody'),
-          );
+          alertSaveFailed(err, t, t('recipe.saveFailedTitle'), t('common.tryAgain'));
         });
     },
-    [id, t],
+    [id, show, showSaved, t],
   );
 
   const handleCookedChange = useCallback(
@@ -244,36 +300,35 @@ export default function RecipeDetailScreen() {
         last_cooked_at: cooked.last_cooked_at,
         cook_note: cooked.cook_note || undefined,
       };
-      setRecipe(optimistic);
-      recipeRef.current = optimistic;
+      changes.current += 1;
+      show(optimistic);
 
       persistQueue.current = persistQueue.current
         .then(async () => {
           const saved = id.startsWith('guest-')
             ? await setGuestRecipeCooked(id, cooked)
             : await setRecipeCooked(id, cooked);
-          if (saved) {
-            setRecipe(saved);
-            recipeRef.current = saved;
-          }
+          if (saved) showSaved(saved);
         })
         .catch((err) => {
-          Alert.alert(
-            t('recipe.cookedSaveFailed'),
-            err instanceof Error ? err.message : t('common.tryAgain'),
-          );
+          // Not cooked after all, unless they said it again since.
+          if (recipeRef.current?.last_cooked_at === cooked.last_cooked_at) {
+            const { cook_count, last_cooked_at, cook_note } = current;
+            show({ ...recipeRef.current, cook_count, last_cooked_at, cook_note });
+          }
+          alertSaveFailed(err, t, t('recipe.cookedSaveFailed'), translateAppError(err, t));
         });
     },
-    [id, t],
+    [id, show, showSaved, t],
   );
 
   const patchCookPhoto = useCallback((recipeId: string, change: Partial<CookPhotoFields>) => {
     const current = recipeRef.current;
     if (!current || current.id !== recipeId) return;
-    const next = { ...current, ...change };
-    setRecipe(next);
-    recipeRef.current = next;
-  }, []);
+    changes.current += 1;
+    show({ ...current, ...change });
+    if (userId) patchSavedRecipe(userId, recipeId, change);
+  }, [show, userId]);
   const cookPhoto = useCookPhoto(recipe, persistQueue, patchCookPhoto);
 
   const handleRepairApplied = useCallback(
@@ -289,8 +344,8 @@ export default function RecipeDetailScreen() {
         cost_estimate: repaired.cost_estimate ?? undefined,
         effort_level: repaired.effort_level ?? undefined,
       };
-      setRecipe(optimistic);
-      recipeRef.current = optimistic;
+      changes.current += 1;
+      show(optimistic);
 
       persistQueue.current = persistQueue.current
         .then(async () => {
@@ -312,19 +367,13 @@ export default function RecipeDetailScreen() {
           const saved = id.startsWith('guest-')
             ? await updateGuestRecipeContent(id, persistable)
             : await updateRecipeContent(id, persistable);
-          if (saved) {
-            setRecipe(saved);
-            recipeRef.current = saved;
-          }
+          if (saved) showSaved(saved);
         })
         .catch((err) => {
-          Alert.alert(
-            t('recipe.saveFailedTitle'),
-            err instanceof Error ? err.message : t('recipe.saveFailedBody'),
-          );
+          alertSaveFailed(err, t, t('recipe.saveFailedTitle'), t('common.tryAgain'));
         });
     },
-    [id, t],
+    [id, show, showSaved, t],
   );
 
   async function removeAutoSaved() {
@@ -332,18 +381,19 @@ export default function RecipeDetailScreen() {
     setRemoving(true);
     try {
       await deleteRecipe(id);
+      if (userId) forgetSavedRecipe(userId, id);
       showToast(t('recipe.autoSavedRemoved'), 'info');
       if (router.canGoBack()) router.back();
       else router.replace('/add');
     } catch (err) {
       setRemoving(false);
-      Alert.alert(t('recipe.autoSavedRemoveFailed'), translateAppError(err, t));
+      alertSaveFailed(err, t, t('recipe.autoSavedRemoveFailed'), translateAppError(err, t));
     }
   }
 
   // The page has no header (the photo runs to the top), so the states before the recipe bring their own way back.
-  const backRow = (
-    <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8 }}>
+  const backButton = (
+    <View style={{ flexDirection: 'row', paddingHorizontal: 16 }}>
       <IconButton
         variant="tile"
         icon="arrow-back"
@@ -353,52 +403,47 @@ export default function RecipeDetailScreen() {
       />
     </View>
   );
+  const backRow = <View style={{ paddingTop: 8 }}>{backButton}</View>;
 
-  if (recipe === undefined) {
-    return (
-      <Screen edges={['top', 'bottom']}>
-        {backRow}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} size="large" accessibilityLabel={t('a11y.loadingRecipe')} />
-        </View>
-      </Screen>
+  if (!recipe) {
+    const toLibrary = (
+      <Button variant="link" trackId="recipe.back_to_library" onPress={() => router.replace('/')}>
+        {t('states.backToLibrary')}
+      </Button>
     );
-  }
-
-  if (loadError) {
+    if (recipe === undefined && !loadFailure) {
+      return (
+        <Screen edges={[]}>
+          <RecipeSkeleton immersive back={backButton} />
+        </Screen>
+      );
+    }
     return (
       <Screen edges={['top', 'bottom']}>
         {backRow}
         <View style={{ flex: 1, justifyContent: 'center', padding: 16 }}>
-          <Tile padding={24} style={{ alignItems: 'center', gap: 8 }}>
-            <Text variant="h3" align="center">
-              {t('recipe.loadFailedTitle')}
-            </Text>
-            <Text variant="bodySmall" tone="muted" align="center">
-              {loadError}
-            </Text>
-            <Button
-              trackId="recipe.load_retry"
-              onPress={() => void loadRecipe()}
-              accessibilityLabel={t('common.tryAgainAction')}
-              style={{ alignSelf: 'center', marginTop: 8 }}
-            >
-              {t('common.tryAgain')}
-            </Button>
-          </Tile>
-        </View>
-      </Screen>
-    );
-  }
-
-  if (!recipe) {
-    return (
-      <Screen edges={['top', 'bottom']}>
-        {backRow}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Text variant="body" tone="muted" align="center">
-            {t('recipe.notFound')}
-          </Text>
+          {loadFailure ? (
+            <ErrorState
+              trackId="recipe.load"
+              title={loadFailure === 'offline' ? t('states.notSavedTitle') : t('recipe.loadFailedTitle')}
+              body={loadFailure === 'offline' ? t('states.notSavedBody') : undefined}
+              onRetry={() => {
+                setLoadFailure(null);
+                void loadRecipe();
+              }}
+              second={toLibrary}
+            />
+          ) : (
+            <EmptyState
+              icon="restaurant-outline"
+              title={t('recipe.notFound')}
+              action={
+                <Button trackId="recipe.not_found.back_to_library" onPress={() => router.replace('/')}>
+                  {t('states.backToLibrary')}
+                </Button>
+              }
+            />
+          )}
         </View>
       </Screen>
     );
@@ -467,6 +512,8 @@ export default function RecipeDetailScreen() {
                 </Animated.View>
               ) : null}
             </View>
+          ) : offline ? (
+            <OfflineNote />
           ) : null
         }
         recipe={recipe}

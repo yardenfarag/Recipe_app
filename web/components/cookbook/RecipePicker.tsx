@@ -142,9 +142,22 @@ export function RecipePicker({
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl bg-element px-6 py-12 text-center text-[15px] text-muted">
-          {recipes.length === 0 ? t("list.noRecipesYet") : t("list.noRecipesMatch")}
-        </p>
+        <div className="flex flex-col items-center gap-4 rounded-2xl bg-element px-6 py-12 text-center">
+          <p className="text-[15px] text-muted">{recipes.length === 0 ? t("list.noRecipesYet") : t("list.noRecipesMatch")}</p>
+          {recipes.length === 0 ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              trackId="cookbook.no_match.show_all"
+              onClick={() => {
+                setSearch("");
+                setCollectionId(null);
+              }}
+            >
+              {t("states.showAll")}
+            </Button>
+          )}
+        </div>
       ) : (
         <ul className="-mx-2 grid gap-1 xl:grid-cols-2 xl:gap-x-3" aria-label={t("cookbook.pickStepTitle")}>
           {shown.map((recipe) => (

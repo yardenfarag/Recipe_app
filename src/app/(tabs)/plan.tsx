@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { translatedIngredientNames } from '@shared/lib/cachedTranslation';
 import { reasonKeyText } from '@shared/lib/mealPlan/reasonText';
@@ -10,6 +10,7 @@ import { defaultPlanWeek, isPlannableWeek, parsePlanDate, planningWeeks, plannab
 import { showToast } from '@shared/lib/toast';
 import { PLAN_MEALS, type MealPlanEntry, type PlanMeal } from '@shared/types/mealPlan';
 
+import { PlanSkeleton } from '@/components/PageSkeletons';
 import { PlanMealRow } from '@/components/plan/PlanMealRow';
 import { PlanMyWeekSheet } from '@/components/plan/PlanMyWeekSheet';
 import { SendWeekSheet } from '@/components/plan/SendWeekSheet';
@@ -18,12 +19,14 @@ import { SheetModal } from '@/components/SheetModal';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { TopBar } from '@/components/ui/TopBar';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useMealPlan } from '@/hooks/useMealPlan';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import { saveFailedText } from '@/lib/failureText';
 import { haptics } from '@/lib/haptics';
 
 /** The page's side gutter, as on the Library. */
@@ -58,6 +61,22 @@ export default function PlanScreen() {
 
   const entries = useMemo(() => plan.entries ?? [], [plan.entries]);
   const byKey = useMemo(() => new Map(entries.map((entry) => [slotKey(entry.date, entry.meal), entry])), [entries]);
+  const hasMealsToCook = entries.some((entry) => entry.date >= today && !entry.leftoverOf && !entry.cookedAt);
+
+  // The empty shopping list sends people here for this week's ingredients (?send=1, PIN-197): open the sheet once the
+  // week is in. With nothing left to cook, the page itself says what to do.
+  const { send } = useLocalSearchParams<{ send?: string }>();
+  useEffect(() => {
+    if (send !== '1') return;
+    if (which !== 'this') {
+      setWhich('this');
+      return;
+    }
+    if (plan.loading) return;
+    router.setParams({ send: undefined });
+    if (hasMealsToCook) setSendOpen(true);
+  }, [hasMealsToCook, plan.loading, send, which]);
+
   const editable = isPlannableWeek(week.start, today, weekStart);
   const openDays = editable ? plannableDays(week, today) : [];
   const shownMeals: PlanMeal[] = useMemo(() => {
@@ -82,8 +101,8 @@ export default function PlanScreen() {
     setBusySlot(key);
     try {
       await run();
-    } catch {
-      showToast(t('plan.saveFailed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('plan.saveFailed')), 'error');
     } finally {
       setBusySlot(null);
     }
@@ -93,16 +112,17 @@ export default function PlanScreen() {
     return (
       <Screen tabScreen>
         <TopBar style={{ paddingHorizontal: GUTTER }} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-          <Text variant="h2" align="center">
-            {t('plan.emptyTitle')}
-          </Text>
-          <Text variant="bodySmall" tone="muted" align="center">
-            {t('plan.signIn')}
-          </Text>
-          <Button trackId="plan.sign_in" onPress={() => router.push('/auth')}>
-            {t('auth.signIn')}
-          </Button>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 16 }}>
+          <EmptyState
+            icon="calendar-outline"
+            title={t('plan.emptyTitle')}
+            body={t('plan.signIn')}
+            action={
+              <Button trackId="plan.sign_in" onPress={() => router.push('/auth')}>
+                {t('auth.signIn')}
+              </Button>
+            }
+          />
         </View>
       </Screen>
     );
@@ -140,37 +160,56 @@ export default function PlanScreen() {
             { value: 'next', label: t('plan.nextWeek'), trackId: 'plan.week.next' },
           ]}
         />
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-          {editable ? (
-            <Button variant="outline" icon="sparkles-outline" trackId="plan.open_fill" disabled={plan.loading || openDays.length === 0} onPress={() => setFillOpen(true)} style={{ flex: 1 }}>
-              {t('plan.planMyWeek')}
-            </Button>
-          ) : null}
-          <Button icon="cart-outline" trackId="plan.open_send" disabled={entries.length === 0} onPress={() => setSendOpen(true)} style={{ flex: 1 }}>
-            {t('plan.sendToList')}
-          </Button>
-        </View>
-
-        {plan.failed ? (
-          <View style={{ paddingVertical: 32, alignItems: 'center', gap: 12 }}>
-            <Text variant="body" tone="muted">
-              {t('plan.loadFailed')}
-            </Text>
-            <Button variant="outline" trackId="plan.retry" onPress={() => void plan.reload()}>
-              {t('common.retry')}
+        {/* An empty week has one thing to do, and the tile below has its button. */}
+        {plan.loading || plan.failed || entries.length === 0 ? null : (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            {editable ? (
+              <Button
+                variant="outline"
+                icon="sparkles-outline"
+                trackId="plan.open_fill"
+                disabled={openDays.length === 0}
+                onPress={() => setFillOpen(true)}
+                style={{ flex: 1 }}
+              >
+                {t('plan.planMyWeek')}
+              </Button>
+            ) : null}
+            <Button
+              icon="cart-outline"
+              trackId="plan.open_send"
+              disabled={!hasMealsToCook}
+              onPress={() => setSendOpen(true)}
+              style={{ flex: 1 }}
+            >
+              {t('plan.sendToList')}
             </Button>
           </View>
+        )}
+
+        {plan.failed ? (
+          <ErrorState
+            trackId="plan"
+            title={t('plan.loadFailed')}
+            body={t('list.loadFailedBody')}
+            onRetry={() => void plan.reload()}
+            style={{ marginTop: 20 }}
+          />
         ) : plan.loading ? (
-          <ActivityIndicator style={{ paddingVertical: 40 }} color={colors.primary} />
+          <PlanSkeleton />
         ) : (
           <View style={{ gap: 18, marginTop: 20 }}>
             {entries.length === 0 && editable ? (
-              <View style={{ borderRadius: 20, backgroundColor: colors.backgroundElement, padding: 16, gap: 6 }}>
-                <Text variant="h3">{t('plan.emptyTitle')}</Text>
-                <Text variant="bodySmall" tone="muted">
-                  {t('plan.emptyBody')}
-                </Text>
-              </View>
+              <EmptyState
+                icon="calendar-outline"
+                title={t('plan.emptyTitle')}
+                body={t('plan.emptyBody')}
+                action={
+                  <Button icon="sparkles-outline" trackId="plan.empty.open_fill" onPress={() => setFillOpen(true)}>
+                    {t('plan.planMyWeek')}
+                  </Button>
+                }
+              />
             ) : null}
             {shownDays.map((day) => (
               <View key={day} style={{ gap: 8 }} accessibilityLabel={longDay.format(parsePlanDate(day))}>
