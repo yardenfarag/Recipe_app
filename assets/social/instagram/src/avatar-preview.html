@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- The three options as Instagram shows them: big on the profile, small next to a comment, on light and dark. -->
+<html><head><style>
+  body { margin: 0; font: 600 22px Inter, sans-serif; }
+  .band { display: flex; gap: 70px; padding: 40px 50px; align-items: flex-end; }
+  .opt { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .row { display: flex; gap: 24px; align-items: center; }
+  img { border-radius: 50%; display: block; }
+</style></head><body>
+<div class="band" style="background:#fff; color:#111"></div>
+<div class="band" style="background:#000; color:#eee"></div>
+<script>
+  document.querySelectorAll('.band').forEach(b => b.innerHTML = ['icon','night','rose'].map(v => `
+    <div class="opt"><div class="row"><img src="../avatar-${v}.png" width="170"><img src="../avatar-${v}.png" width="64"><img src="../avatar-${v}.png" width="32"></div>${v}</div>`).join(''));
+</script>
+</body></html>

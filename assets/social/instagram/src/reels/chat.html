@@ -1,0 +1,238 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,600;0,700;1,600&family=Noto+Color+Emoji&display=block">
+<style>
+  /* A group-chat Reel, 1080 x 1920. render.mjs sets window.EPISODE (the script text) before load, then calls
+     setTime(t) for each frame. Everything on screen is a function of t, so renders are identical every time.
+     Instagram covers the top ~220 px, bottom ~400 px and right ~150 px: the chat stays inside that. */
+  :root { --text: #f2f0f6; --muted: #b7afc1; --surface: #221d2e; --surface2: #2b2539; --border: #3a3448; --rose: #e27c9b; --lilac: #b8a8d4;
+    --sans: "Inter", "Noto Color Emoji", sans-serif; --serif: "Lora", "Noto Color Emoji", serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #14111c; color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  #bg { position: absolute; inset: 0;
+    background:
+      radial-gradient(900px 800px at 100px 300px, #2a2140 0%, transparent 70%),
+      radial-gradient(1000px 900px at 1000px 1500px, #2e2238 0%, transparent 70%),
+      linear-gradient(180deg, #17131f, #110e17); }
+  .orb { position: absolute; border-radius: 50%; filter: blur(140px); }
+  #hook { position: absolute; left: 70px; right: 150px; top: 215px; font: 600 54px/1.12 var(--serif); letter-spacing: -.01em; }
+  #hook em { color: var(--rose); font-style: italic; }
+  #panel { position: absolute; left: 44px; right: 44px; top: 370px; bottom: 400px; border-radius: 52px; overflow: hidden;
+    background: rgba(27, 23, 38, .88); border: 2px solid var(--border); box-shadow: 0 50px 120px rgba(0,0,0,.5); }
+  #head { position: absolute; left: 0; right: 0; top: 0; height: 132px; display: flex; align-items: center; gap: 22px; padding: 0 34px;
+    border-bottom: 2px solid var(--border); background: rgba(34, 29, 46, .96); z-index: 3; }
+  #head .icon { width: 80px; height: 80px; flex: none; }
+  #head .name { font: 700 38px var(--sans); }
+  #head .members { font: 500 24px var(--sans); color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; }
+  #head .brand { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; font: 700 26px var(--serif); color: var(--lilac); opacity: .85; }
+  #view { position: absolute; left: 0; right: 0; top: 132px; bottom: 0; overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 40px, #000 calc(100% - 30px), transparent 100%); }
+  #track { position: absolute; left: 0; right: 0; top: 0; padding: 40px 30px 30px; }
+  .row { display: flex; gap: 20px; align-items: flex-start; margin-top: 30px; }
+  .row.cont { margin-top: 12px; }
+  .av { width: 100px; height: 100px; flex: none; }
+  .av svg, .mini svg { width: 100%; height: 100%; display: block; }
+  .row.cont .av { visibility: hidden; }
+  .col { min-width: 0; }
+  .name { font: 700 27px var(--sans); margin: 0 0 10px 6px; }
+  .bubble { display: inline-block; max-width: 690px; padding: 22px 30px; border-radius: 34px; background: var(--surface2);
+    border: 2px solid var(--border); font: 500 42px/1.28 var(--sans); }
+  .row:not(.cont) .bubble { border-top-left-radius: 10px; }
+  .bubble.big { background: none; border: 0; padding: 0 6px; font-size: 96px; line-height: 1.1; }
+  .pop { transform-origin: 0 100%; }
+  .crowd { display: flex; gap: 18px; margin-top: 4px; }
+  .mini { position: relative; width: 118px; height: 118px; }
+  .mini .emo { position: absolute; right: -14px; bottom: -10px; font-size: 50px; line-height: 1; }
+  .dots { display: inline-flex; gap: 12px; padding: 30px 32px; }
+  .dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--muted); display: block; }
+  #typing { position: absolute; left: 30px; right: 30px; display: none; margin: 0; }
+  #light { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 5; mix-blend-mode: screen;
+    background: radial-gradient(1400px 1100px at 50% -10%, rgba(255, 228, 150, .55), rgba(255, 228, 150, .12) 55%, transparent 80%); }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div class="orb" style="left:-250px; top:1100px; width:800px; height:800px; background:#6d5e8a; opacity:.4"></div>
+<div class="orb" style="left:650px; top:150px; width:700px; height:700px; background:#c45c7a; opacity:.22"></div>
+<h1 id="hook"></h1>
+<div id="panel">
+  <div id="head">
+    <div class="icon"></div>
+    <div><div class="name">Fridge 🧊</div><div class="members"></div></div>
+    <div class="brand"><svg width="36" height="36" viewBox="0 0 24 24"><path fill="#b8a8d4" d="M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A9,9 0 0,0 21,12C21,11.5 20.96,11 20.87,10.5C20.6,10 20,10 20,10H18V9C18,8 17,8 17,8H15V7C15,6 14,6 14,6H13V4C13,3 12,3 12,3Z"/></svg>Pinch</div>
+  </div>
+  <div id="view"><div id="track"></div></div>
+</div>
+<div id="light"></div>
+
+<script src="cast.js"></script>
+<script>
+  const SAMPLE = `title: Meanwhile, in the *fridge group chat*\n---\nSpinach (sad): guys she bought me again\nLemon (sad): rip 🕯️`;
+
+  // ---------- parse ----------
+  function parse(text) {
+    const [head, body] = text.includes('\n---') ? text.split(/\n---\s*\n/) : ['', text];
+    const meta = Object.fromEntries(head.split('\n').filter(l => l.includes(':')).map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
+    const items = [];
+    for (const raw of body.split('\n')) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const pause = line.match(/^\(pause ([\d.]+)\)$/);
+      if (pause) { items.push({ kind: 'pause', secs: +pause[1] }); continue; }
+      const m = line.match(/^([^:(]+?)\s*(?:\((\w+)\))?\s*:\s*(.*)$/);
+      if (!m) throw new Error('Cannot read line: ' + line);
+      let text = m[3], effect = null;
+      const fx = text.match(/\s*\[(light on|light off)\]\s*$/);
+      if (fx) { effect = fx[1]; text = text.slice(0, fx.index); }
+      const who = m[1].trim();
+      if (who !== 'Everyone' && !CAST[who]) throw new Error('Unknown character: ' + who);
+      items.push({ kind: who === 'Everyone' ? 'everyone' : 'msg', who, mood: m[2], text, effect });
+    }
+    return { meta, items };
+  }
+
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const emojiOnly = s => /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\s|‍|️)+$/u.test(s) && !/\d/.test(s);
+
+  // ---------- build ----------
+  const ep = parse(window.EPISODE || SAMPLE);
+  const msgs = ep.items.filter(i => i.kind !== 'pause');
+  // members: lists everyone in the chat (header and the Everyone crowd); without it, the regular five plus any guest who speaks.
+  const REGULARS = ['Spinach', 'Lemon', 'Yogurt', 'Ketchup', 'Fridge light'];
+  const cast = ep.meta.members ? ep.meta.members.split(',').map(s => s.trim()).filter(Boolean)
+    : [...new Set([...msgs.filter(m => m.kind === 'msg').map(m => m.who).filter(w => !REGULARS.includes(w)), ...REGULARS])];
+  for (const c of cast) if (!CAST[c]) throw new Error('Unknown member: ' + c);
+  document.getElementById('hook').innerHTML = esc(ep.meta.title || '').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\s*\|\s*/g, '<br>');  // | breaks the line
+  document.querySelector('#head .icon').innerHTML = fridgeIcon();
+  document.querySelector('#head .members').textContent = cast.join(', ');
+
+  const track = document.getElementById('track');
+  let prevWho = null;
+  msgs.forEach((m, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    if (m.kind === 'everyone') {
+      row.innerHTML = `<div class="col"><div class="name" style="color:var(--muted)">Everyone</div><div class="crowd">${
+        cast.map(c => `<div class="mini pop">${avatar(c, 'shock')}<span class="emo">${esc(m.text)}</span></div>`).join('')}</div></div>`;
+      prevWho = null;
+    } else {
+      const cont = m.who === prevWho;
+      if (cont) row.classList.add('cont');
+      const big = emojiOnly(m.text);
+      row.innerHTML = `<div class="av">${avatar(m.who, m.mood)}</div><div class="col">${cont ? '' : `<div class="name" style="color:${CAST[m.who].color}">${esc(m.who)}</div>`}<div class="bubble pop${big ? ' big' : ''}">${esc(m.text)}</div></div>`;
+      m.runStart = cont ? msgs[i - 1].runStart : i;
+      prevWho = m.who;
+    }
+    m.el = row;
+    track.appendChild(row);
+  });
+  const typing = document.createElement('div');
+  typing.id = 'typing';
+  typing.className = 'row';
+  typing.innerHTML = `<div class="av"></div><div class="col"><div class="bubble dots"><i></i><i></i><i></i></div></div>`;
+  track.appendChild(typing);
+
+  // ---------- timeline ----------
+  // typing dots, then the message pops in, then a hold long enough to read it.
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const PACE = +(ep.meta.pace || 1);  // pace: 0.85 plays the chat 15% faster (pauses keep their length)
+  let t = 0.15;
+  const events = [];   // for the sound track: { t, kind }
+  for (const it of ep.items) {
+    if (it.kind === 'pause') { t += it.secs; continue; }
+    const len = [...it.text].length;
+    const prev = msgs[msgs.indexOf(it) - 1];
+    it.typeAt = t;
+    t += PACE * (it.kind === 'everyone' ? 0.15 : prev && prev.who === it.who ? clamp(0.3 + 0.012 * len, 0.35, 0.8) : clamp(0.5 + 0.018 * len, 0.6, 1.2));
+    it.showAt = t;
+    events.push({ t, kind: it.effect === 'light on' ? 'light' : it.kind === 'everyone' ? 'everyone' : 'pop' });
+    t += PACE * (it.kind === 'everyone' ? 1.5 : emojiOnly(it.text) ? 1.1 : clamp(0.75 + 0.05 * len, 1.0, 2.6));
+  }
+  const DURATION = +(t + 1.6).toFixed(2);
+
+  // ---------- measure (after fonts) ----------
+  const view = document.getElementById('view');
+  let rows = [], typingOffsets = [];
+  window.ready = document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => {
+    rows = msgs.map(m => ({ top: m.el.offsetTop, bottom: m.el.offsetTop + m.el.offsetHeight }));
+    // where the typing bubble sits for message k: level with that message's bubble (offsetTop is from #track)
+    typingOffsets = msgs.map(m => m.el.querySelector('.bubble, .crowd').offsetTop);
+    window.DURATION = DURATION; window.EVENTS = events;
+    setTime(0);
+    return { duration: DURATION, events };
+  });
+
+  // ---------- draw one moment ----------
+  const easeOutBack = x => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const easeInOut = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+  const TYPING_H = 96;
+
+  window.setTime = function (now) {
+    const viewH = view.clientHeight - 40;
+    // which message is typing, and the scroll target over time
+    let typingIdx = -1;
+    const targets = [{ t: 0, y: 0 }];
+    msgs.forEach((m, k) => {
+      targets.push({ t: m.typeAt, y: Math.max(0, typingOffsets[k] + TYPING_H + 40 - viewH) });
+      targets.push({ t: m.showAt, y: Math.max(0, rows[k].bottom + 40 - viewH) });
+      if (now >= m.typeAt && now < m.showAt && m.kind !== 'everyone') typingIdx = k;
+    });
+    let from = 0, to = 0, since = 1e9;
+    for (const tg of targets) if (tg.t <= now) { from = to; to = tg.y; since = now - tg.t; }
+    const scroll = from + (to - from) * easeInOut(clamp(since / 0.35));
+    track.style.transform = `translateY(${-scroll}px)`;
+
+    msgs.forEach((m, k) => {
+      const p = (now - m.showAt) / 0.3;
+      if (m.kind === 'everyone') {
+        m.el.style.opacity = p > 0 ? 1 : 0;
+        m.el.querySelectorAll('.mini').forEach((el, j) => {
+          const q = clamp((now - m.showAt - j * 0.08) / 0.3);
+          el.style.opacity = q > 0 ? Math.min(1, q * 2) : 0;
+          el.style.transform = `scale(${0.5 + 0.5 * easeOutBack(q)})`;
+        });
+        return;
+      }
+      m.el.style.opacity = p > 0 ? 1 : 0;
+      const bubble = m.el.querySelector('.bubble');
+      bubble.style.transform = `scale(${0.6 + 0.4 * easeOutBack(clamp(p))})`;
+      bubble.style.opacity = clamp(p * 2);
+      // a run's avatar shows the face of its latest message
+      if (m.runStart === k) {
+        let mood = m.mood;
+        for (let j = k + 1; j < msgs.length && msgs[j].runStart === k; j++) if (now >= msgs[j].showAt) mood = msgs[j].mood;
+        const av = m.el.querySelector('.av');
+        if (av.dataset.mood !== mood) { av.innerHTML = avatar(m.who, mood); av.dataset.mood = mood; }
+      }
+    });
+
+    if (typingIdx >= 0) {
+      const m = msgs[typingIdx];
+      typing.style.display = 'flex';
+      typing.style.top = typingOffsets[typingIdx] + 'px';
+      const av = typing.querySelector('.av');
+      const cont = m.runStart !== typingIdx;
+      av.style.visibility = cont ? 'hidden' : 'visible';
+      if (av.dataset.who !== m.who + m.mood) { av.innerHTML = avatar(m.who, m.mood); av.dataset.who = m.who + m.mood; }
+      const q = clamp((now - m.typeAt) / 0.2);
+      typing.style.opacity = q;
+      typing.querySelectorAll('.dots i').forEach((d, j) => {
+        const ph = (now * 2.6 - j * 0.18) % 1;
+        d.style.transform = `translateY(${-10 * Math.max(0, Math.sin(ph * Math.PI * 2))}px)`;
+        d.style.opacity = 0.5 + 0.5 * Math.max(0, Math.sin(ph * Math.PI * 2));
+      });
+    } else typing.style.display = 'none';
+
+    // fridge light: on with its message, off with the "light off" one
+    let light = 0;
+    for (const m of msgs) {
+      if (m.effect === 'light on' && now >= m.showAt) light = clamp((now - m.showAt) / 0.25);
+      if (m.effect === 'light off' && now >= m.showAt) light = 1 - clamp((now - m.showAt) / 0.3);
+    }
+    document.getElementById('light').style.opacity = light;
+  };
+</script>
+</body>
+</html>

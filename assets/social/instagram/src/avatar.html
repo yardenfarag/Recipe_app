@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Profile picture options, 1080 x 1080. Instagram shows it in a circle. #v=icon|night|rose
+     The cookie is the shared mark (shared/constants/cookieMark.ts) with the chips cut out, like the app icon. -->
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 1080px; height: 1080px; overflow: hidden; }
+  #bg { position: absolute; inset: 0; }
+  svg { position: absolute; }
+</style></head><body>
+<div id="bg"></div>
+<svg id="mark" viewBox="0 0 24 24"></svg>
+<svg id="spark" viewBox="0 0 24 24" style="display:none"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z"/></svg>
+<svg id="spark2" viewBox="0 0 24 24" style="display:none"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z"/></svg>
+<script>
+  const PATH = 'M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A9,9 0 0,0 21,12C21,11.5 20.96,11 20.87,10.5C20.6,10 20,10 20,10H18V9C18,8 17,8 17,8H15V7C15,6 14,6 14,6H13V4C13,3 12,3 12,3Z';
+  const CHIPS = [[9.5,7.5],[6.5,11.5],[11.5,12.5],[16.5,14.5],[11,17.5]];
+  const V = {
+    icon:  { bg: '#f6f2f4', cookie: '#c45c7a' },
+    night: { bg: 'radial-gradient(circle at 50% 42%, #3a2d52 0%, #221a30 45%, #14111c 80%)', cookie: '#e27c9b', spark: '#b8a8d4' },
+    rose:  { bg: 'radial-gradient(circle at 40% 35%, #d46d8b 0%, #c45c7a 55%, #a94664 100%)', cookie: '#f6f1f3' },
+  };
+  const v = V[new URLSearchParams(location.hash.slice(1)).get('v') || 'icon'];
+  document.getElementById('bg').style.background = v.bg;
+  const size = 740, mark = document.getElementById('mark');  // the mark's circle is 18/24 of the box: ~555 px wide
+  Object.assign(mark.style, { width: size + 'px', height: size + 'px', left: (1080 - size) / 2 + 'px', top: (1080 - size) / 2 + 'px' });
+  mark.innerHTML = `<defs><mask id="m"><rect width="24" height="24" fill="#fff"/>${CHIPS.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#000"/>`).join('')}</mask></defs>
+    <path d="${PATH}" fill="${v.cookie}" mask="url(#m)"/>`;
+  if (v.spark) {
+    const place = (id, x, y, s, c) => Object.assign(document.getElementById(id).style, { display: 'block', left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px', fill: c });
+    place('spark', 760, 190, 110, v.spark);
+    place('spark2', 870, 330, 46, '#e27c9b');
+  }
+</script>
+</body></html>

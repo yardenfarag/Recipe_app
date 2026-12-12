@@ -1,0 +1,15 @@
+title: Meanwhile, in the | *fridge group chat*
+members: Takeout, Spinach, Lemon, Yogurt, Ketchup, Fridge light
+pace: 0.85
+---
+Takeout (happy): hi! I'm from last night 🥡
+Takeout (happy): she said she'll have me for lunch tomorrow
+Ketchup (smug): cute
+Yogurt (meh): she said that about the lasagna
+Takeout (shock): where's the lasagna
+Yogurt (meh): back left corner. don't look at it
+Lemon (sad): it has a personality now
+(pause 0.8)
+Fridge light (shock): DOOR [light on]
+Fridge light (meh): she took the hot sauce. she's ordering again [light off]
+Ketchup (smug): welcome to the back of the fridge
