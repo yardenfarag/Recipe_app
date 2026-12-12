@@ -95,7 +95,7 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
   const contentId = platform === 'photo' ? null : extractVideoIdForPlatform(url, platform);
   const invalidLink = invalidLinkBody(platform, contentId);
   if (invalidLink) {
-    const signedIn = authHeader ? await createAuthedSupabase(authHeader).auth.getUser().catch(() => null) : null;
+    const signedIn = authHeader ? await createAuthedSupabase(authHeader)?.auth.getUser().catch(() => null) : null;
     await logRejectedLink(admin, {
       action: 'invent',
       userId: signedIn?.data.user?.id,
