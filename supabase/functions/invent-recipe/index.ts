@@ -22,6 +22,8 @@ import { type InventRequest, parseInventRequest } from '../_shared/extraction/in
 import { inventsFromPostPicture } from '../_shared/recipes/inventSource.ts';
 import { inventedRecipe } from '../_shared/recipes/inventedRecipe.ts';
 import { resolveFacebookShareLink } from '../_shared/extraction/sources/facebook.ts';
+import { logRejectedLink } from '../_shared/extraction/rejectedLink.ts';
+import { resolveInstagramShareLink } from '../_shared/extraction/sources/instagram.ts';
 import { resolvePinterestShortLink } from '../_shared/extraction/sources/pinterest.ts';
 import { detectPlatform, LIVE_PLATFORMS, type Platform } from '../_shared/extraction/platform.ts';
 import type { PlatformMeta } from '../_shared/extraction/platformMeta.ts';
@@ -81,6 +83,10 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
     // PIN-66: resolve a share link to its reel or post, so a repeat is recognised before a scrape.
     url = await resolveFacebookShareLink(url);
   }
+  if (platform === 'instagram' && authHeader) {
+    // A share link only names its reel or post after a redirect, and its code is not the post's id.
+    url = await resolveInstagramShareLink(url);
+  }
   if (platform === 'pinterest') {
     // PIN-70: pin.it names its pin only after two redirects.
     url = await resolvePinterestShortLink(url);
@@ -88,7 +94,17 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
 
   const contentId = platform === 'photo' ? null : extractVideoIdForPlatform(url, platform);
   const invalidLink = invalidLinkBody(platform, contentId);
-  if (invalidLink) return jsonResponse(invalidLink);
+  if (invalidLink) {
+    const signedIn = authHeader ? await createAuthedSupabase(authHeader).auth.getUser().catch(() => null) : null;
+    await logRejectedLink(admin, {
+      action: 'invent',
+      userId: signedIn?.data.user?.id,
+      platform,
+      url,
+      startedAt: started,
+    });
+    return jsonResponse(invalidLink);
+  }
 
   let userId: string | null = null;
   let creditReservation: CreditReservation | null = null;

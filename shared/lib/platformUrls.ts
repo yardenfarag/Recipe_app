@@ -3,7 +3,7 @@ import type { Platform } from '../types/recipe';
 import { extractYouTubeId } from './youtube';
 
 const SOCIAL_DOMAIN_PATTERN =
-  /(?:www\.)?(?:youtube\.com|youtu\.be|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com|(?:m\.|web\.)?facebook\.com|fb\.watch|(?:[a-z]{2}\.)?pinterest\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})|pin\.it)\/[^\s<>"']+/i;
+  /(?:www\.)?(?:youtube\.com|youtu\.be|instagram\.com|instagr\.am|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com|(?:m\.|web\.)?facebook\.com|fb\.watch|fb\.com|(?:[a-z]{2}\.)?pinterest\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})|pin\.it)\/[^\s<>"']+/i;
 
 /**
  * pinterest.com with any subdomain (www., uk., de., …) and Pinterest's country domains
@@ -70,7 +70,7 @@ export function detectPlatform(url: string): Platform | 'unknown' {
   if (host === 'youtube.com' || host === 'youtu.be' || host.endsWith('.youtube.com')) {
     return 'youtube';
   }
-  if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+  if (host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am') {
     return 'instagram';
   }
   if (
@@ -81,8 +81,9 @@ export function detectPlatform(url: string): Platform | 'unknown' {
   ) {
     return 'tiktok';
   }
-  // m., web. and mbasic. are the same posts on Facebook's other front ends; fb.watch is its video short link.
-  if (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch') {
+  // m., web. and mbasic. are the same posts on Facebook's other front ends; fb.watch is its video short link,
+  // and fb.com redirects to facebook.com.
+  if (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch' || host === 'fb.com') {
     return 'facebook';
   }
   if (isPinterestHost(host)) {
@@ -96,10 +97,14 @@ export function detectPlatform(url: string): Platform | 'unknown' {
   return 'unknown';
 }
 
-/** Extracts the Instagram reel/post shortcode from common URL shapes. */
+/**
+ * Extracts the Instagram reel/post shortcode from common URL shapes. The code in a share link
+ * (`/share/<code>`, `/share/reel/<code>`) is not a shortcode, so those give null; the server resolves them.
+ */
 export function extractInstagramId(url: string): string | null {
   try {
     const u = new URL(url);
+    if (u.pathname.startsWith('/share/')) return null;
     const match = u.pathname.match(/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
     return match?.[1] ?? null;
   } catch {
