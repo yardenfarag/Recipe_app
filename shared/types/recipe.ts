@@ -129,6 +129,10 @@ export interface Recipe {
   last_cooked_at?: string;
   /** How many times it was marked cooked (PIN-193). Kept by the database; read it with `cookCountOf`. */
   cook_count?: number;
+  /** The cook's latest photo of the dish (PIN-193), only ever shown to them. */
+  cook_photo_url?: string | null;
+  /** The cook's photo is shown in place of `image_url`. Read both with `recipeCover`. */
+  cook_photo_is_cover?: boolean;
   /** Optional one-line note from the last cook. */
   cook_note?: string;
   created_at?: string;

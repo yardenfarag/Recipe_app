@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { recipeCover } from '@shared/lib/recipeCover';
 import type { MealPlanEntry, PlanMeal } from '@shared/types/mealPlan';
 import type { Recipe } from '@shared/types/recipe';
 
@@ -85,6 +86,7 @@ export function PlanMealRow({
   const cooked = entry.cookedAt != null;
   const title = recipe ? recipe.display_title?.trim() || recipe.title : '…';
   const minutes = recipe?.estimated_time_minutes;
+  const cover = recipe ? recipeCover(recipe) : null;
   const editable = !readOnly && !cooked && !leftover;
 
   return (
@@ -110,7 +112,7 @@ export function PlanMealRow({
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}
       >
         <View style={{ width: 64, height: 64, borderRadius: 14, overflow: 'hidden', opacity: cooked || leftover ? 0.55 : 1, backgroundColor: colors.backgroundElement, alignItems: 'center', justifyContent: 'center' }}>
-          {recipe?.image_url ? <RecipeImage uri={recipe.image_url} variant="thumb" borderRadius={14} style={{ width: 64, height: 64 }} /> : <CookieMark size={22} color={colors.primary} />}
+          {cover?.url ? <RecipeImage uri={cover.url} whole={cover.own} variant="thumb" borderRadius={14} style={{ width: 64, height: 64 }} /> : <CookieMark size={22} color={colors.primary} />}
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text variant="caption" tone={tonight ? 'primary' : 'muted'} weight="semibold">

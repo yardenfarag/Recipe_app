@@ -79,6 +79,10 @@ export type SeedRecipe = {
   cookedDaysAgo?: number;
   /** How many times it was cooked, with `cookedDaysAgo` as the last. Left out: once. */
   cookCount?: number;
+  /** The cook's photo of the dish, on that last cook (PIN-193). */
+  cookPhoto?: string;
+  /** Leave that cook unanswered, so the Library asks how it turned out. Other seeded cooks never show the card. */
+  askVerdict?: boolean;
 };
 
 /**
@@ -140,6 +144,17 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
   });
   if (!insert.ok) throw new Error(`Could not add recipes (${insert.status}): ${await insert.text()}`);
   const ids = ((await insert.json()) as { id: string }[]).map((row) => row.id);
+
+  // Photos are written by an Edge Function in the app, so this takes the service key too.
+  for (const [index, recipe] of recipes.entries()) {
+    if (recipe.cookedDaysAgo == null) continue;
+    const cook = await fetch(`${url}/rest/v1/recipe_cooks?recipe_id=eq.${ids[index]}`, {
+      method: "PATCH",
+      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ verdict: recipe.askVerdict ? null : "skipped", ...(recipe.cookPhoto ? { photo_url: recipe.cookPhoto } : {}) }),
+    });
+    if (!cook.ok) throw new Error(`Could not set up the cook (${cook.status}): ${await cook.text()}`);
+  }
 
   const translations = recipes.flatMap((recipe, index) =>
     Object.entries(recipe.translations ?? {}).map(([language_code, content]) => ({ recipe_id: ids[index], language_code, ...content })),

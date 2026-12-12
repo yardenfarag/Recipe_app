@@ -631,6 +631,25 @@ export default {
     "cookedNotePlaceholder": "פחות שום, עוד לימון…",
     "cookedNoteHint": "לא חובה. תופיע בפעם הבאה שתפתחו את המתכון.",
     "cookedSaveFailed": "לא הצלחנו לשמור שבישלתם את זה.",
+    "cookPhoto": {
+      "add": "הוסיפו תמונה של המנה שלכם",
+      "yours": "התמונה שלכם",
+      "onlyYou": "רק אתם רואים אותה.",
+      "useAsCover": "שימוש כתמונה ראשית",
+      "useOriginal": "חזרה לתמונה המקורית",
+      "saving": "שומרים את התמונה…",
+      "saved": "התמונה שלכם נוספה למתכון.",
+      "saveFailed": "לא הצלחנו לשמור את התמונה. נסו שוב.",
+      "coverFailed": "לא הצלחנו להחליף את התמונה הראשית. נסו שוב.",
+      "removeTitle": "להסיר את התמונה שלכם?",
+      "removeBody": "היא תימחק.",
+      "removeFailed": "לא הצלחנו להסיר את התמונה. נסו שוב."
+    },
+    "cookVerdict": {
+      "title": "איך יצא?",
+      "up": "יצא טוב",
+      "down": "יצא פחות טוב"
+    },
     "amountUnknown": "לא היה במקור",
     "amountsUnknownHint": "חלק מהכמויות לא היו במקור — השארנו אותן ריקות.",
     "kitchenAdapted": "הותאם לאיך שאתם מבשלים",
@@ -1678,6 +1697,7 @@ export default {
         "under30": "עד 30 דק׳",
         "veggie": "צמחוני",
         "tiktok": "מטיקטוק",
+        "cooked": "כבר בושל",
         "neverCooked": "עוד לא בושל"
       },
       "quickFilters": "סינון מהיר",

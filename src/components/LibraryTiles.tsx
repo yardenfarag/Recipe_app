@@ -16,6 +16,7 @@ import { useTypography } from '@/hooks/useTypography';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
+import { recipeCover } from '@shared/lib/recipeCover';
 import { recipeSource } from '@shared/lib/recipeSource';
 import { getRecipeVideoInfo } from '@shared/lib/recipeVideo';
 import { showToast } from '@shared/lib/toast';
@@ -339,7 +340,7 @@ function TonightTile({
 
   return (
     <PhotoTile
-      src={recipe.image_url}
+      src={recipeCover(recipe).url}
       fallback={<CookieMark size={88} color={photo.onScrimMuted} />}
       fade="strong"
       style={{ height: TONIGHT_TILE_HEIGHT }}

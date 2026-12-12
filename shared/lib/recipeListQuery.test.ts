@@ -6,6 +6,7 @@ import {
   getFavoriteRecipes,
   matchesQuickFilter,
   parseQuickFilters,
+  toggleQuickFilter,
   type RecipeQuickFilter,
 } from './recipeListQuery';
 import { Recipe } from '../types/recipe';
@@ -173,6 +174,16 @@ describe('quick filters', () => {
 
   it('never cooked leaves out anything with a cook date', () => {
     expect(ids(['neverCooked'])).toEqual(['quick-veg', 'slow-vegan', 'untimed']);
+  });
+
+  it('cooked keeps what has a cook date', () => {
+    expect(ids(['cooked'])).toEqual(['tiktok-link']);
+  });
+
+  it('cooked and never cooked take turns', () => {
+    expect(toggleQuickFilter(['veggie', 'neverCooked'], 'cooked')).toEqual(['veggie', 'cooked']);
+    expect(toggleQuickFilter(['cooked'], 'neverCooked')).toEqual(['neverCooked']);
+    expect(toggleQuickFilter(['cooked', 'veggie'], 'cooked')).toEqual(['veggie']);
   });
 
   it('several filters must all match', () => {

@@ -361,7 +361,7 @@ export async function isFirstCookEver(recipeId: string): Promise<boolean> {
 }
 
 /** What a tile needs to show a cooked recipe: its name, picture and when. */
-export type CookedRecipe = Pick<Recipe, 'id' | 'title' | 'image_url' | 'last_cooked_at'>;
+export type CookedRecipe = Pick<Recipe, 'id' | 'title' | 'image_url' | 'cook_photo_url' | 'last_cooked_at'>;
 
 /**
  * The recipes marked as cooked since `sinceIso`, most recent first. A small query of its own, so the Library's
@@ -370,7 +370,7 @@ export type CookedRecipe = Pick<Recipe, 'id' | 'title' | 'image_url' | 'last_coo
 export async function fetchRecipesCookedSince(sinceIso: string): Promise<CookedRecipe[]> {
   const { data, error } = await supabase
     .from('recipes')
-    .select('id, title, image_url, last_cooked_at')
+    .select('id, title, image_url, cook_photo_url, last_cooked_at')
     .gte('last_cooked_at', sinceIso)
     .order('last_cooked_at', { ascending: false });
 

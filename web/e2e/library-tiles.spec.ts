@@ -279,3 +279,45 @@ test.describe("a new Snap and the plan (PIN-195)", () => {
     await expect(page.getByRole("button", { name: /^Add to / })).toHaveCount(0);
   });
 });
+
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+const pictured = (id: string) => `data:image/png;name=${id};base64,${PNG}`;
+
+test("the Cooked filter shows the cook's own photos, and takes turns with Never cooked (PIN-193)", async ({ page }) => {
+  await openLibrary(page, [
+    { title: "Lemon Pasta" },
+    { title: "Shakshuka", image_url: pictured("original"), cookedDaysAgo: 10, cookPhoto: pictured("mine") },
+    { title: "Banana Bread", image_url: pictured("bread"), cookedDaysAgo: 12 },
+  ]);
+  const shakshuka = page.locator("#main article:visible", { hasText: "Shakshuka" }).locator("img");
+  await expect(shakshuka).toHaveAttribute("src", pictured("original"));
+  await page.getByRole("button", { name: "Cooked", exact: true }).click();
+  await expect(cards(page)).toHaveCount(2);
+  await expect(shakshuka).toHaveAttribute("src", pictured("mine"));
+  await expect(page.locator("#main article:visible", { hasText: "Banana Bread" }).locator("img")).toHaveAttribute("src", pictured("bread"));
+  await page.getByRole("button", { name: "Never cooked" }).click();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Cooked", exact: true })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("how did it turn out: asked once, within three days of cooking (PIN-193)", async ({ page }) => {
+  await openLibrary(page, [
+    { title: "Too long ago", cookedDaysAgo: 4, askVerdict: true },
+    { title: "Still eating", cookedDaysAgo: 0, askVerdict: true },
+    { title: "Shakshuka", cookedDaysAgo: 1, askVerdict: true },
+  ]);
+  const card = page.getByTestId("cook-verdict");
+  await expect(card).toContainText("How did it turn out?");
+  await expect(card).toContainText("Shakshuka");
+  const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes("/recipe_cooks"));
+  await card.getByRole("button", { name: "It turned out well" }).click();
+  await expect(card).toHaveCount(0);
+  expect((await saved).ok()).toBe(true);
+  expect((await saved).request().postDataJSON()).toEqual({ verdict: "up" });
+
+  const asked = page.waitForResponse((response) => response.request().method() === "GET" && response.url().includes("/recipe_cooks"));
+  await page.reload();
+  expect(await (await asked).json()).toEqual([]);
+  await expect(pick(page)).toBeVisible();
+  await expect(card).toHaveCount(0);
+});

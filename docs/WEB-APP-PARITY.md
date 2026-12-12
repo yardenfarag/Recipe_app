@@ -78,6 +78,7 @@ Expo: `src/app/(tabs)/index.tsx`, `RecipeLibraryToolbar`, `RecipeListRow`, `Reci
 | "Cook one tonight?" card (hides for 3 days) | 🔄 | Replaced by the always-on Tonight's pick tile (PIN-161). |
 | Cookbook button | 🔄 | In the chip row. |
 | New: tonight's pick, list tile, cooked this week, quick filters, credits pill | 🔄 | Web only. |
+| "How did it turn out?" card, and the Cooked filter showing your own photos (PIN-193) | ✅ | |
 
 ## Snap (`/add`) and the import preview
 
@@ -127,6 +128,7 @@ Expo: `src/app/recipe/[id].tsx`, `RecipeView` and its modals. PIN-132, PIN-135, 
 | Notices: invented, partial, translated, adapted, allergies | ✅ | |
 | Appliances: needed, better with, tip, steps that use it, missing warning | ✅ | |
 | I cooked this, with a note, the cook count and the first-cook celebration (PIN-193) | ✅ | The note dialog waits for the save. |
+| Your photo of the dish after cooking, and using it as the cover (PIN-193) | ✅ | The browser's file picker (camera or gallery on a phone). |
 | Add to the shopping list | 🔄 | Pre-selects only what isn't ticked as "have". |
 | "Updating…" while Pinch recalculates after an edit | ✅ | Appliances too (G7). |
 | Cook along with the video; tap a step's time to jump | 🔄 | Side column on desktop, resizable panel on phones (PIN-136). |

@@ -99,7 +99,7 @@ handler(
       if (plan.outcome === 'invalid') throw HttpError.withBody(422, { status: 'invalid', errors: plan.errors });
       if (plan.outcome === 'blocked') return { status: 'blocked', reasons: plan.reasons };
 
-      const imageUrl = await photoColumn(request.content, user.id);
+      const imageUrl = await photoColumn(request.content, user.id, undefined, existing);
       if (imageUrl === false) throw failed('server_error', "Couldn't save the photo.", 500);
 
       const pending = pendingAfterSave(request.content, request.locked_fields, plan.recalculate, existing);

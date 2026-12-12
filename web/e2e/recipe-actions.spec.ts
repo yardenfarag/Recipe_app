@@ -363,6 +363,67 @@ test("I cooked this, with a note for next time", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Cooked it again" })).toBeVisible();
 });
 
+/** A 1×1 picture, as a file to pick and as an address to show. */
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+const pictured = (id: string) => `data:image/png;name=${id};base64,${PNG}`;
+const dish = { name: "dish.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") };
+const cover = (page: Page) => page.locator("[data-recipe-cover] img");
+
+test("after cooking, a photo of the dish can be added from the note or the toast", async ({ page }) => {
+  const calls = await stubFunctions(page, {
+    "cook-photo": () => ({ body: { status: "ok", cook_photo_url: pictured("mine"), cook_photo_is_cover: false } }),
+  });
+  const ids = await openRecipe(page, [PANCAKES, { title: "Cooked before", cookedDaysAgo: 5 }]);
+  await page.getByRole("button", { name: "I cooked this" }).click();
+  const note = page.getByRole("dialog", { name: "A note for next time" });
+  const picker = page.waitForEvent("filechooser");
+  await note.getByRole("button", { name: "Add a photo of yours" }).click();
+  await (await picker).setFiles(dish);
+  await expect(note).toContainText("Your photo is on the recipe.");
+  expect(calls.filter((call) => call.fn === "cook-photo").map((call) => [call.body.action, call.body.recipe_id])).toEqual([["add", ids[0]]]);
+  // A JPEG, shrunk in the browser.
+  expect(String(calls[0].body.image_base64)).toMatch(/^\/9j\//);
+  await note.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByTestId("your-photo")).toContainText("Only you can see it.");
+
+  // A recipe cooked before only gets a toast, with the same offer on it.
+  await page.goto(`/app/recipe/${ids[1]}`);
+  await page.getByRole("button", { name: "Cooked it again" }).click();
+  const again = page.waitForEvent("filechooser");
+  await page.getByRole("status").filter({ hasText: "Cooked 2 times" }).getByRole("button", { name: "Add photo" }).click();
+  await (await again).setFiles(dish);
+  await expect(page.getByTestId("your-photo")).toBeVisible();
+});
+
+test("a photo that can't be saved says so and leaves the recipe as it was", async ({ page }) => {
+  await stubFunctions(page, { "cook-photo": () => ({ status: 500, body: { status: "failed", code: "server_error", message: "no" } }) });
+  await openRecipe(page, [{ ...PANCAKES, cookedDaysAgo: 1 }]);
+  const picker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add a photo of yours" }).click();
+  await (await picker).setFiles(dish);
+  await expect(page.getByText("Couldn’t save your photo. Try again.")).toBeVisible();
+  await expect(page.getByTestId("your-photo")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add a photo of yours" })).toBeVisible();
+});
+
+test("your photo becomes the cover, and the original comes back", async ({ page }) => {
+  await stubFunctions(page, { "cook-photo": () => ({ body: { status: "ok", cook_photo_url: null, cook_photo_is_cover: false } }) });
+  await openRecipe(page, [{ ...PANCAKES, image_url: pictured("original"), cookedDaysAgo: 1, cookPhoto: pictured("mine") }]);
+  await expect(cover(page)).toHaveAttribute("src", pictured("original"));
+  await page.getByRole("button", { name: "Use as cover" }).click();
+  await expect(cover(page)).toHaveAttribute("src", pictured("mine"));
+  await expect(page.getByRole("button", { name: "Use the original" })).toBeVisible();
+  await page.reload();
+  await expect(cover(page)).toHaveAttribute("src", pictured("mine"));
+  await page.getByRole("button", { name: "Use the original" }).click();
+  await expect(cover(page)).toHaveAttribute("src", pictured("original"));
+
+  await page.getByTestId("your-photo").getByRole("button", { name: "Remove photo" }).click();
+  await page.getByRole("dialog", { name: "Remove your photo?" }).getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByTestId("your-photo")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add a photo of yours" })).toBeVisible();
+});
+
 test("edit tags and add to a collection", async ({ page }) => {
   await stubFunctions(page, {});
   await openRecipe(page, [PANCAKES]);

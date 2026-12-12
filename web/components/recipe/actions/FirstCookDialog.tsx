@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CRUMBS, FIRST_COOK } from "@shared/lib/firstCook";
@@ -10,8 +10,21 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import { cn } from "@/lib/cn";
 
-/** The celebration of the account's very first cook (PIN-193), shown once. From here the cook can leave a note. */
-export function FirstCookDialog({ open, onClose, onAddNote }: { open: boolean; onClose: () => void; onAddNote: () => void }) {
+/**
+ * The celebration of the account's very first cook (PIN-193), shown once. From here the cook can add a photo of the
+ * dish (`photoOffer`) or leave a note.
+ */
+export function FirstCookDialog({
+  open,
+  onClose,
+  onAddNote,
+  photoOffer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onAddNote: () => void;
+  photoOffer: ReactNode;
+}) {
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -33,6 +46,7 @@ export function FirstCookDialog({ open, onClose, onAddNote }: { open: boolean; o
           }
         >
           <CrumbBurst />
+          <div className="mt-5">{photoOffer}</div>
         </DialogContent>
       ) : null}
     </Dialog>

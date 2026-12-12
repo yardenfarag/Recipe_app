@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { cookbookFileName, type CookbookBook, type CookbookPageSize } from "@shared/lib/cookbook/buildCookbookHtml";
 import { buildCookbookBook, buildCookbookDocument } from "@shared/lib/cookbook/cookbookDocument";
+import { recipeCover } from "@shared/lib/recipeCover";
 import type { Recipe } from "@shared/types/recipe";
 
 import { useLanguage } from "@/components/LanguageProvider";
@@ -67,7 +68,7 @@ const nextPaint = () =>
     else setTimeout(resolve, 0);
   });
 
-const photoUrls = (input: CookbookBuildInput) => (input.includePhotos ? input.recipes.map((recipe) => recipe.image_url?.trim() || null) : []);
+const photoUrls = (input: CookbookBuildInput) => (input.includePhotos ? input.recipes.map((recipe) => recipeCover(recipe).url?.trim() || null) : []);
 
 const FAILURE_KEYS: Record<PdfFailure, string> = {
   busy: "web.cookbook.pdfBusy",

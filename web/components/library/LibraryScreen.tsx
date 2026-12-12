@@ -14,6 +14,7 @@ import {
   isRecipeLibraryFiltered,
   parseQuickFilters,
   RECIPE_SORT_OPTIONS,
+  toggleQuickFilter,
   type RecipeQuickFilter,
   type RecipeSortKey,
 } from "@shared/lib/recipeListQuery";
@@ -29,6 +30,7 @@ import type { Recipe } from "@shared/types/recipe";
 import { useAuth } from "@/components/AuthProvider";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
 import { WhatCanICookDialog } from "@/components/library/WhatCanICookDialog";
+import { CookVerdictCard } from "@/components/library/CookVerdictCard";
 import { KitchenTiles, KitchenTilesSkeleton } from "@/components/library/KitchenTiles";
 import { LibraryTabs } from "@/components/library/LibraryTabs";
 import { LayoutToggle, LibraryToolbar } from "@/components/library/LibraryToolbar";
@@ -382,6 +384,8 @@ export function LibraryScreen() {
         </div>
       ) : null}
 
+      {libraryEmpty || error || searching || loading ? null : <CookVerdictCard recipes={recipes} />}
+
       {/* The tiles step aside while searching, so what was typed and what it found sit together. */}
       {libraryEmpty || error || searching ? null : (
         <div className="mt-5 md:mt-7">{loading ? <KitchenTilesSkeleton /> : <KitchenTiles pick={pick} planned={planned != null} onAnother={planned ? null : another} cooked={cooked} pantry={pickHome} />}</div>
@@ -405,7 +409,7 @@ export function LibraryScreen() {
         {libraryEmpty ? null : (
           <LibraryToolbar
             quick={quick}
-            onToggleQuick={(filter) => setQuick((previous) => (previous.includes(filter) ? previous.filter((item) => item !== filter) : [...previous, filter]))}
+            onToggleQuick={(filter) => setQuick((previous) => toggleQuickFilter(previous, filter))}
             onShowAll={() => {
               setQuick([]);
               setFavoritesOnly(false);
@@ -476,7 +480,7 @@ export function LibraryScreen() {
                 <ul className={cn("grid list-none", layout === "grid" ? GRID : ROWS)}>
                   {displayed.map((recipe) => (
                     <li key={recipe.id} className="min-w-0">
-                      <RecipeCard recipe={recipe} variant={layout} onToggleFavorite={handleFavorite} actions={recipeActions} />
+                      <RecipeCard recipe={recipe} variant={layout} onToggleFavorite={handleFavorite} actions={recipeActions} preferOwnPhoto={quick.includes("cooked")} />
                     </li>
                   ))}
                 </ul>

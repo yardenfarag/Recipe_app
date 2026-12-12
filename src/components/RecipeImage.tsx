@@ -18,6 +18,8 @@ type RecipeImageProps = {
   accessibilityLabel?: string;
   /** A picture Pinch drew (recipe.image_generated): shown whole, with a small sparkle mark in a corner. */
   aiGenerated?: boolean;
+  /** The cook's own photo (recipeCover's `own`): not a video frame, so there are no bars to zoom past. */
+  whole?: boolean;
 };
 
 const VARIANT_DEFAULT_RADIUS = {
@@ -38,13 +40,14 @@ export function RecipeImage({
   borderRadius = VARIANT_DEFAULT_RADIUS[variant],
   accessibilityLabel,
   aiGenerated = false,
+  whole = false,
 }: RecipeImageProps) {
   const { colors } = useThemePreference();
   const photo = usePhotoColors();
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
   // Zoom past baked-in pillarbox bars. A drawn picture has no bars, and zooming would crop the dish.
-  const scale = aiGenerated ? 1 : 2;
+  const scale = aiGenerated || whole ? 1 : 2;
   // The mark is the only thing that says the picture was drawn, so a screen reader hears it even
   // where the picture itself is decorative.
   const label = aiGenerated

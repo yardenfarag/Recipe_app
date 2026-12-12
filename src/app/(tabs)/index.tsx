@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { AddToCollectionModal } from '@/components/AddToCollectionModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CookieMark } from '@/components/CookieMark';
+import { CookVerdictCard } from '@/components/CookVerdictCard';
 import { FridgeMatchModal } from '@/components/FridgeMatchModal';
 import { LibraryLayoutToggle } from '@/components/LibraryLayoutToggle';
 import { TonightsPick, useTonightsPick } from '@/components/LibraryTiles';
@@ -43,6 +44,7 @@ import { useTonightPlanned } from '@/hooks/useTonightPlanned';
 import { KitIcon, Radii, type IconName } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useCollections } from '@/hooks/useCollections';
+import { useCookVerdict } from '@/hooks/useCookVerdict';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
 import { useSavedPantry } from '@/hooks/usePantry';
 import { useRecipes } from '@/hooks/useRecipes';
@@ -58,6 +60,7 @@ import {
   filterAndSortRecipes,
   isRecipeLibraryFiltered,
   RecipeSortKey,
+  toggleQuickFilter,
   type RecipeQuickFilter,
 } from '@shared/lib/recipeListQuery';
 import { collectLibraryTags } from '@shared/lib/recipeTags';
@@ -238,6 +241,10 @@ export default function HomeScreen() {
   // A dinner planned for today wins over the suggestion (PIN-77).
   const planned = useTonightPlanned(recipes);
   const pick = planned ?? suggested;
+  // "How did it turn out?" about something cooked in the past few days (PIN-193).
+  const verdict = useCookVerdict(user?.id ?? null);
+  // Filtered to what was cooked, the cards show the cook's own photos: a shelf of their dishes.
+  const ownPhotos = quick.includes('cooked');
 
   useEffect(() => {
     if (hasActiveFilters) void ensureAllLoaded();
@@ -269,7 +276,7 @@ export default function HomeScreen() {
   }, []);
 
   const handleToggleQuick = useCallback((filter: RecipeQuickFilter) => {
-    setQuick((prev) => (prev.includes(filter) ? prev.filter((f) => f !== filter) : [...prev, filter]));
+    setQuick((prev) => toggleQuickFilter(prev, filter));
   }, []);
 
   const handleShowAll = useCallback(() => {
@@ -487,13 +494,14 @@ export default function HomeScreen() {
         index={index}
         variant={card ? 'card' : 'row'}
         animateEnter={!skipItemEnter.current}
+        preferOwnPhoto={ownPhotos}
         onPress={() => openRecipe(recipe)}
         onLongPress={() => openRecipeMenu(recipe)}
         onMore={() => openRecipeMenu(recipe)}
         onToggleFavorite={() => handleToggleFavorite(recipe)}
       />
     ),
-    [handleToggleFavorite, openRecipe, openRecipeMenu],
+    [handleToggleFavorite, openRecipe, openRecipeMenu, ownPhotos],
   );
 
   const renderItem = useCallback(
@@ -577,6 +585,10 @@ export default function HomeScreen() {
             </Button>
           }
         />
+      ) : null}
+
+      {verdict.cook && !searching && !error ? (
+        <CookVerdictCard cook={verdict.cook} recipes={recipes} onAnswer={verdict.answer} />
       ) : null}
 
       {/* Tonight's pick steps aside while searching, so what was typed and what it found sit together. */}

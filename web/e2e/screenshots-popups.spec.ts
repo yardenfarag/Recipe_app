@@ -158,6 +158,44 @@ test("recipe notices, auto-saved strip, remove and repair dialogs, error toast",
   }
 });
 
+/** A plain plate on a coloured table, standing in for a photo. */
+const plate = (hue: number) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="hsl(${hue} 45% 45%)"/><circle cx="200" cy="150" r="110" fill="#f4efe6"/><circle cx="200" cy="150" r="72" fill="hsl(${hue + 30} 65% 50%)"/></svg>`)}`;
+
+test("cooked: your own photo, the cover, the Cooked filter and how it turned out (PIN-193)", async ({ browser }) => {
+  test.setTimeout(600_000);
+  for (const [viewport, prefs] of COMBOS) {
+    const [salad] = await resetLibrary([
+      { ...SALAD, image_url: plate(90), cookedDaysAgo: 1, cookPhoto: plate(20), askVerdict: true },
+      { title: "Banana bread", image_url: plate(40), cookedDaysAgo: 6, cookCount: 4, cookPhoto: plate(200) },
+      { title: "Lemon pasta", image_url: plate(50) },
+    ]);
+    const { page, context } = await open(browser, viewport, prefs);
+    await go(page, "/app");
+    await page.getByTestId("cook-verdict").waitFor();
+    await page.screenshot({ path: name("cook-verdict", viewport, prefs) });
+    await click(page, "library.quick.cooked");
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: name("cooked-filter", viewport, prefs), fullPage: true });
+    await go(page, `/app/recipe/${salad}`);
+    // In Hebrew the recipe asks for a translation, which fails here: let its message go first.
+    await page.waitForTimeout(6000);
+    await page.getByTestId("your-photo").evaluate((tile) => tile.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: name("your-photo", viewport, prefs) });
+    await click(page, "recipe.cook_photo.use_as_cover");
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: name("your-photo-cover", viewport, prefs) });
+
+    // Never cooked, in an account that has cooked: the note, with the offer to add a photo.
+    const [plain] = await resetLibrary([SALAD, { title: "Cooked before", cookedDaysAgo: 9 }]);
+    await go(page, `/app/recipe/${plain}`);
+    await click(page, "recipe.cooked.toggle");
+    await dialogShown(page);
+    await page.screenshot({ path: name("cooked-note", viewport, prefs) });
+    await context.close();
+  }
+});
+
 test("cooked: the first-cook celebration, then the count on the recipe and its tile (PIN-193)", async ({ browser }) => {
   test.setTimeout(600_000);
   for (const [viewport, prefs] of COMBOS) {

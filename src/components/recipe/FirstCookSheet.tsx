@@ -16,7 +16,7 @@ import { CookieMark } from '@/components/CookieMark';
 import { SheetModal } from '@/components/SheetModal';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
-import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
+import { useAfterSheetDismiss, type AfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { CRUMBS, FIRST_COOK, type Crumb } from '@shared/lib/firstCook';
 
@@ -25,10 +25,12 @@ type FirstCookSheetProps = {
   onClose: () => void;
   /** "A note for next time": opens the note once this sheet has gone. */
   onAddNote: () => void;
+  /** "Add a photo of yours". Left out where there is nowhere to keep one. `whenGone` waits for this sheet to go. */
+  onAddPhoto?: (whenGone: AfterSheetDismiss['run']) => void;
 };
 
 /** The celebration of the very first cook (PIN-193), shown once. The haptic played when the recipe was marked cooked. */
-export function FirstCookSheet({ visible, onClose, onAddNote }: FirstCookSheetProps) {
+export function FirstCookSheet({ visible, onClose, onAddNote, onAddPhoto }: FirstCookSheetProps) {
   const { t } = useTranslation();
   const sheetGone = useAfterSheetDismiss();
 
@@ -46,6 +48,21 @@ export function FirstCookSheet({ visible, onClose, onAddNote }: FirstCookSheetPr
           {t('recipe.firstCookBody')}
         </Text>
         <View style={{ gap: 8 }}>
+          {onAddPhoto ? (
+            <Button
+              variant="secondary"
+              size="lg"
+              fullWidth
+              icon="camera-outline"
+              trackId="first_cook.add_photo"
+              onPress={() => {
+                onAddPhoto(sheetGone.run);
+                onClose();
+              }}
+            >
+              {t('recipe.cookPhoto.add')}
+            </Button>
+          ) : null}
           <Button
             size="lg"
             fullWidth

@@ -152,9 +152,9 @@ export function getFavoriteRecipes(recipes: Recipe[]): Recipe[] {
 }
 
 /** The Library's one-tap filters. Each is on or off; several on means a recipe must pass all of them. */
-export type RecipeQuickFilter = 'under30' | 'veggie' | 'tiktok' | 'neverCooked';
+export type RecipeQuickFilter = 'under30' | 'veggie' | 'tiktok' | 'cooked' | 'neverCooked';
 
-export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = ['under30', 'veggie', 'tiktok', 'neverCooked'];
+export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = ['under30', 'veggie', 'tiktok', 'cooked', 'neverCooked'];
 
 const VEGGIE_TAGS = new Set(['vegetarian', 'vegan', 'veggie']);
 
@@ -167,6 +167,8 @@ export function matchesQuickFilter(recipe: Recipe, filter: RecipeQuickFilter): b
       return (recipe.tags ?? []).some((tag) => VEGGIE_TAGS.has(tag.trim().toLowerCase()));
     case 'tiktok':
       return recipe.platform === 'tiktok' || (!recipe.platform && /(^|\.)tiktok\.com\//i.test(recipe.original_url ?? ''));
+    case 'cooked':
+      return Boolean(recipe.last_cooked_at);
     case 'neverCooked':
       return !recipe.last_cooked_at;
     default:
@@ -177,6 +179,14 @@ export function matchesQuickFilter(recipe: Recipe, filter: RecipeQuickFilter): b
 export function applyQuickFilters(recipes: Recipe[], filters: RecipeQuickFilter[]): Recipe[] {
   if (filters.length === 0) return recipes;
   return recipes.filter((recipe) => filters.every((filter) => matchesQuickFilter(recipe, filter)));
+}
+
+const OPPOSITE: Partial<Record<RecipeQuickFilter, RecipeQuickFilter>> = { cooked: 'neverCooked', neverCooked: 'cooked' };
+
+/** Turns a filter on or off. "Cooked" and "Never cooked" can't both be on: the last one tapped wins. */
+export function toggleQuickFilter(filters: RecipeQuickFilter[], filter: RecipeQuickFilter): RecipeQuickFilter[] {
+  if (filters.includes(filter)) return filters.filter((item) => item !== filter);
+  return [...filters.filter((item) => item !== OPPOSITE[filter]), filter];
 }
 
 /** Reads quick filters from text such as an address ("under30,veggie"), dropping anything unknown. */

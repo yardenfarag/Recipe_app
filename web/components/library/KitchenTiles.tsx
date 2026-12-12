@@ -6,6 +6,7 @@ import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
+import { recipeCover } from "@shared/lib/recipeCover";
 import { recipeSource } from "@shared/lib/recipeSource";
 import { showToast } from "@shared/lib/toast";
 import { pickPantryLine, type PickPantry } from "@shared/lib/tonightsPick";
@@ -198,7 +199,7 @@ function TonightTile({
     <PhotoTile
       as="section"
       aria-labelledby={headingId}
-      src={recipe.image_url}
+      src={recipeCover(recipe).url}
       fallback={<CookieMark size={88} />}
       fade="strong"
       className={className}
@@ -291,11 +292,11 @@ function SnapTile({ className }: { className?: string }) {
   );
 }
 
-/** How many recipes were cooked in the last seven days, with the photos of the latest three. */
+/** How many recipes were cooked in the last seven days, with the photos of the latest three: the cook's own where they took one. */
 function CookedTile({ cooked, className }: { cooked: CookedRecipe[]; className?: string }) {
   const { t } = useTranslation();
   const headingId = useId();
-  const faces = cooked.slice(0, 3);
+  const faces = cooked.slice(0, 3).map((recipe) => ({ id: recipe.id, photo: recipe.cook_photo_url ?? recipe.image_url }));
   return (
     <Tile as="section" aria-labelledby={headingId} data-testid="cooked-this-week" className={cn("flex min-w-0 items-center justify-between gap-3 p-3.5 md:flex-col md:items-stretch md:p-[22px]", className)}>
       <TileLabel as="h2" id={headingId} className="text-[11px] md:text-[13px]">
@@ -308,11 +309,11 @@ function CookedTile({ cooked, className }: { cooked: CookedRecipe[]; className?:
         </span>
         {faces.length > 0 ? (
           <ul aria-hidden className="flex max-md:hidden">
-            {faces.map((recipe, index) => (
-              <li key={recipe.id} className={cn("h-11 w-11 overflow-hidden rounded-full border-[3px] border-surface bg-element", index > 0 && "-ms-3.5")}>
-                {recipe.image_url ? (
+            {faces.map(({ id, photo }, index) => (
+              <li key={id} className={cn("h-11 w-11 overflow-hidden rounded-full border-[3px] border-surface bg-element", index > 0 && "-ms-3.5")}>
+                {photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={recipe.image_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 ) : (
                   <span className="grid h-full w-full place-items-center text-primary-text">
                     <CookieMark size={18} />

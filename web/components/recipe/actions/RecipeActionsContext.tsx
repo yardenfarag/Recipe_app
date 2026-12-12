@@ -9,6 +9,7 @@ import type { RecalcField } from "@shared/types/recipe";
 
 import type { RecipeDisplay } from "@/components/recipe/types";
 import type { SwapTarget } from "@/lib/recipe/actions/swap";
+import type { CookPhoto } from "@/lib/recipe/actions/useCookPhoto";
 
 /** The dialogs the recipe page opens. Only one is open at a time. */
 export type RecipeDialog =
@@ -21,7 +22,8 @@ export type RecipeDialog =
   | { kind: "collection" }
   /** Add to the shopping list, at the servings on screen. `have`: the ingredients (by position) the cook ticked as already at home. */
   | { kind: "list"; servings: number; have?: number[] }
-  | { kind: "note" }
+  /** `afterCook`: opened by "I cooked this", so it offers to add a photo too (PIN-193). */
+  | { kind: "note"; afterCook?: boolean }
   | { kind: "repair" }
   /** The celebration of the account's very first cook (PIN-193). */
   | { kind: "firstCook" }
@@ -55,6 +57,8 @@ export type RecipeActions = {
   share: () => void;
   /** `from`: the button on the recipe (default) or the one at the end of cook mode, for the `recipe_cooked` event. */
   markCooked: (from?: "recipe" | "cook_mode") => void;
+  /** The cook's own photo of the dish (PIN-193). */
+  cookPhoto: CookPhoto;
   revert: () => void;
   showOriginalLanguage: () => void;
   /** Translates into the app's language straight from the notice. */

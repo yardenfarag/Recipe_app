@@ -1522,22 +1522,28 @@ export type Database = {
           cooked_at: string
           created_at: string
           id: string
+          photo_url: string | null
           recipe_id: string | null
           user_id: string
+          verdict: string | null
         }
         Insert: {
           cooked_at: string
           created_at?: string
           id?: string
+          photo_url?: string | null
           recipe_id?: string | null
           user_id: string
+          verdict?: string | null
         }
         Update: {
           cooked_at?: string
           created_at?: string
           id?: string
+          photo_url?: string | null
           recipe_id?: string | null
           user_id?: string
+          verdict?: string | null
         }
         Relationships: [
           {
@@ -1788,6 +1794,8 @@ export type Database = {
           calories_reasoning: string | null
           cook_count: number
           cook_note: string | null
+          cook_photo_is_cover: boolean
+          cook_photo_url: string | null
           cost_estimate: string | null
           created_at: string
           diets: string[] | null
@@ -1827,6 +1835,8 @@ export type Database = {
           calories_reasoning?: string | null
           cook_count?: number
           cook_note?: string | null
+          cook_photo_is_cover?: boolean
+          cook_photo_url?: string | null
           cost_estimate?: string | null
           created_at?: string
           diets?: string[] | null
@@ -1866,6 +1876,8 @@ export type Database = {
           calories_reasoning?: string | null
           cook_count?: number
           cook_note?: string | null
+          cook_photo_is_cover?: boolean
+          cook_photo_url?: string | null
           cost_estimate?: string | null
           created_at?: string
           diets?: string[] | null

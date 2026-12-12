@@ -5,7 +5,8 @@ import { Pressable } from '@/components/ui/Pressable';
 
 import { SheetModal } from '@/components/SheetModal';
 import { TextInput } from '@/components/text-input';
-import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
+import { Button } from '@/components/ui/Button';
+import { useAfterSheetDismiss, type AfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 
@@ -16,6 +17,8 @@ type CookedNoteModalProps = {
   initialValue: string;
   onClose: () => void;
   onSave: (note: string) => void;
+  /** "Add a photo of yours", when the recipe was just cooked. `whenGone` waits for this sheet to go. */
+  onAddPhoto?: (whenGone: AfterSheetDismiss['run']) => void;
 };
 
 /** Optional one-line note after marking a recipe cooked. Empty is allowed. */
@@ -24,6 +27,7 @@ export function CookedNoteModal({
   initialValue,
   onClose,
   onSave,
+  onAddPhoto,
 }: CookedNoteModalProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
@@ -78,6 +82,24 @@ export function CookedNoteModal({
           className="min-h-[48px] rounded-2xl border px-4 py-3 text-base"
           style={{ borderColor: colors.border, color: colors.text, textAlign }}
         />
+        {onAddPhoto ? (
+          <Button
+            variant="secondary"
+            fullWidth
+            icon="camera-outline"
+            trackId="cooked_note.add_photo"
+            onPress={() => {
+              // A note typed first is kept.
+              const note = draft.trim();
+              if (note !== initialValue.trim()) sheetGone.run(() => onSave(note));
+              onAddPhoto(sheetGone.run);
+              onClose();
+            }}
+            style={{ marginTop: 16 }}
+          >
+            {t('recipe.cookPhoto.add')}
+          </Button>
+        ) : null}
       </View>
     </SheetModal>
   );

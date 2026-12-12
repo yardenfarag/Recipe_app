@@ -667,6 +667,25 @@ export default {
     "cookedNotePlaceholder": "ثوم أقل، ليمون زيادة…",
     "cookedNoteHint": "اختياري. بتشوفها المرة الجاية لما تفتح الوصفة.",
     "cookedSaveFailed": "ما قدرنا نحفظ إنك طبخت هيدا.",
+    "cookPhoto": {
+      "add": "ضيفوا صورة لطبختكم",
+      "yours": "صورتكم",
+      "onlyYou": "إنتو بس بتشوفوها.",
+      "useAsCover": "استخدام كصورة رئيسية",
+      "useOriginal": "استخدام الصورة الأصلية",
+      "saving": "عم نحفظ صورتكم…",
+      "saved": "صارت صورتكم على الوصفة.",
+      "saveFailed": "ما قدرنا نحفظ صورتكم. جربوا مرة تانية.",
+      "coverFailed": "ما قدرنا نغيّر الصورة الرئيسية. جربوا مرة تانية.",
+      "removeTitle": "بدكم تشيلوا صورتكم؟",
+      "removeBody": "رح تنمحى.",
+      "removeFailed": "ما قدرنا نشيل صورتكم. جربوا مرة تانية."
+    },
+    "cookVerdict": {
+      "title": "كيف طلعت؟",
+      "up": "طلعت طيبة",
+      "down": "ما طلعت منيحة"
+    },
     "amountUnknown": "مش بالمصدر",
     "amountsUnknownHint": "بعض الكميات ما كانت بالمصدر — تركناها فاضية.",
     "kitchenAdapted": "معدّلة على طريقة طبخك",
@@ -1789,6 +1808,7 @@ export default {
         "under30": "أقل من 30 د",
         "veggie": "نباتي",
         "tiktok": "من تيك توك",
+        "cooked": "طُبخت",
         "neverCooked": "لم تُطبخ بعد"
       },
       "quickFilters": "تصفية سريعة",

@@ -43,6 +43,7 @@ export function useCookedThisWeek(recipes: Recipe[], version: number): CookedRec
       id: recipe.id,
       title: recipe.display_title ?? recipe.title,
       image_url: recipe.image_url,
+      cook_photo_url: recipe.cook_photo_url,
       last_cooked_at: recipe.last_cooked_at,
     }));
     const others = fetched.filter((recipe) => !loadedIds.has(recipe.id));

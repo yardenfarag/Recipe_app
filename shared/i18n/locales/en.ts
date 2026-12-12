@@ -619,6 +619,25 @@ export default {
     "cookedNotePlaceholder": "less garlic, extra lemon…",
     "cookedNoteHint": "Optional. You’ll see this the next time you open the recipe.",
     "cookedSaveFailed": "Couldn’t save that you cooked this.",
+    "cookPhoto": {
+      "add": "Add a photo of yours",
+      "yours": "Your photo",
+      "onlyYou": "Only you can see it.",
+      "useAsCover": "Use as cover",
+      "useOriginal": "Use the original",
+      "saving": "Saving your photo…",
+      "saved": "Your photo is on the recipe.",
+      "saveFailed": "Couldn’t save your photo. Try again.",
+      "coverFailed": "Couldn’t change the cover. Try again.",
+      "removeTitle": "Remove your photo?",
+      "removeBody": "It will be deleted.",
+      "removeFailed": "Couldn’t remove your photo. Try again."
+    },
+    "cookVerdict": {
+      "title": "How did it turn out?",
+      "up": "It turned out well",
+      "down": "It didn’t turn out well"
+    },
     "amountUnknown": "not in the source",
     "amountsUnknownHint": "Some amounts weren’t in the source — we left them blank.",
     "kitchenAdapted": "Adapted to how you cook",
@@ -1641,6 +1660,7 @@ export default {
         "under30": "Under 30 min",
         "veggie": "Veggie",
         "tiktok": "From TikTok",
+        "cooked": "Cooked",
         "neverCooked": "Never cooked"
       },
       "quickFilters": "Quick filters",
