@@ -1,7 +1,9 @@
 import { FetchError } from '../../core/errors.ts';
 import {
+  detectPlatform,
   extractInstagramId,
   instagramFetchUrlCandidates,
+  isInstagramShareLink,
   sanitizeInstagramUrl,
 } from '../platform.ts';
 import { EMPTY_PLATFORM_META, type PlatformMeta, type PostComment } from '../platformMeta.ts';
@@ -10,6 +12,60 @@ import { isScrapeCreatorsTimeout, scrapeCreatorsGet } from './scrapecreators.ts'
 import { parseDurationMilliseconds, parseDurationSeconds, wantsSmallestVideo } from '../videoLimits.ts';
 
 const MAX_COMMENTS = 10;
+const SHARE_LINK_TIMEOUT_MS = 5_000;
+/** instagram.com → www.instagram.com → the post, plus one to spare. */
+const MAX_SHARE_LINK_HOPS = 3;
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+/**
+ * Follows an Instagram share link (`/share/...`) to the reel or post it points at, and returns that
+ * post's clean URL. Instagram answers with plain redirects and needs no sign-in.
+ *
+ * Never throws: a link that can't be resolved (an unknown code, a profile, a login page) comes back
+ * unchanged, and the caller says it isn't a post.
+ */
+export async function resolveInstagramShareLink(
+  url: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<string> {
+  if (!isInstagramShareLink(url)) return url;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SHARE_LINK_TIMEOUT_MS);
+  try {
+    let current = url;
+    for (let hop = 0; hop < MAX_SHARE_LINK_HOPS; hop++) {
+      const res = await fetchImpl(current, { redirect: 'manual', signal: controller.signal });
+      await res.body?.cancel();
+      const location = res.headers.get('location');
+      const target = res.status >= 300 && res.status < 400 && location
+        ? new URL(location, current).toString()
+        : null;
+      if (target && detectPlatform(target) === 'instagram') {
+        if (extractInstagramId(target)) return sanitizeInstagramUrl(target);
+        if (isInstagramShareLink(target)) {
+          current = target;
+          continue;
+        }
+      }
+      console.warn('[instagram] share link not resolved', {
+        status: res.status,
+        // The path only: the query can carry the sharer's id.
+        target: target ? new URL(target).origin + new URL(target).pathname : null,
+      });
+      return url;
+    }
+    return url;
+  } catch (err) {
+    console.warn('[instagram] share link not resolved', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return url;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 /** True when the model provider cannot fetch the URL directly (Instagram CDN blocks hotlinking). */
 export function isInstagramCdnUrl(url: string): boolean {

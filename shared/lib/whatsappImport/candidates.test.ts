@@ -66,6 +66,11 @@ describe('findRecipeCandidates: links', () => {
     expect(likely['https://www.instagram.com/some.chef/']).toBe(false);
   });
 
+  it('ticks an Instagram share link, which only the server can resolve', () => {
+    const [found] = findRecipeCandidates(chat(['1/5/24, 10:00 - Avi: https://www.instagram.com/share/BAPMx33TtR']));
+    expect(found).toMatchObject({ platform: 'instagram', likelyRecipe: true });
+  });
+
   it('keeps the words around a link as its text, and the host as its preview', () => {
     const tiktok = findRecipeCandidates(links).find((c) => c.platform === 'tiktok')!;
     expect(tiktok.text).toBe('Try this one!');

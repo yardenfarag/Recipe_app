@@ -40,7 +40,7 @@ export function detectPlatform(url: string): Platform {
   if (host === 'youtube.com' || host === 'youtu.be' || host.endsWith('.youtube.com')) {
     return 'youtube';
   }
-  if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+  if (host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am') {
     return 'instagram';
   }
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
@@ -49,8 +49,9 @@ export function detectPlatform(url: string): Platform {
   if (host === 'vm.tiktok.com' || host === 'vt.tiktok.com') {
     return 'tiktok';
   }
-  // m., web. and mbasic. are the same posts on Facebook's other front ends; fb.watch is its video short link.
-  if (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch') {
+  // m., web. and mbasic. are the same posts on Facebook's other front ends; fb.watch is its video short link,
+  // and fb.com redirects to facebook.com.
+  if (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch' || host === 'fb.com') {
     return 'facebook';
   }
   if (isPinterestHost(host)) {
@@ -65,14 +66,27 @@ export function detectPlatform(url: string): Platform {
   return 'unknown';
 }
 
-/** Extracts the Instagram reel/post shortcode from common URL shapes. */
+/**
+ * Extracts the Instagram reel/post shortcode from common URL shapes. The code in a share link
+ * (`/share/<code>`, `/share/reel/<code>`) is not a shortcode, so those give null.
+ */
 export function extractInstagramId(url: string): string | null {
   try {
     const u = new URL(url);
+    if (u.pathname.startsWith('/share/')) return null;
     const match = u.pathname.match(/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
     return match?.[1] ?? null;
   } catch {
     return null;
+  }
+}
+
+/** True for Instagram's `/share/...` links, which only say what they point at after a redirect. */
+export function isInstagramShareLink(url: string): boolean {
+  try {
+    return detectPlatform(url) === 'instagram' && new URL(url).pathname.startsWith('/share/');
+  } catch {
+    return false;
   }
 }
 
@@ -189,7 +203,7 @@ export function canonicalFacebookUrl(url: string): string {
   try {
     const u = new URL(url.trim());
     const host = u.hostname.toLowerCase();
-    if (host === 'facebook.com' || host.endsWith('.facebook.com')) u.hostname = 'www.facebook.com';
+    if (host === 'facebook.com' || host.endsWith('.facebook.com') || /^(www\.)?fb\.com$/.test(host)) u.hostname = 'www.facebook.com';
     u.protocol = 'https:';
     u.hash = '';
     for (const key of [...u.searchParams.keys()]) {
@@ -248,8 +262,8 @@ export function extractYouTubeId(url: string): string | null {
       return id.length === 11 ? id : null;
     }
 
-    // /shorts/<id> or /embed/<id>
-    const match = u.pathname.match(/\/(shorts|embed)\/([A-Za-z0-9_-]{11})/);
+    // /shorts/<id>, /embed/<id> or /live/<id>
+    const match = u.pathname.match(/\/(shorts|embed|live)\/([A-Za-z0-9_-]{11})/);
     if (match) return match[2];
 
     return null;

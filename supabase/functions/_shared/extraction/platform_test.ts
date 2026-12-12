@@ -7,7 +7,9 @@ import {
   canonicalPinterestUrl,
   detectPlatform,
   extractFacebookId,
+  extractInstagramId,
   extractPinterestId,
+  extractYouTubeId,
   isFacebookShareLink,
   isPinterestShortLink,
   LIVE_PLATFORMS,
@@ -16,6 +18,17 @@ import {
 
 Deno.test('Facebook imports are live', () => {
   assertEquals(LIVE_PLATFORMS.includes('facebook'), true);
+});
+
+Deno.test('short domains and live streams are read like the links they stand for', () => {
+  assertEquals(detectPlatform('https://instagr.am/p/C9NM7x_sM-H/'), 'instagram');
+  assertEquals(extractInstagramId('https://instagr.am/p/C9NM7x_sM-H/'), 'C9NM7x_sM-H');
+  assertEquals(detectPlatform('https://fb.com/reel/774239929117468'), 'facebook');
+  assertEquals(
+    canonicalFacebookUrl('https://fb.com/reel/774239929117468/?rdid=x'),
+    'https://www.facebook.com/reel/774239929117468',
+  );
+  assertEquals(extractYouTubeId('https://www.youtube.com/live/dQw4w9WgXcQ?si=abc'), 'dQw4w9WgXcQ');
 });
 
 Deno.test('extractFacebookId reads the numeric id from reel, video and post URLs', () => {

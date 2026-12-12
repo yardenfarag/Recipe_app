@@ -25,7 +25,9 @@ import {
 } from '../_shared/extraction/recipeExtraction.ts';
 import { fetchFacebookMeta, resolveFacebookShareLink } from '../_shared/extraction/sources/facebook.ts';
 import { fetchPinterestMeta, resolvePinterestShortLink } from '../_shared/extraction/sources/pinterest.ts';
-import { fetchInstagramMeta } from '../_shared/extraction/sources/instagram.ts';
+import { invalidLinkBody } from '../_shared/extraction/inventLink.ts';
+import { logRejectedLink } from '../_shared/extraction/rejectedLink.ts';
+import { fetchInstagramMeta, resolveInstagramShareLink } from '../_shared/extraction/sources/instagram.ts';
 import {
   appliedExtractRoute,
   decideExtractRoute,
@@ -238,6 +240,10 @@ async function extractRecipe(
     // the saved-recipe check below recognise a repeat before any scrape is paid for.
     url = await resolveFacebookShareLink(url);
   }
+  if (platform === 'instagram' && authHeader) {
+    // A share link only names its reel or post after a redirect, and its code is not the post's id.
+    url = await resolveInstagramShareLink(url);
+  }
   if (platform === 'pinterest') {
     // PIN-70: pin.it only names its pin after two redirects, and the sharer's id rides along in the
     // query. Resolving here gives the saved-recipe check below the pin id, for free.
@@ -245,6 +251,11 @@ async function extractRecipe(
   }
 
   const contentId = platform === 'photo' || platform === 'text' ? null : extractVideoIdForPlatform(url, platform);
+
+  if (platform !== 'photo' && platform !== 'text' && invalidLinkBody(platform, contentId)) {
+    const userId = (await signingIn?.catch(() => null))?.data.user?.id;
+    await logRejectedLink(admin, { action: 'extract', userId, platform, url, startedAt: started });
+  }
 
   if (platform === 'youtube' && !contentId) {
     throw HttpError.withBody(200, {

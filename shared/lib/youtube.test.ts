@@ -11,6 +11,10 @@ describe('extractYouTubeId', () => {
     expect(extractYouTubeId('https://youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
   });
 
+  it('parses live URLs', () => {
+    expect(extractYouTubeId('https://www.youtube.com/live/dQw4w9WgXcQ?si=abc')).toBe('dQw4w9WgXcQ');
+  });
+
   it('parses youtu.be URLs', () => {
     expect(extractYouTubeId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
   });
