@@ -48,6 +48,28 @@ describe('createOptimisticStore', () => {
     ]);
   });
 
+  it('gives up on a save that never gets an answer, so later ones still go out', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = createOptimisticStore(rows('a', 'b'));
+      const lost = store.change({ lane: 'a', apply: turn('a', true), save: () => new Promise<void>(() => undefined) });
+      const failed = expect(lost).rejects.toThrow('timed out');
+      const next = vi.fn(async () => undefined);
+      const later = store.change({ apply: turn('b', true), save: next });
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(next).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2_000);
+      await failed;
+      await later;
+      expect(store.get()).toEqual([
+        { id: 'a', on: false },
+        { id: 'b', on: true },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends two taps on the same thing in order, and ends on the last', async () => {
     const store = createOptimisticStore(rows('a'));
     const on = answer();

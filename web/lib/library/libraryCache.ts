@@ -111,6 +111,8 @@ export function removeFromLibrary(id: string): { saved: () => void; putBack: () 
       removal.at = ++clock;
     },
     putBack: () => {
+      // Signed out meanwhile: nothing of that account comes back.
+      if (!changes.includes(removal)) return;
       changes = changes.filter((change) => change !== removal);
       if (!recipe) return;
       make((shown) => {

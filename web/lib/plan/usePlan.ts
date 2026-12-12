@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import type { KitchenProfile } from "@shared/lib/kitchenProfile";
 import type { LibraryOnlyStatus, PlanReason } from "@shared/lib/mealPlan/fillWeek";
+import { onPlanChanged } from "@shared/lib/mealPlan/planChanged";
 import { libraryStatusFor, type FillOutcome, type FillRequest } from "@shared/lib/mealPlan/planner";
 import { createPlanStore, type EntryChange, type FillOptions, type PlanStore } from "@shared/lib/mealPlan/planStore";
 import { cleanMealPlanPrefs, mealsOfDay, type PlanWeek } from "@shared/lib/mealPlan/week";
@@ -90,6 +91,7 @@ export function usePlan(week: PlanWeek) {
     // Reading the week when it opens, or when the cook moves to another week, is what this effect is for.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    return onPlanChanged(() => void load());
   }, [load]);
 
   useEffect(() => {

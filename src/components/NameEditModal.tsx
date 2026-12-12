@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -46,6 +46,10 @@ export function NameEditModal({
   const type = useTypography();
   const [draft, setDraft] = useState(initialValue);
   const sheetGone = useAfterSheetDismiss();
+  const done = useRef(false);
+  useEffect(() => {
+    if (visible) done.current = false;
+  }, [visible]);
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
 
@@ -63,6 +67,9 @@ export function NameEditModal({
       announce(problem);
       return;
     }
+    // A second tap while the sheet slides away.
+    if (done.current) return;
+    done.current = true;
     sheetGone.run(() => onSave(name));
     onClose();
   }

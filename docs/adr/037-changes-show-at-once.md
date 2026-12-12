@@ -14,6 +14,7 @@ A tap on a heart, a list item or a meal waited for the server before the screen 
 - **One store per kind of data, used by both apps:** the shopping list (`shoppingListStore.ts`), the pantry (`pantryStore.ts`), collections (`collectionsStore.ts`) and a week of the plan (`mealPlan/planStore.ts`). The apps only bring a hook, the messages and, on the phone, a guest's storage.
 - **Recipes stay in each app's own copy** (the phone's is ADR 036, the web's is `libraryCache.ts`). Hearts, names, tags and deletes go through `recipeChanges.ts`, which tells that copy what to show and when it is saved.
 - **Changes to the same thing are saved one after another**, in the order they were made. For a heart, a name or tags, only the newest value is sent.
+- **A save gets 30 seconds** (filling the plan gets two minutes). iOS sometimes loses an answer, and later saves wait for this one. After that it counts as failed, and the data is read again in case it did arrive (`saveLimit.ts`).
 - **New rows get their id on the device** when the table allows it. Pantry items and meals get theirs from the server, so the store keeps track of both until then.
 - **Failures undo the change and say so** with an error toast. Text someone typed goes back in its field. On the phone an alert is used instead where a sheet would cover the toast.
 - **A dialog or sheet closes on Save.** What can be checked first (an empty or taken name) is still checked while it is open.
@@ -29,5 +30,6 @@ A tap on a heart, a list item or a meal waited for the server before the screen 
 ## Consequences
 
 - A change's `apply` runs again each time fresh data arrives. It must state the result ("checked: true"), not a step ("flip it"), and must not make ids or dates itself.
+- A meal swap may show before the saved kitchen profile has been read, picked with the profile the app already has. Only a meal checked against the saved allergies is stored; a wrong guess is replaced within the same save.
 - A store made with `perUser()` is shared by every screen and forgotten on sign-out (`forgetPerUser()`).
 - A new change to one of these goes in the shared store, not in a screen.

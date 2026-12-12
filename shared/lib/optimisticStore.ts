@@ -1,3 +1,5 @@
+import { withSaveLimit } from './saveLimit';
+
 /**
  * Data that changes on screen the moment someone taps, while the server catches up (PIN-199, ADR 037).
  *
@@ -15,10 +17,15 @@ export type OptimisticChange<State, Saved> = {
   apply: (state: State) => State;
   /** Sends it to the server. Not retried: if it throws, the change is undone and `change` throws the same error. */
   save: () => Promise<Saved>;
-  /** Lays the server's answer over the change: the saved row with the server's own values. */
-  settle?: (state: State, saved: Saved) => State;
+  /**
+   * Lays the server's answer over the change: the saved row with the server's own values. `without` is the data
+   * without the change, for when the answer replaces it altogether.
+   */
+  settle?: (state: State, saved: Saved, without: State) => State;
   /** Saves in the same lane wait for each other. Without a lane, it waits for every earlier save, and later ones for it. */
   lane?: string;
+  /** How long the save may take before it counts as failed. */
+  limitMs?: number;
 };
 
 export type OptimisticStore<State> = {
@@ -87,13 +94,13 @@ export function createOptimisticStore<State>(initial: State): OptimisticStore<St
         listeners.delete(listener);
       };
     },
-    async change({ apply, save, settle, lane }) {
+    async change({ apply, save, settle, lane, limitMs }) {
       const edit: Edit<State> = { apply, landedAt: Infinity };
       edits = [...edits, edit];
       show();
       try {
-        const saved = await inLane(lane, save);
-        if (settle) edit.apply = (state) => settle(apply(state), saved);
+        const saved = await inLane(lane, () => withSaveLimit(save, limitMs));
+        if (settle) edit.apply = (state) => settle(apply(state), saved, state);
         edit.landedAt = ++clock;
         base = edit.apply(base);
         show();

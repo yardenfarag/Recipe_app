@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -60,6 +60,10 @@ export function AddToShoppingListModal({
   const unitLanguage = resolveCulinaryLanguage(language, appLanguage);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const sheetGone = useAfterSheetDismiss();
+  const done = useRef(false);
+  useEffect(() => {
+    if (visible) done.current = false;
+  }, [visible]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -105,6 +109,9 @@ export function AddToShoppingListModal({
       return;
     }
 
+    // A second tap while the sheet slides away.
+    if (done.current) return;
+    done.current = true;
     sheetGone.run(() => onConfirm(picked));
     onClose();
   }

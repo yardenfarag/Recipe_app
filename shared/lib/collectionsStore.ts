@@ -3,9 +3,9 @@
  * saving fails: see optimisticStore.ts. Changes are saved strictly in order: a recipe can be put in a collection that
  * is still being made.
  */
-import { isNetworkError } from './networkError';
 import { newId } from './newId';
 import { createOptimisticStore } from './optimisticStore';
+import { mayHaveSaved } from './saveLimit';
 import {
   addRecipesToCollection,
   createCollection,
@@ -47,7 +47,7 @@ export function createCollectionsStore(place: CollectionsPlace) {
       await store.change({ apply, save: onServer });
     } catch (err) {
       // It may have half happened. Without a connection there is nothing to ask.
-      if (!isNetworkError(err)) void refresh().catch(() => undefined);
+      if (mayHaveSaved(err)) void refresh().catch(() => undefined);
       throw err;
     }
   }

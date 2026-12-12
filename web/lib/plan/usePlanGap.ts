@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { planChanged } from "@shared/lib/mealPlan/planChanged";
 import { findPlanGap, planGapSlot, type FoundPlanGap } from "@shared/lib/mealPlan/planGap";
 import { weekStartFor } from "@shared/lib/mealPlan/week";
 import { replacePlanMeal } from "@shared/lib/supabase/mealPlan";
@@ -48,7 +49,10 @@ export function usePlanGap(recipe: Recipe | null | undefined, enabled: boolean) 
     if (!userId || !recipeId || !gap) return;
     setGap(null);
     replacePlanMeal(userId, { date: gap.date, meal: gap.meal, recipeId, servings: gap.servings }, null).then(
-      () => showToast(t("plan.add.done")),
+      () => {
+        planChanged();
+        showToast(t("plan.add.done"));
+      },
       () => {
         setGap(gap);
         showToast(t("plan.add.failed"), "error");

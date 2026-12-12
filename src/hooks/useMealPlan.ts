@@ -1,7 +1,9 @@
+import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { LibraryOnlyStatus, PlanReason } from '@shared/lib/mealPlan/fillWeek';
+import { onPlanChanged } from '@shared/lib/mealPlan/planChanged';
 import { libraryStatusFor, type FillOutcome, type FillRequest } from '@shared/lib/mealPlan/planner';
 import { createPlanStore, type EntryChange, type FillOptions, type PlanStore } from '@shared/lib/mealPlan/planStore';
 import { cleanMealPlanPrefs, mealsOfDay, type PlanWeek } from '@shared/lib/mealPlan/week';
@@ -44,7 +46,15 @@ export function useMealPlan(week: PlanWeek) {
   const userId = user?.id ?? null;
   const { language } = useLanguagePreference();
   const { recipes, loading: recipesLoading, hasMore, error: recipesError, ensureAllLoaded, refresh: refreshRecipes } = useRecipes({ paged: true });
-  const { profile, loading: profileLoading } = useKitchenProfile();
+  const { profile, loading: profileLoading, reload: reloadProfile } = useKitchenProfile();
+  // This screen stays open behind Settings: allergies changed there count from the next swap on.
+  const visited = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (visited.current) void reloadProfile();
+      visited.current = true;
+    }, [reloadProfile]),
+  );
   const { staples } = useStaples();
   const { items: pantryItems } = usePantry();
   const [prefs, setPrefs] = useState<MealPlanPrefs>(() => cleanMealPlanPrefs(null));
@@ -94,6 +104,7 @@ export function useMealPlan(week: PlanWeek) {
 
   useEffect(() => {
     void load();
+    return onPlanChanged(() => void load());
   }, [load]);
 
   useEffect(() => {

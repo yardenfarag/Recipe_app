@@ -173,7 +173,10 @@ export function useRecipe(id: string): RecipeState {
 
 const AUTO: RecipeView = { kind: "auto" };
 
-/** One recipe with a change to the Library made to it. A recipe being deleted stays: its page is about to close. */
-function changed(recipe: Recipe, change: LibraryChange): Recipe {
-  return change({ recipes: [recipe], total: 1, loaded: 1 }).recipes[0] ?? recipe;
+/**
+ * One recipe with a change to the Library made to it. A recipe being deleted stays: its page is about to close. Found
+ * by id, as the change may put another recipe back.
+ */
+export function changed(recipe: Recipe, change: LibraryChange): Recipe {
+  return change({ recipes: [recipe], total: 1, loaded: 1 }).recipes.find((other) => other.id === recipe.id) ?? recipe;
 }

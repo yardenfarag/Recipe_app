@@ -263,6 +263,8 @@ export function hideRecipe(userId: string, id: string): { saved: () => void; put
       queryClient.removeQueries({ queryKey: recipeKey(userId, id) });
     },
     putBack: () => {
+      // Signed out meanwhile: nothing of that account comes back.
+      if (!edits.includes(edit)) return;
       edits = edits.filter((one) => one !== edit);
       changeLibraries(userId, (data, language) => {
         const place = places.get(language);

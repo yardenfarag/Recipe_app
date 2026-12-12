@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { planChanged } from '@shared/lib/mealPlan/planChanged';
 import { addDays, mealsOfDay, parsePlanDate, toPlanDate } from '@shared/lib/mealPlan/week';
 import { fetchCloudKitchenProfile } from '@shared/lib/supabase/kitchen';
 import { fetchMealPlanPrefs, fetchMealPlanWithTitles, replacePlanMeal } from '@shared/lib/supabase/mealPlan';
@@ -48,6 +49,7 @@ function Body({ recipeId, recipeServings, title, onDone }: { recipeId: string; r
   const [planned, setPlanned] = useState<Planned[] | null>(null);
   const [meals, setMeals] = useState<PlanMeal[]>(['breakfast', 'lunch', 'dinner']);
   const [servings, setServings] = useState(recipeServings > 0 ? recipeServings : 2);
+  const done = useRef(false);
   const [picked, setPicked] = useState<{ date: string; meal: PlanMeal } | null>(null);
 
   useEffect(() => {
@@ -74,9 +76,12 @@ function Body({ recipeId, recipeServings, title, onDone }: { recipeId: string; r
   const replacing = picked ? at(picked.date, picked.meal) : null;
 
   function add() {
-    if (!userId || !picked) return;
+    // `done`: a second tap while the sheet slides away.
+    if (!userId || !picked || done.current) return;
+    done.current = true;
     replacePlanMeal(userId, { date: picked.date, meal: picked.meal, recipeId, servings }, replacing).then(
       () => {
+        planChanged();
         void scheduleMealReminders(userId, t, pantry, language);
         showToast(t('plan.add.done'));
       },

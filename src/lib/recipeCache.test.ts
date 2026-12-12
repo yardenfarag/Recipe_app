@@ -180,6 +180,14 @@ describe('changes still being saved', () => {
   });
 });
 
+it('a delete that fails after signing out brings nothing back', async () => {
+  rememberRecipe(ME, recipe('a'));
+  const removal = hideRecipe(ME, 'a');
+  await forgetSavedRecipes();
+  removal.putBack();
+  expect(savedRecipe(ME, 'a')).toBeNull();
+});
+
 describe('opening a recipe', () => {
   it('comes from the Library copy, as the plain row', () => {
     keep([recipe('a', { display_title: 'Eggs', translations: {} })]);

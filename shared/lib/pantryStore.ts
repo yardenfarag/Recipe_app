@@ -2,9 +2,9 @@
  * The household's pantry as it changes on screen, the same in both apps (PIN-199). Every change shows at once and is
  * undone if saving fails: see optimisticStore.ts.
  */
-import { isNetworkError } from './networkError';
 import { newId } from './newId';
 import { createOptimisticStore } from './optimisticStore';
+import { mayHaveSaved } from './saveLimit';
 import {
   deletePantryItems,
   fetchPantryItems,
@@ -47,7 +47,7 @@ export function createPantryStore(userId: string) {
       return await store.change({ apply, save, settle, lane });
     } catch (err) {
       // It may have half happened. Without a connection there is nothing to ask.
-      if (!isNetworkError(err)) void refresh().catch(() => undefined);
+      if (mayHaveSaved(err)) void refresh().catch(() => undefined);
       throw err;
     }
   }

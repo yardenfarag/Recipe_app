@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { planChanged } from "@shared/lib/mealPlan/planChanged";
 import { addDays, mealsOfDay, toPlanDate } from "@shared/lib/mealPlan/week";
 import { fetchCloudKitchenProfile } from "@shared/lib/supabase/kitchen";
 import { fetchMealPlanPrefs, fetchMealPlanWithTitles, replacePlanMeal } from "@shared/lib/supabase/mealPlan";
@@ -75,7 +76,10 @@ function Body({ recipe, title, onDone }: { recipe: Recipe; title: string; onDone
   function add() {
     if (!userId || !picked) return;
     replacePlanMeal(userId, { date: picked.date, meal: picked.meal, recipeId: recipe.id, servings }, replacing).then(
-      () => showToast(t("plan.add.done")),
+      () => {
+        planChanged();
+        showToast(t("plan.add.done"));
+      },
       () => showToast(t("plan.add.failed"), "error"),
     );
     onDone();

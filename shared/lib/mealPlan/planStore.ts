@@ -4,9 +4,9 @@
  */
 import { hubAvoidOf } from '../hubAvoid';
 import type { KitchenProfile } from '../kitchenProfile';
-import { isNetworkError } from '../networkError';
 import { newId } from '../newId';
 import { createOptimisticStore } from '../optimisticStore';
+import { mayHaveSaved } from '../saveLimit';
 import { fetchHubCards } from '../supabase/cookingHub';
 import { fetchCloudKitchenProfile } from '../supabase/kitchen';
 import { deleteMealPlanEntries, fetchMealPlan, updateMealPlanEntry } from '../supabase/mealPlan';
@@ -19,6 +19,8 @@ import { weekendFor } from './week';
 
 /** Hub cards to choose from when filling: the best-fitting ones for the cook's diets and allergies. */
 const HUB_POOL = 240;
+/** A fill reads the Hub and saves the recipes it takes from it first, so it gets longer than other saves. */
+const FILL_LIMIT_MS = 120_000;
 
 type Entries = MealPlanEntry[];
 /** Null until the week has been read. */
@@ -72,7 +74,7 @@ export function createPlanStore(userId: string, from: string, to: string) {
   const refresh = () => store.read(() => fetchMealPlan(from, to));
   /** After a save that may have half happened. Without a connection there is nothing to ask. */
   const checkAfter = (err: unknown) => {
-    if (!isNetworkError(err)) void refresh().catch(() => undefined);
+    if (mayHaveSaved(err)) void refresh().catch(() => undefined);
   };
 
   async function change(apply: (entries: Entries) => Entries, save: () => Promise<void>, lane: string): Promise<void> {
@@ -176,7 +178,9 @@ export function createPlanStore(userId: string, from: string, to: string) {
           }
           return outcome;
         },
-        settle: showWhen ? undefined : settle,
+        // Onto the week without the guess: what was saved may be another meal, or none.
+        settle: showWhen ? undefined : (_guessed, outcome, week) => settle(week, outcome),
+        limitMs: FILL_LIMIT_MS,
       });
       if (shown && guess) onShown?.(Object.fromEntries(guess.filled.map((meal) => [slotKey(meal.date, meal.meal), meal.reason])));
       try {

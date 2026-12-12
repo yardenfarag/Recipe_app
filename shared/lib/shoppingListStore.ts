@@ -3,8 +3,8 @@
  * undone if saving fails: see optimisticStore.ts. Reads are up to the app (on focus, or when someone else in the
  * household changed the list); one that lands mid-save can't undo what was just tapped.
  */
-import { isNetworkError } from './networkError';
 import { createOptimisticStore } from './optimisticStore';
+import { mayHaveSaved } from './saveLimit';
 import { appendToShoppingList, combineDuplicatesForName, mergeIntoShoppingList, sortShoppingListItems } from './shoppingListMerge';
 import {
   clearShoppingList,
@@ -64,7 +64,7 @@ export function createShoppingListStore(place: ShoppingListPlace) {
       });
     } catch (err) {
       // It may have half happened. Without a connection there is nothing to ask.
-      if (!isNetworkError(err)) void refresh().catch(() => undefined);
+      if (mayHaveSaved(err)) void refresh().catch(() => undefined);
       throw err;
     }
   }

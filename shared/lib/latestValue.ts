@@ -1,3 +1,5 @@
+import { withSaveLimit } from './saveLimit';
+
 /**
  * One value the person keeps tapping, such as a heart or a name, on data the screen keeps elsewhere (PIN-199).
  * For a list of things with several kinds of changes, see optimisticStore.ts.
@@ -27,7 +29,7 @@ export function createLatestValueSaver() {
     const run = field.tail.then(async () => {
       if (field.turn !== turn) return;
       try {
-        await save(to);
+        await withSaveLimit(() => save(to));
         field.saved = to;
         // Again: a read that started before the save may have brought the old value back meanwhile.
         if (field.turn === turn) show(to);

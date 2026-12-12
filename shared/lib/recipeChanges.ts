@@ -3,6 +3,7 @@
  * wherever the recipe is on screen, and is put back if saving fails; the promise then rejects, for the screen to say so.
  */
 import { createLatestValueSaver } from './latestValue';
+import { withSaveLimit } from './saveLimit';
 import { deleteRecipe, renameRecipe, setRecipeFavorite, setRecipeTags } from './supabase/recipes';
 import { upsertRecipeTranslation } from './supabase/recipeTranslations';
 import type { Recipe } from '../types/recipe';
@@ -85,7 +86,7 @@ export function createRecipeChanges(onScreen: RecipesOnScreen, saves: RecipeSave
     async remove(id: string): Promise<void> {
       const removal = onScreen.remove(id);
       try {
-        await saves.remove(id);
+        await withSaveLimit(() => saves.remove(id));
         removal.saved();
       } catch (err) {
         removal.putBack();

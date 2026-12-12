@@ -6,6 +6,7 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { cachedPantry } from '@/hooks/usePantry';
 import { toastSaveFailed } from '@/lib/failureText';
 import { scheduleMealReminders } from '@/lib/mealPlanReminders';
+import { planChanged } from '@shared/lib/mealPlan/planChanged';
 import { findPlanGap, planGapSlot, type FoundPlanGap } from '@shared/lib/mealPlan/planGap';
 import { weekStartFor } from '@shared/lib/mealPlan/week';
 import { replacePlanMeal } from '@shared/lib/supabase/mealPlan';
@@ -47,6 +48,7 @@ export function usePlanGap(recipe: Recipe | null | undefined, enabled: boolean) 
     setGap(null);
     replacePlanMeal(userId, { date: gap.date, meal: gap.meal, recipeId, servings: gap.servings }, null).then(
       () => {
+        planChanged();
         void scheduleMealReminders(userId, t, cachedPantry(userId) ?? [], language);
         showToast(t('plan.add.done'));
       },

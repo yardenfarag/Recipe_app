@@ -130,6 +130,17 @@ describe('createPlanStore', () => {
     expect(at(plan)).toEqual(['a:good']);
   });
 
+  it('takes the guess away again when nothing fits the new allergies, even if the week cannot be read then', async () => {
+    const plan = await openWeek();
+    server.fetchCloudKitchenProfile.mockResolvedValue(kitchen({ otherAllergies: ['walnut'] }));
+    server.fetchMealPlan.mockRejectedValue(offline);
+    const library = Array.from({ length: 20 }, (_, index) => recipe(`bad${index}`, 'walnut'));
+    const onShown = vi.fn();
+    await plan.fill(request('reshuffle'), { ...cook, recipes: library }, { onlySlot: slot, exclude: ['r1'], known: kitchen(), onShown });
+    expect(onShown).toHaveBeenCalled();
+    expect(at(plan)?.some((row) => row.includes('bad'))).toBe(false);
+  });
+
   it('a meal just put in an empty slot can be removed before its save answers', async () => {
     rows = [];
     const plan = await openWeek();
