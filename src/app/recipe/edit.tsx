@@ -10,7 +10,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   type LayoutChangeEvent,
   Platform,
@@ -19,7 +18,9 @@ import {
 } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { TilesSkeleton } from '@/components/PageSkeletons';
 import { Button } from '@/components/ui/Button';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { Tile } from '@/components/ui/Tile';
 import { Radii } from '@/components/ui/tokens';
@@ -43,8 +44,10 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { COST_I18N_KEYS } from '@shared/lib/formatCostEstimate';
+import { saveFailedText } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { logTap } from '@/lib/interactionLog';
+import { rememberRecipe } from '@/lib/recipeCache';
 import { clearRecipeDraft, getRecipeDraft } from '@/lib/recipeDraft';
 import * as editor from '@shared/lib/recipeEditor';
 import type { EditorErrors, ErrorTarget, RecipeEditorState } from '@shared/lib/recipeEditor';
@@ -145,7 +148,6 @@ export default function RecipeEditScreen() {
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
   const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
-  const { colors } = useThemePreference();
   const isEdit = Boolean(id);
   const isImport = !isEdit && from === 'import';
   const title = isEdit
@@ -157,12 +159,12 @@ export default function RecipeEditScreen() {
   const [initial, setInitial] = useState<RecipeEditorState | null | undefined>(() =>
     isEdit || isImport ? undefined : editor.createEditorState(),
   );
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const isGuest = !authLoading && !user;
 
   const load = useCallback(async () => {
     if (!user || (!id && !isImport)) return;
-    setLoadError(null);
+    setLoadFailed(false);
     setInitial(undefined);
     try {
       if (isImport) {
@@ -174,9 +176,10 @@ export default function RecipeEditScreen() {
       setInitial(found ? editor.createEditorState(found) : null);
     } catch (err) {
       setInitial(null);
-      setLoadError(err instanceof Error ? err.message : t('recipe.loadFailed'));
+      console.warn('[recipe-editor] load failed', err);
+      setLoadFailed(true);
     }
-  }, [id, isImport, user, t]);
+  }, [id, isImport, user]);
 
   useEffect(() => {
     void load();
@@ -194,9 +197,9 @@ export default function RecipeEditScreen() {
 
   if (authLoading || ((isEdit || isImport) && initial === undefined && !isGuest)) {
     return (
-      <Screen edges={['left', 'right', 'bottom']} style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <Screen edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title }} />
-        <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loadingRecipe')} />
+        <TilesSkeleton style={{ paddingHorizontal: 20, paddingTop: 12 }} />
       </Screen>
     );
   }
@@ -219,12 +222,24 @@ export default function RecipeEditScreen() {
     return (
       <Screen edges={['left', 'right', 'bottom']} style={{ justifyContent: 'center', paddingHorizontal: 20 }}>
         <Stack.Screen options={{ title }} />
-        <Tile padding={24} style={{ alignItems: 'center', gap: 16 }}>
-          <Text align="center">{loadError ?? t('recipe.loadFailed')}</Text>
-          <Button variant="secondary" icon="refresh" trackId="recipe_editor.load_retry" onPress={() => void load()} style={{ alignSelf: 'center' }}>
-            {t('common.retry')}
-          </Button>
-        </Tile>
+        {loadFailed ? (
+          <ErrorState
+            trackId="recipe_editor.load"
+            title={t('recipe.loadFailedTitle')}
+            body={t('list.loadFailedBody')}
+            onRetry={() => void load()}
+          />
+        ) : (
+          <EmptyState
+            icon="restaurant-outline"
+            title={t('recipe.notFound')}
+            action={
+              <Button trackId="recipe_editor.back_to_library" onPress={() => router.dismissTo('/')}>
+                {t('states.backToLibrary')}
+              </Button>
+            }
+          />
+        )}
       </Screen>
     );
   }
@@ -235,6 +250,7 @@ export default function RecipeEditScreen() {
 function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: string }) {
   const { t } = useTranslation();
   const { language } = useLanguagePreference();
+  const { user } = useAuth();
   const navigation = useNavigation();
   const format = useEditorMessage();
 
@@ -305,6 +321,8 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
 
     switch (result.status) {
       case 'saved': {
+        // The recipe opens on this copy, before the server is asked again (PIN-198).
+        if (user) rememberRecipe(user.id, result.recipe);
         const next: Exit = state.mode === 'edit' ? { kind: 'back' } : { kind: 'open', recipeId: result.recipe.id };
         if (state.mode === 'import') {
           try {
@@ -339,8 +357,11 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
           router.push(SIGN_UP);
           return;
         }
-        setBanner({ kind: 'error', text: t('recipeEditor.saveFailed') });
-        announce(t('recipeEditor.saveFailed'));
+        {
+          const text = saveFailedText(null, t, t('recipeEditor.saveFailed'));
+          setBanner({ kind: 'error', text });
+          announce(text);
+        }
         scrollRef.current?.scrollTo({ y: 0, animated: true });
         return;
     }

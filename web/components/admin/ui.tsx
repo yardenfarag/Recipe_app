@@ -7,6 +7,7 @@ import { deltaOf } from "@shared/lib/adminDashboard";
 import { Sparkline } from "@/components/admin/charts";
 import { CookieMark } from "@/components/CookieMark";
 import { Button } from "@/components/ui/Button";
+import { Skeleton as KitSkeleton } from "@/components/ui/Skeleton";
 import { Tile, TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 
@@ -180,8 +181,9 @@ export function Thumb({ src, className }: { src: string | null; className?: stri
   return <img className={box("bg-element object-cover")} src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />;
 }
 
+/** The kit's Skeleton, with the corners of an admin card. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden data-skeleton className={cn("rounded-3xl bg-element motion-safe:animate-pulse", className)} />;
+  return <KitSkeleton className={cn("rounded-3xl", className)} />;
 }
 
 export type SegmentOption<T extends string | number> = { value: T; label: ReactNode; trackName?: string };

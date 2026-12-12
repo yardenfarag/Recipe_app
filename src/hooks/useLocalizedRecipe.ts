@@ -8,6 +8,7 @@ import {
   getGuestRecipeTranslation,
   upsertGuestRecipeTranslation,
 } from '@/lib/guestRecipes';
+import { cachedTranslationContent } from '@shared/lib/cachedTranslation';
 import { isRecipeLanguageCode, type RecipeLanguageCode } from '@shared/lib/recipeLanguages';
 import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
 import { serverErrorText, TRANSLATE_ERROR_KEYS } from '@shared/lib/serverErrors';
@@ -16,7 +17,7 @@ import {
   upsertRecipeTranslation,
 } from '@shared/lib/supabase/recipeTranslations';
 import type { ExtractedRecipe } from '@/lib/supabase/extractRecipe';
-import type { RecipeTranslationContent } from '@shared/types/recipe';
+import type { Recipe, RecipeTranslationContent } from '@shared/types/recipe';
 
 type LocalizedState = {
   display: RecipeTranslationContent;
@@ -29,11 +30,36 @@ type LocalizedState = {
   firstTranslation: boolean;
 };
 
+type ShownText = Pick<Recipe, 'title' | 'servings' | 'ingredients' | 'instructions'>;
+
+/** Translations kept on this phone with the saved copy of a recipe (src/lib/recipeCache.ts, PIN-198). */
+export type KeptTranslations = {
+  /** The kept translation of exactly this text, or null. */
+  read: (shown: ShownText, language: string) => RecipeTranslationContent | null;
+  keep: (shown: ShownText, language: string, content: RecipeTranslationContent) => void;
+};
+
+/** The kept translation into `language` as it is shown, or null when there is none or the recipe is in it already. */
+function readKept(
+  kept: KeptTranslations | undefined,
+  recipe: ExtractedRecipe,
+  language: string,
+): RecipeTranslationContent | null {
+  return kept ? cachedTranslationContent(recipe, language, kept.read(recipe, language)) : null;
+}
+
 /**
  * Resolves preferred-language overlay for a recipe (cache → translate → persist).
  * Canonical recipe fields stay untouched; callers persist overlays separately.
+ *
+ * With `kept`, a translation kept on this phone is shown at once, then checked against the server's quietly: no
+ * "Translating recipe…", and no error when there is no connection.
  */
-export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, recipeId?: string) {
+export function useLocalizedRecipe(
+  recipe: ExtractedRecipe | null | undefined,
+  recipeId?: string,
+  kept?: KeptTranslations,
+) {
   const { t } = useTranslation();
   const { language: preferredLanguage, ready } = useLanguagePreference();
   // Include ingredient/instruction content so swaps & remixes refresh overlays
@@ -50,6 +76,19 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
   const recipeRef = useRef(recipe);
   recipeRef.current = recipe;
 
+  const keptRef = useRef(kept);
+  keptRef.current = kept;
+
+  // Read while rendering, so a kept translation is there from the first frame.
+  const keptDisplay = useMemo(
+    () => (recipe && ready ? readKept(kept, recipe, preferredLanguage) : null),
+    // recipeKey stands for the recipe's text and the language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recipeKey, ready, kept],
+  );
+  const keptDisplayRef = useRef(keptDisplay);
+  keptDisplayRef.current = keptDisplay;
+
   const persistTranslation = useCallback(
     async (language: string, content: RecipeTranslationContent) => {
       if (!recipeId) return;
@@ -57,6 +96,7 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
         await upsertGuestRecipeTranslation(recipeId, language, content);
       } else {
         await upsertRecipeTranslation(recipeId, language, content);
+        if (recipeRef.current) keptRef.current?.keep(recipeRef.current, language, content);
       }
     },
     [recipeId],
@@ -103,6 +143,31 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
     }
 
     const id = ++runId.current;
+    const fromPhone = keptDisplayRef.current;
+    if (fromPhone && isRecipeLanguageCode(preferredLanguage)) {
+      const showKept = (display: RecipeTranslationContent) =>
+        setState({
+          display,
+          activeLanguage: preferredLanguage,
+          translating: false,
+          error: null,
+          openedFor,
+          firstTranslation: false,
+        });
+      showKept(fromPhone);
+      // The server's may be newer. Without an answer, the kept one stays.
+      void loadCached(preferredLanguage)
+        .then((latest) => {
+          if (id !== runId.current || !latest) return;
+          const content = cachedTranslationContent(current, preferredLanguage, latest);
+          if (!content || JSON.stringify(content) === JSON.stringify(fromPhone)) return;
+          keptRef.current?.keep(current, preferredLanguage, latest);
+          showKept(content);
+        })
+        .catch(() => undefined);
+      return;
+    }
+
     // A swap or remix on a recipe already on screen translates again under the in-page notice; only opening it
     // (or switching language) waits with the screen's "Translating recipe…".
     setState((prev) => ({
@@ -117,6 +182,7 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
     void (async () => {
       try {
         const cached = await loadCached(preferredLanguage);
+        if (cached) keptRef.current?.keep(current, preferredLanguage, cached);
         const result = await ensureRecipeTranslation({
           recipe: {
             title: current.title,
@@ -218,10 +284,12 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
     recipe != null &&
     ready &&
     resolveRecipeSourceLanguage(recipe) !== preferredLanguage &&
+    !keptDisplay &&
     (state == null || state.openedFor !== openedFor || state.firstTranslation);
 
   // Memoised: RecipeView re-syncs whenever this object changes identity.
-  const display = state?.display;
+  const shown = state?.openedFor === openedFor ? state : null;
+  const display = shown?.display ?? keptDisplay ?? state?.display;
   const displayContent = useMemo(
     () =>
       display
@@ -235,7 +303,12 @@ export function useLocalizedRecipe(recipe: ExtractedRecipe | null | undefined, r
   return {
     preferredLanguage,
     displayContent,
-    activeLanguage: state?.activeLanguage ?? null,
+    activeLanguage:
+      shown || !keptDisplay
+        ? (state?.activeLanguage ?? null)
+        : isRecipeLanguageCode(preferredLanguage)
+          ? preferredLanguage
+          : null,
     translating: state?.translating ?? false,
     /** Opening a recipe written in another language: show "Translating recipe…" instead of the recipe. */
     waitingForTranslation,

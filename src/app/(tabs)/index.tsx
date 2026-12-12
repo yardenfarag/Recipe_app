@@ -22,6 +22,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useTranslation } from 'react-i18next';
 
 import { AddToCollectionModal } from '@/components/AddToCollectionModal';
+import { AddRecipesToCollectionModal } from '@/components/AddRecipesToCollectionModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CookieMark } from '@/components/CookieMark';
 import { CookVerdictCard } from '@/components/CookVerdictCard';
@@ -29,15 +30,16 @@ import { FridgeMatchModal } from '@/components/FridgeMatchModal';
 import { LibraryLayoutToggle } from '@/components/LibraryLayoutToggle';
 import { TonightsPick, useTonightsPick } from '@/components/LibraryTiles';
 import { NameEditModal } from '@/components/NameEditModal';
+import { OfflineNote } from '@/components/OfflineNote';
+import { LibrarySkeleton, RecipeCardsSkeleton } from '@/components/PageSkeletons';
 import { RecipeActionsMenu } from '@/components/RecipeActionsMenu';
 import { LibrarySearchBar, RecipeLibraryToolbar } from '@/components/RecipeLibraryToolbar';
 import { RecipeListRow } from '@/components/RecipeListRow';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
-import { CookieLoader } from '@/components/ui/CookieLoader';
 import { IconButton } from '@/components/ui/IconButton';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
-import { Tile } from '@/components/ui/Tile';
 import { TopBar } from '@/components/ui/TopBar';
 import { LibraryTabs } from '@/components/LibraryTabs';
 import { useTonightPlanned } from '@/hooks/useTonightPlanned';
@@ -52,8 +54,11 @@ import { useStaples } from '@/hooks/useStaples';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
+import { alertSaveFailed } from '@/lib/failureText';
 import { removeGuestRecipe, renameGuestRecipe } from '@/lib/guestRecipes';
+import { useOffline } from '@/lib/network';
 import { openRecipeEditor } from '@/lib/openRecipeEditor';
+import { logLibraryFirstShown } from '@/lib/startTiming';
 import { rankCookTonight } from '@shared/lib/cookTonight';
 import {
   applyQuickFilters,
@@ -98,19 +103,29 @@ export default function HomeScreen() {
     loading,
     loadingMore,
     total,
+    fromSavedCopy,
     error,
     refresh,
     loadMore,
     ensureAllLoaded,
     patchRecipe,
+    removeRecipe,
     toggleFavorite,
-  } = useRecipes({ pageSize: 40 });
+  } = useRecipes({ paged: true });
+  const offline = useOffline();
+  const hasRecipes = !loading && recipes.length > 0;
+  useEffect(() => {
+    if (hasRecipes) logLibraryFirstShown(fromSavedCopy ? 'saved' : 'network');
+    // Only the first time recipes show.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasRecipes]);
   const {
     collections,
     createCollection,
     renameCollection,
     deleteCollection,
     setMembershipsForRecipe,
+    addRecipesToCollection,
     collectionsForRecipe,
   } = useCollections();
   const { colors } = useThemePreference();
@@ -141,6 +156,7 @@ export default function HomeScreen() {
   const [cookTonight, setCookTonight] = useState(false);
   const [fridgeOpen, setFridgeOpen] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [fillCollectionId, setFillCollectionId] = useState<string | null>(null);
   const [nameModal, setNameModal] = useState<CollectionNameModalState>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [menuRecipe, setMenuRecipe] = useState<Recipe | null>(null);
@@ -193,7 +209,8 @@ export default function HomeScreen() {
     }
   }, [params.saved, t]);
 
-  const showRefreshFailed = Boolean(error) && recipes.length > 0;
+  // Offline has its own note.
+  const showRefreshFailed = Boolean(error) && recipes.length > 0 && !offline;
   useEffect(() => {
     if (showRefreshFailed) announce(t('library.refreshFailed'));
   }, [showRefreshFailed, t]);
@@ -386,7 +403,7 @@ export default function HomeScreen() {
       setNameModal(null);
       setDeleteCollectionId(null);
     } catch (err) {
-      Alert.alert(t('library.couldNotDelete'), translateAppError(err, t));
+      alertSaveFailed(err, t, t('library.couldNotDelete'), translateAppError(err, t));
     } finally {
       setDeletingCollection(false);
     }
@@ -397,7 +414,7 @@ export default function HomeScreen() {
       try {
         await toggleFavorite(recipe);
       } catch (err) {
-        Alert.alert(t('recipe.favoriteFailedTitle'), translateAppError(err, t));
+        alertSaveFailed(err, t, t('recipe.favoriteFailedTitle'), translateAppError(err, t));
       }
     },
     [t, toggleFavorite],
@@ -460,14 +477,15 @@ export default function HomeScreen() {
       } else {
         await deleteRecipe(deleteTarget.id);
       }
+      removeRecipe(deleteTarget.id);
       setDeleteTarget(null);
       refresh();
     } catch (err) {
-      Alert.alert(t('library.couldNotDelete'), translateAppError(err, t));
+      alertSaveFailed(err, t, t('library.couldNotDelete'), translateAppError(err, t));
     } finally {
       setDeletingRecipe(false);
     }
-  }, [deleteTarget, refresh, t]);
+  }, [deleteTarget, refresh, removeRecipe, t]);
 
   const openRecipe = useCallback((recipe: Recipe) => {
     router.push(`/recipe/${recipe.id}`);
@@ -532,6 +550,7 @@ export default function HomeScreen() {
     <View style={{ gap: 16, paddingBottom: 16 }}>
       <TopBar />
       <LibraryTabs current="library" />
+      <OfflineNote />
       {backToRecipeId ? (
         <Button
           variant="secondary"
@@ -647,7 +666,7 @@ export default function HomeScreen() {
     ? collections.find((c) => c.id === deleteCollectionId)
     : null;
 
-  // Until the first load for whoever is signed in comes back, a loading cookie, never "Your Library is empty".
+  // Until the first load for whoever is signed in comes back, the outline of the page, never "Your Library is empty".
   // Signed out, the Library has nothing to show: the onboarding gate is about to send them to sign-in.
   if (loading || !user) {
     return (
@@ -657,8 +676,8 @@ export default function HomeScreen() {
           <TopBar />
           <LibraryTabs current="library" />
         </View>
-        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER, paddingBottom: 80 }}>
-          <CookieLoader label={t('a11y.loadingRecipes')} caption={t('library.opening')} />
+        <View style={{ flex: 1, overflow: 'hidden', paddingHorizontal: GUTTER, paddingTop: 16 }}>
+          <LibrarySkeleton columns={numColumns} />
         </View>
       </Screen>
     );
@@ -673,31 +692,12 @@ export default function HomeScreen() {
           <LibraryTabs current="library" />
         </View>
         <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER, paddingBottom: 40 }}>
-          <Tile padding={24} style={{ alignItems: 'center', gap: 12 }}>
-            <View
-              accessible={false}
-              importantForAccessibility="no-hide-descendants"
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: 32,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.dangerSoft,
-              }}
-            >
-              <KitIcon icon="cloud-offline-outline" color={colors.danger} size={30} />
-            </View>
-            <Text variant="h2" align="center">
-              {t('library.loadFailedTitle')}
-            </Text>
-            <Text variant="bodySmall" tone="muted" align="center">
-              {error}
-            </Text>
-            <Button trackId="library.error.try_again" onPress={() => refresh()} style={{ alignSelf: 'center', marginTop: 4 }}>
-              {t('common.tryAgainAction')}
-            </Button>
-          </Tile>
+          <ErrorState
+            trackId="library.error"
+            title={t('library.loadFailedTitle')}
+            body={t('list.loadFailedBody')}
+            onRetry={() => void refresh()}
+          />
         </View>
       </Screen>
     );
@@ -712,75 +712,142 @@ export default function HomeScreen() {
           <LibraryTabs current="library" />
         </View>
         <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER, paddingBottom: 40 }}>
-          <Tile padding={24} style={{ gap: 14 }}>
-            <View
-              accessible={false}
-              importantForAccessibility="no-hide-descendants"
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: 20,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.primarySoft,
-              }}
-            >
-              <CookieMark size={36} color={colors.primaryText} />
-            </View>
-            <Text variant="h1">{t('library.emptyTitle')}</Text>
-            <Text variant="body" tone="muted">
-              {t('library.emptyBody')}
+          <EmptyState
+            icon={<CookieMark size={36} color={colors.primaryText} />}
+            title={t('library.emptyTitle')}
+            body={t('library.emptyBody')}
+            action={
+              <Button trackId="library.empty.add_recipe" size="lg" icon="add" onPress={() => router.push('/add')}>
+                {t('library.snapFirst')}
+              </Button>
+            }
+            second={
+              <Button variant="link" trackId="library.empty.from_hub" onPress={() => router.navigate('/hub')}>
+                {t('states.pickFromHub')}
+              </Button>
+            }
+          />
+          {/* The fastest way in: share from the app the video is in. */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 20 }}>
+            <KitIcon icon="share-outline" color={colors.primaryText} size={20} />
+            <Text variant="bodySmall" tone="muted" style={{ flex: 1 }}>
+              {t('snapNm.shareTip')}
             </Text>
-            <Button
-              trackId="library.empty.add_recipe"
-              size="lg"
-              fullWidth
-              icon="add"
-              onPress={() => router.push('/add')}
-              style={{ marginTop: 6 }}
-            >
-              {t('library.snapFirst')}
-            </Button>
-            <Button
-              variant="link"
-              trackId="library.empty.write_recipe"
-              onPress={() => openRecipeEditor({ signedIn: Boolean(user) })}
-              style={{ alignSelf: 'center' }}
-            >
-              {t('recipeEditor.entry.libraryEmptyLink')}
-            </Button>
-            {/* The fastest way in: share from the app the video is in. */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                gap: 12,
-                marginTop: 4,
-                paddingTop: 16,
-                borderTopWidth: 1,
-                borderTopColor: colors.border,
-              }}
-            >
-              <KitIcon icon="share-outline" color={colors.primaryText} size={20} />
-              <Text variant="bodySmall" tone="muted" style={{ flex: 1 }}>
-                {t('snapNm.shareTip')}
-              </Text>
-            </View>
-          </Tile>
+          </View>
         </View>
       </Screen>
     );
   }
 
-  const noResults: { icon: IconName; title: string; body: string } = cookTonight
-    ? { icon: 'flame-outline', title: t('library.noCookTonight'), body: t('library.noCookTonightHint') }
-    : favoritesOnly &&
-        !deferredSearch &&
-        selectedTags.length === 0 &&
-        selectedCollectionId == null &&
-        quick.length === 0
-      ? { icon: 'heart-outline', title: t('library.noFavorites'), body: t('library.noFavoritesHint') }
-      : { icon: 'search-outline', title: t('library.noMatches'), body: t('library.noMatchesHint') };
+  const query = deferredSearch.trim();
+  const otherFilters =
+    selectedTags.length > 0 || selectedCollectionId != null || favoritesOnly || cookTonight || quick.length > 0;
+  const onlyFilter = (on: boolean, count: number) =>
+    on &&
+    !query &&
+    selectedTags.length + quick.length + Number(selectedCollectionId != null) + Number(favoritesOnly) + Number(cookTonight) ===
+      count;
+  const openCollection = collections.find((c) => c.id === selectedCollectionId) ?? null;
+
+  const showAll = (
+    <Button trackId="library.filters.clear" onPress={clearFilters}>
+      {t('states.showAll')}
+    </Button>
+  );
+
+  /** Nothing fits what was asked for: what to do about it depends on what that was (PIN-197). */
+  function noResults(): ReactNode {
+    if (query) {
+      return (
+        <EmptyState
+          icon="search-outline"
+          title={t('states.searchTitle', { query })}
+          body={t('states.searchBody')}
+          action={
+            <Button
+              trackId="library.no_results.search_hub"
+              icon="search-outline"
+              onPress={() => router.navigate({ pathname: '/hub', params: { q: query } })}
+            >
+              {t('states.searchHub')}
+            </Button>
+          }
+          second={
+            <Button variant="link" trackId="library.filters.clear" onPress={clearFilters}>
+              {otherFilters ? t('library.clearFilters') : t('library.clearSearch')}
+            </Button>
+          }
+        />
+      );
+    }
+    if (openCollection && openCollection.recipeIds.length === 0 && onlyFilter(true, 1)) {
+      return (
+        <EmptyState
+          icon="albums-outline"
+          title={t('states.collectionTitle', { name: openCollection.name })}
+          body={t('states.collectionBody')}
+          action={
+            <Button trackId="library.collection_empty.add" icon="add" onPress={() => {
+                void ensureAllLoaded();
+                setFillCollectionId(openCollection.id);
+              }}>
+              {t('states.collectionAction')}
+            </Button>
+          }
+        />
+      );
+    }
+    if (onlyFilter(quick.includes('cooked'), 1)) {
+      return (
+        <EmptyState
+          icon="restaurant-outline"
+          title={t('states.cookedTitle')}
+          body={t('states.cookedBody')}
+          action={
+            pick ? (
+              <Button trackId="library.cooked_empty.cook_pick" onPress={() => router.push(`/recipe/${pick.id}?cook=1`)}>
+                {t('states.cookedAction')}
+              </Button>
+            ) : (
+              showAll
+            )
+          }
+        />
+      );
+    }
+    if (cookTonight) {
+      return (
+        <EmptyState
+          icon="flame-outline"
+          title={t('library.noCookTonight')}
+          body={t('library.noCookTonightHint')}
+          action={showAll}
+        />
+      );
+    }
+    if (onlyFilter(favoritesOnly, 1)) {
+      return (
+        <EmptyState
+          icon="heart-outline"
+          title={t('library.noFavorites')}
+          body={t('library.noFavoritesHint')}
+          action={showAll}
+        />
+      );
+    }
+    return (
+      <EmptyState
+        icon="search-outline"
+        title={t('library.noMatches')}
+        body={t('library.noMatchesHint')}
+        action={
+          <Button trackId="library.filters.clear" onPress={clearFilters}>
+            {t('library.clearFilters')}
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <Screen tabScreen>
@@ -797,7 +864,7 @@ export default function HomeScreen() {
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
-          loadingMore ? (
+          loadingMore && lines.length > 0 ? (
             <ActivityIndicator
               style={{ paddingVertical: 16 }}
               color={colors.primaryText}
@@ -807,36 +874,12 @@ export default function HomeScreen() {
         }
         ListEmptyComponent={
           hasActiveFilters ? (
-            <Tile padding={24} style={{ alignItems: 'center', gap: 10 }} accessibilityLiveRegion="polite">
-              <View
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 28,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: colors.backgroundElement,
-                }}
-              >
-                <KitIcon icon={noResults.icon} color={colors.textSecondary} size={26} />
-              </View>
-              <Text variant="h3" align="center">
-                {noResults.title}
-              </Text>
-              <Text variant="bodySmall" tone="muted" align="center">
-                {noResults.body}
-              </Text>
-              <Button
-                variant="secondary"
-                trackId="library.filters.clear"
-                onPress={clearFilters}
-                style={{ alignSelf: 'center', marginTop: 6 }}
-              >
-                {t('library.clearFilters')}
-              </Button>
-            </Tile>
+            // The rest of the Library is still on its way, and may have it.
+            loadingMore ? (
+              <RecipeCardsSkeleton columns={numColumns} />
+            ) : (
+              <View accessibilityLiveRegion="polite">{noResults()}</View>
+            )
           ) : null
         }
         contentContainerStyle={{
@@ -985,6 +1028,12 @@ export default function HomeScreen() {
             </Button>
           ) : null
         }
+      />
+      <AddRecipesToCollectionModal
+        collection={collections.find((c) => c.id === fillCollectionId) ?? null}
+        recipes={recipes}
+        onClose={() => setFillCollectionId(null)}
+        onAdd={addRecipesToCollection}
       />
       <FridgeMatchModal
         visible={fridgeOpen}

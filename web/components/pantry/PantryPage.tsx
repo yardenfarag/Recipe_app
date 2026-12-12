@@ -13,10 +13,11 @@ import { PANTRY_PLACES, type PantryItem, type PantryPlace } from "@shared/types/
 import { AvatarStack } from "@/components/household/HouseholdAvatar";
 import { PLACE_ICONS, whenText } from "@/components/pantry/places";
 import { StaplesCard } from "@/components/pantry/StaplesCard";
+import { CardsSkeleton } from "@/components/PageSkeletons";
 import { AddItemField, RemovableChip } from "@/components/settings/controls";
 import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { useHousehold } from "@/lib/household/HouseholdProvider";
@@ -83,7 +84,7 @@ export function PantryPage() {
         {pantry.failed ? (
           <ErrorState body={t("pantry.loadFailed")} trackId="pantry.load_error" onRetry={() => void pantry.reload()} />
         ) : !items ? (
-          <LoadingState />
+          <CardsSkeleton />
         ) : items.length === 0 ? (
           <Tile>
             <EmptyState icon={<Camera aria-hidden />} title={t("pantry.emptyTitle")} body={t("pantry.emptyBody")} action={scanLink} />

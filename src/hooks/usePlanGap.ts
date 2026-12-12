@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { cachedPantry } from '@/hooks/usePantry';
+import { saveFailedText } from '@/lib/failureText';
 import { scheduleMealReminders } from '@/lib/mealPlanReminders';
 import { findPlanGap, planGapSlot, type FoundPlanGap } from '@shared/lib/mealPlan/planGap';
 import { weekStartFor } from '@shared/lib/mealPlan/week';
@@ -49,8 +50,8 @@ export function usePlanGap(recipe: Recipe | null | undefined, enabled: boolean) 
       void scheduleMealReminders(userId, t, cachedPantry(userId) ?? [], language);
       setGap(null);
       showToast(t('plan.add.done'));
-    } catch {
-      showToast(t('plan.add.failed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('plan.add.failed')), 'error');
     } finally {
       setAdding(false);
     }

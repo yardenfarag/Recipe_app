@@ -14,6 +14,7 @@ import { useHousehold } from '@/hooks/useHousehold';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { dismissHouseholdPromo, householdPromoDismissed } from '@/lib/householdDiscovery';
 import { formatSendAgain, joinNames } from '@/lib/householdHelpers';
 import { goingShoppingAvailableAt, isShared, otherMembers } from '@shared/lib/household';
@@ -140,7 +141,7 @@ export function HouseholdStrip() {
       } else if (err instanceof HouseholdError && err.code === 'alone') {
         void refresh();
       } else {
-        showToast(t('household.shopping.failed'), 'error');
+        showToast(saveFailedText(err, t, t('household.shopping.failed')), 'error');
       }
     } finally {
       setSending(false);

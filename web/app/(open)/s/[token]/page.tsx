@@ -10,12 +10,13 @@ import { serverErrorText, SHARE_ERROR_KEYS } from "@shared/lib/serverErrors";
 import { showToast } from "@shared/lib/toast";
 
 import { useAuth } from "@/components/AuthProvider";
+import { RecipeSkeleton } from "@/components/PageSkeletons";
 import { RecipeView } from "@/components/recipe/RecipeView";
 import { useSignInHere } from "@/components/shell/OpenShell";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { usePageTitle } from "@/components/ui/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { ShareSaveError, useSharedRecipe } from "@/lib/share/useSharedRecipe";
 import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
@@ -67,7 +68,7 @@ export default function SharedRecipePage() {
   // A guest who pressed Save signed up (or in) and came back: save it now.
   const { pending: savingAfterSignIn } = useSaveAfterSignIn({ ready, save: () => void save() });
 
-  if (state.status === "loading") return <LoadingState label={t("recipe.shareLoading")} />;
+  if (state.status === "loading") return <RecipeSkeleton label={t("recipe.shareLoading")} />;
   if (state.status === "missing") {
     return (
       <EmptyState
@@ -75,8 +76,9 @@ export default function SharedRecipePage() {
         title={t("recipe.shareNotFound")}
         body={t("web.share.notFoundBody")}
         action={
+          // A guest has no Library; signing up is in the bar above.
           user ? (
-            <Link href="/" data-track="shared_recipe.go_home" className={buttonClasses({ variant: "secondary" })}>
+            <Link href="/" data-track="shared_recipe.go_home" className={buttonClasses({ variant: "primary" })}>
               {t("recipe.goToLibrary")}
             </Link>
           ) : null

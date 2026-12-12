@@ -9,11 +9,13 @@ import { HouseholdAvatarPicker } from '@/components/household/HouseholdAvatarPic
 import { HouseholdEditSheet } from '@/components/household/HouseholdEditSheet';
 import { HouseholdShares, InvitePasteTile } from '@/components/household/HouseholdParts';
 import { InviteSheet } from '@/components/household/InviteSheet';
+import { TilesSkeleton } from '@/components/PageSkeletons';
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
 import { SettingsGroup, SettingsRow } from '@/components/SettingsMenu';
 import { TextField } from '@/components/text-input';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileBadge, TileLabel } from '@/components/ui/Tile';
 import { HAIRLINE, KitIcon } from '@/components/ui/tokens';
@@ -23,6 +25,7 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { askConfirm } from '@/lib/dialog';
+import { saveFailedText } from '@/lib/failureText';
 import { markHouseholdRowSeen } from '@/lib/householdDiscovery';
 import { formatShortDate, joinNames } from '@/lib/householdHelpers';
 import { isHouseholdFull, isShared, otherMembers, suggestDisplayName } from '@shared/lib/household';
@@ -52,7 +55,6 @@ import { logSetting } from '@/lib/interactionLog';
  */
 export default function HouseholdScreen() {
   const { t } = useTranslation();
-  const { colors } = useThemePreference();
   const { user, loading: authLoading } = useAuth();
   const { household, status, refresh } = useHousehold();
   const [invite, setInvite] = useState<{ open: boolean; afterCreate: boolean }>({ open: false, afterCreate: false });
@@ -94,7 +96,7 @@ export default function HouseholdScreen() {
   if (authLoading || (!household && status !== 'failed')) {
     return (
       <SettingsDetailScreen>
-        <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} style={{ paddingVertical: 40 }} />
+        <TilesSkeleton tiles={3} />
       </SettingsDetailScreen>
     );
   }
@@ -102,14 +104,7 @@ export default function HouseholdScreen() {
   if (!household) {
     return (
       <SettingsDetailScreen>
-        <Tile padding={20} style={{ gap: 12 }}>
-          <Text variant="bodySmall" tone="danger" accessibilityLiveRegion="polite">
-            {t('household.loadError')}
-          </Text>
-          <Button trackId="household.retry" variant="secondary" icon="refresh" onPress={() => void refresh()}>
-            {t('common.tryAgainAction')}
-          </Button>
-        </Tile>
+        <ErrorState trackId="household" body={t('household.loadError')} onRetry={() => void refresh()} />
       </SettingsDetailScreen>
     );
   }
@@ -184,7 +179,7 @@ function SetUpHousehold({ household, onCreated }: { household: Household; onCrea
       if (err instanceof HouseholdError && err.code === 'name_required') {
         setNameError(t('household.setup.nameRequired'));
       } else {
-        showToast(t('household.saveError'), 'error');
+        showToast(saveFailedText(err, t, t('household.saveError')), 'error');
       }
     } finally {
       setCreating(false);
@@ -275,8 +270,8 @@ function ManageHousehold({ household, onInvite }: { household: Household; onInvi
       apply(await removeHouseholdMember(member.userId));
       showToast(t('household.manage.removed', { name: member.displayName }));
       announce(t('household.manage.removed', { name: member.displayName }));
-    } catch {
-      showToast(t('household.saveError'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('household.saveError')), 'error');
     } finally {
       setRemoving(null);
     }
@@ -296,8 +291,8 @@ function ManageHousehold({ household, onInvite }: { household: Household; onInvi
       apply(await leaveHousehold());
       showToast(t('household.manage.left', { name }));
       announce(t('household.manage.left', { name }));
-    } catch {
-      showToast(t('household.saveError'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('household.saveError')), 'error');
     } finally {
       setLeaving(false);
     }
@@ -526,8 +521,8 @@ function MyNameTile({ household }: { household: Household }) {
       logSetting('household_name');
       setDirty(false);
       showToast(t('household.manage.saved'));
-    } catch {
-      showToast(t('household.saveError'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('household.saveError')), 'error');
     } finally {
       setSaving(false);
     }

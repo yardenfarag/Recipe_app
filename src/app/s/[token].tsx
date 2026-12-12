@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { RecipeSkeleton } from '@/components/PageSkeletons';
 import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
@@ -30,6 +32,7 @@ export default function SharedRecipeScreen() {
   // What the server said, turned into words at render so they follow the app language.
   const [loadError, setLoadError] = useState<{ code?: string; message?: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const claimInFlight = useRef(false);
@@ -62,7 +65,7 @@ export default function SharedRecipeScreen() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [attempt, token]);
 
   const saveToLibrary = useCallback(async () => {
     if (!token?.trim() || claimInFlight.current) return false;
@@ -113,12 +116,7 @@ export default function SharedRecipeScreen() {
   if (loading || authLoading) {
     return (
       <Screen edges={['bottom']}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 }}>
-          <ActivityIndicator color={colors.primary} />
-          <Text variant="bodySmall" tone="muted" align="center">
-            {t('recipe.shareLoading')}
-          </Text>
-        </View>
+        <RecipeSkeleton />
       </Screen>
     );
   }
@@ -126,15 +124,23 @@ export default function SharedRecipeScreen() {
   if (loadError || !recipe) {
     return (
       <Screen edges={['bottom']}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 24 }}>
-          <Text variant="body" align="center">
-            {loadError
-              ? serverErrorText(loadError, t, language, 'serverErrors.shareUnavailable', SHARE_ERROR_KEYS)
-              : t('recipe.shareNotFound')}
-          </Text>
-          <Button trackId="shared_recipe.go_home" onPress={() => router.dismissTo('/')}>
-            {t('recipe.goToLibrary')}
-          </Button>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 16 }}>
+          <ErrorState
+            trackId="shared_recipe.load"
+            title={t('recipe.loadFailedTitle')}
+            body={
+              loadError
+                ? serverErrorText(loadError, t, language, 'serverErrors.shareUnavailable', SHARE_ERROR_KEYS)
+                : t('recipe.shareNotFound')
+            }
+            // A link that is gone stays gone.
+            onRetry={loadError && loadError.code !== 'share_not_found' ? () => setAttempt((n) => n + 1) : undefined}
+            second={
+              <Button variant="link" trackId="shared_recipe.go_home" onPress={() => router.dismissTo('/')}>
+                {t('recipe.goToLibrary')}
+              </Button>
+            }
+          />
         </View>
       </Screen>
     );

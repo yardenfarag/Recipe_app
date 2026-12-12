@@ -1,8 +1,9 @@
 import { router, type Href } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
 import { PantrySignInPrompt } from '@/components/pantry/PantryParts';
 import { SheetModal } from '@/components/SheetModal';
 import { Button } from '@/components/ui/Button';
@@ -16,6 +17,7 @@ import { usePantry } from '@/hooks/usePantry';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
+import { saveFailedText } from '@/lib/failureText';
 import { daysSinceLastScan, pantryWhen } from '@/lib/pantryHelpers';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
 import { PANTRY_STALE_DAYS, pantryHomeNames, rankCookable, type CookableRecipe } from '@shared/lib/pantry';
@@ -82,8 +84,8 @@ function CookMatches({ recipes, onClose }: { recipes: Recipe[]; onClose: () => v
       await addFromRecipe(ingredients, match.recipe.id);
       setAdded((current) => ({ ...current, [match.recipe.id]: ingredients.length }));
       showToast(t('pantry.cook.added', { count: ingredients.length }));
-    } catch {
-      showToast(t('addToList.failed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('addToList.failed')), 'error');
     } finally {
       setAdding(null);
     }
@@ -101,7 +103,7 @@ function CookMatches({ recipes, onClose }: { recipes: Recipe[]; onClose: () => v
       </Notice>
     );
   } else if (status === 'loading' && items.length === 0) {
-    body = <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} style={{ paddingVertical: 32 }} />;
+    body = <RecipeCardsSkeleton columns={1} />;
   } else if (status === 'failed') {
     body = (
       <Notice text={t('pantry.cook.failed')} tone="danger">
@@ -143,9 +145,19 @@ function CookMatches({ recipes, onClose }: { recipes: Recipe[]; onClose: () => v
           </View>
         ) : null}
         {ranked.length === 0 ? (
-          <Text variant="bodySmall" tone="muted" accessibilityLiveRegion="polite">
-            {t('pantry.cook.noMatches')}
-          </Text>
+          <Notice text={t('pantry.cook.noMatches')}>
+            <Button trackId="cook_match.none.snap" fullWidth icon="add" onPress={() => go('/add')}>
+              {t('hub.snapFirst')}
+            </Button>
+            <Button
+              trackId="cook_match.none.pantry"
+              variant="link"
+              onPress={() => go('/settings/pantry')}
+              style={{ alignSelf: 'center' }}
+            >
+              {t('states.openPantry')}
+            </Button>
+          </Notice>
         ) : (
           ranked.map((match) => {
             const title = match.recipe.display_title ?? match.recipe.title;

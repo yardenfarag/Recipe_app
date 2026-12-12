@@ -1,17 +1,19 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Edge } from 'react-native-safe-area-context';
 
+import { RecipeSkeleton } from '@/components/PageSkeletons';
 import { RecipeView } from '@/components/RecipeView';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
-import { useThemePreference } from '@/hooks/useThemePreference';
 import { saveAfterSignInPath } from '@/lib/authReturnPath';
+import { alertSaveFailed } from '@/lib/failureText';
 import { cachedTranslationContent } from '@shared/lib/cachedTranslation';
 import { recipeCardToExtracted } from '@shared/lib/recipeCardMap';
 import { isRecipeLanguageCode } from '@shared/lib/recipeLanguages';
@@ -36,7 +38,6 @@ export default function HubRecipeScreen() {
   // so the recipe is added once they're back and signed in.
   const saveAfterAuth = useRef(save === '1');
   const { session, loading: authLoading } = useAuth();
-  const { colors } = useThemePreference();
   const { language, ready: languageReady } = useLanguagePreference();
   const navigation = useNavigation();
 
@@ -45,25 +46,24 @@ export default function HubRecipeScreen() {
   const [translation, setTranslation] = useState<{ language: string; content: RecipeTranslationContent } | null>(null);
   const [existingRecipeId, setExistingRecipeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [claiming, setClaiming] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       if (!id?.trim()) {
-        setLoadError(t('hub.notFound'));
         setLoading(false);
         return;
       }
       setLoading(true);
-      setLoadError(null);
+      setLoadFailed(false);
       try {
         const next = await fetchHubCard(id.trim());
         if (cancelled) return;
         if (!next) {
           setCard(null);
-          setLoadError(t('hub.notFound'));
           setLoading(false);
           return;
         }
@@ -83,7 +83,8 @@ export default function HubRecipeScreen() {
         }
       } catch (err) {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : t('hub.notFound'));
+          console.warn('[hub] recipe load failed', err);
+          setLoadFailed(true);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -94,7 +95,7 @@ export default function HubRecipeScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, language, languageReady, session?.user, t]);
+  }, [attempt, id, language, languageReady, session?.user]);
 
   const recipe = useMemo(() => (card ? recipeCardToExtracted(card) : null), [card]);
   // Units in the app language and the card's own grams/spoons, as a saved recipe's cached translation is shown.
@@ -128,10 +129,7 @@ export default function HubRecipeScreen() {
       const recipeId = await claimHubCard(card.id);
       router.replace(`/recipe/${recipeId}`);
     } catch (err) {
-      Alert.alert(
-        t('hub.addFailedTitle'),
-        translateAppError(err, t),
-      );
+      alertSaveFailed(err, t, t('hub.addFailedTitle'), translateAppError(err, t));
     } finally {
       setClaiming(false);
     }
@@ -150,28 +148,39 @@ export default function HubRecipeScreen() {
   if (loading || authLoading || !languageReady) {
     return (
       <Screen edges={screenEdges}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} />
-        </View>
+        <RecipeSkeleton />
       </Screen>
     );
   }
 
-  if (loadError || !card || !recipe) {
+  if (!card || !recipe) {
+    // dismissTo, not replace: replace put a second set of tabs on top of the first one.
+    const toHub = () => router.dismissTo('/hub');
     return (
-      <Screen edges={screenEdges}>
-        <View
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 24 }}
-          accessibilityLiveRegion="polite"
-        >
-          <Text variant="body" tone="muted" align="center">
-            {loadError ?? t('hub.notFound')}
-          </Text>
-          {/* dismissTo, not replace: replace put a second set of tabs on top of the first one. */}
-          <Button trackId="hub_recipe.back_to_hub" icon="chevron-back" onPress={() => router.dismissTo('/hub')}>
-            {t('hub.backToHub')}
-          </Button>
-        </View>
+      <Screen edges={screenEdges} style={{ justifyContent: 'center', padding: 16 }}>
+        {loadFailed ? (
+          <ErrorState
+            trackId="hub_recipe.load"
+            title={t('recipe.loadFailedTitle')}
+            body={t('list.loadFailedBody')}
+            onRetry={() => setAttempt((n) => n + 1)}
+            second={
+              <Button variant="link" trackId="hub_recipe.back_to_hub" onPress={toHub}>
+                {t('hub.backToHub')}
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon="compass-outline"
+            title={t('hub.notFound')}
+            action={
+              <Button trackId="hub_recipe.back_to_hub" onPress={toHub}>
+                {t('hub.backToHub')}
+              </Button>
+            }
+          />
+        )}
       </Screen>
     );
   }

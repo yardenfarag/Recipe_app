@@ -13,6 +13,7 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { askConfirm } from '@/lib/dialog';
+import { saveFailedText } from '@/lib/failureText';
 import { formatShortDate, inviteExpired, whatsappUrls } from '@/lib/householdHelpers';
 import { isHouseholdFull } from '@shared/lib/household';
 import {
@@ -153,8 +154,8 @@ export function InviteSheet({
       showToast(t('household.invite.stopped'));
       announce(t('household.invite.stopped'));
       void refresh();
-    } catch {
-      showToast(t('household.saveError'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('household.saveError')), 'error');
     } finally {
       setBusy(null);
     }

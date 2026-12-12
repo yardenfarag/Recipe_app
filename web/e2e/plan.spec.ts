@@ -4,7 +4,7 @@ import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
 import { signInWithPassword } from "./helpers";
 import { resetHub } from "./hubSeed";
 import { readShoppingList, resetShoppingList, setPantryStaples } from "./listSeed";
-import { readMealPlan, resetMealPlan } from "./planSeed";
+import { addPlanMeals, readMealPlan, resetMealPlan } from "./planSeed";
 import { TEST_USER } from "./testUser";
 
 /** The meal plan (PIN-77): fill a week from the Library and the Hub, lock and swap meals, send the week to the list. */
@@ -59,6 +59,19 @@ async function openPlan(page: Page) {
   await page.goto("/app/plan");
   await expect(page.locator("#main h1:visible")).toHaveText(/This week|Next week/);
 }
+
+test("the empty shopping list is filled from this week's plan", async ({ page }) => {
+  const [recipe] = await resetLibrary([{ title: "Lentil soup", ingredients: [{ name: "lentils", quantity: 200, unit: "g" }] }]);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  await addPlanMeals([{ plan_date: today, meal: "dinner", recipe_id: recipe }]);
+  await openPlan(page);
+  await page.goto("/app/list");
+  await page.getByRole("link", { name: "Add from this week’s plan" }).click();
+  const dialog = page.getByRole("dialog", { name: "Send to list" });
+  await expect(dialog.getByText("lentils")).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/plan$/);
+});
 
 const meals = (page: Page) => page.locator("#main article:visible");
 

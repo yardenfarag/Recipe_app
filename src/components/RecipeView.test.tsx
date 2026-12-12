@@ -153,6 +153,7 @@ vi.mock('@/lib/haptics', () => ({
   },
 }));
 vi.mock('@/lib/guestRecipes', () => ({ isFirstGuestCookEver: h.isFirstGuestCookEver, setGuestRecipeTags: vi.fn() }));
+vi.mock('@/lib/recipeCache', () => ({ patchSavedRecipe: vi.fn() }));
 vi.mock('@/lib/recipeVideo', () => ({
   getRecipePlatformLabel: () => '',
   getRecipeVideoInfo: () => ({ mode: 'none' }),

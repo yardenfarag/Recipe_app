@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, View, useWindowDimensions } from 'react-native';
+import { FlatList, View, useWindowDimensions } from 'react-native';
 
 import { CookieMark } from '@/components/CookieMark';
+import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
 import { RecipeImage } from '@/components/RecipeImage';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +20,7 @@ import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
 import { captureFirstRecipesPicked } from '@/lib/analytics';
+import { saveFailedText } from '@/lib/failureText';
 import {
   FIRST_RECIPES_MIN,
   fetchFirstRecipeChoices,
@@ -93,7 +95,7 @@ export default function FirstRecipesScreen() {
     const { saved } = await saveFirstRecipes(picked);
     if (saved === 0) {
       setSaving(false);
-      showToast(t('firstRecipes.saveFailed'), 'error');
+      showToast(saveFailedText(null, t, t('firstRecipes.saveFailed')), 'error');
       return;
     }
     captureFirstRecipesPicked({ count: saved, diets: kitchen.diets.length });
@@ -121,8 +123,9 @@ export default function FirstRecipesScreen() {
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       {state.kind === 'loading' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.primaryText} accessibilityLabel={t('a11y.loading')} />
+        <View style={{ flex: 1, overflow: 'hidden', paddingHorizontal: 16 }}>
+          {header}
+          <RecipeCardsSkeleton columns={columns} />
         </View>
       ) : state.kind === 'error' ? (
         <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 16 }}>
@@ -132,7 +135,7 @@ export default function FirstRecipesScreen() {
               {t('firstRecipes.loadFailed')}
             </Text>
             <Button trackId="first_recipes.retry" fullWidth onPress={() => void load()}>
-              {t('common.tryAgain')}
+              {t('common.tryAgainAction')}
             </Button>
             {/* Never a dead end: without the Hub, Snap is the way to a first recipe. */}
             <Button

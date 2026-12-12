@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenCheck, Plus } from "lucide-react";
+import { BookOpenCheck, Plus, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -11,12 +11,13 @@ import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppE
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
+import { RecipeSkeleton } from "@/components/PageSkeletons";
 import { RecipeView } from "@/components/recipe/RecipeView";
 import { useSignInHere } from "@/components/shell/OpenShell";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { usePageTitle } from "@/components/ui/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { lastHubHref } from "@/lib/hub/hubAddress";
 import { useHubRecipe } from "@/lib/hub/useHubRecipe";
@@ -67,14 +68,14 @@ export default function HubRecipePage() {
   // A guest who pressed "Add to library" signed in and came back: add it now.
   const { pending: savingAfterSignIn } = useSaveAfterSignIn({ ready, save: () => void add() });
 
-  if (state.status === "loading") return <LoadingState label={t("a11y.loading")} />;
+  if (state.status === "loading") return <RecipeSkeleton />;
   if (state.status === "missing") {
     return (
       <EmptyState
-        icon={null}
+        icon={<SearchX aria-hidden />}
         title={t("hub.notFound")}
         action={
-          <Link href="/hub" data-track="hub_recipe.back_to_hub" className={buttonClasses({ variant: "secondary" })}>
+          <Link href="/hub" data-track="hub_recipe.back_to_hub" className={buttonClasses({ variant: "primary" })}>
             {t("hub.backToHub")}
           </Link>
         }

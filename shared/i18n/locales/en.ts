@@ -50,6 +50,33 @@ export default {
     "continue": "Continue",
     "upgrade": "Upgrade"
   },
+  "states": {
+    "offline": "Offline",
+    "offlineHint": "You’re offline. Your saved recipes still open.",
+    "cantSaveOffline": "Couldn’t save. You’re offline.",
+    "notSavedTitle": "This recipe isn’t on your phone yet",
+    "notSavedBody": "You’re offline. Connect once to open it, and it stays here for next time.",
+    "backToLibrary": "Back to your Library",
+    "pickFromHub": "Pick from the Hub",
+    "searchTitle": "No “{{query}}” in your Library",
+    "searchBody": "Someone may have already shared one in the Hub.",
+    "searchHub": "Search the Hub",
+    "showAll": "Show all recipes",
+    "collectionTitle": "“{{name}}” is empty",
+    "collectionBody": "A collection keeps recipes that go together, like quick dinners or birthday cakes.",
+    "collectionAction": "Add recipes",
+    "collectionAddTitle": "Add to “{{name}}”",
+    "collectionAddHint": "Tick the recipes that belong here.",
+    "collectionAdded": "Added to “{{name}}”",
+    "collectionAddFailed": "Couldn’t add the recipes. Try again.",
+    "cookedTitle": "Nothing cooked yet",
+    "cookedBody": "Every dish you cook gets a place here, with your photo if you take one.",
+    "cookedAction": "Cook tonight’s pick",
+    "fromPlan": "Add from this week’s plan",
+    "hubFiltersBody": "Nothing in the Hub fits all of these filters. Clear them to see more.",
+    "openPantry": "Add to your pantry",
+    "chooseRecipes": "Choose recipes"
+  },
   "inAppMessages": {
     "update": "Update",
     "notNow": "Not now",
@@ -1061,7 +1088,6 @@ export default {
     "combineOneLine": "Combine into one line",
     "emptyTitle": "List is empty",
     "emptyBody": "Add an item, or open a recipe and tap Add to list.",
-    "browseRecipes": "Browse recipes",
     "progress": "{{left}} left · {{checked}} checked",
     "checkedSection": "Checked",
     "aisles": {
@@ -1580,7 +1606,6 @@ export default {
       "edit": "Edit",
       "write": "Write a recipe",
       "writeHint": "Type in a family recipe or one you know by heart",
-      "libraryEmptyLink": "Or write a recipe yourself"
     },
     "updating": "Updating…",
     "originChip": "Written"

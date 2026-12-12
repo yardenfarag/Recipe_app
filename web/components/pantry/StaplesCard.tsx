@@ -6,8 +6,9 @@ import { useTranslation } from "react-i18next";
 import { MAX_PANTRY_STAPLES } from "@shared/lib/kitchenProfile";
 import { showToast } from "@shared/lib/toast";
 
+import { ChipsSkeleton } from "@/components/PageSkeletons";
 import { AddItemField, RemovableChip, SettingsCard } from "@/components/settings/controls";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
 
 /**
@@ -25,7 +26,7 @@ export function StaplesCard() {
       {failed && !alwaysHave?.length ? (
         <ErrorState body={t("common.tryAgain")} trackId="pantry.staples.load_error" onRetry={() => void retry()} />
       ) : !alwaysHave ? (
-        <LoadingState />
+        <ChipsSkeleton />
       ) : (
         <>
           {alwaysHave.length === 0 ? (

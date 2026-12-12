@@ -14,6 +14,7 @@ import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { addRecipeIngredientsToList } from '@/hooks/useShoppingList';
 import { useTypography } from '@/hooks/useTypography';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
+import { saveFailedText } from '@/lib/failureText';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
 import { recipeCover } from '@shared/lib/recipeCover';
@@ -234,9 +235,9 @@ function PickPantryRow({ recipe, pantry }: { recipe: Recipe; pantry: PickPantry 
       await addRecipeIngredientsToList(user.id, ingredients, recipe.id);
       setState('added');
       showToast(t('pantry.cook.added', { count: ingredients.length }));
-    } catch {
+    } catch (err) {
       setState('idle');
-      showToast(t('addToList.failed'), 'error');
+      showToast(saveFailedText(err, t, t('addToList.failed')), 'error');
     }
   }
 

@@ -34,11 +34,13 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useProfile } from '@/hooks/useProfile';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { APP_LANGUAGES } from '@shared/lib/appLanguages';
+import { translateAppError } from '@shared/lib/translateAppError';
 import { useTranslation } from 'react-i18next';
 import { showToast } from '@shared/lib/toast';
 import { announce } from '@/lib/a11y';
 import { captureAppShared } from '@/lib/analytics';
 import { askConfirm, showNotice } from '@/lib/dialog';
+import { alertSaveFailed, saveFailedText } from '@/lib/failureText';
 import { householdRowSeen } from '@/lib/householdDiscovery';
 import { isShared } from '@shared/lib/household';
 import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
@@ -125,7 +127,7 @@ export default function SettingsScreen() {
     } catch (err) {
       Alert.alert(
         t('settings.signOutFailedTitle'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
+        translateAppError(err, t),
       );
     }
   }
@@ -174,7 +176,7 @@ export default function SettingsScreen() {
     } catch (err) {
       void showNotice({
         title: t('settings.deleteFailedTitle'),
-        message: err instanceof Error ? err.message : t('common.tryAgain'),
+        message: translateAppError(err, t),
       });
     } finally {
       setDeleting(false);
@@ -206,7 +208,7 @@ export default function SettingsScreen() {
     } catch (err) {
       await showNotice({
         title: t('settings.backupFailedTitle'),
-        message: err instanceof Error ? err.message : t('common.tryAgain'),
+        message: translateAppError(err, t),
       });
     } finally {
       setBackupBusy(null);
@@ -286,8 +288,8 @@ export default function SettingsScreen() {
       logSetting('avatar', id);
       await refresh();
       setAvatarPickerOpen(false);
-    } catch {
-      showToast(t('settings.avatarSaveFailed'), 'error');
+    } catch (err) {
+      showToast(saveFailedText(err, t, t('settings.avatarSaveFailed')), 'error');
     } finally {
       setAvatarBusy(null);
     }
@@ -336,10 +338,7 @@ export default function SettingsScreen() {
       await refresh();
       setAvatarPickerOpen(false);
     } catch (err) {
-      Alert.alert(
-        t('settings.uploadFailedTitle'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
-      );
+      alertSaveFailed(err, t, t('settings.uploadFailedTitle'), translateAppError(err, t));
     } finally {
       setAvatarBusy(null);
     }

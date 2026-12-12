@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
+import { TilesSkeleton } from '@/components/PageSkeletons';
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
 import { SettingsSwitchRow } from '@/components/SettingsSwitchRow';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +10,7 @@ import { Text } from '@/components/ui/Text';
 import { Tile } from '@/components/ui/Tile';
 import { useAuth } from '@/hooks/useAuth';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { getPushPermissionState, registerForPushNotifications } from '@/lib/pushNotifications';
 import {
   fetchMessagePreferences,
@@ -56,9 +58,9 @@ export default function EmailSettingsScreen() {
     try {
       await saveMessagePreference(userId, key, optOut);
       logSetting(key === 'pushOptOut' ? 'push' : 'emails', !optOut);
-    } catch {
+    } catch (err) {
       setPrefs(before);
-      showToast(t('messages.saveFailed'), 'error');
+      showToast(saveFailedText(err, t, t('messages.saveFailed')), 'error');
       announce(t('messages.saveFailed'), { liveRegion: true });
       return;
     }
@@ -115,7 +117,7 @@ export default function EmailSettingsScreen() {
           </Button>
         </View>
       ) : (
-        <ActivityIndicator accessibilityLabel={t('messages.title')} style={{ paddingVertical: 24 }} />
+        <TilesSkeleton tiles={2} />
       )}
     </SettingsDetailScreen>
   );

@@ -17,6 +17,7 @@ import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce, CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { haptics } from '@/lib/haptics';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
@@ -111,7 +112,7 @@ export function AddToShoppingListModal({
       await onConfirm(picked);
       onClose();
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('addToList.failed');
+      const message = saveFailedText(err, t, t('addToList.failed'));
       setError(message);
       announce(message);
     } finally {

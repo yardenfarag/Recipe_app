@@ -98,4 +98,34 @@ describe('useLocalizedRecipe', () => {
     await finish({ status: 'ok', content: english, fromCache: false });
     expect(result.current.translating).toBe(false);
   });
+
+  describe('with a translation kept on this phone', () => {
+    const kept = { read: vi.fn(() => english), keep: vi.fn() };
+
+    it('shows it from the first frame, without waiting and without a connection', async () => {
+      mocks.fetchCached.mockRejectedValue(new TypeError('Network request failed'));
+      const { result } = await renderHook(() => useLocalizedRecipe(hebrew, 'r1', kept));
+      expect(result.current.waitingForTranslation).toBe(false);
+      expect(result.current.displayContent?.title).toBe('Shakshuka');
+      expect(result.current.activeLanguage).toBe('en');
+      expect(result.current.translationError).toBeNull();
+      expect(mocks.ensure).not.toHaveBeenCalled();
+    });
+
+    it("takes the server's when it is newer, and keeps it", async () => {
+      const newer = { ...english, title: 'Shakshuka for two' };
+      mocks.fetchCached.mockResolvedValue(newer);
+      const { result } = await renderHook(() => useLocalizedRecipe(hebrew, 'r1', kept));
+      await vi.waitFor(() => expect(result.current.displayContent?.title).toBe('Shakshuka for two'));
+      expect(kept.keep).toHaveBeenCalledWith(expect.objectContaining({ title: 'שקשוקה' }), 'en', newer);
+    });
+  });
+
+  it('keeps a translation the first time it is made', async () => {
+    const kept = { read: () => null, keep: vi.fn() };
+    mocks.ensure.mockResolvedValueOnce({ status: 'ok', content: english, fromCache: false });
+    const { result } = await renderHook(() => useLocalizedRecipe(hebrew, 'r1', kept));
+    await vi.waitFor(() => expect(result.current.displayContent?.title).toBe('Shakshuka'));
+    expect(kept.keep).toHaveBeenCalledWith(expect.objectContaining({ title: 'שקשוקה' }), 'en', english);
+  });
 });

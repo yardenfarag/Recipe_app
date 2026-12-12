@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { AdminOnly } from '@/components/admin/AdminOnly';
 import { CookieMark } from '@/components/CookieMark';
+import { RecipeCardsSkeleton, ShoppingListSkeleton, TilesSkeleton } from '@/components/PageSkeletons';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -11,6 +12,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PinchLogo } from '@/components/ui/PinchLogo';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Stepper } from '@/components/ui/Stepper';
 import { Text } from '@/components/ui/Text';
 import { FactTile, PhotoTile, StatTile, Tile, TileBadge, TileLabel } from '@/components/ui/Tile';
@@ -249,6 +251,36 @@ export default function AdminKitScreen() {
               <FactTile style={{ flex: 1 }} value="540" label={t('recipeEditor.fields.calories')} />
               <FactTile style={{ flex: 1 }} value="$12" label={t('recipeEditor.fields.cost')} />
             </View>
+          </Section>
+
+          <Section title="Empty and failed">
+            <EmptyState
+              icon="basket-outline"
+              title={t('list.emptyTitle')}
+              body={t('web.list.emptyBody')}
+              action={
+                <Button trackId="kit.empty.action" icon="restaurant-outline">
+                  {t('list.fromRecipesTitle')}
+                </Button>
+              }
+              second={
+                <Button variant="link" trackId="kit.empty.second">
+                  {t('states.fromPlan')}
+                </Button>
+              }
+            />
+            <ErrorState
+              trackId="kit.error"
+              title={t('library.loadFailedTitle')}
+              body={t('list.loadFailedBody')}
+              onRetry={() => {}}
+            />
+          </Section>
+
+          <Section title="Loading">
+            <RecipeCardsSkeleton columns={2} />
+            <ShoppingListSkeleton />
+            <TilesSkeleton tiles={1} />
           </Section>
 
           <Section title="Photo tiles">

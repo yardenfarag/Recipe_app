@@ -16,6 +16,7 @@ import { TextInput } from '@/components/text-input';
 import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { logTap } from '@/lib/interactionLog';
 import { normalizeRecipeTags, translateRecipeTag } from '@shared/lib/recipeTags';
 
@@ -65,7 +66,7 @@ export function EditTagsModal({ visible, tags, onClose, onSave, onSaved }: EditT
       if (onSaved) sheetGone.run(() => onSaved(next));
       onClose();
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('tags.saveFailed');
+      const message = saveFailedText(err, t, t('tags.saveFailed'));
       setError(message);
       announce(message);
     } finally {

@@ -37,6 +37,8 @@ export type BookPanelProps = {
   onRemove: (id: string) => void;
   onClear: () => void;
   onCreate: () => void;
+  /** The empty book's button: to the list of recipes. */
+  onChooseRecipes: () => void;
   /** Says what is missing ("Pick at least one recipe.") after Create was pressed. */
   createError?: string | null;
   busy?: boolean;
@@ -177,9 +179,12 @@ export function BookPanel(props: BookPanelProps) {
       {count > 0 ? <p className="mt-1 text-[13px] text-muted">{t("cookbook.reviewStepHint")}</p> : null}
 
       {count === 0 ? (
-        <p className="mt-3 rounded-2xl bg-element px-4 py-6 text-center text-sm leading-relaxed text-muted">
-          {t("web.cookbook.emptyBook")}
-        </p>
+        <div className="mt-3 flex flex-col items-center gap-4 rounded-2xl bg-element px-4 py-6 text-center">
+          <p className="text-sm leading-relaxed text-muted">{t("web.cookbook.emptyBook")}</p>
+          <Button variant="outline" size="sm" trackId="cookbook.book.choose_recipes" onClick={props.onChooseRecipes}>
+            {t("states.chooseRecipes")}
+          </Button>
+        </div>
       ) : (
         <ol ref={list} className="-mx-2 mt-3 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 py-1" aria-labelledby="cookbook-book-heading">
           {recipes.map((recipe, index) => {

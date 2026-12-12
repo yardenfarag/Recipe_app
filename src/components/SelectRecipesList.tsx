@@ -194,9 +194,23 @@ export function SelectRecipesList({
           ]}
           ItemSeparatorComponent={RowDivider}
           ListEmptyComponent={
-            <Text variant="bodySmall" tone="muted" align="center" style={{ paddingVertical: 32 }}>
-              {recipes.length === 0 ? t('list.noRecipesYet') : t('list.noRecipesMatch')}
-            </Text>
+            <View style={{ alignItems: 'center', gap: 4, paddingVertical: 24 }}>
+              <Text variant="bodySmall" tone="muted" align="center">
+                {recipes.length === 0 ? t('list.noRecipesYet') : t('list.noRecipesMatch')}
+              </Text>
+              {recipes.length > 0 ? (
+                <Button
+                  trackId="select_recipes.none.show_all"
+                  variant="link"
+                  onPress={() => {
+                    setSearch('');
+                    setSelectedCollectionId(null);
+                  }}
+                >
+                  {t('states.showAll')}
+                </Button>
+              ) : null}
+            </View>
           }
           renderItem={({ item }) => {
             const isOn = selectedIds.includes(item.id);

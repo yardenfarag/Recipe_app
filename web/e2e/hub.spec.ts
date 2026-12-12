@@ -120,7 +120,7 @@ test("'/' jumps to the search, Escape clears it, and no matches says so", async 
 
   await page.keyboard.type(`${HUB_TITLE_PREFIX} no such recipe`);
   await expect(page.getByRole("heading", { name: "No recipes match" })).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.locator("[data-track='hub.filters.clear']").click();
   await expect(searchBox(page)).toHaveValue("");
   await expect(page.getByRole("heading", { name: "No recipes match" })).toHaveCount(0);
 

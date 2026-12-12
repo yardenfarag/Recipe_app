@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   KeyboardAvoidingView,
@@ -17,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { MemberAvatar } from '@/components/household/HouseholdAvatar';
 import { HouseholdStrip, ShopTogetherPromo } from '@/components/household/ListHousehold';
+import { ShoppingListSkeleton } from '@/components/PageSkeletons';
 import { FieldInput } from '@/components/text-input';
 import { Screen } from '@/components/Screen';
 import { SelectRecipesForShoppingListModal } from '@/components/SelectRecipesForShoppingListModal';
@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pressable } from '@/components/ui/Pressable';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileBadge, TileLabel } from '@/components/ui/Tile';
 import { TopBar } from '@/components/ui/TopBar';
@@ -44,11 +45,13 @@ import { useStaples } from '@/hooks/useStaples';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce, CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
+import { alertSaveFailed, saveFailedText } from '@/lib/failureText';
 import { makeAtHome, splitAtHome } from '@/lib/pantryHelpers';
 import { memberWhoAdded } from '@shared/lib/household';
 import { pantryHomeNames, placeForAisle } from '@shared/lib/pantry';
 import { upsertPantryItems } from '@shared/lib/supabase/pantry';
 import { showToast } from '@shared/lib/toast';
+import { translateAppError } from '@shared/lib/translateAppError';
 import { formatQuantity } from '@shared/lib/formatQuantity';
 import { haptics } from '@/lib/haptics';
 import { logTap } from '@/lib/interactionLog';
@@ -172,10 +175,7 @@ export default function ShoppingListScreen() {
         await combineDuplicates(duplicateName);
         setNotice(null);
       } catch (err) {
-        Alert.alert(
-          t('list.combineFailed'),
-          err instanceof Error ? err.message : t('common.tryAgain'),
-        );
+        alertSaveFailed(err, t, t('list.combineFailed'), translateAppError(err, t));
       }
     },
     [combineDuplicates, t],
@@ -257,10 +257,7 @@ export default function ShoppingListScreen() {
         setNotice(null);
       }
     } catch (err) {
-      Alert.alert(
-        t('list.addFailed'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
-      );
+      alertSaveFailed(err, t, t('list.addFailed'), translateAppError(err, t));
     } finally {
       setAdding(false);
     }
@@ -273,10 +270,7 @@ export default function ShoppingListScreen() {
       try {
         await toggleChecked(item.id);
       } catch (err) {
-        Alert.alert(
-          t('list.updateFailed'),
-          err instanceof Error ? err.message : t('common.tryAgain'),
-        );
+        alertSaveFailed(err, t, t('list.updateFailed'), translateAppError(err, t));
         return;
       }
       // Bought it: offer to add it to the pantry, unless it's there already.
@@ -303,8 +297,8 @@ export default function ShoppingListScreen() {
         );
         replacePantry([...pantryItems.filter((row) => !saved.some((s) => s.id === row.id)), ...saved]);
         setNotice({ message: t('pantry.bought.added', { name: item.name }) });
-      } catch {
-        showToast(t('pantry.saveFailed'), 'error');
+      } catch (err) {
+        showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
       }
     },
     [pantryItems, replacePantry, t, user],
@@ -315,10 +309,7 @@ export default function ShoppingListScreen() {
       try {
         await removeItem(item.id);
       } catch (err) {
-        Alert.alert(
-          t('list.removeFailed'),
-          err instanceof Error ? err.message : t('common.tryAgain'),
-        );
+        alertSaveFailed(err, t, t('list.removeFailed'), translateAppError(err, t));
       }
     },
     [removeItem, t],
@@ -359,10 +350,7 @@ export default function ShoppingListScreen() {
       });
       setEditingItem(null);
     } catch (err) {
-      Alert.alert(
-        t('list.updateFailed'),
-        err instanceof Error ? err.message : t('common.tryAgain'),
-      );
+      alertSaveFailed(err, t, t('list.updateFailed'), translateAppError(err, t));
     } finally {
       setSavingEdit(false);
     }
@@ -408,10 +396,7 @@ export default function ShoppingListScreen() {
         try {
           await clearChecked();
         } catch (err) {
-          Alert.alert(
-            t('list.clearFailed'),
-            err instanceof Error ? err.message : t('common.tryAgain'),
-          );
+          alertSaveFailed(err, t, t('list.clearFailed'), translateAppError(err, t));
         }
       },
     });
@@ -429,10 +414,7 @@ export default function ShoppingListScreen() {
         try {
           await clearAll();
         } catch (err) {
-          Alert.alert(
-            t('list.deleteFailed'),
-            err instanceof Error ? err.message : t('common.tryAgain'),
-          );
+          alertSaveFailed(err, t, t('list.deleteFailed'), translateAppError(err, t));
         }
       },
     });
@@ -681,8 +663,12 @@ export default function ShoppingListScreen() {
 
   if (loading && items.length === 0) {
     return (
-      <Screen tabScreen style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.primary} size="large" accessibilityLabel={t('a11y.loading')} />
+      <Screen tabScreen>
+        <View style={[{ flex: 1, overflow: 'hidden', paddingHorizontal: 20 }, widthStyle]}>
+          <TopBar />
+          <PageHeader title={t('list.title')} subtitle={t('list.subtitle')} style={{ marginTop: 8 }} />
+          <ShoppingListSkeleton />
+        </View>
       </Screen>
     );
   }
@@ -693,15 +679,11 @@ export default function ShoppingListScreen() {
         <View style={[{ flex: 1, paddingHorizontal: 20 }, widthStyle]}>
           <TopBar />
           <PageHeader title={t('list.title')} style={{ marginTop: 8 }} />
-          <StateTile
-            icon="cloud-offline-outline"
+          <ErrorState
+            trackId="shopping_list.load_error"
             title={t('list.loadFailedTitle')}
             body={t('list.loadFailedBody')}
-            action={
-              <Button trackId="shopping_list.load_error.retry" icon="refresh" onPress={() => void refresh()}>
-                {t('common.tryAgainAction')}
-              </Button>
-            }
+            onRetry={() => void refresh()}
           />
         </View>
       </Screen>
@@ -736,16 +718,19 @@ export default function ShoppingListScreen() {
 
       {user ? <HouseholdStrip /> : null}
 
-      <Button
-        trackId="shopping_list.from_recipes"
-        variant="secondary"
-        icon="restaurant-outline"
-        fullWidth
-        accessibilityLabel={t('list.fromRecipes')}
-        onPress={() => setFromRecipesOpen(true)}
-      >
-        {t('list.fromRecipes')}
-      </Button>
+      {/* On an empty list it is the main button of the tile below. */}
+      {items.length > 0 ? (
+        <Button
+          trackId="shopping_list.from_recipes"
+          variant="secondary"
+          icon="restaurant-outline"
+          fullWidth
+          accessibilityLabel={t('list.fromRecipes')}
+          onPress={() => setFromRecipesOpen(true)}
+        >
+          {t('list.fromRecipes')}
+        </Button>
+      ) : null}
 
       {/* Always ready to type into: the name, then an amount and unit if you like. */}
       <Tile padding={12} style={{ gap: 8 }}>
@@ -901,19 +886,35 @@ export default function ShoppingListScreen() {
           ItemSeparatorComponent={GroupGap}
           ListHeaderComponent={header}
           ListEmptyComponent={
-            <StateTile
+            <EmptyState
               icon="basket-outline"
               title={t('list.emptyTitle')}
               body={t('web.list.emptyBody')}
               action={
-                <Button
-                  trackId="shopping_list.empty.browse_recipes"
-                  variant="outline"
-                  icon="book-outline"
-                  onPress={() => router.push('/')}
-                >
-                  {t('list.browseRecipes')}
-                </Button>
+                recipes.length > 0 ? (
+                  <Button
+                    trackId="shopping_list.empty.from_recipes"
+                    icon="restaurant-outline"
+                    onPress={() => setFromRecipesOpen(true)}
+                  >
+                    {t('list.fromRecipesTitle')}
+                  </Button>
+                ) : (
+                  <Button trackId="shopping_list.empty.snap" icon="add" onPress={() => router.push('/add')}>
+                    {t('library.snapFirst')}
+                  </Button>
+                )
+              }
+              second={
+                user && recipes.length > 0 ? (
+                  <Button
+                    variant="link"
+                    trackId="shopping_list.empty.from_plan"
+                    onPress={() => router.navigate({ pathname: '/plan', params: { send: '1' } })}
+                  >
+                    {t('states.fromPlan')}
+                  </Button>
+                ) : null
               }
             />
           }
@@ -1027,44 +1028,4 @@ export default function ShoppingListScreen() {
 
 function GroupGap() {
   return <View style={{ height: 14 }} />;
-}
-
-/** An empty or failed list: an icon, a heading, a line, and the one thing to do next, on a tile. */
-function StateTile({
-  icon,
-  title,
-  body,
-  action,
-}: {
-  icon: ComponentProps<typeof Ionicons>['name'];
-  title: string;
-  body: string;
-  action: ReactNode;
-}) {
-  const { colors } = useThemePreference();
-  return (
-    <Tile padding={24} style={{ alignItems: 'center', gap: 12 }}>
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 16,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.backgroundElement,
-        }}
-      >
-        <Ionicons name={icon} size={26} color={colors.textSecondary} />
-      </View>
-      <Text variant="h2" align="center">
-        {title}
-      </Text>
-      <Text variant="bodySmall" tone="muted" align="center">
-        {body}
-      </Text>
-      <View style={{ marginTop: 4 }}>{action}</View>
-    </Tile>
-  );
 }

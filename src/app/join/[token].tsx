@@ -14,6 +14,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
+import { saveFailedText } from '@/lib/failureText';
 import { isShared, suggestDisplayName } from '@shared/lib/household';
 import {
   acceptHouseholdInvite,
@@ -127,7 +128,7 @@ export default function JoinHouseholdScreen() {
       const mapped = PROBLEM_FOR_ERROR[code];
       if (mapped) setProblem(mapped);
       else if (code === 'name_required') setNameError(t('household.setup.yourNameRequired'));
-      else showToast(t('household.saveError'), 'error');
+      else showToast(saveFailedText(err, t, t('household.saveError')), 'error');
     } finally {
       setJoining(false);
     }

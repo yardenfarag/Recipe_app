@@ -7,6 +7,8 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
+import { createTrackedFetch } from '@/lib/network';
+import { isSignedIn } from '@/lib/signedInFlag';
 import { initSupabaseClient, normalizeSupabaseUrl } from '@shared/lib/supabase/client';
 import { createPreviewFetch, parsePreviewFunctions } from '@shared/lib/supabase/functionPreview';
 import { setRemixFetch, type RemixFetch } from '@shared/lib/supabase/transformRecipe';
@@ -32,7 +34,8 @@ export const supabase = initSupabaseClient({
   key: supabaseKey,
   storage: AsyncStorage,
   detectSessionInUrl: false,
-  fetch: previewFetch,
+  // Knows when the phone is offline, and never asks the database as a stranger while someone is signed in (PIN-198).
+  fetch: createTrackedFetch({ url: supabaseUrl, key: supabaseKey, signedIn: isSignedIn, fetch: previewFetch }),
 });
 
 // PIN-204: on iOS, React Native's networking sometimes stops sending and delivering requests while a remix runs (4 Dec

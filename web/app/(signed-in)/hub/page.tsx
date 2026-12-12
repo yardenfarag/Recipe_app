@@ -17,10 +17,10 @@ import { LibraryTabs } from "@/components/library/LibraryTabs";
 import { navItem } from "@/components/shell/nav";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Spinner } from "@/components/ui/Spinner";
-import { tileClasses } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { hubAddressQuery, hubFiltersActive, hubFiltersFromAddress, rememberHubQuery } from "@/lib/hub/hubAddress";
 import { useHub } from "@/lib/hub/useHub";
@@ -152,7 +152,7 @@ function HubScreen() {
 
       <div ref={listRef} className="mt-6 scroll-mt-6">
         {loading ? (
-          <Skeleton layout={layout} label={t("hub.searching")} />
+          <RecipeCardsSkeleton layout={layout} label={t("hub.searching")} className={layout === "grid" ? GRID : LIST} />
         ) : error && cards.length === 0 ? (
           <ErrorState title={t("hub.loadFailedTitle")} trackId="hub.load_error" onRetry={hub.retry} />
         ) : (
@@ -173,12 +173,13 @@ function HubScreen() {
                 <EmptyState
                   icon={<SearchX aria-hidden />}
                   title={t("hub.noMatches")}
-                  body={t("hub.noMatchesHint")}
+                  body={hubFiltersActive(filters) ? t("states.hubFiltersBody") : t("hub.noMatchesHint")}
                   action={
-                    <Button variant="secondary" trackId="hub.filters.clear" onClick={hub.clearFilters}>
-                      {t("library.clearFilters")}
+                    <Button trackId="hub.filters.clear" onClick={hub.clearFilters}>
+                      {hubFiltersActive(filters) ? t("library.clearFilters") : t("library.clearSearch")}
                     </Button>
                   }
+                  second={<SnapFirstLink variant="ghost" />}
                 />
               ) : (
                 <EmptyState icon={<Compass aria-hidden />} title={t("hub.emptyTitle")} body={t("hub.emptyBody")} action={<SnapFirstLink />} />
@@ -216,28 +217,14 @@ function HubScreen() {
 }
 
 /** The empty Hub fills up from Snap: "Snap a recipe". */
-function SnapFirstLink() {
+function SnapFirstLink({ variant = "primary" }: { variant?: "primary" | "ghost" }) {
   const { t } = useTranslation();
   const snap = navItem("snap");
   return (
-    <Link href={snap.href} data-track="hub.empty.snap_first" className={buttonClasses({ variant: "primary" })}>
+    <Link href={snap.href} data-track="hub.empty.snap_first" className={buttonClasses({ variant })}>
       <snap.icon aria-hidden className="h-4 w-4" />
       {t("hub.snapFirst")}
     </Link>
-  );
-}
-
-/** Grey outlines of the cards while the first page loads, so the page doesn't jump when they arrive. */
-function Skeleton({ layout, label }: { layout: "grid" | "list"; label: string }) {
-  return (
-    <div role="status" aria-busy="true">
-      <span className="sr-only">{label}</span>
-      <div aria-hidden className={cn("grid motion-safe:animate-pulse", layout === "grid" ? GRID : LIST)}>
-        {Array.from({ length: layout === "grid" ? 8 : 6 }, (_, index) => (
-          <div key={index} className={layout === "grid" ? "aspect-square rounded-[18px] bg-element md:aspect-[4/3] md:rounded-[22px]" : tileClasses({ size: "md", className: "h-24" })} />
-        ))}
-      </div>
-    </div>
   );
 }
 
