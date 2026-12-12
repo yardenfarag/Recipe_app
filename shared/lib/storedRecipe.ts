@@ -72,6 +72,9 @@ export function sanitizeStoredRecipe(value: unknown): Recipe | null {
     recipe.migrated_from_guest = value.migrated_from_guest;
   }
   assignString(recipe, 'last_cooked_at', value.last_cooked_at);
+  if (recipe.last_cooked_at && Number.isInteger(value.cook_count) && (value.cook_count as number) > 0) {
+    recipe.cook_count = value.cook_count as number;
+  }
   if (typeof value.cook_note === 'string') {
     const note = value.cook_note.trim().slice(0, 160);
     if (note) recipe.cook_note = note;

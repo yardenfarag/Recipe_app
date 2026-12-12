@@ -4,6 +4,7 @@ import {
   updateGuestRecipeIdMapping,
 } from '@/lib/guestMigrationJournal';
 import { clearGuestRecipes, getGuestRecipes } from '@/lib/guestRecipes';
+import { cookCountOf } from '@shared/lib/cooks';
 import { recipeUrlOrigin } from '@shared/lib/recipeOrigin';
 import { supabase } from '@/lib/supabase/client';
 import { untypedInsert } from '@shared/lib/supabase/dbTypes';
@@ -58,6 +59,7 @@ export async function migrateGuestRecipesToSupabase(
       missing_fields: recipe.missing_fields,
       is_favorite: recipe.is_favorite === true,
       last_cooked_at: recipe.last_cooked_at,
+      cook_count: cookCountOf(recipe),
       cook_note: recipe.cook_note,
       kitchen_adapted_summary: recipe.kitchen_adapted_summary,
       kitchen_original: recipe.kitchen_original,

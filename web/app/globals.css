@@ -129,6 +129,34 @@
   }
 }
 
+/* The first-cook celebration (PIN-193, FirstCookDialog.tsx): the cookie pops, its crumbs fly out and stay. */
+@keyframes cookie-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+@keyframes crumb-burst {
+  from {
+    opacity: 0;
+    transform: none;
+  }
+  25% {
+    opacity: 1;
+  }
+}
+.cookie-pop {
+  animation: cookie-pop var(--pop-for, 420ms) ease-out both;
+}
+.crumb-burst {
+  transform: translate(var(--crumb-x), var(--crumb-y));
+  animation: crumb-burst var(--crumb-for, 700ms) cubic-bezier(0.15, 0.8, 0.3, 1) var(--crumb-at, 160ms) both;
+}
+
 @keyframes indeterminate {
   from {
     transform: translateX(calc(-100% * var(--dir-sign, 1)));

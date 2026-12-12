@@ -336,6 +336,30 @@ export async function setRecipeCooked(
   return data as unknown as Recipe;
 }
 
+/** How long the first-cook celebration waits to find out it is due, before the ordinary note shows instead. */
+const FIRST_COOK_CHECK_MS = 1500;
+
+/**
+ * Whether the account has never cooked anything but `recipeId`: asked as that recipe is marked cooked for the first
+ * time, for the one-time celebration (PIN-193). It looks at other recipes only, so it doesn't matter whether this
+ * cook is saved yet. Deleted recipes still count. False when it can't tell in time.
+ */
+export async function isFirstCookEver(recipeId: string): Promise<boolean> {
+  const check = async () => {
+    const { data, error } = await supabase
+      .from('recipe_cooks')
+      .select('id')
+      .or(`recipe_id.is.null,recipe_id.neq.${recipeId}`)
+      .limit(1);
+    return !error && data.length === 0;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLate = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), FIRST_COOK_CHECK_MS);
+  });
+  return Promise.race([check().catch(() => false), tooLate]).finally(() => clearTimeout(timer));
+}
+
 /** What a tile needs to show a cooked recipe: its name, picture and when. */
 export type CookedRecipe = Pick<Recipe, 'id' | 'title' | 'image_url' | 'last_cooked_at'>;
 

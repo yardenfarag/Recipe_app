@@ -13,6 +13,7 @@ import {
   type AvoidMatches,
 } from "@shared/lib/avoidList";
 import { recipeAppliancesOf } from "@shared/lib/appliances";
+import { cookCountAfter } from "@shared/lib/cooks";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { isRecipeLanguageCode, type RecipeLanguageCode } from "@shared/lib/recipeLanguages";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
@@ -23,7 +24,7 @@ import { normalizeRecipeTags } from "@shared/lib/recipeTags";
 import type { RecipeVariantKey } from "@shared/lib/recipeVariants";
 import { pantryItemsUsedBy } from "@shared/lib/pantry";
 import { fetchPantryItems } from "@shared/lib/supabase/pantry";
-import { setRecipeCooked, setRecipeTags } from "@shared/lib/supabase/recipes";
+import { isFirstCookEver, setRecipeCooked, setRecipeTags } from "@shared/lib/supabase/recipes";
 import type { PantryItem } from "@shared/types/pantry";
 import type { SubstitutionAlternative } from "@shared/lib/supabase/suggestSubstitution";
 import type { TransformedRecipePayload } from "@shared/lib/supabase/transformRecipe";
@@ -38,6 +39,7 @@ import { AddToPlanDialog } from "@/components/plan/AddToPlanDialog";
 import { AddToShoppingListDialog } from "@/components/list/AddToShoppingListDialog";
 import { UsedUpDialog } from "@/components/pantry/UsedUpDialog";
 import { CookedNoteDialog } from "@/components/recipe/actions/CookedNoteDialog";
+import { FirstCookDialog } from "@/components/recipe/actions/FirstCookDialog";
 import { EditTagsDialog } from "@/components/recipe/actions/EditTagsDialog";
 import { RecipeActionsContext, type Adaptation, type RecipeActions, type RecipeDialog } from "@/components/recipe/actions/RecipeActionsContext";
 import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
@@ -100,7 +102,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const [queue] = useState(createSaveQueue);
   const [usedUp, setUsedUp] = useState<PantryItem[] | null>(null);
   const usedUpAfterNote = useRef<PantryItem[] | null>(null);
-  // Whether the first-cook note is still open: the pantry may answer after it closes, and then asks straight away.
+  // Whether the note or the first-cook celebration is still open (or about to be): the pantry may answer after it closes, and then asks straight away.
   const noteOpen = useRef(false);
 
   const updatingFields = useRecipeRecalc(recipe, (next) => replaceRecipe(next));
@@ -174,18 +176,35 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       .finally(() => setBusy((b) => ({ ...b, share: false })));
   }
 
-  /** Shows at once; put back with a message if saving fails. The first time, asks for a note (as on mobile). */
+  /** After the celebration or the note: what the pantry found meanwhile, if anything. */
+  function closeAfterCook() {
+    noteOpen.current = false;
+    close();
+    if (usedUpAfterNote.current) {
+      setUsedUp(usedUpAfterNote.current);
+      usedUpAfterNote.current = null;
+    }
+  }
+
+  /**
+   * Shows at once; put back with a message if saving fails. The first time a recipe is cooked it asks for a note (as
+   * on mobile), and the first time anything is cooked it celebrates instead (PIN-193). Later cooks just say the count.
+   */
   function markCooked(from: RecipeCookedFrom = "recipe") {
-    const before = { last_cooked_at: recipe.last_cooked_at, cook_note: recipe.cook_note };
+    const before = { last_cooked_at: recipe.last_cooked_at, cook_count: recipe.cook_count, cook_note: recipe.cook_note };
     const at = new Date().toISOString();
     // Cooking is what makes people save (and come back for) more recipes, so it is the number to watch.
     captureRecipeCooked({ from, again: Boolean(before.last_cooked_at) });
-    replaceRecipe((current) => ({ ...current, last_cooked_at: at }));
+    const count = cookCountAfter(recipe, at);
+    replaceRecipe((current) => ({ ...current, last_cooked_at: at, cook_count: count }));
     const firstTime = !before.last_cooked_at;
+    let failed = false;
     if (firstTime) {
       noteOpen.current = true;
-      setDialog({ kind: "note" });
-    } else showToast(t("web.recipeActions.markedCooked"));
+      void isFirstCookEver(recipe.id).then((first) => {
+        setDialog({ kind: first && !failed ? "firstCook" : "note" });
+      });
+    } else showToast(t("recipe.cookedTimes", { count }));
     // Then: did it use anything up? (PIN-181) After the note, when there is one. A pantry that can't be read just
     // means no question.
     fetchPantryItems()
@@ -198,6 +217,9 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       .catch(() => undefined);
     queue.run(() => setRecipeCooked(recipe.id, { last_cooked_at: at, cook_note: before.cook_note ?? null })).catch(() => {
       replaceRecipe((current) => ({ ...current, ...before }));
+      failed = true;
+      // Nothing to celebrate yet. The note instead: saving it tries the cook again.
+      setDialog((current) => (current?.kind === "firstCook" ? { kind: "note" } : current));
       showToast(t("recipe.cookedSaveFailed"), "error");
     });
   }
@@ -205,7 +227,12 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   async function saveNote(note: string) {
     const at = recipe.last_cooked_at ?? new Date().toISOString();
     const saved = await queue.run(() => setRecipeCooked(recipe.id, { last_cooked_at: at, cook_note: note }));
-    replaceRecipe((current) => ({ ...current, last_cooked_at: saved.last_cooked_at ?? at, cook_note: saved.cook_note ?? undefined }));
+    replaceRecipe((current) => ({
+      ...current,
+      last_cooked_at: saved.last_cooked_at ?? at,
+      cook_count: saved.cook_count ?? current.cook_count,
+      cook_note: saved.cook_note ?? undefined,
+    }));
   }
 
   async function saveTags(tags: string[]) {
@@ -313,17 +340,11 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       />
       <TranslateDialog open={kind === "translate"} display={display} onClose={close} onTranslate={translate} onShowOriginal={showOriginalLanguage} />
       <EditTagsDialog open={kind === "tags"} tags={recipe.tags ?? []} onClose={close} onSave={saveTags} />
+      <FirstCookDialog open={kind === "firstCook"} onClose={closeAfterCook} onAddNote={() => setDialog({ kind: "note" })} />
       <CookedNoteDialog
         open={kind === "note"}
         initialNote={recipe.cook_note ?? ""}
-        onClose={() => {
-          noteOpen.current = false;
-          close();
-          if (usedUpAfterNote.current) {
-            setUsedUp(usedUpAfterNote.current);
-            usedUpAfterNote.current = null;
-          }
-        }}
+        onClose={closeAfterCook}
         onSave={saveNote}
       />
       <UsedUpDialog items={usedUp} onClose={() => setUsedUp(null)} />

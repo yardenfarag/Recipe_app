@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { applianceNameKey, cardApplianceKeys } from "@shared/lib/applianceDisplay";
 import { recipeAppliancesOf } from "@shared/lib/appliances";
 import { COST_I18N_KEYS } from "@shared/lib/formatCostEstimate";
-import { formatCookedDate } from "@shared/lib/formatCookedDate";
+import { cookedTileLabel } from "@shared/lib/cooks";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import { recipeOriginChip } from "@shared/lib/recipeOrigin";
 import { recipeSource } from "@shared/lib/recipeSource";
@@ -65,7 +65,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, d
       : null;
   const effort = recipe.effort_level ? t(`recipe.effort.${recipe.effort_level.toLowerCase()}`) : null;
   const cost = recipe.cost_estimate ? t(COST_I18N_KEYS[recipe.cost_estimate]) : null;
-  const cooked = recipe.last_cooked_at ? t("recipe.cookedShort", { date: formatCookedDate(recipe.last_cooked_at, language) }) : null;
+  const cooked = cookedTileLabel(recipe, t, language);
   const meta = [time, effort, cost, cooked].filter(Boolean) as string[];
 
   // Only special, required appliances ("Needs a stand mixer"), never basics (ADR 017).

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DEFAULT_SOURCE_LANGUAGE } from '@shared/lib/appLanguages';
+import { cookCountAfter } from '@shared/lib/cooks';
 import { detectPlatform, recipeUrlsMatch } from '@shared/lib/platformUrls';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { recipeMatchesUrlOrigin, recipeUrlOrigin } from '@shared/lib/recipeOrigin';
@@ -242,6 +243,7 @@ export async function setGuestRecipeCooked(
       if (recipe.id !== id) return recipe;
       updated = {
         ...recipe,
+        cook_count: cookCountAfter(recipe, cooked.last_cooked_at),
         last_cooked_at: cooked.last_cooked_at,
         cook_note: note || undefined,
       };
@@ -251,6 +253,12 @@ export async function setGuestRecipeCooked(
     await writeGuestRecipes(next);
     return updated;
   });
+}
+
+/** As `isFirstCookEver` for an account: a guest's recipes are all on this phone. */
+export async function isFirstGuestCookEver(recipeId: string): Promise<boolean> {
+  const recipes = await readGuestRecipes();
+  return !recipes.some((recipe) => recipe.id !== recipeId && recipe.last_cooked_at);
 }
 
 /** Upserts a language overlay without touching canonical recipe fields. */

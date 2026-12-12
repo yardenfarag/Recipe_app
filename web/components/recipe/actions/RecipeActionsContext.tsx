@@ -23,6 +23,8 @@ export type RecipeDialog =
   | { kind: "list"; servings: number; have?: number[] }
   | { kind: "note" }
   | { kind: "repair" }
+  /** The celebration of the account's very first cook (PIN-193). */
+  | { kind: "firstCook" }
   /** Put the recipe on a day and meal of the plan (PIN-77). */
   | { kind: "plan" };
 

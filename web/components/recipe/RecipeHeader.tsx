@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { COST_I18N_KEYS, COST_TIER_COUNT, costFilledCount } from "@shared/lib/formatCostEstimate";
-import { formatCookedDate } from "@shared/lib/formatCookedDate";
+import { cookedLine } from "@shared/lib/cooks";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
@@ -156,7 +156,7 @@ export function RecipeHeader({
   const nutritionPanel = calories && nutrition ? <NutritionPanel calories={calories.perServing} nutrition={nutrition.perServing} /> : null;
   const cost = recipe.cost_estimate;
   const tags = normalizeRecipeTags(recipe.tags);
-  const cookedDate = recipe.last_cooked_at ? formatCookedDate(recipe.last_cooked_at, language) : "";
+  const cookedLabel = cookedLine(recipe, t, language);
   const cookNote = recipe.cook_note?.trim();
   const cooked = Boolean(recipe.last_cooked_at);
 
@@ -401,12 +401,12 @@ export function RecipeHeader({
 
           {actions ? <CollectionChips recipeId={recipe.id} collections={actions.collections} /> : <SavedCollectionChips recipeId={recipe.id} />}
 
-          {cookedDate || recipe.original_url ? (
+          {cookedLabel || recipe.original_url ? (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              {cookedDate ? (
+              {cookedLabel ? (
                 <p className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted">
                   <CalendarCheck aria-hidden className="h-4 w-4 shrink-0" />
-                  {cookNote ? t("recipe.cookedOnWithNote", { date: cookedDate, note: cookNote }) : t("recipe.cookedOn", { date: cookedDate })}
+                  {cookedLabel}
                   {actions ? (
                     <button
                       type="button"

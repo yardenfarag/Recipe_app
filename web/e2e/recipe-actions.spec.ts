@@ -311,9 +311,47 @@ test("share copies the recipe's Pinch link", async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://pinch-app.io/s/abc123");
 });
 
+test("the very first cook is celebrated once, and can leave a note", async ({ page }) => {
+  await stubFunctions(page, {});
+  const ids = await openRecipe(page, [PANCAKES, { title: "Plain Rice" }]);
+  await page.getByRole("button", { name: "I cooked this" }).click();
+  const first = page.getByRole("dialog", { name: "Your first cook!" });
+  await expect(first).toContainText("A recipe you saved just became a meal.");
+  await first.getByRole("button", { name: "A note for next time" }).click();
+  await expect(first).toBeHidden();
+  const note = page.getByRole("dialog", { name: "A note for next time" });
+  await note.getByRole("textbox").fill("more butter");
+  await note.getByRole("button", { name: "Save" }).click();
+  await expect(note).toBeHidden();
+  await expect(page.locator("#main header")).toContainText("more butter");
+
+  // The next recipe's first cook goes straight to the note.
+  await page.goto(`/app/recipe/${ids[1]}`);
+  await page.getByRole("button", { name: "I cooked this" }).click();
+  await expect(page.getByRole("dialog", { name: "A note for next time" })).toBeVisible();
+  await expect(first).toBeHidden();
+});
+
+test("cooking it again counts, on the recipe and in the Library", async ({ page }) => {
+  await stubFunctions(page, {});
+  await openRecipe(page, [{ ...PANCAKES, cookedDaysAgo: 3, cookCount: 3 }]);
+  await expect(page.locator("#main header")).toContainText("Cooked 3 times · Last time,");
+  await page.getByRole("button", { name: "Cooked it again" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Cooked 4 times" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("#main header")).toContainText("Cooked 4 times · Last time,");
+  // A second tap straight after is the same cook.
+  await page.getByRole("button", { name: "Cooked it again" }).click();
+  await expect(page.locator("#main header")).toContainText("Cooked 4 times");
+  await page.reload();
+  await expect(page.locator("#main header")).toContainText("Cooked 4 times · Last time,");
+  await page.goto("/app");
+  await expect(page.locator("#main")).toContainText("Cooked 4 times");
+});
+
 test("I cooked this, with a note for next time", async ({ page }) => {
   await stubFunctions(page, {});
-  await openRecipe(page, [PANCAKES]);
+  await openRecipe(page, [PANCAKES, { title: "Cooked before", cookedDaysAgo: 5 }]);
   await page.getByRole("button", { name: "I cooked this" }).click();
   const note = page.getByRole("dialog", { name: "A note for next time" });
   await note.getByRole("textbox").fill("less sugar");

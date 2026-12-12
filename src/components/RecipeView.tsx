@@ -22,6 +22,7 @@ import { RemixReadyBanner } from '@/components/remix/RemixReadyBanner';
 import { remixError } from '@/components/remix/remixErrors';
 import { SubstitutionModal } from '@/components/SubstitutionModal';
 import { TokenPurchaseSheet } from '@/components/TokenPurchaseSheet';
+import { FirstCookSheet } from '@/components/recipe/FirstCookSheet';
 import { RecipeCookBar } from '@/components/recipe/RecipeCookBar';
 import { CostDots, RecipeFact, RecipeUpdatingFact } from '@/components/recipe/RecipeFact';
 import { RecipeNutritionPanel } from '@/components/recipe/RecipeNutritionPanel';
@@ -65,7 +66,7 @@ import { haptics } from '@/lib/haptics';
 import { captureRecipeCooked, type RecipeCookedFrom } from '@/lib/analytics';
 import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
-import { setGuestRecipeTags } from '@/lib/guestRecipes';
+import { isFirstGuestCookEver, setGuestRecipeTags } from '@/lib/guestRecipes';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { pickIngredientAmount, scaleIngredient, scaleIngredients } from '@shared/lib/ingredientAmounts';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
@@ -73,7 +74,8 @@ import { askConfirm, showNotice } from '@/lib/dialog';
 import { clearExtractionRequestId } from '@/lib/extractionRequestId';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
-import { formatCookedDate } from '@shared/lib/formatCookedDate';
+import { cookCountAfter, cookCountOf, cookedLine } from '@shared/lib/cooks';
+import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { getRecipePlatformLabel, getRecipeVideoInfo } from '@/lib/recipeVideo';
@@ -354,6 +356,9 @@ export function RecipeView({
   /** Counts "I cooked this" taps, so the pantry can offer to take out what ran out (PIN-181). */
   const [cookedTimes, setCookedTimes] = useState(0);
   const [lastCookedAt, setLastCookedAt] = useState(recipe.last_cooked_at);
+  const [cookCount, setCookCount] = useState(() => cookCountOf(recipe));
+  /** The very first cook (PIN-193): being checked after the tap, then the celebration. */
+  const [firstCook, setFirstCook] = useState<'checking' | 'open' | null>(null);
   const [cookNote, setCookNote] = useState(recipe.cook_note ?? '');
   const [activeLanguage, setActiveLanguage] = useState<RecipeLanguageCode | null>(
     localizedLanguage,
@@ -531,6 +536,7 @@ export function RecipeView({
       });
     }
     setLastCookedAt(recipe.last_cooked_at);
+    setCookCount(cookCountOf({ last_cooked_at: recipe.last_cooked_at, cook_count: recipe.cook_count }));
     setCookNote(recipe.cook_note ?? '');
 
     if (localizedContent && localizedLanguage) {
@@ -555,6 +561,7 @@ export function RecipeView({
     recipe.extraction_status,
     recipe.kitchen_adapted_summary,
     recipe.last_cooked_at,
+    recipe.cook_count,
     recipe.cook_note,
     recipe.kitchen_original,
     localizedContent,
@@ -900,15 +907,32 @@ export function RecipeView({
   const pantryUserId = user && recipeId && !recipeId.startsWith('guest-') ? user.id : null;
   const canShare = Boolean(pinchShareRecipeId || sourceShareUrl);
 
-  function stampCooked(openNote: boolean, from: RecipeCookedFrom) {
+  /** The first time a recipe is cooked: the celebration if nothing was ever cooked before, else the note. */
+  async function afterFirstCook() {
+    if (!recipeId) {
+      setCookedNoteOpen(true);
+      return;
+    }
+    setFirstCook('checking');
+    const first = await (recipeId.startsWith('guest-') ? isFirstGuestCookEver(recipeId) : isFirstCookEver(recipeId)).catch(
+      () => false,
+    );
+    setFirstCook(first ? 'open' : null);
+    if (!first) setCookedNoteOpen(true);
+  }
+
+  function stampCooked(from: RecipeCookedFrom) {
     if (!onCookedChange) return;
     const at = new Date().toISOString();
+    const count = cookCountAfter({ last_cooked_at: lastCookedAt, cook_count: cookCount }, at);
     // Cooking is what makes people save (and come back for) more recipes, so it is the number to watch.
     captureRecipeCooked({ from, again: Boolean(lastCookedAt) });
     haptics.cooked();
     setLastCookedAt(at);
+    setCookCount(count);
     onCookedChange({ last_cooked_at: at, cook_note: cookNote });
-    if (openNote) setCookedNoteOpen(true);
+    if (lastCookedAt) showToast(t('recipe.cookedTimes', { count }));
+    else void afterFirstCook();
     if (pantryUserId) setCookedTimes((n) => n + 1);
     // May show the OS rating sheet once someone has cooked more than once (PIN-61)
     void recordCookForReviewPrompt();
@@ -964,9 +988,11 @@ export function RecipeView({
     [baseInstructions],
   );
   const hasUnknownAmounts = recipeHasUnknownAmounts(scaledIngredients, measurementSystem);
-  const cookedDateLabel = lastCookedAt
-    ? formatCookedDate(lastCookedAt, appLanguage)
-    : '';
+  const cookedLabel = cookedLine(
+    { last_cooked_at: lastCookedAt, cook_count: cookCount, cook_note: cookNote },
+    t,
+    appLanguage,
+  );
 
   async function handleStepTimestamp(seconds: number) {
     if (sourceVideo.mode === 'none' || !recipe.original_url) return;
@@ -1498,15 +1524,13 @@ export function RecipeView({
 
                 {onCookedChange ? (
                   <View style={{ gap: 10 }}>
-                    {lastCookedAt && cookedDateLabel ? (
+                    {cookedLabel ? (
                       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                         <View style={{ paddingTop: 3 }}>
                           <KitIcon icon="calendar-outline" size={16} color={colors.textSecondary} />
                         </View>
                         <Text variant="bodySmall" tone="muted" style={{ flex: 1, minWidth: 0 }}>
-                          {cookNote.trim()
-                            ? t('recipe.cookedOnWithNote', { date: cookedDateLabel, note: cookNote.trim() })
-                            : t('recipe.cookedOn', { date: cookedDateLabel })}
+                          {cookedLabel}
                         </Text>
                       </View>
                     ) : null}
@@ -1516,7 +1540,7 @@ export function RecipeView({
                         size="sm"
                         icon="checkmark-circle-outline"
                         trackId="recipe.cooked.toggle"
-                        onPress={() => stampCooked(!lastCookedAt, 'recipe')}
+                        onPress={() => stampCooked('recipe')}
                       >
                         {lastCookedAt ? t('recipe.cookedAgain') : t('recipe.cookedAction')}
                       </Button>
@@ -2117,7 +2141,7 @@ export function RecipeView({
             onCookedChange
               ? () => {
                   setCookModeOpen(false);
-                  stampCooked(!lastCookedAt, 'cook_mode');
+                  stampCooked('cook_mode');
                 }
               : undefined
           }
@@ -2128,8 +2152,16 @@ export function RecipeView({
         <PantryUsedUpOffer
           trigger={cookedTimes}
           ingredients={[...(recipe.ingredients ?? []), ...scaledIngredients]}
-          blocked={cookedNoteOpen || cookModeOpen}
+          blocked={cookedNoteOpen || cookModeOpen || firstCook !== null}
           userId={pantryUserId}
+        />
+      ) : null}
+
+      {onCookedChange ? (
+        <FirstCookSheet
+          visible={firstCook === 'open'}
+          onClose={() => setFirstCook(null)}
+          onAddNote={() => setCookedNoteOpen(true)}
         />
       ) : null}
 
@@ -2141,6 +2173,7 @@ export function RecipeView({
           onSave={(note) => {
             const at = lastCookedAt ?? new Date().toISOString();
             setLastCookedAt(at);
+            setCookCount((current) => Math.max(1, current));
             setCookNote(note);
             onCookedChange({ last_cooked_at: at, cook_note: note });
           }}

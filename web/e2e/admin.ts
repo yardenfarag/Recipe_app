@@ -77,6 +77,8 @@ export type SeedRecipe = {
   platform?: "web" | "tiktok" | "instagram" | "youtube" | "photo";
   /** Marked as cooked this many days ago. Left out: never cooked. */
   cookedDaysAgo?: number;
+  /** How many times it was cooked, with `cookedDaysAgo` as the last. Left out: once. */
+  cookCount?: number;
 };
 
 /**
@@ -98,6 +100,14 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
     const response = await fetch(`${url}/rest/v1/${table}?user_id=eq.${user.id}`, { method: "DELETE", headers });
     if (!response.ok) throw new Error(`Could not clear ${table} (${response.status}): ${await response.text()}`);
   }
+  // Cooks outlive their recipe (PIN-193) and clients can't delete them. Without this only one test in a run could
+  // ever see the first-cook celebration.
+  const { serviceRoleKey } = localSupabase();
+  const cooks = await fetch(`${url}/rest/v1/recipe_cooks?user_id=eq.${user.id}`, {
+    method: "DELETE",
+    headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
+  });
+  if (!cooks.ok) throw new Error(`Could not clear recipe_cooks (${cooks.status}): ${await cooks.text()}`);
   if (recipes.length === 0) return [];
 
   const now = Date.now();
@@ -120,6 +130,7 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
     original_url: recipe.original_url ?? null,
     platform: recipe.platform ?? "web",
     last_cooked_at: recipe.cookedDaysAgo == null ? null : new Date(now - recipe.cookedDaysAgo * 24 * 60 * 60 * 1000).toISOString(),
+    cook_count: recipe.cookCount ?? 0,
     created_at: new Date(now - (recipe.createdSecondsAgo ?? index) * 1000).toISOString(),
   }));
   const insert = await fetch(`${url}/rest/v1/recipes?select=id`, {
