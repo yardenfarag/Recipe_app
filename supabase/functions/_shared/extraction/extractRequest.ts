@@ -1,5 +1,6 @@
 import { HttpError } from '../core/httpError.ts';
 import { type DecodedPdf, decodePdfBase64, pdfRejectMessage, type PdfRejectCode } from './pdfRecipe.ts';
+import { type AppLanguage, isAppLanguage } from '../recipes/translationTargets.ts';
 import { readRecipeText, textRejectMessage, type TextRejectCode } from './textRecipe.ts';
 
 /** extract-recipe's request, read from `{ url | image_base64 | pdf_base64 | text, guest_install_id?, ... }`. */
@@ -13,6 +14,8 @@ export interface ExtractRequest {
   /** The app's id for this import (it keys the credit reservation), else a new random one. */
   requestId: string;
   forceExtract: boolean;
+  /** The app's language (PIN-205); null from app builds that don't send it, or for one the apps aren't in. */
+  appLanguage: AppLanguage | null;
 }
 
 const invalidJson = HttpError.legacy(400, 'Invalid JSON body');
@@ -31,6 +34,7 @@ export function parseExtractRequest(raw: unknown): ExtractRequest {
   let guestInstallId: string | null = null;
   let requestId: string = crypto.randomUUID();
   let forceExtract = false;
+  let appLanguage: AppLanguage | null = null;
   try {
     const body = raw as any;
     url = String(body.url ?? '').trim();
@@ -72,6 +76,7 @@ export function parseExtractRequest(raw: unknown): ExtractRequest {
       requestId = rawRequestId.trim().slice(0, 128);
     }
     forceExtract = body.force_extract === true || body.forceExtract === true;
+    if (typeof body.app_language === 'string' && isAppLanguage(body.app_language)) appLanguage = body.app_language;
   } catch (err) {
     if (err instanceof HttpError) throw err;
     throw invalidJson;
@@ -81,7 +86,7 @@ export function parseExtractRequest(raw: unknown): ExtractRequest {
     throw HttpError.legacy(400, 'Missing "url", "image_base64", "pdf_base64" or "text" in request body');
   }
 
-  return { url, imageBase64, imageMime, pdf, recipeText, guestInstallId, requestId, forceExtract };
+  return { url, imageBase64, imageMime, pdf, recipeText, guestInstallId, requestId, forceExtract, appLanguage };
 }
 
 /** A PDF turned away before any model call (too big, too many pages, won't open). Nothing was charged. */

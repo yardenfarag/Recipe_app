@@ -68,10 +68,13 @@ export interface ExtractResult {
 
 /**
  * What each app supplies to an import call: the request id store (shared/lib/extractionRequestId.ts, with the
- * app's storage) and, on mobile, the install id that meters guests. The web app has no guests, so it leaves that out.
+ * app's storage), the language the app is in and, on mobile, the install id that meters guests. The web app has no
+ * guests, so it leaves that out.
  */
 export interface ExtractionRequestContext {
   getOrCreateRequestId: (key: string) => Promise<string>;
+  /** The app's language now: a recipe that isn't on the Hub is translated only into this one (PIN-205). */
+  getAppLanguage: () => string | undefined;
   getGuestInstallId?: () => Promise<string>;
 }
 
@@ -195,6 +198,16 @@ export async function importRequestIds(
   };
 }
 
+/** An extraction's request ids, and the app's language for the translation made after it. */
+async function extractRequestFields(
+  context: ExtractionRequestContext,
+  key: string,
+): Promise<{ requestId: string; ids: Record<string, string> }> {
+  const { requestId, ids } = await importRequestIds(context, key);
+  const appLanguage = context.getAppLanguage();
+  return { requestId, ids: appLanguage ? { ...ids, app_language: appLanguage } : ids };
+}
+
 /**
  * Sends a social URL to the `extract-recipe` Edge Function and returns the
  * structured result. Does not persist — the caller decides where to save
@@ -205,7 +218,7 @@ export async function extractRecipe(
   url: string,
   opts?: { forceExtract?: boolean },
 ): Promise<ExtractResult> {
-  const { requestId, ids } = await importRequestIds(context, url);
+  const { requestId, ids } = await extractRequestFields(context, url);
   return invokeImport('extract-recipe', requestId, {
     url,
     ...ids,
@@ -222,7 +235,7 @@ export async function extractRecipeFromImage(
   mimeType = 'image/jpeg',
   opts?: { forceExtract?: boolean },
 ): Promise<ExtractResult> {
-  const { requestId, ids } = await importRequestIds(context, photoRequestKey(imageBase64));
+  const { requestId, ids } = await extractRequestFields(context, photoRequestKey(imageBase64));
   return invokeImport('extract-recipe', requestId, {
     image_base64: imageBase64,
     image_mime: mimeType,
@@ -239,7 +252,7 @@ export async function extractRecipeFromPdf(
   context: ExtractionRequestContext,
   pdfBase64: string,
 ): Promise<ExtractResult> {
-  const { requestId, ids } = await importRequestIds(context, pdfRequestKey(pdfBase64));
+  const { requestId, ids } = await extractRequestFields(context, pdfRequestKey(pdfBase64));
   return invokeImport('extract-recipe', requestId, { pdf_base64: pdfBase64, ...ids });
 }
 
@@ -262,7 +275,7 @@ export async function extractRecipeFromText(context: ExtractionRequestContext, t
       tokens_charged: 0,
     };
   }
-  const { requestId, ids } = await importRequestIds(context, textRequestKey(text));
+  const { requestId, ids } = await extractRequestFields(context, textRequestKey(text));
   return invokeImport('extract-recipe', requestId, { text: trimmed, ...ids });
 }
 

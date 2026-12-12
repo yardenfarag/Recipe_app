@@ -16,6 +16,7 @@ import {
   type TranslationBackfillDb,
   type TranslationCursor,
 } from '../_shared/recipes/enrich/translationBackfill.ts';
+import { usualIngredientNames } from '../_shared/recipes/ingredientBank.ts';
 import {
   isTranslateLanguageCode,
   recipeAlreadyInLanguage,
@@ -68,11 +69,11 @@ function parseRequest(raw: unknown): Request {
 }
 
 /** Background work: nobody waits, so it runs on the background translation model (PIN-77). */
-async function translate(input: TranslateRecipeInput) {
+async function translate(admin: Db, input: TranslateRecipeInput) {
   // Same shortcut as translate-recipe: text already in the target language is saved as is.
   return recipeAlreadyInLanguage(input, input.targetLanguage)
     ? { title: input.title, ingredients: input.ingredients, instructions: input.instructions, usage: null }
-    : await translateRecipeWithLlm(input, { kind: 'translate_background' });
+    : await translateRecipeWithLlm(input, { kind: 'translate_background', usualNames: await usualIngredientNames(admin, input) });
 }
 
 function supabaseTranslationDb(admin: Db): TranslationBackfillDb {
@@ -270,7 +271,7 @@ handler(
           };
         }
 
-        const result = await runMissingTranslationBatch(db, translate, {
+        const result = await runMissingTranslationBatch(db, (input) => translate(admin, input), {
           after,
           limit: clampMissingTranslationBatchSize(request.limit),
           version: TRANSLATION_VERSION,
@@ -311,7 +312,7 @@ handler(
         };
       }
 
-      const result = await runTranslationBackfillBatch(db, translate, {
+      const result = await runTranslationBackfillBatch(db, (input) => translate(admin, input), {
         after: request.after,
         limit: clampTranslationBatchSize(request.limit),
         version: TRANSLATION_VERSION,

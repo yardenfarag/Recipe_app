@@ -44,8 +44,8 @@ Deno.test('a translated garlic clove reads "2 שיני שום", not "2 שיני 
     [
       completion({
         title: 'שום',
-        ingredients: [{ source_index: 0, name: 'שיני שום כתושות', quantity: 2, unit: 'שיני' }],
-        instructions: [{ source_index: 0, step: 1, text: 'כותשים את השום.' }],
+        ingredients: [{ i: 0, name: 'שיני שום כתושות', unit: 'שיני' }],
+        instructions: [{ i: 0, text: 'כותשים את השום.' }],
       }),
     ],
     async () => {
@@ -111,10 +111,10 @@ Deno.test('translateRecipeWithLlm sends the style notes and glossary, and never 
       completion({
         title: 'כרוב צלוי',
         ingredients: [
-          { source_index: 0, name: 'כרוב ירוק', quantity: 1, unit: '' },
-          { source_index: 1, name: 'שמנת מתוקה', quantity: 0.5, unit: 'כוסות' },
+          { i: 0, name: 'כרוב ירוק', unit: '' },
+          { i: 1, name: 'שמנת מתוקה', unit: 'כוסות' },
         ],
-        instructions: [{ source_index: 0, step: 1, text: 'מחממים את התנור ל-350°F.' }],
+        instructions: [{ i: 0, text: 'מחממים את התנור ל-350°F.' }],
       }),
     ],
     async ({ calls }) => {
@@ -155,4 +155,53 @@ Deno.test('the app expects the same translation version the function writes', as
   const { TRANSLATION_VERSION } = await import('./translateRecipe.ts');
   const { CURRENT_TRANSLATION_VERSION } = await import('../../../../shared/lib/translationVersion.ts');
   assertEquals(CURRENT_TRANSLATION_VERSION, TRANSLATION_VERSION);
+});
+
+const garlicBread = {
+  targetLanguage: 'ru' as const,
+  title: 'Garlic bread',
+  ingredients: [
+    { name: 'garlic, minced', quantity: 2, unit: 'cloves' },
+    { name: 'butter', quantity: 50, unit: 'g', metric: { quantity: 50, unit: 'g' } },
+  ],
+  instructions: [{ step: 3, text: 'Mix and spread.', timestamp_seconds: 12 }],
+};
+
+Deno.test('PIN-205: the answer has no amounts or step numbers; they come from the source', async () => {
+  await withModel(
+    [
+      completion({
+        title: 'Чесночный хлеб',
+        ingredients: [{ i: 0, name: 'чеснока', unit: 'зубчика' }, { i: 1, name: 'сливочного масла', unit: 'г' }],
+        instructions: [{ i: 0, text: 'Смешайте и намажьте.' }],
+      }),
+    ],
+    async ({ calls }) => {
+      const result = await translateRecipeWithLlm(garlicBread);
+      assertEquals(result.ingredients.map((i) => i.quantity), [2, 50]);
+      assertEquals(result.ingredients[1].metric, { quantity: 50, unit: 'g' });
+      assertEquals(result.instructions, [{ step: 3, text: 'Смешайте и намажьте.', timestamp_seconds: 12 }] as never);
+      const format = JSON.stringify(calls[0].response_format);
+      assert(!format.includes('quantity') && !format.includes('"step"') && !format.includes('source_index'));
+    },
+  );
+});
+
+Deno.test('PIN-205: usual names from the ingredient bank go beside their ingredient', async () => {
+  await withModel(
+    [
+      completion({
+        title: 'Чесночный хлеб',
+        ingredients: [{ i: 0, name: 'чеснока', unit: 'зубчика' }, { i: 1, name: 'сливочного масла', unit: 'г' }],
+        instructions: [{ i: 0, text: 'Смешайте и намажьте.' }],
+      }),
+    ],
+    async ({ calls }) => {
+      await translateRecipeWithLlm(garlicBread, { usualNames: new Map([[1, 'сливочного масла']]) });
+      const messages = calls[0].messages as { role: string; content: string }[];
+      const user = messages.find((m) => m.role === 'user')!.content;
+      assertStringIncludes(user, '- i=0 | quantity=2 | unit=cloves | name=garlic, minced\n');
+      assertStringIncludes(user, '- i=1 | quantity=50 | unit=g | name=butter | usual=сливочного масла\n');
+    },
+  );
 });

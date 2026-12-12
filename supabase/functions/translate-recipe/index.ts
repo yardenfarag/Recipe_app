@@ -1,5 +1,6 @@
 import { withDailyAiUsage } from '../_shared/core/dailyAiUsage.ts';
 import { handler, HttpError } from '../_shared/core/handler.ts';
+import { usualIngredientNames } from '../_shared/recipes/ingredientBank.ts';
 import {
   recipeAlreadyInLanguage,
   type TranslateLanguageCode,
@@ -48,7 +49,8 @@ handler(
     // A thrown error gives today's use back (withDailyAiUsage).
     return await withDailyAiUsage(admin, user.id, 'translation', DAILY_TRANSLATION_LIMIT, async () => {
       try {
-        const translated = await translateRecipeWithLlm(input);
+        const usualNames = await usualIngredientNames(admin, input);
+        const translated = await translateRecipeWithLlm(input, { usualNames });
         const usages = translated.usage ? [translated.usage] : [];
 
         if (!translated.title.trim()) {
@@ -65,7 +67,7 @@ handler(
         }
 
         const { usage: _usage, ...recipePayload } = translated;
-        await log.usage({ action: 'translate', status: 'ok', usages, tokensCharged: 0, metadata: { targetLanguage } });
+        await log.usage({ action: 'translate', status: 'ok', usages, tokensCharged: 0, metadata: { targetLanguage, usual_names: usualNames.size } });
         return ok(targetLanguage, recipePayload);
       } catch (err) {
         if (err instanceof HttpError) throw err;

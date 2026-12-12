@@ -1,3 +1,4 @@
+import i18n from '@/i18n/config';
 import { getOrCreateExtractionRequestId } from '@/lib/extractionRequestId';
 import { getInstallId } from '@/lib/installId';
 import {
@@ -16,9 +17,10 @@ export {
   type ExtractStatus,
 } from '@shared/lib/supabase/extractRecipe';
 
-/** The mobile app's request ids (device storage) and the install id that meters guests. */
+/** The mobile app's request ids (device storage), its language, and the install id that meters guests. */
 export const mobileExtractionContext: ExtractionRequestContext = {
   getOrCreateRequestId: (key) => getOrCreateExtractionRequestId(key),
+  getAppLanguage: () => i18n.language,
   getGuestInstallId: () => getInstallId(),
 };
 

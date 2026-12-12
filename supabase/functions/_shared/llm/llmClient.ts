@@ -127,6 +127,9 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   invent_photo: { model: SONNET, fallbacks: [HAIKU], reasoning: 'high' },
   // Bake-off: GPT-6.2 Sol ranked best with both judges (first 43% of the time vs 20% for 6.1 Sol),
   // about 30% faster, same price.
+  // PIN-205 (12 Dec 2026, 56 real Hub translations, the shorter answer): Terra was 10% faster (7.5 s vs 8.4 s)
+  // and cost $0.0047 vs $0.0104, but Sol won the blind comparison with both judges (24 to 10 and 40 to 6, the rest
+  // ties), most clearly in Hebrew, Arabic and Spanish. Only about 35 of these run in nine days, so a cook waiting keeps Sol.
   translate: { model: SOL_62, fallbacks: [LUNA], reasoning: 'low' },
   // PIN-77: every app language made in the background after an extraction, and the translation backfill. Eval of
   // 26 Nov 2026 (25 cases, Sol and Terra twice, Gemini 3.1 Pro judge): Terra as good as 6.2 Sol (MQM 1.80 vs 1.86,

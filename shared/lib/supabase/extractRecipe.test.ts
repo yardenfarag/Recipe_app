@@ -28,6 +28,7 @@ const webContext = {
     keys.push(key);
     return 'request-1';
   },
+  getAppLanguage: () => 'he',
 };
 
 describe('import calls without a guest install id', () => {
@@ -37,10 +38,10 @@ describe('import calls without a guest install id', () => {
     mocks.invoke.mockResolvedValue({ data: { status: 'full', platform: 'web' }, error: null });
   });
 
-  it('sends only the request id', async () => {
+  it('sends the request id and the app language', async () => {
     await extractRecipe(webContext, 'https://example.com/soup');
     expect(mocks.invoke).toHaveBeenCalledWith('extract-recipe', {
-      body: { url: 'https://example.com/soup', request_id: 'request-1' },
+      body: { url: 'https://example.com/soup', request_id: 'request-1', app_language: 'he' },
     });
   });
 
@@ -57,7 +58,7 @@ describe('import calls without a guest install id', () => {
     await extractRecipeFromPdf(webContext, 'JVBERi0xLjcKcdf');
     expect(keys).toEqual([pdfRequestKey('JVBERi0xLjcKcdf')]);
     expect(mocks.invoke).toHaveBeenCalledWith('extract-recipe', {
-      body: { pdf_base64: 'JVBERi0xLjcKcdf', request_id: 'request-1' },
+      body: { pdf_base64: 'JVBERi0xLjcKcdf', request_id: 'request-1', app_language: 'he' },
     });
   });
 
@@ -73,7 +74,9 @@ describe('import calls without a guest install id', () => {
     await extractRecipeFromText(webContext, `\n  ${MESSAGE}  \n`);
     expect(keys).toEqual([textRequestKey(MESSAGE)]);
     expect(keys[0]).toMatch(/^text:/);
-    expect(mocks.invoke).toHaveBeenCalledWith('extract-recipe', { body: { text: MESSAGE, request_id: 'request-1' } });
+    expect(mocks.invoke).toHaveBeenCalledWith('extract-recipe', {
+      body: { text: MESSAGE, request_id: 'request-1', app_language: 'he' },
+    });
   });
 
   it('keys two texts of the same length and opening apart, and the same text (trimmed or not) alike', () => {

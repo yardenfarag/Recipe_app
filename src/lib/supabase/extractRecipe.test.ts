@@ -13,6 +13,7 @@ vi.mock('@/lib/extractionRequestId', () => ({
   getOrCreateExtractionRequestId: mocks.getRequestId,
   clearExtractionRequestId: mocks.clearRequestId,
 }));
+vi.mock('@/i18n/config', () => ({ default: { language: 'he' } }));
 vi.mock('@/lib/installId', () => ({ getInstallId: mocks.getInstallId }));
 // The call lives in shared/lib/supabase/extractRecipe.ts, which uses the shared client.
 vi.mock('@shared/lib/supabase/client', () => ({
@@ -95,6 +96,7 @@ describe('extractRecipe request recovery', () => {
         url: 'https://example.com/soup',
         guest_install_id: 'install-1',
         request_id: 'request-1',
+        app_language: 'he',
       },
     });
   });

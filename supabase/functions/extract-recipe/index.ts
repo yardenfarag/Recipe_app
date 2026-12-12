@@ -195,7 +195,7 @@ async function extractRecipe(
   const started = startedAt;
   const deadlineAt = started + RESPONSE_DEADLINE_MS;
   const ladderDeadlineAt = deadlineAt - AFTER_LADDER_MS;
-  const { pdf, recipeText, guestInstallId, requestId, forceExtract } = input;
+  const { pdf, recipeText, guestInstallId, requestId, forceExtract, appLanguage } = input;
   let { imageBase64, imageMime } = input;
   let url = input.url;
   /** Where the time went, for the import's usage row (stepTimings.ts). */
@@ -1223,11 +1223,11 @@ async function extractRecipe(
           durationMs: Date.now() - publishStarted,
         });
         // The card's diet check (or one of its own when there is no card) also labels the cook's copy, and the
-        // recipe is translated into every app language for the card and the cook's copy (PIN-77). Side by side:
-        // neither needs the other, and both must finish within the background time limit.
+        // recipe is translated: a Hub card into every app language, a recipe of the cook's own into theirs (PIN-77,
+        // PIN-205). Side by side: neither needs the other, and both must finish within the background time limit.
         await Promise.all([
           labelExtractedRecipe(admin, decision, recipe, userId ?? null, status === 'full'),
-          translateExtractedRecipe(admin, decision, recipe, userId ?? null, status === 'full'),
+          translateExtractedRecipe(admin, decision, recipe, { userId: userId ?? null, appLanguage }, status === 'full'),
         ]);
       };
       const publishing = publishToHub().catch((error) =>
