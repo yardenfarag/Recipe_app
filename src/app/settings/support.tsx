@@ -1,7 +1,5 @@
-import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform } from 'react-native';
 
 import { openLegalDoc } from '@/components/LegalDocument';
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
@@ -19,14 +17,6 @@ export default function SupportSettingsScreen() {
     <>
       <SettingsDetailScreen>
         <SettingsGroup title={t('settings.helpSupport')}>
-          {Platform.OS === 'web' ? (
-            <SettingsRow
-              trackId="support.about_pinch"
-              label={t('settings.aboutPinch')}
-              icon="phone-portrait-outline"
-              onPress={() => router.push('/welcome' as Href)}
-            />
-          ) : null}
           {user ? (
             <SettingsRow
               trackId="support.report_issue"

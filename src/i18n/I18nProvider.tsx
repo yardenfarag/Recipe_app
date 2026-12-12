@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { I18nextProvider } from 'react-i18next';
 
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
@@ -13,7 +13,7 @@ initI18n('en');
 /**
  * Syncs i18next + layout direction with the user's language preference.
  * Native stack headers may still ask for a reload; in-app rows flip immediately
- * via the root `direction` style (and `document.dir` on web).
+ * via the root `direction` style.
  */
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { language, ready } = useLanguagePreference();
@@ -45,7 +45,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           // Shows while stored preferences load, instead of a blank page.
           backgroundColor: colors.background,
           direction: rtl ? 'rtl' : 'ltr',
-          ...(Platform.OS === 'web' ? { height: '100%' } : null),
         }}
       >
         {firstLanguageApplied ? children : null}

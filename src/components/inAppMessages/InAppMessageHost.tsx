@@ -42,9 +42,9 @@ function Presenter({ message }: { message: InAppMessage }) {
  * full screen. Nothing shows before sign-in.
  *
  * Dev only: open the app with `?inAppSample=alert|alert-image|sheet|banner|
- * banner-bottom|fullscreen|required` (a URL query on web, a deep link such as
- * `exp://…/--/?inAppSample=sheet` on a phone) to see a presenter with a
- * hard-coded message. Samples record nothing.
+ * banner-bottom|fullscreen|required` (a deep link such as
+ * `exp://…/--/?inAppSample=sheet`) to see a presenter with a hard-coded
+ * message. Samples record nothing.
  */
 export function InAppMessageHost() {
   const message = useInAppMessages();

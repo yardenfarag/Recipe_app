@@ -77,7 +77,6 @@ export function HouseholdEditSheet({
       onClose={() => !saving && onClose()}
       title={t('household.manage.editTitle')}
       trackId="household.edit_sheet"
-      maxWidth={480}
       footer={
         <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
           <Button trackId="household.edit.save" size="lg" fullWidth busy={saving} onPress={() => void save()}>

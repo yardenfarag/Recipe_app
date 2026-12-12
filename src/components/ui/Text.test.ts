@@ -26,13 +26,6 @@ describe('textDirectionStyle', () => {
     }
   });
 
-  it('on the web, gives the physical side, which the browser does not mirror', () => {
-    Platform.OS = 'web';
-    expect(textDirectionStyle(true)).toEqual({ textAlign: 'right', writingDirection: 'rtl' });
-    expect(textDirectionStyle(true, 'end')).toEqual({ textAlign: 'left', writingDirection: 'rtl' });
-    expect(textDirectionStyle(false)).toEqual({ textAlign: 'left', writingDirection: 'ltr' });
-  });
-
   it('centres in either language', () => {
     expect(textDirectionStyle(true, 'center')).toEqual({ textAlign: 'center', writingDirection: 'rtl' });
   });

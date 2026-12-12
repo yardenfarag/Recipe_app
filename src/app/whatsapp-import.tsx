@@ -19,8 +19,6 @@ import { useProfile } from '@/hooks/useProfile';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
-import { openAppStore } from '@/lib/appStore';
-import { creditPurchasesOfferedOn } from '@/lib/purchases';
 import {
   cachedChatPhotoUri,
   chatFileSize,
@@ -102,7 +100,6 @@ export default function WhatsAppImportScreen() {
   const rtlText = textDirectionStyle(rtl);
   const { user, loading: authLoading } = useAuth();
   const { totalCredits, refresh: refreshProfile } = useProfile();
-  const purchasesHere = creditPurchasesOfferedOn(Platform.OS);
   const params = useLocalSearchParams<{ file?: string; name?: string; size?: string }>();
 
   const [phase, setPhase] = useState<Phase>('intro');
@@ -254,10 +251,6 @@ export default function WhatsAppImportScreen() {
   }
 
   function openCredits() {
-    if (!purchasesHere) {
-      void openAppStore();
-      return;
-    }
     setCreditsOpen(true);
   }
 
@@ -681,7 +674,7 @@ export default function WhatsAppImportScreen() {
               <Pressable
                 trackId="whatsapp_import.get_credits"
                 onPress={openCredits}
-                accessibilityRole={purchasesHere ? 'button' : 'link'}
+                accessibilityRole="button"
                 hitSlop={6}
                 className="mt-1.5 self-start active:opacity-70"
               >

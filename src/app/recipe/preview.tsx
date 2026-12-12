@@ -234,7 +234,6 @@ export default function RecipePreviewScreen() {
 
   async function handleDiscard() {
     const discard = await askConfirm({
-      trackId: 'recipe_preview.discard_dialog',
       title: t('web.snap.discardTitle'),
       message: t('web.snap.discardBody'),
       confirmLabel: t('web.snap.discard'),

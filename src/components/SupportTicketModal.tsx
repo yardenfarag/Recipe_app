@@ -69,7 +69,6 @@ export function SupportTicketModal({ visible, onClose }: SupportTicketModalProps
       visible={visible}
       onClose={onClose}
       title={t('support.title')}
-      maxWidth={520}
       showCloseButton
     >
       <KeyboardAvoidingView

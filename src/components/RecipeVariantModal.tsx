@@ -272,7 +272,6 @@ export function RecipeVariantModal({
       onClose={handleClose}
       onDismiss={sheetGone.onDismiss}
       title={t('recipe.remixTitle')}
-      maxWidth={takes ? 760 : 520}
     >
       <ScrollView
         ref={scrollRef}

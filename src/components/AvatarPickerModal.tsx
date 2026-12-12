@@ -1,4 +1,4 @@
-import { ActivityIndicator, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { FOOD_AVATAR_IDS, foodAvatarIdFrom, type FoodAvatarId } from '@shared/lib/foodAvatars';
@@ -30,7 +30,6 @@ export function AvatarPickerModal({ visible, onClose, current, busy, onPick, onP
   const { colors } = useThemePreference();
   const photo = usePhotoColors();
   const selected = foodAvatarIdFrom(current);
-  const isWeb = Platform.OS === 'web';
 
   const photoButton = (source: 'camera' | 'library', icon: IconName, label: string) => (
     <Button
@@ -52,7 +51,6 @@ export function AvatarPickerModal({ visible, onClose, current, busy, onPick, onP
       onClose={() => busy == null && onClose()}
       title={t('settings.changeAvatarTitle')}
       trackId="settings.avatar_picker"
-      maxWidth={440}
     >
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 20 }}>
         <Text variant="bodySmall" tone="muted" align="center">
@@ -110,8 +108,8 @@ export function AvatarPickerModal({ visible, onClose, current, busy, onPick, onP
           })}
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          {isWeb ? null : photoButton('camera', 'camera-outline', t('settings.takePhoto'))}
-          {photoButton('library', 'image-outline', isWeb ? t('settings.uploadPhoto') : t('settings.chooseLibrary'))}
+          {photoButton('camera', 'camera-outline', t('settings.takePhoto'))}
+          {photoButton('library', 'image-outline', t('settings.chooseLibrary'))}
         </View>
       </ScrollView>
     </SheetModal>

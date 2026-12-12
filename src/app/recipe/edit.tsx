@@ -54,8 +54,6 @@ import type { CostEstimate, EffortLevel, LockedField } from '@shared/types/recip
 
 const SIGN_UP = '/auth?mode=signup&reason=edit' as const;
 
-/** Keeps Cancel and Save off the window edges on web, and gives them a comfortable tap target. */
-const HEADER_ACTION_STYLE = { marginHorizontal: Platform.OS === 'web' ? 12 : 0 } as const;
 const LIMITED_NOTICE_MS = 2000;
 
 type Exit =
@@ -378,7 +376,7 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
         options={{
           title,
           headerBackVisible: false,
-          // Centred, so the title never butts against Cancel (start-aligned by default on web/Android).
+          // Centred, so the title never butts against Cancel (start-aligned by default on Android).
           headerTitleAlign: 'center',
           headerLeft: () => (
             <Button
@@ -387,7 +385,6 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
               trackId="recipe_editor.cancel"
               onPress={cancel}
               disabled={saving}
-              style={HEADER_ACTION_STYLE}
             >
               {t('recipeEditor.cancel')}
             </Button>
@@ -401,7 +398,6 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
               disabled={!canSave && !saving}
               busy={saving}
               accessibilityLabel={saving ? t('recipeEditor.saving') : t('recipeEditor.save')}
-              style={HEADER_ACTION_STYLE}
             >
               {t('recipeEditor.save')}
             </Button>

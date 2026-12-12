@@ -1,6 +1,6 @@
 /**
  * Device keys for first-run onboarding, the same in both apps (AsyncStorage on the phone, localStorage on the web;
- * the Expo web app kept AsyncStorage in localStorage under these exact keys, so the new web app reads its answers).
+ * the old Expo web app used these exact keys, so the web app still reads its answers).
  */
 
 /** Set to 'true' once this install or browser finished (or skipped) first-run onboarding. */

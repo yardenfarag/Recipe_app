@@ -11,12 +11,11 @@ const TRACK = 'in_app_message.sheet';
 const noop = () => {};
 
 /**
- * `SheetModal`: a page sheet on iOS (UIModalPresentationPageSheet), a
+ * `SheetModal`: a page sheet on iOS (UIModalPresentationPageSheet) and a
  * full-window dialog on Android (no native bottom sheet without a new module,
- * see docs/research/07-in-app-messages-native-components.md), and a centred
- * card on a dimmed backdrop on web. `SheetModal` never turns on swipe-down
+ * see docs/research/07-in-app-messages-native-components.md). `SheetModal` never turns on swipe-down
  * dismissal, so a swipe never closes it; a message that can't be dismissed
- * also loses its close button, and back, backdrop and Escape do nothing.
+ * also loses its close button, and Android back does nothing.
  */
 export function SheetPresenter({
   view,
@@ -41,7 +40,6 @@ export function SheetPresenter({
       showCloseButton={dismissible}
       headerLeft={dismissible ? undefined : <View style={{ width: 40 }} />}
       trackId={TRACK}
-      maxWidth={480}
     >
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28 }}

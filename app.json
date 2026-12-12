@@ -70,25 +70,8 @@
         }
       ]
     },
-    "web": {
-      "output": "single",
-      "favicon": "./assets/images/favicon.png",
-      "bundler": "metro",
-      "lang": "en",
-      "name": "Pinch — Save TikTok, Instagram, and YouTube recipes",
-      "shortName": "Pinch",
-      "description": "Pinch turns a TikTok, Instagram, or YouTube cooking video into ingredients, steps, and a shopping list."
-    },
     "plugins": [
-      [
-        "expo-router",
-        {
-          "asyncRoutes": {
-            "web": "production",
-            "default": false
-          }
-        }
-      ],
+      "expo-router",
       [
         "expo-splash-screen",
         {
@@ -152,7 +135,6 @@
       "./plugins/with-optional-portrait"
     ],
     "experiments": {
-      "baseUrl": "/app",
       "typedRoutes": true,
       "reactCompiler": true
     },

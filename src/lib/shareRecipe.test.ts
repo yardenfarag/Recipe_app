@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const mocks = vi.hoisted(() => ({ share: vi.fn() }));
 vi.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-  Share: { share: vi.fn(), dismissedAction: 'dismissedAction' },
+  Platform: { OS: 'android' },
+  Share: { share: mocks.share, dismissedAction: 'dismissedAction' },
 }));
 
 import { recipeSourceShareUrl, shareRecipe } from '@/lib/shareRecipe';
@@ -20,18 +21,15 @@ describe('recipeSourceShareUrl', () => {
 });
 
 describe('shareRecipe', () => {
-  it('copies the source URL on web', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+  it('opens the share sheet with the link', async () => {
+    mocks.share.mockResolvedValue({ action: 'sharedAction' });
 
-    const result = await shareRecipe({
-      title: 'Pasta',
-      url: 'https://youtu.be/abc',
-    });
+    await expect(shareRecipe({ title: 'Pasta', url: 'https://youtu.be/abc' })).resolves.toBe('shared');
+    expect(mocks.share).toHaveBeenCalledWith({ title: 'Pasta', message: 'Pasta\nhttps://youtu.be/abc' });
+  });
 
-    expect(result).toBe('copied');
-    expect(writeText).toHaveBeenCalledWith('https://youtu.be/abc');
-
-    vi.unstubAllGlobals();
+  it('reports a closed share sheet as dismissed', async () => {
+    mocks.share.mockResolvedValue({ action: 'dismissedAction' });
+    await expect(shareRecipe({ title: 'Pasta', url: 'https://youtu.be/abc' })).resolves.toBe('dismissed');
   });
 });

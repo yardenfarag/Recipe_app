@@ -85,8 +85,7 @@ export default {
     "webPurchaseSlow": "تمّت عملية الدفع. قد يستغرق ظهور الرصيد دقيقة. إذا لم يظهر، أرسل لنا رسالة دعم.",
     "webPurchaseDone": "رائع",
     "unavailable": "شراء الرصيد غير متاح بعد في هذا الإصدار.",
-    "webOnlyBody": "شراء الرصيد متاح في تطبيق Pinch. الموقع ما يقبل الدفع حالياً.",
-    "webOnlyAction": "حمّل التطبيق"
+    "webOnlyBody": "شراء الرصيد متاح في تطبيق Pinch. الموقع ما يقبل الدفع حالياً."
   },
   "admin": {
     "creditAdjustment": "تعديل الرصيد",
@@ -310,7 +309,6 @@ export default {
     "aboutPinch": "حول Pinch",
     "adminTitle": "إدارة",
     "adminBody": "كيف يُستخدم بينش، والحسابات، وسجل التكلفة.",
-    "adminDashboard": "لوحة التحكم",
     "adminInsights": "النشاط",
     "adminPeople": "الحسابات",
     "adminUsage": "التكلفة والدعم",
@@ -940,7 +938,6 @@ export default {
     "shareDirectTitle": "شاركها مع Pinch",
     "shareDirectBody": "اضغط على مشاركة واختر Pinch، تمامًا كما ترسلها لصديق على WhatsApp. يبدأ Pinch بقراءتها فورًا.",
     "shareDirectIosHint": "لا ترى Pinch؟ اضغط على المزيد وأضفه.",
-    "shareDirectWebHint": "يعمل من تطبيق Pinch على هاتفك.",
     "shareCopyTitle": "أو انسخ الرابط",
     "shareCopyBody": "اضغط على مشاركة، ثم نسخ الرابط، والصقه في Snap.",
     "libraryTitle": "هنا تعيش وصفاتك",
@@ -1350,7 +1347,6 @@ export default {
     "openInBrowserHint": "افتحه في المتصفح إذا فشل التشغيل",
     "loadFailed": "ما قدرنا نحمّل الفيديو هنا. جرّب المتصفح.",
     "close": "إغلاق الفيديو",
-    "dismiss": "إغلاق الفيديو",
     "heightCompact": "صغير",
     "heightMedium": "متوسط",
     "heightTall": "كبير",
@@ -1381,7 +1377,6 @@ export default {
     "errorTitle": "ما قدرنا ننشئ الكتاب",
     "backToLibrary": "العودة إلى وصفاتك",
     "stayHere": "البقاء هنا",
-    "webPrintHint": "في نافذة الطباعة اختر حفظ كـ PDF.",
     "emptyLibrary": "احفظ بعض الوصفات أولًا، ثم يمكنك إنشاء كتاب.",
     "pickRecipes": "اختر وصفة واحدة على الأقل.",
     "recipeCount_zero": "{{count}} وصفة",

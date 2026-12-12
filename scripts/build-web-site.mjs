@@ -7,17 +7,13 @@
 //   /sitemap.xml     public/sitemap.xml plus a URL per page per language
 //   /llms.txt        landing/llms.txt with the guides filled in, for AI assistants
 //   /<key>.txt       the IndexNow key (scripts/indexnow.mjs)
-//   /app/            the Expo web app (experiments.baseUrl = "/app"). Nobody reaches it since PIN-147: the pinch-web
-//                    Worker's routes take /app. It stays as the way back until PIN-148 (docs/WEB-APP-SWITCH.md).
+//   /app             isn't here: the pinch-web Worker (web/) answers it (ADR 027)
 //   /*.html          legal pages
 //   /support.js      the Contact support form every page opens
-//   /404.html        the Expo app shell, so /app/<route> deep links load it when switched back.
-//                    Its inline script sends old root links (/auth-callback…) to /app/…, on to whichever app has /app.
-import { execSync } from 'node:child_process';
+//   /404.html        "Page not found", which first sends the app's old root links (/auth-callback…) to /app/…
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { contentHashWebChunks } from './content-hash-web-chunks.mjs';
 import { INDEXNOW_KEY } from './indexnow.mjs';
 import { buildLlmsTxt, buildSitemap, buildSitePages, fillSupabaseConfig, loadSite } from './site-pages.mjs';
 
@@ -31,10 +27,7 @@ try {
 }
 
 rmSync(dist, { recursive: true, force: true });
-execSync('npx expo export -p web --output-dir dist/app', { cwd: root, stdio: 'inherit' });
-// Before 404.html is copied from the app shell, so both point at the renamed files.
-const renamed = contentHashWebChunks(join(dist, 'app'));
-console.log(`Content-hashed ${Object.keys(renamed).length} web JS files.`);
+mkdirSync(dist);
 
 const copy = (from, to = from.split('/').pop()) => copyFileSync(join(root, from), join(dist, to));
 
@@ -59,7 +52,7 @@ copy('landing/icon-512.png');
 cpSync(join(root, 'landing/badges'), join(dist, 'badges'), { recursive: true });
 // Inter and Space Grotesk (SIL OFL), for the share Worker's recipe pages: /fonts/<file>.woff2. Same origin, no Google.
 cpSync(join(root, 'landing/fonts'), join(dist, 'fonts'), { recursive: true });
-copy('dist/app/index.html', '404.html');
+copy('landing/404.html');
 
 const site = loadSite(root);
 const pages = buildSitePages(site, {

@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Platform,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -351,12 +350,6 @@ export default function HomeScreen() {
     (id: string) => {
       const collection = collections.find((c) => c.id === id);
       if (!collection) return;
-
-      if (Platform.OS === 'web') {
-        setNameDraft(collection.name);
-        setNameModal({ mode: 'rename', id, name: collection.name });
-        return;
-      }
 
       Alert.alert(collection.name, undefined, [
         { text: t('common.cancel'), style: 'cancel' },
@@ -744,25 +737,23 @@ export default function HomeScreen() {
             >
               {t('recipeEditor.entry.libraryEmptyLink')}
             </Button>
-            {/* The fastest way in: share from the app the video is in. Phones only; a browser can't receive shares. */}
-            {Platform.OS === 'web' ? null : (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'flex-start',
-                  gap: 12,
-                  marginTop: 4,
-                  paddingTop: 16,
-                  borderTopWidth: 1,
-                  borderTopColor: colors.border,
-                }}
-              >
-                <KitIcon icon="share-outline" color={colors.primaryText} size={20} />
-                <Text variant="bodySmall" tone="muted" style={{ flex: 1 }}>
-                  {t('snapNm.shareTip')}
-                </Text>
-              </View>
-            )}
+            {/* The fastest way in: share from the app the video is in. */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 12,
+                marginTop: 4,
+                paddingTop: 16,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+              }}
+            >
+              <KitIcon icon="share-outline" color={colors.primaryText} size={20} />
+              <Text variant="bodySmall" tone="muted" style={{ flex: 1 }}>
+                {t('snapNm.shareTip')}
+              </Text>
+            </View>
           </Tile>
         </View>
       </Screen>

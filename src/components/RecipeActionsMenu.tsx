@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Modal, Platform } from 'react-native';
+import { Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
@@ -35,12 +35,11 @@ export function RecipeActionsMenu({
   const { colors } = useThemePreference();
   const { rtl } = useRtl();
   const insets = useSafeAreaInsets();
-  const isWeb = Platform.OS === 'web';
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable trackId="recipe_actions.backdrop"
-        className={isWeb ? 'flex-1 items-center justify-center px-4' : 'flex-1 justify-end'}
+        className="flex-1 justify-end"
         style={{
           backgroundColor: colors.overlay,
           direction: rtl ? 'rtl' : 'ltr',
@@ -59,10 +58,8 @@ export function RecipeActionsMenu({
             borderWidth: HAIRLINE,
             backgroundColor: colors.surface,
             borderColor: colors.border,
-            width: isWeb ? '100%' : undefined,
-            maxWidth: isWeb ? 400 : undefined,
-            marginHorizontal: isWeb ? 0 : 12,
-            marginBottom: isWeb ? 0 : Math.max(insets.bottom, 16),
+            marginHorizontal: 12,
+            marginBottom: Math.max(insets.bottom, 16),
           }}
         >
           <TileLabel

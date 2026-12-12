@@ -54,34 +54,11 @@ function resolveScheme(preference: ThemePreference): ResolvedScheme {
   return preference;
 }
 
-function hexToRgba(hex: string, alpha: number): string {
-  const raw = hex.replace('#', '');
-  if (raw.length !== 6) return hex;
-  const r = parseInt(raw.slice(0, 2), 16);
-  const g = parseInt(raw.slice(2, 4), 16);
-  const b = parseInt(raw.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function applyWebDocumentTheme(colors: ThemePackColors, scheme: ResolvedScheme) {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-  const root = document.documentElement;
-  root.style.colorScheme = scheme;
-  root.style.setProperty('--pinch-scrollbar-track', 'transparent');
-  root.style.setProperty('--pinch-scrollbar-thumb', hexToRgba(colors.primary, 0.32));
-  root.style.setProperty('--pinch-scrollbar-thumb-hover', hexToRgba(colors.primary, 0.55));
-  root.style.setProperty('--pinch-focus-ring', hexToRgba(colors.primary, 0.4));
-}
-
 function applyAppearance(preference: ThemePreference, packId: ThemePackId) {
   const resolved = resolveScheme(preference);
-  // Always pass resolved light/dark — never "system". On web, NativeWind's
-  // class darkMode removes the `dark` class whenever value !== "dark", so
-  // set("system") while the OS is dark leaves the JS-pack background dark
-  // but body text stuck on light tokens (text-pinch-dark on a dark canvas).
+  // Always pass resolved light/dark — never "system" — so NativeWind's dark: classes match the pack's colors.
   nwColorScheme.set(resolved);
   const colors = getThemePackColors(packId, resolved);
-  applyWebDocumentTheme(colors, resolved);
 
   void (async () => {
     try {

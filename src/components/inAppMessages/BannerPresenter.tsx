@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Pressable } from '@/components/ui/Pressable';
 import { textDirectionStyle } from '@/components/ui/Text';
@@ -48,18 +48,8 @@ export function BannerPresenter({
   // Start-aligned in the message's language (textDirectionStyle explains why not a plain 'right').
   const textDirection = textDirectionStyle(view.rtl);
 
-  // Web: Escape closes a dismissible banner while focus is inside it.
-  const keyProps =
-    Platform.OS === 'web' && view.dismissible
-      ? ({
-          onKeyDown: (event: { key?: string }) => {
-            if (event.key === 'Escape') onClose();
-          },
-        } as object)
-      : null;
-
   const hasActions = Boolean(view.link) || view.buttons.length > 0;
-  // Beside the text when there is room; on a narrow strip (a phone, a narrow browser) under it,
+  // Beside the text when there is room; on a narrow strip (a phone) under it,
   // lined up with the text, so nothing is pushed off the edge or wraps somewhere odd.
   const stacked = width > 0 && width < STACK_BELOW;
 
@@ -121,7 +111,6 @@ export function BannerPresenter({
   return (
     <View
       accessibilityRole="alert"
-      {...keyProps}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={{
         width: '100%',

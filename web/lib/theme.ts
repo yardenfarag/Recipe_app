@@ -10,7 +10,7 @@ import {
 export type ThemePreference = "system" | "light" | "dark";
 export type Scheme = "light" | "dark";
 
-/** The same keys the Expo web app stores them under, so choices carry over when /app switches (PIN-147). */
+/** The keys the old Expo web app stored them under, so choices carried over when /app switched (PIN-147). */
 export const THEME_STORAGE = { preference: "pinch.themePreference", pack: "pinch.themePack" } as const;
 export const LANGUAGE_STORAGE_KEY = "pinch:appLanguage";
 /** Spoons or grams: the same key and values as the mobile app (src/hooks/useMeasurementPreference.tsx). */

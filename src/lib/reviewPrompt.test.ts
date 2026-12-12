@@ -64,13 +64,6 @@ describe('recordCookForReviewPrompt', () => {
     expect(mocks.storeReview.requestReview).toHaveBeenCalledTimes(MAX_ASKS);
   });
 
-  it('never asks on web', async () => {
-    mocks.platform.OS = 'web';
-    for (let i = 0; i < 3; i++) await recordCookForReviewPrompt(at(i));
-    expect(mocks.storeReview.requestReview).not.toHaveBeenCalled();
-    expect(mocks.storage.setItem).not.toHaveBeenCalled();
-  });
-
   it('skips quietly when the review sheet is unavailable', async () => {
     mocks.storeReview.isAvailableAsync.mockResolvedValue(false);
     await recordCookForReviewPrompt(at(0));

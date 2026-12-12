@@ -288,9 +288,8 @@ say "Google and Apple sign-in, and password reset links, only return to addresse
 open_url "https://supabase.com/dashboard/project/${SUPABASE_REF}/auth/url-configuration"
 step "Under 'Redirect URLs', click 'Add URL' and add:"
 say "    ${BOLD}${PREVIEW_REDIRECT}${RESET}"
-step "While you're there, check that https://next.pinch-app.io/app/** is on the list too (ADR 027)."
 step "Click 'Save URLs'."
-pause "Are both on the list?"
+pause "Is it on the list?"
 
 finish
 say "Next: the next release tag sends Android to Play Console's internal testing by itself."

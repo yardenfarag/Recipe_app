@@ -80,7 +80,6 @@ export function EditTagsModal({ visible, tags, onClose, onSave, onSaved }: EditT
       onClose={onClose}
       onDismiss={sheetGone.onDismiss}
       title={t('tags.editTitle')}
-      maxWidth={480}
       showCloseButton={false}
       headerLeft={
         <Pressable

@@ -228,23 +228,6 @@ export function CookMode({
     [goBack, goNext, rtl],
   );
 
-  useEffect(() => {
-    if (!visible || Platform.OS !== 'web') return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight' || event.key === ' ') {
-        event.preventDefault();
-        goNext();
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        goBack();
-      } else if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    globalThis.addEventListener?.('keydown', onKey as EventListener);
-    return () => globalThis.removeEventListener?.('keydown', onKey as EventListener);
-  }, [visible, goNext, goBack, onClose]);
-
   if (!visible) return null;
 
   const finished = done || steps.length === 0;

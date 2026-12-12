@@ -10,10 +10,10 @@ type AnnounceOptions = {
 
 /**
  * Speak a short status update through VoiceOver / TalkBack (e.g. "Recipe saved").
- * Use for results that appear without moving focus; no-op on web.
+ * Use for results that appear without moving focus.
  */
 export function announce(message: string, { liveRegion = false }: AnnounceOptions = {}) {
-  if (Platform.OS === 'web' || !message) return;
+  if (!message) return;
   if (liveRegion && Platform.OS === 'android') return;
   AccessibilityInfo.announceForAccessibility(message);
 }

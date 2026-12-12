@@ -11,9 +11,9 @@ Production is the only Supabase project; there is no staging (a cost decision, s
 - Write migrations expand-then-contract, with a timestamp newer than every existing one. After any migration change, run `npm run db:types` (local Supabase started) and commit the regenerated `database.types.ts`; CI fails otherwise.
 - Before writing or changing an Edge Function or a `_shared` module, read `docs/adr/024-backend-conventions.md`. It covers where files go, the handler wrapper, error shapes and data access.
 
-# New web app (`web/`)
+# Web app (`web/`)
 
-The Next.js app in `web/` replaces the Expo web app screen by screen. Decisions are in `docs/adr/026-web-app-foundations.md` and `docs/adr/027-web-app-hosting.md`.
+The web app at `pinch-app.io/app` is the Next.js app in `web/`. The Expo app in `src/` is iOS and Android only: no `Platform.OS === 'web'`, no `.web.tsx` files, no `react-native-web`. Check its UI changes on a phone or simulator. Decisions are in `docs/adr/026-web-app-foundations.md` and `docs/adr/027-web-app-hosting.md`.
 
 - It is a separate npm project. Run its commands from `web/`: `npm ci`, `npm run dev`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run preview`.
 - Browser tests (`npm run test:e2e`, Playwright) run only against local Supabase (`npx supabase start` at the repo root). `web/e2e/env.mjs` refuses any other address. Never point them at production.

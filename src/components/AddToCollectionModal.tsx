@@ -103,7 +103,6 @@ export function AddToCollectionModal({
       visible={visible}
       onClose={onClose}
       title={t('library.addToCollection')}
-      maxWidth={520}
       headerRight={
         <Button
           variant="secondary"

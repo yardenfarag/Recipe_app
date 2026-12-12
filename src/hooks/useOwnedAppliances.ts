@@ -13,7 +13,7 @@ import {
  * recipes check nothing.
  */
 export const ownedAppliances = createOwnedAppliancesSync(supabase);
-// Not while the static web export renders in Node: there is no session there.
+// Not in the tests, which run in Node: there is no session there.
 if (typeof window !== 'undefined') ownedAppliances.start();
 
 // Back in front: pick up a list ticked on the web.
@@ -22,7 +22,7 @@ try {
     if (state === 'active') ownedAppliances.refresh();
   });
 } catch {
-  // No AppState (static web export): a reload reads the account anyway.
+  // No AppState (tests).
 }
 
 export function useOwnedAppliances(): OwnedAppliancesSnapshot {

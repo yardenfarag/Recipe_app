@@ -314,11 +314,6 @@ export default function CookbookScreen() {
 
           {step === 2 ? (
             <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
-              {Platform.OS === 'web' ? (
-                <Text variant="caption" tone="muted">
-                  {t('cookbook.webPrintHint')}
-                </Text>
-              ) : null}
               <Tile style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
                 {selectedRecipes.map((recipe, index) => {
                   const name = recipe.display_title?.trim() || recipe.title;
@@ -459,9 +454,7 @@ export default function CookbookScreen() {
         trackId="cookbook.success_dialog"
         visible={successOpen}
         title={t('cookbook.successTitle')}
-        message={
-          Platform.OS === 'web' ? t('cookbook.successBodyWeb') : t('cookbook.successBody')
-        }
+        message={t('cookbook.successBody')}
         confirmLabel={t('cookbook.backToLibrary')}
         cancelLabel={t('cookbook.stayHere')}
         onConfirm={goToLibrary}

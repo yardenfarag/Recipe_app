@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-20
 **Deciders:** Yarden (product)
+**Update (2026-12-12):** The switch is done (PIN-147), and the Expo web app is gone from the codebase (PIN-148). `src/` is iOS and Android only.
 
 ## Context
 

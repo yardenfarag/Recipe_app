@@ -22,23 +22,6 @@ if (!supabaseUrl || !supabaseKey) {
   );
 }
 
-// Expo web static export SSR-renders in Node where `window` is undefined.
-// AsyncStorage's web impl touches `window.localStorage` and crashes auth init.
-const authStorage = {
-  getItem: (key: string) => {
-    if (typeof window === 'undefined') return null;
-    return AsyncStorage.getItem(key);
-  },
-  setItem: (key: string, value: string) => {
-    if (typeof window === 'undefined') return;
-    return AsyncStorage.setItem(key, value);
-  },
-  removeItem: (key: string) => {
-    if (typeof window === 'undefined') return;
-    return AsyncStorage.removeItem(key);
-  },
-};
-
 // Dev builds only: production builds always call the real functions.
 const previewFetch = __DEV__
   ? createPreviewFetch(parsePreviewFunctions(process.env.EXPO_PUBLIC_FUNCTION_PREVIEWS))
@@ -47,7 +30,7 @@ const previewFetch = __DEV__
 export const supabase = initSupabaseClient({
   url: supabaseUrl,
   key: supabaseKey,
-  storage: authStorage,
+  storage: AsyncStorage,
   detectSessionInUrl: false,
   fetch: previewFetch,
 });

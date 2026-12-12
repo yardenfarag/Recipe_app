@@ -30,7 +30,6 @@ import {
   validatePassword,
 } from '@shared/lib/authValidation';
 import { safeReturnPath } from '@/lib/authReturnPath';
-import { savePendingOAuthReason, savePendingOAuthReturnTo } from '@/lib/pendingOAuth';
 import { logTap } from '@/lib/interactionLog';
 import { authErrorText } from '@shared/lib/serverErrors';
 import {
@@ -396,10 +395,6 @@ export default function AuthScreen() {
     setErrorAt('providers');
     setLoading(true);
     try {
-      if (Platform.OS === 'web') {
-        savePendingOAuthReason(reason);
-        savePendingOAuthReturnTo(returnTo);
-      }
       const result = await signInWithGoogle();
       if (!result.cancelled) done();
     } catch (err) {

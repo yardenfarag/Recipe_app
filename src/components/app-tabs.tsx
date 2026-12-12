@@ -1,13 +1,13 @@
 import { Tabs, useSegments } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Animated, Easing, I18nManager, Platform, View } from 'react-native';
+import { Animated, Easing, I18nManager, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InAppMessageBanner } from '@/components/inAppMessages/InAppMessageBanner';
 import { FirstRunWalkthrough } from '@/components/onboarding/FirstRunWalkthrough';
 import { KitIcon, type IconName } from '@/components/ui/tokens';
-import { WebSidebar } from '@/components/WebSidebar';
+import { WideSidebar } from '@/components/WideSidebar';
 import { useAuth } from '@/hooks/useAuth';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { offerRemindersOnce } from '@/lib/pushPrompt';
@@ -93,9 +93,9 @@ function SnapTabIcon({ focused }: { focused: boolean }) {
  * square, level with the others (not the web's raised button). The active tab is in the text colour with a filled icon, the others muted; a hairline on
  * top in the border colour.
  * Favorites lives as a Library filter — tab hidden via href: null.
- * On wide viewports, bottom tabs hide and WebSidebar takes over.
+ * On wide screens (a large Android tablet held sideways), bottom tabs hide and WideSidebar takes over.
  * Right after onboarding, FirstRunWalkthrough coaches over the bottom tab bar.
- * On phones, switching tabs (and Library ↔ Hub) fades and slides the screen a little towards the chosen tab.
+ * Switching tabs (and Library ↔ Hub) fades and slides the screen a little towards the chosen tab.
  */
 export default function AppTabs() {
   const { t } = useTranslation();
@@ -110,17 +110,13 @@ export default function AppTabs() {
   // Tabs stay mounted under pushed screens; only coach while a tab is showing.
   const showWalkthrough = walkthroughPending && !isWide && segments[0] === '(tabs)';
   const reduceMotion = useReducedMotion();
-  // Phones only: the Expo web app (sidebar on wide screens) switches at once, as a website does.
-  const tabTransition =
-    Platform.OS === 'web'
-      ? ({ animation: 'none' } as const)
-      : reduceMotion
-        ? ({ animation: 'fade' } as const)
-        : ({
-            animation: 'shift',
-            sceneStyleInterpolator: tabShiftInterpolator(I18nManager.isRTL),
-            transitionSpec: TAB_TRANSITION_SPEC,
-          } as const);
+  const tabTransition = reduceMotion
+    ? ({ animation: 'fade' } as const)
+    : ({
+        animation: 'shift',
+        sceneStyleInterpolator: tabShiftInterpolator(I18nManager.isRTL),
+        transitionSpec: TAB_TRANSITION_SPEC,
+      } as const);
 
   const tabs = (
     <Tabs
@@ -146,8 +142,8 @@ export default function AppTabs() {
           ...type.font('body', 'semibold'),
           fontSize: 11,
           lineHeight: 15,
-          // The icon's 28-tall box and React Navigation's padding leave the label less than its height, and on
-          // Expo web it shrank and was cut off ("Librarv"). It keeps its height; the tab pads a little less.
+          // The icon's 28-tall box and React Navigation's padding leave the label less than its height, so it
+          // could shrink and be cut off. It keeps its height; the tab pads a little less.
           flexShrink: 0,
         },
         tabBarItemStyle: isWide ? undefined : { paddingTop: 2, paddingBottom: 2 },
@@ -214,7 +210,7 @@ export default function AppTabs() {
   );
 
   // In-app message banners: the top one pushes the screen down, the bottom one floats above the tab bar.
-  // On wide web they sit in the content column, beside WebSidebar.
+  // On wide screens they sit in the content column, beside WideSidebar.
   const withBanners = (
     <View style={{ flex: 1 }}>
       <InAppMessageBanner position="top" />
@@ -245,7 +241,7 @@ export default function AppTabs() {
 
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
-      <WebSidebar />
+      <WideSidebar />
       {withBanners}
     </View>
   );

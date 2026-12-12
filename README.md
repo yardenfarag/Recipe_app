@@ -19,7 +19,7 @@ Or ask the AI agent in this repo (Claude Code, Cursor) for the **cookie tour** a
 
 ## Screenshots
 
-Desktop web (wide viewport). On smaller screens the same flows use bottom tabs instead of the left sidebar.
+Taken on the earlier web app. The phone app has bottom tabs instead of the left sidebar.
 
 | Library | Recipe |
 | --- | --- |
@@ -47,8 +47,7 @@ Desktop web (wide viewport). On smaller screens the same flows use bottom tabs i
 
    ```bash
    npm start          # Expo dev server
-   npm run web        # New web app (Next.js in web/; run npm ci in web/ first)
-   npm run web:expo   # Old Expo web app
+   npm run web        # Web app (Next.js in web/; run npm ci in web/ first)
    npm run ios        # iOS (dev client / simulator)
    npm run android    # Android
    ```
@@ -59,9 +58,9 @@ Desktop web (wide viewport). On smaller screens the same flows use bottom tabs i
    npm test
    ```
 
-## New web app (Next.js, `web/`)
+## Web app (Next.js, `web/`)
 
-The signed-in web app is a Next.js app in [`web/`](web/) ([ADR 026](docs/adr/026-web-app-foundations.md)), live at **https://pinch-app.io/app** on Cloudflare Workers ([ADR 027](docs/adr/027-web-app-hosting.md)). It replaced the Expo web app in PIN-147; until PIN-148 removes that, the Expo web app can be switched back in minutes ([`docs/WEB-APP-SWITCH.md`](docs/WEB-APP-SWITCH.md)), and the new app also answers at `next.pinch-app.io/app`. `web/` has its own `package.json` and lockfile; the mobile app's Metro, type-check, lint and Vitest ignore it.
+The signed-in web app is a Next.js app in [`web/`](web/) ([ADR 026](docs/adr/026-web-app-foundations.md)), live at **https://pinch-app.io/app** on Cloudflare Workers ([ADR 027](docs/adr/027-web-app-hosting.md)). The Expo app in `src/` builds for phones only; its web version was replaced in PIN-147 and removed in PIN-148. `web/` has its own `package.json` and lockfile; the mobile app's Metro, type-check, lint and Vitest ignore it.
 
 ```bash
 cd web
@@ -84,22 +83,21 @@ npm run preview      # build the Worker with OpenNext and serve it locally in wo
 
 ## Shared code (`shared/`)
 
-Code that the mobile app and the new web app both use lives once, in [`shared/`](shared/): recipe logic, the Supabase calls, types, the five language files and the theme packs. Both apps import it as `@shared/…`.
+Code that the mobile app and the web app both use lives once, in [`shared/`](shared/): recipe logic, the Supabase calls, types, the five language files and the theme packs. Both apps import it as `@shared/…`.
 
 Nothing platform-specific may go in there: no React Native, Expo or Next.js imports, no `process.env`. `npm run lint` fails if it does. [`shared/README.md`](shared/README.md) has the rules, how to add a package, and how to move a module in.
 
-## Web deploy (GitHub Pages + pinch-app.io)
+## Website deploy (GitHub Pages + pinch-app.io)
 
-The site root is a hand-written static landing page (`landing/index.html`), so crawlers get real HTML. The Expo app exports as a static SPA (`web.output: single`) under `/app` (`experiments.baseUrl`). GitHub builds the site. Visitors use `https://pinch-app.io`.
+The site root is a hand-written static landing page (`landing/index.html`), so crawlers get real HTML. The web app at `/app` is not part of this site: Cloudflare sends those addresses to the Worker above. GitHub builds the site. Visitors use `https://pinch-app.io`.
 
-Workflow: [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml) runs `npm run build:web` ([`scripts/build-web-site.mjs`](scripts/build-web-site.mjs)), which:
+Workflow: [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml) runs `npm run build:site` ([`scripts/build-web-site.mjs`](scripts/build-web-site.mjs)), which:
 
-- Exports the app with `npx expo export -p web --output-dir dist/app`
 - Builds the landing page and a page per guide, once per language (`/`, `/es/`, `/he/`, `/ru/`, `/ar/`), from `landing/index.html`, `landing/guide.html`, `landing/strings/<lang>.json` and `content/guides/` (see [ADR 022](docs/adr/022-website-languages.md)), filling in the Supabase URL and key for the `web_intro_*` analytics
 - Merges legal HTML (`privacy.html`, `terms.html`, `delete-account.html`, `delete-data.html`, `share.html`) into `dist/`
-- Adds `.nojekyll`, `404.html` (the app shell, so `/app/<route>` deep links load; old root links like `/s/…` and `/auth-callback` redirect to `/app/…`), and a `CNAME` for `pinch-app.io`
+- Adds `.nojekyll`, `404.html` ("Page not found"; it first forwards the app's old root links, like `/auth-callback` and `/reset-password`, to `/app/…`), and a `CNAME` for `pinch-app.io`
 
-Run `npm run build:web` locally to produce the same `dist/`.
+Run `npm run build:site` locally to produce the same `dist/`.
 
 Live URL: https://pinch-app.io
 
@@ -117,8 +115,6 @@ In the GoDaddy DNS panel for `pinch-app.io`, point the apex at GitHub Pages:
 
 Remove any GoDaddy parking records on `@` that conflict with those A records. After DNS propagates, GitHub Pages provisions HTTPS. Set those records before the next deploy so `pinch-app.io` is already answering when Pages starts serving it.
 
-If the GitHub Actions variable `EXPO_PUBLIC_LEGAL_BASE_URL` is still the old Pages URL, set it to `https://pinch-app.io`.
-
 ### Secrets & variables to configure
 
 In the GitHub repo: **Settings → Secrets and variables → Actions**
@@ -127,21 +123,13 @@ In the GitHub repo: **Settings → Secrets and variables → Actions**
 | --- | --- | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | Secret | Yes | Same as local `.env` |
 | `EXPO_PUBLIC_SUPABASE_KEY` | Secret | Yes | Publishable/anon key (public in the bundle; still don’t commit it) |
-| `EXPO_PUBLIC_LEGAL_BASE_URL` | Variable | No | Defaults to `https://pinch-app.io` |
-| `EXPO_PUBLIC_SUPPORT_EMAIL` | Variable | No | Support mailto address |
+| `EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED` | Variable | No | `true` shows Buy in the web app (`deploy-web-app.yml`) |
 
 Also ensure **Settings → Pages → Source** is **GitHub Actions**.
 
 Do **not** put Edge Function secrets (`OPENROUTER_*`, YouTube, ScrapeCreators, Apple revoke keys) in this workflow — those stay in Supabase. See [`supabase/README.md`](supabase/README.md).
 
 `EXPO_TOKEN` remains for EAS iOS/Android builds only.
-
-### Local production web build
-
-```bash
-npm run export:web
-npm run serve:web
-```
 
 ### Supabase Auth redirects (web)
 
@@ -150,7 +138,8 @@ In Supabase → Authentication → URL Configuration, keep mobile `pinch://` ent
 - `https://pinch-app.io`
 - `https://pinch-app.io/auth-callback`
 - `https://pinch-app.io/reset-password`
-- Dev web: `http://localhost:8081/**`
+- `https://pinch-app.io/app/**`
+- Local web app: `http://localhost:3000/**`
 
 Details are mirrored in [`.env.example`](.env.example).
 

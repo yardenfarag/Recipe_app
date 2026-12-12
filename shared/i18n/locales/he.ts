@@ -79,8 +79,7 @@ export default {
     "webPurchaseSlow": "התשלום עבר בהצלחה. ייתכן שיעבור עד דקה עד שהקרדיטים יופיעו. אם הם לא מופיעים, שלחו לנו הודעת תמיכה.",
     "webPurchaseDone": "מעולה",
     "unavailable": "עדיין אי אפשר לקנות קרדיטים בגרסה הזו.",
-    "webOnlyBody": "קניית קרדיטים זמינה באפליקציית Pinch. באתר עדיין אי אפשר לשלם.",
-    "webOnlyAction": "לאפליקציה"
+    "webOnlyBody": "קניית קרדיטים זמינה באפליקציית Pinch. באתר עדיין אי אפשר לשלם."
   },
   "admin": {
     "creditAdjustment": "עדכון קרדיטים",
@@ -292,7 +291,6 @@ export default {
     "aboutPinch": "על Pinch",
     "adminTitle": "ניהול",
     "adminBody": "איך משתמשים ב־Pinch, החשבונות, ויומן העלויות.",
-    "adminDashboard": "לוח בקרה",
     "adminInsights": "פעילות",
     "adminPeople": "חשבונות",
     "adminUsage": "עלויות ותמיכה",
@@ -898,7 +896,6 @@ export default {
     "shareDirectTitle": "שתפו ל־Pinch",
     "shareDirectBody": "לחצו על שיתוף ובחרו ב־Pinch, בדיוק כמו ששולחים לחבר בוואטסאפ. Pinch מתחיל לקרוא אותו מיד.",
     "shareDirectIosHint": "לא רואים את Pinch? לחצו על עוד והוסיפו אותו.",
-    "shareDirectWebHint": "עובד מאפליקציית Pinch בטלפון.",
     "shareCopyTitle": "או העתיקו את הקישור",
     "shareCopyBody": "לחצו על שיתוף, אחר כך על העתקת קישור, והדביקו ב־Snap.",
     "libraryTitle": "כאן גרים המתכונים שלכם",
@@ -1272,7 +1269,6 @@ export default {
     "openInBrowserHint": "אם הסרטון לא רץ, פותחים בדפדפן",
     "loadFailed": "לא הצלחנו לטעון את הסרטון כאן. אפשר לפתוח בדפדפן.",
     "close": "סגירת הסרטון",
-    "dismiss": "סגירת הסרטון",
     "heightCompact": "קטן",
     "heightMedium": "בינוני",
     "heightTall": "גדול",
@@ -1303,7 +1299,6 @@ export default {
     "errorTitle": "לא הצלחנו ליצור את הספר",
     "backToLibrary": "חזרה למתכונים",
     "stayHere": "להישאר כאן",
-    "webPrintHint": "בחלון ההדפסה בחרו שמירה כ־PDF.",
     "emptyLibrary": "קודם שומרים מתכונים, ואז אפשר ליצור ספר.",
     "pickRecipes": "בוחרים לפחות מתכון אחד.",
     "recipeCount_one": "{{count}} מתכון",

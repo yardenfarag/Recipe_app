@@ -7,7 +7,7 @@
  * keys, so older builds never wipe it.
  *
  * Accounts made before the key existed don't have it, yet they were offered onboarding where they signed up (the
- * mobile and Expo web apps ask before the account exists). So an account is only offered onboarding while it is new.
+ * mobile app asks before the account exists). So an account is only offered onboarding while it is new.
  */
 
 export const ONBOARDED_AT_METADATA_KEY = 'onboarded_at';

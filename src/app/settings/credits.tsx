@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
 import { TokenPurchaseSheet } from '@/components/TokenPurchaseSheet';
@@ -12,8 +12,6 @@ import { useProfile } from '@/hooks/useProfile';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { FREE_MONTHLY_EXTRACT_LIMIT } from '@shared/lib/quotas';
-import { creditPurchasesOfferedOn } from '@/lib/purchases';
-import { openAppStore } from '@/lib/appStore';
 
 /** A count in the app language's digits and grouping ("1,200"). */
 function formatCount(count: number, language: string): string {
@@ -30,7 +28,6 @@ export default function CreditSettingsScreen() {
   const type = useTypography();
   const { totalCredits, refresh } = useProfile();
   const [creditsOpen, setCreditsOpen] = useState(false);
-  const purchasesHere = creditPurchasesOfferedOn(Platform.OS);
 
   return (
     <>
@@ -80,33 +77,15 @@ export default function CreditSettingsScreen() {
           </Text>
         </Tile>
 
-        {purchasesHere ? (
-          <Tile padding={20} style={{ gap: 14 }}>
-            <Text variant="h3">{t('credits.buyTitle')}</Text>
-            <Text variant="bodySmall" tone="muted">
-              {t('credits.buyHint')}
-            </Text>
-            <Button trackId="credits.buy" size="lg" fullWidth icon="add" onPress={() => setCreditsOpen(true)}>
-              {t('credits.buyAction')}
-            </Button>
-          </Tile>
-        ) : (
-          <Tile padding={20} style={{ gap: 14 }}>
-            <Text variant="h3">{t('web.credits.salesOffTitle')}</Text>
-            <Text variant="bodySmall" tone="muted">
-              {t('credits.webOnlyBody')}
-            </Text>
-            <Button
-              trackId="credits.open_app_store"
-              size="lg"
-              fullWidth
-              iconEnd="open-outline"
-              onPress={() => void openAppStore()}
-            >
-              {t('credits.webOnlyAction')}
-            </Button>
-          </Tile>
-        )}
+        <Tile padding={20} style={{ gap: 14 }}>
+          <Text variant="h3">{t('credits.buyTitle')}</Text>
+          <Text variant="bodySmall" tone="muted">
+            {t('credits.buyHint')}
+          </Text>
+          <Button trackId="credits.buy" size="lg" fullWidth icon="add" onPress={() => setCreditsOpen(true)}>
+            {t('credits.buyAction')}
+          </Button>
+        </Tile>
       </SettingsDetailScreen>
       <TokenPurchaseSheet
         visible={creditsOpen}

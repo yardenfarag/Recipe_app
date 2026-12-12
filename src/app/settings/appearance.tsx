@@ -7,7 +7,7 @@ import { ThemePackPicker } from '@/components/ThemePackPicker';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
-import { hapticsSupported, useHapticsPreference } from '@/lib/haptics';
+import { useHapticsPreference } from '@/lib/haptics';
 import { logSetting } from '@/lib/interactionLog';
 
 export default function AppearanceSettingsScreen() {
@@ -20,21 +20,18 @@ export default function AppearanceSettingsScreen() {
         <TileLabel accessibilityRole="header">{t('settings.lightDark')}</TileLabel>
         <ThemeToggle trackId="settings.theme" />
       </Tile>
-      {/* Phones only (PIN-191): the web app has no haptics. */}
-      {hapticsSupported ? (
-        <Tile padding={20} style={{ gap: 6 }}>
-          <SettingsSwitchRow
-            trackId="settings.haptics"
-            label={t('settings.haptics')}
-            hint={t('settings.hapticsHint')}
-            value={hapticsOn}
-            onToggle={() => {
-              setHapticsOn(!hapticsOn);
-              logSetting('haptics', !hapticsOn);
-            }}
-          />
-        </Tile>
-      ) : null}
+      <Tile padding={20} style={{ gap: 6 }}>
+        <SettingsSwitchRow
+          trackId="settings.haptics"
+          label={t('settings.haptics')}
+          hint={t('settings.hapticsHint')}
+          value={hapticsOn}
+          onToggle={() => {
+            setHapticsOn(!hapticsOn);
+            logSetting('haptics', !hapticsOn);
+          }}
+        />
+      </Tile>
       {/* Each pack is a tile of its own, straight on the page, painted in that pack's colours. */}
       <View style={{ gap: 14 }}>
         <Text variant="h2">{t('settings.driftTheme')}</Text>

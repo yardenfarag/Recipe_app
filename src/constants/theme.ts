@@ -40,12 +40,6 @@ export const Fonts = Platform.select({
     rounded: 'normal',
     mono: 'monospace',
   },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
 });
 
 export const Spacing = {
@@ -67,13 +61,13 @@ export const Radius = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-/** Centered content column on medium+ web/tablet layouts. */
+/** Centered content column on medium+ (tablet) layouts. */
 export const MaxContentWidth = 1200;
-/** Readable recipe column on web/tablet (avoids stretching phone UI). */
+/** Readable recipe column on tablets (avoids stretching phone UI). */
 export const RecipeReadingWidth = 840;
 /** Narrow form column (settings, snap card). */
 export const FormContentWidth = 640;
-/** Auth modal card width on web. */
+/** Auth card width on tablets. */
 export const AuthCardWidth = 420;
-/** Desktop sidebar width. */
-export const WebSidebarWidth = 220;
+/** Width of WideSidebar. */
+export const SidebarWidth = 220;

@@ -6,7 +6,7 @@ import { Pressable } from '@/components/ui/Pressable';
 import { PinchLogo } from '@/components/ui/PinchLogo';
 import { Text } from '@/components/ui/Text';
 import { HAIRLINE, KitIcon, Radii, type IconName } from '@/components/ui/tokens';
-import { WebSidebarWidth } from '@/constants/theme';
+import { SidebarWidth } from '@/constants/theme';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 
@@ -58,8 +58,8 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-/** The navigation rail at the start of a wide (desktop) layout, in place of the bottom tabs. */
-export function WebSidebar() {
+/** The navigation rail at the start of a wide layout (a large Android tablet held sideways), in place of the bottom tabs. */
+export function WideSidebar() {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const type = useTypography();
@@ -68,7 +68,7 @@ export function WebSidebar() {
   return (
     <View
       style={{
-        width: WebSidebarWidth,
+        width: SidebarWidth,
         borderEndWidth: HAIRLINE,
         borderEndColor: colors.border,
         backgroundColor: colors.tabBar,

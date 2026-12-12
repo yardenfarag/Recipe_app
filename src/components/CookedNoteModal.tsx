@@ -43,7 +43,6 @@ export function CookedNoteModal({
       onClose={onClose}
       onDismiss={sheetGone.onDismiss}
       title={t('recipe.cookedNoteTitle')}
-      maxWidth={480}
       showCloseButton={false}
       headerLeft={
         <Pressable trackId="cooked_note.skip" onPress={onClose} hitSlop={12} accessibilityRole="button">

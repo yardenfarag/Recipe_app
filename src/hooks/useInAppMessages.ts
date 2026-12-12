@@ -4,7 +4,6 @@ import { AppState } from 'react-native';
 
 import { runButtonAction } from '@/components/inAppMessages/actions';
 import { createMessagesController, type FetchParams } from '@/components/inAppMessages/controller';
-import { webClosedStore, webLaunchStartedAt } from '@/components/inAppMessages/webLaunch';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { appVersion, platform } from '@/lib/interactionLog';
@@ -18,9 +17,6 @@ import { fetchInAppMessages, recordInAppMessageEvent } from '@shared/lib/supabas
 export const inAppMessagesController = createMessagesController({
   fetchMessages: fetchInAppMessages,
   recordEvent: recordInAppMessageEvent,
-  // On web a launch is the browser tab, so a reload doesn't bring back what was closed or seen.
-  launchedAt: webLaunchStartedAt(),
-  closedStore: webClosedStore(),
 });
 
 /** What the mounted `useInAppMessages` fetches with; null until it mounts with a signed-in user. */
@@ -57,7 +53,6 @@ export function useInAppMessageActions(message: InAppMessage | null) {
         inAppMessagesController.dismiss(id);
         return;
       }
-      // Start the action first, with nothing awaited: a browser blocks a new tab opened after an await.
       runButtonAction(action);
       inAppMessagesController.press(id, kind);
     },
@@ -105,7 +100,7 @@ export function useInAppMessages(): InAppMessage | null {
     if (userId) void inAppMessagesController.refresh(params, { force: true });
   }, [userId, params]);
 
-  // Back to the foreground (on web: the tab becomes visible again).
+  // Back to the foreground.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void inAppMessagesController.refresh(params);

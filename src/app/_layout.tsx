@@ -10,14 +10,11 @@ import { StatusBar } from 'expo-status-bar';
 import { ShareIntentProvider } from 'expo-share-intent';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
 
-import { DialogHost } from '@/components/DialogHost';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { InAppMessageHost } from '@/components/inAppMessages/InAppMessageHost';
 import { PushNotificationsSetup } from '@/components/PushNotificationsSetup';
 import { ScreenViewLogger } from '@/components/ScreenViewLogger';
-import { WebCheckoutReturnDialog } from '@/components/WebCheckoutReturnDialog';
 import { StackHeaderBackButton } from '@/components/StackHeaderBackButton';
 import { ToastHost } from '@/components/ToastHost';
 import { AccountLocaleSync } from '@/components/AccountLocaleSync';
@@ -53,7 +50,7 @@ function hideSplash() {
   try {
     SplashScreen.hide();
   } catch {
-    // Nothing to hide (web, or already gone).
+    // Already gone.
   }
 }
 
@@ -100,13 +97,10 @@ function RootNavigator() {
             contentStyle: { backgroundColor: colors.background },
             // Avoid "(tabs)" (route group name) as the iOS back label.
             headerBackButtonDisplayMode: 'minimal',
-            // Web has no status bar — the extra inset shows up as a dark gap.
-            ...(Platform.OS === 'web' ? { headerStatusBarHeight: 0 } : null),
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, animation: 'fade' }} />
-          <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade' }} />
           {/* Right after onboarding: pick at least one first recipe, so no swipe back past it. */}
           <Stack.Screen
             name="first-recipes"
@@ -261,21 +255,7 @@ function RootNavigator() {
             name="legal/[doc]"
             options={{
               headerLeft: (props) => (
-                <StackHeaderBackButton
-                  tintColor={props.tintColor}
-                  fallback={Platform.OS === 'web' ? '/' : '/settings/support'}
-                />
-              ),
-            }}
-          />
-          {/* The web page brings its own chrome. On a phone it's a "use a computer" note, which needs a way back. */}
-          <Stack.Screen
-            name="admin/dashboard"
-            options={{
-              headerShown: Platform.OS !== 'web',
-              title: 'Pinch admin',
-              headerLeft: (props) => (
-                <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings" />
+                <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings/support" />
               ),
             }}
           />
@@ -329,8 +309,6 @@ export default function RootLayout() {
                         <PushNotificationsSetup />
                         <RootNavigator />
                         <InAppMessageHost />
-                        <WebCheckoutReturnDialog />
-                        <DialogHost />
                       </HouseholdProvider>
                     </AuthProvider>
                   </ErrorBoundary>

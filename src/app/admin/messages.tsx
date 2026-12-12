@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Platform, ScrollView, Text, View } from 'react-native';
+import { BackHandler, ScrollView, Text, View } from 'react-native';
 
 import { AdminOnly } from '@/components/admin/AdminOnly';
 import { MessageComposer } from '@/components/admin/messages/MessageComposer';
@@ -52,7 +52,7 @@ function MessagesBody() {
 
   // The Android back button leaves the composer before it leaves the screen.
   useEffect(() => {
-    if (!editing || Platform.OS === 'web') return undefined;
+    if (!editing) return undefined;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       setEditing(null);
       return true;

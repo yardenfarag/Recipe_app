@@ -139,7 +139,6 @@ export function SubstitutionModal({
       onClose={onClose}
       onDismiss={sheetGone.onDismiss}
       title={t('recipe.swapTitle')}
-      maxWidth={480}
     >
       <ScrollView className="flex-1 px-5" showsVerticalScrollIndicator={false}>
         {ingredient && (

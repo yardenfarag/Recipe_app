@@ -416,7 +416,6 @@ function MyAppliancesEditor() {
 
   async function stopChecking() {
     const ok = await askConfirm({
-      trackId: 'my_appliances.clear_dialog',
       title: t('myAppliances.clearTitle'),
       message: t('myAppliances.clearBody'),
       confirmLabel: t('myAppliances.clearConfirm'),

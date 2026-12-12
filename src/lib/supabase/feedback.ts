@@ -16,7 +16,7 @@ export {
 } from '@shared/lib/supabase/feedback';
 
 function feedbackPlatform(): FeedbackContext['platform'] {
-  return Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
+  return Platform.OS === 'ios' ? 'ios' : 'android';
 }
 
 export function getFeedbackContext(locale: string | null): FeedbackContext {

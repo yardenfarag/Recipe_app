@@ -1,8 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { APP_STORE_URL, PLAY_STORE_URL, storeUrlFor } from '@/lib/appStore';
-
-vi.mock('expo-linking', () => ({ openURL: vi.fn() }));
+import { APP_STORE_URL, PLAY_STORE_URL, storeUrlFor } from './appStoreLinks';
 
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';

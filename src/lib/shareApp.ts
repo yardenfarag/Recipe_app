@@ -4,7 +4,6 @@ import { LEGAL_BASE_URL } from '@/lib/legal';
 import {
   appShareMessage,
   appShareUrl as sharedAppShareUrl,
-  shareAppInBrowser,
   type ShareAppResult,
 } from '@shared/lib/shareApp';
 
@@ -15,20 +14,13 @@ export function appShareUrl(platform: string = Platform.OS): string {
   return sharedAppShareUrl(LEGAL_BASE_URL, platform);
 }
 
-/**
- * Mobile: system share sheet. The person can edit the text in the app they pick.
- * Web: the browser share sheet if there is one, otherwise copy the text.
- */
+/** The system share sheet. The person can edit the text in the app they pick. */
 export async function shareApp(options: {
   title: string;
   message: string;
 }): Promise<ShareAppResult> {
   const url = appShareUrl();
   const text = appShareMessage(options.message, url);
-
-  if (Platform.OS === 'web') {
-    return shareAppInBrowser({ title: options.title, message: options.message, url });
-  }
 
   // Android ignores `url`; fold it into `message`. iOS uses `url` for the link preview.
   const result =

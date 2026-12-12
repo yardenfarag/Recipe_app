@@ -60,7 +60,6 @@ export function MessageList({ messages, loading, error, onNew, onEdit, onDuplica
 
   async function stop(message: AdminMessage) {
     const ok = await askConfirm({
-      trackId: 'admin.messages.stop_dialog',
       title: 'Stop this message?',
       message: `“${message.name}” disappears for users the next time their app fetches messages. You can resume it later.`,
       confirmLabel: 'Stop',
@@ -71,7 +70,6 @@ export function MessageList({ messages, loading, error, onNew, onEdit, onDuplica
 
   async function remove(message: AdminMessage) {
     const ok = await askConfirm({
-      trackId: 'admin.messages.delete_dialog',
       title: 'Delete this message?',
       message: `“${message.name}” and its seen, dismissed and clicked records are deleted for good. To keep the counts, stop it instead.`,
       confirmLabel: 'Delete',

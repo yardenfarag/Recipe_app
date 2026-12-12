@@ -222,8 +222,8 @@ interface RecipeViewProps {
   onRevealed?: () => void;
 }
 
-/** Stack header on web — used so the side cook-along can fill the remaining viewport. */
-const WEB_RECIPE_HEADER = 64;
+/** Stack header height — used so the side cook-along can fill the rest of a wide screen. */
+const WIDE_RECIPE_HEADER = 64;
 const NO_FIELDS: readonly RecalcField[] = [];
 /** The reveal: notices, tools and the ingredients heading come in just before the first ingredient. */
 const INGREDIENTS_HEAD = [SNAP_REVEAL.ingredientsFrom - 50, SNAP_REVEAL.ingredientsFrom + 200] as const;
@@ -796,7 +796,6 @@ export function RecipeView({
 
       const summary = result.summary?.trim() || t('recipe.repairDefaultSummary');
       const apply = await askConfirm({
-        trackId: 'recipe.repair_apply_dialog',
         title: t('recipe.repairApplyTitle'),
         message: t('recipe.repairApplyBody', { summary }),
         confirmLabel: t('recipe.repairApply'),
@@ -911,16 +910,13 @@ export function RecipeView({
     onCookedChange({ last_cooked_at: at, cook_note: cookNote });
     if (openNote) setCookedNoteOpen(true);
     if (pantryUserId) setCookedTimes((n) => n + 1);
-    // Native only: may show the OS rating sheet once someone has cooked more than once (PIN-61)
+    // May show the OS rating sheet once someone has cooked more than once (PIN-61)
     void recordCookForReviewPrompt();
   }
 
   async function sendShareLink(url: string) {
     try {
-      const result = await shareRecipe({ title, url });
-      if (result === 'copied') {
-        showToast(t('recipe.linkCopied'));
-      }
+      await shareRecipe({ title, url });
     } catch {
       void showNotice({ title: t('recipe.shareFailedTitle'), message: t('common.tryAgain') });
     }
@@ -1859,14 +1855,12 @@ export function RecipeView({
               paddingBottom: 16,
               paddingStart: 8,
               alignSelf: cookAlongOpen ? 'stretch' : 'flex-start',
-              // Keep cook-along visible while the recipe scrolls (web).
-              position: 'sticky' as 'relative',
               top: cookAlongOpen ? 0 : 16,
               // Full remaining viewport so Reels / TikTok can play portrait-tall.
               ...(cookAlongOpen
                 ? {
-                    height: viewportHeight - (immersive ? 0 : WEB_RECIPE_HEADER),
-                    maxHeight: viewportHeight - (immersive ? 0 : WEB_RECIPE_HEADER),
+                    height: viewportHeight - (immersive ? 0 : WIDE_RECIPE_HEADER),
+                    maxHeight: viewportHeight - (immersive ? 0 : WIDE_RECIPE_HEADER),
                     minHeight: 0,
                   }
                 : null),

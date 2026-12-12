@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
 import { SettingsSwitchRow } from '@/components/SettingsSwitchRow';
@@ -30,7 +30,6 @@ export default function EmailSettingsScreen() {
   const [prefs, setPrefs] = useState<MessagePreferences | null>(null);
   const [failed, setFailed] = useState(false);
   const [pushBlocked, setPushBlocked] = useState(false);
-  const hasPush = Platform.OS === 'ios' || Platform.OS === 'android';
 
   const load = useCallback(async (id: string) => {
     setFailed(false);
@@ -46,9 +45,8 @@ export default function EmailSettingsScreen() {
   }, [userId, load]);
 
   useEffect(() => {
-    if (!hasPush) return;
     void getPushPermissionState().then((state) => setPushBlocked(state === 'blocked'));
-  }, [hasPush]);
+  }, []);
 
   async function toggle(key: keyof MessagePreferences) {
     if (!userId || !prefs) return;
@@ -89,25 +87,23 @@ export default function EmailSettingsScreen() {
               onToggle={() => void toggle('emailOptOut')}
             />
           </Tile>
-          {hasPush ? (
-            <Tile padding={20} style={{ gap: 12 }}>
-              <Text variant="h3" accessibilityRole="header">
-                {t('messages.pushGroup')}
+          <Tile padding={20} style={{ gap: 12 }}>
+            <Text variant="h3" accessibilityRole="header">
+              {t('messages.pushGroup')}
+            </Text>
+            <SettingsSwitchRow
+              trackId="settings.emails.push.toggle"
+              label={t('messages.pushLabel')}
+              hint={t('messages.pushHint')}
+              value={!prefs.pushOptOut}
+              onToggle={() => void toggle('pushOptOut')}
+            />
+            {!prefs.pushOptOut && pushBlocked ? (
+              <Text variant="caption" tone="muted">
+                {t('push.blocked')}
               </Text>
-              <SettingsSwitchRow
-                trackId="settings.emails.push.toggle"
-                label={t('messages.pushLabel')}
-                hint={t('messages.pushHint')}
-                value={!prefs.pushOptOut}
-                onToggle={() => void toggle('pushOptOut')}
-              />
-              {!prefs.pushOptOut && pushBlocked ? (
-                <Text variant="caption" tone="muted">
-                  {t('push.blocked')}
-                </Text>
-              ) : null}
-            </Tile>
-          ) : null}
+            ) : null}
+          </Tile>
         </>
       ) : failed ? (
         <View style={{ gap: 12 }}>

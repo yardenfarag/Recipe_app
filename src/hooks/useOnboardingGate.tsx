@@ -1,6 +1,5 @@
 import { router, usePathname, useSegments } from 'expo-router';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useOnboarding } from '@/hooks/useOnboarding';
@@ -30,7 +29,6 @@ export function OnboardingGate() {
     if (!ready || authLoading) return;
 
     const onOnboarding = segments[0] === 'onboarding' || pathname === '/onboarding';
-    const onWelcome = pathname === '/welcome';
     const onLegal = pathname === '/legal' || pathname.startsWith('/legal/');
     const onAuth =
       segments[0] === 'auth' ||
@@ -42,14 +40,13 @@ export function OnboardingGate() {
 
     // The web admin dashboard asks for sign-in itself; an admin on a new
     // computer shouldn't be walked through onboarding to reach it.
-    const onAdminDashboard = pathname === '/admin/dashboard';
     // Shared and Hub recipes show the recipe first and ask for sign-in only on Save, so someone
     // following a link sees what they came for instead of onboarding.
     const onPublicRecipe = isPublicRecipePath(pathname);
     // A household invite shows whose household it is first, and asks for an account on Join.
     const onJoin = isJoinPath(pathname);
 
-    if (onWelcome || onLegal || onAdminDashboard || onPublicRecipe || onJoin) return;
+    if (onLegal || onPublicRecipe || onJoin) return;
 
     if (!completed && !onOnboarding && !onAuth) {
       router.replace('/onboarding');
@@ -61,7 +58,7 @@ export function OnboardingGate() {
       return;
     }
 
-    if (completed && onOnboarding && Platform.OS !== 'web') {
+    if (completed && onOnboarding) {
       router.replace('/(tabs)');
     }
   }, [ready, completed, authLoading, user, pathname, segments]);
