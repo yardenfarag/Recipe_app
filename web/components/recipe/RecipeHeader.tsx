@@ -10,6 +10,7 @@ import { cookedLine } from "@shared/lib/cooks";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
+import { recipeCover } from "@shared/lib/recipeCover";
 import { recipeOriginChip } from "@shared/lib/recipeOrigin";
 import { recipeSource } from "@shared/lib/recipeSource";
 import { SNAP_REVEAL } from "@shared/lib/snapReveal";
@@ -26,6 +27,7 @@ import { RecipeMoreMenu } from "@/components/recipe/actions/RecipeMoreMenu";
 import { NutritionPanel } from "@/components/recipe/NutritionPanel";
 import { useRevealAttributes, useRevealing } from "@/components/recipe/SnapReveal";
 import type { RecipeDisplay } from "@/components/recipe/types";
+import { YourPhoto } from "@/components/recipe/YourPhoto";
 import { Button } from "@/components/ui/Button";
 import { IconButton, iconButtonClasses, type IconButtonVariant } from "@/components/ui/IconButton";
 import { AiImageMark } from "@/components/recipes/AiImageMark";
@@ -135,7 +137,9 @@ export function RecipeHeader({
   const reveal = useRevealAttributes();
   const revealing = useRevealing();
   const { recipe, title } = display;
-  const [pictureFailed, setPictureFailed] = useState(false);
+  const cover = recipeCover(recipe);
+  // By address, so "Use as cover" gets a fresh try.
+  const [failedPicture, setFailedPicture] = useState<string | null>(null);
   const isFavorite = recipe.is_favorite === true;
   // A recipe that isn't the reader's own (a Hub recipe, a shared link, a preview) has no Pinch link to make, so Share
   // passes on where it came from, as on mobile.
@@ -161,7 +165,7 @@ export function RecipeHeader({
   const cooked = Boolean(recipe.last_cooked_at);
 
   // Without a photo the details take the full width: a large empty frame would only push the recipe down.
-  const hasPicture = Boolean(recipe.image_url) && !pictureFailed;
+  const hasPicture = Boolean(cover.url) && cover.url !== failedPicture;
   // Except while Pinch draws the one the owner asked for: a loader holds its place.
   const drawingPicture = !hasPicture && isUpdating(actions, "image");
   // The phone layout with the photo at the very top and the buttons on it.
@@ -242,11 +246,12 @@ export function RecipeHeader({
         {hasPicture ? (
           <PhotoTile
             {...reveal(SNAP_REVEAL.cover, 0)}
+            key={cover.url}
             data-recipe-cover=""
-            src={recipe.image_url}
+            src={cover.url}
             priority
             fade="none"
-            onPhotoError={() => setPictureFailed(true)}
+            onPhotoError={() => setFailedPicture(cover.url ?? null)}
             className={cn(
               "min-h-[260px] md:min-h-[460px] md:flex-[7_1_520px]",
               overPhoto && "max-md:-mx-4 max-md:-mt-5 max-md:h-[360px] max-md:rounded-none sm:max-md:-mx-6",
@@ -286,7 +291,7 @@ export function RecipeHeader({
                 />
               </div>
             ) : null}
-            {recipe.image_generated ? (
+            {cover.generated ? (
               // At the end corner, clear of the cook-along button and, on a phone, of the details sheet over the photo.
               <AiImageMark className={cn("start-auto end-4 bottom-4 md:start-auto md:end-5 md:bottom-5", overPhoto && "max-md:bottom-[60px]")} />
             ) : null}
@@ -435,6 +440,8 @@ export function RecipeHeader({
               ) : null}
             </div>
           ) : null}
+
+          {actions && cooked ? <YourPhoto photo={actions.cookPhoto} /> : null}
 
           {cook?.onCookMode || extraActions || actions || (cook?.video && !hasPicture) ? (
             <div data-testid="cook-bar" className="mt-auto flex flex-wrap gap-2.5 pt-1 empty:hidden">

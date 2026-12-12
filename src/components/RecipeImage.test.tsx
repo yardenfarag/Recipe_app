@@ -57,4 +57,9 @@ describe('RecipeImage', () => {
     expect(screen.queryByLabelText('AI image')).toBeNull();
     expect(scaleOf()).toBe(2);
   });
+
+  it('shows the cook’s own photo whole', async () => {
+    await render(<RecipeImage uri="https://example.com/mine.jpg" whole />);
+    expect(scaleOf()).toBe(1);
+  });
 });

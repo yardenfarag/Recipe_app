@@ -3,16 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
-import { Radii } from '@/components/ui/tokens';
+import { MIN_TOUCH, Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { haptics } from '@/lib/haptics';
-import { subscribeToast, type ToastMessage } from '@shared/lib/toast';
+import { hideToast, subscribeToast, type ToastMessage } from '@shared/lib/toast';
 
 /**
  * Renders `showToast()` messages: a compact rounded tile at the bottom of the screen that fades in and out on its
- * own. Mounted once in the root layout. Colours are inverted from the page (the text colour as the fill, the surface
+ * own. Mounted once in the root layout. A toast with an action gets a button, the one part of it that takes taps. Colours are inverted from the page (the text colour as the fill, the surface
  * colour for the words), so it stands out without a backdrop or a shadow; the icon carries success or failure, as on
  * the web.
  */
@@ -48,10 +49,11 @@ export function ToastHost() {
   );
 
   if (!toast) return null;
+  const { action } = toast;
 
   return (
     <View
-      pointerEvents="none"
+      pointerEvents={action ? 'box-none' : 'none'}
       style={{
         position: 'absolute',
         start: 16,
@@ -62,6 +64,7 @@ export function ToastHost() {
       }}
     >
       <Animated.View
+        pointerEvents={action ? 'box-none' : 'none'}
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
         style={{
@@ -92,6 +95,22 @@ export function ToastHost() {
         <Text variant="bodySmall" weight="semibold" color={colors.surface} numberOfLines={2} style={{ flexShrink: 1 }}>
           {toast.text}
         </Text>
+        {action ? (
+          <Pressable
+            trackId="toast.action"
+            accessibilityRole="button"
+            onPress={() => {
+              hideToast();
+              action.onPress();
+            }}
+            // 44 tall to press, without making the toast taller.
+            style={{ minHeight: MIN_TOUCH, marginVertical: -12, paddingHorizontal: 6, justifyContent: 'center' }}
+          >
+            <Text variant="bodySmall" weight="bold" color={colors.surface} style={{ textDecorationLine: 'underline' }}>
+              {action.label}
+            </Text>
+          </Pressable>
+        ) : null}
       </Animated.View>
     </View>
   );

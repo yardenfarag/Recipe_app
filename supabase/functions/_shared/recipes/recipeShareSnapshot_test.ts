@@ -47,6 +47,17 @@ Deno.test('a bare row gets the same defaults as before', () => {
   });
 });
 
+Deno.test('the cook\'s own photo is never shared, even as their cover', () => {
+  const snapshot = snapshotFromRecipe({
+    title: 'Shakshuka',
+    image_url: 'https://x/original.jpg',
+    cook_photo_url: 'https://x/mine.jpg',
+    cook_photo_is_cover: true,
+  });
+  assertEquals(snapshot.image_url, 'https://x/original.jpg');
+  assertEquals(JSON.stringify(snapshot).includes('mine.jpg'), false);
+});
+
 Deno.test('macros are kept only next to calories', () => {
   const nutrition = { protein_g: 20.4, carbs_g: 10, fat_g: 5 };
   assertEquals(snapshotFromRecipe({ title: 'a', calories: 400, nutrition }).nutrition, {

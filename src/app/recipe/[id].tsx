@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/Text';
 import { Tile } from '@/components/ui/Tile';
 import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
+import { useCookPhoto } from '@/hooks/useCookPhoto';
 import { useLocalizedRecipe } from '@/hooks/useLocalizedRecipe';
 import { useRecipeRecalc } from '@/hooks/useRecipeRecalc';
 import { useRtl } from '@/hooks/useRtl';
@@ -30,6 +31,7 @@ import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } fr
 import { cookCountAfter } from '@shared/lib/cooks';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { toggleRecipeFavorite } from '@/lib/recipeFavorites';
+import type { CookPhotoFields } from '@shared/lib/supabase/cookPhotos';
 import { deleteRecipe, fetchRecipeById, setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
 import { showToast } from '@shared/lib/toast';
 import { translateAppError } from '@shared/lib/translateAppError';
@@ -265,6 +267,15 @@ export default function RecipeDetailScreen() {
     [id, t],
   );
 
+  const patchCookPhoto = useCallback((recipeId: string, change: Partial<CookPhotoFields>) => {
+    const current = recipeRef.current;
+    if (!current || current.id !== recipeId) return;
+    const next = { ...current, ...change };
+    setRecipe(next);
+    recipeRef.current = next;
+  }, []);
+  const cookPhoto = useCookPhoto(recipe, persistQueue, patchCookPhoto);
+
   const handleRepairApplied = useCallback(
     (repaired: RepairedRecipePayload) => {
       const current = recipeRef.current;
@@ -464,6 +475,8 @@ export default function RecipeDetailScreen() {
         onToggleFavorite={handleToggleFavorite}
         onContentChange={handleContentChange}
         onCookedChange={handleCookedChange}
+        // Photos are kept with the account, so a recipe that is only on this phone has none.
+        cookPhoto={user && !recipe.id.startsWith('guest-') ? cookPhoto : null}
         onRepairApplied={handleRepairApplied}
         updatingFields={updatingFields}
         onEdit={() => openRecipeEditor({ signedIn: Boolean(user), recipeId: recipe.id })}

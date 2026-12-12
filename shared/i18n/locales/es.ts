@@ -631,6 +631,25 @@ export default {
     "cookedNotePlaceholder": "menos ajo, más limón…",
     "cookedNoteHint": "Opcional. La verás la próxima vez que abras la receta.",
     "cookedSaveFailed": "No se pudo guardar que lo cocinaste.",
+    "cookPhoto": {
+      "add": "Añade una foto de tu plato",
+      "yours": "Tu foto",
+      "onlyYou": "Solo tú puedes verla.",
+      "useAsCover": "Usar como portada",
+      "useOriginal": "Usar la original",
+      "saving": "Guardando tu foto…",
+      "saved": "Tu foto ya está en la receta.",
+      "saveFailed": "No se pudo guardar tu foto. Inténtalo de nuevo.",
+      "coverFailed": "No se pudo cambiar la portada. Inténtalo de nuevo.",
+      "removeTitle": "¿Quitar tu foto?",
+      "removeBody": "Se borrará.",
+      "removeFailed": "No se pudo quitar tu foto. Inténtalo de nuevo."
+    },
+    "cookVerdict": {
+      "title": "¿Qué tal salió?",
+      "up": "Salió bien",
+      "down": "No salió bien"
+    },
     "amountUnknown": "no estaba en la fuente",
     "amountsUnknownHint": "Algunas cantidades no estaban en la fuente — las dejamos en blanco.",
     "kitchenAdapted": "Adaptada a cómo cocinas",
@@ -1678,6 +1697,7 @@ export default {
         "under30": "Menos de 30 min",
         "veggie": "Vegetariano",
         "tiktok": "De TikTok",
+        "cooked": "Cocinadas",
         "neverCooked": "Sin cocinar aún"
       },
       "quickFilters": "Filtros rápidos",

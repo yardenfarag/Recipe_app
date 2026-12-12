@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CookbookPageSize } from "@shared/lib/cookbook/buildCookbookHtml";
+import { recipeCover } from "@shared/lib/recipeCover";
 import type { Recipe } from "@shared/types/recipe";
 
 import { CoverPreview } from "@/components/cookbook/CoverPreview";
@@ -220,7 +221,7 @@ export function BookPanel(props: BookPanelProps) {
                 <span aria-hidden className="w-5 shrink-0 text-center text-xs font-bold text-muted tabular-nums">
                   {index + 1}
                 </span>
-                <RecipeThumb src={recipe.image_url} className="h-10 w-10" />
+                <RecipeThumb src={recipeCover(recipe).url} className="h-10 w-10" />
                 <span className="min-w-0 flex-1 text-sm leading-snug font-semibold text-text">
                   <span className="sr-only">{index + 1}. </span>
                   <span className="line-clamp-2">{name}</span>

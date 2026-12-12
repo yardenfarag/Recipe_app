@@ -137,6 +137,19 @@ Deno.test('photoColumn keeps, clears or uploads the photo', async () => {
   assertEquals(uploads, [{ imageBase64: 'abc', mimeType: 'image/png', userId: 'u1' }]);
 });
 
+Deno.test('over the cook\'s own cover, a new picture takes over and remove brings the original back', async () => {
+  const persist = () => Promise.resolve('https://cdn/p.jpg');
+  const own = { image_url: 'https://cdn/o.jpg', cook_photo_url: 'https://cdn/mine.jpg', cook_photo_is_cover: true };
+  const replace = withPhoto({ action: 'replace', base64: 'abc', mime_type: 'image/png' });
+  assertEquals(await photoColumn(replace, 'u1', persist, own), {
+    image_url: 'https://cdn/p.jpg',
+    image_generated: false,
+    cook_photo_is_cover: false,
+  });
+  assertEquals(await photoColumn(withPhoto({ action: 'remove' }), 'u1', persist, own), { cook_photo_is_cover: false });
+  assertEquals(await photoColumn(withPhoto({ action: 'keep' }), 'u1', persist, own), {});
+});
+
 Deno.test('photoColumn is false when the upload fails', async () => {
   const replace = withPhoto({ action: 'replace', base64: 'abc', mime_type: 'image/png' });
   assertEquals(await photoColumn(replace, 'u1', () => Promise.resolve(undefined)), false);

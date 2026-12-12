@@ -56,17 +56,26 @@ export async function insertRecipe(admin: Db, userId: string, columns: Row): Pro
 /**
  * `{}` keeps the photo, `{ image_url }` sets or clears it, false = the upload failed. `generate` clears it too:
  * the page shows the loader in its place until the drawing is written (recipeRecalc.ts only fills an empty one).
+ *
+ * The editor shows the cover, which may be the cook's own photo (PIN-193). A new picture takes over from it; removing
+ * it only stops using it as the cover, so the recipe's own picture is back.
  */
 export async function photoColumn(
   content: RecipeEditContent,
   userId: string,
   persist = persistUploadedPhoto,
+  existing: Row | null = null,
 ): Promise<Row | false> {
   const photo = content.photo;
   if (photo.action === 'keep') return {};
-  if (photo.action === 'remove' || photo.action === 'generate') return { image_url: null, image_generated: false };
+  const ownPhotoIsCover = Boolean(existing?.cook_photo_is_cover && existing.cook_photo_url);
+  const ownCover = ownPhotoIsCover ? { cook_photo_is_cover: false } : {};
+  if (photo.action === 'remove' && ownPhotoIsCover) return ownCover;
+  if (photo.action === 'remove' || photo.action === 'generate') {
+    return { image_url: null, image_generated: false, ...ownCover };
+  }
   const url = await persist({ imageBase64: photo.base64, mimeType: photo.mime_type, userId });
-  return url ? { image_url: url, image_generated: false } : false;
+  return url ? { image_url: url, image_generated: false, ...ownCover } : false;
 }
 
 /** One of today's RECIPE_EDIT_DAILY_LIMIT recalculations. */

@@ -10,6 +10,7 @@ import { recipeAppliancesOf } from "@shared/lib/appliances";
 import { COST_I18N_KEYS } from "@shared/lib/formatCostEstimate";
 import { cookedTileLabel } from "@shared/lib/cooks";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
+import { recipeCover } from "@shared/lib/recipeCover";
 import { recipeOriginChip } from "@shared/lib/recipeOrigin";
 import { recipeSource } from "@shared/lib/recipeSource";
 import type { Recipe } from "@shared/types/recipe";
@@ -40,6 +41,8 @@ export type RecipeCardProps = {
    * sentence for a screen reader.
    */
   flag?: { kind: "allergy" | "dislike"; text: string; label: string };
+  /** Show the cook's own photo of the dish when there is one, cover or not (the Library's "Cooked" filter, PIN-193). */
+  preferOwnPhoto?: boolean;
 };
 
 /**
@@ -51,10 +54,11 @@ export type RecipeCardProps = {
 // A button on the photo. On a phone each has its own dark backing; from tablet up the pill around them has it.
 const onPhotoButton = "pointer-events-auto max-md:bg-scrim/60 max-md:backdrop-blur-md";
 
-function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, detail, href, trackId = "library.recipe", flag }: RecipeCardProps) {
+function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, detail, href, trackId = "library.recipe", flag, preferOwnPhoto = false }: RecipeCardProps) {
   const { t } = useTranslation();
   const { language } = useLanguage();
-  const [pictureFailed, setPictureFailed] = useState(false);
+  const cover = recipeCover(recipe, { preferOwn: preferOwnPhoto });
+  const [failedPicture, setFailedPicture] = useState<string | null>(null);
   const title = recipe.display_title ?? recipe.title;
   const isFavorite = recipe.is_favorite === true;
   const list = variant === "list";
@@ -85,9 +89,9 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, d
         : source.name
     : null;
 
-  const hasPicture = Boolean(recipe.image_url) && !pictureFailed;
-  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(hasPicture ? recipe.image_url : null);
-  const aiMark = hasPicture && recipe.image_generated ? <AiImageMark size={list ? "sm" : "md"} /> : null;
+  const hasPicture = Boolean(cover.url) && cover.url !== failedPicture;
+  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(hasPicture ? cover.url : null);
+  const aiMark = hasPicture && cover.generated ? <AiImageMark size={list ? "sm" : "md"} /> : null;
   const picture =
     hasPicture ? (
       <>
@@ -96,12 +100,12 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, d
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           ref={photoRef}
-          src={recipe.image_url}
+          src={cover.url}
           alt=""
           loading="lazy"
           decoding="async"
           onLoad={onPhotoLoad}
-          onError={() => setPictureFailed(true)}
+          onError={() => setFailedPicture(cover.url ?? null)}
           className={cn(
             "relative h-full w-full object-cover transition-[transform,opacity] duration-300 motion-safe:group-hover:scale-[1.03]",
             photoLoaded ? "opacity-100" : "opacity-0",

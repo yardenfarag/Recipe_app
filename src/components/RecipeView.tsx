@@ -38,6 +38,7 @@ import { RevealBox, RevealGroup, useSnapReveal } from '@/components/recipe/SnapR
 import { RecipeMoreMenu, type RecipeMenuItem } from '@/components/recipe/RecipeMoreMenu';
 import { RecipeNotice } from '@/components/recipe/RecipeNotice';
 import { RecipeStepList } from '@/components/recipe/RecipeStepList';
+import { YourPhoto } from '@/components/recipe/YourPhoto';
 import { Button } from '@/components/ui/Button';
 import { Pressable } from '@/components/ui/Pressable';
 import { Chip } from '@/components/ui/Chip';
@@ -50,6 +51,7 @@ import { KitIcon, Radii, usePhotoColors } from '@/components/ui/tokens';
 import { RecipeReadingWidth } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCollections } from '@/hooks/useCollections';
+import type { CookPhoto } from '@/hooks/useCookPhoto';
 import { useKitchenProfile } from '@/hooks/useKitchenProfile';
 import { useOwnedAppliances } from '@/hooks/useOwnedAppliances';
 import { useRemixJob } from '@/hooks/useRemixJob';
@@ -75,6 +77,7 @@ import { clearExtractionRequestId } from '@/lib/extractionRequestId';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
 import { cookCountAfter, cookCountOf, cookedLine } from '@shared/lib/cooks';
+import { recipeCover } from '@shared/lib/recipeCover';
 import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
@@ -181,6 +184,8 @@ interface RecipeViewProps {
   onRepairApplied?: (recipe: RepairedRecipePayload) => void;
   /** Saved recipes only — persist cooked date and optional note. */
   onCookedChange?: (cooked: { last_cooked_at: string; cook_note: string }) => void;
+  /** A signed-in cook's saved recipe: their own photo of the dish (PIN-193). Goes with `onCookedChange`. */
+  cookPhoto?: CookPhoto | null;
   /**
    * Remix, translate, swap, and repair only stick on a library recipe. Repair spends a credit;
    * remix (TOKEN_COST_REMIX = 0), translate and swap are free, within daily caps.
@@ -253,6 +258,7 @@ export function RecipeView({
   getCachedTranslation,
   onRepairApplied,
   onCookedChange,
+  cookPhoto = null,
   allowAdaptations = true,
   onEdit,
   updatingFields = NO_FIELDS,
@@ -279,9 +285,10 @@ export function RecipeView({
   const [moreOpen, setMoreOpen] = useState(false);
   const [tab, setTab] = useState<RecipeTab>('ingredients');
   const [barHeight, setBarHeight] = useState(0);
+  const cover = recipeCover(recipe);
   useEffect(() => {
     setPhotoFailed(false);
-  }, [recipe.image_url]);
+  }, [cover.url]);
   const { isWide, isMediumUp, height: viewportHeight } = useBreakpoint();
   const { language: appLanguage } = useLanguagePreference();
   const { system: measurementSystem } = useMeasurementPreference();
@@ -352,7 +359,10 @@ export function RecipeView({
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [kitchenAdapted, setKitchenAdapted] = useState(Boolean(recipe.kitchen_adapted_summary));
   const [cookModeOpen, setCookModeOpen] = useState(false);
-  const [cookedNoteOpen, setCookedNoteOpen] = useState(false);
+  /** `afterCook`: opened by "I cooked this", so it offers to add a photo too. */
+  const [cookedNote, setCookedNote] = useState<{ afterCook: boolean } | null>(null);
+  /** From "Add a photo of yours" until the camera or the library has closed. */
+  const [addingPhoto, setAddingPhoto] = useState(false);
   /** Counts "I cooked this" taps, so the pantry can offer to take out what ran out (PIN-181). */
   const [cookedTimes, setCookedTimes] = useState(0);
   const [lastCookedAt, setLastCookedAt] = useState(recipe.last_cooked_at);
@@ -910,7 +920,7 @@ export function RecipeView({
   /** The first time a recipe is cooked: the celebration if nothing was ever cooked before, else the note. */
   async function afterFirstCook() {
     if (!recipeId) {
-      setCookedNoteOpen(true);
+      setCookedNote({ afterCook: true });
       return;
     }
     setFirstCook('checking');
@@ -918,7 +928,15 @@ export function RecipeView({
       () => false,
     );
     setFirstCook(first ? 'open' : null);
-    if (!first) setCookedNoteOpen(true);
+    if (!first) setCookedNote({ afterCook: true });
+  }
+
+  /** `whenGone`: from a sheet, so the camera or library opens once the sheet has gone. */
+  function addPhoto(whenGone: (change: () => void) => void = (change) => change()) {
+    if (!cookPhoto) return;
+    // At once, not when the sheet has gone: the pantry's question would take the gap between the two.
+    setAddingPhoto(true);
+    whenGone(() => void cookPhoto.pick().finally(() => setAddingPhoto(false)));
   }
 
   function stampCooked(from: RecipeCookedFrom) {
@@ -931,8 +949,13 @@ export function RecipeView({
     setLastCookedAt(at);
     setCookCount(count);
     onCookedChange({ last_cooked_at: at, cook_note: cookNote });
-    if (lastCookedAt) showToast(t('recipe.cookedTimes', { count }));
-    else void afterFirstCook();
+    if (!lastCookedAt) void afterFirstCook();
+    else if (!cookPhoto) showToast(t('recipe.cookedTimes', { count }));
+    else {
+      showToast(t('recipe.cookedTimes', { count }), 'success', {
+        action: { label: t('recipeEditor.photo.add'), onPress: () => addPhoto() },
+      });
+    }
     if (pantryUserId) setCookedTimes((n) => n + 1);
     // May show the OS rating sheet once someone has cooked more than once (PIN-61)
     void recordCookForReviewPrompt();
@@ -1035,7 +1058,7 @@ export function RecipeView({
 
   // ---- Night Market layout (PIN-177) ----
 
-  const hasPicture = Boolean(recipe.image_url) && !photoFailed;
+  const hasPicture = Boolean(cover.url) && !photoFailed;
   const overPhoto = immersive && hasPicture;
   const heroHeight = 380 + insets.top;
   const goBack = onBack ?? (() => goBackOrHome('/'));
@@ -1186,8 +1209,8 @@ export function RecipeView({
 
   const hero = (
     <RecipeHero
-      imageUrl={hasPicture ? recipe.image_url ?? null : null}
-      aiGenerated={recipe.image_generated === true}
+      imageUrl={hasPicture ? cover.url ?? null : null}
+      aiGenerated={cover.generated}
       onPhotoError={() => setPhotoFailed(true)}
       drawingPicture={!hasPicture && isUpdating('image')}
       immersive={immersive}
@@ -1550,12 +1573,15 @@ export function RecipeView({
                           size="sm"
                           icon="create-outline"
                           trackId="recipe.cooked.note"
-                          onPress={() => setCookedNoteOpen(true)}
+                          onPress={() => setCookedNote({ afterCook: false })}
                         >
                           {t('recipe.cookedNoteTitle')}
                         </Button>
                       ) : null}
                     </View>
+                    {cookPhoto && (lastCookedAt || cookPhoto.url) ? (
+                      <YourPhoto photo={cookPhoto} onPick={() => addPhoto()} />
+                    ) : null}
                   </View>
                 ) : null}
 
@@ -2152,7 +2178,7 @@ export function RecipeView({
         <PantryUsedUpOffer
           trigger={cookedTimes}
           ingredients={[...(recipe.ingredients ?? []), ...scaledIngredients]}
-          blocked={cookedNoteOpen || cookModeOpen || firstCook !== null}
+          blocked={cookedNote !== null || cookModeOpen || firstCook !== null || addingPhoto}
           userId={pantryUserId}
         />
       ) : null}
@@ -2161,15 +2187,17 @@ export function RecipeView({
         <FirstCookSheet
           visible={firstCook === 'open'}
           onClose={() => setFirstCook(null)}
-          onAddNote={() => setCookedNoteOpen(true)}
+          onAddNote={() => setCookedNote({ afterCook: false })}
+          onAddPhoto={cookPhoto ? addPhoto : undefined}
         />
       ) : null}
 
       {onCookedChange ? (
         <CookedNoteModal
-          visible={cookedNoteOpen}
+          visible={cookedNote !== null}
           initialValue={cookNote}
-          onClose={() => setCookedNoteOpen(false)}
+          onClose={() => setCookedNote(null)}
+          onAddPhoto={cookPhoto && cookedNote?.afterCook ? addPhoto : undefined}
           onSave={(note) => {
             const at = lastCookedAt ?? new Date().toISOString();
             setLastCookedAt(at);

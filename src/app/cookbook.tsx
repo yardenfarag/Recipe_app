@@ -39,6 +39,7 @@ import {
 import { cookbookNutritionLabel } from '@shared/lib/cookbook/cookbookDocument';
 import { embedRecipeImages } from '@/lib/cookbook/embedRecipeImages';
 import { exportCookbookPdf } from '@/lib/cookbook/exportCookbookPdf';
+import { recipeCover } from '@shared/lib/recipeCover';
 import { translateAppError } from '@shared/lib/translateAppError';
 import type { Platform as RecipePlatform } from '@shared/types/recipe';
 
@@ -126,7 +127,7 @@ export default function CookbookScreen() {
 
     try {
       const images = await embedRecipeImages(
-        selectedRecipes.map((recipe) => recipe.image_url),
+        selectedRecipes.map((recipe) => recipeCover(recipe).url),
         (done, total) => setProgress({ done, total }),
       );
       const pageSize = cookbookPageSizeForLocale(Localization.getLocales()[0]?.languageTag);
@@ -317,6 +318,7 @@ export default function CookbookScreen() {
               <Tile style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
                 {selectedRecipes.map((recipe, index) => {
                   const name = recipe.display_title?.trim() || recipe.title;
+                  const cover = recipeCover(recipe);
                   return (
                     <View key={recipe.id}>
                       {index > 0 ? (
@@ -336,12 +338,13 @@ export default function CookbookScreen() {
                         }}
                       >
                         <View accessible={false} importantForAccessibility="no-hide-descendants">
-                          {recipe.image_url ? (
+                          {cover.url ? (
                             <RecipeImage
-                              uri={recipe.image_url}
+                              uri={cover.url}
+                              whole={cover.own}
                               variant="compact"
                               borderRadius={12}
-                              aiGenerated={recipe.image_generated}
+                              aiGenerated={cover.generated}
                             />
                           ) : (
                             <View

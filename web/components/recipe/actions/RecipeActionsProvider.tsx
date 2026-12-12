@@ -43,6 +43,7 @@ import { FirstCookDialog } from "@/components/recipe/actions/FirstCookDialog";
 import { EditTagsDialog } from "@/components/recipe/actions/EditTagsDialog";
 import { RecipeActionsContext, type Adaptation, type RecipeActions, type RecipeDialog } from "@/components/recipe/actions/RecipeActionsContext";
 import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
+import { CookPhotoOffer } from "@/components/recipe/YourPhoto";
 import { RepairDialog } from "@/components/recipe/actions/RepairDialog";
 import { SwapDialog } from "@/components/recipe/actions/SwapDialog";
 import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
@@ -66,6 +67,7 @@ import { saveRecipeContent } from "@/lib/recipe/actions/saveContent";
 import { createSaveQueue } from "@/lib/recipe/actions/saveQueue";
 import { shareRecipeLink } from "@/lib/recipe/actions/share";
 import type { SwapTarget } from "@/lib/recipe/actions/swap";
+import { useCookPhoto } from "@/lib/recipe/actions/useCookPhoto";
 import { translateFailure, translateRecipeTo, type TranslateOutcome } from "@/lib/recipe/actions/translate";
 import { needsTranslation } from "@/lib/recipe/recipeDisplay";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
@@ -104,6 +106,10 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const usedUpAfterNote = useRef<PantryItem[] | null>(null);
   // Whether the note or the first-cook celebration is still open (or about to be): the pantry may answer after it closes, and then asks straight away.
   const noteOpen = useRef(false);
+
+  const cookPhoto = useCookPhoto(recipe, queue, (change) => replaceRecipe((current) => ({ ...current, ...change })));
+  // The photo the recipe had when it was last marked cooked: another one since is the photo of this cook.
+  const [photoBefore, setPhotoBefore] = useState<string | null>(null);
 
   const updatingFields = useRecipeRecalc(recipe, (next) => replaceRecipe(next));
 
@@ -189,6 +195,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   /**
    * Shows at once; put back with a message if saving fails. The first time a recipe is cooked it asks for a note (as
    * on mobile), and the first time anything is cooked it celebrates instead (PIN-193). Later cooks just say the count.
+   * Each of them offers to add a photo of the dish.
    */
   function markCooked(from: RecipeCookedFrom = "recipe") {
     const before = { last_cooked_at: recipe.last_cooked_at, cook_count: recipe.cook_count, cook_note: recipe.cook_note };
@@ -197,14 +204,17 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     captureRecipeCooked({ from, again: Boolean(before.last_cooked_at) });
     const count = cookCountAfter(recipe, at);
     replaceRecipe((current) => ({ ...current, last_cooked_at: at, cook_count: count }));
+    setPhotoBefore(recipe.cook_photo_url ?? null);
     const firstTime = !before.last_cooked_at;
     let failed = false;
     if (firstTime) {
       noteOpen.current = true;
       void isFirstCookEver(recipe.id).then((first) => {
-        setDialog({ kind: first && !failed ? "firstCook" : "note" });
+        setDialog(first && !failed ? { kind: "firstCook" } : { kind: "note", afterCook: true });
       });
-    } else showToast(t("recipe.cookedTimes", { count }));
+    } else {
+      showToast(t("recipe.cookedTimes", { count }), "success", { action: { label: t("recipeEditor.photo.add"), onPress: cookPhoto.photo.pick } });
+    }
     // Then: did it use anything up? (PIN-181) After the note, when there is one. A pantry that can't be read just
     // means no question.
     fetchPantryItems()
@@ -219,7 +229,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       replaceRecipe((current) => ({ ...current, ...before }));
       failed = true;
       // Nothing to celebrate yet. The note instead: saving it tries the cook again.
-      setDialog((current) => (current?.kind === "firstCook" ? { kind: "note" } : current));
+      setDialog((current) => (current?.kind === "firstCook" ? { kind: "note", afterCook: true } : current));
       showToast(t("recipe.cookedSaveFailed"), "error");
     });
   }
@@ -306,15 +316,18 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     open: setDialog,
     share,
     markCooked,
+    cookPhoto: cookPhoto.photo,
     revert,
     showOriginalLanguage,
     translateToAppLanguage,
   };
 
   const kind = dialog?.kind ?? null;
+  const photoOffer = <CookPhotoOffer photo={cookPhoto.photo} done={cookPhoto.photo.url !== photoBefore} />;
   return (
     <RecipeActionsContext.Provider value={value}>
       {children}
+      <input {...cookPhoto.input} />
 
       <SwapDialog
         target={dialog?.kind === "swap" ? dialog.target : null}
@@ -340,10 +353,11 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       />
       <TranslateDialog open={kind === "translate"} display={display} onClose={close} onTranslate={translate} onShowOriginal={showOriginalLanguage} />
       <EditTagsDialog open={kind === "tags"} tags={recipe.tags ?? []} onClose={close} onSave={saveTags} />
-      <FirstCookDialog open={kind === "firstCook"} onClose={closeAfterCook} onAddNote={() => setDialog({ kind: "note" })} />
+      <FirstCookDialog open={kind === "firstCook"} onClose={closeAfterCook} onAddNote={() => setDialog({ kind: "note" })} photoOffer={photoOffer} />
       <CookedNoteDialog
         open={kind === "note"}
         initialNote={recipe.cook_note ?? ""}
+        photoOffer={dialog?.kind === "note" && dialog.afterCook ? photoOffer : null}
         onClose={closeAfterCook}
         onSave={saveNote}
       />

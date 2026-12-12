@@ -11,7 +11,7 @@ export type PhotoSource = 'camera' | 'library';
  * What the photo is for. It prefixes the outcome events in the Activity log, e.g. `pantry_scan.permission_denied`,
  * so they sit next to the screen's own taps.
  */
-export type PhotoPurpose = 'pantry_scan' | 'snap.photo' | 'recipe_editor.photo' | 'settings.avatar';
+export type PhotoPurpose = 'pantry_scan' | 'snap.photo' | 'recipe_editor.photo' | 'recipe.cook_photo' | 'settings.avatar';
 
 /**
  * Asks for the camera or the photo library. When the answer is no, it logs `<purpose>.permission_denied` and says how to turn

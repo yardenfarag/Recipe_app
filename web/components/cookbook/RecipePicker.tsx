@@ -5,6 +5,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
+import { recipeCover } from "@shared/lib/recipeCover";
 import { filterAndSortRecipes } from "@shared/lib/recipeListQuery";
 import type { RecipeCollection } from "@shared/types/collection";
 import type { Recipe } from "@shared/types/recipe";
@@ -197,7 +198,7 @@ function PickerRow({ recipe, position, onToggle }: { recipe: Recipe; position: n
         >
           {on ? position : null}
         </span>
-        <RecipeThumb src={recipe.image_url} className="h-12 w-12" />
+        <RecipeThumb src={recipeCover(recipe).url} className="h-12 w-12" />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-text">{title}</span>
           <span className="mt-0.5 block truncate text-[13px] text-muted">{meta}</span>

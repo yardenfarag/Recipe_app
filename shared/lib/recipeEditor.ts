@@ -13,6 +13,7 @@ import {
   type BenefitKey,
   recipeAppliancesOf,
 } from './appliances';
+import { recipeCover } from './recipeCover';
 import { charCount, RECIPE_LIMITS } from './recipeLimits';
 import { recalcUpdatingFields, recipeRecalcState } from './recipeRecalc';
 import type {
@@ -316,15 +317,17 @@ export function createEditorState(recipe?: Recipe | null, now: number = Date.now
       })
     : null;
 
+  const cover = recipeCover(recipe);
   const state: RecipeEditorState = {
     mode: 'edit',
     recipeId: recipe.id,
     title: recipe.title ?? '',
     photo: { kind: 'keep' },
-    imageUrl: recipe.image_url ?? null,
-    imageGenerated: Boolean(recipe.image_url && recipe.image_generated),
+    // The cover, which may be the cook's own photo: save-recipe-edit puts a change in its place (PIN-193).
+    imageUrl: cover.url ?? null,
+    imageGenerated: cover.generated,
     // Only while the run is fresh: a drawing that failed can be asked for again.
-    imageDrawing: !recipe.image_url && recalcUpdatingFields(recipeRecalcState(recipe, now)).includes('image'),
+    imageDrawing: !cover.url && recalcUpdatingFields(recipeRecalcState(recipe, now)).includes('image'),
     servings: numberText(recipe.servings),
     ingredients,
     steps,

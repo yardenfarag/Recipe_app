@@ -67,7 +67,7 @@ export function LayoutToggle({ layout, onChange }: { layout: LibraryLayout; onCh
 
 /**
  * Everything for narrowing the list, under the "Your recipes" heading: the one-tap filter chips (All, Under 30 min,
- * Veggie, From TikTok, Never cooked, Favorites, Cook tonight), the fridge match and the cookbook, a panel for
+ * Veggie, From TikTok, Cooked, Never cooked, Favorites, Cook tonight), the fridge match and the cookbook, a panel for
  * sorting and tags, then the collections. Each filter is a toggle button that says whether it is on. Searching is
  * the Snap bar's job, at the top of the page.
  */

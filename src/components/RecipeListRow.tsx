@@ -19,6 +19,7 @@ import { recipeAppliancesOf } from '@shared/lib/appliances';
 import { COST_I18N_KEYS } from '@shared/lib/formatCostEstimate';
 import { cookedTileLabel } from '@shared/lib/cooks';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
+import { recipeCover } from '@shared/lib/recipeCover';
 import { recipeOriginChip } from '@shared/lib/recipeOrigin';
 import { recipeSource } from '@shared/lib/recipeSource';
 import { Recipe } from '@shared/types/recipe';
@@ -37,6 +38,8 @@ interface RecipeListRowProps {
   variant?: 'row' | 'card';
   /** Skip enter animation while the parent list is flipping layout. */
   animateEnter?: boolean;
+  /** Show the cook's own photo whenever there is one, cover or not (the Library's "Cooked" filter). */
+  preferOwnPhoto?: boolean;
   /** Secondary line under the title, such as a hub source and save count. */
   detail?: string;
   /** Foods from the cook's avoid list, on a Hub card (PIN-180). */
@@ -67,6 +70,7 @@ export const RecipeListRow = memo(function RecipeListRow({
   variant = 'row',
   trackId = 'recipe_row',
   animateEnter = true,
+  preferOwnPhoto = false,
   detail,
   flag,
 }: RecipeListRowProps) {
@@ -121,11 +125,13 @@ export const RecipeListRow = memo(function RecipeListRow({
     .filter(Boolean)
     .join(', ');
 
-  const picture = recipe.image_url ? (
+  const cover = recipeCover(recipe, { preferOwn: preferOwnPhoto });
+  const picture = cover.url ? (
     <RecipeImage
-      uri={recipe.image_url}
+      uri={cover.url}
+      whole={cover.own}
       variant={card ? 'compact' : 'thumb'}
-      aiGenerated={recipe.image_generated}
+      aiGenerated={cover.generated}
       borderRadius={card ? CARD_PHOTO_RADIUS : Radii.inner}
       style={card ? { width: '100%', height: '100%' } : { width: ROW_PHOTO_SIZE, height: ROW_PHOTO_SIZE }}
     />

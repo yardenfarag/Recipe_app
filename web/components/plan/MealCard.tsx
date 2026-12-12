@@ -5,6 +5,7 @@ import { Check, Lock, LockOpen, MoreHorizontal, Plus, Shuffle } from "lucide-rea
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
+import { recipeCover } from "@shared/lib/recipeCover";
 import type { MealPlanEntry, PlanMeal } from "@shared/types/mealPlan";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -76,6 +77,7 @@ export function MealCard(props: MealCardProps) {
   const cooked = entry.cookedAt != null;
   const title = recipe ? recipe.display_title?.trim() || recipe.title : "…";
   const minutes = recipe?.estimated_time_minutes;
+  const cover = recipe ? recipeCover(recipe).url : undefined;
   const editable = !props.readOnly && !cooked;
 
   const photo = (
@@ -86,9 +88,9 @@ export function MealCard(props: MealCardProps) {
         (cooked || leftover) && "opacity-55",
       )}
     >
-      {recipe?.image_url ? (
+      {cover ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={recipe.image_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+        <img src={cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
       ) : (
         <span className="grid h-full w-full place-items-center text-primary-text">
           <CookieMark size={22} />

@@ -13,6 +13,8 @@ import { resetRemixJobsForTests, startRemixJob } from '@shared/lib/remixJobs';
 import type { TransformRecipeResult } from '@shared/lib/supabase/transformRecipe';
 import type { Recipe, RecipeTranslationContent } from '@shared/types/recipe';
 
+import type { CookPhoto } from '@/hooks/useCookPhoto';
+
 import { RecipeView } from './RecipeView';
 
 type Props = Record<string, any>;
@@ -62,6 +64,7 @@ vi.mock('@/components/RecipeVariantModal', () => ({ RecipeVariantModal: h.standI
 vi.mock('@/components/remix/RemixReadyBanner', () => ({ RemixReadyBanner: h.standIn('RemixReadyBanner') }));
 vi.mock('@/components/SubstitutionModal', () => ({ SubstitutionModal: h.standIn('SubstitutionModal') }));
 vi.mock('@/components/TokenPurchaseSheet', () => ({ TokenPurchaseSheet: h.standIn('TokenPurchaseSheet') }));
+vi.mock('@/components/recipe/YourPhoto', () => ({ YourPhoto: h.standIn('YourPhoto') }));
 vi.mock('@/components/recipe/FirstCookSheet', () => ({ FirstCookSheet: h.standIn('FirstCookSheet') }));
 vi.mock('@/components/recipe/RecipeCookBar', () => ({ RecipeCookBar: h.standIn('RecipeCookBar') }));
 vi.mock('@/components/recipe/RecipeFact', () => ({
@@ -571,6 +574,87 @@ describe('marking a recipe cooked (PIN-193)', () => {
     expect(h.seen.CookedNoteModal.visible).toBe(false);
     expect(h.showToast).toHaveBeenCalledWith('recipe.cookedTimes');
     expect(h.cooked).toHaveBeenCalledOnce();
+  });
+
+  describe('a photo of the dish (part 2)', () => {
+    let closePicker: () => void = () => undefined;
+    const photo = (change: Partial<CookPhoto> = {}): CookPhoto => ({
+      url: null,
+      isCover: false,
+      saving: false,
+      pick: vi.fn(() => new Promise<void>((resolve) => (closePicker = resolve))),
+      toggleCover: vi.fn(),
+      remove: vi.fn(),
+      ...change,
+    });
+    const cookWithPhoto = async (cookPhoto: CookPhoto, recipe: Partial<Recipe> = {}) => {
+      const shown = { ...english, ...recipe } as Recipe;
+      await render(<RecipeView recipe={shown} recipeId={shown.id} onCookedChange={onCookedChange} cookPhoto={cookPhoto} />);
+      await doing(() => h.buttons['recipe.cooked.toggle']());
+    };
+
+    it('is offered with the note, opens after the sheet has gone, and holds the pantry back until the picker closes', async () => {
+      const cookPhoto = photo();
+      await cookWithPhoto(cookPhoto);
+      let sheetGone: () => void = () => undefined;
+      await doing(() => {
+        h.seen.CookedNoteModal.onAddPhoto((change: () => void) => (sheetGone = change));
+        h.seen.CookedNoteModal.onClose();
+      });
+      expect(cookPhoto.pick).not.toHaveBeenCalled();
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(true);
+
+      await doing(() => sheetGone());
+      expect(cookPhoto.pick).toHaveBeenCalledOnce();
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(true);
+
+      await doing(() => closePicker());
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    });
+
+    it('is offered by the first-cook celebration', async () => {
+      h.isFirstCookEver.mockResolvedValue(true);
+      const cookPhoto = photo();
+      await cookWithPhoto(cookPhoto);
+      await doing(() => {
+        h.seen.FirstCookSheet.onAddPhoto((change: () => void) => change());
+        h.seen.FirstCookSheet.onClose();
+      });
+      expect(cookPhoto.pick).toHaveBeenCalledOnce();
+    });
+
+    it('is a button on the toast when the recipe was cooked before', async () => {
+      const cookPhoto = photo();
+      await cookWithPhoto(cookPhoto, { last_cooked_at: '2026-11-01T18:00:00Z', cook_count: 3 });
+      const { action } = h.showToast.mock.calls[0][2];
+      expect(action.label).toBe('recipeEditor.photo.add');
+      await doing(() => action.onPress());
+      expect(cookPhoto.pick).toHaveBeenCalledOnce();
+    });
+
+    it('is not offered when the note is opened on another day', async () => {
+      const shown = { ...english, last_cooked_at: '2026-11-01T18:00:00Z', cook_count: 1 } as Recipe;
+      await render(<RecipeView recipe={shown} recipeId="r1" onCookedChange={onCookedChange} cookPhoto={photo()} />);
+      await doing(() => h.buttons['recipe.cooked.note']());
+      expect(h.seen.CookedNoteModal.visible).toBe(true);
+      expect(h.seen.CookedNoteModal.onAddPhoto).toBeUndefined();
+    });
+
+    it('shows on the recipe once it was cooked, and as the big picture when it is the cover', async () => {
+      const mine = { image_url: 'https://x/o.jpg', image_generated: true, cook_photo_url: 'https://x/mine.jpg' };
+      const view = (recipe: Partial<Recipe>, cookPhoto: CookPhoto | null) => (
+        <RecipeView recipe={{ ...english, ...recipe } as Recipe} recipeId="r1" onCookedChange={onCookedChange} cookPhoto={cookPhoto} />
+      );
+      const { rerender } = await render(view({ image_url: 'https://x/o.jpg' }, photo()));
+      expect(h.seen.YourPhoto).toBeUndefined();
+
+      await rerender(view({ ...mine, last_cooked_at: '2026-11-01T18:00:00Z' }, photo({ url: 'https://x/mine.jpg' })));
+      expect(h.seen.YourPhoto).toBeDefined();
+      expect(h.seen.RecipeHero).toMatchObject({ imageUrl: 'https://x/o.jpg', aiGenerated: true });
+
+      await rerender(view({ ...mine, cook_photo_is_cover: true }, photo({ url: 'https://x/mine.jpg', isCover: true })));
+      expect(h.seen.RecipeHero).toMatchObject({ imageUrl: 'https://x/mine.jpg', aiGenerated: false });
+    });
   });
 
   it("asks this phone about a guest's recipe, never the account", async () => {
