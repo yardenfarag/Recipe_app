@@ -33,6 +33,9 @@ const h = vi.hoisted(() => {
     addFromRecipe: vi.fn(async () => ({ items: [], alreadyOnList: [] as string[] })),
     showToast: vi.fn(),
     remixReady: vi.fn(),
+    cooked: vi.fn(),
+    isFirstCookEver: vi.fn(async (_id: string) => false),
+    isFirstGuestCookEver: vi.fn(async (_id: string) => false),
   };
 });
 
@@ -59,6 +62,7 @@ vi.mock('@/components/RecipeVariantModal', () => ({ RecipeVariantModal: h.standI
 vi.mock('@/components/remix/RemixReadyBanner', () => ({ RemixReadyBanner: h.standIn('RemixReadyBanner') }));
 vi.mock('@/components/SubstitutionModal', () => ({ SubstitutionModal: h.standIn('SubstitutionModal') }));
 vi.mock('@/components/TokenPurchaseSheet', () => ({ TokenPurchaseSheet: h.standIn('TokenPurchaseSheet') }));
+vi.mock('@/components/recipe/FirstCookSheet', () => ({ FirstCookSheet: h.standIn('FirstCookSheet') }));
 vi.mock('@/components/recipe/RecipeCookBar', () => ({ RecipeCookBar: h.standIn('RecipeCookBar') }));
 vi.mock('@/components/recipe/RecipeFact', () => ({
   CostDots: h.standIn('CostDots'),
@@ -137,7 +141,7 @@ vi.mock('@/lib/haptics', () => ({
     saved: vi.fn(),
     step: vi.fn(),
     timerDone: vi.fn(),
-    cooked: vi.fn(),
+    cooked: h.cooked,
     tick: vi.fn(),
     refresh: vi.fn(),
     error: vi.fn(),
@@ -145,7 +149,7 @@ vi.mock('@/lib/haptics', () => ({
     remixApplied: vi.fn(),
   },
 }));
-vi.mock('@/lib/guestRecipes', () => ({ setGuestRecipeTags: vi.fn() }));
+vi.mock('@/lib/guestRecipes', () => ({ isFirstGuestCookEver: h.isFirstGuestCookEver, setGuestRecipeTags: vi.fn() }));
 vi.mock('@/lib/recipeVideo', () => ({
   getRecipePlatformLabel: () => '',
   getRecipeVideoInfo: () => ({ mode: 'none' }),
@@ -158,7 +162,7 @@ vi.mock('@/lib/supabase/repairRecipe', () => ({
   settleRepairRecipe: vi.fn(),
 }));
 vi.mock('@shared/lib/supabase/recipeShare', () => ({ createRecipeShare: vi.fn() }));
-vi.mock('@shared/lib/supabase/recipes', () => ({ setRecipeTags: vi.fn() }));
+vi.mock('@shared/lib/supabase/recipes', () => ({ isFirstCookEver: h.isFirstCookEver, setRecipeTags: vi.fn() }));
 vi.mock('@shared/lib/supabase/client', () => ({ supabase: {} }));
 vi.mock('@shared/lib/toast', () => ({ showToast: h.showToast }));
 
@@ -517,5 +521,62 @@ describe('RecipeView: a remix that finishes with the sheet closed (PIN-204)', ()
 
     expect(saved[0].kitchen_original).toMatchObject({ title: 'Creamy tomato pasta', ingredients: english.ingredients });
     expect(saved[0].kitchen_adapted_summary).toBe('Sin lácteos.');
+  });
+});
+
+describe('marking a recipe cooked (PIN-193)', () => {
+  const onCookedChange = vi.fn();
+  const cook = async (recipe: Partial<Recipe> = {}) => {
+    const shown = { ...english, ...recipe } as Recipe;
+    await render(<RecipeView recipe={shown} recipeId={shown.id} onCookedChange={onCookedChange} />);
+    await doing(() => h.buttons['recipe.cooked.toggle']());
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.isFirstCookEver.mockResolvedValue(false);
+    h.isFirstGuestCookEver.mockResolvedValue(false);
+  });
+
+  it('celebrates the very first cook, then offers the note', async () => {
+    h.isFirstCookEver.mockResolvedValue(true);
+    await cook();
+    expect(h.isFirstCookEver).toHaveBeenCalledWith('r1');
+    expect(onCookedChange).toHaveBeenCalledOnce();
+    expect(h.cooked).toHaveBeenCalledOnce();
+    expect(h.seen.FirstCookSheet.visible).toBe(true);
+    expect(h.seen.CookedNoteModal.visible).toBe(false);
+    // The pantry waits its turn.
+    expect(h.seen.PantryUsedUpOffer.blocked).toBe(true);
+
+    await doing(() => {
+      h.seen.FirstCookSheet.onClose();
+      h.seen.FirstCookSheet.onAddNote();
+    });
+    expect(h.seen.FirstCookSheet.visible).toBe(false);
+    expect(h.seen.CookedNoteModal.visible).toBe(true);
+  });
+
+  it('goes straight to the note when something else was cooked before', async () => {
+    await cook();
+    expect(h.seen.FirstCookSheet.visible).toBe(false);
+    expect(h.seen.CookedNoteModal.visible).toBe(true);
+    expect(h.showToast).not.toHaveBeenCalled();
+  });
+
+  it('a recipe cooked before gets the count, with no sheet and no check', async () => {
+    await cook({ last_cooked_at: '2026-11-01T18:00:00Z', cook_count: 3 });
+    expect(h.isFirstCookEver).not.toHaveBeenCalled();
+    expect(h.seen.FirstCookSheet.visible).toBe(false);
+    expect(h.seen.CookedNoteModal.visible).toBe(false);
+    expect(h.showToast).toHaveBeenCalledWith('recipe.cookedTimes');
+    expect(h.cooked).toHaveBeenCalledOnce();
+  });
+
+  it("asks this phone about a guest's recipe, never the account", async () => {
+    h.isFirstGuestCookEver.mockResolvedValue(true);
+    await cook({ id: 'guest-1' });
+    expect(h.isFirstCookEver).not.toHaveBeenCalled();
+    expect(h.seen.FirstCookSheet.visible).toBe(true);
   });
 });

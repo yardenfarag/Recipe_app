@@ -127,6 +127,8 @@ export interface Recipe {
   is_favorite?: boolean;
   /** Last time the user marked this recipe as cooked. */
   last_cooked_at?: string;
+  /** How many times it was marked cooked (PIN-193). Kept by the database; read it with `cookCountOf`. */
+  cook_count?: number;
   /** Optional one-line note from the last cook. */
   cook_note?: string;
   created_at?: string;

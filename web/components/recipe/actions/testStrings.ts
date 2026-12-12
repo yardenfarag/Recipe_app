@@ -16,7 +16,6 @@ export function addRecipeActionStrings() {
           updated: "Recipe updated",
           reverted: "Back to the original recipe",
           saveFailed: "Couldn’t save the change, so the recipe is as it was. Try again.",
-          markedCooked: "Marked as cooked today",
           addNote: "Add a note",
           editNote: "Edit note",
           translateHint: "Translating is free. Each translation is saved with the recipe, so switching back to it is instant.",

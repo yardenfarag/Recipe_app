@@ -158,6 +158,29 @@ test("recipe notices, auto-saved strip, remove and repair dialogs, error toast",
   }
 });
 
+test("cooked: the first-cook celebration, then the count on the recipe and its tile (PIN-193)", async ({ browser }) => {
+  test.setTimeout(600_000);
+  for (const [viewport, prefs] of COMBOS) {
+    const [salad] = await resetLibrary([SALAD]);
+    const { page, context } = await open(browser, viewport, prefs);
+    await go(page, `/app/recipe/${salad}`);
+    await click(page, "recipe.cooked.toggle");
+    await dialogShown(page);
+    // The crumbs have landed.
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: name("first-cook", viewport, prefs) });
+
+    const [again] = await resetLibrary([{ ...SALAD, cookedDaysAgo: 3, cookCount: 3 }]);
+    await go(page, `/app/recipe/${again}`);
+    await click(page, "recipe.cooked.toggle");
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: name("cooked-again", viewport, prefs) });
+    await go(page, "/app");
+    await page.screenshot({ path: name("cooked-tile", viewport, prefs), fullPage: true });
+    await context.close();
+  }
+});
+
 test("snap: guess the recipe, out of credits, a failure", async ({ browser }) => {
   test.setTimeout(600_000);
   await resetLibrary([]);

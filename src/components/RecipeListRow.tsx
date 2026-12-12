@@ -17,7 +17,7 @@ import { useTypography } from '@/hooks/useTypography';
 import { applianceNameKey, cardApplianceKeys } from '@shared/lib/applianceDisplay';
 import { recipeAppliancesOf } from '@shared/lib/appliances';
 import { COST_I18N_KEYS } from '@shared/lib/formatCostEstimate';
-import { formatCookedDate } from '@shared/lib/formatCookedDate';
+import { cookedTileLabel } from '@shared/lib/cooks';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { recipeOriginChip } from '@shared/lib/recipeOrigin';
 import { recipeSource } from '@shared/lib/recipeSource';
@@ -87,8 +87,7 @@ export const RecipeListRow = memo(function RecipeListRow({
       : null;
   const effortLabel = recipe.effort_level ? t(`recipe.effort.${recipe.effort_level.toLowerCase()}`) : null;
   const costLabel = recipe.cost_estimate ? t(COST_I18N_KEYS[recipe.cost_estimate]) : null;
-  const cookedDate = recipe.last_cooked_at ? formatCookedDate(recipe.last_cooked_at, language) : null;
-  const cookedLabel = cookedDate ? t('recipe.cookedShort', { date: cookedDate }) : null;
+  const cookedLabel = cookedTileLabel(recipe, t, language);
   const meta = [timeLabel, effortLabel, costLabel, cookedLabel].filter(Boolean) as string[];
 
   // ADR 017: only special, required appliances from the recipe; never basics or Pinch tips.

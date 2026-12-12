@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recipeContentUpdateRow, saveRecipe, setRecipeTags, updateRecipeContent } from './recipes';
+import { isFirstCookEver, recipeContentUpdateRow, saveRecipe, setRecipeTags, updateRecipeContent } from './recipes';
 import type { Recipe } from '../../types/recipe';
 
 const mocks = vi.hoisted(() => {
@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => {
   const results: Record<string, { data: unknown; error: unknown }> = {};
   function chain(table: string) {
     const node: Record<string, unknown> = {};
-    for (const method of ['select', 'insert', 'update', 'delete', 'eq']) {
+    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'or']) {
       node[method] = (...args: unknown[]) => {
         calls.push({ table, method, args });
         return node;
@@ -19,6 +19,10 @@ const mocks = vi.hoisted(() => {
       const result = results[table];
       if (Array.isArray(result)) return Promise.resolve(result.shift() ?? { data: null, error: null });
       return Promise.resolve(result ?? { data: null, error: null });
+    };
+    node.limit = () => {
+      const result = results[table];
+      return result instanceof Promise ? result : Promise.resolve(result ?? { data: [], error: null });
     };
     node.then = (resolve: (value: unknown) => void) => resolve({ error: null });
     return node;
@@ -164,5 +168,40 @@ describe('saveRecipe', () => {
     await saveRecipe({ ...base, extraction_status: 'full' } as Omit<Recipe, 'id' | 'created_at' | 'user_id'>);
     const insert = mocks.calls.find((c) => c.table === 'recipes' && c.method === 'insert');
     expect(insert?.args[0]).not.toHaveProperty('appliances');
+  });
+});
+
+describe('isFirstCookEver', () => {
+  beforeEach(() => {
+    delete mocks.results.recipe_cooks;
+  });
+
+  it('is true when no other recipe, saved or deleted, was cooked', async () => {
+    mocks.calls.length = 0;
+    expect(await isFirstCookEver('r1')).toBe(true);
+    expect(mocks.calls).toContainEqual({
+      table: 'recipe_cooks',
+      method: 'or',
+      args: ['recipe_id.is.null,recipe_id.neq.r1'],
+    });
+  });
+
+  it('is false once something else was cooked, and when the check fails', async () => {
+    mocks.results.recipe_cooks = { data: [{ id: 'c1' }], error: null };
+    expect(await isFirstCookEver('r1')).toBe(false);
+    mocks.results.recipe_cooks = { data: null, error: { message: 'offline' } };
+    expect(await isFirstCookEver('r1')).toBe(false);
+  });
+
+  it('gives up on a slow answer', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.results.recipe_cooks = new Promise(() => undefined) as never;
+      const answer = isFirstCookEver('r1');
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await answer).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

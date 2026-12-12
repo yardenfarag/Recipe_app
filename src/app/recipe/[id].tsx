@@ -27,6 +27,7 @@ import { haptics } from '@/lib/haptics';
 import { openRecipeEditor } from '@/lib/openRecipeEditor';
 import { offerRemindersOnce } from '@/lib/pushPrompt';
 import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } from '@/lib/guestRecipes';
+import { cookCountAfter } from '@shared/lib/cooks';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { toggleRecipeFavorite } from '@/lib/recipeFavorites';
 import { deleteRecipe, fetchRecipeById, setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
@@ -237,6 +238,7 @@ export default function RecipeDetailScreen() {
       if (!current || !id) return;
       const optimistic = {
         ...current,
+        cook_count: cookCountAfter(current, cooked.last_cooked_at),
         last_cooked_at: cooked.last_cooked_at,
         cook_note: cooked.cook_note || undefined,
       };

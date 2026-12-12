@@ -126,7 +126,7 @@ Expo: `src/app/recipe/[id].tsx`, `RecipeView` and its modals. PIN-132, PIN-135, 
 | Repair a partial import (1 credit only if kept) | 🔄 | A dialog with stages instead of `window.confirm`. |
 | Notices: invented, partial, translated, adapted, allergies | ✅ | |
 | Appliances: needed, better with, tip, steps that use it, missing warning | ✅ | |
-| I cooked this, with a note | ✅ | The note dialog waits for the save. |
+| I cooked this, with a note, the cook count and the first-cook celebration (PIN-193) | ✅ | The note dialog waits for the save. |
 | Add to the shopping list | 🔄 | Pre-selects only what isn't ticked as "have". |
 | "Updating…" while Pinch recalculates after an edit | ✅ | Appliances too (G7). |
 | Cook along with the video; tap a step's time to jump | 🔄 | Side column on desktop, resizable panel on phones (PIN-136). |

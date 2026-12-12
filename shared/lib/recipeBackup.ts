@@ -56,6 +56,7 @@ const BACKUP_RECIPE_FIELDS = [
   'missing_fields',
   'is_favorite',
   'last_cooked_at',
+  'cook_count',
   'cook_note',
   'created_at',
   'source_language',

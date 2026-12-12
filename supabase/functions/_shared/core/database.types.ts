@@ -1517,6 +1517,38 @@ export type Database = {
         }
         Relationships: []
       }
+      recipe_cooks: {
+        Row: {
+          cooked_at: string
+          created_at: string
+          id: string
+          recipe_id: string | null
+          user_id: string
+        }
+        Insert: {
+          cooked_at: string
+          created_at?: string
+          id?: string
+          recipe_id?: string | null
+          user_id: string
+        }
+        Update: {
+          cooked_at?: string
+          created_at?: string
+          id?: string
+          recipe_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_cooks_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recipe_diets_pending: {
         Row: {
           created_at: string
@@ -1754,6 +1786,7 @@ export type Database = {
           appliances: Json | null
           calories: number | null
           calories_reasoning: string | null
+          cook_count: number
           cook_note: string | null
           cost_estimate: string | null
           created_at: string
@@ -1792,6 +1825,7 @@ export type Database = {
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
+          cook_count?: number
           cook_note?: string | null
           cost_estimate?: string | null
           created_at?: string
@@ -1830,6 +1864,7 @@ export type Database = {
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
+          cook_count?: number
           cook_note?: string | null
           cost_estimate?: string | null
           created_at?: string
@@ -2522,6 +2557,10 @@ export type Database = {
       }
       ingredient_bank_name: { Args: { p_name: string }; Returns: string }
       is_current_user_admin: { Args: never; Returns: boolean }
+      is_new_cook: {
+        Args: { p_after: string; p_before: string }
+        Returns: boolean
+      }
       is_subscription_active: { Args: { p_user_id: string }; Returns: boolean }
       leave_household: { Args: never; Returns: Json }
       library_recipe_for_card: { Args: { p_card_id: string }; Returns: string }
