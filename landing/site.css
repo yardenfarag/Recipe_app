@@ -252,6 +252,10 @@ footer .social + p {
 }
 /* Phones: a shorter hero, so the screenshot starts above the fold. */
 @media (max-width: 560px) {
+  /* Only two logos fit beside the language menu on a phone; LinkedIn is still in the footer. */
+  header .social a[href*='linkedin.com'] {
+    display: none;
+  }
   header.top {
     padding-top: 24px;
   }
