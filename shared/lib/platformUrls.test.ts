@@ -77,6 +77,12 @@ describe('detectPlatform', () => {
     expect(detectPlatform('https://facebook.com.evil.example/reel/1')).toBe('web');
   });
 
+  it('knows the short domains of Instagram and Facebook', () => {
+    expect(detectPlatform('https://instagr.am/p/C9NM7x_sM-H/')).toBe('instagram');
+    expect(detectPlatform('https://fb.com/reel/774239929117468')).toBe('facebook');
+    expect(normalizeSocialUrl('look instagr.am/p/C9NM7x_sM-H/')).toBe('https://instagr.am/p/C9NM7x_sM-H/');
+  });
+
   it('detects recipe websites as web', () => {
     expect(detectPlatform('https://www.foodnetwork.com/recipes/ina-garten/roast-chicken')).toBe(
       'web',
@@ -95,6 +101,12 @@ describe('extractInstagramId', () => {
 
   it('parses post URLs', () => {
     expect(extractInstagramId('https://www.instagram.com/p/ABC123xyz/')).toBe('ABC123xyz');
+  });
+
+  it("does not take a share link's code for a shortcode", () => {
+    expect(extractInstagramId('https://instagram.com/share/BAPMx33TtR')).toBeNull();
+    expect(extractInstagramId('https://www.instagram.com/share/reel/BAPMx33TtR')).toBeNull();
+    expect(extractInstagramId('https://www.instagram.com/share/p/BAPMx33TtR/')).toBeNull();
   });
 });
 

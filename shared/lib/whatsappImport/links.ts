@@ -196,7 +196,7 @@ export function isSocialPost(url: URL, platform: LinkPlatform): boolean {
     case 'youtube':
       return extractYouTubeId(href) !== null;
     case 'instagram':
-      return extractInstagramId(href) !== null;
+      return extractInstagramId(href) !== null || /^\/share\/[A-Za-z0-9]/.test(path);
     case 'tiktok':
       return (
         extractTikTokId(href) !== null ||
