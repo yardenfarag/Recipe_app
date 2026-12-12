@@ -1,0 +1,10 @@
+{
+  "caseId": "es-dialect",
+  "judge": "google/gemini-3.1-pro-preview",
+  "translation": "Title: Galletas con pepitas de chocolate\nIngredients:\n1. 115 g de mantequilla ablandada\n2. 100 g de azúcar moreno\n3. 50 g de azúcar granulado\n4. 1 huevo\n5. 1 cdta de extracto de vainilla\n6. 180 g de harina de trigo\n7. ½ cdta de bicarbonato sódico\n8. 150 g de pepitas de chocolate\n9. 60 ml de nata para montar\nSteps:\n1. Bate la mantequilla con los dos tipos de azúcar en un bol grande hasta obtener una mezcla esponjosa.\n2. Añade el huevo, el extracto de vainilla y la nata para montar y bate hasta integrarlos.\n3. Incorpora la harina de trigo y el bicarbonato sódico, mezcla y añade después las pepitas de chocolate.\n4. Reparte la masa a cucharadas en una bandeja forrada con papel de horno y hornea a 180°C durante 10–12 minutos.",
+  "verdict": {
+    "native_score": 5,
+    "errors": []
+  },
+  "costUsd": 0.004232
+}

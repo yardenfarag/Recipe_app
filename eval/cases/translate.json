@@ -795,6 +795,54 @@
       "forbid": [
         { "at": "all", "terms": ["adet", "bardağı", "kaşığı", "paket", "½ cups", "½ glasses"] }
       ]
+    },
+    {
+      "id": "he-ranges-sizes",
+      "target": "he",
+      "source_lang": "en",
+      "classes": ["number_kept", "grammar"],
+      "recipe": {
+        "title": "Chicken Noodle Skillet",
+        "ingredients": [
+          [2, "to 3 cloves", "garlic, chopped"],
+          [1, "to 2 tablespoons", "paprika"],
+          [1, "package (375 g)", "rice noodles"],
+          [1, "15-ounce can", "crushed tomatoes"],
+          [2, "cloves", "garlic, sliced"]
+        ],
+        "steps": ["Fry the garlic with the paprika for 1 to 2 minutes.", "Add the tomatoes and noodles and simmer for 10 minutes."]
+      },
+      "expect": [
+        { "at": "line:1", "any_of": ["3"] },
+        { "at": "ing:1", "any_of": ["קצוצות"] },
+        { "at": "line:2", "any_of": ["2"] },
+        { "at": "line:3", "any_of": ["375"] },
+        { "at": "line:4", "any_of": ["15"] }
+      ]
+    },
+    {
+      "id": "ru-no-amount",
+      "target": "ru",
+      "source_lang": "en",
+      "classes": ["grammar"],
+      "recipe": {
+        "title": "Roasted Peppers",
+        "ingredients": [
+          [1, "", "red bell pepper, sliced"],
+          [0, "", "salt"],
+          [0, "to taste", "black pepper"],
+          [0, "for serving", "olive oil"],
+          [2, "tbsp", "olive oil"]
+        ],
+        "steps": ["Toss the peppers with the oil, salt and pepper.", "Roast at 200°C for 25 minutes."]
+      },
+      "expect": [
+        { "at": "ing:1", "any_of": ["перец"] },
+        { "at": "ing:2", "any_of": ["соль"] },
+        { "at": "ing:3", "any_of": ["чёрный перец", "черный перец"] },
+        { "at": "ing:4", "any_of": ["оливковое масло"] },
+        { "at": "ing:5", "any_of": ["оливкового масла"] }
+      ]
     }
   ]
 }

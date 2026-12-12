@@ -34,6 +34,14 @@ Previously, applying a translation could overwrite canonical `recipes` columns v
 2. **Lazy:** on open of an existing recipe if cache miss
 3. Soft-fail to source language with an alert; manual modal can retry
 4. Translate remains free of product extract quota (`tokensCharged: 0`)
+5. **In the background, after an extraction** (PIN-77): a Hub card is translated into every app language, for every reader. A recipe only its cook reads (they don't share, or their text differs from the card's) is translated into their app language alone, and not at all when it is written in it (PIN-205). The apps send theirs as `app_language` with `extract-recipe`; a build that doesn't send one still gets every language. Another language later falls under 2
+
+### What the translator is given and writes (PIN-205)
+
+- It writes back only names, units, step texts and each line's index, which shows a dropped or moved line. Amounts and step numbers come from the source
+- **Glossary** (`translationGlossary.ts`): hand-written terms a literal translation gets wrong
+- **Ingredient bank** (`ingredient_translation_bank`): how the Hub's translated recipes usually name an ingredient, given as a hint beside it. Keyed by name, languages and the form of the amount it follows ("2 cloves", "measured"), because the words change with it. An entry is used once three Hub recipes have it and at least half agree. Rebuilt every night. To correct one, set its `review` in the Supabase dashboard: `approved` (and fix `target_name` if needed) or `rejected`; the rebuild never changes a reviewed row
+- `translate` (a cook waits) runs on GPT-6.2 Sol, `translate_background` on GPT-6.1 Terra. The numbers are beside each in `llmClient.ts`
 
 ### RTL
 

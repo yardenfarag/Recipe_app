@@ -666,7 +666,8 @@ curl -X POST 'https://ccobefeofhnncpgifxel.supabase.co/functions/v1/extract-reci
     <tbody>
       <tr><td rowspan="2" class="k">Core</td><td><code>profiles</code></td><td>One row per auth user, created by trigger. <code>email</code>, <code>avatar_url</code>, <code>is_admin</code>, <code>token_balance</code> (purchased credits), <code>subscription_status</code> (legacy), <code>kitchen</code> (JSON: diets, pantry, auto-apply).</td></tr>
       <tr><td><code>recipes</code></td><td>See the Recipe type in section 3. Unique on (user_id, original_url, origin).</td></tr>
-      <tr><td rowspan="4" class="k">Library</td><td><code>recipe_translations</code></td><td>Cached translations. Primary key (recipe_id, language_code).</td></tr>
+      <tr><td rowspan="5" class="k">Library</td><td><code>recipe_translations</code></td><td>Cached translations. Primary key (recipe_id, language_code).</td></tr>
+      <tr><td><code>ingredient_translation_bank</code></td><td>How Hub recipes usually translate an ingredient name, as hints for the translator. Rebuilt nightly; set <code>review</code> to approve or reject an entry.</td></tr>
       <tr><td><code>collections</code></td><td>Named groups, unique lower(name) per user.</td></tr>
       <tr><td><code>collection_recipes</code></td><td>Join table.</td></tr>
       <tr><td><code>shopping_list_items</code></td><td>Items with <code>source_recipe_ids</code>.</td></tr>

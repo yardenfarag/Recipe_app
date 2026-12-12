@@ -765,6 +765,42 @@ export type Database = {
           },
         ]
       }
+      ingredient_translation_bank: {
+        Row: {
+          amount_form: string
+          language_code: string
+          review: string | null
+          seen: number
+          source_language: string
+          source_name: string
+          target_name: string
+          times: number
+          updated_at: string
+        }
+        Insert: {
+          amount_form: string
+          language_code: string
+          review?: string | null
+          seen?: number
+          source_language: string
+          source_name: string
+          target_name: string
+          times?: number
+          updated_at?: string
+        }
+        Update: {
+          amount_form?: string
+          language_code?: string
+          review?: string | null
+          seen?: number
+          source_language?: string
+          source_name?: string
+          target_name?: string
+          times?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       interaction_events: {
         Row: {
           app_version: string | null
@@ -2480,6 +2516,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      ingredient_amount_form: {
+        Args: { p_quantity: number; p_unit: string }
+        Returns: string
+      }
+      ingredient_bank_name: { Args: { p_name: string }; Returns: string }
       is_current_user_admin: { Args: never; Returns: boolean }
       is_subscription_active: { Args: { p_user_id: string }; Returns: boolean }
       leave_household: { Args: never; Returns: Json }
@@ -2599,6 +2640,7 @@ export type Database = {
         Args: { p_button?: string; p_event: string; p_message_id: string }
         Returns: undefined
       }
+      refresh_ingredient_translation_bank: { Args: never; Returns: number }
       refund_daily_ai_usage: {
         Args: { p_action: string; p_usage_date: string; p_user_id: string }
         Returns: boolean
@@ -2790,6 +2832,17 @@ export type Database = {
       update_household: {
         Args: { p_avatar: string; p_name: string }
         Returns: Json
+      }
+      usual_ingredient_names: {
+        Args: {
+          p_ingredients: Json
+          p_language: string
+          p_source_language: string
+        }
+        Returns: {
+          line: number
+          usual_name: string
+        }[]
       }
       welcome_email_candidates: {
         Args: { p_limit?: number }

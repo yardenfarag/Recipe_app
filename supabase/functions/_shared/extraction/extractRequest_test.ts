@@ -33,7 +33,16 @@ Deno.test('a link is trimmed, with the defaults for everything else', () => {
     guestInstallId: null,
     requestId: '',
     forceExtract: false,
+    appLanguage: null,
   });
+});
+
+Deno.test('the app language is kept only when the apps are in it', () => {
+  const language = (app_language: unknown) => parseExtractRequest({ url: 'https://example.com/x', app_language }).appLanguage;
+  assertEquals(language('he'), 'he');
+  assertEquals(language('fr'), null);
+  assertEquals(language('he-IL'), null);
+  assertEquals(language(7), null);
 });
 
 Deno.test('ids are trimmed and capped, short ones ignored, camelCase accepted', () => {

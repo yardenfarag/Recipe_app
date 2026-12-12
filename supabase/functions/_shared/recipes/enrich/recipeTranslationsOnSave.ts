@@ -1,13 +1,15 @@
 /**
- * Every extracted recipe in every app language (PIN-77), made after extract-recipe has answered the app, so a cook
- * sees their own language straight away instead of waiting for a translation on open.
+ * Every extracted recipe in the languages it will be read in (PIN-77), made after extract-recipe has answered the
+ * app, so a cook sees their own language straight away instead of waiting for a translation on open.
  *
  * - A Hub card (published now or already there) gets the app languages it is missing, except its own, stored in
  *   recipe_card_translations for every cook who reads or saves it. A card translated before costs nothing.
- * - The cook's copy (signed-in only: guests save on the device) gets every app language but its own. When the card
- *   has the same text, the card's translations serve it too; otherwise (no card, the cook doesn't share, the card's
- *   text differs) the recipe is translated on its own. They go to `remember_recipe_translations`, and the cook's copy
- *   takes them when it is saved, or straight away if it already was.
+ * - The cook's copy (signed-in only: guests save on the device): when the card has the same text, the card's
+ *   translations serve it too. Otherwise (no card, the cook doesn't share, the card's text differs) only the cook
+ *   reads it, so it is translated on its own into their app language alone, or not at all when it is written in it
+ *   (PIN-205). An app build that doesn't send its language still gets every app language. They go to
+ *   `remember_recipe_translations`, and the cook's copy takes them when it is saved, or straight away if it already
+ *   was. Another language later is translated when the recipe is opened (translate-recipe).
  * - A recipe saved from the Hub takes its card's translations in the database (the recipes insert trigger).
  *
  * Languages are translated in parallel. Full extractions only: a partial one goes to the editor.
@@ -16,6 +18,7 @@ import type { Db } from '../../core/supabaseAdmin.ts';
 import { toJson } from '../../core/supabaseAdmin.ts';
 import { logUsageEvent } from '../../core/usageLog.ts';
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
+import { usualIngredientNames } from '../ingredientBank.ts';
 import type { HubPublishDecision } from '../recipeCards.ts';
 import {
   TRANSLATION_VERSION,
@@ -70,11 +73,14 @@ export type TranslationsOutcome = {
 
 type Job = { language: AppLanguage; source: NonNullable<ReturnType<typeof translationSourceFrom>>; forCard: boolean; forCook: boolean };
 
+/** Who the recipe is for: the cook (null for a guest) and the language their app is in (null when it didn't say). */
+export type ExtractingCook = { userId: string | null; appLanguage: AppLanguage | null };
+
 /** What to translate after an extraction, and where it goes. Throws only when the card can't be read. */
 export async function translationsAfterExtract(
   decision: HubPublishDecision,
   recipe: StoredRecipeText,
-  userId: string | null,
+  { userId, appLanguage }: ExtractingCook,
   deps: TranslationsOnSaveDeps,
 ): Promise<TranslationsOutcome> {
   const outcome: TranslationsOutcome = {
@@ -114,6 +120,7 @@ export async function translationsAfterExtract(
   // Guests save on the device: only the card is worth translating for them.
   if (userId && recipeSource && !outcome.sharedWithCard) {
     for (const language of languagesToTranslate(sourceLanguageOf(recipe, recipeSource), [])) {
+      if (appLanguage && language !== appLanguage) continue;
       jobs.push({ language, source: recipeSource, forCard: false, forCook: true });
     }
   }
@@ -187,7 +194,8 @@ export function supabaseTranslationsOnSaveDeps(admin: Db, recipe: StoredRecipeTe
       }
       return { id: card.id, text: card, translations };
     },
-    translate: (input) => translateRecipeWithLlm(input, { kind: 'translate_background' }),
+    translate: async (input) =>
+      translateRecipeWithLlm(input, { kind: 'translate_background', usualNames: await usualIngredientNames(admin, input) }),
     async saveCard(cardId, language, content) {
       // Replaces only an older translator's row: readCard left the current ones out.
       const { error } = await admin.from('recipe_card_translations').upsert({
@@ -219,20 +227,21 @@ export function supabaseTranslationsOnSaveDeps(admin: Db, recipe: StoredRecipeTe
 }
 
 /**
- * extract-recipe's step after the Hub decision: translate the recipe into every app language and hand the result to
- * the card and the cook's copy. Full extractions only. Logs one `recipe_translations` row. Never throws.
+ * extract-recipe's step after the Hub decision: translate the recipe and hand the result to the card and the cook's
+ * copy. Full extractions only. Logs one `recipe_translations` row. Never throws.
  */
 export async function translateExtractedRecipe(
   admin: Db,
   decision: HubPublishDecision,
   recipe: StoredRecipeText,
-  userId: string | null,
+  cook: ExtractingCook,
   full: boolean,
 ): Promise<void> {
   if (!full) return;
+  const { userId } = cook;
   const started = Date.now();
   try {
-    const outcome = await translationsAfterExtract(decision, recipe, userId, supabaseTranslationsOnSaveDeps(admin, recipe, userId));
+    const outcome = await translationsAfterExtract(decision, recipe, cook, supabaseTranslationsOnSaveDeps(admin, recipe, userId));
     if (outcome.cardLanguages.length === 0 && outcome.cookLanguages.length === 0 && outcome.failed.length === 0) return;
     const made = outcome.cardLanguages.length + outcome.cookLanguages.length;
     await logUsageEvent(admin, {
@@ -245,6 +254,7 @@ export async function translateExtractedRecipe(
       errorMessage: outcome.failed[0] ?? null,
       metadata: {
         version: TRANSLATION_VERSION,
+        app_language: cook.appLanguage,
         card_id: outcome.cardId,
         card_languages: outcome.cardLanguages,
         cook_languages: outcome.cookLanguages,

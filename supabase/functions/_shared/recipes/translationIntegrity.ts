@@ -1,51 +1,27 @@
-export interface TranslationSourceIngredient {
-  quantity: number;
-}
-
-export interface TranslationSourceInstruction {
-  step: number;
-}
-
-export interface TranslationOutputIngredient {
-  source_index?: number;
-  quantity?: number;
-}
-
-export interface TranslationOutputInstruction {
-  source_index?: number;
-  step?: number;
+/**
+ * Checks that a translation's lines are the recipe's lines: as many of them, in the same order. Each answer line
+ * carries the index it was sent with (`i`), so a dropped, doubled or moved line shows. The amounts and step numbers
+ * are never in the answer (PIN-205); they come from the source.
+ */
+export interface TranslationOutputLine {
+  i?: number;
 }
 
 export function assertTranslationIdentity(
-  sourceIngredients: TranslationSourceIngredient[],
-  sourceInstructions: TranslationSourceInstruction[],
-  translatedIngredients: TranslationOutputIngredient[],
-  translatedInstructions: TranslationOutputInstruction[],
+  ingredientCount: number,
+  instructionCount: number,
+  translatedIngredients: TranslationOutputLine[],
+  translatedInstructions: TranslationOutputLine[],
 ): void {
-  if (
-    translatedIngredients.length !== sourceIngredients.length ||
-    translatedInstructions.length !== sourceInstructions.length
-  ) {
+  if (translatedIngredients.length !== ingredientCount || translatedInstructions.length !== instructionCount) {
     throw new Error('Translation response did not preserve the complete recipe');
   }
+  assertInOrder(translatedIngredients, 'ingredient');
+  assertInOrder(translatedInstructions, 'instruction');
+}
 
-  sourceIngredients.forEach((source, index) => {
-    const translated = translatedIngredients[index];
-    if (
-      translated?.source_index !== index ||
-      translated.quantity !== source.quantity
-    ) {
-      throw new Error(`Translation response changed ingredient identity at index ${index}`);
-    }
-  });
-
-  sourceInstructions.forEach((source, index) => {
-    const translated = translatedInstructions[index];
-    if (
-      translated?.source_index !== index ||
-      translated.step !== source.step
-    ) {
-      throw new Error(`Translation response changed instruction identity at index ${index}`);
-    }
+function assertInOrder(lines: TranslationOutputLine[], what: 'ingredient' | 'instruction'): void {
+  lines.forEach((line, index) => {
+    if (line?.i !== index) throw new Error(`Translation response changed ${what} identity at index ${index}`);
   });
 }

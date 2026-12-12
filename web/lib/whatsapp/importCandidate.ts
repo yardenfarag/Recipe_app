@@ -30,6 +30,7 @@ function keyedContext(): { context: ExtractionRequestContext; key: () => string 
   let key: string | null = null;
   return {
     context: {
+      ...webExtractionContext,
       getOrCreateRequestId: (requested) => {
         key = requested;
         return webExtractionContext.getOrCreateRequestId(requested);

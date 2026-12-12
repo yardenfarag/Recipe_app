@@ -1,0 +1,25 @@
+{
+  "caseId": "es-fractions-temp",
+  "judge": "google/gemini-3.1-pro-preview",
+  "translation": "Title: Magdalenas de arándanos\nIngredients:\n1. ½ taza de leche\n2. ½ cdta de sal\n3. 2 tazas de harina de trigo\n4. 1 cda de levadura química\n5. ¾ taza de azúcar\n6. 1 taza de arándanos frescos\n7. ⅓ taza de aceite vegetal\n8. 1 huevo\nSteps:\n1. Precalienta el horno a 200°C y coloca cápsulas de papel en un molde para 12 magdalenas.\n2. Mezcla con unas varillas la harina de trigo, el azúcar, la levadura química y la sal.\n3. Añade la leche, el aceite vegetal y el huevo y remueve. Después, incorpora los arándanos frescos con movimientos envolventes suaves.\n4. Hornea durante 20–25 minutos.",
+  "verdict": {
+    "native_score": 5,
+    "errors": [
+      {
+        "where": "ingredient 5",
+        "category": "grammar",
+        "severity": "minor",
+        "excerpt": "¾ taza de azúcar",
+        "fix": "¾ de taza de azúcar"
+      },
+      {
+        "where": "ingredient 7",
+        "category": "grammar",
+        "severity": "minor",
+        "excerpt": "⅓ taza de aceite vegetal",
+        "fix": "⅓ de taza de aceite vegetal"
+      }
+    ]
+  },
+  "costUsd": 0.00826
+}

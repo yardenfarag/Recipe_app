@@ -57,7 +57,7 @@ Made-up items are only counted on the photos marked `strict`, whose labels cover
 ## Translation quality (PIN-53)
 
 ```bash
-deno translate --runs=2              # 25 hand-written recipes into he/ar/ru/es/en through the production translate task
+deno translate --runs=2              # 27 hand-written recipes into he/ar/ru/es/en through the production translate task
 deno translate --only=he             # one language; --only=<id part> for single cases
 deno translate --model=<slug> --tag=x # another model, kept apart from the production files
 deno translate --no-judge            # code checks only, no judge call
