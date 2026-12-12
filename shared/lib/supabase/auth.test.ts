@@ -79,16 +79,16 @@ describe('shared auth', () => {
 
   it('sends reset emails back to the address the app gives', async () => {
     auth.resetPasswordForEmail.mockResolvedValue({ error: null });
-    await requestPasswordReset('A@B.co', 'https://next.pinch-app.io/app/reset-password');
+    await requestPasswordReset('A@B.co', 'https://pinch-app.io/app/reset-password');
     expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.co', {
-      redirectTo: 'https://next.pinch-app.io/app/reset-password',
+      redirectTo: 'https://pinch-app.io/app/reset-password',
     });
   });
 
   describe('completeOAuthFromCallbackUrl', () => {
     it('exchanges a PKCE code', async () => {
       auth.exchangeCodeForSession.mockResolvedValue({ error: null });
-      await completeOAuthFromCallbackUrl('https://next.pinch-app.io/app/auth-callback?code=abc');
+      await completeOAuthFromCallbackUrl('https://pinch-app.io/app/auth-callback?code=abc');
       expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('abc');
     });
 

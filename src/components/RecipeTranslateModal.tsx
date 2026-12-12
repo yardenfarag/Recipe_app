@@ -131,7 +131,6 @@ export function RecipeTranslateModal({
       onClose={handleClose}
       onDismiss={sheetGone.onDismiss}
       title={t('recipe.translateTitle')}
-      maxWidth={480}
     >
       <Text className="mb-3 px-5 text-sm leading-5" style={{ color: colors.textSecondary }}>
         {t('recipe.translateHint')}

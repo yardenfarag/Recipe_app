@@ -2,7 +2,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Platform, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
 import { PantryBadgeIcon, PantrySignInPrompt } from '@/components/pantry/PantryParts';
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
@@ -168,8 +168,6 @@ export default function PantryScreen() {
   }
 
   function itemMenu(item: PantryItem) {
-    // Web has no system action sheet; there the chip's × removes and moving isn't offered.
-    if (Platform.OS === 'web') return;
     Alert.alert(item.name, item.brand || undefined, [
       ...PANTRY_PLACES.filter((place) => place !== item.place).map((place) => ({
         text: t('pantry.move', { place: t(`pantry.places.${place}`) }),

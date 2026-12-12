@@ -6,7 +6,7 @@ export type Breakpoint = 'compact' | 'medium' | 'wide';
 export const COMPACT_MAX = 767;
 /** Tablet — wider content, still tabs. */
 export const MEDIUM_MAX = 1099;
-/** Desktop — sidebar + multi-column. */
+/** Large tablet held sideways — sidebar + multi-column. */
 export const WIDE_MIN = 1100;
 
 export function breakpointFromWidth(width: number): Breakpoint {

@@ -1,13 +1,15 @@
-name: Deploy web to GitHub Pages
+name: Deploy website to GitHub Pages
 
 on:
   push:
     branches: [master, main]
-    # Everything the landing page, guides, legal pages and the Expo web app are built from. Edge Functions,
-    # the Next.js app and the share Worker deploy on their own, so a merge that only touches them skips this.
+    # Everything the landing page, guides and legal pages are built from. The phone app, Edge Functions, the
+    # web app and the share Worker ship on their own, so a merge that only touches them skips this.
     # Later lines win: the last two put back this workflow and the checks it runs.
     paths:
       - '**'
+      - '!src/**'
+      - '!shared/**'
       - '!supabase/**'
       - '!web/**'
       - '!workers/**'
@@ -52,26 +54,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The Expo web app in dist/app is the way back to it until PIN-148; the pinch-web Worker serves /app (PIN-147).
-      - name: Build site (landing page at /, Expo web app at /app)
+      - name: Build site (landing page, guides, legal pages)
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
-          EXPO_PUBLIC_LEGAL_BASE_URL: ${{ vars.EXPO_PUBLIC_LEGAL_BASE_URL }}
-          EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
-          EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED: ${{ vars.EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED }}
-        run: |
-          export EXPO_PUBLIC_LEGAL_BASE_URL="${EXPO_PUBLIC_LEGAL_BASE_URL:-https://pinch-app.io}"
-          export EXPO_PUBLIC_SUPPORT_EMAIL="${EXPO_PUBLIC_SUPPORT_EMAIL:-support@pinch-app.io}"
-          npm run build:web
+        run: npm run build:site
 
       - name: Check the landing page is real HTML, with the guides
         run: |
           grep -q '<h1[ >]' dist/index.html
           grep -q 'apps.apple.com' dist/index.html
           grep -q 'play.google.com' dist/index.html
-          test -f dist/app/index.html
-          test -f dist/404.html
+          grep -q "'/app' + path" dist/404.html
           test -f dist/site.css
           test -f dist/support.js
           grep -q 'data-support' dist/index.html

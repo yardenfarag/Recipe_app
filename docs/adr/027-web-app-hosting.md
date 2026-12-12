@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-20
 **Deciders:** Yarden (product)
+**Update (2026-12-12):** The app moved to `pinch-app.io/app` in PIN-147. In PIN-148 the Expo web build left GitHub Pages and `next.pinch-app.io` was retired, so switching back is no longer possible. Where this ADR describes either, it is history.
 
 ## Context
 

@@ -15,7 +15,7 @@ import { kitchenSettingChanges, type SettingName, type SettingValue } from '@sha
  * or property.
  */
 
-export const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
+export const platform = Platform.OS === 'ios' ? 'ios' : 'android';
 export const appVersion = (() => {
   const version = Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? '';
   return (__DEV__ ? `${version}-dev` : version).slice(0, 24) || null;
@@ -26,7 +26,7 @@ let updateId: string | null | undefined;
 
 /**
  * The over-the-air update this phone is running (ADR 030). Null when it runs the code that came
- * with the store version, and on web and in development, where there are no updates. Loaded on
+ * with the store version, and in development, where there are no updates. Loaded on
  * first send like the Supabase client; if it can't be read, events are logged without it.
  */
 async function runningUpdateId(): Promise<string | null> {

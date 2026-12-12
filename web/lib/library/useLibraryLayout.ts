@@ -4,7 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 
 export type LibraryLayout = "grid" | "list";
 
-/** The same key as the mobile and Expo web apps use. */
+/** The same key as the mobile app uses. */
 const STORAGE_KEY = "pinch:libraryLayout";
 const listeners = new Set<() => void>();
 

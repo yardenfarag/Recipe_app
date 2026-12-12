@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Alert, Platform, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/Button';
@@ -48,10 +48,6 @@ export function PhotoField({ photo, imageUrl, generated, drawing, onChange }: Ph
   }
 
   function choose() {
-    if (Platform.OS === 'web') {
-      void pick('library');
-      return;
-    }
     Alert.alert(source ? t('recipeEditor.photo.replace') : t('recipeEditor.photo.add'), undefined, [
       { text: t('recipeEditor.photo.camera'), onPress: () => void pick('camera') },
       { text: t('recipeEditor.photo.library'), onPress: () => void pick('library') },

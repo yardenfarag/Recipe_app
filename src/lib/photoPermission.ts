@@ -1,8 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import { t } from 'i18next';
-import { Linking, Platform } from 'react-native';
+import { Linking } from 'react-native';
 
-import { askConfirm, showNotice } from '@/lib/dialog';
+import { askConfirm } from '@/lib/dialog';
 import { logTap } from '@/lib/interactionLog';
 
 export type PhotoSource = 'camera' | 'library';
@@ -15,7 +15,7 @@ export type PhotoPurpose = 'pantry_scan' | 'snap.photo' | 'recipe_editor.photo' 
 
 /**
  * Asks for the camera or the photo library. When the answer is no, it logs `<purpose>.permission_denied` and says how to turn
- * access on. iOS shows its own prompt only once, so on a phone the alert has an Open Settings button that goes straight to
+ * access on. iOS shows its own prompt only once, so the alert has an Open Settings button that goes straight to
  * Pinch's page in the phone's Settings.
  */
 export async function ensurePhotoPermission(source: PhotoSource, purpose: PhotoPurpose): Promise<boolean> {
@@ -28,11 +28,6 @@ export async function ensurePhotoPermission(source: PhotoSource, purpose: PhotoP
   logTap(`${purpose}.permission_denied`, { source, can_ask_again: permission.canAskAgain });
   const title = t('settings.permissionNeededTitle');
   const message = source === 'camera' ? t('settings.permissionCamera') : t('settings.permissionLibrary');
-
-  if (Platform.OS === 'web') {
-    await showNotice({ title, message });
-    return false;
-  }
 
   const open = await askConfirm({
     title,

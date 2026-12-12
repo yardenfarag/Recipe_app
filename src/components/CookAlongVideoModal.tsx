@@ -1,17 +1,15 @@
 import * as WebBrowser from 'expo-web-browser';
-import { createElement, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
-import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { HAIRLINE, KitIcon, Radii, usePhotoColors } from '@/components/ui/tokens';
-import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import {
@@ -31,15 +29,6 @@ const HEIGHT_PRESET: Record<HeightPreset, number> = {
   tall: 0.66,
 };
 
-/** Reels / TikTok — portrait player. YouTube stays landscape. */
-function isPortraitSocialVideo(platform: RecipePlatform): boolean {
-  return platform === 'instagram' || platform === 'tiktok' || platform === 'facebook';
-}
-
-/** Chrome around the iframe (title row + open-in-browser link). */
-const WEB_DIALOG_CHROME = 128;
-const WEB_DIALOG_INSET = 12;
-
 type CookAlongVideoModalProps = {
   visible: boolean;
   onClose: () => void;
@@ -50,16 +39,16 @@ type CookAlongVideoModalProps = {
   /** Lets the recipe ScrollView pad so content can scroll above the sheet. */
   onSheetHeightChange?: (height: number) => void;
   /**
-   * `sheet` — bottom sheet (native) / centered dialog (web).
-   * `sidebar` — fills parent column (wide web recipe layout).
+   * `sheet` — bottom sheet.
+   * `sidebar` — fills parent column (wide recipe layout).
    */
   placement?: 'sheet' | 'sidebar';
 };
 
 /**
  * In-app cook-along player.
- * Sheet: bottom sheet on native, dialog on narrow web.
- * Sidebar: docked column for wide web recipe pages.
+ * Sheet: bottom sheet.
+ * Sidebar: docked column on wide recipe pages (a large tablet held sideways).
  */
 export function CookAlongVideoModal({
   visible,
@@ -76,12 +65,10 @@ export function CookAlongVideoModal({
   // The player sits on the photo scrim: the same dark backing in light and dark mode.
   const photo = usePhotoColors();
   const insets = useSafeAreaInsets();
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const { isWide } = useBreakpoint();
+  const { height: windowHeight } = useWindowDimensions();
   const [heightPreset, setHeightPreset] = useState<HeightPreset>('medium');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const isWeb = Platform.OS === 'web';
   const isSidebar = placement === 'sidebar';
 
   const video = useMemo(
@@ -98,30 +85,16 @@ export function CookAlongVideoModal({
       : video.platform === 'unknown'
         ? t('cookAlong.video')
         : getRecipePlatformLabel(video.platform);
-  const isPortraitVideo = isPortraitSocialVideo(video.platform);
-  const sheetHeight = Math.round(
-    windowHeight *
-      (isWeb && isWide
-        ? Math.min(HEIGHT_PRESET[heightPreset] + 0.12, 0.78)
-        : HEIGHT_PRESET[heightPreset]),
-  );
+  const sheetHeight = Math.round(windowHeight * HEIGHT_PRESET[heightPreset]);
   const totalHeight = sheetHeight + insets.bottom;
-  const maxDialogW = windowWidth - WEB_DIALOG_INSET * 2;
-  const maxDialogH = windowHeight - WEB_DIALOG_INSET * 2;
-  const webDialogHeight = isPortraitVideo
-    ? maxDialogH
-    : Math.min(maxDialogH, Math.round(Math.min(maxDialogW, 960) * (9 / 16)) + WEB_DIALOG_CHROME);
-  const webDialogWidth = isPortraitVideo
-    ? Math.min(maxDialogW, Math.round((webDialogHeight - WEB_DIALOG_CHROME) * (9 / 16)) + 32)
-    : Math.min(maxDialogW, isWide ? 960 : 800);
 
   useEffect(() => {
     if (!visible || isSidebar) {
       onSheetHeightChange?.(0);
       return;
     }
-    onSheetHeightChange?.(isWeb ? 0 : totalHeight);
-  }, [visible, totalHeight, onSheetHeightChange, isWeb, isSidebar]);
+    onSheetHeightChange?.(totalHeight);
+  }, [visible, totalHeight, onSheetHeightChange, isSidebar]);
 
   useEffect(() => {
     if (visible) {
@@ -193,72 +166,32 @@ export function CookAlongVideoModal({
           <ActivityIndicator color={photo.onScrim} size="large" accessibilityLabel={t('a11y.loadingVideo')} />
         </View>
       ) : null}
-      {isWeb ? (
-        webSource.type === 'uri' ? (
-          createElement('iframe', {
-            key: webViewKey,
-            src: webSource.uri,
-            title: t('cookAlong.iframeTitle'),
-            allow:
-              'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture',
-            allowFullScreen: true,
-            style: {
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              backgroundColor: photo.scrim,
-            },
-            onLoad: () => setLoading(false),
-            onError: () => {
-              setLoading(false);
-              setLoadError(true);
-            },
-          })
-        ) : (
-          createElement('iframe', {
-            key: webViewKey,
-            srcDoc: webSource.html,
-            title: t('cookAlong.iframeTitle'),
-            allow:
-              'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture',
-            allowFullScreen: true,
-            style: {
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              backgroundColor: photo.scrim,
-            },
-            onLoad: () => setLoading(false),
-          })
-        )
-      ) : (
-        <WebView
-          key={webViewKey}
-          source={
-            webSource.type === 'uri'
-              ? { uri: webSource.uri, headers: webSource.headers }
-              : { html: webSource.html, baseUrl: webSource.baseUrl }
-          }
-          userAgent={video.platform === 'youtube' ? undefined : VIDEO_WEBVIEW_USER_AGENT}
-          allowsFullscreenVideo
-          allowsInlineMediaPlayback
-          mediaPlaybackRequiresUserAction={false}
-          javaScriptEnabled
-          domStorageEnabled
-          thirdPartyCookiesEnabled
-          sharedCookiesEnabled
-          setSupportMultipleWindows={false}
-          originWhitelist={['*']}
-          nestedScrollEnabled
-          onLoadStart={() => setLoading(true)}
-          onLoadEnd={() => setLoading(false)}
-          onError={() => {
-            setLoading(false);
-            setLoadError(true);
-          }}
-          style={{ flex: 1, backgroundColor: photo.scrim }}
-        />
-      )}
+      <WebView
+        key={webViewKey}
+        source={
+          webSource.type === 'uri'
+            ? { uri: webSource.uri, headers: webSource.headers }
+            : { html: webSource.html, baseUrl: webSource.baseUrl }
+        }
+        userAgent={video.platform === 'youtube' ? undefined : VIDEO_WEBVIEW_USER_AGENT}
+        allowsFullscreenVideo
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        javaScriptEnabled
+        domStorageEnabled
+        thirdPartyCookiesEnabled
+        sharedCookiesEnabled
+        setSupportMultipleWindows={false}
+        originWhitelist={['*']}
+        nestedScrollEnabled
+        onLoadStart={() => setLoading(true)}
+        onLoadEnd={() => setLoading(false)}
+        onError={() => {
+          setLoading(false);
+          setLoadError(true);
+        }}
+        style={{ flex: 1, backgroundColor: photo.scrim }}
+      />
     </>
   );
 
@@ -270,40 +203,38 @@ export function CookAlongVideoModal({
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {platformLabel}
             {startSeconds > 0 ? ` · ${t('cookAlong.fromTime', { time: formatClock(startSeconds) })}` : ''}
-            {isWeb ? '' : ` · ${t('cookAlong.scrollRecipe')}`}
+            {` · ${t('cookAlong.scrollRecipe')}`}
           </Text>
         </View>
         <IconButton variant="tile" icon="close" label={t('cookAlong.close')} trackId="cook_along.close" onPress={onClose} />
       </View>
 
-      {!isWeb && (
-        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginBottom: 8 }}>
-          {(['compact', 'medium', 'tall'] as HeightPreset[]).map((preset) => {
-            const active = heightPreset === preset;
-            const presetLabel = t(
-              preset === 'compact'
-                ? 'cookAlong.heightCompact'
-                : preset === 'medium'
-                  ? 'cookAlong.heightMedium'
-                  : 'cookAlong.heightTall',
-            );
-            return (
-              <Chip
-                key={preset}
-                size="sm"
-                kind="radio"
-                selected={active}
-                trackId={`cook_along.height.${preset}`}
-                onPress={() => setHeightPreset(preset)}
-                accessibilityLabel={t('a11y.videoHeight', { size: presetLabel })}
-                style={{ flex: 1, justifyContent: 'center' }}
-              >
-                {presetLabel}
-              </Chip>
-            );
-          })}
-        </View>
-      )}
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginBottom: 8 }}>
+        {(['compact', 'medium', 'tall'] as HeightPreset[]).map((preset) => {
+          const active = heightPreset === preset;
+          const presetLabel = t(
+            preset === 'compact'
+              ? 'cookAlong.heightCompact'
+              : preset === 'medium'
+                ? 'cookAlong.heightMedium'
+                : 'cookAlong.heightTall',
+          );
+          return (
+            <Chip
+              key={preset}
+              size="sm"
+              kind="radio"
+              selected={active}
+              trackId={`cook_along.height.${preset}`}
+              onPress={() => setHeightPreset(preset)}
+              accessibilityLabel={t('a11y.videoHeight', { size: presetLabel })}
+              style={{ flex: 1, justifyContent: 'center' }}
+            >
+              {presetLabel}
+            </Chip>
+          );
+        })}
+      </View>
 
       <View
         style={{
@@ -312,7 +243,7 @@ export function CookAlongVideoModal({
           overflow: 'hidden',
           borderRadius: Radii.inner,
           backgroundColor: photo.scrim,
-          minHeight: isSidebar || isWeb ? 0 : undefined,
+          minHeight: isSidebar ? 0 : undefined,
         }}
       >
         {videoPlayer}
@@ -345,51 +276,6 @@ export function CookAlongVideoModal({
         }}
       >
         {chrome}
-      </View>
-    );
-  }
-
-  if (isWeb) {
-    return (
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          start: 0,
-          end: 0,
-          top: 0,
-          bottom: 0,
-          zIndex: 50,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.overlay,
-          padding: WEB_DIALOG_INSET,
-        }}
-      >
-        <Pressable
-          trackId="cook_along.backdrop"
-          style={{ position: 'absolute', start: 0, end: 0, top: 0, bottom: 0 }}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('cookAlong.dismiss')}
-        />
-        <View
-          pointerEvents="auto"
-          accessibilityViewIsModal
-          onAccessibilityEscape={onClose}
-          style={{
-            width: webDialogWidth,
-            height: webDialogHeight,
-            maxHeight: webDialogHeight,
-            backgroundColor: colors.background,
-            borderRadius: Radii.tile,
-            borderWidth: HAIRLINE,
-            borderColor: colors.border,
-            paddingBottom: 12,
-          }}
-        >
-          {chrome}
-        </View>
       </View>
     );
   }

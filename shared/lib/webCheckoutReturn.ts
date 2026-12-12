@@ -3,7 +3,7 @@
  * `?checkout_id=…` (supabase/functions/_shared/billing/polarPurchase.ts, `checkoutReturnUrl`), and polar-webhook adds
  * the credits moments later. These helpers spot that return and work out which purchases count.
  *
- * Used by the Expo web app (src/lib/webCheckoutReturn.ts) and the new web app (web/lib/credits). Storage is the
+ * Used by the web app (web/lib/credits). Storage is the
  * caller's: these functions only take and return values.
  */
 

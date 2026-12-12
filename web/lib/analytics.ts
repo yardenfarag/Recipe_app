@@ -17,11 +17,11 @@ import { getVisitorId } from "@/lib/activity/visitorId";
 import { getSupabase } from "@/lib/supabase";
 
 /**
- * Product events from the new web app (`product_events`, ADR 020): the same names and properties as the mobile app's
+ * Product events from the web app (`product_events`, ADR 020): the same names and properties as the mobile app's
  * (src/lib/analytics.ts). Every row carries the visitor id, signed in or not, so the admin dashboard can tie an account
  * to what this visitor did before sign-up (a landing-page visit, the "heard about" answer). Events that carry
- * `platform` on mobile carry `web` here; every event also carries `app_version` ("1.0.10-next"), so the new web app
- * can be told apart from the Expo web app.
+ * `platform` on mobile carry `web` here; every event also carries `app_version` ("1.0.10-next"), so its
+ * rows can be told apart from the old Expo web app's.
  *
  * Fire and forget: never awaited, never throws, nothing in unit tests. Contract for callers: keep these signatures.
  * Never pass anything a person typed, a recipe title or an email.

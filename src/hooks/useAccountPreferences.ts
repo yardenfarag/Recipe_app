@@ -29,7 +29,7 @@ export const accountPreferences = createAccountPreferencesSync(supabase, {
     },
   },
 });
-// Not while the static web export renders in Node: there is no session there.
+// Not in the tests, which run in Node: there is no session there.
 if (typeof window !== 'undefined') accountPreferences.start();
 
 // Back in front: pick up a change made on another device (at most once a minute).

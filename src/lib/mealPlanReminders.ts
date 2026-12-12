@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 
 import { addDays, parsePlanDate, toPlanDate } from '@shared/lib/mealPlan/week';
 import { foodWords, homeCovers } from '@shared/lib/pantry';
@@ -43,7 +42,6 @@ export function scheduleMealReminders(userId: string, t: Translate, pantry: Pant
 }
 
 async function schedule(userId: string, t: Translate, pantry: PantryItem[], language: string | undefined): Promise<void> {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return;
   // Loaded here, not at the top: screens that only might schedule (the recipe page) stay light, and tests too.
   const Notifications = await import('expo-notifications');
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();

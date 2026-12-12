@@ -24,8 +24,7 @@ const TRACK = 'in_app_message.alert';
 /**
  * The system alert (UIAlertController on iOS, AlertDialog on Android) when it
  * can show the message faithfully; otherwise a centred card in the
- * ConfirmDialog style. Web always gets the card, because `Alert.alert` does
- * nothing there. See `canUseSystemAlert` for when the card is used on a phone.
+ * ConfirmDialog style. See `canUseSystemAlert` for when the card is used.
  */
 export function AlertPresenter({ view, onAction, onClose, onShown }: PresenterProps) {
   const system = canUseSystemAlert(view, { platform: Platform.OS, deviceRtl: I18nManager.isRTL });
@@ -133,8 +132,6 @@ function AlertCard({ view, onAction, onClose, onShown }: PresenterProps) {
             backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.border,
-            // RN-web: keep percentage widths inside the card, not the viewport.
-            boxSizing: 'border-box',
           }}
         >
           <ScrollView bounces={false} contentContainerStyle={{ padding: 24 }} style={{ flexGrow: 0 }}>
@@ -145,7 +142,7 @@ function AlertCard({ view, onAction, onClose, onShown }: PresenterProps) {
               closeButton={needsCloseButton(view) ? { label: view.closeLabel, onPress: onClose } : undefined}
             />
           </ScrollView>
-          {/* The close control's side is explicit: react-native-web turns `end` into `right` whatever the direction. */}
+          {/* The close control's side is explicit: it follows the message's direction, not the app's. */}
           {dismissible ? (
             <View style={{ position: 'absolute', top: 16, ...(view.rtl ? { left: 16 } : { right: 16 }) }}>
               <CloseButton trackId={`${TRACK}.close`} onPress={onClose} size={36} />

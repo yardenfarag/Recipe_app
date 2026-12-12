@@ -1,6 +1,6 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 
 import {
   ensurePhotoPermission,
@@ -165,8 +165,4 @@ export async function pickPantryPhotoUris(source: PhotoSource): Promise<string[]
     return null;
   }
   return uris;
-}
-
-export function isWebFilePicker(): boolean {
-  return Platform.OS === 'web';
 }

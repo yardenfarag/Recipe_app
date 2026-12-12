@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { InAppMessage } from '@shared/lib/inAppMessages';
-
-import { createMessagesController } from './controller';
-import { webClosedStore, webLaunchStartedAt } from './webLaunch';
+import { webClosedStore, webLaunchStartedAt } from './inAppMessageLaunch';
+import type { InAppMessage } from './inAppMessages';
+import { createMessagesController } from './inAppMessagesController';
 
 function fakeStorage(): Storage {
   const data = new Map<string, string>();

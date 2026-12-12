@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Text, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import {
   ActionButton,
@@ -134,7 +134,6 @@ export function MessageComposer({ initial, initialStatus, onCancel, onDone }: Pr
         if (found.length > 0) return; // shown beside the fields
         if (form.required) {
           const ok = await askConfirm({
-            trackId: 'admin.messages.test_required_dialog',
             title: 'Send a test copy?',
             message:
               'This message can’t be closed on your device. Stop it from the list, on the website or another device, when you are done.',
@@ -273,9 +272,6 @@ export function MessageComposer({ initial, initialStatus, onCancel, onDone }: Pr
       </View>
     );
   }
-
-  const stickyPreview: ViewStyle | null =
-    Platform.OS === 'web' ? ({ position: 'sticky', top: 16 } as unknown as ViewStyle) : null;
 
   const formColumn = (
     <View className="min-w-0 flex-1">
@@ -612,7 +608,7 @@ export function MessageComposer({ initial, initialStatus, onCancel, onDone }: Pr
     <View className={isWide ? 'flex-row items-start gap-4' : ''}>
       {formColumn}
       {isWide ? (
-        <View style={[{ width: 380 }, stickyPreview]}>
+        <View style={{ width: 380 }}>
           <MessagePreview draft={previewDraft} />
         </View>
       ) : null}

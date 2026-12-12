@@ -4,8 +4,7 @@
  * otherwise count as a new launch and bring back a message the user just
  * closed. The tab's sessionStorage keeps when the launch began and which
  * messages were closed. Native apps pass no storage and keep the defaults (the
- * process is the launch). Used by the Expo web build (src/components/
- * inAppMessages/webLaunch.ts) and the Next.js web app.
+ * process is the launch), so only the web app uses this.
  */
 
 /** The part of `Storage` this needs; `window.sessionStorage` fits. */

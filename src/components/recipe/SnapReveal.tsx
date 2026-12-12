@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -151,7 +151,7 @@ const TAB_BAR_CONTENT_HEIGHT = 56;
 
 /**
  * The "Saved" moment: a small copy of the cover drops toward the Library tab, then `onLanded` (the haptic and the
- * "Saved · Remove" strip). Phones only; the Expo web build lands at once.
+ * "Saved · Remove" strip). With reduced motion it lands at once.
  */
 export function SavedFlight({
   imageUrl,
@@ -167,8 +167,7 @@ export function SavedFlight({
   const { colors } = useThemePreference();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
-  const skip = reduceMotion || Platform.OS === 'web';
+  const skip = useReducedMotion();
   const t = useSharedValue(0);
   const landedRef = useRef(onLanded);
   useEffect(() => {

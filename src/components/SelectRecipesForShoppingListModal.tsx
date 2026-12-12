@@ -73,7 +73,6 @@ export function SelectRecipesForShoppingListModal({
       visible={visible}
       onClose={onClose}
       title={t('list.fromRecipesTitle')}
-      maxWidth={560}
       footer={
         <View
           style={{

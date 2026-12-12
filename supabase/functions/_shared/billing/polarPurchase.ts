@@ -192,8 +192,8 @@ export function polarEventSummary(body: unknown, eventId: string | null) {
   };
 }
 
-/** The sites a checkout may return to. next.pinch-app.io is the new web app until it moves to pinch-app.io (ADR 027). */
-const TRUSTED_RETURN_HOSTS = new Set(['pinch-app.io', 'www.pinch-app.io', 'next.pinch-app.io']);
+/** The sites a checkout may return to. */
+const TRUSTED_RETURN_HOSTS = new Set(['pinch-app.io', 'www.pinch-app.io']);
 
 /** Where the buyer lands after paying: the page they started from, on a site we trust. */
 export function checkoutReturnUrl(requested: unknown, fallback: string): string {

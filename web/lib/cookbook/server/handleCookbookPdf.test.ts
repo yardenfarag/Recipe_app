@@ -38,7 +38,7 @@ const book = (overrides: Partial<CookbookBook> = {}): CookbookBook => ({
 });
 
 const post = (body: unknown, headers: Record<string, string> = { Authorization: "Bearer good" }) =>
-  new Request("https://next.pinch-app.io/app/api/cookbook/pdf", {
+  new Request("https://pinch-app.io/app/api/cookbook/pdf", {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -112,7 +112,7 @@ describe("handleCookbookPdf", () => {
   });
 
   it("only answers POST", async () => {
-    const response = await handleCookbookPdf(new Request("https://next.pinch-app.io/app/api/cookbook/pdf"), deps());
+    const response = await handleCookbookPdf(new Request("https://pinch-app.io/app/api/cookbook/pdf"), deps());
     expect(response.status).toBe(405);
   });
 });

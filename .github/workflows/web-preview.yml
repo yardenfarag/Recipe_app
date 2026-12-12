@@ -1,7 +1,7 @@
 name: Web app preview
 
 # A preview link for every PR that changes the new web app (ADR 027, ADR 030). It uploads a version
-# of the pinch-web Worker with the alias pr-<number>, without deploying it, so next.pinch-app.io
+# of the pinch-web Worker with the alias pr-<number>, without deploying it, so pinch-app.io/app
 # keeps serving master. The link is https://pr-<number>-pinch-web.<account>.workers.dev/app.
 #
 # A preview runs on production data, like the real app. Buying credits is off.

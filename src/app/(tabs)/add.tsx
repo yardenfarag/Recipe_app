@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useShareIntentContext } from "expo-share-intent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Platform, ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -39,8 +39,6 @@ import { announce } from "@/lib/a11y";
 import { logTap } from "@/lib/interactionLog";
 import { showNotice } from "@/lib/dialog";
 import { claimShare, releaseShareClaim } from "@/lib/shareIntentClaim";
-import { creditPurchasesOfferedOn } from "@/lib/purchases";
-import { openAppStore } from "@/lib/appStore";
 import { isFoodGateReject, shouldOfferInvent } from "@shared/lib/contentGate";
 import { clearExtractionRequestId } from "@/lib/extractionRequestId";
 import { findExistingGuestRecipe } from "@/lib/findExistingRecipe";
@@ -129,7 +127,6 @@ export default function AddRecipeScreen() {
   const [partialImport, setPartialImport] = useState<{
     missingIngredients: boolean;
   } | null>(null);
-  const purchasesHere = creditPurchasesOfferedOn(Platform.OS);
   const [inventOffer, setInventOffer] = useState<{
     followUp: InventFollowUp;
     dishGuess?: string;
@@ -285,7 +282,7 @@ export default function AddRecipeScreen() {
   function promptCreditLimit() {
     setBanner({
       kind: "credits",
-      message: t(purchasesHere ? "snap.creditLimitBody" : "snap.creditLimitBodyWeb", {
+      message: t("snap.creditLimitBody", {
         limit: FREE_MONTHLY_EXTRACT_LIMIT,
       }),
     });
@@ -651,10 +648,6 @@ export default function AddRecipeScreen() {
   }
 
   function handlePhotoEntry() {
-    if (Platform.OS === "web") {
-      void handlePickPhoto("library");
-      return;
-    }
     Alert.alert(
       mode === "invent" ? t("snap.inventPhotoTitle") : t("snap.photoTitle"),
       mode === "invent" ? t("snap.inventPhotoHint") : t("snap.photoHint"),
@@ -672,9 +665,9 @@ export default function AddRecipeScreen() {
     );
   }
 
-  /** "Choose a photo or PDF": a photo from the library, or in Snap on a phone a PDF too (PIN-72). */
+  /** "Choose a photo or PDF": a photo from the library, or in Snap a PDF too (PIN-72). */
   function handleChooseEntry() {
-    if (mode === "invent" || Platform.OS === "web") {
+    if (mode === "invent") {
       void handlePickPhoto("library");
       return;
     }
@@ -836,9 +829,8 @@ export default function AddRecipeScreen() {
   }
 
   const invent = mode === "invent";
-  // PIN-72: a PDF is read as a written recipe, so it has no Guess the recipe side. The old Expo web app (being
-  // replaced by web/) can't read a picked file this way, so it isn't offered there.
-  const pdfOffered = !invent && Platform.OS !== "web";
+  // PIN-72: a PDF is read as a written recipe, so it has no Guess the recipe side.
+  const pdfOffered = !invent;
   const chooseLabel = pdfOffered ? t("snapNm.choosePhotoOrPdf") : t("snapNm.choosePhoto");
   const photoHint = invent
     ? t("snap.inventPhotoHint")
@@ -978,14 +970,7 @@ export default function AddRecipeScreen() {
           {banner ? (
             <SnapBanner
               banner={banner}
-              purchasesHere={purchasesHere}
-              onBuy={() => {
-                if (!purchasesHere) {
-                  void openAppStore();
-                  return;
-                }
-                setCreditsOpen(true);
-              }}
+              onBuy={() => setCreditsOpen(true)}
               onRetry={() => void handleGetRecipe(banner.failedUrl, "extract")}
               onScreenshot={handlePhotoEntry}
               onGuess={() => {
@@ -1039,27 +1024,24 @@ export default function AddRecipeScreen() {
             <KitIcon icon="chevron-forward" size={18} color={colors.textSecondary} />
           </Tile>
 
-          {/* ADR 032: many recipes at once from a WhatsApp chat export. The old Expo web app can't read the file;
-              the web/ app has its own page for it. */}
-          {Platform.OS !== "web" ? (
-            <Tile
-              size="md"
-              trackId="snap.whatsapp_import"
-              onPress={() => router.push("/whatsapp-import")}
-              accessibilityLabel={t("whatsappImport.entryTitle")}
-              accessibilityHint={t("whatsappImport.entryBody")}
-              style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, minHeight: 72 }}
-            >
-              <IconSquare icon="logo-whatsapp" />
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text variant="h3">{t("whatsappImport.entryTitle")}</Text>
-                <Text variant="caption" tone="muted">
-                  {t("whatsappImport.entryBody")}
-                </Text>
-              </View>
-              <KitIcon icon="chevron-forward" size={18} color={colors.textSecondary} />
-            </Tile>
-          ) : null}
+          {/* ADR 032: many recipes at once from a WhatsApp chat export. */}
+          <Tile
+            size="md"
+            trackId="snap.whatsapp_import"
+            onPress={() => router.push("/whatsapp-import")}
+            accessibilityLabel={t("whatsappImport.entryTitle")}
+            accessibilityHint={t("whatsappImport.entryBody")}
+            style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, minHeight: 72 }}
+          >
+            <IconSquare icon="logo-whatsapp" />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text variant="h3">{t("whatsappImport.entryTitle")}</Text>
+              <Text variant="caption" tone="muted">
+                {t("whatsappImport.entryBody")}
+              </Text>
+            </View>
+            <KitIcon icon="chevron-forward" size={18} color={colors.textSecondary} />
+          </Tile>
 
           {/* Share from another app: Pinch opens here and Snap runs by itself. */}
           <Tile
@@ -1203,14 +1185,12 @@ const BANNER_ICONS: Record<NonNullable<Banner>["kind"], IconName> = {
  */
 function SnapBanner({
   banner,
-  purchasesHere,
   onBuy,
   onRetry,
   onScreenshot,
   onGuess,
 }: {
   banner: NonNullable<Banner>;
-  purchasesHere: boolean;
   onBuy: () => void;
   onRetry: () => void;
   onScreenshot: () => void;
@@ -1254,11 +1234,11 @@ function SnapBanner({
         {banner.kind === "credits" ? (
           <Button
             size="sm"
-            trackId={purchasesHere ? "snap.credits.buy" : "snap.credits.open_app_store"}
+            trackId="snap.credits.buy"
             onPress={onBuy}
             style={{ marginTop: 12 }}
           >
-            {purchasesHere ? t("credits.buyAction") : t("credits.webOnlyAction")}
+            {t("credits.buyAction")}
           </Button>
         ) : null}
       </View>

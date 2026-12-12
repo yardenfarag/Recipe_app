@@ -1,6 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { LegalDocumentView } from '@/components/LegalDocument';
 import { Screen } from '@/components/Screen';
@@ -12,15 +11,6 @@ export default function LegalDocScreen() {
   const { doc: raw } = useLocalSearchParams<{ doc: string }>();
   const doc = legalDoc(typeof raw === 'string' ? raw : '');
   const { colors } = useThemePreference();
-
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    const previous = document.title;
-    document.title = doc ? `${doc.title} — Pinch` : 'Pinch';
-    return () => {
-      document.title = previous;
-    };
-  }, [doc]);
 
   if (!doc) {
     return (

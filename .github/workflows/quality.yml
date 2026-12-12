@@ -73,14 +73,16 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Export Expo web
+      # Bundles the phone app for both platforms, which catches what the typecheck can't (a missing file, a web-only
+      # import). It doesn't build the native apps.
+      - name: Export the phone app
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           EXPO_PUBLIC_SUPABASE_KEY: ci-placeholder
           EXPO_PUBLIC_LEGAL_BASE_URL: https://example.com
           EXPO_PUBLIC_SUPPORT_EMAIL: support@example.com
           EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED: 'false'
-        run: npm run export:web
+        run: npx expo export -p android -p ios
 
   # The new Next.js web app (ADR 026, ADR 027). Own package.json and lockfile in web/.
   web:

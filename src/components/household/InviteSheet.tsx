@@ -33,17 +33,9 @@ type LinkState =
   | { kind: 'stopped' }
   | { kind: 'failed' };
 
-async function copyOnWeb(text: string): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return true;
-  }
-  return false;
-}
-
 /**
- * Invite the people you live with (docs/adr/034-households.md): the link, sent on WhatsApp first, through the share
- * sheet, or (on the web) copied; and a QR code for someone standing next to you. The link works for a week; a new
+ * Invite the people you live with (docs/adr/034-households.md): the link, sent on WhatsApp first, or through the
+ * share sheet; and a QR code for someone standing next to you. The link works for a week; a new
  * one stops the old one, and it can be stopped. A full household shows that instead.
  *
  * There's no clipboard module in the mobile app (it would need a store build), so on a phone "Copy" is the share
@@ -107,10 +99,6 @@ export function InviteSheet({
   async function sendOnWhatsApp() {
     if (!url) return;
     const links = whatsappUrls(shareText);
-    if (Platform.OS === 'web') {
-      await Linking.openURL(links.web).catch(() => undefined);
-      return;
-    }
     try {
       await Linking.openURL(links.app);
     } catch {
@@ -122,30 +110,9 @@ export function InviteSheet({
   async function shareLink() {
     if (!url) return;
     try {
-      if (Platform.OS === 'web') {
-        const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: Navigator['share'] }) : null;
-        if (nav?.share) {
-          await nav.share({ title: t('household.invite.shareTitle', { name }), text: shareText });
-          return;
-        }
-        if (await copyOnWeb(url)) showToast(t('household.invite.copied'));
-        return;
-      }
       await Share.share({ title: t('household.invite.shareTitle', { name }), message: shareText });
     } catch {
       // Closing the share sheet without picking anything lands here on some platforms: nothing to say.
-    }
-  }
-
-  async function copyLink() {
-    if (!url) return;
-    try {
-      if (await copyOnWeb(url)) {
-        showToast(t('household.invite.copied'));
-        announce(t('household.invite.copied'));
-      }
-    } catch {
-      showToast(t('household.saveError'), 'error');
     }
   }
 
@@ -154,7 +121,6 @@ export function InviteSheet({
     const fresh = state.kind === 'stopped' || state.kind === 'failed';
     if (!fresh) {
       const ok = await askConfirm({
-        trackId: 'household.invite.new_link_dialog',
         title: t('household.invite.newLinkTitle'),
         message: t('household.invite.newLinkBody'),
         confirmLabel: t('household.invite.newLinkConfirm'),
@@ -173,7 +139,6 @@ export function InviteSheet({
   async function stopLink() {
     if (busy) return;
     const ok = await askConfirm({
-      trackId: 'household.invite.stop_dialog',
       title: t('household.invite.stopTitle'),
       message: t('household.invite.stopBody'),
       confirmLabel: t('household.invite.stopConfirm'),
@@ -204,7 +169,6 @@ export function InviteSheet({
       onClose={onClose}
       title={t('household.invite.title')}
       trackId="household.invite_sheet"
-      maxWidth={480}
       footer={
         <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
           <Button
@@ -318,17 +282,6 @@ export function InviteSheet({
                     >
                       {t('household.invite.share')}
                     </Button>
-                    {Platform.OS === 'web' ? (
-                      <Button
-                        trackId="household.invite.copy"
-                        variant="outline"
-                        icon="copy-outline"
-                        onPress={() => void copyLink()}
-                        style={{ flexGrow: 1, flexBasis: 'auto' }}
-                      >
-                        {t('household.invite.copy')}
-                      </Button>
-                    ) : null}
                   </View>
                 </View>
 

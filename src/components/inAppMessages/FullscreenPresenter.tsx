@@ -16,9 +16,8 @@ const noop = () => {};
 
 /**
  * A full-screen modal. A required message (or any that can't be dismissed)
- * has no close button, and Android back, the web Escape key and the iOS swipe
- * do nothing: `onRequestClose` is a no-op and `allowSwipeDismissal` stays
- * off. On web it is a full-viewport overlay with the RN-web Modal's focus trap.
+ * has no close button, and Android back and the iOS swipe do nothing:
+ * `onRequestClose` is a no-op and `allowSwipeDismissal` stays off.
  */
 export function FullscreenPresenter({
   view,

@@ -42,7 +42,7 @@ function writeSavedLanguage(language: AppLanguageCode) {
 
 /**
  * Which language the app speaks, in this order: the signed-in account's (`user_metadata.locale`, which the mobile
- * app reads and writes too), one picked in this browser (stored under the same key as the Expo web app), the
+ * app reads and writes too), one picked in this browser (stored under the old Expo web app's key), the
  * browser's. The account's language becomes this browser's pick, so the head script paints it next time and it
  * stays after signing out. An account without a language gets the one in use, so its emails (welcome, codes,
  * receipts) match (PIN-154).

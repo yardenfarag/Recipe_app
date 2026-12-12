@@ -6,21 +6,7 @@ import { CREDIT_PACKS, type CreditPackId } from '@shared/lib/creditPacks';
 // The pack catalog is shared with the new web app.
 export { BEST_VALUE_PACK_ID, CREDIT_PACKS, type CreditPackId } from '@shared/lib/creditPacks';
 
-/**
- * The website sells packs through Polar (supabase/functions/polar-checkout), only while
- * purchases are switched on. Otherwise it says to buy in the app. App Store and Play Store
- * purchases go through RevenueCat.
- */
-export const WEB_CREDIT_PURCHASES_ENABLED = process.env.EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED === 'true';
-
-export function creditPurchasesOfferedOn(platform: typeof Platform.OS): boolean {
-  return platform !== 'web' || WEB_CREDIT_PURCHASES_ENABLED;
-}
-
-export function creditPurchasesOfferedHere(): boolean {
-  return creditPurchasesOfferedOn(Platform.OS);
-}
-
+/** App Store and Play Store purchases, through RevenueCat. The website sells the same packs itself (web/lib/credits). */
 export interface CreditPack {
   id: CreditPackId;
   credits: number;
@@ -30,24 +16,20 @@ export interface CreditPack {
 
 let configuredUserId: string | null = null;
 
-/**
- * The SDK is loaded on first use. Its web build is ~850 KB and the website
- * never talks to it (web checkout is Polar), so it stays out of the
- * initial web bundle.
- */
+/** The SDK is loaded on first use. */
 function loadSdk() {
   return import('react-native-purchases');
 }
 
 function apiKey(): string | undefined {
-  if (Platform.OS === 'ios') return process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
-  if (Platform.OS === 'android') return process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
-  return undefined;
+  return Platform.OS === 'ios'
+    ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY
+    : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 }
 
 export function purchasesEnabled(): boolean {
   if (process.env.EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED !== 'true') return false;
-  return Platform.OS === 'web' || Boolean(apiKey());
+  return Boolean(apiKey());
 }
 
 type StoreProductRef = {
@@ -72,14 +54,12 @@ export function displayCreditPacks(
 
 export function packIsPurchasable(pack: CreditPack): boolean {
   if (!purchasesEnabled()) return false;
-  if (Platform.OS === 'web') return WEB_CREDIT_PURCHASES_ENABLED;
   return Boolean(pack.storePackage);
 }
 
 export async function configurePurchases(userId: string): Promise<void> {
   const key = apiKey();
-  // The web checkout reads the signed-in user on the server; nothing to set up here.
-  if (!key || !purchasesEnabled() || Platform.OS === 'web') return;
+  if (!key || !purchasesEnabled()) return;
 
   const { default: Purchases, LOG_LEVEL } = await loadSdk();
   if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG);
@@ -109,37 +89,15 @@ export async function loadCreditPacks(): Promise<CreditPack[]> {
   // Catalog prices keep the paywall screenshot-ready even before StoreKit /
   // Play Billing products are approved. Live store strings replace them when
   // the current RevenueCat offering includes the pack.
-  if (!purchasesEnabled() || Platform.OS === 'web') {
-    return displayCreditPacks();
-  }
+  if (!purchasesEnabled()) return displayCreditPacks();
 
   const { default: Purchases } = await loadSdk();
   const offerings = await Purchases.getOfferings();
   return displayCreditPacks(offerings.current?.availablePackages ?? []);
 }
 
-export async function purchaseCreditPack(
-  pack: CreditPack,
-): Promise<'purchased' | 'cancelled' | 'opened_web_checkout'> {
+export async function purchaseCreditPack(pack: CreditPack): Promise<'purchased' | 'cancelled'> {
   if (!purchasesEnabled()) throw new Error('purchases_unavailable');
-  if (Platform.OS === 'web' && !WEB_CREDIT_PURCHASES_ENABLED) {
-    throw new Error('web_checkout_unavailable');
-  }
-
-  if (Platform.OS === 'web') {
-    // Polar's hosted checkout opens in this tab and comes back here with ?checkout_id=…;
-    // polar-webhook adds the credits once the order is paid.
-    // The app's client module sets up the shared client first.
-    await import('@/lib/supabase/client');
-    const { startCreditCheckout } = await import('@shared/lib/supabase/creditPurchases');
-    const returnUrl = typeof window === 'undefined' ? undefined : window.location.href;
-    const checkoutUrl = await startCreditCheckout(pack.id, returnUrl);
-    const { markCheckoutStarted } = await import('./webCheckoutReturn');
-    markCheckoutStarted();
-    window.location.assign(checkoutUrl);
-    return 'opened_web_checkout';
-  }
-
   if (!pack.storePackage) throw new Error('store_product_unavailable');
   const { default: Purchases, PURCHASES_ERROR_CODE } = await loadSdk();
   try {

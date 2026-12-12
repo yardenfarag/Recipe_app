@@ -13,7 +13,6 @@ import { getSupabase } from "@/lib/supabase";
  * tab, and outlives the page reload that coming back is.
  */
 
-/** The same key as the Expo web app, so a checkout started there and finished here still counts from its start. */
 const STARTED_KEY = "pinch.webCheckoutStartedAt";
 /** A return still waiting for its credits, so a reload keeps waiting instead of forgetting the payment. */
 const PENDING_KEY = "pinch.webCheckoutReturn";

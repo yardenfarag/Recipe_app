@@ -90,7 +90,6 @@ function UsersBody() {
   async function remove(person: AdminPerson) {
     if (busyId || person.id === user?.id) return;
     const confirmed = await askConfirm({
-      trackId: 'admin.users.delete_dialog',
       title: 'Delete this account?',
       message: `${person.email ?? person.id} and their recipes will be removed. This cannot be undone.`,
       confirmLabel: 'Delete',

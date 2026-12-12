@@ -79,8 +79,7 @@ export default {
     "webPurchaseSlow": "Tu pago se completó. Los créditos pueden tardar un minuto en aparecer. Si no aparecen, envíanos un mensaje de soporte.",
     "webPurchaseDone": "Genial",
     "unavailable": "Todavía no se pueden comprar créditos en esta versión.",
-    "webOnlyBody": "Comprar créditos está disponible en la app de Pinch. Esta web todavía no puede cobrar.",
-    "webOnlyAction": "Consigue la app"
+    "webOnlyBody": "Comprar créditos está disponible en la app de Pinch. Esta web todavía no puede cobrar."
   },
   "admin": {
     "creditAdjustment": "Ajustar créditos",
@@ -292,7 +291,6 @@ export default {
     "aboutPinch": "Acerca de Pinch",
     "adminTitle": "Admin",
     "adminBody": "Cómo se usa Pinch, las cuentas y el registro de costos.",
-    "adminDashboard": "Panel",
     "adminInsights": "Actividad",
     "adminPeople": "Cuentas",
     "adminUsage": "Costos y soporte",
@@ -898,7 +896,6 @@ export default {
     "shareDirectTitle": "Compártela con Pinch",
     "shareDirectBody": "Toca Compartir y elige Pinch, como si se la enviaras a un amigo por WhatsApp. Pinch empieza a leerla al momento.",
     "shareDirectIosHint": "¿No ves Pinch? Toca Más y añádelo.",
-    "shareDirectWebHint": "Funciona desde la app de Pinch en tu móvil.",
     "shareCopyTitle": "O copia el enlace",
     "shareCopyBody": "Toca Compartir, luego Copiar enlace, y pégalo en Snap.",
     "libraryTitle": "Aquí viven tus recetas",
@@ -1272,7 +1269,6 @@ export default {
     "openInBrowserHint": "Ábrelo en el navegador si no se reproduce",
     "loadFailed": "No se pudo cargar el vídeo aquí. Ábrelo en el navegador.",
     "close": "Cerrar el vídeo",
-    "dismiss": "Cerrar el vídeo",
     "heightCompact": "Chico",
     "heightMedium": "Mediano",
     "heightTall": "Grande",
@@ -1303,7 +1299,6 @@ export default {
     "errorTitle": "No se pudo crear el libro",
     "backToLibrary": "Volver a Recetas",
     "stayHere": "Seguir aquí",
-    "webPrintHint": "En el cuadro de impresión, elige Guardar como PDF.",
     "emptyLibrary": "Guarda algunas recetas primero; después podrás hacer un libro.",
     "pickRecipes": "Elige al menos una receta.",
     "recipeCount_one": "{{count}} receta",

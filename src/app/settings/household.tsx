@@ -264,7 +264,6 @@ function ManageHousehold({ household, onInvite }: { household: Household; onInvi
   async function remove(member: HouseholdMember) {
     if (removing) return;
     const ok = await askConfirm({
-      trackId: 'household.remove_dialog',
       title: t('household.manage.removeTitle', { name: member.displayName }),
       message: t('household.manage.removeBody'),
       confirmLabel: t('household.manage.removeConfirm'),
@@ -286,7 +285,6 @@ function ManageHousehold({ household, onInvite }: { household: Household; onInvi
   async function leave() {
     if (leaving) return;
     const ok = await askConfirm({
-      trackId: 'household.leave_dialog',
       title: t('household.manage.leaveTitle', { name }),
       message: t('household.manage.leaveBody'),
       confirmLabel: t('household.manage.leaveConfirm'),

@@ -45,7 +45,6 @@ export function RecipeMoreMenu({
   const { colors } = useThemePreference();
   const { rtl } = useRtl();
   const insets = useSafeAreaInsets();
-  const isWeb = Platform.OS === 'web';
 
   function choose(item: RecipeMenuItem) {
     onClose();
@@ -61,9 +60,7 @@ export function RecipeMoreMenu({
         accessible={false}
         style={{
           flex: 1,
-          justifyContent: isWeb ? 'center' : 'flex-end',
-          alignItems: isWeb ? 'center' : 'stretch',
-          paddingHorizontal: isWeb ? 16 : 0,
+          justifyContent: 'flex-end',
           backgroundColor: colors.overlay,
           direction: rtl ? 'rtl' : 'ltr',
         }}
@@ -75,11 +72,9 @@ export function RecipeMoreMenu({
           accessibilityViewIsModal
           onAccessibilityEscape={onClose}
           style={{
-            width: isWeb ? '100%' : undefined,
-            maxWidth: isWeb ? 420 : undefined,
             maxHeight: '85%',
-            marginHorizontal: isWeb ? 0 : 12,
-            marginBottom: isWeb ? 0 : Math.max(insets.bottom, 12),
+            marginHorizontal: 12,
+            marginBottom: Math.max(insets.bottom, 12),
             padding: 8,
             borderRadius: Radii.tile,
             borderWidth: HAIRLINE,

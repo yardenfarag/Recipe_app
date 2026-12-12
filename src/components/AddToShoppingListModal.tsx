@@ -125,7 +125,6 @@ export function AddToShoppingListModal({
       visible={visible}
       onClose={onClose}
       title={t('addToList.title')}
-      maxWidth={520}
       footer={
         <View className="border-t px-5 py-4" style={{ borderColor: colors.border }}>
           <Pressable

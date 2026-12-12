@@ -51,7 +51,6 @@ export function FeedbackModal({ visible, onClose }: FeedbackModalProps) {
       visible={visible}
       onClose={onClose}
       title={t('feedback.title')}
-      maxWidth={520}
       showCloseButton
     >
       <KeyboardAvoidingView

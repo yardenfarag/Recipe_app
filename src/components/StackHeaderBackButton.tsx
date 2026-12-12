@@ -14,8 +14,7 @@ type StackHeaderBackButtonProps = {
 };
 
 /**
- * Explicit stack back control. Avoids relying on the default header back action
- * (GO_BACK), which can no-op on web when history and the stack get out of sync.
+ * Explicit stack back control, with somewhere to go when the screen was opened by a link and has nothing under it.
  */
 export function StackHeaderBackButton({
   tintColor,

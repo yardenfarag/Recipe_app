@@ -211,11 +211,11 @@ details>*:not(summary){margin-bottom:12px}
   <table>
     <tbody>
       <tr><td class="k">What Pinch is</td><td>A mobile and web app. You give it a cooking video link (TikTok, Instagram, YouTube, Facebook, Pinterest), a recipe web page, or a photo of a recipe card. It returns a structured recipe (ingredients, steps, servings, time) and saves it to your library. You can then scale servings, swap ingredients, translate, build a shopping list, and cook along with the video.</td></tr>
-      <tr><td class="k">App</td><td>Expo SDK 54 (React Native), Expo Router, NativeWind (Tailwind), i18next. One codebase for iOS, Android, web.</td></tr>
+      <tr><td class="k">App</td><td>Expo SDK 54 (React Native), Expo Router, NativeWind (Tailwind), i18next. One codebase for iOS and Android. The web app is Next.js, in <code>web/</code>.</td></tr>
       <tr><td class="k">Where it ships</td><td><a href="https://apps.apple.com/us/app/pinch-recipe-library/id6796310453">App Store</a> and <a href="https://play.google.com/store/apps/details?id=com.pinch.myapp">Google Play</a> (both in production), plus the web app at <a href="https://pinch-app.io/app">pinch-app.io/app</a>.</td></tr>
       <tr><td class="k">Backend</td><td>Supabase: Postgres with Row Level Security, Auth, Storage, and 11 Edge Functions written in TypeScript for Deno.</td></tr>
       <tr><td class="k">AI</td><td>Every model call goes through OpenRouter, one model per task: GPT-6 Luna for text, Claude Sonnet 5.5 for photos, GPT-6.1 Sol for translation, Gemini 3.5 Flash for video, Jev for the gates. See <a href="#ai">section 6</a>.</td></tr>
-      <tr><td class="k">Website</td><td>pinch-app.io on GitHub Pages (static landing page plus the web app under <code>/app</code>), with a Cloudflare worker for shared-recipe pages.</td></tr>
+      <tr><td class="k">Website</td><td>pinch-app.io on GitHub Pages (static landing page, guides and legal pages), the web app on Cloudflare under <code>/app</code>, and a Cloudflare worker for shared-recipe pages.</td></tr>
       <tr><td class="k">Work tracking</td><td>Linear workspace <code>pinch-recipe</code>, team key <code>PIN</code>. GitHub PRs into <code>master</code>. EAS for store builds.</td></tr>
       <tr><td class="k">Repo</td><td><a href="https://github.com/yardenfarag/Recipe_app">github.com/yardenfarag/Recipe_app</a> (public)</td></tr>
     </tbody>
@@ -305,10 +305,10 @@ details>*:not(summary){margin-bottom:12px}
         .zone{fill:none;stroke:#3A3448;stroke-dasharray:5 5;rx:18}.zt{fill:#9BB4D0;font-size:11px;letter-spacing:.12em;font-weight:600}
         .edge{fill:none;stroke:#B8A8D4;stroke-width:1.6;marker-end:url(#arr)}.edge.two{marker-start:url(#arr)}.edge.b{stroke:#9BB4D0;marker-end:url(#arrb)}.edge.y{stroke:#E3C27A;marker-end:url(#arrw)}
       </style>
-      <rect class="zone" x="20" y="40" width="250" height="560"/><text class="zt" x="36" y="30">APP (one codebase)</text>
+      <rect class="zone" x="20" y="40" width="250" height="560"/><text class="zt" x="36" y="30">APPS</text>
       <rect class="box p" x="40" y="70" width="210" height="150"/>
       <text class="t" x="60" y="98">Pinch app</text><text class="s" x="60" y="118">Expo SDK 54 · Expo Router</text><text class="s" x="60" y="136">React Native · NativeWind</text>
-      <text class="l" x="60" y="166">iOS · Android</text><text class="l" x="60" y="186">Web at pinch-app.io/app</text><text class="s" x="60" y="206">src/app · src/hooks · shared</text>
+      <text class="l" x="60" y="166">iOS · Android</text><text class="l" x="60" y="186">Web: Next.js in web/</text><text class="s" x="60" y="206">src/app · src/hooks · shared</text>
       <rect class="box" x="40" y="250" width="210" height="96"/>
       <text class="t" x="60" y="278">Share sheet</text><text class="s" x="60" y="298">expo-share-intent</text><text class="s" x="60" y="316">"Share to Pinch" from other apps</text><text class="s" x="60" y="334">dev build only, not Expo Go</text>
       <rect class="box" x="40" y="376" width="210" height="80"/>
@@ -412,7 +412,7 @@ details>*:not(summary){margin-bottom:12px}
       <tr><td class="k"><code>src/app/</code></td><td>Screens. <code>_layout.tsx</code> is the root. It nests the providers in this order: theme → language → i18n → measurement units → onboarding → error boundary → auth → share intent → navigator.</td></tr>
       <tr><td class="k"><code>src/components/</code></td><td>UI pieces. The important one is <code>RecipeView.tsx</code>, used by both the preview and the saved recipe screen. Modals: <code>SubstitutionModal</code>, <code>RecipeVariantModal</code> (remix), <code>RecipeTranslateModal</code>, <code>FridgeMatchModal</code>. <code>CookieMark.tsx</code> is the logo.</td></tr>
       <tr><td class="k"><code>src/hooks/</code></td><td>State. <code>useAuth</code>, <code>useRecipes</code>, <code>useShoppingList</code>, <code>useCollections</code>, <code>useCookingHub</code>, <code>useProfile</code>, preference hooks (theme, language, units), gates (<code>useOnboardingGate</code>, <code>useShareIntentRouter</code>).</td></tr>
-      <tr><td class="k"><code>shared/</code></td><td>Code the mobile app and the new web app (<code>web/</code>) both use: recipe logic, formatting, unit conversion, quotas, the Supabase calls, types, the five language files and the theme packs. No React Native, Expo or Next.js in here; a lint rule enforces it. Import it as <code>@shared/…</code>. Rules in <code>shared/README.md</code>.</td></tr>
+      <tr><td class="k"><code>shared/</code></td><td>Code the mobile app and the web app (<code>web/</code>) both use: recipe logic, formatting, unit conversion, quotas, the Supabase calls, types, the five language files and the theme packs. No React Native, Expo or Next.js in here; a lint rule enforces it. Import it as <code>@shared/…</code>. Rules in <code>shared/README.md</code>.</td></tr>
       <tr><td class="k"><code>src/lib/</code></td><td>Mobile-only helpers with tests: guest storage, drafts, analytics, share intent, purchases, PDF export.</td></tr>
       <tr><td class="k"><code>src/lib/supabase/</code></td><td>Supabase access that needs the device (sign-in, extraction, feedback). The rest is in <code>shared/lib/supabase/</code>, one file per topic. Edge Function clients are named after the function: <code>extractRecipe.ts</code>, <code>transformRecipe.ts</code>, <code>translateRecipe.ts</code>, and so on.</td></tr>
       <tr><td class="k"><code>src/constants/</code></td><td><code>theme.ts</code> (spacing, radius, widths). The colours are shared: <code>shared/constants/brandColors.js</code> (hex values) and <code>themes.ts</code> (7 theme packs).</td></tr>
@@ -521,12 +521,12 @@ details>*:not(summary){margin-bottom:12px}
   </div>
   <ul>
     <li>Spacing: 4, 8, 16, 24, 32, 64. Radius: 10, 16, 22, 28. System fonts only.</li>
-    <li>Wide screens hide the tab bar and show <code>WebSidebar</code>. Breakpoints: <code>useBreakpoint</code>.</li>
+    <li>Wide screens (large Android tablets) hide the tab bar and show <code>WideSidebar</code>. Breakpoints: <code>useBreakpoint</code>.</li>
     <li>The logo is a cookie (<code>CookieMark.tsx</code>, <code>assets/images/cookie-icon.svg</code>). No wordmark in the UI.</li>
   </ul>
 
   <div class="note warn"><b>Rules that apply to every PR</b> (<code>.cursor/rules/cross-platform-i18n.mdc</code>)<br>
-    1. A feature must work on iOS, Android and web.<br>
+    1. A feature must work on iOS and Android (<code>src/</code>) and on the web (<code>web/</code>).<br>
     2. No hardcoded user-facing strings. Every string goes through <code>t()</code> and exists in all five locale files.</div>
 
   <h3>Files to read first</h3>
@@ -843,7 +843,7 @@ npx -y deno run -A --no-lock --env-file=.env eval/cli.ts report</code></pre>
   <h3>Step 2. Clone and install</h3>
   <pre><button class="copy" data-copy>Copy</button><code>git clone https://github.com/yardenfarag/Recipe_app.git
 cd Recipe_app
-npm install            <span class="c"># also runs patch-package (we patch expo-router)</span>
+npm install
 cp .env.example .env   <span class="c"># PowerShell: Copy-Item .env.example .env</span></code></pre>
 
   <h3>Step 3. Fill in <code>.env</code></h3>
@@ -905,12 +905,11 @@ npm start                                            <span class="c"># scan the 
   <p>Profiles are in <code>eas.json</code>: <code>development</code>, <code>preview</code>, <code>production</code>. Background: <code>docs/adr/009-dev-build-tooling.md</code>.</p>
 
   <h3>Web and the checks you run before a PR</h3>
-  <pre><button class="copy" data-copy>Copy</button><code>npm run web          <span class="c"># new Next.js app in web/, http://localhost:3000 (npm ci in web/ first)</span>
-npm run web:expo     <span class="c"># old Expo web app, http://localhost:8081</span>
+  <pre><button class="copy" data-copy>Copy</button><code>npm run web          <span class="c"># the Next.js web app in web/, http://localhost:3000/app (npm ci in web/ first)</span>
 npm test             <span class="c"># vitest</span>
 npm run typecheck    <span class="c"># tsc --noEmit</span>
 npm run lint         <span class="c"># expo lint</span>
-npm run build:web    <span class="c"># same build CI does for pinch-app.io, output in dist/</span></code></pre>
+npm run build:site   <span class="c"># same build CI does for the pinch-app.io website, output in dist/</span></code></pre>
 
   <details>
     <summary>Optional: run the backend locally (Supabase CLI and Docker)</summary>
@@ -992,9 +991,9 @@ npx supabase test db                                             <span class="c"
   <table>
     <thead><tr><th>Thing</th><th>Automatic?</th><th>How</th></tr></thead>
     <tbody>
-      <tr><td>Checks on every PR</td><td><span class="tag ok">yes</span></td><td><code>.github/workflows/quality.yml</code>: <code>npm test</code>, <code>typecheck</code>, <code>lint</code>, <code>export:web</code>, the same for <code>web/</code>, and its Playwright browser tests split across four machines. Node 22. Deploys rerun the fast checks but not the browser tests, so changes reach <code>master</code> through a PR.</td></tr>
-      <tr><td>Website (landing and /app)</td><td><span class="tag ok">yes</span></td><td><code>deploy-web.yml</code> on push to <code>master</code> → GitHub Pages → pinch-app.io.</td></tr>
-      <tr><td>New web app</td><td><span class="tag ok">yes</span></td><td><code>deploy-web-app.yml</code> on push to <code>master</code> when <code>web/</code> or <code>shared/</code> changed → Cloudflare → next.pinch-app.io/app.</td></tr>
+      <tr><td>Checks on every PR</td><td><span class="tag ok">yes</span></td><td><code>.github/workflows/quality.yml</code>: <code>npm test</code>, <code>typecheck</code>, <code>lint</code>, an Android and iOS bundle (<code>expo export</code>), the same checks for <code>web/</code>, and its Playwright browser tests split across four machines. Node 22. Deploys rerun the fast checks but not the browser tests, so changes reach <code>master</code> through a PR.</td></tr>
+      <tr><td>Website (landing page, guides, legal pages)</td><td><span class="tag ok">yes</span></td><td><code>deploy-web.yml</code> on push to <code>master</code> → GitHub Pages → pinch-app.io.</td></tr>
+      <tr><td>Web app</td><td><span class="tag ok">yes</span></td><td><code>deploy-web-app.yml</code> on push to <code>master</code> when <code>web/</code> or <code>shared/</code> changed → Cloudflare → pinch-app.io/app.</td></tr>
       <tr><td>Web app preview per PR</td><td><span class="tag ok">yes</span></td><td><code>web-preview.yml</code> comments a <code>workers.dev</code> link on every PR that changes <code>web/</code> or <code>shared/</code>. Production data, purchases off.</td></tr>
       <tr><td>Share-page worker</td><td><span class="tag ok">yes</span></td><td><code>deploy-share-worker.yml</code>, only when <code>workers/share-page/**</code> changed.</td></tr>
       <tr><td>Edge Functions and migrations</td><td><span class="tag ok">yes</span></td><td><code>deploy-backend.yml</code> on merge to <code>master</code> deploys migrations and every function. Don't deploy by hand; test first as <code>supabase/README.md</code> → "Testing backend changes" describes.</td></tr>
@@ -1115,7 +1114,7 @@ npx supabase test db                                             <span class="c"
   <h3>Small things that cost an hour</h3>
   <ul>
     <li><code>npm start</code> targets a dev build. Press <kbd>s</kbd> for Expo Go.</li>
-    <li>Web runs at <code>localhost:8081</code>. The expo-router patch keeps the <code>/app</code> base path in development.</li>
+    <li>The web app is <code>web/</code>, at <code>localhost:3000/app</code>. The Expo app no longer runs in a browser (PIN-148).</li>
     <li>Edge Functions are excluded from <code>tsconfig.json</code> and Vitest. They are Deno.</li>
     <li>Video clips are downloaded inside the function and sent to the model inline. Instagram's CDN normally allows this; the paid ScrapeCreators hosted copy (about 10 extra credits) is only a fallback.</li>
     <li>Migrations 0031, 0032 and 0037 say "paste in the SQL editor" in their header. Read the header before <code>db push</code>.</li>

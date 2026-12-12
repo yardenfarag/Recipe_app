@@ -77,8 +77,7 @@ export default {
     "webPurchaseSlow": "Your payment went through. Your credits can take a minute to show up. If they don't, send us a support message.",
     "webPurchaseDone": "Great",
     "unavailable": "Credit purchases aren’t available in this build yet.",
-    "webOnlyBody": "Buying credits is available in the Pinch app. This website can’t take payments yet.",
-    "webOnlyAction": "Get the app"
+    "webOnlyBody": "Buying credits is available in the Pinch app. This website can’t take payments yet."
   },
   "admin": {
     "creditAdjustment": "Adjust recipe credits",
@@ -286,7 +285,6 @@ export default {
     "aboutPinch": "About Pinch",
     "adminTitle": "Admin",
     "adminBody": "How Pinch is used, the people on it, and the cost log.",
-    "adminDashboard": "Dashboard",
     "adminInsights": "Insights",
     "adminPeople": "People",
     "adminUsage": "Cost & support",
@@ -884,7 +882,6 @@ export default {
     "shareDirectTitle": "Share it to Pinch",
     "shareDirectBody": "Tap Share and pick Pinch, just like sending it to a friend on WhatsApp. Pinch starts reading it right away.",
     "shareDirectIosHint": "Don’t see Pinch? Tap More and add it.",
-    "shareDirectWebHint": "Works from the Pinch app on your phone.",
     "shareCopyTitle": "Or copy the link",
     "shareCopyBody": "Tap Share, then Copy link, and paste it on Snap.",
     "libraryTitle": "Your recipes live here",
@@ -1246,7 +1243,6 @@ export default {
     "openInBrowserHint": "Open in browser if playback fails",
     "loadFailed": "Couldn’t load the video here. Try opening it in your browser instead.",
     "close": "Close cook-along video",
-    "dismiss": "Dismiss cook-along",
     "heightCompact": "Compact",
     "heightMedium": "Medium",
     "heightTall": "Tall",
@@ -1277,7 +1273,6 @@ export default {
     "errorTitle": "Couldn’t create cookbook",
     "backToLibrary": "Back to Library",
     "stayHere": "Stay here",
-    "webPrintHint": "In the print dialog, choose Save as PDF.",
     "emptyLibrary": "Save recipes to your Library first, then you can make a cookbook.",
     "pickRecipes": "Pick at least one recipe.",
     "recipeCount_one": "{{count}} recipe",

@@ -5,7 +5,6 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Platform,
   ScrollView,
   View,
   type LayoutChangeEvent,
@@ -298,7 +297,7 @@ export default function PantryScanScreen() {
 
   function retake(shot: Shot) {
     removeShot(shot);
-    void addPhotos(shot.place, Platform.OS === 'web' ? 'library' : 'camera');
+    void addPhotos(shot.place, 'camera');
   }
 
   function tryAgain(shot: Shot) {
@@ -439,7 +438,6 @@ export default function PantryScanScreen() {
     void (async () => {
       if (hasPhotos) {
         const ok = await askConfirm({
-          trackId: 'pantry_scan.leave_dialog',
           title: t('pantry.scan.leaveTitle'),
           message: t('pantry.scan.leaveBody'),
           confirmLabel: t('pantry.scan.leave'),
@@ -746,25 +744,23 @@ export default function PantryScanScreen() {
                   }}
                 >
                   {/* Secondary: once photos are going, the next-step card below carries the one primary button. */}
-                  {Platform.OS !== 'web' ? (
-                    <Button
-                      trackId="pantry_scan.take_photo"
-                      variant="secondary"
-                      icon="camera-outline"
-                      style={{ flexGrow: 1 }}
-                      onPress={() => void addPhotos(place, 'camera')}
-                    >
-                      {t('pantry.scan.takePhoto')}
-                    </Button>
-                  ) : null}
+                  <Button
+                    trackId="pantry_scan.take_photo"
+                    variant="secondary"
+                    icon="camera-outline"
+                    style={{ flexGrow: 1 }}
+                    onPress={() => void addPhotos(place, 'camera')}
+                  >
+                    {t('pantry.scan.takePhoto')}
+                  </Button>
                   <Button
                     trackId="pantry_scan.choose_photos"
-                    variant={Platform.OS === 'web' ? 'secondary' : 'outline'}
+                    variant="outline"
                     icon="images-outline"
                     style={{ flexGrow: 1 }}
                     onPress={() => void addPhotos(place, 'library')}
                   >
-                    {Platform.OS === 'web' ? t('pantry.scan.upload') : t('pantry.scan.choosePhotos')}
+                    {t('pantry.scan.choosePhotos')}
                   </Button>
                 </View>
               ) : null}

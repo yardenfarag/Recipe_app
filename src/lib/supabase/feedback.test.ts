@@ -51,13 +51,13 @@ describe('getFeedbackContext', () => {
     });
   });
 
-  it('copes with the sparse device info on web', () => {
-    mocks.platform.OS = 'web';
+  it('copes with sparse device info', () => {
+    mocks.platform.OS = 'android';
     mocks.device.osName = null;
     mocks.device.osVersion = null;
     mocks.device.modelName = null;
     expect(getFeedbackContext(' ')).toMatchObject({
-      platform: 'web',
+      platform: 'android',
       os_version: null,
       device_model: null,
       locale: null,

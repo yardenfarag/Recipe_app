@@ -4,16 +4,13 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 /**
  * Haptics on phones (PIN-191): a small buzz at a few moments only, never on ordinary taps or navigation. Call these
- * named moments, not expo-haptics directly. The web build gets haptics.web.ts, which does nothing.
+ * named moments, not expo-haptics directly.
  *
  * Two things can turn them off: the phone's own setting (iOS also skips them in Low Power Mode), and the Vibration
  * switch in Settings → Appearance, which is on until turned off and remembered on this device.
  */
 
 export const HAPTICS_STORAGE_KEY = 'pinch:haptics';
-
-/** Phones have haptics; the web build does not (see haptics.web.ts), so Settings hides the switch there. */
-export const hapticsSupported = true;
 
 let enabled = true;
 let userSet = false;

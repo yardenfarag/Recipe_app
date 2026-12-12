@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import { SheetModal } from '@/components/SheetModal';
-import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileBadge } from '@/components/ui/Tile';
 import { useTypography } from '@/hooks/useTypography';
@@ -12,10 +11,8 @@ import { CHROME_MAX_FONT_SCALE, announce } from '@/lib/a11y';
 import { capturePaywallViewed, type PaywallTrigger } from '@/lib/analytics';
 import { useProfile } from '@/hooks/useProfile';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { openAppStore } from '@/lib/appStore';
 import {
   BEST_VALUE_PACK_ID,
-  creditPurchasesOfferedHere,
   loadCreditPacks,
   packIsPurchasable,
   purchaseCreditPack,
@@ -48,15 +45,14 @@ export function TokenPurchaseSheet({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const livePurchases = purchasesEnabled();
-  const purchasesHere = creditPurchasesOfferedHere();
 
   useEffect(() => {
-    if (!visible || !purchasesHere) return;
+    if (!visible) return;
     capturePaywallViewed(trigger);
-  }, [purchasesHere, trigger, visible]);
+  }, [trigger, visible]);
 
   useEffect(() => {
-    if (!visible || !purchasesHere) return;
+    if (!visible) return;
     setLoading(true);
     setError(null);
     setMessage(null);
@@ -64,7 +60,7 @@ export function TokenPurchaseSheet({
       .then(setPacks)
       .catch(() => setError(t('credits.loadFailed')))
       .finally(() => setLoading(false));
-  }, [purchasesHere, t, visible]);
+  }, [t, visible]);
 
   // Purchase/sync results appear below the packs without moving focus.
   useEffect(() => {
@@ -87,23 +83,17 @@ export function TokenPurchaseSheet({
     try {
       const result = await purchaseCreditPack(pack);
       if (result === 'cancelled') return;
-      setMessage(
-        result === 'opened_web_checkout'
-          ? t('credits.webCheckoutOpened')
-          : t('credits.purchasePending'),
-      );
+      setMessage(t('credits.purchasePending'));
       await refresh();
       onPurchased?.();
-      if (result === 'purchased') {
-        setTimeout(() => {
-          void refresh();
-          onPurchased?.();
-        }, 1_500);
-        setTimeout(() => {
-          void refresh();
-          onPurchased?.();
-        }, 4_000);
-      }
+      setTimeout(() => {
+        void refresh();
+        onPurchased?.();
+      }, 1_500);
+      setTimeout(() => {
+        void refresh();
+        onPurchased?.();
+      }, 4_000);
     } catch {
       setError(t('credits.purchaseFailed'));
     } finally {
@@ -111,27 +101,8 @@ export function TokenPurchaseSheet({
     }
   }
 
-  if (!purchasesHere) {
-    return (
-      <SheetModal trackId="credits.sheet" visible={visible} onClose={onClose} title={t('credits.buyTitle')} maxWidth={520}>
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text variant="bodySmall" tone="muted">
-            {t('credits.webOnlyBody')}
-          </Text>
-          <Button trackId="credits.open_app_store" fullWidth iconEnd="open-outline" onPress={() => void openAppStore()}>
-            {t('credits.webOnlyAction')}
-          </Button>
-        </ScrollView>
-      </SheetModal>
-    );
-  }
-
   return (
-    <SheetModal trackId="credits.sheet" visible={visible} onClose={onClose} title={t('credits.buyTitle')} maxWidth={520}>
+    <SheetModal trackId="credits.sheet" visible={visible} onClose={onClose} title={t('credits.buyTitle')}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 12 }}

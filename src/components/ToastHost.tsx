@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, View } from 'react-native';
+import { Animated, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/Text';
@@ -32,13 +32,13 @@ export function ToastHost() {
           Animated.timing(progress, {
             toValue: 1,
             duration: 180,
-            useNativeDriver: Platform.OS !== 'web',
+            useNativeDriver: true,
           }).start();
         } else {
           Animated.timing(progress, {
             toValue: 0,
             duration: 220,
-            useNativeDriver: Platform.OS !== 'web',
+            useNativeDriver: true,
           }).start(({ finished }) => {
             if (finished) setToast(null);
           });

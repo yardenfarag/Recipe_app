@@ -75,9 +75,9 @@ describe('useAfterSheetDismiss', () => {
     expect(change).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['android', 'web'] as const)('on %s, runs the change at once', async (os) => {
+  it('on Android, runs the change at once', async () => {
     const change = vi.fn();
-    const { result } = await sheetOn(os);
+    const { result } = await sheetOn('android');
 
     await act(async () => result.current.run(change));
     expect(change).toHaveBeenCalledTimes(1);

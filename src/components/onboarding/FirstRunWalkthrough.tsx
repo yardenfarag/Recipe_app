@@ -242,13 +242,7 @@ export function FirstRunWalkthrough({
 function ShareSteps() {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
-  // Browsers can't receive shares; the direct option still applies to the phone app.
-  const directHint =
-    Platform.OS === 'web'
-      ? t('walkthrough.shareDirectWebHint')
-      : Platform.OS === 'ios'
-        ? t('walkthrough.shareDirectIosHint')
-        : null;
+  const directHint = Platform.OS === 'ios' ? t('walkthrough.shareDirectIosHint') : null;
   const options = [
     {
       icon: 'share-outline' as const,

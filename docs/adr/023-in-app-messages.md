@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-16
 **Deciders:** Ben (PIN-106)
+**Update (2026-12-12):** The Expo web app described here was removed in PIN-148. The web app is `web/`.
 
 ## Context
 

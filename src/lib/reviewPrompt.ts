@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
 
 /**
  * Asks for a store rating right after someone marks a recipe as cooked (PIN-61), the moment they're
@@ -54,11 +53,10 @@ export function parseReviewPromptState(raw: string | null): ReviewPromptState {
 }
 
 /**
- * Call after a recipe is marked cooked. Never throws, and does nothing on web or where the store
+ * Call after a recipe is marked cooked. Never throws, and does nothing where the store
  * review sheet isn't available (e.g. Android builds without Play Services).
  */
 export async function recordCookForReviewPrompt(now = new Date()): Promise<void> {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return;
   try {
     const { state, ask } = nextReviewPromptState(
       parseReviewPromptState(await AsyncStorage.getItem(STORAGE_KEY)),

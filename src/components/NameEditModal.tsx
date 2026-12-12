@@ -79,7 +79,6 @@ export function NameEditModal({
       visible={visible}
       onClose={onClose}
       title={title}
-      maxWidth={480}
       showCloseButton={false}
       headerLeft={
         <Button variant="ghost" size="sm" trackId={`${trackId}.cancel`} disabled={saving} onPress={onClose}>

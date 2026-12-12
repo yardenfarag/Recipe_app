@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
-import { Platform, View, type ViewProps } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
+import { View, type ViewProps } from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { MaxContentWidth } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -11,9 +11,6 @@ const TAB_SCREEN_EDGES: Edge[] = ['top', 'left', 'right'];
 
 /** Stack screens without a native header — inset all sides. */
 const DEFAULT_EDGES: Edge[] = ['top', 'left', 'right', 'bottom'];
-
-/** Web has no status-bar inset — keep content from kissing the viewport edge. */
-const WEB_TOP_INSET = 28;
 
 type ScreenProps = ViewProps & {
   children: ReactNode;
@@ -51,12 +48,7 @@ export function Screen({
 }: ScreenProps) {
   const { colors } = useThemePreference();
   const { isMediumUp } = useBreakpoint();
-  const insets = useSafeAreaInsets();
   const resolvedEdges = edges ?? (tabScreen ? TAB_SCREEN_EDGES : DEFAULT_EDGES);
-  const needsTop = resolvedEdges.includes('top');
-  // Pad content only — never the outer canvas — so the background stays edge-to-edge.
-  const webTopPad =
-    Platform.OS === 'web' && needsTop ? Math.max(0, WEB_TOP_INSET - insets.top) : 0;
   const canvasStyle = { flex: 1, backgroundColor: colors.background };
 
   // Keep layout classes (items-center, px-*, etc.) on an inner flex child so
@@ -65,7 +57,7 @@ export function Screen({
   const inner = (
     <View
       className={`flex-1 ${className ?? ''}`}
-      style={[{ paddingTop: webTopPad || undefined }, style]}
+      style={style}
       {...rest}
     >
       {children}

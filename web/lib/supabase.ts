@@ -6,8 +6,8 @@ import { initSupabaseClient, type PinchSupabaseClient } from "@shared/lib/supaba
  * The web app's Supabase client: the shared client (shared/lib/supabase/client.ts) with browser storage.
  *
  * Signed-in screens render in the browser (ADR 026), so the client only exists there. The session is kept in
- * localStorage under supabase-js's default key, the same place the Expo web app keeps it, so people stay signed
- * in when pinch-app.io/app switches to this app (PIN-147).
+ * localStorage under supabase-js's default key, the same place the old Expo web app kept it, so nobody was signed
+ * out when pinch-app.io/app switched to this app (PIN-147).
  */
 let client: PinchSupabaseClient | null = null;
 

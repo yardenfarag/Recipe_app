@@ -134,19 +134,7 @@ export default function SettingsScreen() {
     if (!user || deleting) return;
 
     void (async () => {
-      if (Platform.OS === 'web') {
-        // The app's own dialog, asked once: everything that goes spelled out, and a red button.
-        const confirmed = await askConfirm({
-          trackId: 'settings.delete_account_dialog',
-          title: t('settings.deleteConfirmTitle'),
-          message: t('settings.deleteConfirmBody'),
-          confirmLabel: t('settings.deleteAccount'),
-          destructive: true,
-        });
-        if (confirmed) void confirmDeleteAccount();
-        return;
-      }
-      // A phone asks twice, in the system alert: one tap there is too easy.
+      // Asked twice, in the system alert: one tap there is too easy.
       const first = await askConfirm({
         title: t('settings.deleteConfirmTitle'),
         message: t('settings.deleteConfirmBody'),
@@ -179,15 +167,12 @@ export default function SettingsScreen() {
 
       await deleteAccount({ appleAuthorizationCode });
       router.replace('/');
-      // On the web the root DialogHost draws it, so it shows after this screen is gone.
       void showNotice({
-        trackId: 'settings.account_deleted_notice',
         title: t('settings.deleteSuccessTitle'),
         message: t('settings.deleteSuccessBody'),
       });
     } catch (err) {
       void showNotice({
-        trackId: 'settings.delete_account_failed_notice',
         title: t('settings.deleteFailedTitle'),
         message: err instanceof Error ? err.message : t('common.tryAgain'),
       });
@@ -203,7 +188,6 @@ export default function SettingsScreen() {
         message: t('settings.shareAppMessage'),
       });
       captureAppShared({ outcome, platform: Platform.OS });
-      if (outcome === 'copied') showToast(t('settings.shareAppCopied'));
     } catch {
       Alert.alert(t('settings.shareAppFailedTitle'), t('common.tryAgain'));
     }
@@ -256,7 +240,6 @@ export default function SettingsScreen() {
     }
 
     const ok = await askConfirm({
-      trackId: 'settings.restore_recipes_dialog',
       title: t('settings.restoreConfirmTitle'),
       message: t('settings.restoreConfirmBody', { count: backup.recipes.length }),
       confirmLabel: t('settings.restoreConfirm'),
@@ -283,7 +266,6 @@ export default function SettingsScreen() {
     if (!user) {
       void (async () => {
         const ok = await askConfirm({
-          trackId: 'settings.avatar_sign_in_dialog',
           title: t('settings.signInRequiredTitle'),
           message: t('settings.signInRequiredBody'),
           confirmLabel: t('settings.signIn'),
@@ -619,14 +601,6 @@ export default function SettingsScreen() {
 
           {isAdmin ? (
             <SettingsGroup title={t('settings.adminTitle')} description={t('settings.adminBody')}>
-              {Platform.OS === 'web' ? (
-                <SettingsRow
-                  trackId="settings.admin.dashboard"
-                  label={t('settings.adminDashboard')}
-                  icon="speedometer-outline"
-                  onPress={() => router.push('/admin/dashboard')}
-                />
-              ) : null}
               <SettingsRow
                 trackId="settings.admin.insights"
                 label={t('settings.adminInsights')}

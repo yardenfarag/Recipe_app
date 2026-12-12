@@ -1,5 +1,7 @@
 # New web app vs Expo web app: parity checklist (PIN-146)
 
+> **Done.** `/app` switched over in PIN-147 and the Expo web app was removed in PIN-148. This page is kept as the record of what changed.
+
 Every screen and action of the Expo web app (`src/app/`, as it behaves in a browser), and what the new web app (`web/`) does instead. The goal: switching `pinch-app.io/app` to the new app (PIN-147) takes nothing away from anyone.
 
 **How to read it.** Each row has a status:

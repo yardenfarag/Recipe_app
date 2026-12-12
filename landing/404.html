@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found — Pinch</title>
+    <meta name="robots" content="noindex" />
+    <script>
+      // The app used to live at the root, so old emails and bookmarks point there. Send its old addresses to /app,
+      // keeping the query and hash (a sign-in code or reset token is in one of them).
+      (function () {
+        var path = window.location.pathname;
+        // The old legal page is gone; its links are in the landing page footer.
+        if (path === '/legal.html') {
+          window.location.replace('/#legal');
+        } else if (
+          /^\/(auth-callback|reset-password|auth|recipe|hub|add|list|cookbook|settings|onboarding)(\/|$)/.test(path)
+        ) {
+          window.location.replace('/app' + path + window.location.search + window.location.hash);
+        }
+      })();
+    </script>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <main class="wrap" style="padding-top: 20vh; text-align: center">
+      <h1>Page not found</h1>
+      <p><a href="/">Go to pinch-app.io</a> or <a href="/app">open your Library</a>.</p>
+    </main>
+  </body>
+</html>

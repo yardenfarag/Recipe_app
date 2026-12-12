@@ -2,7 +2,7 @@
 // in every language (/es/, /he/…), rebuilding the pages on every request so edits to landing/
 // and content/ show up on refresh (restart after changing scripts/site-pages.mjs). Uses .env
 // for Supabase, so the support form sends real messages; page-view tracking is off on localhost.
-// /app/ links go to the Expo dev server on :8081.
+// /app links go to the web app's dev server on :3000 (npm run web).
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -76,7 +76,7 @@ function render(path) {
 createServer((req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
   if (path.startsWith('/app')) {
-    res.writeHead(302, { Location: 'http://localhost:8081/' }).end();
+    res.writeHead(302, { Location: 'http://localhost:3000/app' }).end();
     return;
   }
   try {

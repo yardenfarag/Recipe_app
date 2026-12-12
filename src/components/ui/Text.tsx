@@ -1,4 +1,4 @@
-import { Platform, Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
+import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
 
 import { type FontWeightName, type TextVariant } from '@/constants/typography';
 import { useRtl } from '@/hooks/useRtl';
@@ -40,7 +40,7 @@ export type TextProps = RNTextProps & {
 };
 
 /**
- * Puts a Text's lines on the reading-start (or end) side in the app language, on the phone and on the web. Spread
+ * Puts a Text's lines on the reading-start (or end) side in the app language. Spread
  * it into a React Native Text that isn't the kit's: `style={[..., textDirectionStyle(rtl)]}`. Not for a TextInput:
  * iOS doesn't mirror its alignment, so it keeps the physical side (`useRtl().textAlign`).
  *
@@ -48,14 +48,11 @@ export type TextProps = RNTextProps & {
  * right-to-left (they mean start and end there), and the app pins that direction to the app language at the root
  * (I18nProvider). So 'right' in Hebrew lands on the left of a full-width line. Pinning the text's own `direction`
  * too keeps it right whatever its parents say (and after a language switch, before the native RTL flag catches up
- * on a cold start). The web doesn't mirror, so it gets the physical side.
+ * on a cold start).
  */
 export function textDirectionStyle(rtl: boolean, align: 'start' | 'center' | 'end' = 'start'): TextStyle {
   const writingDirection = rtl ? 'rtl' : 'ltr';
   if (align === 'center') return { textAlign: 'center', writingDirection };
-  if (Platform.OS === 'web') {
-    return { textAlign: (align === 'start') !== rtl ? 'left' : 'right', writingDirection };
-  }
   return { textAlign: align === 'start' ? 'left' : 'right', writingDirection, direction: writingDirection };
 }
 

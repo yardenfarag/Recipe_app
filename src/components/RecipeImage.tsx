@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePhotoColors, withAlpha } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
@@ -43,10 +43,8 @@ export function RecipeImage({
   const photo = usePhotoColors();
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
-  // Native: zoom past baked-in pillarbox bars. Web: CORS often blanks the
-  // image, and 2× scale turns that into a huge empty/dark strip. A drawn
-  // picture has no bars, and zooming would crop the dish.
-  const scale = Platform.OS === 'web' || aiGenerated ? 1 : 2;
+  // Zoom past baked-in pillarbox bars. A drawn picture has no bars, and zooming would crop the dish.
+  const scale = aiGenerated ? 1 : 2;
   // The mark is the only thing that says the picture was drawn, so a screen reader hears it even
   // where the picture itself is decorative.
   const label = aiGenerated

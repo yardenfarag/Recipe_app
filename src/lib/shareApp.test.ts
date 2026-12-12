@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const mocks = vi.hoisted(() => ({ platform: { OS: 'ios' }, share: vi.fn() }));
 vi.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-  Share: { share: vi.fn(), dismissedAction: 'dismissedAction' },
+  Platform: mocks.platform,
+  Share: { share: mocks.share, dismissedAction: 'dismissedAction' },
 }));
 
 vi.mock('@/lib/legal', () => ({ LEGAL_BASE_URL: 'https://pinch-app.io' }));
@@ -10,7 +11,7 @@ vi.mock('@/lib/legal', () => ({ LEGAL_BASE_URL: 'https://pinch-app.io' }));
 import { appShareMessage, appShareUrl, shareApp } from '@/lib/shareApp';
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  mocks.share.mockReset();
 });
 
 describe('appShareUrl', () => {
@@ -38,31 +39,25 @@ describe('appShareMessage', () => {
   });
 });
 
-describe('shareApp on web', () => {
-  it('uses the browser share sheet when there is one', async () => {
-    const share = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { share });
+describe('shareApp', () => {
+  it('opens the share sheet with the link beside the text on iOS', async () => {
+    mocks.platform.OS = 'ios';
+    mocks.share.mockResolvedValue({ action: 'sharedAction' });
+
+    await expect(shareApp({ title: 'Pinch', message: ' Try it: ' })).resolves.toBe('shared');
+    expect(mocks.share).toHaveBeenCalledWith({ title: 'Pinch', message: 'Try it:', url: appShareUrl('ios') });
+  });
+
+  it('puts the link in the text on Android, which ignores `url`', async () => {
+    mocks.platform.OS = 'android';
+    mocks.share.mockResolvedValue({ action: 'sharedAction' });
 
     await expect(shareApp({ title: 'Pinch', message: 'Try it:' })).resolves.toBe('shared');
-    expect(share).toHaveBeenCalledWith({
-      title: 'Pinch',
-      text: 'Try it:',
-      url: appShareUrl('web'),
-    });
+    expect(mocks.share).toHaveBeenCalledWith({ title: 'Pinch', message: `Try it:\n${appShareUrl('android')}` });
   });
 
   it('reports a closed share sheet as dismissed', async () => {
-    const abort = Object.assign(new Error('cancelled'), { name: 'AbortError' });
-    vi.stubGlobal('navigator', { share: vi.fn().mockRejectedValue(abort) });
-
+    mocks.share.mockResolvedValue({ action: 'dismissedAction' });
     await expect(shareApp({ title: 'Pinch', message: 'Try it:' })).resolves.toBe('dismissed');
-  });
-
-  it('copies the message and link without a share sheet', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
-
-    await expect(shareApp({ title: 'Pinch', message: 'Try it:' })).resolves.toBe('copied');
-    expect(writeText).toHaveBeenCalledWith(`Try it:\n${appShareUrl('web')}`);
   });
 });

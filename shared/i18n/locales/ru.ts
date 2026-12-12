@@ -81,8 +81,7 @@ export default {
     "webPurchaseSlow": "Оплата прошла. Кредиты могут появиться в течение минуты. Если этого не произошло, напишите нам в поддержку.",
     "webPurchaseDone": "Отлично",
     "unavailable": "В этой версии купить кредиты пока нельзя.",
-    "webOnlyBody": "Кредиты можно купить в приложении Pinch. На сайте оплата пока недоступна.",
-    "webOnlyAction": "Открыть приложение"
+    "webOnlyBody": "Кредиты можно купить в приложении Pinch. На сайте оплата пока недоступна."
   },
   "admin": {
     "creditAdjustment": "Поправить кредиты",
@@ -298,7 +297,6 @@ export default {
     "aboutPinch": "О Pinch",
     "adminTitle": "Админ",
     "adminBody": "Как пользуются Pinch, аккаунты и журнал расходов.",
-    "adminDashboard": "Панель",
     "adminInsights": "Активность",
     "adminPeople": "Аккаунты",
     "adminUsage": "Расходы и поддержка",
@@ -912,7 +910,6 @@ export default {
     "shareDirectTitle": "Поделитесь в Pinch",
     "shareDirectBody": "Нажмите «Поделиться» и выберите Pinch — как будто отправляете другу в WhatsApp. Pinch сразу начнёт читать рецепт.",
     "shareDirectIosHint": "Не видите Pinch? Нажмите «Ещё» и добавьте его.",
-    "shareDirectWebHint": "Работает в приложении Pinch на телефоне.",
     "shareCopyTitle": "Или скопируйте ссылку",
     "shareCopyBody": "Нажмите «Поделиться», затем «Копировать ссылку», и вставьте её в Snap.",
     "libraryTitle": "Здесь живут ваши рецепты",
@@ -1298,7 +1295,6 @@ export default {
     "openInBrowserHint": "Если видео не играет, откройте в браузере",
     "loadFailed": "Здесь видео не открылось. Попробуйте в браузере.",
     "close": "Закрыть видео",
-    "dismiss": "Закрыть видео",
     "heightCompact": "Маленький",
     "heightMedium": "Средний",
     "heightTall": "Большой",
@@ -1329,7 +1325,6 @@ export default {
     "errorTitle": "Не удалось создать книгу",
     "backToLibrary": "К рецептам",
     "stayHere": "Остаться",
-    "webPrintHint": "В окне печати выберите «Сохранить как PDF».",
     "emptyLibrary": "Сначала сохраните несколько рецептов — потом можно собрать книгу.",
     "pickRecipes": "Выберите хотя бы один рецепт.",
     "recipeCount_one": "{{count}} рецепт",

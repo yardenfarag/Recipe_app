@@ -29,20 +29,17 @@ export type PushRegistration = 'registered' | 'denied' | 'unavailable' | 'failed
 export type PushPermissionState = 'granted' | 'undetermined' | 'blocked' | 'unavailable';
 
 // A reminder that arrives while Pinch is open still shows as a banner.
-if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
-  });
-}
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
 
 /** Expo Go can't get push tokens, and simulators have no push. */
 function pushSupported(): boolean {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return false;
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return false;
   return Device.isDevice;
 }
@@ -131,8 +128,6 @@ export async function unregisterPushNotifications(): Promise<void> {
  */
 export function usePushNotificationRouting(): void {
   useEffect(() => {
-    if (Platform.OS === 'web') return;
-
     function open(response: Notifications.NotificationResponse | null) {
       if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
       const path = notificationPath(response.notification.request.content.data);
