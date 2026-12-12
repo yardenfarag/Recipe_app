@@ -7,6 +7,7 @@ import type { Recipe } from '@shared/types/recipe';
 import {
   forgetSavedRecipe,
   forgetSavedRecipes,
+  hideRecipe,
   libraryKey,
   needsWholeRead,
   patchSavedRecipe,
@@ -19,6 +20,7 @@ import {
   rememberTranslation,
   savedRecipe,
   savedTranslation,
+  showRecipeChange,
   withFreshPage,
   type LibraryData,
 } from './recipeCache';
@@ -129,6 +131,52 @@ describe('changes on this phone', () => {
     answer([recipe('a')]);
     await reading;
     expect(library()).toBeUndefined();
+  });
+});
+
+describe('changes still being saved', () => {
+  it('stay on top of every read until they are saved', async () => {
+    keep([recipe('a')]);
+    const change = showRecipeChange(ME, 'a', { is_favorite: true });
+    h.page.mockResolvedValue({ recipes: [recipe('a')], total: 1 });
+    h.byId.mockResolvedValue(recipe('a'));
+    expect((await readFirstPage(ME, 'en')).recipes[0].is_favorite).toBe(true);
+    expect((await readRecipe(ME, 'a'))?.is_favorite).toBe(true);
+    change.saved();
+    // From here the server's answer counts again: the heart may have been taken off elsewhere.
+    expect((await readFirstPage(ME, 'en')).recipes[0].is_favorite).toBe(false);
+    expect((await readRecipe(ME, 'a'))?.is_favorite).toBe(false);
+  });
+
+  it('win over a recipe that was read while they were being saved', async () => {
+    keep([recipe('a')]);
+    let answer: (value: unknown) => void = () => undefined;
+    h.byId.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const reading = readRecipe(ME, 'a');
+    showRecipeChange(ME, 'a', { title: 'My eggs' }).saved();
+    answer(recipe('a'));
+    expect((await reading)?.title).toBe('My eggs');
+  });
+
+  it('are not pushed out by many others', async () => {
+    keep([recipe('a')]);
+    showRecipeChange(ME, 'a', { is_favorite: true });
+    for (let n = 0; n < 60; n += 1) patchSavedRecipe(ME, 'a', { cook_count: n });
+    h.byId.mockResolvedValue(recipe('a'));
+    expect((await readRecipe(ME, 'a'))?.is_favorite).toBe(true);
+  });
+
+  it('a recipe being deleted is in no list, and comes back in its place when that failed', async () => {
+    keep([recipe('a'), recipe('b'), recipe('c')]);
+    const removal = hideRecipe(ME, 'b');
+    expect(ids(library())).toEqual(['a', 'c']);
+    expect(savedRecipe(ME, 'b')).toBeNull();
+    h.page.mockResolvedValue({ recipes: [recipe('a'), recipe('b'), recipe('c')], total: 3 });
+    expect(ids(await readFirstPage(ME, 'en'))).toEqual(['a', 'c']);
+    removal.putBack();
+    expect(ids(library())).toEqual(['a', 'b', 'c']);
+    expect(library()?.total).toBe(3);
+    expect(ids(await readFirstPage(ME, 'en'))).toEqual(['a', 'b', 'c']);
   });
 });
 

@@ -19,17 +19,16 @@ import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
-import { trackPantryWrite, usePantry } from '@/hooks/usePantry';
+import { usePantry } from '@/hooks/usePantry';
 import { useStaples } from '@/hooks/useStaples';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
-import { saveFailedText } from '@/lib/failureText';
+import { toastSaveFailed } from '@/lib/failureText';
 import { joinNames } from '@/lib/householdHelpers';
 import { daysSinceLastScan, pantryWhen } from '@/lib/pantryHelpers';
 import { isShared, otherMembers } from '@shared/lib/household';
 import { PANTRY_STALE_DAYS, daysSince, lastScannedByPlace } from '@shared/lib/pantry';
 import { shoppingAisleForName } from '@shared/lib/shoppingAisles';
-import { deletePantryItems, movePantryItem, upsertPantryItems } from '@shared/lib/supabase/pantry';
 import { showToast } from '@shared/lib/toast';
 import { PANTRY_PLACES, type PantryItem, type PantryPlace } from '@shared/types/pantry';
 
@@ -45,7 +44,7 @@ export default function PantryScreen() {
   const { t, i18n } = useTranslation();
   const { colors } = useThemePreference();
   const { user, loading: authLoading } = useAuth();
-  const { items, status, reload, replace } = usePantry(false);
+  const { items, status, reload, add, remove, move } = usePantry(false);
   const kitchen = useStaples();
   const { household } = useHousehold();
   const { language } = useLanguagePreference();
@@ -57,12 +56,9 @@ export default function PantryScreen() {
     : null;
   const [draft, setDraft] = useState('');
   const [draftPlace, setDraftPlace] = useState<PantryPlace>('fridge');
-  const [adding, setAdding] = useState(false);
   const [stapleDraft, setStapleDraft] = useState('');
   const [undo, setUndo] = useState<PantryItem | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
 
   useFocusEffect(
     useCallback(() => {
@@ -113,7 +109,8 @@ export default function PantryScreen() {
     );
   }
 
-  const userId = user!.id;
+  // Every change is on screen at once, and put back if it couldn't be saved (PIN-199).
+  const sayFailed = (err: unknown) => toastSaveFailed(err, t, t('pantry.saveFailed'));
 
   function startUndo(item: PantryItem) {
     if (undoTimer.current) clearTimeout(undoTimer.current);
@@ -121,75 +118,53 @@ export default function PantryScreen() {
     undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
   }
 
-  async function removeItem(item: PantryItem) {
-    const before = itemsRef.current;
-    replace(before.filter((row) => row.id !== item.id));
+  function removeItem(item: PantryItem) {
     announce(t('pantry.removed', { name: item.name }));
     startUndo(item);
-    try {
-      await trackPantryWrite(deletePantryItems([item.id]));
-    } catch (err) {
-      replace(before);
-      setUndo(null);
-      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
-    }
+    remove([item.id]).catch((err) => {
+      // It is back, so there is nothing to undo; another one removed since still can be.
+      setUndo((current) => (current?.id === item.id ? null : current));
+      sayFailed(err);
+    });
   }
 
-  async function undoRemove() {
+  function undoRemove() {
     const item = undo;
     if (!item) return;
     setUndo(null);
     if (undoTimer.current) clearTimeout(undoTimer.current);
-    try {
-      const saved = await trackPantryWrite(
-        upsertPantryItems(userId, [
-          { name: item.name, nameEn: item.nameEn, brand: item.brand, place: item.place, aisle: item.aisle, source: item.source },
-        ]),
-      );
-      replace([...itemsRef.current.filter((row) => !saved.some((s) => s.id === row.id)), ...saved]);
-    } catch (err) {
-      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
-    }
+    add([
+      { name: item.name, nameEn: item.nameEn, brand: item.brand, place: item.place, aisle: item.aisle, source: item.source },
+    ]).catch(sayFailed);
   }
 
-  async function moveItem(item: PantryItem, place: PantryPlace) {
-    const before = itemsRef.current;
-    replace(before.map((row) => (row.id === item.id ? { ...row, place } : row)));
-    try {
-      await trackPantryWrite(movePantryItem(item.id, place));
-    } catch (err) {
-      replace(before);
-      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
-    }
+  function moveItem(item: PantryItem, place: PantryPlace) {
+    move(item.id, place).catch(sayFailed);
   }
 
   function itemMenu(item: PantryItem) {
     Alert.alert(item.name, item.brand || undefined, [
       ...PANTRY_PLACES.filter((place) => place !== item.place).map((place) => ({
         text: t('pantry.move', { place: t(`pantry.places.${place}`) }),
-        onPress: () => void moveItem(item, place),
+        onPress: () => moveItem(item, place),
       })),
-      { text: t('common.remove'), style: 'destructive' as const, onPress: () => void removeItem(item) },
+      { text: t('common.remove'), style: 'destructive' as const, onPress: () => removeItem(item) },
       { text: t('common.cancel'), style: 'cancel' as const },
     ]);
   }
 
-  async function addItem() {
+  function addItem() {
     const name = draft.trim();
-    if (!name || adding) return;
-    setAdding(true);
-    try {
-      const saved = await trackPantryWrite(
-        upsertPantryItems(userId, [{ name, place: draftPlace, aisle: shoppingAisleForName(name), source: 'manual' }]),
-      );
-      replace([...itemsRef.current.filter((row) => !saved.some((s) => s.id === row.id)), ...saved]);
-      setDraft('');
-      showToast(t('pantry.added', { name }));
-    } catch (err) {
-      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
-    } finally {
-      setAdding(false);
-    }
+    if (!name) return;
+    setDraft('');
+    add([{ name, place: draftPlace, aisle: shoppingAisleForName(name), source: 'manual' }]).then(
+      () => showToast(t('pantry.added', { name })),
+      (err) => {
+        // The name back in the field, unless another one is being typed there.
+        setDraft((typed) => typed || name);
+        sayFailed(err);
+      },
+    );
   }
 
   function addStaple() {
@@ -320,7 +295,7 @@ export default function PantryScreen() {
                     <Text variant="caption" style={{ flex: 1, minWidth: 0 }} numberOfLines={2}>
                       {t('pantry.removed', { name: undo.name })}
                     </Text>
-                    <Button trackId="pantry.undo_remove" variant="link" onPress={() => void undoRemove()}>
+                    <Button trackId="pantry.undo_remove" variant="link" onPress={undoRemove}>
                       {t('pantry.undo')}
                     </Button>
                   </View>
@@ -336,7 +311,7 @@ export default function PantryScreen() {
                         key={item.id}
                         label={item.name}
                         removeLabel={t('pantry.remove', { name: item.name })}
-                        onRemove={() => void removeItem(item)}
+                        onRemove={() => removeItem(item)}
                         onLongPress={() => itemMenu(item)}
                       />
                     ))}
@@ -356,7 +331,7 @@ export default function PantryScreen() {
           onChangeText={setDraft}
           maxLength={60}
           returnKeyType="done"
-          onSubmitEditing={() => void addItem()}
+          onSubmitEditing={addItem}
         />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
           {PANTRY_PLACES.map((place) => (
@@ -376,9 +351,8 @@ export default function PantryScreen() {
           trackId="pantry.add"
           variant="secondary"
           icon="add"
-          busy={adding}
           disabled={!draft.trim()}
-          onPress={() => void addItem()}
+          onPress={addItem}
         >
           {t('pantry.addTo', { place: t(`pantry.places.${draftPlace}`) })}
         </Button>

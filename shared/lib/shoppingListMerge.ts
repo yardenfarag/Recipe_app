@@ -1,3 +1,4 @@
+import { newId } from './newId';
 import type { ShoppingListIncomingItem, ShoppingListItem } from '../types/shoppingList';
 
 /** Trim, lowercase, collapse internal whitespace. */
@@ -31,10 +32,6 @@ function uniqueIds(ids: string[]): string[] {
   return [...new Set(ids.filter(Boolean))];
 }
 
-function createId(seed = 0): string {
-  return `list-${Date.now()}-${seed}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export type AppendShoppingListResult = {
   items: ShoppingListItem[];
   /** Display names (first existing casing) that were already on the list. */
@@ -62,7 +59,6 @@ export function appendToShoppingList(
   }
 
   const alreadyKeys = new Set<string>();
-  let seed = 0;
 
   for (const next of incoming) {
     const name = next.name.trim();
@@ -79,7 +75,7 @@ export function appendToShoppingList(
     const unit = next.unit?.trim() ? next.unit.trim() : null;
 
     result.push({
-      id: createId(seed),
+      id: newId(),
       name,
       quantity,
       unit,
@@ -88,7 +84,6 @@ export function appendToShoppingList(
       created_at: now,
       updated_at: now,
     });
-    seed += 1;
   }
 
   return {
@@ -128,7 +123,6 @@ export function mergeIntoShoppingList(
 
   let addedCount = 0;
   let mergedCount = 0;
-  let seed = 0;
 
   for (const next of incoming) {
     const name = next.name.trim();
@@ -162,7 +156,7 @@ export function mergeIntoShoppingList(
     }
 
     const created: ShoppingListItem = {
-      id: createId(seed),
+      id: newId(),
       name,
       quantity,
       unit,
@@ -174,7 +168,6 @@ export function mergeIntoShoppingList(
     indexByKey.set(key, result.length);
     result.push(created);
     addedCount += 1;
-    seed += 1;
   }
 
   return { items: result, addedCount, mergedCount };

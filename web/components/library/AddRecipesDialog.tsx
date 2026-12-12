@@ -11,7 +11,7 @@ import { RecipeChooser } from "@/components/library/RecipeChooser";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 
-/** Pick recipes for an empty collection (PIN-197): search the Library, tick, add. Closed when `collection` is null. */
+/** Pick recipes for an empty collection (PIN-197): search the Library, tick, add. They are in it at once. Closed when `collection` is null. */
 export function AddRecipesDialog({
   collection,
   recipes,
@@ -43,20 +43,13 @@ function Body({
 }) {
   const { t } = useTranslation();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function add() {
-    setSaving(true);
-    setError(null);
-    try {
-      await onAdd(collection.id, selectedIds);
-      showToast(t("states.collectionAdded", { name: collection.name }));
-      onClose();
-    } catch {
-      setError(t("states.collectionAddFailed"));
-      setSaving(false);
-    }
+  function add() {
+    onAdd(collection.id, selectedIds).then(
+      () => showToast(t("states.collectionAdded", { name: collection.name })),
+      () => showToast(t("states.collectionAddFailed"), "error"),
+    );
+    onClose();
   }
 
   return (
@@ -67,22 +60,17 @@ function Body({
       footer={
         <>
           <DialogClose asChild>
-            <Button variant="ghost" trackId="collection_add_recipes.cancel" disabled={saving}>
+            <Button variant="ghost" trackId="collection_add_recipes.cancel">
               {t("common.cancel")}
             </Button>
           </DialogClose>
-          <Button trackId="collection_add_recipes.confirm" busy={saving} disabled={selectedIds.length === 0} onClick={() => void add()}>
+          <Button trackId="collection_add_recipes.confirm" disabled={selectedIds.length === 0} onClick={add}>
             {t("states.collectionAction")}
           </Button>
         </>
       }
     >
       <RecipeChooser recipes={recipes} collections={[]} selectedIds={selectedIds} onChange={setSelectedIds} />
-      {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
     </DialogContent>
   );
 }

@@ -65,7 +65,7 @@ export function KitchenTiles({
           planned={planned}
           onAnother={onAnother}
           pantry={pantry}
-          onAddToList={list.add}
+          onAddToList={list.merge}
           className="col-span-2 h-[300px] md:col-start-1 md:row-span-2 md:row-start-1 md:h-auto"
         />
       ) : (
@@ -100,11 +100,11 @@ const onPhotoPill =
  * The pantry line on tonight's pick (PIN-195): "7 of 9 at home" with "Add 2 to the list", or "Update your pantry"
  * when the last scan is old.
  */
-function PickPantryRow({ recipe, pantry, onAddToList }: { recipe: Recipe; pantry: PickPantry; onAddToList: ShoppingList["add"] }) {
+function PickPantryRow({ recipe, pantry, onAddToList }: { recipe: Recipe; pantry: PickPantry; onAddToList: ShoppingList["merge"] }) {
   const { t } = useTranslation();
   const { system } = useMeasurementSystem();
   const { units } = useUnitSystem();
-  const [state, setState] = useState<"idle" | "adding" | "added">("idle");
+  const [added, setAdded] = useState(false);
   const line = useMemo(() => pickPantryLine(recipe, pantry), [recipe, pantry]);
   if (!line) return null;
 
@@ -120,32 +120,28 @@ function PickPantryRow({ recipe, pantry, onAddToList }: { recipe: Recipe; pantry
   }
 
   const missing = line.missing;
-  async function addMissing() {
-    if (state !== "idle") return;
+  function addMissing() {
     const wanted = new Set(missing);
     // In the cook's spoons-or-grams and Metric-or-US choice, as the other ways onto the list.
     const items = recipe.ingredients.filter((ingredient) => wanted.has(ingredient.name)).map((ingredient) => ingredientToListItem(ingredient, system, recipe.id, units));
     if (items.length === 0) return;
-    setState("adding");
-    try {
-      await onAddToList(items, "merge");
-      setState("added");
-      showToast(t("pantry.cook.added", { count: items.length }));
-    } catch {
-      setState("idle");
+    setAdded(true);
+    showToast(t("pantry.cook.added", { count: items.length }));
+    onAddToList(items).catch(() => {
+      setAdded(false);
       showToast(t("addToList.failed"), "error");
-    }
+    });
   }
 
-  const done = missing.length === 0 || state === "added";
+  const done = missing.length === 0 || added;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <p className="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-on-scrim md:text-[15px]">
         {done ? <CircleCheck aria-hidden className="h-4 w-4 shrink-0" /> : <House aria-hidden className="h-4 w-4 shrink-0" />}
         {missing.length === 0 ? t("pantry.cook.allThere") : t("pantry.cook.have", { have: line.have, total: line.total })}
       </p>
-      {missing.length > 0 && state !== "added" ? (
-        <button type="button" data-track="library.tonight.add_missing" disabled={state === "adding"} aria-busy={state === "adding"} onClick={() => void addMissing()} className={onPhotoPill}>
+      {!done ? (
+        <button type="button" data-track="library.tonight.add_missing" onClick={addMissing} className={onPhotoPill}>
           <ListPlus aria-hidden className="h-4 w-4" />
           {t("web.library.addMissingCount", { count: missing.length })}
         </button>
@@ -167,7 +163,7 @@ function TonightTile({
   planned: boolean;
   onAnother: (() => void) | null;
   pantry: PickPantry;
-  onAddToList: ShoppingList["add"];
+  onAddToList: ShoppingList["merge"];
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -374,7 +370,7 @@ function ListTile({ list, className }: { list: ShoppingList; className?: string 
                     type="checkbox"
                     checked={item.checked}
                     data-track="library.list_tile.toggle"
-                    onChange={() => void toggleChecked(item.id)}
+                    onChange={() => void toggleChecked(item.id).catch(() => showToast(t("list.updateFailed"), "error"))}
                     className="h-[18px] w-[18px] shrink-0"
                   />
                   <span dir="auto" className={cn("truncate", item.checked ? "text-muted line-through" : "text-text")}>

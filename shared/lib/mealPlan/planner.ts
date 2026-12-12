@@ -1,7 +1,7 @@
 /**
  * Filling a plan and saving it (PIN-77), the same in both apps. The apps gather what the cook has (recipes, kitchen
- * profile, what's at home, Hub cards) and call fillAndSavePlan; this works out which meals to fill, runs fillWeek,
- * saves Hub picks to the Library (claimHubCard), and writes the result.
+ * profile, what's at home, Hub cards) and keep the plan in planStore.ts; pickMeals works out which meals to fill and runs
+ * fillWeek, and savePicks saves Hub picks to the Library (claimHubCard) and writes the result.
  */
 import type { AvoidList } from '../avoidList';
 import { foodWords, homeCovers } from '../pantry';
@@ -170,16 +170,24 @@ export type FillOutcome = {
   savedHubRecipes: boolean;
 };
 
-/**
- * Fills (or reshuffles) the chosen days and meals and saves the result. `onlySlot` refills one meal; `exclude` keeps
- * recipes out (a shuffle never gives back the same one).
- */
-export async function fillAndSavePlan(
+/** Meals chosen for the plan, not saved yet. */
+export type PlanPicks = {
+  slots: { date: string; meal: PlanMeal }[];
+  /** Meals the picks take the place of. */
+  replace: MealPlanEntry[];
+  filled: FilledMeal[];
+};
+
+/** What saving picks did to the plan: these meals are in it now, and these are gone (with their leftovers). */
+export type SavedPicks = FillOutcome & { saved: MealPlanEntry[]; removed: string[] };
+
+/** Chooses recipes for the days and meals asked for. `onlySlot` refills one meal; `exclude` keeps recipes out. */
+export async function pickMeals(
   context: FillContext,
   request: FillRequest,
   onlySlot?: { date: string; meal: PlanMeal },
   exclude: string[] = [],
-): Promise<FillOutcome> {
+): Promise<PlanPicks> {
   const status = libraryStatusFor(context.recipes, context.avoid, context.diets, request.meals);
   const useHub = request.useHub || !status.allowed;
   const hubFor = status.thinMeals;
@@ -190,7 +198,7 @@ export async function fillAndSavePlan(
   const { slots, replace } = onlySlot
     ? slotsToFill(context.entries, [onlySlot.date], [onlySlot.meal], 'reshuffle')
     : slotsToFill(context.entries, request.days, request.meals, request.mode);
-  if (slots.length === 0) return { filled: 0, empty: 0, reasons: {}, savedHubRecipes: false };
+  if (slots.length === 0) return { slots, replace, filled: [] };
 
   const result = fillWeek({
     slots,
@@ -207,9 +215,17 @@ export async function fillAndSavePlan(
     adjust: request.adjust,
     seed: `${Date.now()}`,
   });
+  return { slots, replace, filled: result.filled };
+}
 
+/** Saves picks to the plan. Hub recipes among them are saved to the Library first. */
+export async function savePicks(
+  context: Pick<FillContext, 'userId' | 'recipes' | 'defaultServings'>,
+  { slots, replace, filled }: PlanPicks,
+): Promise<SavedPicks> {
+  if (slots.length === 0) return { filled: 0, empty: 0, reasons: {}, savedHubRecipes: false, saved: [], removed: [] };
   const recipeIds = new Set(context.recipes.map((recipe) => recipe.id));
-  const cardIds = [...new Set(result.filled.map((meal) => meal.candidateId).filter((id) => !recipeIds.has(id)))];
+  const cardIds = [...new Set(filled.map((meal) => meal.candidateId).filter((id) => !recipeIds.has(id)))];
   const claimed = new Map<string, string>();
   await Promise.all(
     cardIds.map(async (cardId) => {
@@ -225,14 +241,15 @@ export async function fillAndSavePlan(
   // Save first, then take away what the new plan doesn't cover: a failed save leaves the old plan as it was. A saved
   // meal takes its slot's row (the same id), so only replaced rows that weren't written over go, among them leftovers
   // of a replaced meal that fell outside these days.
-  const saved = await saveMealPlanMeals(context.userId, mealsToSave(result.filled, recipeIdFor, context.defaultServings));
+  const saved = await saveMealPlanMeals(context.userId, mealsToSave(filled, recipeIdFor, context.defaultServings));
   const savedIds = new Set(saved.map((entry) => entry.id));
-  await deleteMealPlanEntries(replace.filter((entry) => !savedIds.has(entry.id)).map((entry) => entry.id));
+  const removed = replace.filter((entry) => !savedIds.has(entry.id)).map((entry) => entry.id);
+  await deleteMealPlanEntries(removed);
 
   // Counted from what was saved: a Hub card that couldn't be saved leaves its meal (and its leftovers) empty.
   const savedSlots = new Set(saved.map((entry) => slotKey(entry.date, entry.meal)));
   const reasons: Record<string, PlanReason> = {};
-  for (const meal of result.filled) {
+  for (const meal of filled) {
     const key = slotKey(meal.date, meal.meal);
     if (savedSlots.has(key)) reasons[key] = meal.reason;
   }
@@ -241,5 +258,7 @@ export async function fillAndSavePlan(
     empty: Math.max(0, slots.length - savedSlots.size),
     reasons,
     savedHubRecipes: claimed.size > 0,
+    saved,
+    removed,
   };
 }

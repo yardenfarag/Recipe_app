@@ -3,6 +3,7 @@
  * rows under RLS, and `user_id` on a row is who added it ("Added by"). The database fills in the household on
  * insert, so callers still only pass their own user id.
  */
+import { isUuid, newId } from '../newId';
 import { supabase } from './client';
 import type { ShoppingListItem } from '../../types/shoppingList';
 
@@ -65,34 +66,25 @@ export async function fetchShoppingList(): Promise<ShoppingListItem[]> {
   return ((data as ShoppingListRow[] | null) ?? []).map(rowToItem);
 }
 
-/** Adds a line as `userId` (always the signed-in user: RLS refuses anyone else). */
-export async function insertShoppingListItem(
-  userId: string,
-  item: Omit<ShoppingListItem, 'id'> & { id?: string },
-): Promise<ShoppingListItem> {
+/**
+ * Adds lines as `userId` (always the signed-in user: RLS refuses anyone else), all of them or none. A line keeps the
+ * id the app gave it, so it can be ticked or removed before this answers (PIN-199). Returned in the order given.
+ */
+export async function insertShoppingListItems(userId: string, items: ShoppingListItem[]): Promise<ShoppingListItem[]> {
+  if (items.length === 0) return [];
   const { data, error } = await supabase
     .from('shopping_list_items')
-    .insert({
-      ...itemToRow(
-        {
-          id: item.id ?? '',
-          name: item.name,
-          quantity: item.quantity,
-          unit: item.unit,
-          checked: item.checked,
-          sourceRecipeIds: item.sourceRecipeIds,
-          created_at: item.created_at,
-          updated_at: item.updated_at,
-        },
-        userId,
-      ),
-      created_at: item.created_at,
-    })
-    .select('*')
-    .single();
+    .insert(
+      items.map((item) => ({
+        ...itemToRow(item, userId),
+        id: isUuid(item.id) ? item.id : newId(),
+        created_at: item.created_at,
+      })),
+    )
+    .select('*');
 
   if (error) throw error;
-  return rowToItem(data as ShoppingListRow);
+  return ((data as ShoppingListRow[] | null) ?? []).map(rowToItem);
 }
 
 /**
@@ -117,6 +109,24 @@ export async function updateShoppingListItem(
 
   if (error) throw error;
   return rowToItem(data as ShoppingListRow);
+}
+
+export type ShoppingListFields = Partial<Pick<ShoppingListItem, 'name' | 'quantity' | 'unit' | 'checked'>>;
+
+/**
+ * Saves only the fields that changed, so ticking a line can't write over a name someone else in the household just
+ * corrected. Null when the line is gone (another member removed it).
+ */
+export async function updateShoppingListFields(id: string, fields: ShoppingListFields): Promise<ShoppingListItem | null> {
+  const { data, error } = await supabase
+    .from('shopping_list_items')
+    .update(fields)
+    .eq('id', id)
+    .select('*')
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? rowToItem(data as ShoppingListRow) : null;
 }
 
 export async function deleteShoppingListItem(id: string): Promise<void> {
@@ -166,10 +176,9 @@ function isGone(error: unknown): boolean {
 }
 
 /**
- * Persist a merged list after local merge: update the UUID rows the merge changed, insert client-generated
- * (`list-…`) rows, delete removed rows. Lines the merge only carried over are not written, so a tick another member
- * made meanwhile stays. A changed line someone deleted meanwhile is added again (it holds what was just added);
- * nothing aborts halfway.
+ * Persist a merged list after local merge: update the rows the merge changed, insert the new ones in one request,
+ * delete removed rows. Lines the merge only carried over are not written, so a tick another member made meanwhile
+ * stays. A changed line someone deleted meanwhile is added again (it holds what was just added).
  */
 export async function syncMergedShoppingList(
   userId: string,
@@ -185,22 +194,24 @@ export async function syncMergedShoppingList(
     }
   }
 
-  const saved: ShoppingListItem[] = [];
+  const saved = new Map<string, ShoppingListItem>();
+  const toInsert: ShoppingListItem[] = [];
   for (const item of next) {
-    const isClientId = item.id.startsWith('list-');
-    const before = isClientId ? undefined : prevById.get(item.id);
+    const before = prevById.get(item.id);
     if (!before) {
-      saved.push(await insertShoppingListItem(userId, item));
+      toInsert.push(item);
     } else if (!lineChanged(before, item)) {
-      saved.push(before);
+      saved.set(item.id, before);
     } else {
       try {
-        saved.push(await updateShoppingListItem(item));
+        saved.set(item.id, await updateShoppingListItem(item));
       } catch (error) {
         if (!isGone(error)) throw error;
-        saved.push(await insertShoppingListItem(userId, item));
+        toInsert.push(item);
       }
     }
   }
-  return saved;
+  const inserted = await insertShoppingListItems(userId, toInsert);
+  toInsert.forEach((item, index) => saved.set(item.id, inserted[index]));
+  return next.map((item) => saved.get(item.id) ?? item);
 }

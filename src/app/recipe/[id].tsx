@@ -24,27 +24,27 @@ import { useRecipeRecalc } from '@/hooks/useRecipeRecalc';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { backfillRecipeThumbnails } from '@/lib/backfillRecipeThumbnails';
-import { alertSaveFailed } from '@/lib/failureText';
+import { alertSaveFailed, toastSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
 import { isOffline, useOffline } from '@/lib/network';
 import { openRecipeEditor } from '@/lib/openRecipeEditor';
 import { offerRemindersOnce } from '@/lib/pushPrompt';
 import {
-  forgetSavedRecipe,
   patchSavedRecipe,
   readRecipe,
   rememberRecipe,
   rememberTranslation,
   savedRecipe,
   savedTranslation,
+  showRecipeChange,
 } from '@/lib/recipeCache';
+import { recipeChangesFor } from '@/lib/recipeChanges';
 import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } from '@/lib/guestRecipes';
 import { cookCountAfter } from '@shared/lib/cooks';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
-import { toggleRecipeFavorite } from '@/lib/recipeFavorites';
 import type { CookPhotoFields } from '@shared/lib/supabase/cookPhotos';
-import { deleteRecipe, setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
+import { setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
 import { showToast } from '@shared/lib/toast';
 import { isNetworkError } from '@shared/lib/networkError';
 import { translateAppError } from '@shared/lib/translateAppError';
@@ -83,7 +83,6 @@ export default function RecipeDetailScreen() {
     cook === '1' ? 'cook' : video === '1' ? 'video' : null,
   );
   const forgetAutoStart = useCallback(() => setAutoStart(null), []);
-  const [removing, setRemoving] = useState(false);
   const { user } = useAuth();
   const userId = user?.id ?? null;
   /** What is on screen: the phone's saved copy at once, then the server's (PIN-198). Undefined: nothing to show yet. */
@@ -116,8 +115,10 @@ export default function RecipeDetailScreen() {
   /** A row the server just saved: on screen and in the saved copy. */
   const showSaved = useCallback(
     (saved: Recipe) => {
-      show(saved);
-      if (userId && !saved.id.startsWith('guest-')) rememberRecipe(userId, saved);
+      const inCopy = Boolean(userId) && !saved.id.startsWith('guest-');
+      if (inCopy) rememberRecipe(userId!, saved);
+      // As the copy has it: with a heart or tags that are still being saved.
+      show((inCopy && savedRecipe(userId, saved.id)) || saved);
     },
     [show, userId],
   );
@@ -216,22 +217,20 @@ export default function RecipeDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offline]);
 
-  async function handleToggleFavorite() {
+  function handleToggleFavorite() {
     if (!recipe) return;
-    const previous = recipe.is_favorite === true;
-    const next = !previous;
     const setHeart = (is_favorite: boolean) => {
       if (recipeRef.current) show({ ...recipeRef.current, is_favorite });
     };
     changes.current += 1;
-    setHeart(next);
-    try {
-      await toggleRecipeFavorite(recipe, next);
-      if (userId) patchSavedRecipe(userId, recipe.id, { is_favorite: next });
-    } catch (err) {
-      setHeart(previous);
-      alertSaveFailed(err, t, t('recipe.favoriteFailedTitle'), translateAppError(err, t));
-    }
+    setHeart(recipe.is_favorite !== true);
+    recipeChangesFor(userId)
+      .toggleFavorite(recipe)
+      .catch((err) => {
+        // As the copy has it again: what the server last took.
+        setHeart((savedRecipe(userId, recipe.id) ?? recipe).is_favorite === true);
+        toastSaveFailed(err, t, t('recipe.favoriteFailedTitle'), translateAppError(err, t));
+      });
   }
 
   const handleContentChange = useCallback(
@@ -302,24 +301,37 @@ export default function RecipeDetailScreen() {
       };
       changes.current += 1;
       show(optimistic);
+      // The Library behind this page shows it at once too.
+      const { cook_count, last_cooked_at, cook_note } = optimistic;
+      const inCopy = userId ? showRecipeChange(userId, id, { cook_count, last_cooked_at, cook_note }) : null;
 
       persistQueue.current = persistQueue.current
         .then(async () => {
           const saved = id.startsWith('guest-')
             ? await setGuestRecipeCooked(id, cooked)
             : await setRecipeCooked(id, cooked);
+          inCopy?.saved();
           if (saved) showSaved(saved);
         })
         .catch((err) => {
+          inCopy?.saved();
           // Not cooked after all, unless they said it again since.
+          const before = {
+            cook_count: current.cook_count,
+            last_cooked_at: current.last_cooked_at,
+            cook_note: current.cook_note,
+          };
           if (recipeRef.current?.last_cooked_at === cooked.last_cooked_at) {
-            const { cook_count, last_cooked_at, cook_note } = current;
-            show({ ...recipeRef.current, cook_count, last_cooked_at, cook_note });
+            show({ ...recipeRef.current, ...before });
+            if (userId) patchSavedRecipe(userId, id, before);
           }
-          alertSaveFailed(err, t, t('recipe.cookedSaveFailed'), translateAppError(err, t));
+          const title = t('recipe.cookedSaveFailed');
+          // The first time, the note or the celebration is open over the page: a toast would be under it.
+          if (current.last_cooked_at) toastSaveFailed(err, t, title, translateAppError(err, t));
+          else alertSaveFailed(err, t, title, translateAppError(err, t));
         });
     },
-    [id, show, showSaved, t],
+    [id, show, showSaved, t, userId],
   );
 
   const patchCookPhoto = useCallback((recipeId: string, change: Partial<CookPhotoFields>) => {
@@ -376,19 +388,17 @@ export default function RecipeDetailScreen() {
     [id, show, showSaved, t],
   );
 
-  async function removeAutoSaved() {
-    if (!id || removing) return;
-    setRemoving(true);
-    try {
-      await deleteRecipe(id);
-      if (userId) forgetSavedRecipe(userId, id);
-      showToast(t('recipe.autoSavedRemoved'), 'info');
-      if (router.canGoBack()) router.back();
-      else router.replace('/add');
-    } catch (err) {
-      setRemoving(false);
-      alertSaveFailed(err, t, t('recipe.autoSavedRemoveFailed'), translateAppError(err, t));
-    }
+  /** Gone at once, with the page; a toast says how it went. If it couldn't be deleted, it is back in the Library. */
+  function removeAutoSaved() {
+    if (!id) return;
+    recipeChangesFor(userId)
+      .remove(id)
+      .then(
+        () => showToast(t('recipe.autoSavedRemoved'), 'info'),
+        (err) => toastSaveFailed(err, t, t('recipe.autoSavedRemoveFailed'), translateAppError(err, t)),
+      );
+    if (router.canGoBack()) router.back();
+    else router.replace('/add');
   }
 
   // The page has no header (the photo runs to the top), so the states before the recipe bring their own way back.
@@ -483,8 +493,7 @@ export default function RecipeDetailScreen() {
                 <Button
                   variant="link"
                   trackId="recipe.auto_saved.remove"
-                  busy={removing}
-                  onPress={() => void removeAutoSaved()}
+                  onPress={removeAutoSaved}
                 >
                   {t('recipe.autoSavedRemove')}
                 </Button>
@@ -504,8 +513,7 @@ export default function RecipeDetailScreen() {
                     variant="secondary"
                     icon="calendar-outline"
                     fullWidth
-                    busy={planGap.adding}
-                    onPress={() => void planGap.add()}
+                    onPress={planGap.add}
                   >
                     {t('plan.add.addTo', { slot: planGap.slot })}
                   </Button>

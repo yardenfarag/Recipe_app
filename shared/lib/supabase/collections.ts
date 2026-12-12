@@ -44,7 +44,8 @@ export async function fetchCollections(): Promise<RecipeCollection[]> {
   }));
 }
 
-export async function createCollection(name: string): Promise<RecipeCollection> {
+/** `id`: the one the app already shows it under (PIN-199). */
+export async function createCollection(name: string, id?: string): Promise<RecipeCollection> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('Collection name is required.');
 
@@ -53,7 +54,7 @@ export async function createCollection(name: string): Promise<RecipeCollection> 
 
   const { data, error } = await supabase
     .from('collections')
-    .insert({ user_id: userData.user.id, name: trimmed })
+    .insert({ ...(id ? { id } : {}), user_id: userData.user.id, name: trimmed })
     .select('id, name, created_at')
     .single();
 
@@ -122,12 +123,12 @@ export async function setRecipeCollectionMembership(
   }
 }
 
-export async function addRecipeToCollection(
-  collectionId: string,
-  recipeId: string,
-): Promise<void> {
-  const { error } = await supabase
-    .from('collection_recipes')
-    .upsert({ collection_id: collectionId, recipe_id: recipeId }, { onConflict: 'collection_id,recipe_id' });
+/** Puts recipes in a collection, all of them or none. One that is already in it stays. */
+export async function addRecipesToCollection(collectionId: string, recipeIds: string[]): Promise<void> {
+  if (recipeIds.length === 0) return;
+  const { error } = await supabase.from('collection_recipes').upsert(
+    recipeIds.map((recipe_id) => ({ collection_id: collectionId, recipe_id })),
+    { onConflict: 'collection_id,recipe_id', ignoreDuplicates: true },
+  );
   if (error) throw error;
 }

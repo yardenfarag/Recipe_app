@@ -54,10 +54,10 @@ import { useStaples } from '@/hooks/useStaples';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
-import { alertSaveFailed } from '@/lib/failureText';
-import { removeGuestRecipe, renameGuestRecipe } from '@/lib/guestRecipes';
+import { toastSaveFailed } from '@/lib/failureText';
 import { useOffline } from '@/lib/network';
 import { openRecipeEditor } from '@/lib/openRecipeEditor';
+import { recipeChangesFor } from '@/lib/recipeChanges';
 import { logLibraryFirstShown } from '@/lib/startTiming';
 import { rankCookTonight } from '@shared/lib/cookTonight';
 import {
@@ -69,10 +69,8 @@ import {
   type RecipeQuickFilter,
 } from '@shared/lib/recipeListQuery';
 import { collectLibraryTags } from '@shared/lib/recipeTags';
-import { upsertRecipeTranslation } from '@shared/lib/supabase/recipeTranslations';
-import { deleteRecipe, renameRecipe } from '@shared/lib/supabase/recipes';
 import { COOK_TONIGHT_LIMITS, pickHomeNames, pickPantry } from '@shared/lib/tonightsPick';
-import { translateAppError, UserFacingError } from '@shared/lib/translateAppError';
+import { translateAppError } from '@shared/lib/translateAppError';
 import {
   isCollectionNameTaken,
   isRecipeNameTaken,
@@ -108,9 +106,6 @@ export default function HomeScreen() {
     refresh,
     loadMore,
     ensureAllLoaded,
-    patchRecipe,
-    removeRecipe,
-    toggleFavorite,
   } = useRecipes({ paged: true });
   const offline = useOffline();
   const hasRecipes = !loading && recipes.length > 0;
@@ -163,9 +158,7 @@ export default function HomeScreen() {
   const [collectionRecipe, setCollectionRecipe] = useState<Recipe | null>(null);
   const [renameTarget, setRenameTarget] = useState<Recipe | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null);
-  const [deletingRecipe, setDeletingRecipe] = useState(false);
   const [deleteCollectionId, setDeleteCollectionId] = useState<string | null>(null);
-  const [deletingCollection, setDeletingCollection] = useState(false);
   const deferredSearch = useDeferredValue(search);
   const isSearchPending = search !== deferredSearch;
 
@@ -394,98 +387,57 @@ export default function HomeScreen() {
     [collections, t],
   );
 
-  const handleConfirmDeleteCollection = useCallback(async () => {
+  // Each of these shows at once and is put back, with a message, if saving fails (PIN-199).
+  const recipeChanges = recipeChangesFor(user?.id);
+
+  function handleConfirmDeleteCollection() {
     if (!deleteCollectionId) return;
-    setDeletingCollection(true);
-    try {
-      await deleteCollection(deleteCollectionId);
-      if (selectedCollectionId === deleteCollectionId) setSelectedCollectionId(null);
-      setNameModal(null);
-      setDeleteCollectionId(null);
-    } catch (err) {
-      alertSaveFailed(err, t, t('library.couldNotDelete'), translateAppError(err, t));
-    } finally {
-      setDeletingCollection(false);
+    if (selectedCollectionId === deleteCollectionId) setSelectedCollectionId(null);
+    setNameModal(null);
+    setDeleteCollectionId(null);
+    deleteCollection(deleteCollectionId).catch((err) =>
+      toastSaveFailed(err, t, t('library.couldNotDelete'), translateAppError(err, t)),
+    );
+  }
+
+  function handleCollectionName(name: string) {
+    if (nameModal?.mode === 'rename') {
+      renameCollection(nameModal.id, name).catch((err) =>
+        toastSaveFailed(err, t, t('library.couldNotSave'), translateAppError(err, t)),
+      );
+      return;
     }
-  }, [deleteCollection, deleteCollectionId, selectedCollectionId, t]);
+    const { collection, saved } = createCollection(name);
+    setSelectedCollectionId(collection.id);
+    saved.catch((err) => {
+      setSelectedCollectionId((selected) => (selected === collection.id ? null : selected));
+      toastSaveFailed(err, t, t('library.couldNotCreateCollection'));
+    });
+  }
 
   const handleToggleFavorite = useCallback(
-    async (recipe: Recipe) => {
-      try {
-        await toggleFavorite(recipe);
-      } catch (err) {
-        alertSaveFailed(err, t, t('recipe.favoriteFailedTitle'), translateAppError(err, t));
-      }
+    (recipe: Recipe) => {
+      recipeChanges
+        .toggleFavorite(recipe)
+        .catch((err) => toastSaveFailed(err, t, t('recipe.favoriteFailedTitle'), translateAppError(err, t)));
     },
-    [t, toggleFavorite],
+    [recipeChanges, t],
   );
 
-  const handleRenameRecipe = useCallback(
-    async (name: string) => {
-      if (!renameTarget) return;
-      const trimmed = name.trim();
-      if (!trimmed) throw new UserFacingError(t('library.recipeNameRequired'));
-      if (isRecipeNameTaken(recipes, trimmed, renameTarget.id)) {
-        throw new UserFacingError(t('library.recipeNameTaken'));
-      }
+  function handleRenameRecipe(name: string) {
+    if (!renameTarget) return;
+    recipeChanges
+      .rename(renameTarget, name)
+      .catch((err) => toastSaveFailed(err, t, t('library.couldNotSave'), translateAppError(err, t)));
+  }
 
-      if (renameTarget.id.startsWith('guest-')) {
-        const updated = await renameGuestRecipe(renameTarget.id, trimmed);
-        if (!updated) throw new UserFacingError(t('library.recipeNotFound'));
-        patchRecipe(renameTarget.id, {
-          title: trimmed,
-          display_title: trimmed,
-          translations: updated.translations,
-        });
-        return;
-      }
-
-      await renameRecipe(renameTarget.id, trimmed);
-
-      const translations = renameTarget.translations
-        ? Object.fromEntries(
-            Object.entries(renameTarget.translations).map(([code, content]) => [
-              code,
-              { ...content, title: trimmed },
-            ]),
-          )
-        : undefined;
-
-      if (translations) {
-        await Promise.all(
-          Object.entries(translations).map(([code, content]) =>
-            upsertRecipeTranslation(renameTarget.id, code, content),
-          ),
-        );
-      }
-
-      patchRecipe(renameTarget.id, {
-        title: trimmed,
-        display_title: trimmed,
-        translations,
-      });
-    },
-    [patchRecipe, recipes, renameTarget, t],
-  );
-
-  const handleConfirmDeleteRecipe = useCallback(async () => {
+  function handleConfirmDeleteRecipe() {
     if (!deleteTarget) return;
-    setDeletingRecipe(true);
-    try {
-      if (deleteTarget.id.startsWith('guest-')) {
-        await removeGuestRecipe(deleteTarget.id);
-      } else {
-        await deleteRecipe(deleteTarget.id);
-      }
-      removeRecipe(deleteTarget.id);
-      setDeleteTarget(null);
-      refresh();
-    } catch (err) {
-      alertSaveFailed(err, t, t('library.couldNotDelete'), translateAppError(err, t));
-    } finally {
-      setDeletingRecipe(false);
-    }
-  }, [deleteTarget, refresh, removeRecipe, t]);
+    setDeleteTarget(null);
+    recipeChanges
+      .remove(deleteTarget.id)
+      .catch((err) => toastSaveFailed(err, t, t('library.couldNotDelete'), translateAppError(err, t)));
+  }
 
   const openRecipe = useCallback((recipe: Recipe) => {
     router.push(`/recipe/${recipe.id}`);
@@ -929,9 +881,11 @@ export default function HomeScreen() {
         }
         onClose={() => setCollectionRecipe(null)}
         onCreate={createCollection}
-        onSave={async (ids) => {
+        onSave={(ids) => {
           if (!collectionRecipe) return;
-          await setMembershipsForRecipe(collectionRecipe.id, ids);
+          setMembershipsForRecipe(collectionRecipe.id, ids).catch((err) =>
+            toastSaveFailed(err, t, t('library.couldNotUpdateCollections')),
+          );
         }}
       />
 
@@ -942,6 +896,9 @@ export default function HomeScreen() {
         initialValue={renameTarget ? recipeVisibleName(renameTarget) : ''}
         placeholder={t('library.recipeNamePlaceholder')}
         onClose={() => setRenameTarget(null)}
+        validate={(name) =>
+          renameTarget && isRecipeNameTaken(recipes, name, renameTarget.id) ? t('library.recipeNameTaken') : null
+        }
         onSave={handleRenameRecipe}
       />
 
@@ -957,11 +914,8 @@ export default function HomeScreen() {
         confirmLabel={t('common.delete')}
         cancelLabel={t('common.cancel')}
         destructive
-        loading={deletingRecipe}
-        onCancel={() => {
-          if (!deletingRecipe) setDeleteTarget(null);
-        }}
-        onConfirm={() => void handleConfirmDeleteRecipe()}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDeleteRecipe}
       />
 
       <ConfirmDialog
@@ -976,11 +930,8 @@ export default function HomeScreen() {
         confirmLabel={t('common.delete')}
         cancelLabel={t('common.cancel')}
         destructive
-        loading={deletingCollection}
-        onCancel={() => {
-          if (!deletingCollection) setDeleteCollectionId(null);
-        }}
-        onConfirm={() => void handleConfirmDeleteCollection()}
+        onCancel={() => setDeleteCollectionId(null)}
+        onConfirm={handleConfirmDeleteCollection}
       />
 
       <NameEditModal
@@ -994,23 +945,12 @@ export default function HomeScreen() {
         initialValue={nameDraft}
         placeholder={t('library.collectionNamePlaceholder')}
         onClose={() => setNameModal(null)}
-        onSave={async (name) => {
-          if (!nameModal) return;
-          const trimmed = name.trim();
-          if (!trimmed) {
-            throw new UserFacingError(t('library.collectionNameRequired'));
-          }
-          const excludeId = nameModal.mode === 'rename' ? nameModal.id : undefined;
-          if (isCollectionNameTaken(collections, trimmed, excludeId)) {
-            throw new UserFacingError(t('library.collectionNameTaken'));
-          }
-          if (nameModal.mode === 'create') {
-            const created = await createCollection(trimmed);
-            setSelectedCollectionId(created.id);
-          } else {
-            await renameCollection(nameModal.id, trimmed);
-          }
-        }}
+        validate={(name) =>
+          isCollectionNameTaken(collections, name, nameModal?.mode === 'rename' ? nameModal.id : undefined)
+            ? t('library.collectionNameTaken')
+            : null
+        }
+        onSave={handleCollectionName}
         footer={
           nameModal?.mode === 'rename' ? (
             <Button

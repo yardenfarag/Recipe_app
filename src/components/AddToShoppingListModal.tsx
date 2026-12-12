@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   Text,
   View,
@@ -12,12 +11,12 @@ import { useTranslation } from 'react-i18next';
 import { SheetModal } from '@/components/SheetModal';
 import { useStaples } from '@/hooks/useStaples';
 import { usePantry } from '@/hooks/usePantry';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce, CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
-import { saveFailedText } from '@/lib/failureText';
 import { haptics } from '@/lib/haptics';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
@@ -31,7 +30,8 @@ interface AddToShoppingListModalProps {
   ingredients: Ingredient[];
   language?: RecipeLanguageCode | null;
   onClose: () => void;
-  onConfirm: (selected: Ingredient[]) => Promise<void>;
+  /** The ticked ones, once the sheet has gone (iOS stall, PIN-207). Says how saving went (PIN-199). */
+  onConfirm: (selected: Ingredient[]) => void;
 }
 
 /**
@@ -59,7 +59,7 @@ export function AddToShoppingListModal({
   );
   const unitLanguage = resolveCulinaryLanguage(language, appLanguage);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
-  const [saving, setSaving] = useState(false);
+  const sheetGone = useAfterSheetDismiss();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,7 +72,6 @@ export function AddToShoppingListModal({
       ),
     );
     setError(null);
-    setSaving(false);
   }, [visible, ingredients, atHome]);
 
   const selectedCount = selected.size;
@@ -98,7 +97,7 @@ export function AddToShoppingListModal({
     }
   }
 
-  async function handleConfirm() {
+  function handleConfirm() {
     const picked = ingredients.filter((_, index) => selected.has(index));
     if (picked.length === 0) {
       setError(t('addToList.pickOne'));
@@ -106,18 +105,8 @@ export function AddToShoppingListModal({
       return;
     }
 
-    setSaving(true);
-    setError(null);
-    try {
-      await onConfirm(picked);
-      onClose();
-    } catch (err) {
-      const message = saveFailedText(err, t, t('addToList.failed'));
-      setError(message);
-      announce(message);
-    } finally {
-      setSaving(false);
-    }
+    sheetGone.run(() => onConfirm(picked));
+    onClose();
   }
 
   return (
@@ -125,6 +114,7 @@ export function AddToShoppingListModal({
       trackId="add_to_list.sheet"
       visible={visible}
       onClose={onClose}
+      onDismiss={sheetGone.onDismiss}
       title={t('addToList.title')}
       footer={
         <View className="border-t px-5 py-4" style={{ borderColor: colors.border }}>
@@ -133,25 +123,21 @@ export function AddToShoppingListModal({
             className="items-center rounded-full py-3.5 active:opacity-80"
             style={{
               backgroundColor: colors.primary,
-              opacity: saving || selectedCount === 0 ? 0.7 : 1,
+              opacity: selectedCount === 0 ? 0.7 : 1,
             }}
-            disabled={saving || selectedCount === 0}
-            onPress={() => void handleConfirm()}
+            disabled={selectedCount === 0}
+            onPress={handleConfirm}
             accessibilityRole="button"
             accessibilityLabel={t('addToList.add', {
               count: selectedCount,
             })}
-            accessibilityState={{ disabled: saving || selectedCount === 0, busy: saving }}
+            accessibilityState={{ disabled: selectedCount === 0 }}
           >
-            {saving ? (
-              <ActivityIndicator color={colors.onPrimary} />
-            ) : (
-              <Text className="text-sm font-bold" style={{ color: colors.onPrimary }}>
-                {t('addToList.add', {
-                  count: selectedCount,
-                })}
-              </Text>
-            )}
+            <Text className="text-sm font-bold" style={{ color: colors.onPrimary }}>
+              {t('addToList.add', {
+                count: selectedCount,
+              })}
+            </Text>
           </Pressable>
         </View>
       }

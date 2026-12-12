@@ -5,12 +5,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { withDisplayTitles } from "@shared/lib/recipeDisplayTitle";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 import { fetchRecipeTranslationsForLanguage } from "@shared/lib/supabase/recipeTranslations";
-import { fetchRecipes, fetchRecipesPage, setRecipeFavorite } from "@shared/lib/supabase/recipes";
+import { fetchRecipes, fetchRecipesPage } from "@shared/lib/supabase/recipes";
 import type { Recipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
-import { libraryKey, readLibrary, writeLibrary } from "@/lib/library/libraryCache";
+import { changesSince, libraryClock, libraryKey, onLibraryChange, readLibrary, writeLibrary } from "@/lib/library/libraryCache";
 
 /** The database leaves is_favorite empty for recipes never favorited. The screen wants a plain true or false. */
 const normalize = (recipe: Recipe): Recipe => ({ ...recipe, is_favorite: recipe.is_favorite === true });
@@ -22,7 +22,8 @@ const normalize = (recipe: Recipe): Recipe => ({ ...recipe, is_favorite: recipe.
  *
  * Coming back to a screen that uses it shows the recipes from last time at once (lib/library/libraryCache.ts), then
  * refreshes them quietly: as many as were showing, so the list doesn't shrink or jump under the reader (PIN-174).
- * The same happens each time the kept-alive Library shows again (PIN-175).
+ * The same happens each time the kept-alive Library shows again (PIN-175). Changes to a recipe (a heart, a delete)
+ * are made in lib/library/recipeChanges.ts and show here at once.
  */
 export function useRecipes(pageSize = 40) {
   const { user } = useAuth();
@@ -31,10 +32,13 @@ export function useRecipes(pageSize = 40) {
   const key = userId ? libraryKey(userId, language, pageSize) : null;
   // What this screen showed last time, if anything: read once, when it opens.
   const [remembered] = useState(() => (key ? readLibrary(key) : null));
-  const [recipes, setRecipes] = useState<Recipe[]>(() => remembered?.recipes ?? []);
+  const [{ recipes, total, loaded }, setShown] = useState(() => ({
+    recipes: remembered?.recipes ?? [],
+    total: remembered?.total ?? 0,
+    loaded: remembered?.loaded ?? 0,
+  }));
   const [loading, setLoading] = useState(!remembered);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [total, setTotal] = useState(remembered?.total ?? 0);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
   const nextOffset = useRef(remembered?.loaded ?? 0);
@@ -67,20 +71,22 @@ export function useRecipes(pageSize = 40) {
     [language],
   );
 
-  const commit = useCallback((rows: Recipe[], loadedCount: number, nextTotal: number, replace: boolean) => {
-    setRecipes((previous) => {
-      if (replace) return rows;
+  /** `asked`: the library clock when the server was asked. Changes made since are laid over its answer. */
+  const commit = useCallback((asked: number, rows: Recipe[], loaded: number, total: number, replace: boolean) => {
+    const read = changesSince(asked, { recipes: rows, loaded, total });
+    nextOffset.current = read.loaded;
+    setShown(({ recipes: previous }) => {
+      if (replace) return read;
       const seen = new Set(previous.map((recipe) => recipe.id));
-      return [...previous, ...rows.filter((recipe) => !seen.has(recipe.id))];
+      return { ...read, recipes: [...previous, ...read.recipes.filter((recipe) => !seen.has(recipe.id))] };
     });
-    nextOffset.current = loadedCount;
-    setTotal(nextTotal);
   }, []);
 
   const refresh = useCallback(async () => {
     if (!userId) return;
     const id = ++requestId.current;
     const requestKey = key;
+    const asked = libraryClock();
     refreshing.current = true;
     setError(null);
     try {
@@ -100,7 +106,7 @@ export function useRecipes(pageSize = 40) {
       }
       if (requestId.current !== id) return;
       recipesKey.current = requestKey;
-      commit(rows, loadedCount, nextTotal, true);
+      commit(asked, rows, loadedCount, nextTotal, true);
     } catch (caught) {
       if (requestId.current !== id) return;
       setError(caught instanceof Error ? caught.message : "load failed");
@@ -118,12 +124,13 @@ export function useRecipes(pageSize = 40) {
     if (!userId || loading || loadingMore || !hasMore || refreshing.current) return;
     const id = ++requestId.current;
     const offset = nextOffset.current;
+    const asked = libraryClock();
     setLoadingMore(true);
     try {
       const page = await fetchRecipesPage(offset, pageSize);
       const rows = await decorate(page.recipes);
       if (requestId.current !== id) return;
-      commit(rows, offset + page.recipes.length, page.total, false);
+      commit(asked, rows, offset + page.recipes.length, page.total, false);
     } catch (caught) {
       if (requestId.current !== id) return;
       setError(caught instanceof Error ? caught.message : "load failed");
@@ -136,13 +143,14 @@ export function useRecipes(pageSize = 40) {
     if (!userId || !hasMore) return;
     const id = ++requestId.current;
     const requestKey = key;
+    const asked = libraryClock();
     setLoadingMore(true);
     try {
       const rows = await decorate(await fetchRecipes());
       if (requestId.current !== id) return;
       allLoaded.current = true;
       recipesKey.current = requestKey;
-      commit(rows, rows.length, rows.length, true);
+      commit(asked, rows, rows.length, rows.length, true);
     } catch (caught) {
       if (requestId.current !== id) return;
       setError(caught instanceof Error ? caught.message : "load failed");
@@ -164,9 +172,21 @@ export function useRecipes(pageSize = 40) {
     nextOffset.current = kept.loaded;
     // Unchanged, these are the same values, and nothing draws again.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRecipes(kept.recipes);
-    setTotal(kept.total);
+    setShown((shown) => (shown.recipes === kept.recipes && shown.total === kept.total ? shown : { recipes: kept.recipes, total: kept.total, loaded: kept.loaded }));
   }, [key]);
+
+  // A recipe changed or deleted, here or on another screen: shows at once.
+  useLayoutEffect(
+    () =>
+      onLibraryChange((change) => {
+        setShown((shown) => {
+          const next = change(shown);
+          nextOffset.current = next.loaded;
+          return next;
+        });
+      }),
+    [],
+  );
 
   useEffect(() => {
     // Loads from the network, so state is set after the response. Runs again when the app's language changes.
@@ -177,27 +197,8 @@ export function useRecipes(pageSize = 40) {
 
   // Kept for next time, with every change: a page loaded, a heart, a rename.
   useEffect(() => {
-    if (recipesKey.current) writeLibrary({ key: recipesKey.current, recipes, total, loaded: nextOffset.current });
-  }, [recipes, total]);
+    if (recipesKey.current) writeLibrary({ key: recipesKey.current, recipes, total, loaded });
+  }, [recipes, total, loaded]);
 
-  const patchRecipe = useCallback((id: string, patch: Partial<Recipe>) => {
-    setRecipes((previous) => previous.map((recipe) => (recipe.id === id ? normalize({ ...recipe, ...patch }) : recipe)));
-  }, []);
-
-  /** Updates the heart at once and puts it back if saving fails. Throws so the screen can say so. */
-  const toggleFavorite = useCallback(
-    async (recipe: Recipe) => {
-      const previous = recipe.is_favorite === true;
-      patchRecipe(recipe.id, { is_favorite: !previous });
-      try {
-        await setRecipeFavorite(recipe.id, !previous);
-      } catch (caught) {
-        patchRecipe(recipe.id, { is_favorite: previous });
-        throw caught;
-      }
-    },
-    [patchRecipe],
-  );
-
-  return { recipes, loading, loadingMore, hasMore, total, error, refresh, loadMore, ensureAllLoaded, patchRecipe, toggleFavorite };
+  return { recipes, loading, loadingMore, hasMore, total, error, refresh, loadMore, ensureAllLoaded };
 }

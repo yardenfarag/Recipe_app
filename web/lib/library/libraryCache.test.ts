@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Recipe } from "@shared/types/recipe";
 
 import {
+  changesSince,
   forgetLibrary,
+  libraryClock,
   libraryKey,
+  onLibraryChange,
   patchLibrary,
-  readCollections,
   readLibrary,
   removeFromLibrary,
-  writeCollections,
   writeLibrary,
 } from "./libraryCache";
 
@@ -41,17 +42,42 @@ describe("the Library's memory", () => {
     expect(readLibrary(KEY)?.recipes.map((r) => r.is_favorite)).toEqual([false, true]);
   });
 
-  it("keeps the collections per account", () => {
-    writeCollections("u1", [{ id: "c1", name: "Weeknight", recipeIds: [] }] as never);
-    expect(readCollections("u1")).toHaveLength(1);
-    expect(readCollections("u2")).toBeNull();
+  const read = (...ids: string[]) => ({ recipes: ids.map((id) => recipe(id)), total: ids.length, loaded: ids.length });
+  const ids = (shown: { recipes: Recipe[] }) => shown.recipes.map((r) => r.id);
+
+  it("lays a change over every read until it is saved, then only over reads already on their way (PIN-199)", () => {
+    const early = libraryClock();
+    const change = patchLibrary("a", { is_favorite: true });
+    expect(changesSince(early, read("a")).recipes[0].is_favorite).toBe(true);
+    expect(changesSince(libraryClock(), read("a")).recipes[0].is_favorite).toBe(true);
+    const during = libraryClock();
+    change.saved();
+    expect(changesSince(during, read("a")).recipes[0].is_favorite).toBe(true);
+    // Asked after the save: the server knows better (it may have been changed back on the phone).
+    expect(changesSince(libraryClock(), read("a")).recipes[0].is_favorite).toBe(false);
+  });
+
+  it("keeps a recipe being deleted out of reads, and puts it back in its place when that fails", () => {
+    writeLibrary({ key: KEY, ...read("a", "b", "c") });
+    const removal = removeFromLibrary("b");
+    expect(changesSince(libraryClock(), read("a", "b", "c"))).toMatchObject({ recipes: [{ id: "a" }, { id: "c" }], total: 2, loaded: 2 });
+    removal.putBack();
+    expect(readLibrary(KEY)).toMatchObject({ recipes: [{ id: "a" }, { id: "b" }, { id: "c" }], total: 3, loaded: 3 });
+    expect(ids(changesSince(libraryClock(), read("a", "b", "c")))).toEqual(["a", "b", "c"]);
+  });
+
+  it("tells the open screen about a change", () => {
+    const heard: string[][] = [];
+    const stop = onLibraryChange((change) => heard.push(ids(change(read("a", "b")))));
+    removeFromLibrary("a");
+    stop();
+    removeFromLibrary("b");
+    expect(heard).toEqual([["b"]]);
   });
 
   it("forgets everything on sign-out", () => {
     writeLibrary({ key: KEY, recipes: [recipe("a")], total: 1, loaded: 1 });
-    writeCollections("u1", []);
     forgetLibrary();
     expect(readLibrary(KEY)).toBeNull();
-    expect(readCollections("u1")).toBeNull();
   });
 });

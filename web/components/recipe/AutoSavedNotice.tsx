@@ -5,7 +5,6 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { deleteRecipe } from "@shared/lib/supabase/recipes";
 import { showToast } from "@shared/lib/toast";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -13,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { cn } from "@/lib/cn";
-import { removeFromLibrary } from "@/lib/library/libraryCache";
+import { recipeChanges } from "@/lib/library/recipeChanges";
 import { usePlanGap } from "@/lib/plan/usePlanGap";
 
 /**
@@ -34,25 +33,18 @@ export function AutoSavedNotice({ ready = true, arriving = false, recipe }: {
   const params = useSearchParams();
   const { id } = useParams<{ id: string }>();
   const [open, setOpen] = useState(params.get("justSaved") === "1");
-  const [removing, setRemoving] = useState(false);
   // The recipe just cost a credit, so taking it back asks first.
   const [confirmOpen, setConfirmOpen] = useState(false);
   const planGap = usePlanGap(recipe, open && ready);
 
   if (!open) return null;
 
-  async function remove() {
-    if (removing) return;
-    setRemoving(true);
-    try {
-      await deleteRecipe(id);
-      removeFromLibrary(id);
-      showToast(t("recipe.autoSavedRemoved"), "info");
-      router.replace("/add");
-    } catch {
-      setRemoving(false);
-      showToast(t("recipe.autoSavedRemoveFailed"), "error");
-    }
+  function remove() {
+    recipeChanges.remove(id).then(
+      () => showToast(t("recipe.autoSavedRemoved"), "info"),
+      () => showToast(t("recipe.autoSavedRemoveFailed"), "error"),
+    );
+    router.replace("/add");
   }
 
   return (
@@ -71,7 +63,7 @@ export function AutoSavedNotice({ ready = true, arriving = false, recipe }: {
         <div className="flex items-center gap-3">
           <CircleCheck aria-hidden className="h-4 w-4 shrink-0 text-primary" />
           <span className="min-w-0 flex-1 font-semibold text-primary">{t("recipe.autoSaved")}</span>
-          <Button size="sm" variant="ghost" busy={removing} trackId="recipe.auto_saved.remove" onClick={() => setConfirmOpen(true)}>
+          <Button size="sm" variant="ghost" trackId="recipe.auto_saved.remove" onClick={() => setConfirmOpen(true)}>
             {t("recipe.autoSavedRemove")}
           </Button>
           <IconButton
@@ -83,7 +75,7 @@ export function AutoSavedNotice({ ready = true, arriving = false, recipe }: {
           />
         </div>
         {planGap.slot ? (
-          <Button variant="secondary" size="sm" trackId="recipe.plan_gap.add" busy={planGap.adding} onClick={() => void planGap.add()} className="mt-1.5 mb-1 w-full md:w-auto">
+          <Button variant="secondary" size="sm" trackId="recipe.plan_gap.add" onClick={planGap.add} className="mt-1.5 mb-1 w-full md:w-auto">
             <CalendarPlus aria-hidden className="h-4 w-4" />
             {t("plan.add.addTo", { slot: planGap.slot })}
           </Button>

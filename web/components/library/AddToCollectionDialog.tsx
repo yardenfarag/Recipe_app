@@ -4,7 +4,7 @@ import { Check, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { translateAppError } from "@shared/lib/translateAppError";
+import { showToast } from "@shared/lib/toast";
 import { isCollectionNameTaken } from "@shared/lib/uniqueNames";
 import type { RecipeCollection } from "@shared/types/collection";
 import type { Recipe } from "@shared/types/recipe";
@@ -14,8 +14,9 @@ import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import { cn } from "@/lib/cn";
 
 /**
- * Pick which collections a recipe is in. Ticking is only a draft until Save, as on mobile. A new collection can be
- * made right here and is ticked for this recipe.
+ * Pick which collections a recipe is in. Ticking is only a draft until Save, as on mobile; Save closes the dialog at
+ * once and `onSave` says so if it fails (PIN-199). A new collection can be made right here and is ticked for this
+ * recipe straight away.
  */
 export function AddToCollectionDialog({
   recipe,
@@ -27,8 +28,8 @@ export function AddToCollectionDialog({
   recipe: Recipe | null;
   collections: RecipeCollection[];
   onClose: () => void;
-  onCreate: (name: string) => Promise<RecipeCollection>;
-  onSave: (recipeId: string, collectionIds: string[]) => Promise<void>;
+  onCreate: (name: string) => { collection: RecipeCollection; saved: Promise<void> };
+  onSave: (recipeId: string, collectionIds: string[]) => void;
 }) {
   return (
     <Dialog open={recipe != null} onOpenChange={(open) => !open && onClose()}>
@@ -47,16 +48,13 @@ function Body({
   recipe: Recipe;
   collections: RecipeCollection[];
   onClose: () => void;
-  onCreate: (name: string) => Promise<RecipeCollection>;
-  onSave: (recipeId: string, collectionIds: string[]) => Promise<void>;
+  onCreate: (name: string) => { collection: RecipeCollection; saved: Promise<void> };
+  onSave: (recipeId: string, collectionIds: string[]) => void;
 }) {
   const { t } = useTranslation();
   const [checked, setChecked] = useState(() => new Set(collections.filter((c) => c.recipeIds.includes(recipe.id)).map((c) => c.id)));
   const [newName, setNewName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   const toggle = (id: string) =>
     setChecked((previous) => {
@@ -66,7 +64,7 @@ function Body({
       return next;
     });
 
-  async function create(event: FormEvent) {
+  function create(event: FormEvent) {
     event.preventDefault();
     const name = newName.trim();
     if (!name) {
@@ -77,29 +75,20 @@ function Body({
       setNameError(t("library.collectionNameTaken"));
       return;
     }
-    setCreating(true);
-    try {
-      const created = await onCreate(name);
-      setChecked((previous) => new Set([...previous, created.id]));
-      setNewName("");
-    } catch (caught) {
-      setNameError(translateAppError(caught, t));
-    } finally {
-      setCreating(false);
-    }
+    const { collection, saved } = onCreate(name);
+    setChecked((previous) => new Set([...previous, collection.id]));
+    setNewName("");
+    saved.catch(() => {
+      // The name back in the field, unless another one is being typed there.
+      setNewName((typed) => typed || name);
+      showToast(t("library.couldNotCreateCollection"), "error");
+    });
   }
 
-  async function save() {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await onSave(recipe.id, [...checked]);
-      onClose();
-    } catch (caught) {
-      setSaveError(translateAppError(caught, t));
-    } finally {
-      setSaving(false);
-    }
+  function save() {
+    // Only the ones that are there: a new one that couldn't be made is gone from the list again.
+    onSave(recipe.id, collections.filter((collection) => checked.has(collection.id)).map((collection) => collection.id));
+    onClose();
   }
 
   const count = (collection: RecipeCollection) => t("library.recipeCount", { count: collection.recipeIds.length });
@@ -111,12 +100,11 @@ function Body({
       footer={
         <>
           <DialogClose asChild>
-            <Button variant="ghost" trackId="add_to_collection.cancel" disabled={saving}>
+            <Button variant="ghost" trackId="add_to_collection.cancel">
               {t("common.cancel")}
             </Button>
           </DialogClose>
-          {/* Not while a new collection is still being made: it would be saved without it. */}
-          <Button trackId="add_to_collection.save" busy={saving} disabled={creating} onClick={save}>
+          <Button trackId="add_to_collection.save" onClick={save}>
             {t("common.save")}
           </Button>
         </>
@@ -177,7 +165,7 @@ function Body({
               nameError ? "border-danger" : "border-border",
             )}
           />
-          <Button type="submit" variant="secondary" trackId="add_to_collection.create" busy={creating} aria-label={t("a11y.createCollection")}>
+          <Button type="submit" variant="secondary" trackId="add_to_collection.create" aria-label={t("a11y.createCollection")}>
             <Plus aria-hidden className="h-4 w-4" />
             {t("library.new")}
           </Button>
@@ -188,7 +176,6 @@ function Body({
           </p>
         ) : null}
       </form>
-      {saveError ? <p className="mt-3 text-sm font-medium text-danger">{saveError}</p> : null}
     </DialogContent>
   );
 }

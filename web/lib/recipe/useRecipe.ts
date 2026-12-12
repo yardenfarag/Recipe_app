@@ -6,14 +6,15 @@ import { useTranslation } from "react-i18next";
 import type { RecipeLanguageCode } from "@shared/lib/recipeLanguages";
 import { fetchRecipeTranslation } from "@shared/lib/supabase/recipeTranslations";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
-import { fetchRecipeById, setRecipeFavorite } from "@shared/lib/supabase/recipes";
+import { fetchRecipeById } from "@shared/lib/supabase/recipes";
 import { showToast } from "@shared/lib/toast";
 import type { Recipe, RecipeTranslationContent } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { RecipeDisplay } from "@/components/recipe/types";
-import { patchLibrary } from "@/lib/library/libraryCache";
+import { changesSince, libraryClock, onLibraryChange, type LibraryChange } from "@/lib/library/libraryCache";
+import { recipeChanges } from "@/lib/library/recipeChanges";
 import { buildRecipeDisplay, needsTranslation } from "@/lib/recipe/recipeDisplay";
 
 /**
@@ -82,6 +83,7 @@ export function useRecipe(id: string): RecipeState {
   const load = useCallback(async () => {
     if (!userId) return;
     const request = ++requestId.current;
+    const asked = libraryClock();
     let next: Loaded;
     try {
       const recipe = await fetchRecipeById(id);
@@ -97,7 +99,9 @@ export function useRecipe(id: string): RecipeState {
     } catch {
       next = { id, kind: "error" };
     }
-    if (requestId.current === request) setLoaded(next);
+    if (requestId.current !== request) return;
+    // With the changes that were still on their way when the recipe was asked for.
+    setLoaded(next.kind === "ready" ? { ...next, recipe: changed(next.recipe, (shown) => changesSince(asked, shown)) } : next);
   }, [id, language, userId]);
 
   useEffect(() => {
@@ -144,27 +148,22 @@ export function useRecipe(id: string): RecipeState {
     [],
   );
 
-  const setFavorite = useCallback((recipeId: string, isFavorite: boolean) => {
-    setLoaded((previous) =>
-      previous?.kind === "ready" && previous.recipe.id === recipeId
-        ? { ...previous, recipe: { ...previous.recipe, is_favorite: isFavorite } }
-        : previous,
-    );
-  }, []);
+  // A heart, new tags, a cook: they show at once, here as in the Library (lib/library/recipeChanges.ts).
+  useEffect(
+    () =>
+      onLibraryChange((change) =>
+        setLoaded((previous) => {
+          if (previous?.kind !== "ready") return previous;
+          const recipe = changed(previous.recipe, change);
+          return recipe === previous.recipe ? previous : { ...previous, recipe };
+        }),
+      ),
+    [],
+  );
 
-  /** Updates the heart at once and puts it back, with a toast, if saving fails. */
   const toggleFavorite = useCallback(() => {
-    if (!recipe) return;
-    const next = recipe.is_favorite !== true;
-    setFavorite(recipe.id, next);
-    // The Library shows it straight away when you go back (it keeps its recipes in memory, PIN-174).
-    patchLibrary(recipe.id, { is_favorite: next });
-    setRecipeFavorite(recipe.id, next).catch(() => {
-      setFavorite(recipe.id, !next);
-      patchLibrary(recipe.id, { is_favorite: !next });
-      showToast(t("recipe.favoriteFailedTitle"), "error");
-    });
-  }, [recipe, setFavorite, t]);
+    if (recipe) recipeChanges.toggleFavorite(recipe).catch(() => showToast(t("recipe.favoriteFailedTitle"), "error"));
+  }, [recipe, t]);
 
   if (!current) return { status: "loading" };
   if (current.kind === "missing") return { status: "missing" };
@@ -173,3 +172,8 @@ export function useRecipe(id: string): RecipeState {
 }
 
 const AUTO: RecipeView = { kind: "auto" };
+
+/** One recipe with a change to the Library made to it. A recipe being deleted stays: its page is about to close. */
+function changed(recipe: Recipe, change: LibraryChange): Recipe {
+  return change({ recipes: [recipe], total: 1, loaded: 1 }).recipes[0] ?? recipe;
+}

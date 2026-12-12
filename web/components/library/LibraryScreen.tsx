@@ -20,8 +20,6 @@ import {
 } from "@shared/lib/recipeListQuery";
 import { collectLibraryTags } from "@shared/lib/recipeTags";
 import { showToast } from "@shared/lib/toast";
-import { upsertRecipeTranslation } from "@shared/lib/supabase/recipeTranslations";
-import { deleteRecipe, renameRecipe } from "@shared/lib/supabase/recipes";
 import { COOK_TONIGHT_LIMITS, pickHomeNames, pickPantry } from "@shared/lib/tonightsPick";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 import { isCollectionNameTaken, isRecipeNameTaken } from "@shared/lib/uniqueNames";
@@ -52,6 +50,7 @@ import { useCreditBalance } from "@/lib/credits/balance";
 import { useHousehold } from "@/lib/household/HouseholdProvider";
 import { formatCount } from "@/lib/credits/format";
 import { useCollections } from "@/lib/library/useCollections";
+import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useCookedThisWeek } from "@/lib/library/useCookedThisWeek";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
 import { useRecipes } from "@/lib/library/useRecipes";
@@ -123,7 +122,7 @@ export function LibraryScreen() {
   useLayoutEffect(() => {
     address.current = params.toString();
   }, [params]);
-  const { recipes, loading, loadingMore, hasMore, total, error, refresh, loadMore, ensureAllLoaded, patchRecipe, toggleFavorite } = useRecipes(40);
+  const { recipes, loading, loadingMore, hasMore, total, error, refresh, loadMore, ensureAllLoaded } = useRecipes(40);
   const { collections, createCollection, renameCollection, deleteCollection, setMembershipsForRecipe, addRecipesToCollection } = useCollections();
   const { layout, setLayout } = useLibraryLayout();
 
@@ -304,49 +303,39 @@ export function LibraryScreen() {
   const phone = usePhoneLayout();
 
   const handleFavorite = useCallback(
-    async (recipe: Recipe) => {
-      try {
-        await toggleFavorite(recipe);
-      } catch {
-        showToast(t("recipe.favoriteFailedTitle"), "error");
-      }
+    (recipe: Recipe) => {
+      recipeChanges.toggleFavorite(recipe).catch(() => showToast(t("recipe.favoriteFailedTitle"), "error"));
     },
-    [t, toggleFavorite],
+    [t],
   );
 
   const recipeActions = useMemo(() => ({ onAddToCollection: setCollectionRecipe, onRename: setRenameTarget, onDelete: setDeleteTarget }), []);
 
-  async function renameSelected(name: string) {
-    if (!renameTarget) return;
-    await renameRecipe(renameTarget.id, name);
-    // A translated copy keeps the old title unless it is renamed too.
-    const translations = renameTarget.translations
-      ? Object.fromEntries(Object.entries(renameTarget.translations).map(([code, content]) => [code, { ...content, title: name }]))
-      : undefined;
-    if (translations) {
-      await Promise.all(Object.entries(translations).map(([code, content]) => upsertRecipeTranslation(renameTarget.id, code, content)));
+  // Each of these shows at once and closes its dialog; if saving fails it is put back, with a message (PIN-199).
+  const failed = (title: string) => (caught: unknown) => showToast(joinErrorSentences(title, translateAppError(caught, t)), "error");
+  const collectionsFailed = () => showToast(t("library.couldNotUpdateCollections"), "error");
+
+  function submitCollectionName(name: string) {
+    if (collectionDialog?.mode === "rename") {
+      renameCollection(collectionDialog.id, name).catch(failed(t("library.couldNotSave")));
+      return;
     }
-    patchRecipe(renameTarget.id, { title: name, display_title: name, translations });
+    const { collection, saved } = createCollection(name);
+    setSelectedCollectionId(collection.id);
+    saved.catch(() => {
+      setSelectedCollectionId((selected) => (selected === collection.id ? null : selected));
+      showToast(t("library.couldNotCreateCollection"), "error");
+    });
   }
 
-  async function deleteSelected() {
-    if (!deleteTarget) return;
-    try {
-      await deleteRecipe(deleteTarget.id);
-      void refresh();
-    } catch (caught) {
-      showToast(joinErrorSentences(t("library.couldNotDelete"), translateAppError(caught, t)), "error");
-    }
+  function deleteSelected() {
+    if (deleteTarget) recipeChanges.remove(deleteTarget.id).catch(failed(t("library.couldNotDelete")));
   }
 
-  async function deleteSelectedCollection() {
+  function deleteSelectedCollection() {
     if (!deleteCollectionId) return;
-    try {
-      await deleteCollection(deleteCollectionId);
-      if (selectedCollectionId === deleteCollectionId) setSelectedCollectionId(null);
-    } catch (caught) {
-      showToast(joinErrorSentences(t("library.couldNotDelete"), translateAppError(caught, t)), "error");
-    }
+    if (selectedCollectionId === deleteCollectionId) setSelectedCollectionId(null);
+    deleteCollection(deleteCollectionId).catch(failed(t("library.couldNotDelete")));
   }
 
   const collectionToDelete = collections.find((c) => c.id === deleteCollectionId);
@@ -520,7 +509,7 @@ export function LibraryScreen() {
         collections={collections}
         onClose={() => setCollectionRecipe(null)}
         onCreate={createCollection}
-        onSave={setMembershipsForRecipe}
+        onSave={(recipeId, collectionIds) => void setMembershipsForRecipe(recipeId, collectionIds).catch(collectionsFailed)}
       />
 
       <AddRecipesDialog
@@ -543,10 +532,7 @@ export function LibraryScreen() {
           return isCollectionNameTaken(collections, name, excludeId) ? t("library.collectionNameTaken") : null;
         }}
         trackId="library.collection_name"
-        onSubmit={async (name) => {
-          if (collectionDialog?.mode === "rename") await renameCollection(collectionDialog.id, name);
-          else setSelectedCollectionId((await createCollection(name)).id);
-        }}
+        onSubmit={submitCollectionName}
       />
 
       <NameDialog
@@ -561,7 +547,9 @@ export function LibraryScreen() {
           return renameTarget && isRecipeNameTaken(recipes, name, renameTarget.id) ? t("library.recipeNameTaken") : null;
         }}
         trackId="library.rename_recipe"
-        onSubmit={renameSelected}
+        onSubmit={(name) => {
+          if (renameTarget) recipeChanges.rename(renameTarget, name).catch(failed(t("library.couldNotSave")));
+        }}
       />
 
       <ConfirmDialog

@@ -18,14 +18,14 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { usePantry } from '@/hooks/usePantry';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { saveFailedText } from '@/lib/failureText';
+import { toastSaveFailed } from '@/lib/failureText';
 import { scheduleMealReminders } from '@/lib/mealPlanReminders';
 
 type Planned = MealPlanEntry & { title: string };
 
 /**
  * "Add to plan" from a recipe on the phone (PIN-77): the next seven days by meal, free or showing what's there.
- * Picking a filled meal replaces it (and its leftovers).
+ * Picking a filled meal replaces it (and its leftovers). The sheet closes at once; a toast says how saving went.
  */
 export function AddToPlanSheet({ visible, onClose, recipeId, servings, title }: { visible: boolean; onClose: () => void; recipeId: string; servings: number; title: string }) {
   const { t } = useTranslation();
@@ -49,7 +49,6 @@ function Body({ recipeId, recipeServings, title, onDone }: { recipeId: string; r
   const [meals, setMeals] = useState<PlanMeal[]>(['breakfast', 'lunch', 'dinner']);
   const [servings, setServings] = useState(recipeServings > 0 ? recipeServings : 2);
   const [picked, setPicked] = useState<{ date: string; meal: PlanMeal } | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -74,18 +73,16 @@ function Body({ recipeId, recipeServings, title, onDone }: { recipeId: string; r
   const at = (date: string, meal: PlanMeal) => planned?.find((row) => row.date === date && row.meal === meal) ?? null;
   const replacing = picked ? at(picked.date, picked.meal) : null;
 
-  async function add() {
+  function add() {
     if (!userId || !picked) return;
-    setBusy(true);
-    try {
-      await replacePlanMeal(userId, { date: picked.date, meal: picked.meal, recipeId, servings }, replacing);
-      void scheduleMealReminders(userId, t, pantry ?? [], language);
-      showToast(t('plan.add.done'));
-      onDone();
-    } catch (err) {
-      showToast(saveFailedText(err, t, t('plan.add.failed')), 'error');
-      setBusy(false);
-    }
+    replacePlanMeal(userId, { date: picked.date, meal: picked.meal, recipeId, servings }, replacing).then(
+      () => {
+        void scheduleMealReminders(userId, t, pantry, language);
+        showToast(t('plan.add.done'));
+      },
+      (err) => toastSaveFailed(err, t, t('plan.add.failed')),
+    );
+    onDone();
   }
 
   if (planned == null) return <PlanSkeleton />;
@@ -157,7 +154,7 @@ function Body({ recipeId, recipeServings, title, onDone }: { recipeId: string; r
           {t('plan.add.replaces', { title: replacing.title })}
         </Text>
       ) : null}
-      <Button trackId="plan.add.confirm" fullWidth busy={busy} disabled={!picked} onPress={() => void add()}>
+      <Button trackId="plan.add.confirm" fullWidth disabled={!picked} onPress={add}>
         {picked ? t('plan.add.addTo', { slot: `${dayLabel(picked.date)} · ${t(`plan.meals.${picked.meal}`)}` }) : t('plan.add.pick')}
       </Button>
     </View>

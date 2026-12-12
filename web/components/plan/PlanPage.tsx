@@ -65,7 +65,8 @@ export function PlanPage() {
   const showWeek = wide && view === "week";
   const [fillOpen, setFillOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
-  const [busySlot, setBusySlot] = useState<string | null>(null);
+  /** Meals still being picked. */
+  const [busySlots, setBusySlots] = useState<ReadonlySet<string>>(new Set());
 
   // Sent from the list: open "Send to list" once the week is in. A week with nothing left to cook has nothing to send,
   // and an empty one already offers to fill it.
@@ -114,15 +115,16 @@ export function PlanPage() {
     ];
   }, [plan.profile, t]);
 
-  async function guarded(key: string, run: () => Promise<unknown>) {
-    setBusySlot(key);
-    try {
-      await run();
-    } catch {
-      showToast(t("plan.saveFailed"), "error");
-    } finally {
-      setBusySlot(null);
-    }
+  /** Shows at once; put back with a message if saving fails (PIN-199). */
+  function save(change: Promise<unknown>) {
+    change.catch(() => showToast(t("plan.saveFailed"), "error"));
+  }
+
+  /** A new recipe for a meal: busy until it is on screen, which is at once unless it comes from the Hub. */
+  function pick(key: string, run: (shown: () => void) => Promise<unknown>) {
+    const shown = () => setBusySlots((busy) => new Set([...busy].filter((other) => other !== key)));
+    setBusySlots((busy) => new Set(busy).add(key));
+    save(run(shown).finally(shown));
   }
 
   function card(day: string, meal: PlanMeal, layout: "week" | "row") {
@@ -151,16 +153,16 @@ export function PlanPage() {
         layout={layout}
         tonight={day === today && meal === "dinner" && entry != null && !entry.leftoverOf}
         readOnly={readOnly}
-        busy={busySlot === key}
-        onLock={() => entry && void guarded(key, () => plan.change(entry, { locked: !entry.locked }))}
-        onShuffle={() => entry && void guarded(key, () => plan.shuffle(entry))}
-        onCooked={() => entry && void guarded(key, () => plan.change(entry, { cookedAt: entry.cookedAt ? null : new Date().toISOString() }))}
-        onRemove={() => entry && void guarded(key, () => plan.remove(entry))}
+        busy={busySlots.has(key)}
+        onLock={() => entry && save(plan.change(entry, { locked: !entry.locked }))}
+        onShuffle={() => entry && pick(key, (shown) => plan.shuffle(entry, shown))}
+        onCooked={() => entry && save(plan.change(entry, { cookedAt: entry.cookedAt ? null : new Date().toISOString() }))}
+        onRemove={() => entry && save(plan.remove(entry))}
         onFill={() =>
-          void guarded(key, () =>
+          pick(key, (shown) =>
             plan.fill(
               { days: [day], meals: [meal], mode: "fill", useHub: plan.prefs.useHub, leftovers: false, adjust: {} },
-              { date: day, meal },
+              { onlySlot: { date: day, meal }, onShown: shown },
             ),
           )
         }

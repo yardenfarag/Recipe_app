@@ -13,8 +13,8 @@ type Props = {
   open: boolean;
   tags: string[];
   onClose: () => void;
-  /** Saves the tags. Throws when saving failed; the dialog stays open and says so. */
-  onSave: (tags: string[]) => Promise<void>;
+  /** Shows the tags and saves them. The dialog closes at once. */
+  onSave: (tags: string[]) => void;
 };
 
 /**
@@ -22,10 +22,9 @@ type Props = {
  * set by hand are kept when Pinch recalculates after an edit (ADR 018).
  */
 export function EditTagsDialog({ open, tags, onClose, onSave }: Props) {
-  const [saving, setSaving] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !saving && onClose()}>
-      {open ? <Body tags={tags} onClose={onClose} onSave={onSave} saving={saving} setSaving={setSaving} /> : null}
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      {open ? <Body tags={tags} onClose={onClose} onSave={onSave} /> : null}
     </Dialog>
   );
 }
@@ -34,14 +33,11 @@ function Body({
   tags,
   onClose,
   onSave,
-  saving,
-  setSaving,
-}: Omit<Props, "open"> & { saving: boolean; setSaving: (saving: boolean) => void }) {
+}: Omit<Props, "open">) {
   const { t } = useTranslation();
   const inputId = useId();
   const [draft, setDraft] = useState(() => normalizeRecipeTags(tags));
   const [input, setInput] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   function add(event: FormEvent) {
     event.preventDefault();
@@ -50,18 +46,10 @@ function Body({
     setInput("");
   }
 
-  async function save() {
-    setSaving(true);
-    setError(null);
-    try {
-      // Text still in the box counts, so "type, then Save" doesn't lose it.
-      await onSave(normalizeRecipeTags(input.trim() ? [...draft, input] : draft));
-      onClose();
-    } catch {
-      setError(t("tags.saveFailed"));
-    } finally {
-      setSaving(false);
-    }
+  function save() {
+    // Text still in the box counts, so "type, then Save" doesn't lose it.
+    onSave(normalizeRecipeTags(input.trim() ? [...draft, input] : draft));
+    onClose();
   }
 
   return (
@@ -70,11 +58,11 @@ function Body({
       footer={
         <>
           <DialogClose asChild>
-            <Button variant="ghost" trackId="tags.edit.cancel" disabled={saving}>
+            <Button variant="ghost" trackId="tags.edit.cancel">
               {t("common.cancel")}
             </Button>
           </DialogClose>
-          <Button trackId="tags.edit.save" busy={saving} onClick={() => void save()}>
+          <Button trackId="tags.edit.save" onClick={save}>
             {t("common.save")}
           </Button>
         </>
@@ -122,11 +110,6 @@ function Body({
           {t("avoid.add")}
         </Button>
       </form>
-      {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
     </DialogContent>
   );
 }

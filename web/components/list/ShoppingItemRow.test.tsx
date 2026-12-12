@@ -24,7 +24,7 @@ function renderRow(overrides: Partial<ShoppingItemRowProps> = {}) {
     language: "en",
     duplicateCount: 0,
     onToggle: vi.fn(),
-    onSave: vi.fn().mockResolvedValue(undefined),
+    onSave: vi.fn(),
     onRemove: vi.fn(),
     onKeepAtHome: vi.fn(),
     onCombine: vi.fn(),

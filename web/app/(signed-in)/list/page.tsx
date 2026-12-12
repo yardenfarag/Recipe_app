@@ -11,7 +11,6 @@ import { isShared, memberWhoAdded } from "@shared/lib/household";
 import { placeForAisle } from "@shared/lib/pantry";
 import { shoppingAisleForName } from "@shared/lib/shoppingAisles";
 import { getDuplicateNameCounts, normalizeShoppingName } from "@shared/lib/shoppingListMerge";
-import { upsertPantryItems } from "@shared/lib/supabase/pantry";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 import type { ShoppingListItem } from "@shared/types/shoppingList";
@@ -34,6 +33,7 @@ import { useHousehold } from "@/lib/household/HouseholdProvider";
 import { displayOrder, groupShoppingList, neighbourId } from "@/lib/list/shoppingListView";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
 import { useShoppingList, type ItemPatch } from "@/lib/list/useShoppingList";
+import { pantryFor } from "@/lib/pantry/usePantry";
 
 type Notice = { message: string; action?: { label: string; trackId: string; run: () => Promise<void> } };
 type Confirm = { kind: "checked" } | { kind: "all" } | { kind: "combine"; name: string; count: number } | null;
@@ -50,7 +50,7 @@ export default function ListPage() {
   const { t } = useTranslation();
   const { language } = useLanguage();
   const unitLanguage = resolveCulinaryLanguage(language);
-  const { items, loading, error, refresh, add, combineDuplicates, toggleChecked, updateItem, removeItem, restoreItem, clearChecked, clearAll } =
+  const { items, loading, error, refresh, add, merge, combineDuplicates, toggleChecked, updateItem, removeItem, restoreItem, clearChecked, clearAll } =
     useShoppingList();
   const { keepStaple, dropStaple, isStaple } = usePantryStaples();
   const { user } = useAuth();
@@ -105,40 +105,41 @@ export default function ListPage() {
     [t],
   );
 
+  /** A change that failed has nothing to undo or follow up on. A newer notice stays. */
+  const takeBack = useCallback((offer: Notice | null) => setNotice((current) => (current === offer ? null : current)), []);
+
   const toggle = useCallback(
     (item: ShoppingListItem) => {
       passFocusOn(item, true);
-      const bought = !item.checked;
-      toggleChecked(item.id)
-        .then(() => {
-          // Just bought, and not at home yet: offer to put it in the pantry (PIN-181). One tap, never automatic.
-          if (!bought || !user || isStaple(item.name)) return;
-          const aisle = shoppingAisleForName(item.name);
-          setNotice({
-            message: t("pantry.bought.prompt", { name: item.name }),
-            action: {
-              label: t("pantry.bought.add"),
-              trackId: "shopping_list.notice.add_to_pantry",
-              run: async () => {
-                await upsertPantryItems(user.id, [{ name: item.name, place: placeForAisle(aisle), aisle, source: "shopping_list" }]);
-                showToast(t("pantry.bought.added", { name: item.name }));
-              },
+      const saved = toggleChecked(item.id);
+      // Just bought, and not at home yet: offer to put it in the pantry (PIN-181). One tap, never automatic.
+      let offer: Notice | null = null;
+      if (!item.checked && user && !isStaple(item.name)) {
+        const aisle = shoppingAisleForName(item.name);
+        offer = {
+          message: t("pantry.bought.prompt", { name: item.name }),
+          action: {
+            label: t("pantry.bought.add"),
+            trackId: "shopping_list.notice.add_to_pantry",
+            run: async () => {
+              showToast(t("pantry.bought.added", { name: item.name }));
+              await pantryFor(user.id).add([{ name: item.name, place: placeForAisle(aisle), aisle, source: "shopping_list" }]);
             },
-          });
-        })
-        .catch(failed("list.updateFailed"));
+          },
+        };
+        setNotice(offer);
+      }
+      saved.catch((caught) => {
+        takeBack(offer);
+        failed("list.updateFailed")(caught);
+      });
     },
-    [failed, isStaple, passFocusOn, t, toggleChecked, user],
+    [failed, isStaple, passFocusOn, t, takeBack, toggleChecked, user],
   );
 
   const save = useCallback(
-    async (item: ShoppingListItem, patch: ItemPatch) => {
-      try {
-        await updateItem(item.id, patch);
-      } catch (caught) {
-        failed("list.updateFailed")(caught);
-        throw caught;
-      }
+    (item: ShoppingListItem, patch: ItemPatch) => {
+      updateItem(item.id, patch).catch(failed("list.updateFailed"));
     },
     [failed, updateItem],
   );
@@ -146,63 +147,67 @@ export default function ListPage() {
   const remove = useCallback(
     (item: ShoppingListItem) => {
       passFocusOn(item, false);
-      removeItem(item.id)
-        .then(() =>
-          setNotice({
-            message: t("web.list.removed", { name: item.name }),
-            action: { label: t("web.list.undo"), trackId: "shopping_list.notice.undo_remove", run: () => restoreItem(item) },
-          }),
-        )
-        .catch(failed("list.removeFailed"));
+      const offer: Notice = {
+        message: t("web.list.removed", { name: item.name }),
+        action: { label: t("web.list.undo"), trackId: "shopping_list.notice.undo_remove", run: () => restoreItem(item) },
+      };
+      const saved = removeItem(item.id);
+      setNotice(offer);
+      saved.catch((caught) => {
+        takeBack(offer);
+        failed("list.removeFailed")(caught);
+      });
     },
-    [failed, passFocusOn, removeItem, restoreItem, t],
+    [failed, passFocusOn, removeItem, restoreItem, t, takeBack],
   );
 
   const keepAtHome = useCallback(
     (item: ShoppingListItem) => {
       passFocusOn(item, false);
       keepStaple(item.name).catch(() => showToast(t("settings.kitchenSaveFailed"), "error"));
-      removeItem(item.id)
-        .then(() =>
-          setNotice({
-            message: t("list.pantrySaved", { name: item.name }),
-            action: {
-              label: t("web.list.undo"),
-              trackId: "shopping_list.notice.undo_keep_in_pantry",
-              run: async () => {
-                await Promise.all([dropStaple(item.name), restoreItem(item)]);
-              },
-            },
-          }),
-        )
-        .catch(failed("list.removeFailed"));
+      const offer: Notice = {
+        message: t("list.pantrySaved", { name: item.name }),
+        action: {
+          label: t("web.list.undo"),
+          trackId: "shopping_list.notice.undo_keep_in_pantry",
+          run: async () => {
+            await Promise.all([dropStaple(item.name), restoreItem(item)]);
+          },
+        },
+      };
+      const saved = removeItem(item.id);
+      setNotice(offer);
+      saved.catch((caught) => {
+        takeBack(offer);
+        failed("list.removeFailed")(caught);
+      });
     },
-    [dropStaple, failed, keepStaple, passFocusOn, removeItem, restoreItem, t],
+    [dropStaple, failed, keepStaple, passFocusOn, removeItem, restoreItem, t, takeBack],
   );
 
   const addManual = useCallback(
     async (name: string, quantity: number | null, unit: string | null) => {
+      const { alreadyOnList, saved } = add([{ name, quantity, unit }]);
+      const already = alreadyOnList[0];
+      const offer: Notice | null = already
+        ? {
+            message: t("list.alreadyListed", { name: already }),
+            action: { label: t("list.combineOneLine"), trackId: "shopping_list.notice.combine", run: () => combineDuplicates(already) },
+          }
+        : null;
+      setNotice(offer);
       try {
-        const result = await add([{ name, quantity, unit }], "append");
-        const already = result.alreadyOnList[0];
-        setNotice(
-          already
-            ? {
-                message: t("list.alreadyListed", { name: already }),
-                action: { label: t("list.combineOneLine"), trackId: "shopping_list.notice.combine", run: () => combineDuplicates(already) },
-              }
-            : null,
-        );
+        await saved;
       } catch (caught) {
+        takeBack(offer);
         failed("list.addFailed")(caught);
         throw caught;
       }
     },
-    [add, combineDuplicates, failed, t],
+    [add, combineDuplicates, failed, t, takeBack],
   );
 
-  // Moves by the rows on screen, from the one that has focus: a just-added item keeps a temporary id until its
-  // save returns, so looking it up by id could miss it.
+  // Moves by the rows on screen, from the one that has focus.
   const move = useCallback((_item: ShoppingListItem, to: MoveTarget) => {
     const rows = Array.from(document.querySelectorAll<HTMLButtonElement>("#main button[role=checkbox][data-list-item]"));
     const index = rows.findIndex((row) => row === document.activeElement);
@@ -361,7 +366,7 @@ export default function ListPage() {
         </div>
       )}
 
-      <AddFromRecipesDialog open={fromRecipesOpen} onOpenChange={setFromRecipesOpen} onAdd={(incoming) => add(incoming, "merge")} />
+      <AddFromRecipesDialog open={fromRecipesOpen} onOpenChange={setFromRecipesOpen} onAdd={merge} />
 
       <ConfirmDialog
         open={confirm?.kind === "checked"}
@@ -370,7 +375,7 @@ export default function ListPage() {
         description={t("list.clearCheckedBody", { count: checkedCount })}
         confirmLabel={t("list.clearChecked")}
         trackId="shopping_list.clear_checked_dialog"
-        onConfirm={() => clearChecked().catch(failed("list.clearFailed"))}
+        onConfirm={() => void clearChecked().catch(failed("list.clearFailed"))}
       />
       <ConfirmDialog
         open={confirm?.kind === "all"}
@@ -379,7 +384,7 @@ export default function ListPage() {
         description={t("list.deleteAllBody", { count: items.length })}
         confirmLabel={t("list.deleteAll")}
         trackId="shopping_list.clear_all_dialog"
-        onConfirm={() => clearAll().catch(failed("list.deleteFailed"))}
+        onConfirm={() => void clearAll().catch(failed("list.deleteFailed"))}
       />
       <ConfirmDialog
         open={confirm?.kind === "combine"}
@@ -391,7 +396,7 @@ export default function ListPage() {
         confirmVariant="primary"
         onConfirm={() => {
           if (confirm?.kind !== "combine") return;
-          return combineDuplicates(confirm.name).catch(failed("list.combineFailed"));
+          void combineDuplicates(confirm.name).catch(failed("list.combineFailed"));
         }}
       />
     </>
@@ -434,7 +439,6 @@ function Group({
 /** What just happened, with the one thing that undoes or follows it (Undo, Combine). Stays until dismissed. */
 function NoticeBar({ notice, onDismiss, onError }: { notice: Notice; onDismiss: () => void; onError: (caught: unknown) => void }) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState(false);
   return (
     <div role="status" className="flex items-center gap-3 rounded-2xl bg-warning-soft py-2 ps-4 pe-2 text-sm text-text">
       <Info aria-hidden className="h-4 w-4 shrink-0 text-warning" />
@@ -444,18 +448,10 @@ function NoticeBar({ notice, onDismiss, onError }: { notice: Notice; onDismiss: 
           variant="ghost"
           size="sm"
           trackId={notice.action.trackId}
-          busy={busy}
           className="text-warning"
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await notice.action?.run();
-              onDismiss();
-            } catch (caught) {
-              onError(caught);
-            } finally {
-              setBusy(false);
-            }
+          onClick={() => {
+            onDismiss();
+            notice.action?.run().catch(onError);
           }}
         >
           {notice.action.label}

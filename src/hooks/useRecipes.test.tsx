@@ -8,6 +8,7 @@ import { useEffect, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { libraryKey, queryClient, type LibraryData } from '@/lib/recipeCache';
+import { recipeChangesFor } from '@/lib/recipeChanges';
 import type { Recipe } from '@shared/types/recipe';
 
 import { useRecipes } from './useRecipes';
@@ -25,6 +26,7 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: h.user, loading: h.l
 vi.mock('@/hooks/useLanguagePreference', () => ({ useLanguagePreference: () => ({ language: 'en' }) }));
 vi.mock('@/lib/backfillRecipeThumbnails', () => ({ backfillRecipeThumbnails: async (rows: Recipe[]) => rows }));
 vi.mock('@/lib/guestRecipes', () => ({ getGuestRecipes: async () => [], setGuestRecipeFavorite: vi.fn() }));
+vi.mock('@shared/lib/supabase/recipeTranslations', () => ({ upsertRecipeTranslation: vi.fn() }));
 vi.mock('@/lib/savedCopyFile', () => ({
   savedCopyFile: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined },
 }));
@@ -34,6 +36,9 @@ vi.mock('@shared/lib/supabase/recipes', () => ({
   fetchRecipes: h.all,
   fetchRecipesPage: h.page,
   setRecipeFavorite: h.favorite,
+  renameRecipe: vi.fn(),
+  setRecipeTags: vi.fn(),
+  deleteRecipe: vi.fn(),
 }));
 
 const recipe = (id: string): Recipe =>
@@ -86,13 +91,22 @@ describe('useRecipes', () => {
     expect(result.current.loading).toBe(false);
   });
 
-  it('puts a heart back when it could not be saved', async () => {
+  it('shows a heart at once, through a visit that reads the old one, and puts it back when it could not be saved', async () => {
     keep([recipe('a')]);
     h.page.mockResolvedValue({ recipes: [recipe('a')], total: 1 });
-    h.favorite.mockRejectedValue(new TypeError('Network request failed'));
+    let fail: (err: Error) => void = () => undefined;
+    h.favorite.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     const { result } = await renderHook(() => useRecipes({ paged: true }), { wrapper });
+    let saving: Promise<void> = Promise.resolve();
     await act(async () => {
-      await expect(result.current.toggleFavorite(result.current.recipes[0])).rejects.toThrow();
+      saving = recipeChangesFor('user-1').toggleFavorite(result.current.recipes[0]);
+    });
+    expect(result.current.recipes[0].is_favorite).toBe(true);
+    await act(async () => result.current.refresh());
+    expect(result.current.recipes[0].is_favorite).toBe(true);
+    await act(async () => {
+      fail(new TypeError('Network request failed'));
+      await expect(saving).rejects.toThrow();
     });
     expect(result.current.recipes[0].is_favorite).toBe(false);
   });

@@ -14,7 +14,7 @@ import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { addRecipeIngredientsToList } from '@/hooks/useShoppingList';
 import { useTypography } from '@/hooks/useTypography';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
-import { saveFailedText } from '@/lib/failureText';
+import { toastSaveFailed } from '@/lib/failureText';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
 import { recipeCover } from '@shared/lib/recipeCover';
@@ -216,12 +216,12 @@ function PickPantryRow({ recipe, pantry }: { recipe: Recipe; pantry: PickPantry 
   const { user } = useAuth();
   const { system: measurementSystem } = useMeasurementPreference();
   const { units } = useUnitSystemPreference();
-  const [state, setState] = useState<'idle' | 'adding' | 'added'>('idle');
+  const [added, setAdded] = useState(false);
   const line = useMemo(() => pickPantryLine(recipe, pantry), [recipe, pantry]);
   if (!line) return null;
 
-  async function addMissing(missing: string[]) {
-    if (!user || state !== 'idle') return;
+  function addMissing(missing: string[]) {
+    if (!user || added) return;
     const wanted = new Set(missing);
     const ingredients = (recipe.ingredients ?? [])
       .filter((ing) => wanted.has(ing.name))
@@ -230,25 +230,22 @@ function PickPantryRow({ recipe, pantry }: { recipe: Recipe; pantry: PickPantry 
         return { name: ing.name, quantity: amount.quantity, unit: amount.unit };
       });
     if (ingredients.length === 0) return;
-    setState('adding');
-    try {
-      await addRecipeIngredientsToList(user.id, ingredients, recipe.id);
-      setState('added');
-      showToast(t('pantry.cook.added', { count: ingredients.length }));
-    } catch (err) {
-      setState('idle');
-      showToast(saveFailedText(err, t, t('addToList.failed')), 'error');
-    }
+    setAdded(true);
+    addRecipeIngredientsToList(user.id, ingredients, recipe.id).then(
+      () => showToast(t('pantry.cook.added', { count: ingredients.length })),
+      (err) => {
+        setAdded(false);
+        toastSaveFailed(err, t, t('addToList.failed'));
+      },
+    );
   }
 
   const pill = (label: string, trackId: string, onPress: () => void) => (
     <Pressable
       trackId={trackId}
       onPress={onPress}
-      disabled={state === 'adding'}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ busy: state === 'adding' }}
       hitSlop={{ top: 6, bottom: 6 }}
       style={({ pressed }) => ({
         height: 32,
@@ -257,7 +254,6 @@ function PickPantryRow({ recipe, pantry }: { recipe: Recipe; pantry: PickPantry 
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: withAlpha(photo.onScrim, pressed ? 0.28 : 0.16),
-        opacity: state === 'adding' ? 0.6 : 1,
       })}
     >
       <Text variant="caption" weight="semibold" tone="onScrim" numberOfLines={1}>
@@ -279,7 +275,7 @@ function PickPantryRow({ recipe, pantry }: { recipe: Recipe; pantry: PickPantry 
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }} pointerEvents="box-none">
       <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
         <KitIcon
-          icon={missing === 0 || state === 'added' ? 'checkmark-circle' : 'home-outline'}
+          icon={missing === 0 || added ? 'checkmark-circle' : 'home-outline'}
           size={16}
           color={photo.onScrim}
         />
@@ -287,9 +283,9 @@ function PickPantryRow({ recipe, pantry }: { recipe: Recipe; pantry: PickPantry 
           {missing === 0 ? t('pantry.cook.allThere') : t('pantry.cook.have', { have: line.have, total: line.total })}
         </Text>
       </View>
-      {missing > 0 && state !== 'added'
+      {missing > 0 && !added
         ? pill(t('web.library.addMissingCount', { count: missing }), 'library.tonight.add_missing', () => {
-            void addMissing(line.missing);
+            addMissing(line.missing);
           })
         : null}
     </View>

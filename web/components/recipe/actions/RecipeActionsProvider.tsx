@@ -24,7 +24,7 @@ import { normalizeRecipeTags } from "@shared/lib/recipeTags";
 import type { RecipeVariantKey } from "@shared/lib/recipeVariants";
 import { pantryItemsUsedBy } from "@shared/lib/pantry";
 import { fetchPantryItems } from "@shared/lib/supabase/pantry";
-import { isFirstCookEver, setRecipeCooked, setRecipeTags } from "@shared/lib/supabase/recipes";
+import { isFirstCookEver, setRecipeCooked } from "@shared/lib/supabase/recipes";
 import type { PantryItem } from "@shared/types/pantry";
 import type { SubstitutionAlternative } from "@shared/lib/supabase/suggestSubstitution";
 import type { TransformedRecipePayload } from "@shared/lib/supabase/transformRecipe";
@@ -50,6 +50,8 @@ import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
 import { useRemixDoneNotice } from "@/components/recipe/remix/useRemixDoneNotice";
 import { captureRecipeCooked } from "@/lib/analytics";
 import { useRecipeRecalc } from "@/lib/editor/useRecipeRecalc";
+import { patchLibrary } from "@/lib/library/libraryCache";
+import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useCollections } from "@/lib/library/useCollections";
 import {
   keptOriginalOf,
@@ -84,8 +86,8 @@ type Session = { original: OriginalContent; remix: { variant: RecipeVariantKey; 
  * translate, repair, share, "I cooked this", tags, collections and the shopping list. Wraps the page's RecipeView;
  * the header, the ingredients, the notices and the action bar read it through `useRecipeActions`.
  *
- * Every change is saved before the page shows it, so an action that fails leaves the recipe as it was and says why.
- * "I cooked this" is the one exception: it shows at once and is put back if saving fails.
+ * A change to the recipe's text is saved before the page shows it, so one that fails leaves the recipe as it was and
+ * says why. "I cooked this", tags and collections show at once and are put back if saving fails (PIN-199).
  */
 export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe; children: ReactNode }) {
   const { t } = useTranslation();
@@ -203,7 +205,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     // Cooking is what makes people save (and come back for) more recipes, so it is the number to watch.
     captureRecipeCooked({ from, again: Boolean(before.last_cooked_at) });
     const count = cookCountAfter(recipe, at);
-    replaceRecipe((current) => ({ ...current, last_cooked_at: at, cook_count: count }));
+    const shown = patchLibrary(recipe.id, { last_cooked_at: at, cook_count: count });
     setPhotoBefore(recipe.cook_photo_url ?? null);
     const firstTime = !before.last_cooked_at;
     let failed = false;
@@ -225,8 +227,9 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         else setUsedUp(used);
       })
       .catch(() => undefined);
-    queue.run(() => setRecipeCooked(recipe.id, { last_cooked_at: at, cook_note: before.cook_note ?? null })).catch(() => {
-      replaceRecipe((current) => ({ ...current, ...before }));
+    queue.run(() => setRecipeCooked(recipe.id, { last_cooked_at: at, cook_note: before.cook_note ?? null })).then(shown.saved, () => {
+      shown.saved();
+      patchLibrary(recipe.id, before).saved();
       failed = true;
       // Nothing to celebrate yet. The note instead: saving it tries the cook again.
       setDialog((current) => (current?.kind === "firstCook" ? { kind: "note", afterCook: true } : current));
@@ -245,13 +248,8 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     }));
   }
 
-  async function saveTags(tags: string[]) {
-    const normalized = normalizeRecipeTags(tags);
-    await queue.run(() => setRecipeTags(recipe.id, normalized));
-    replaceRecipe((current) => {
-      const locked = current.locked_fields ?? [];
-      return { ...current, tags: normalized, locked_fields: locked.includes("tags") ? locked : [...locked, "tags"] };
-    });
+  function saveTags(tags: string[]) {
+    recipeChanges.tag(recipe, normalizeRecipeTags(tags), queue.run).catch(() => showToast(t("tags.saveFailed"), "error"));
   }
 
   async function translate(language: RecipeLanguageCode): Promise<TranslateOutcome> {
@@ -377,7 +375,9 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         collections={collections}
         onClose={close}
         onCreate={createCollection}
-        onSave={setMembershipsForRecipe}
+        onSave={(recipeId, collectionIds) => {
+          setMembershipsForRecipe(recipeId, collectionIds).catch(() => showToast(t("library.couldNotUpdateCollections"), "error"));
+        }}
       />
       <AddToShoppingListDialog
         open={kind === "list"}

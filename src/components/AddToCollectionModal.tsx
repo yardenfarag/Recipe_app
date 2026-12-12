@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { SheetModal } from '@/components/SheetModal';
 import { TextInput } from '@/components/text-input';
@@ -10,12 +10,15 @@ import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
 import { HAIRLINE, KitIcon, Radii } from '@/components/ui/tokens';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
 import { saveFailedText } from '@/lib/failureText';
 import { logTap } from '@/lib/interactionLog';
+import { showToast } from '@shared/lib/toast';
 import { translateAppError } from '@shared/lib/translateAppError';
+import { isCollectionNameTaken } from '@shared/lib/uniqueNames';
 import type { RecipeCollection } from '@shared/types/collection';
 
 interface AddToCollectionModalProps {
@@ -23,10 +26,16 @@ interface AddToCollectionModalProps {
   collections: RecipeCollection[];
   selectedIds: string[];
   onClose: () => void;
-  onSave: (collectionIds: string[]) => Promise<void>;
-  onCreate: (name: string) => Promise<RecipeCollection>;
+  /** The collections it should be in, once the sheet has gone (iOS stall, PIN-207). Says so if saving fails. */
+  onSave: (collectionIds: string[]) => void;
+  /** The new one is in `collections` at once; `saved` settles once it is saved. */
+  onCreate: (name: string) => { collection: RecipeCollection; saved: Promise<void> };
 }
 
+/**
+ * Pick which collections a recipe is in. Ticking is only a draft until Save, which closes the sheet at once
+ * (PIN-199). A new collection can be made right here and is ticked for this recipe straight away.
+ */
 export function AddToCollectionModal({
   visible,
   collections,
@@ -40,22 +49,26 @@ export function AddToCollectionModal({
   const type = useTypography();
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [newName, setNewName] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const sheetGone = useAfterSheetDismiss();
   const [error, setError] = useState<string | null>(null);
-  const [localCollections, setLocalCollections] = useState<RecipeCollection[]>([]);
+  /** Nothing was changed here yet: the ticks follow what is known, which may still be loading. */
+  const untouched = useRef(true);
+  const open = useRef(visible);
+  open.current = visible;
 
   useEffect(() => {
     if (!visible) return;
-    setChecked(new Set(selectedIds));
-    setLocalCollections(collections);
+    untouched.current = true;
     setNewName('');
     setError(null);
-    setSaving(false);
-    setCreating(false);
-  }, [visible, selectedIds, collections]);
+  }, [visible]);
+
+  useEffect(() => {
+    if (visible && untouched.current) setChecked(new Set(selectedIds));
+  }, [visible, selectedIds]);
 
   function toggle(id: string) {
+    untouched.current = false;
     setChecked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -64,38 +77,41 @@ export function AddToCollectionModal({
     });
   }
 
-  async function handleCreate() {
-    const trimmed = newName.trim();
-    if (!trimmed) return;
-    setCreating(true);
-    setError(null);
-    try {
-      const created = await onCreate(trimmed);
-      setLocalCollections((prev) => [...prev, created]);
-      setChecked((prev) => new Set([...prev, created.id]));
-      setNewName('');
-    } catch (err) {
-      const message = saveFailedText(err, t, translateAppError(err, t, 'library.couldNotCreateCollection'));
-      setError(message);
-      announce(message);
-    } finally {
-      setCreating(false);
-    }
+  function say(message: string) {
+    setError(message);
+    announce(message);
   }
 
-  async function handleSave() {
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave([...checked]);
-      onClose();
-    } catch (err) {
-      const message = saveFailedText(err, t, translateAppError(err, t, 'library.couldNotUpdateCollections'));
-      setError(message);
-      announce(message);
-    } finally {
-      setSaving(false);
+  function handleCreate() {
+    const name = newName.trim();
+    if (!name) return;
+    if (isCollectionNameTaken(collections, name)) {
+      say(t('library.collectionNameTaken'));
+      return;
     }
+    setError(null);
+    const { collection, saved } = onCreate(name);
+    untouched.current = false;
+    setChecked((prev) => new Set([...prev, collection.id]));
+    setNewName('');
+    saved.catch((err) => {
+      const message = saveFailedText(err, t, translateAppError(err, t, 'library.couldNotCreateCollection'));
+      // The sheet is closed by now: the toast can be seen, and the error in here can't.
+      if (!open.current) {
+        showToast(message, 'error');
+        return;
+      }
+      // The name back in the field, unless another one is being typed there.
+      setNewName((typed) => typed || name);
+      say(message);
+    });
+  }
+
+  function handleSave() {
+    // Only the ones that are there: a new one that couldn't be made is gone from the list again.
+    const ids = collections.filter((collection) => checked.has(collection.id)).map((collection) => collection.id);
+    sheetGone.run(() => onSave(ids));
+    onClose();
   }
 
   return (
@@ -103,15 +119,15 @@ export function AddToCollectionModal({
       trackId="add_to_collection.sheet"
       visible={visible}
       onClose={onClose}
+      onDismiss={sheetGone.onDismiss}
       title={t('library.addToCollection')}
       headerRight={
         <Button
           variant="secondary"
           size="sm"
           trackId="add_to_collection.save"
-          busy={saving}
           accessibilityLabel={t('common.save')}
-          onPress={() => void handleSave()}
+          onPress={handleSave}
         >
           {t('common.save')}
         </Button>
@@ -123,12 +139,12 @@ export function AddToCollectionModal({
         keyboardShouldPersistTaps="handled"
       >
         <Tile style={{ paddingHorizontal: 16 }}>
-          {localCollections.length === 0 ? (
+          {collections.length === 0 ? (
             <Text variant="bodySmall" tone="muted" style={{ paddingVertical: 16 }}>
               {t('library.noCollectionsYet')}
             </Text>
           ) : (
-            localCollections.map((collection, index) => {
+            collections.map((collection, index) => {
               const isOn = checked.has(collection.id);
               const count = collection.recipeIds.length;
               const countText = t('library.recipeCount', { count });
@@ -147,7 +163,7 @@ export function AddToCollectionModal({
                       gap: 12,
                       minHeight: 60,
                       paddingVertical: 10,
-                      borderBottomWidth: index < localCollections.length - 1 ? HAIRLINE : 0,
+                      borderBottomWidth: index < collections.length - 1 ? HAIRLINE : 0,
                       borderBottomColor: colors.border,
                     },
                     pressed ? { opacity: 0.8 } : null,
@@ -208,23 +224,17 @@ export function AddToCollectionModal({
               returnKeyType="done"
               onSubmitEditing={() => {
                 logTap('add_to_collection.create.submit_key');
-                void handleCreate();
+                handleCreate();
               }}
             />
-            {creating ? (
-              <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-                <ActivityIndicator color={colors.primaryText} accessibilityLabel={t('a11y.createCollection')} />
-              </View>
-            ) : (
-              <IconButton
-                variant="tile"
-                icon="add"
-                label={t('a11y.createCollection')}
-                trackId="add_to_collection.create"
-                onPress={() => void handleCreate()}
-                style={{ width: 48, height: 48 }}
-              />
-            )}
+            <IconButton
+              variant="tile"
+              icon="add"
+              label={t('a11y.createCollection')}
+              trackId="add_to_collection.create"
+              onPress={handleCreate}
+              style={{ width: 48, height: 48 }}
+            />
           </View>
         </View>
 

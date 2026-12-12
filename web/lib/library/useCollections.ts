@@ -1,106 +1,54 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
-import {
-  addRecipeToCollection,
-  createCollection as createRemote,
-  deleteCollection as deleteRemote,
-  fetchCollections,
-  renameCollection as renameRemote,
-  setRecipeCollectionMembership,
-} from "@shared/lib/supabase/collections";
-import type { RecipeCollection } from "@shared/types/collection";
+import { createCollectionsStore } from "@shared/lib/collectionsStore";
+import { perUser } from "@shared/lib/perUser";
 
 import { useAuth } from "@/components/AuthProvider";
-import { readCollections, writeCollections } from "@/lib/library/libraryCache";
+
+/** The signed-in person's collections, one copy for every screen. */
+export const collectionsFor = perUser(() => createCollectionsStore("server"));
+/** Stands in until the session is known. Never read or changed. */
+const nobodys = createCollectionsStore("server");
 
 /**
- * The signed-in person's collections, each with the ids of the recipes in it. Changes show at once. Coming back
- * shows the ones from last time while they refresh (lib/library/libraryCache.ts).
+ * The signed-in person's collections, each with the ids of the recipes in it. Changes show at once and are put back
+ * if saving fails (shared/lib/collectionsStore.ts, PIN-199); the promise then rejects, for the screen to say so. All
+ * screens share one copy, kept while the app is open: coming back shows it while it refreshes.
  */
 export function useCollections() {
   const { user } = useAuth();
   const userId = user?.id;
-  const [remembered] = useState(() => (userId ? readCollections(userId) : null));
-  const [collections, setCollections] = useState<RecipeCollection[]>(() => remembered ?? []);
-  const [loading, setLoading] = useState(!remembered);
+  const store = userId ? collectionsFor(userId) : nobodys;
+  const collections = useSyncExternalStore(store.subscribe, store.get, store.get);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!userId) return;
-    setError(null);
     try {
-      setCollections(await fetchCollections());
+      await store.refresh();
+      setError(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "load failed");
-    } finally {
-      setLoading(false);
     }
-  }, [userId]);
+  }, [store, userId]);
 
   useEffect(() => {
+    // Loads from the network, so state is set after the response.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, [refresh]);
 
-  useEffect(() => {
-    if (userId && !loading) writeCollections(userId, collections);
-  }, [userId, loading, collections]);
-
-  const createCollection = useCallback(async (name: string) => {
-    const created = await createRemote(name.trim());
-    setCollections((previous) => [...previous, created]);
-    return created;
-  }, []);
-
-  const renameCollection = useCallback(async (id: string, name: string) => {
-    const trimmed = name.trim();
-    await renameRemote(id, trimmed);
-    setCollections((previous) => previous.map((c) => (c.id === id ? { ...c, name: trimmed } : c)));
-  }, []);
-
-  const deleteCollection = useCallback(async (id: string) => {
-    await deleteRemote(id);
-    setCollections((previous) => previous.filter((c) => c.id !== id));
-  }, []);
-
-  /** Puts a recipe in exactly these collections. */
-  const setMembershipsForRecipe = useCallback(async (recipeId: string, collectionIds: string[]) => {
-    await setRecipeCollectionMembership(recipeId, collectionIds);
-    const wanted = new Set(collectionIds);
-    setCollections((previous) =>
-      previous.map((c) => {
-        const without = c.recipeIds.filter((id) => id !== recipeId);
-        return { ...c, recipeIds: wanted.has(c.id) ? [...without, recipeId] : without };
-      }),
-    );
-  }, []);
-
-  /** Adds recipes to a collection. If it stops part-way, the ones already added show, and it throws. */
-  const addRecipesToCollection = useCallback(async (collectionId: string, recipeIds: string[]) => {
-    const added: string[] = [];
-    try {
-      for (const recipeId of recipeIds) {
-        await addRecipeToCollection(collectionId, recipeId);
-        added.push(recipeId);
-      }
-    } finally {
-      setCollections((previous) =>
-        previous.map((c) => (c.id === collectionId ? { ...c, recipeIds: [...c.recipeIds.filter((id) => !added.includes(id)), ...added] } : c)),
-      );
-    }
-  }, []);
-
   return {
     collections,
-    loading,
+    loading: !store.isLoaded() && error === null,
     error,
     refresh,
-    createCollection,
-    renameCollection,
-    deleteCollection,
-    setMembershipsForRecipe,
-    addRecipesToCollection,
+    createCollection: store.create,
+    renameCollection: store.rename,
+    deleteCollection: store.remove,
+    setMembershipsForRecipe: store.setForRecipe,
+    addRecipesToCollection: store.addRecipes,
   };
 }

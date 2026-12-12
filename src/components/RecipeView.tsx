@@ -63,12 +63,13 @@ import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { useAuth } from '@/hooks/useAuth';
 import { announce } from '@/lib/a11y';
+import { toastSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
 import { captureRecipeCooked, type RecipeCookedFrom } from '@/lib/analytics';
 import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
-import { isFirstGuestCookEver, setGuestRecipeTags } from '@/lib/guestRecipes';
+import { isFirstGuestCookEver } from '@/lib/guestRecipes';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { pickIngredientAmount, scaleIngredient, scaleIngredients } from '@shared/lib/ingredientAmounts';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
@@ -81,7 +82,7 @@ import { recipeCover } from '@shared/lib/recipeCover';
 import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
-import { patchSavedRecipe } from '@/lib/recipeCache';
+import { recipeChangesFor } from '@/lib/recipeChanges';
 import { getRecipePlatformLabel, getRecipeVideoInfo } from '@/lib/recipeVideo';
 import { recordCookForReviewPrompt } from '@/lib/reviewPrompt';
 import { getCalorieDisplay } from '@shared/lib/recipeCalories';
@@ -110,7 +111,6 @@ import { ExtractedRecipe } from '@/lib/supabase/extractRecipe';
 import { createRecipeShare } from '@shared/lib/supabase/recipeShare';
 import { REPAIR_ERROR_KEYS, serverErrorText, SHARE_ERROR_KEYS } from '@shared/lib/serverErrors';
 import { showToast } from '@shared/lib/toast';
-import { setRecipeTags } from '@shared/lib/supabase/recipes';
 import { repairRecipe, repairRequestKey, settleRepairRecipe } from '@/lib/supabase/repairRecipe';
 import type { RepairedRecipePayload } from '@/lib/supabase/repairRecipe';
 import { SubstitutionAlternative } from '@shared/lib/supabase/suggestSubstitution';
@@ -2040,7 +2040,7 @@ export function RecipeView({
         ingredients={scaledIngredients}
         language={activeLanguage}
         onClose={() => setShoppingListModalOpen(false)}
-        onConfirm={async (selected) => {
+        onConfirm={(selected) => {
           const normalized = selected.map((ing) => {
             const converted = pickIngredientAmount(ing, measurementSystem, units);
             const unknown = ingredientAmountIsUnknown(ing, measurementSystem);
@@ -2050,16 +2050,17 @@ export function RecipeView({
               unit: converted.unit,
             };
           });
-          const result = await addFromRecipe(normalized, recipeId);
-          const dupNote =
-            result.alreadyOnList.length === 0
-              ? ''
-              : result.alreadyOnList.length === 1
-                ? `\n\n${t('recipe.alreadyOnListNamed', { name: result.alreadyOnList[0] })}`
-                : `\n\n${t('recipe.alreadyOnList', { count: result.alreadyOnList.length })}`;
-          Alert.alert(
-            t('recipe.addedToList'),
-            `${t('recipe.addedToListBody', { count: selected.length })}${dupNote}`,
+          const { alreadyOnList, saved } = addFromRecipe(normalized, recipeId);
+          const note =
+            alreadyOnList.length === 0
+              ? null
+              : alreadyOnList.length === 1
+                ? t('recipe.alreadyOnListNamed', { name: alreadyOnList[0] })
+                : t('recipe.alreadyOnList', { count: alreadyOnList.length });
+          const added = t('recipe.addedToListBody', { count: selected.length });
+          saved.then(
+            () => showToast(note ? `${added} ${note}` : added),
+            (err) => toastSaveFailed(err, t, t('addToList.failed')),
           );
         }}
       />
@@ -2068,17 +2069,15 @@ export function RecipeView({
         visible={editTagsOpen}
         tags={tags}
         onClose={() => setEditTagsOpen(false)}
-        onSave={async (nextTags) => {
+        onSave={(nextTags) => {
           if (!recipeId) return;
-          if (recipeId.startsWith('guest-')) {
-            await setGuestRecipeTags(recipeId, nextTags);
-          } else {
-            await setRecipeTags(recipeId, nextTags);
-            if (user) patchSavedRecipe(user.id, recipeId, { tags: nextTags });
-          }
-        }}
-        onSaved={(nextTags) => {
-          if (recipeId) setTags(nextTags);
+          setTags(nextTags);
+          recipeChangesFor(user?.id)
+            .tag({ id: recipeId, tags, locked_fields: recipe.locked_fields }, nextTags)
+            .catch((err) => {
+              setTags(tags);
+              toastSaveFailed(err, t, t('tags.saveFailed'));
+            });
         }}
       />
 
@@ -2089,8 +2088,10 @@ export function RecipeView({
           selectedIds={recipeCollections.map((c) => c.id)}
           onClose={() => setCollectionModalOpen(false)}
           onCreate={createCollection}
-          onSave={async (ids) => {
-            await setMembershipsForRecipe(recipeId, ids);
+          onSave={(ids) => {
+            setMembershipsForRecipe(recipeId, ids).catch((err) =>
+              toastSaveFailed(err, t, t('library.couldNotUpdateCollections')),
+            );
           }}
         />
       ) : null}

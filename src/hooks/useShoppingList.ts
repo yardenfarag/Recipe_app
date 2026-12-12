@@ -1,406 +1,95 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useHouseholdChange } from '@/hooks/useHousehold';
-import {
-  getGuestShoppingList,
-  setGuestShoppingList,
-} from '@/lib/guestShoppingList';
-import {
-  appendToShoppingList,
-  combineDuplicatesForName,
-  mergeIntoShoppingList,
-  sortShoppingListItems,
-} from '@shared/lib/shoppingListMerge';
-import {
-  clearShoppingList,
-  deleteCheckedShoppingListItems,
-  deleteShoppingListItem,
-  fetchShoppingList,
-  syncMergedShoppingList,
-  updateShoppingListItem,
-} from '@shared/lib/supabase/shoppingList';
-import type {
-  ShoppingListIncomingItem,
-  ShoppingListItem,
-} from '@shared/types/shoppingList';
+import { getGuestShoppingList, setGuestShoppingList } from '@/lib/guestShoppingList';
+import { perUser } from '@shared/lib/perUser';
+import { createShoppingListStore } from '@shared/lib/shoppingListStore';
+import type { ShoppingListIncomingItem } from '@shared/types/shoppingList';
 
-export type AddShoppingItemsResult = {
-  items: ShoppingListItem[];
-  /** Names that were already on the list before this add. */
-  alreadyOnList: string[];
-};
+const GUEST = 'guest';
 
-export type MergeFromRecipesResult = {
-  items: ShoppingListItem[];
-  addedCount: number;
-  mergedCount: number;
-};
+/** One list for every screen: the household's from the server, a guest's from this phone. */
+const listFor = perUser((userId) =>
+  createShoppingListStore(
+    userId === GUEST ? { device: { read: getGuestShoppingList, write: setGuestShoppingList } } : { userId },
+  ),
+);
 
-/** PostgREST's answer to saving a line that isn't there any more (someone else in the household removed it). */
-function removedMeanwhile(err: unknown): boolean {
-  return (err as { code?: string } | null)?.code === 'PGRST116';
+type RecipeIngredient = { name: string; quantity: number; unit: string };
+
+function linesOf(ingredients: RecipeIngredient[], recipeId?: string): ShoppingListIncomingItem[] {
+  return ingredients.map((ing) => ({
+    name: ing.name,
+    quantity: Number.isFinite(ing.quantity) && ing.quantity > 0 ? ing.quantity : null,
+    unit: ing.unit?.trim() ? ing.unit : null,
+    sourceRecipeId: recipeId,
+  }));
 }
 
 /**
  * Adds a recipe's ingredients to a signed-in person's list from a screen that doesn't show the list (Tonight's pick,
- * PIN-195), so that screen doesn't read the list on every visit. Appended like addFromRecipe. The List tab reads the
- * list again when it comes into view.
+ * PIN-195), so that screen doesn't read the list on every visit. Rejects if they couldn't be saved.
  */
-export async function addRecipeIngredientsToList(
-  userId: string,
-  ingredients: { name: string; quantity: number; unit: string }[],
-  recipeId: string,
-): Promise<void> {
-  const previous = await fetchShoppingList();
-  const { items } = appendToShoppingList(
-    previous,
-    ingredients.map((ing) => ({
-      name: ing.name,
-      quantity: Number.isFinite(ing.quantity) && ing.quantity > 0 ? ing.quantity : null,
-      unit: ing.unit?.trim() ? ing.unit : null,
-      sourceRecipeId: recipeId,
-    })),
-  );
-  await syncMergedShoppingList(userId, previous, sortShoppingListItems(items));
+export function addRecipeIngredientsToList(userId: string, ingredients: RecipeIngredient[], recipeId: string): Promise<void> {
+  return listFor(userId).add(linesOf(ingredients, recipeId)).saved;
 }
 
 /**
- * Loads the shopping list for guest (AsyncStorage) or signed-in (Supabase)
- * users. Adds always append (duplicates allowed); combine is opt-in.
- *
- * A signed-in person's list is their household's (docs/adr/034-households.md): when someone else changes it, the
- * list is read again. While a change of this phone's own is still saving, that read waits until it has landed, so
- * it can't undo what was just ticked, edited or removed on screen.
+ * The shopping list of a guest (on this phone) or a signed-in person (their household's, docs/adr/034-households.md).
+ * Every change shows at once and is put back if saving fails (shared/lib/shoppingListStore.ts, PIN-199); the promise
+ * then rejects, for the screen to say so. Adds always append (duplicates allowed); combining is opt-in. Read again
+ * when the screen comes to the front and when someone else in the household changes the list.
  */
 export function useShoppingList() {
   const { user, migrationStatus } = useAuth();
-  const [items, setItems] = useState<ShoppingListItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const list = listFor(user?.id ?? GUEST);
+  const items = useSyncExternalStore(list.subscribe, list.get);
   const [error, setError] = useState<string | null>(null);
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
-  // Saves in flight, and whether someone else's change is waiting for them to finish.
-  const pendingRef = useRef(0);
-  const staleRef = useRef(false);
+  // A guest's list is on its way to the account.
+  const moving = Boolean(user) && migrationStatus === 'running';
 
   const refresh = useCallback(async () => {
-    setError(null);
     try {
-      const data = user ? await fetchShoppingList() : await getGuestShoppingList();
-      setItems(sortShoppingListItems(data));
+      await list.refresh();
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your shopping list.');
-    } finally {
-      setLoading(false);
     }
-  }, [user]);
-
-  const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
-
-  /** Runs a save; a household refresh that arrives meanwhile waits until no save is in flight. */
-  const track = useCallback(async <T,>(save: () => Promise<T>): Promise<T> => {
-    pendingRef.current += 1;
-    try {
-      return await save();
-    } finally {
-      pendingRef.current -= 1;
-      if (pendingRef.current === 0 && staleRef.current) {
-        staleRef.current = false;
-        void refreshRef.current();
-      }
-    }
-  }, []);
-
-  useHouseholdChange('list', () => {
-    if (!user) return;
-    if (pendingRef.current > 0) staleRef.current = true;
-    else void refresh();
-  });
-
-  const persistList = useCallback(
-    async (previous: ShoppingListItem[], next: ShoppingListItem[]) =>
-      track(async () => {
-        const sorted = sortShoppingListItems(next);
-        if (user) {
-          const saved = await syncMergedShoppingList(user.id, previous, sorted);
-          setItems(sortShoppingListItems(saved));
-          return saved;
-        }
-        await setGuestShoppingList(sorted);
-        setItems(sorted);
-        return sorted;
-      }),
-    [track, user],
-  );
-
-  const addItems = useCallback(
-    async (incoming: ShoppingListIncomingItem[]): Promise<AddShoppingItemsResult> => {
-      const previous = user ? await fetchShoppingList() : await getGuestShoppingList();
-      const { items: next, alreadyOnList } = appendToShoppingList(previous, incoming);
-      const saved = await persistList(previous, next);
-      return { items: saved, alreadyOnList };
-    },
-    [persistList, user],
-  );
-
-  const addManual = useCallback(
-    async (name: string, quantity: number | null, unit: string | null) => {
-      return addItems([{ name, quantity, unit }]);
-    },
-    [addItems],
-  );
-
-  const addFromRecipe = useCallback(
-    async (
-      ingredients: { name: string; quantity: number; unit: string }[],
-      recipeId?: string,
-    ) => {
-      return addItems(
-        ingredients.map((ing) => ({
-          name: ing.name,
-          quantity: Number.isFinite(ing.quantity) && ing.quantity > 0 ? ing.quantity : null,
-          unit: ing.unit?.trim() ? ing.unit : null,
-          sourceRecipeId: recipeId,
-        })),
-      );
-    },
-    [addItems],
-  );
-
-  /**
-   * Flatten ingredients from multiple recipes and stack matching name+unit
-   * lines onto the current list (unlike append-only addFromRecipe).
-   */
-  const addFromRecipes = useCallback(
-    async (
-      recipes: {
-        id: string;
-        ingredients: { name: string; quantity: number; unit: string }[];
-      }[],
-    ): Promise<MergeFromRecipesResult> => {
-      const incoming: ShoppingListIncomingItem[] = [];
-      for (const recipe of recipes) {
-        for (const ing of recipe.ingredients) {
-          incoming.push({
-            name: ing.name,
-            quantity: Number.isFinite(ing.quantity) && ing.quantity > 0 ? ing.quantity : null,
-            unit: ing.unit?.trim() ? ing.unit : null,
-            sourceRecipeId: recipe.id,
-          });
-        }
-      }
-
-      const previous = user ? await fetchShoppingList() : await getGuestShoppingList();
-      const { items: next, addedCount, mergedCount } = mergeIntoShoppingList(
-        previous,
-        incoming,
-      );
-      const saved = await persistList(previous, next);
-      return { items: saved, addedCount, mergedCount };
-    },
-    [persistList, user],
-  );
-
-  const combineDuplicates = useCallback(
-    async (name: string) => {
-      const previous = user ? await fetchShoppingList() : await getGuestShoppingList();
-      const next = combineDuplicatesForName(previous, name);
-      if (next.length === previous.length) return previous;
-      return persistList(previous, next);
-    },
-    [persistList, user],
-  );
-
-  /** Someone else in the household removed this line while it was being saved: it's gone, not an error. */
-  const dropRemoved = useCallback(
-    (id: string) => {
-      itemsRef.current = itemsRef.current.filter((item) => item.id !== id);
-      setItems(itemsRef.current);
-      void refresh();
-    },
-    [refresh],
-  );
-
-  const toggleChecked = useCallback(
-    async (id: string) => {
-      const now = new Date().toISOString();
-      const previous = itemsRef.current;
-      const next = sortShoppingListItems(
-        previous.map((item) =>
-          item.id === id ? { ...item, checked: !item.checked, updated_at: now } : item,
-        ),
-      );
-      itemsRef.current = next;
-      setItems(next);
-
-      await track(async () => {
-        try {
-          const target = next.find((item) => item.id === id);
-          if (!target) return;
-          if (user) {
-            await updateShoppingListItem(target);
-          } else {
-            await setGuestShoppingList(next);
-          }
-        } catch (err) {
-          if (removedMeanwhile(err)) return dropRemoved(id);
-          itemsRef.current = previous;
-          setItems(previous);
-          throw err;
-        }
-      });
-    },
-    [dropRemoved, track, user],
-  );
-
-  const updateItem = useCallback(
-    async (
-      id: string,
-      patch: { name?: string; quantity?: number | null; unit?: string | null },
-    ) => {
-      const now = new Date().toISOString();
-      const previous = itemsRef.current;
-      const next = sortShoppingListItems(
-        previous.map((item) => {
-          if (item.id !== id) return item;
-          return {
-            ...item,
-            name: patch.name?.trim() ? patch.name.trim() : item.name,
-            quantity: patch.quantity !== undefined ? patch.quantity : item.quantity,
-            unit:
-              patch.unit !== undefined
-                ? patch.unit?.trim()
-                  ? patch.unit.trim()
-                  : null
-                : item.unit,
-            updated_at: now,
-          };
-        }),
-      );
-      itemsRef.current = next;
-      setItems(next);
-
-      await track(async () => {
-        try {
-          const target = next.find((item) => item.id === id);
-          if (!target) return;
-          if (user) {
-            await updateShoppingListItem(target);
-          } else {
-            await setGuestShoppingList(next);
-          }
-        } catch (err) {
-          if (removedMeanwhile(err)) return dropRemoved(id);
-          itemsRef.current = previous;
-          setItems(previous);
-          throw err;
-        }
-      });
-    },
-    [dropRemoved, track, user],
-  );
-
-  const removeItem = useCallback(
-    async (id: string) => {
-      const previous = itemsRef.current;
-      const next = previous.filter((item) => item.id !== id);
-      itemsRef.current = next;
-      setItems(next);
-
-      await track(async () => {
-        try {
-          if (user) {
-            // Client-generated ids are local-only until sync; skip cloud delete.
-            if (!id.startsWith('list-')) {
-              await deleteShoppingListItem(id);
-            }
-          } else {
-            await setGuestShoppingList(next);
-          }
-        } catch (err) {
-          itemsRef.current = previous;
-          setItems(previous);
-          throw err;
-        }
-      });
-    },
-    [track, user],
-  );
-
-  const clearChecked = useCallback(async () => {
-    const previous = itemsRef.current;
-    const next = previous.filter((item) => !item.checked);
-    itemsRef.current = next;
-    setItems(next);
-
-    await track(async () => {
-      try {
-        if (user) {
-          await deleteCheckedShoppingListItems();
-        } else {
-          await setGuestShoppingList(next);
-        }
-      } catch (err) {
-        itemsRef.current = previous;
-        setItems(previous);
-        throw err;
-      }
-    });
-  }, [track, user]);
-
-  const clearAll = useCallback(async () => {
-    const previous = itemsRef.current;
-    itemsRef.current = [];
-    setItems([]);
-
-    await track(async () => {
-      try {
-        if (user) {
-          await clearShoppingList();
-        } else {
-          await setGuestShoppingList([]);
-        }
-      } catch (err) {
-        itemsRef.current = previous;
-        setItems(previous);
-        throw err;
-      }
-    });
-  }, [track, user]);
+  }, [list]);
 
   useFocusEffect(
     useCallback(() => {
-      if (user && migrationStatus === 'running') {
-        setLoading(true);
-        return;
-      }
-      void refresh();
-    }, [refresh, user, migrationStatus]),
+      if (!moving) void refresh();
+    }, [moving, refresh]),
   );
 
+  // Once the guest's list has arrived, also on a screen that isn't in front.
   useEffect(() => {
-    if (!user) return;
-    if (migrationStatus === 'done' || migrationStatus === 'error') {
-      void refresh();
-    }
+    if (user && (migrationStatus === 'done' || migrationStatus === 'error')) void refresh();
   }, [user, migrationStatus, refresh]);
+
+  useHouseholdChange('list', () => {
+    if (user) void refresh();
+  });
 
   return {
     items,
-    loading,
+    loading: moving || (!list.isLoaded() && error === null),
     error,
     refresh,
-    addManual,
-    addFromRecipe,
-    addFromRecipes,
-    combineDuplicates,
-    toggleChecked,
-    updateItem,
-    removeItem,
-    clearChecked,
-    clearAll,
+    /** Adds one line. It is on the list when this returns; `saved` settles once it is saved. */
+    addManual: (name: string, quantity: number | null, unit: string | null) => list.add([{ name, quantity, unit }]),
+    addFromRecipe: (ingredients: RecipeIngredient[], recipeId?: string) => list.add(linesOf(ingredients, recipeId)),
+    /** Several recipes: lines with the same name and unit are stacked onto the list's (unlike addFromRecipe). */
+    addFromRecipes: (recipes: { id: string; ingredients: RecipeIngredient[] }[]) =>
+      list.merge(recipes.flatMap((recipe) => linesOf(recipe.ingredients, recipe.id))),
+    combineDuplicates: list.combineDuplicates,
+    toggleChecked: list.toggleChecked,
+    updateItem: list.updateItem,
+    removeItem: list.removeItem,
+    clearChecked: list.clearChecked,
+    clearAll: list.clearAll,
   };
 }

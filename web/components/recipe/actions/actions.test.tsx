@@ -408,23 +408,17 @@ describe("TranslateDialog", () => {
 });
 
 describe("EditTagsDialog", () => {
-  it("adds with Enter, removes with ×, and saves", async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
+  it("adds with Enter, removes with ×, and closes as it saves", () => {
+    const onSave = vi.fn();
     const onClose = vi.fn();
     wrap(<EditTagsDialog open tags={["dinner", "quick"]} onClose={onClose} onSave={onSave} />);
     fireEvent.click(screen.getByRole("button", { name: /^Remove tag dinner$/i }));
     const input = screen.getByLabelText("Add a tag");
     fireEvent.change(input, { target: { value: "Brunch" } });
     fireEvent.submit(input.closest("form")!);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith(["quick", "brunch"]);
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it("says when saving fails and keeps the draft", async () => {
-    wrap(<EditTagsDialog open tags={["dinner"]} onClose={vi.fn()} onSave={vi.fn().mockRejectedValue(new Error("x"))} />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
-    expect(screen.getByRole("alert").textContent).toBe(i18n.t("tags.saveFailed"));
   });
 });
 
