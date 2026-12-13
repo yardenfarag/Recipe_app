@@ -117,12 +117,15 @@ export function TileLabel(props: Omit<TextProps, 'variant'>) {
 export function TileBadge({
   tone = 'soft',
   icon,
+  iconEnd,
   children,
   style,
 }: {
   tone?: 'soft' | 'photo';
   /** Drawn before the words, such as a small Ionicons glyph in `color`. */
   icon?: ReactNode;
+  /** Drawn after the words, which are cut short before it is. */
+  iconEnd?: ReactNode;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -154,6 +157,7 @@ export function TileBadge({
         color={fg}
         style={{
           ...type.font('display', 'bold'),
+          flexShrink: 1,
           fontSize: 12,
           lineHeight: 14,
           letterSpacing: type.tracking(BADGE_TRACKING_EM, 12),
@@ -162,6 +166,7 @@ export function TileBadge({
       >
         {children}
       </Text>
+      {iconEnd}
     </View>
   );
 }

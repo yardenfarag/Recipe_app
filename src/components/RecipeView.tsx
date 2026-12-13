@@ -38,6 +38,7 @@ import { RevealBox, RevealGroup, useSnapReveal } from '@/components/recipe/SnapR
 import { RecipeMoreMenu, type RecipeMenuItem } from '@/components/recipe/RecipeMoreMenu';
 import { RecipeNotice } from '@/components/recipe/RecipeNotice';
 import { RecipeStepList } from '@/components/recipe/RecipeStepList';
+import { SourceBadge } from '@/components/recipe/SourceBadge';
 import { YourPhoto } from '@/components/recipe/YourPhoto';
 import { Button } from '@/components/ui/Button';
 import { Pressable } from '@/components/ui/Pressable';
@@ -84,6 +85,7 @@ import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate'
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { recipeChangesFor } from '@/lib/recipeChanges';
 import { getRecipePlatformLabel, getRecipeVideoInfo } from '@/lib/recipeVideo';
+import { originalLink } from '@/lib/openOriginal';
 import { recordCookForReviewPrompt } from '@/lib/reviewPrompt';
 import { getCalorieDisplay } from '@shared/lib/recipeCalories';
 import { getNutritionDisplay } from '@shared/lib/recipeNutrition';
@@ -1089,6 +1091,7 @@ export function RecipeView({
       : null;
 
   const source = recipeSource(recipe);
+  const originalUrl = originalLink(source, recipe.original_url);
   const origin = recipeOriginChip(recipe);
   const badge = source
     ? source.platform === 'photo'
@@ -1459,7 +1462,11 @@ export function RecipeView({
 
               <Tile padding={20} style={{ gap: 14 }}>
                 <RevealGroup progress={revealProgress} at={SNAP_REVEAL.title} style={{ gap: 14 }}>
-                  {badge ? <TileBadge>{badge}</TileBadge> : null}
+                  {badge && source && originalUrl ? (
+                    <SourceBadge label={badge} url={originalUrl} platform={source.platform} />
+                  ) : badge ? (
+                    <TileBadge>{badge}</TileBadge>
+                  ) : null}
                   <Text variant="h1" style={titleStyle}>
                     {title}
                   </Text>
