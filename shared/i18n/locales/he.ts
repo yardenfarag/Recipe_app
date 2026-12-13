@@ -2066,6 +2066,7 @@ export default {
     "import_two": "ייבוא {{count}} מתכונים",
     "import_other": "ייבוא {{count}} מתכונים",
     "importing": "מייבאים {{done}} מתוך {{total}}…",
+    "translating": "מתרגמים את המתכונים האחרונים…",
     "keepOpenWeb": "השאירו את הדף פתוח עד שהייבוא יסתיים.",
     "keepOpenMobile": "השאירו את Pinch פתוח עד שהייבוא יסתיים.",
     "stop": "עצירה",

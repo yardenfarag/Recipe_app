@@ -20,6 +20,7 @@ Cooking Together offers a bulk WhatsApp import: you export the chat, upload it, 
 - **Credits:** 1 credit per recipe saved, as ADR 025 says for every import. No bulk discount. The review screen shows the total next to the balance. The batch runs 2 imports at a time and stops starting new ones when credits run out, leaving the rest on the list.
 - **Where:** the web app (`/app/add/whatsapp`) and the mobile app (a screen opened from the Add tab, and from the share sheet when a WhatsApp export is shared into Pinch). Sharing a `.zip` into the Android app needs the new intent filter, so that part ships with the next native build.
 - **Signed in only.** Guests can't save recipes, and a batch is pointless without saving.
+- **The recipes show in the app language when it says done** (PIN-218). The server translates each one after it has answered, so the import asks for the missing translations every 2 seconds (`translationWatch.ts`) and puts them in the Library as they land. No import waits for one. At the end the last ones hold "All done" for up to 30 seconds after their save, and Stop skips that. One that never comes is translated when the recipe is opened.
 - **The import runs on the device.** Closing the page or the app stops it; what's done is saved, and the rest is marked as imported only once it is.
 
 ## Considered options

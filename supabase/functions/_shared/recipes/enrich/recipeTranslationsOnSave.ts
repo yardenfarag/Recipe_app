@@ -12,6 +12,9 @@
  *   was. Another language later is translated when the recipe is opened (translate-recipe).
  * - A recipe saved from the Hub takes its card's translations in the database (the recipes insert trigger).
  *
+ * - A recipe adapted to the cook's kitchen before it is saved (PIN-218) has new text, which the translation made after
+ *   the extraction doesn't match: transform-recipe translates the adapted text the same way (translateAdaptedRecipe).
+ *
  * Languages are translated in parallel. Full extractions only: a partial one goes to the editor.
  */
 import type { Db } from '../../core/supabaseAdmin.ts';
@@ -76,15 +79,16 @@ type Job = { language: AppLanguage; source: NonNullable<ReturnType<typeof transl
 /** Who the recipe is for: the cook (null for a guest) and the language their app is in (null when it didn't say). */
 export type ExtractingCook = { userId: string | null; appLanguage: AppLanguage | null };
 
-/** What to translate after an extraction, and where it goes. Throws only when the card can't be read. */
+/** What to translate after an extraction, and where it goes (`decision` null: no card). Throws only when the card can't be read. */
 export async function translationsAfterExtract(
-  decision: HubPublishDecision,
+  decision: HubPublishDecision | null,
   recipe: StoredRecipeText,
   { userId, appLanguage }: ExtractingCook,
   deps: TranslationsOnSaveDeps,
 ): Promise<TranslationsOutcome> {
+  const cardId = decision === null || decision.status === 'skipped' ? null : decision.cardId;
   const outcome: TranslationsOutcome = {
-    cardId: decision.status === 'skipped' ? null : decision.cardId,
+    cardId,
     cardLanguages: [],
     cookLanguages: [],
     reusedFromCard: [],
@@ -95,7 +99,7 @@ export async function translationsAfterExtract(
     remembered: null,
   };
   const recipeSource = translationSourceFrom(recipe);
-  const card = decision.status === 'skipped' ? null : await deps.readCard(decision.cardId);
+  const card = cardId === null ? null : await deps.readCard(cardId);
   const cook: Partial<Record<AppLanguage, TranslationContent>> = {};
   const jobs: Job[] = [];
 
@@ -238,6 +242,29 @@ export async function translateExtractedRecipe(
   full: boolean,
 ): Promise<void> {
   if (!full) return;
+  await translateAndLog(admin, decision, recipe, cook);
+}
+
+/**
+ * transform-recipe's step after a kitchen auto-apply (PIN-218): the adapted recipe in the cook's app language, for the
+ * copy the app is about to save, or has saved already. Only the cook reads this text, so there is no card. Logged like
+ * the step above. Never throws.
+ */
+export async function translateAdaptedRecipe(
+  admin: Db,
+  recipe: StoredRecipeText,
+  cook: { userId: string; appLanguage: AppLanguage },
+): Promise<void> {
+  await translateAndLog(admin, null, recipe, cook);
+}
+
+/** `decision` is null for an adapted recipe, which never goes to the Hub. */
+async function translateAndLog(
+  admin: Db,
+  decision: HubPublishDecision | null,
+  recipe: StoredRecipeText,
+  cook: ExtractingCook,
+): Promise<void> {
   const { userId } = cook;
   const started = Date.now();
   try {
@@ -255,6 +282,7 @@ export async function translateExtractedRecipe(
       metadata: {
         version: TRANSLATION_VERSION,
         app_language: cook.appLanguage,
+        ...(decision === null ? { kitchen_adapted: true } : {}),
         card_id: outcome.cardId,
         card_languages: outcome.cardLanguages,
         cook_languages: outcome.cookLanguages,

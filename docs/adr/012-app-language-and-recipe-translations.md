@@ -35,6 +35,7 @@ Previously, applying a translation could overwrite canonical `recipes` columns v
 3. Soft-fail to source language with an alert; manual modal can retry
 4. Translate remains free of product extract quota (`tokensCharged: 0`)
 5. **In the background, after an extraction** (PIN-77): a Hub card is translated into every app language, for every reader. A recipe only its cook reads (they don't share, or their text differs from the card's) is translated into their app language alone, and not at all when it is written in it (PIN-205). The apps send theirs as `app_language` with `extract-recipe`; a build that doesn't send one still gets every language. Another language later falls under 2
+6. **In the background, after a kitchen auto-apply in a batch import** (PIN-218): the adapted text is what gets saved, and the translation from 5 is of the text before it. The app sends `translate_to` with `transform-recipe`, which translates the adapted recipe after answering. Snap doesn't ask for this: it opens the recipe, which falls under 2
 
 ### What the translator is given and writes (PIN-205)
 

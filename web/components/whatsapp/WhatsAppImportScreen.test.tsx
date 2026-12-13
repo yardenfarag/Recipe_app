@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   runImportBatch: vi.fn(),
   fetchRecipes: vi.fn(),
   refreshCredits: vi.fn(),
+  holding: vi.fn(() => false),
+  settled: vi.fn<(signal?: AbortSignal) => Promise<void>>(),
+  watch: vi.fn(),
+  patchLibrary: vi.fn(() => ({ saved: vi.fn() })),
 }));
 
 // The shared module's bodies may still be stubs: the screen is tested against its contract.
@@ -30,6 +34,14 @@ vi.mock("@shared/lib/whatsappImport", async () => {
     mergeImportedIds: (previous: string[], added: string[]) => [...new Set([...previous, ...added])],
   };
 });
+vi.mock("@shared/lib/whatsappImport/translationWatch", () => ({
+  watchTranslations: (options: unknown) => {
+    mocks.watch(options);
+    return { add: vi.fn(), holding: mocks.holding, settled: mocks.settled };
+  },
+}));
+vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "he" }) }));
+vi.mock("@/lib/library/libraryCache", () => ({ patchLibrary: mocks.patchLibrary }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -173,6 +185,29 @@ describe("WhatsAppImportScreen", () => {
     controlledBatch();
     fireEvent.click(screen.getByRole("button", { name: "Try the failed ones again" }));
     expect(mocks.runImportBatch).toHaveBeenLastCalledWith([FOUND[1]], expect.any(Function), expect.anything());
+  });
+
+  it("waits for the last translations before it says done, and puts each in the Library (PIN-218)", async () => {
+    const batch = controlledBatch();
+    let translated: (() => void) | undefined;
+    mocks.holding.mockReturnValueOnce(true);
+    mocks.settled.mockImplementationOnce(() => new Promise<void>((resolve) => (translated = resolve)));
+    wrap();
+    await chooseFile();
+    await screen.findByRole("heading", { name: "Found 4 possible recipes" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Import 2 recipes" })[0]);
+    await batch.finish(progress({ done: 2, saved: 2, items: { 1: "saved", 2: "saved" } }));
+    expect(screen.getByRole("heading", { name: "Translating the last recipes…" })).toBeDefined();
+    // Remembered already, in case the page closes during the wait.
+    expect(JSON.parse(window.localStorage.getItem("pinch.whatsappImport.importedIds") ?? "[]")).toEqual(["1", "2"]);
+
+    const options = mocks.watch.mock.calls[0][0] as { language: string; onTranslated: (recipe: { id: string }, content: { title: string }) => void };
+    expect(options.language).toBe("he");
+    options.onTranslated({ id: "recipe-1" }, { title: "שקשוקה" });
+    expect(mocks.patchLibrary).toHaveBeenCalledWith("recipe-1", { translations: { he: { title: "שקשוקה" } }, display_title: "שקשוקה" });
+
+    await act(async () => translated?.());
+    expect(screen.getByRole("heading", { name: "All done" })).toBeDefined();
   });
 
   it("Stop aborts the batch, and the rest go back on the list", async () => {

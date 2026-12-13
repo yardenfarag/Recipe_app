@@ -2023,6 +2023,7 @@ export default {
     "import_one": "Import {{count}} recipe",
     "import_other": "Import {{count}} recipes",
     "importing": "Importing {{done}} of {{total}}…",
+    "translating": "Translating the last recipes…",
     "keepOpenWeb": "Keep this page open until it’s done.",
     "keepOpenMobile": "Keep Pinch open until it’s done.",
     "stop": "Stop",

@@ -1,6 +1,7 @@
 import { HttpError } from '../core/httpError.ts';
 import { parseRecipeId, parseSourceUrl } from '../core/remixUsage.ts';
 import { isRecipeVariantKey, type RecipeVariantKey } from './recipeVariant.ts';
+import { type AppLanguage, isAppLanguage } from './translationTargets.ts';
 
 export const MAX_TRANSFORM_BODY_BYTES = 64_000;
 const MAX_TITLE_CHARS = 200;
@@ -17,6 +18,7 @@ interface RequestBody {
   variant?: string;
   instruction?: string;
   kitchen_auto_apply?: boolean;
+  translate_to?: unknown;
   takes?: unknown;
   stream?: unknown;
   request_id?: unknown;
@@ -30,6 +32,7 @@ interface RequestBody {
     ingredients?: unknown[];
     instructions?: unknown[];
     calories?: unknown;
+    source_language?: unknown;
   };
 }
 
@@ -38,6 +41,12 @@ export interface TransformRequest {
   variant?: RecipeVariantKey;
   /** What the app asked for. The handler still checks the user's kitchen setting. */
   kitchenAutoApply: boolean;
+  /**
+   * PIN-218: translate the adapted recipe into this app language after answering, for the copy the app saves. Only
+   * with `kitchen_auto_apply`; null when not asked. An app that opens the recipe straight away doesn't ask: opening
+   * it translates it.
+   */
+  translateTo: AppLanguage | null;
   /**
    * PIN-204: how many takes the app asked for, 1 to 3. Null when it didn't ask: an app from before Remix 2.0, which
    * gets the old answer with only `recipe`.
@@ -58,6 +67,8 @@ export interface TransformRequest {
   ingredients: { name: string; quantity: number; unit: string }[];
   instructions: { step: number; text: string }[];
   calories?: number;
+  /** The language the app says the recipe is written in; only used with `translateTo`. */
+  sourceLanguage: string | null;
   recipeId: string | null;
   sourceUrl: string | null;
 }
@@ -109,8 +120,8 @@ export function parseTakes(value: unknown): number | null {
 }
 
 /**
- * transform-recipe's request: `{ variant | instruction, recipe, recipe_id?, original_url?, kitchen_auto_apply?, takes?,
- * stream?, request_id? }`,
+ * transform-recipe's request: `{ variant | instruction, recipe, recipe_id?, original_url?, kitchen_auto_apply?,
+ * translate_to?, takes?, stream?, request_id? }`,
  * checked and trimmed. Only a request with no goal, no title, no named ingredient, or too many ingredients or steps
  * is refused, with the old `{ error }` 400 bodies; fields out of shape are repaired (repairIngredient, repairServings).
  * Like the code it came from, a body that isn't an object (`null`, say) or a non-string `variant` / `instruction`
@@ -155,6 +166,7 @@ export function parseTransformRequest(raw: unknown): TransformRequest {
     instruction,
     variant,
     kitchenAutoApply,
+    translateTo: kitchenAutoApply && typeof body.translate_to === 'string' && isAppLanguage(body.translate_to) ? body.translate_to : null,
     takes,
     stream: body.stream === true && requestId !== null && (takes ?? 1) > 1,
     requestId,
@@ -163,6 +175,7 @@ export function parseTransformRequest(raw: unknown): TransformRequest {
     ingredients,
     instructions,
     calories: calories !== null && calories >= 0 && calories <= MAX_CALORIES ? calories : undefined,
+    sourceLanguage: typeof recipe.source_language === 'string' ? recipe.source_language.trim().slice(0, 20) || null : null,
     recipeId: parseRecipeId(body.recipe_id) ?? parseRecipeId(recipe.id),
     sourceUrl: parseSourceUrl(body.original_url) ?? parseSourceUrl(recipe.original_url),
   };

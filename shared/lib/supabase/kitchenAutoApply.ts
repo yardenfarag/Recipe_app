@@ -10,11 +10,15 @@ import { transformRecipe } from './transformRecipe';
  * allergies, diets, swaps and dislikes, keeping the original so it can be reverted. Guessed recipes and recipes
  * without ingredients stay as they are. Does not use a remix.
  *
+ * `translateTo`: the app language, for a batch import that saves without opening (PIN-218). The server then also
+ * translates the adapted text for the saved copy.
+ *
  * `failed` is true when the preference is on but the rewrite didn't work; the Snap is still ready, as it came.
  */
 export async function applyKitchenOnExtract(
   userId: string,
   recipe: ExtractedRecipe,
+  { translateTo }: { translateTo?: string } = {},
 ): Promise<{ recipe: ExtractedRecipe; failed: boolean }> {
   if (recipe.ingredients.length === 0 || recipeIsInvented(recipe)) return { recipe, failed: false };
   try {
@@ -30,9 +34,10 @@ export async function applyKitchenOnExtract(
         instructions: recipe.instructions,
         calories: recipe.calories,
         original_url: recipe.original_url,
+        source_language: recipe.source_language,
       },
       instruction,
-      { kitchenAutoApply: true },
+      { kitchenAutoApply: true, translateTo },
     );
     if (adapted.status !== 'ok' || !adapted.recipe) return { recipe, failed: true };
     return {

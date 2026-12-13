@@ -12,6 +12,8 @@ import {
 } from "@shared/lib/supabase/extractRecipe";
 import { applyKitchenOnExtract } from "@shared/lib/supabase/kitchenAutoApply";
 import type { ChatExport, ImportItemResult, RecipeCandidate } from "@shared/lib/whatsappImport";
+import type { TranslationWatch } from "@shared/lib/whatsappImport/translationWatch";
+import type { ExtractedRecipe } from "@shared/types/recipe";
 
 import { captureRecipeExtracted } from "@/lib/analytics";
 import { compressImageFile } from "@/lib/compressImage";
@@ -81,10 +83,16 @@ async function callImport(candidate: RecipeCandidate, chat: Pick<ChatExport, "re
 export function createChatImporter({
   chat,
   userId,
+  language,
+  translations,
   onDailyLimit,
 }: {
   chat: Pick<ChatExport, "readPhoto">;
   userId: string | null;
+  /** The app language, which every saved recipe is to show in (PIN-218). */
+  language: string;
+  /** Told of each saved recipe the server is still translating. */
+  translations: Pick<TranslationWatch<ExtractedRecipe & { id: string }>, "add">;
   /**
    * The day's import limit is reached (`daily_limit`): every item after this one would fail too, so it is reported
    * as out_of_credits, which stops the batch, and this says why.
@@ -128,9 +136,11 @@ export function createChatImporter({
             recipe_platform: recipePlatformProperty(outcome.recipe.platform),
           });
         }
-        const kitchen = userId ? await applyKitchenOnExtract(userId, outcome.recipe) : { recipe: outcome.recipe };
+        const kitchen = userId ? await applyKitchenOnExtract(userId, outcome.recipe, { translateTo: language }) : { recipe: outcome.recipe };
         const savedId = await autoSaveRecipe(kitchen.recipe);
         if (!savedId) return { status: "failed", code: "save_failed" };
+        // A Hub recipe saved as it is took the Hub's translations with the save; none is on its way.
+        if (!result.from_hub || kitchen.recipe !== outcome.recipe) translations.add({ ...kitchen.recipe, id: savedId });
         await forget();
         return { status: "saved", recipeId: savedId };
       }

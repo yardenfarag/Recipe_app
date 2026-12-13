@@ -36,6 +36,7 @@ Deno.test('a valid request is trimmed and normalised as before', () => {
     instruction: undefined,
     variant: 'vegan',
     kitchenAutoApply: false,
+    translateTo: null,
     takes: null,
     stream: false,
     requestId: null,
@@ -44,6 +45,7 @@ Deno.test('a valid request is trimmed and normalised as before', () => {
     ingredients: [{ name: 'tomato', quantity: 3, unit: 'pcs' }],
     instructions: [{ step: 1, text: 'Chop.' }],
     calories: 320,
+    sourceLanguage: null,
     recipeId: RECIPE_ID,
     sourceUrl: 'https://example.com/soup',
   });
@@ -66,6 +68,16 @@ Deno.test('instruction, kitchen flag, servings and recipe identity', () => {
   assertEquals(parsed.recipeId, null);
   assertEquals(parsed.sourceUrl, 'https://example.com/top');
   assertEquals(parseTransformRequest({ ...valid(), kitchen_auto_apply: 'yes' }).kitchenAutoApply, false);
+});
+
+Deno.test('translate_to is an app language, and only with kitchen auto-apply (PIN-218)', () => {
+  const parse = (extra: Record<string, unknown>) =>
+    parseTransformRequest({ ...valid(), ...extra, recipe: { ...valid().recipe, source_language: ' en ' } });
+  assertEquals(parse({ kitchen_auto_apply: true, translate_to: 'he' }).translateTo, 'he');
+  assertEquals(parse({ kitchen_auto_apply: true, translate_to: 'he' }).sourceLanguage, 'en');
+  assertEquals(parse({ translate_to: 'he' }).translateTo, null);
+  assertEquals(parse({ kitchen_auto_apply: true, translate_to: 'de' }).translateTo, null);
+  assertEquals(parse({ kitchen_auto_apply: true, translate_to: 7 }).translateTo, null);
 });
 
 Deno.test('an ingredient with no unit is accepted and kept (PIN-202: "oil for frying", "salt to taste")', () => {

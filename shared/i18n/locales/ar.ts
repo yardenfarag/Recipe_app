@@ -2195,6 +2195,7 @@ export default {
     "import_many": "استيراد {{count}} وصفة",
     "import_other": "استيراد {{count}} وصفة",
     "importing": "جارٍ الاستيراد: {{done}} من {{total}}…",
+    "translating": "جارٍ ترجمة آخر الوصفات…",
     "keepOpenWeb": "أبقِ هذه الصفحة مفتوحة حتى ينتهي الاستيراد.",
     "keepOpenMobile": "أبقِ Pinch مفتوحًا حتى ينتهي الاستيراد.",
     "stop": "إيقاف",

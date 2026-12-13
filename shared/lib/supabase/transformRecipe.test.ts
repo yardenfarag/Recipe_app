@@ -52,6 +52,15 @@ describe('transformRecipe: a lost answer (PIN-204)', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it('asks for a translation of the adapted text only with translateTo (PIN-218)', async () => {
+    functions.invoke.mockResolvedValue({ data: OK, error: null });
+    const recipe = { ...RECIPE, source_language: 'en' };
+    await transformRecipe('vegan', recipe, 'Vegan', { kitchenAutoApply: true, translateTo: 'he' });
+    expect(functions.invoke.mock.calls[0][1].body).toMatchObject({ translate_to: 'he', recipe: { source_language: 'en' } });
+    await transformRecipe('vegan', recipe, 'Vegan', { kitchenAutoApply: true });
+    expect(functions.invoke.mock.calls[1][1].body).not.toHaveProperty('translate_to');
+  });
+
   it('reads the kept answer when the response never arrives', async () => {
     functions.invoke.mockImplementation(never);
     query.maybeSingle
