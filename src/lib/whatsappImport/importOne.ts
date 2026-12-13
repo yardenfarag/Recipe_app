@@ -16,6 +16,8 @@ import {
 } from '@shared/lib/supabase/extractRecipe';
 import { applyKitchenOnExtract } from '@shared/lib/supabase/kitchenAutoApply';
 import type { ChatExport, ImportItemResult, RecipeCandidate } from '@shared/lib/whatsappImport';
+import type { TranslationWatch } from '@shared/lib/whatsappImport/translationWatch';
+import type { Recipe } from '@shared/types/recipe';
 
 /**
  * Imports one item from a WhatsApp chat (ADR 032) the way Snap imports a link or a photo: the same request ids,
@@ -25,10 +27,16 @@ import type { ChatExport, ImportItemResult, RecipeCandidate } from '@shared/lib/
 export function createWhatsAppImportOne({
   chat,
   userId,
+  language,
+  translations,
   onDailyLimit,
 }: {
   chat: ChatExport;
   userId: string;
+  /** The app language, which every saved recipe is to show in (PIN-218). */
+  language: string;
+  /** Told of each saved recipe the server is still translating. */
+  translations: Pick<TranslationWatch<Recipe>, 'add'>;
   /** The day's import limit was reached; the item is reported as out_of_credits so the batch stops. */
   onDailyLimit?: () => void;
 }): (candidate: RecipeCandidate) => Promise<ImportItemResult> {
@@ -69,11 +77,13 @@ export function createWhatsAppImportOne({
       recipe_platform: recipePlatformProperty(outcome.recipe.platform),
     });
     // Shared with Snap and the web app: shared/lib/supabase/kitchenAutoApply.ts.
-    const kitchen = await applyKitchenOnExtract(userId, outcome.recipe);
+    const kitchen = await applyKitchenOnExtract(userId, outcome.recipe, { translateTo: language });
     try {
-      const recipeId = await saveImportedRecipe(kitchen.recipe);
+      const saved = await saveImportedRecipe(kitchen.recipe);
+      // A Hub recipe saved as it is took the Hub's translations with the save; none is on its way.
+      if (!result.from_hub || kitchen.recipe !== outcome.recipe) translations.add(saved);
       await acknowledge();
-      return { status: 'saved', recipeId };
+      return { status: 'saved', recipeId: saved.id };
     } catch (error) {
       // The request id is kept: trying again reuses it, so the import isn't charged twice.
       console.warn('[whatsapp-import] save failed', error);

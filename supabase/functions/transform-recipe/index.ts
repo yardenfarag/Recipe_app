@@ -2,10 +2,13 @@ import { currentUtcDate, refundDailyAiUsage, reserveDailyAiUsage } from '../_sha
 import { handler, HttpError } from '../_shared/core/handler.ts';
 import { refundRecipeRemix, reserveRecipeRemix } from '../_shared/core/remixUsage.ts';
 import { type LlmUsageSnapshot, RECIPE_REMIX_LIMIT, REMIX_DAILY_LIMIT } from '../_shared/llm/pricing.ts';
+import { translateAdaptedRecipe } from '../_shared/recipes/enrich/recipeTranslationsOnSave.ts';
 import { remixInstructionIsRelated } from '../_shared/recipes/recipeVariant.ts';
 import { REMIX_DEADLINE_MS, type RemixTakePayload, runRemix } from '../_shared/recipes/remixTakes.ts';
 import { MAX_TRANSFORM_BODY_BYTES, parseTransformRequest } from '../_shared/recipes/transformRequest.ts';
 import type { Db, Json } from '../_shared/core/supabaseAdmin.ts';
+
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
 const signIn = new HttpError(401, 'auth_required', 'Sign in to remix recipes.');
 const misconfigured = new HttpError(500, 'server_misconfigured', 'Server is not configured.');
@@ -20,7 +23,7 @@ const remixRefused = {
 };
 
 /**
- * POST { variant, recipe, recipe_id?, original_url?, takes?, stream?, request_id? } -> { status, recipe?, takes?, code?, message? }
+ * POST { variant, recipe, recipe_id?, original_url?, kitchen_auto_apply?, translate_to?, takes?, stream?, request_id? } -> { status, recipe?, takes?, code?, message? }
  *
  * Adapts a full recipe for a dietary/lifestyle goal (healthier, vegan, etc.).
  * Remix is free for signed-in users and capped at RECIPE_REMIX_LIMIT per recipe.
@@ -31,6 +34,9 @@ const remixRefused = {
  *
  * PIN-206: with `stream` (and a `request_id`), each take is kept in `remix_results.partial_takes` as soon as it
  * passes, and the app reads it from there while the others are written. The answer itself is unchanged.
+ *
+ * PIN-218: with `translate_to` (kitchen auto-apply only), the adapted recipe is translated into that app language after
+ * the answer, and the copy the app saves takes it. The translation made after the extraction is of the text before.
  *
  * Failure codes (the app's words for them are in shared/lib/serverErrors.ts): auth_required, server_misconfigured,
  * daily_limit, metering_error, instruction_unrelated, recipe_identity_required, recipe_limit, remix_empty,
@@ -154,6 +160,15 @@ handler(
         metadata: runMetadata,
       });
       const first = run.takes[0].recipe;
+      if (kitchenAutoApply && input.translateTo) {
+        // The app keeps the title and takes the adapted ingredients and steps, so this is the text it saves.
+        const translating = translateAdaptedRecipe(
+          admin,
+          { title, ingredients: first.ingredients, instructions: first.instructions, source_language: input.sourceLanguage },
+          { userId: user.id, appLanguage: input.translateTo },
+        );
+        if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(translating);
+      }
       if (input.takes === null) {
         return await keep({ status: 'ok', recipe: first, variant: variant ?? 'custom', tokens_charged: 0 });
       }

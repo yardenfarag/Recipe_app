@@ -2066,6 +2066,7 @@ export default {
     "import_many": "Importar {{count}} recetas",
     "import_other": "Importar {{count}} recetas",
     "importing": "Importando {{done}} de {{total}}…",
+    "translating": "Traduciendo las últimas recetas…",
     "keepOpenWeb": "Deja esta página abierta hasta que termine.",
     "keepOpenMobile": "Deja Pinch abierto hasta que termine.",
     "stop": "Detener",

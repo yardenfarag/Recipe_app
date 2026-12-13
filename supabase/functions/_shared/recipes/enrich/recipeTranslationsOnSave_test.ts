@@ -122,6 +122,15 @@ Deno.test('no card (the cook does not share): the recipe on its own, for the coo
   assertEquals(outcome.cardId, null);
 });
 
+Deno.test('adapted to the kitchen (PIN-218): only the app language, for the cook alone', async () => {
+  const { deps, calls, cardSaves, remembered } = fake(sameCard());
+  const outcome = await translationsAfterExtract(null, recipe, hebrewApp, deps);
+  assertEquals(calls.filter((c) => c.startsWith('translate')).length, 1);
+  assertEquals(cardSaves, []);
+  assertEquals(Object.keys(remembered[0]), ['he']);
+  assertEquals(outcome.cardId, null);
+});
+
 Deno.test("a Hebrew recipe labelled English: Hebrew is its own language, and isn't made", async () => {
   const hebrew = {
     title: 'מרק עדשים',

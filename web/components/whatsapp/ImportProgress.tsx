@@ -32,6 +32,7 @@ export function ImportProgress({
   chat,
   progress,
   stopping,
+  translating = false,
   onStop,
 }: {
   candidates: readonly RecipeCandidate[];
@@ -39,6 +40,8 @@ export function ImportProgress({
   progress: BatchProgress;
   /** Stop was pressed: the items in flight finish, nothing new starts. */
   stopping: boolean;
+  /** Everything is saved; the last recipes are still being translated into the app language. */
+  translating?: boolean;
   onStop: () => void;
 }) {
   const { t } = useTranslation();
@@ -49,7 +52,7 @@ export function ImportProgress({
         <div className="flex flex-wrap items-center gap-4">
           <div className="min-w-0 flex-1 basis-56">
             <h2 id="whatsapp-progress-heading" aria-live="polite" className="text-[22px] leading-tight font-bold text-text tabular-nums">
-              {t("whatsappImport.importing", { done: progress.done, total: progress.total })}
+              {translating ? t("whatsappImport.translating") : t("whatsappImport.importing", { done: progress.done, total: progress.total })}
             </h2>
             <p className="mt-1 text-[15px] text-muted">{t("whatsappImport.keepOpenWeb")}</p>
           </div>

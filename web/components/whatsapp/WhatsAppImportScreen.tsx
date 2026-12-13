@@ -13,14 +13,18 @@ import {
   type ChatExport,
   type RecipeCandidate,
 } from "@shared/lib/whatsappImport";
+import { watchTranslations } from "@shared/lib/whatsappImport/translationWatch";
+import type { ExtractedRecipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
+import { useLanguage } from "@/components/LanguageProvider";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ChatFilePicker } from "@/components/whatsapp/ChatFilePicker";
 import { ImportDone, ImportProgress, startingProgress } from "@/components/whatsapp/ImportProgress";
 import { ImportSummary, NotEnoughCredits, ReviewList, shortOfCredits } from "@/components/whatsapp/ReviewList";
 import { refreshCredits, useCreditBalance } from "@/lib/credits/balance";
+import { patchLibrary } from "@/lib/library/libraryCache";
 import { createChatImporter } from "@/lib/whatsapp/importCandidate";
 import { fetchSavedSourceUrls, readImportedIds, rememberImportedIds } from "@/lib/whatsapp/importedIds";
 
@@ -30,7 +34,8 @@ const CONCURRENCY = 2;
 type Stage =
   | { step: "pick"; reading: boolean; error: string | null }
   | { step: "review" }
-  | { step: "importing"; batch: RecipeCandidate[]; progress: BatchProgress; stopping: boolean }
+  /** `translating`: everything is saved, and the last recipes are still being translated. */
+  | { step: "importing"; batch: RecipeCandidate[]; progress: BatchProgress; stopping: boolean; translating?: boolean }
   | { step: "done"; batch: RecipeCandidate[]; progress: BatchProgress; dailyLimit: boolean };
 
 const ERROR_KEYS = {
@@ -50,6 +55,7 @@ const nextPaint = () => new Promise<void>((resolve) => setTimeout(resolve, 16));
 export function WhatsAppImportScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { language } = useLanguage();
   const { quota } = useCreditBalance();
   const [stage, setStage] = useState<Stage>({ step: "pick", reading: false, error: null });
   const [chat, setChat] = useState<ChatExport | null>(null);
@@ -118,8 +124,13 @@ export function WhatsAppImportScreen() {
       // The progress starts at the top of the page; the button may have been far down the list.
       if (window.scrollY > 0) window.scrollTo({ top: 0 });
 
-      const finish = (final: BatchProgress) => {
-        abort.current = null;
+      const translations = watchTranslations<ExtractedRecipe & { id: string }>({
+        language,
+        onTranslated: (recipe, content) =>
+          patchLibrary(recipe.id, { translations: { [language]: content }, display_title: content.title }).saved(),
+      });
+
+      const finish = async (final: BatchProgress) => {
         const imported = batch
           .filter((candidate) => final.items[candidate.id] === "saved" || final.items[candidate.id] === "already_saved")
           .map((candidate) => candidate.id);
@@ -127,6 +138,12 @@ export function WhatsAppImportScreen() {
         refreshCredits();
         // The Library changed: read its links again for the next chat.
         savedUrls.current = fetchSavedSourceUrls();
+        // The last few are still being translated: the Library opens in the app language once they are (PIN-218).
+        if (translations.holding() && !controller.signal.aborted) {
+          setStage((current) => (current.step === "importing" ? { ...current, progress: final, translating: true } : current));
+          await translations.settled(controller.signal);
+        }
+        abort.current = null;
         if (!mounted.current) return;
         const done = new Set(imported);
         setCandidates((previous) => previous.map((candidate) => (done.has(candidate.id) ? { ...candidate, alreadySaved: true } : candidate)));
@@ -137,6 +154,8 @@ export function WhatsAppImportScreen() {
       const importOne = createChatImporter({
         chat,
         userId: user?.id ?? null,
+        language,
+        translations,
         onDailyLimit: () => {
           dailyLimit = true;
         },
@@ -153,7 +172,7 @@ export function WhatsAppImportScreen() {
         // It never throws by contract; if it did, what was reported so far stands, and the rest stays on the list.
         .catch(() => finish({ ...latest, cancelled: true }));
     },
-    [chat, user?.id],
+    [chat, language, user?.id],
   );
 
   const chooseAnother = useCallback(() => {
@@ -199,6 +218,7 @@ export function WhatsAppImportScreen() {
           chat={chat}
           progress={stage.progress}
           stopping={stage.stopping}
+          translating={stage.translating}
           onStop={() => {
             abort.current?.abort();
             setStage((current) => (current.step === "importing" ? { ...current, stopping: true } : current));

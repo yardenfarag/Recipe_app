@@ -28,6 +28,7 @@ import {
   readChatFileBytes,
   rememberImportedIds,
 } from '@/lib/whatsappImport/chatFile';
+import { rememberTranslation } from '@/lib/recipeCache';
 import { createWhatsAppImportOne } from '@/lib/whatsappImport/importOne';
 import {
   findRecipeCandidates,
@@ -42,6 +43,8 @@ import {
   type LinkPlatform,
   type RecipeCandidate,
 } from '@shared/lib/whatsappImport';
+import { watchTranslations } from '@shared/lib/whatsappImport/translationWatch';
+import type { Recipe } from '@shared/types/recipe';
 
 /**
  * Import recipes from a WhatsApp chat (ADR 032). The chat is read on the phone; only the ticked items go to
@@ -112,6 +115,8 @@ export default function WhatsAppImportScreen() {
   const [creditsOpen, setCreditsOpen] = useState(false);
   /** The last batch stopped at the day's import limit, not for credits (both set stoppedForCredits). */
   const [dailyLimit, setDailyLimit] = useState(false);
+  /** Everything is saved; the last recipes are still being translated (PIN-218). */
+  const [translating, setTranslating] = useState(false);
   const chatRef = useRef<ChatExport | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const openedShareRef = useRef<string | null>(null);
@@ -208,10 +213,23 @@ export default function WhatsAppImportScreen() {
     setBatch(items);
     setProgress(emptyProgress(items));
     setDailyLimit(false);
+    setTranslating(false);
     setPhase('importing');
     void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    const userId = user.id;
+    const translations = watchTranslations<Recipe>({
+      language,
+      onTranslated: (recipe, content) => rememberTranslation(userId, recipe, language, content),
+    });
+    const importOne = createWhatsAppImportOne({
+      chat,
+      userId,
+      language,
+      translations,
+      onDailyLimit: () => setDailyLimit(true),
+    });
     try {
-      const final = await runImportBatch(items, createWhatsAppImportOne({ chat, userId: user.id, onDailyLimit: () => setDailyLimit(true) }), {
+      const final = await runImportBatch(items, importOne, {
         concurrency: CONCURRENCY,
         signal: controller.signal,
         onProgress: (next) => setProgress({ ...next, items: { ...next.items }, recipeIds: { ...next.recipeIds } }),
@@ -224,6 +242,11 @@ export default function WhatsAppImportScreen() {
       const done = new Set(doneIds);
       setCandidates((prev) => prev.map((c) => (done.has(c.id) ? { ...c, alreadySaved: true } : c)));
       setSelected((prev) => new Set([...prev].filter((id) => !done.has(id))));
+      // The last few are still being translated: the Library opens in the app language once they are (PIN-218).
+      if (translations.holding() && !controller.signal.aborted) {
+        setTranslating(true);
+        await translations.settled(controller.signal);
+      }
       announce(t('whatsappImport.doneSaved', { count: final.saved }));
     } finally {
       deactivateKeepAwake(KEEP_AWAKE_TAG);
@@ -446,7 +469,9 @@ export default function WhatsAppImportScreen() {
                   style={{ color: colors.text, ...rtlText }}
                   accessibilityLiveRegion="polite"
                 >
-                  {t('whatsappImport.importing', { done: p.done, total: p.total })}
+                  {translating
+                    ? t('whatsappImport.translating')
+                    : t('whatsappImport.importing', { done: p.done, total: p.total })}
                 </Text>
                 <View
                   className="mt-3 h-2 overflow-hidden rounded-full"

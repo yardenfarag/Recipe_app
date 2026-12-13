@@ -70,6 +70,7 @@ export interface TransformRecipeRequest {
   calories?: number;
   id?: string;
   original_url?: string;
+  source_language?: string | null;
 }
 
 async function invokeErrorMessage(error: unknown): Promise<{
@@ -129,6 +130,11 @@ export const REMIX_TAKES = 3;
 
 export interface TransformRecipeOptions {
   kitchenAutoApply?: boolean;
+  /**
+   * PIN-218, with `kitchenAutoApply`: the server translates the adapted recipe into this app language after answering,
+   * and the saved copy takes it. For a recipe that is saved without being opened (opening one translates it).
+   */
+  translateTo?: string;
   /** PIN-204: ask for up to this many takes. Left out, the answer has only `recipe`, as before. */
   takes?: number;
   /** Defaults to REMIX_CLIENT_TIMEOUT_MS. */
@@ -312,6 +318,7 @@ export async function transformRecipe(
     ...(variant !== 'custom' ? { variant } : {}),
     ...(instruction?.trim() ? { instruction: instruction.trim().slice(0, 400) } : {}),
     ...(options?.kitchenAutoApply ? { kitchen_auto_apply: true } : {}),
+    ...(options?.translateTo ? { translate_to: options.translateTo } : {}),
     ...(options?.takes && options.takes > 1 ? { takes: Math.min(options.takes, REMIX_TAKES) } : {}),
     ...(streaming ? { stream: true } : {}),
     recipe: {
@@ -320,6 +327,7 @@ export async function transformRecipe(
       ingredients: recipe.ingredients,
       instructions: recipe.instructions,
       calories: recipe.calories,
+      ...(options?.translateTo ? { source_language: recipe.source_language } : {}),
     },
     recipe_id: recipe.id,
     original_url: recipe.original_url,

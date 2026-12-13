@@ -3,13 +3,13 @@ import { clearRecipeDraft } from '@/lib/recipeDraft';
 import { saveRecipeDraft } from '@/lib/saveRecipeDraft';
 import { DEFAULT_SOURCE_LANGUAGE } from '@shared/lib/appLanguages';
 import { recipeIsInvented } from '@shared/lib/recipeOrigin';
-import type { ExtractedRecipe } from '@shared/types/recipe';
+import type { ExtractedRecipe, Recipe } from '@shared/types/recipe';
 
 /**
  * Saves an imported recipe to the Library the way Snap does, and counts the automatic save. Throws when the save
- * fails. Doesn't touch the recipe draft, so a batch (the WhatsApp import, ADR 032) can save several at once.
+ * fails. Returns the saved row. Doesn't touch the recipe draft, so a batch (the WhatsApp import, ADR 032) can save several at once.
  */
-export async function saveImportedRecipe(recipe: ExtractedRecipe): Promise<string> {
+export async function saveImportedRecipe(recipe: ExtractedRecipe): Promise<Recipe> {
   const canonical: ExtractedRecipe = {
     ...recipe,
     source_language: recipe.source_language ?? DEFAULT_SOURCE_LANGUAGE,
@@ -18,7 +18,7 @@ export async function saveImportedRecipe(recipe: ExtractedRecipe): Promise<strin
   if (!recoveredDuplicate) {
     captureRecipeSaved({ from: recipeIsInvented(canonical) ? 'invent' : 'extract', save: 'auto' });
   }
-  return saved.id;
+  return saved;
 }
 
 /**
@@ -30,7 +30,7 @@ export async function saveImportedRecipe(recipe: ExtractedRecipe): Promise<strin
  */
 export async function autoSaveRecipe(recipe: ExtractedRecipe): Promise<string | null> {
   try {
-    const id = await saveImportedRecipe(recipe);
+    const { id } = await saveImportedRecipe(recipe);
     try {
       // Also acknowledges the extraction's request id, as the preview's Save does.
       await clearRecipeDraft();

@@ -44,7 +44,8 @@ function respondWith(result: Record<string, unknown>) {
   mocks.extractRecipeFromText.mockImplementation((context, text: string) => respond(context, `text:${text}`));
 }
 
-const importOne = createChatImporter({ chat, userId: "user-1" });
+const translations = { add: vi.fn() };
+const importOne = createChatImporter({ chat, userId: "user-1", language: "he", translations });
 
 describe("createChatImporter", () => {
   beforeEach(() => {
@@ -58,9 +59,26 @@ describe("createChatImporter", () => {
     respondWith({ status: "full", platform: "tiktok", recipe: RECIPE });
     await expect(importOne(LINK)).resolves.toEqual({ status: "saved", recipeId: "saved-1" });
     expect(mocks.extractRecipe).toHaveBeenCalledWith(expect.anything(), "https://www.tiktok.com/@cook/video/1");
-    expect(mocks.applyKitchen).toHaveBeenCalledWith("user-1", RECIPE);
+    expect(mocks.applyKitchen).toHaveBeenCalledWith("user-1", RECIPE, { translateTo: "he" });
     expect(mocks.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ title: "Shakshuka" }));
     expect(mocks.acknowledge).toHaveBeenCalledWith(LINK.url, `id-for-${LINK.url}`);
+  });
+
+  it("watches for the saved recipe's translation, in the words that were saved (PIN-218)", async () => {
+    respondWith({ status: "full", platform: "tiktok", recipe: RECIPE });
+    const adapted = { ...RECIPE, ingredients: [{ name: "tofu" }] };
+    mocks.applyKitchen.mockResolvedValue({ recipe: adapted, failed: false });
+    await importOne(LINK);
+    expect(translations.add).toHaveBeenCalledWith({ ...adapted, id: "saved-1" });
+  });
+
+  it("expects no translation for a Hub recipe, unless the kitchen changed it", async () => {
+    respondWith({ status: "full", platform: "tiktok", from_hub: true, recipe: RECIPE });
+    await importOne(LINK);
+    expect(translations.add).not.toHaveBeenCalled();
+    mocks.applyKitchen.mockResolvedValue({ recipe: { ...RECIPE, ingredients: [{ name: "tofu" }] }, failed: false });
+    await importOne(LINK);
+    expect(translations.add).toHaveBeenCalledOnce();
   });
 
   it("keeps the request id when the save fails, so trying again isn't charged twice", async () => {
@@ -79,7 +97,7 @@ describe("createChatImporter", () => {
   it("the day's import limit stops the batch, and says so", async () => {
     respondWith({ status: "failed", platform: "tiktok", code: "daily_limit" });
     const onDailyLimit = vi.fn();
-    const limited = createChatImporter({ chat, userId: "user-1", onDailyLimit });
+    const limited = createChatImporter({ chat, userId: "user-1", language: "he", translations, onDailyLimit });
     await expect(limited(LINK)).resolves.toEqual({ status: "out_of_credits" });
     expect(onDailyLimit).toHaveBeenCalledOnce();
   });
