@@ -36,6 +36,7 @@ import { RecipeIngredientList } from '@/components/recipe/RecipeIngredientList';
 import { RecipeMoreMenu, type RecipeMenuItem } from '@/components/recipe/RecipeMoreMenu';
 import { RecipeNotice } from '@/components/recipe/RecipeNotice';
 import { RecipeStepList } from '@/components/recipe/RecipeStepList';
+import { SourceBadge } from '@/components/recipe/SourceBadge';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
@@ -74,6 +75,7 @@ import { formatCookedDate } from '@shared/lib/formatCookedDate';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { getRecipePlatformLabel, getRecipeVideoInfo } from '@/lib/recipeVideo';
+import { originalLink } from '@/lib/openOriginal';
 import { recordCookForReviewPrompt } from '@/lib/reviewPrompt';
 import { getCalorieDisplay } from '@shared/lib/recipeCalories';
 import { getNutritionDisplay } from '@shared/lib/recipeNutrition';
@@ -1025,6 +1027,7 @@ export function RecipeView({
       : null;
 
   const source = recipeSource(recipe);
+  const originalUrl = originalLink(source, recipe.original_url);
   const origin = recipeOriginChip(recipe);
   const badge = source
     ? source.platform === 'photo'
@@ -1385,7 +1388,11 @@ export function RecipeView({
               {topNotice}
 
               <Tile padding={20} style={{ gap: 14 }}>
-                {badge ? <TileBadge>{badge}</TileBadge> : null}
+                {badge && source && originalUrl ? (
+                  <SourceBadge label={badge} url={originalUrl} platform={source.platform} />
+                ) : badge ? (
+                  <TileBadge>{badge}</TileBadge>
+                ) : null}
                 <Text variant="h1" style={titleStyle}>
                   {title}
                 </Text>

@@ -77,6 +77,7 @@ vi.mock('@/components/recipe/RecipeMoreMenu', () => ({ RecipeMoreMenu: h.standIn
 vi.mock('@/components/recipe/RecipeNotice', () => ({
   RecipeNotice: (props: Record<string, any>) => props.actions ?? null,
 }));
+vi.mock('@/components/recipe/SourceBadge', () => ({ SourceBadge: h.standIn('SourceBadge') }));
 vi.mock('@/components/recipe/RecipeStepList', () => ({ RecipeStepList: h.standIn('RecipeStepList') }));
 vi.mock('@/components/ui/Button', () => ({
   Button: (props: Record<string, any>) => {
@@ -139,6 +140,8 @@ vi.mock('@/lib/recipeVideo', () => ({
   getRecipePlatformLabel: () => '',
   getRecipeVideoInfo: () => ({ mode: 'none' }),
 }));
+vi.mock('expo-linking', () => ({ openURL: vi.fn() }));
+vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }));
 vi.mock('@/lib/reviewPrompt', () => ({ recordCookForReviewPrompt: vi.fn() }));
 vi.mock('@/lib/shareRecipe', () => ({ recipeSourceShareUrl: () => null, shareRecipe: vi.fn() }));
 vi.mock('@/lib/supabase/repairRecipe', () => ({
@@ -506,5 +509,20 @@ describe('RecipeView: a remix that finishes with the sheet closed (PIN-204)', ()
 
     expect(saved[0].kitchen_original).toMatchObject({ title: 'Creamy tomato pasta', ingredients: english.ingredients });
     expect(saved[0].kitchen_adapted_summary).toBe('Sin lácteos.');
+  });
+});
+
+describe('the "Saved from" tag', () => {
+  it('links to the original post', async () => {
+    const url = 'https://www.tiktok.com/@lazy.chef/video/1';
+    await open({ recipe: { ...english, platform: 'tiktok', original_url: url } });
+    expect(h.seen.SourceBadge).toMatchObject({ url, platform: 'tiktok' });
+    expect(h.seen.TileBadge).toBeUndefined();
+  });
+
+  it('is a plain tag for a recipe saved from a photo', async () => {
+    await open({ recipe: { ...english, platform: 'photo' } });
+    expect(h.seen.SourceBadge).toBeUndefined();
+    expect(h.seen.TileBadge).toMatchObject({ children: 'web.recipe.savedFromPhoto' });
   });
 });
