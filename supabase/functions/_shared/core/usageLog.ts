@@ -57,7 +57,9 @@ export interface UsageEventInput {
     /** An AI picture for a Hub card published without a photo: ok or failed. */
     | 'recipe_image'
     /** One photo of a pantry scan: ok, not_kitchen, daily_limit or error (PIN-181). */
-    | 'pantry_scan';
+    | 'pantry_scan'
+    /** One step of an Ask Pinch request, its step and outcome in status: read_recipe, search, write_ok, draw_failed… (PIN-65). */
+    | 'ask';
   platform?: string | null;
   status: string;
   extractionSource?: string | null;

@@ -372,7 +372,7 @@ function plainInstructions(value: unknown): unknown {
   return start && !text.startsWith(start) ? `${name}: ${text}` : text;
 }
 
-function extractJsonLdBlocks(html: string): unknown[] {
+export function extractJsonLdBlocks(html: string): unknown[] {
   const blocks: unknown[] = [];
   const re =
     /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
@@ -389,7 +389,7 @@ function extractJsonLdBlocks(html: string): unknown[] {
   return blocks;
 }
 
-function findRecipeJsonLd(blocks: unknown[]): Record<string, unknown> | null {
+export function findRecipeJsonLd(blocks: unknown[]): Record<string, unknown> | null {
   for (const block of blocks) {
     const found = findRecipeNode(block);
     if (found) return found;

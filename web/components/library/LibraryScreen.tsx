@@ -33,6 +33,7 @@ import { CookVerdictCard } from "@/components/library/CookVerdictCard";
 import { FilterButton, FilterPanel } from "@/components/library/HomeFilter";
 import { CARDS, HomeTop, ROWS } from "@/components/library/HomeTop";
 import { LibraryChips, LibraryFilters } from "@/components/library/LibraryToolbar";
+import { AskDemo } from "@/components/ask-demo/AskDemo";
 import { NameDialog } from "@/components/library/NameDialog";
 import { FirstRecipeGuide } from "@/components/onboarding/FirstRecipeGuide";
 import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
@@ -352,6 +353,8 @@ export function LibraryScreen() {
         <SnapBarField value={barText} onChange={setBarText} liveSearch quiet inputRef={searchRef} className="min-w-0 flex-1" />
         {libraryEmpty ? null : <FilterButton open={filtersOpen} count={panelCount} onOpenChange={setFiltersOpen} trackId="library.filter.open" />}
       </HomeTop>
+      {/* PIN-65 demo: Ask Pinch from the bar, only when NEXT_PUBLIC_ASK_DEMO=1. See components/ask-demo. */}
+      {process.env.NEXT_PUBLIC_ASK_DEMO === "1" ? <AskDemo text={barText} /> : null}
 
       {savedBanner ? (
         <div className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft px-4 py-3 text-sm font-medium text-success" role="status">

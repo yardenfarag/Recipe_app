@@ -13,6 +13,7 @@ import { recipeHasSource, recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 
 import { useLanguage } from "@/components/LanguageProvider";
+import { askSources } from "@/components/ask-demo/askSources";
 import { useRecipeActions, type RecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import type { AvoidMatches, RecipeDisplay } from "@/components/recipe/types";
 import { Button } from "@/components/ui/Button";
@@ -179,6 +180,8 @@ export function RecipeNotices({
   const allergies = avoid?.allergies ?? [];
   const dislikes = avoid?.dislikes ?? [];
   const invented = recipeIsInvented(recipe);
+  // PIN-65 demo: an Ask Pinch recipe names the sites it was written from.
+  const askedFrom = askSources(recipe);
   const partial = recipe.extraction_status === "partial";
   const adaptedSummary = recipe.kitchen_adapted_summary?.trim();
   const fixButton =
@@ -249,7 +252,23 @@ export function RecipeNotices({
       </Notice>,
     );
   }
-  if (invented) {
+  if (askedFrom) {
+    const he = language.startsWith("he");
+    notices.push(
+      <Notice key="asked" tone="accent" icon={<Sparkles />} title={he ? "נכתב בשבילך" : "Written for you"}>
+        <p className="text-muted">
+          {askedFrom.length === 0 ? (
+            he ? "Pinch כתב את המתכון הזה בשבילך." : "Pinch wrote this recipe for you."
+          ) : (
+            <>
+              {he ? "Pinch כתב את המתכון מהגרסאות האהובות ברשת: " : "Pinch wrote this from the best-loved versions on the web: "}
+              <span dir="ltr">{askedFrom.join(", ")}</span>
+            </>
+          )}
+        </p>
+      </Notice>,
+    );
+  } else if (invented) {
     notices.push(
       <Notice key="invented" tone="accent" icon={<Sparkles />} title={t("recipe.inventedChip")}>
         <p className="text-muted">{partial ? t("recipe.inventedPartial") : t("recipe.inventedBanner")}</p>
