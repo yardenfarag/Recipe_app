@@ -1,12 +1,25 @@
-// Cloudflare Worker on pinch-app.io/s/*, /r/*, /sitemap-recipes.xml and /.well-known/*
+// Cloudflare Worker on pinch-app.io/s/*, /r/*, /recipes*, /sitemap-recipes.xml and /.well-known/*
 // (PIN-9, PIN-110, PIN-124). GitHub Pages can only answer these paths with 404.html, so this
 // renders them with a 200: private share pages (/s/, noindex), public Hub recipe pages (/r/,
-// indexed) and the recipe sitemap. It also serves the app-link verification files
+// indexed), the collections that list them (/recipes/) and the recipe sitemap. It also serves the app-link verification files
 // (appLinks.ts) and, once a day, sends changed Hub pages to IndexNow. Every other path goes to
 // Pages untouched.
 
 import { handleAppLinkRequest } from './appLinks';
-import { fetchHubRecipe, fetchIndexableCards, isIndexable, recipeSitemap, submitChangedRecipes, type SupabaseEnv } from './hub';
+import { renderCollectionPage, renderRecipesPage } from './collectionPages';
+import { ALL_RECIPES, collectionBySlug } from './collections';
+import {
+  COLLECTION_PAGE_SIZE,
+  fetchCollection,
+  fetchFeaturedPhotos,
+  fetchHubRecipe,
+  fetchIndexableCards,
+  fetchRelated,
+  isIndexable,
+  recipeSitemap,
+  submitChangedRecipes,
+  type SupabaseEnv,
+} from './hub';
 import {
   hubPageUrl,
   renderHubPage,
@@ -116,7 +129,53 @@ export async function handleHubRequest(request: Request, env: Env): Promise<Resp
   }
   const indexable = isIndexable(recipe);
   const lang = pickLanguage(null, recipe.source_language);
-  return hubHtml(renderHubPage(recipe, lang, indexable), 200, 'public, max-age=3600', indexable);
+  const related = await fetchRelated(env, recipe);
+  return hubHtml(renderHubPage(recipe, lang, indexable, related), 200, 'public, max-age=3600', indexable);
+}
+
+/** Fewer recipes than this is too thin a page for search. */
+const MIN_COLLECTION = 6;
+
+/** /recipes/ lists the collections; /recipes/<slug>/ is one of them, 48 recipes a page (?page=2). */
+export async function handleCollectionRequest(request: Request, env: Env): Promise<Response | null> {
+  const url = new URL(request.url);
+  const match = /^\/recipes(?:\/([^/]*)\/?)?$/.exec(url.pathname);
+  if (!match) return null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+
+  const slug = (match[1] ?? '').toLowerCase();
+  const notFound = () => hubHtml(renderNotFoundPage('en', 'hub'), 404, 'public, max-age=300', false);
+  const collection = slug ? collectionBySlug(slug) : undefined;
+  if (slug && !collection) return notFound();
+  // One address per page: lower case, with a slash at the end.
+  const path = slug ? `/recipes/${slug}/` : '/recipes/';
+  if (url.pathname !== path) {
+    return new Response(null, {
+      status: 301,
+      headers: { Location: `${url.origin}${path}${url.search}`, 'Cache-Control': 'public, max-age=86400' },
+    });
+  }
+
+  if (!collection) {
+    // The links to the collections are the point of this page, so it shows without the newest recipes too.
+    const [newest, photos] = await Promise.all([fetchCollection(env, ALL_RECIPES, 1, 8), fetchFeaturedPhotos(env)]);
+    return hubHtml(renderRecipesPage(newest?.recipes ?? [], photos), 200, newest ? 'public, max-age=3600' : 'no-store', true);
+  }
+
+  const asked = url.searchParams.get('page') ?? '1';
+  if (!/^[1-9]\d{0,3}$/.test(asked)) return notFound();
+  const pageNumber = Number(asked);
+  const found = await fetchCollection(env, collection, pageNumber);
+  if (!found) {
+    const response = hubHtml(renderNotFoundPage('en', 'hub'), 503, 'no-store', false);
+    response.headers.set('Retry-After', '60');
+    return response;
+  }
+  if (!found.recipes.length) return notFound();
+  const indexable = found.total >= MIN_COLLECTION;
+  const pageCount = Math.ceil(found.total / COLLECTION_PAGE_SIZE);
+  const body = renderCollectionPage(collection, { ...found, pageNumber, pageCount, indexable });
+  return hubHtml(body, 200, 'public, max-age=3600', indexable);
 }
 
 export async function handleSitemapRequest(request: Request, env: Env): Promise<Response | null> {
@@ -168,6 +227,7 @@ export default {
       handleAppLinkRequest(request) ??
       (await handleShareRequest(request, env)) ??
       (await handleHubRequest(request, env)) ??
+      (await handleCollectionRequest(request, env)) ??
       (await handleSitemapRequest(request, env)) ??
       fetch(request)
     );

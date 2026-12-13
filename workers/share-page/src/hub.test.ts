@@ -87,7 +87,7 @@ describe('renderHubPage', () => {
     expect(html).toContain(`href="/app/hub/${CARD_ID}"`);
     expect(html).toContain(`intent://hub/${CARD_ID}#Intent`);
     expect(html).toContain('"datePublished":"2026-11-02"');
-    expect(html).toContain('"description":"Recipe from TikTok · 15 min · Serves 2 · 3 ingredients."');
+    expect(html).toContain('"description":"Honey \\u003cButter> Cornbread, made with cornmeal and honey. 15 min · Serves 2. Full ingredients and steps."');
     expect(html).toContain('<h1 dir="auto">Honey &lt;Butter&gt; Cornbread</h1>');
     expect(html).not.toContain('<Butter>');
     expect(html).not.toContain('Shared with you');
@@ -105,7 +105,7 @@ describe('renderHubPage', () => {
 
 describe('handleHubRequest', () => {
   it('ignores other paths', async () => {
-    expect(await handleHubRequest(new Request('https://pinch-app.io/recipes'), env)).toBeNull();
+    expect(await handleHubRequest(new Request('https://pinch-app.io/recipes/'), env)).toBeNull();
   });
 
   it('renders a 200 indexable page in the recipe language, whatever the browser says', async () => {

@@ -7,7 +7,9 @@ export type PageLanguage = (typeof PAGE_LANGUAGES)[number];
 
 export interface PageStrings {
   sharedWithYou: string;
+  /** Units of time, in the app’s words (recipe.durationMin, recipe.durationHr): "7 hr 5 min". */
   minutes: string;
+  hours: string;
   serves: string;
   ingredientCount: string;
   /** Labels under the fact tiles, in the web app's words (recipe.factTime, recipe.servings, recipe.factCalories). */
@@ -39,12 +41,24 @@ export interface PageStrings {
   /** Under the steps of a Hub page: the recipe is the creator's, the write-up is ours. */
   creditNote: string;
   hubNotFoundBody: string;
+  /** Search title of a Hub page. {title} is the recipe's own title. */
+  recipeTitle: string;
+  /** Search description of a Hub page: "Dump Cake, made with blueberries and cake mix." */
+  madeWith: string;
+  caloriesEach: string;
+  fullRecipe: string;
+  moreLikeThis: string;
+  /** Link to pinch-app.io/recipes/. */
+  recipes: string;
+  /** The light/dark button in the header. */
+  darkMode: string;
 }
 
 const STRINGS: Record<PageLanguage, PageStrings> = {
   en: {
     sharedWithYou: 'Shared with you on Pinch',
-    minutes: '{n} min',
+    minutes: 'min',
+    hours: 'hr',
     serves: 'Serves {n}',
     ingredientCount: '{n} ingredients',
     factTime: 'Total time',
@@ -75,10 +89,18 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     creditNote:
       'All credit goes to the original creator. Pinch wrote out these steps from the original on {source}. Watch it for every detail.',
     hubNotFoundBody: 'This recipe may have been removed from Pinch.',
+    recipeTitle: '{title} Recipe',
+    madeWith: '{title}, made with {items}.',
+    caloriesEach: '~{n} calories per serving',
+    fullRecipe: 'Full ingredients and steps.',
+    moreLikeThis: 'More like this',
+    recipes: 'Recipes',
+    darkMode: 'Dark mode',
   },
   es: {
     sharedWithYou: 'Compartida contigo en Pinch',
-    minutes: '{n} min',
+    minutes: 'min',
+    hours: 'h',
     serves: 'Para {n}',
     ingredientCount: '{n} ingredientes',
     factTime: 'Tiempo total',
@@ -109,10 +131,18 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     creditNote:
       'Todo el mérito es de quien la creó. Pinch escribió estos pasos a partir del original en {source}. Míralo para no perderte ningún detalle.',
     hubNotFoundBody: 'Puede que esta receta se haya eliminado de Pinch.',
+    recipeTitle: '{title}: receta',
+    madeWith: '{title}, con {items}.',
+    caloriesEach: '~{n} calorías por ración',
+    fullRecipe: 'Ingredientes y pasos completos.',
+    moreLikeThis: 'Más recetas parecidas',
+    recipes: 'Recetas',
+    darkMode: 'Modo oscuro',
   },
   he: {
     sharedWithYou: 'שותף איתך ב־Pinch',
-    minutes: '{n} דק׳',
+    minutes: 'דק׳',
+    hours: 'שע׳',
     serves: '{n} מנות',
     ingredientCount: '{n} מרכיבים',
     factTime: 'זמן כולל',
@@ -143,10 +173,18 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     creditNote:
       'כל הקרדיט ליוצר המקורי. Pinch כתבה את השלבים לפי המקור ב־{source}. כדאי לצפות בו לכל הפרטים.',
     hubNotFoundBody: 'ייתכן שהמתכון הוסר מ־Pinch.',
+    recipeTitle: '{title}: מתכון',
+    madeWith: '{title}, עם {items}.',
+    caloriesEach: '~{n} קלוריות למנה',
+    fullRecipe: 'כל המרכיבים והשלבים.',
+    moreLikeThis: 'עוד מתכונים דומים',
+    recipes: 'מתכונים',
+    darkMode: 'מצב כהה',
   },
   ru: {
     sharedWithYou: 'С вами поделились в Pinch',
-    minutes: '{n} мин',
+    minutes: 'мин',
+    hours: 'ч',
     serves: 'Порций: {n}',
     ingredientCount: 'Ингредиентов: {n}',
     factTime: 'Общее время',
@@ -177,10 +215,18 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     creditNote:
       'Все заслуги принадлежат автору. Pinch записал эти шаги по оригиналу в {source}. Посмотрите его, чтобы не упустить детали.',
     hubNotFoundBody: 'Возможно, этот рецепт удалили из Pinch.',
+    recipeTitle: '{title}: рецепт',
+    madeWith: '{title}. В составе: {items}.',
+    caloriesEach: '~{n} ккал на порцию',
+    fullRecipe: 'Все ингредиенты и шаги.',
+    moreLikeThis: 'Похожие рецепты',
+    recipes: 'Рецепты',
+    darkMode: 'Тёмная тема',
   },
   ar: {
     sharedWithYou: 'تمت مشاركتها معك على Pinch',
-    minutes: '{n} دقيقة',
+    minutes: 'د',
+    hours: 'س',
     serves: 'تكفي {n}',
     ingredientCount: '{n} مكونات',
     factTime: 'الوقت الكلي',
@@ -211,6 +257,13 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     creditNote:
       'كل الفضل لصاحب الوصفة الأصلي. كتب Pinch هذه الخطوات من الأصل على {source}. شاهده لكل التفاصيل.',
     hubNotFoundBody: 'ربما أُزيلت هذه الوصفة من Pinch.',
+    recipeTitle: 'وصفة {title}',
+    madeWith: '{title}. المكونات الرئيسية: {items}.',
+    caloriesEach: '~{n} سعرة لكل حصة',
+    fullRecipe: 'كل المكونات والخطوات.',
+    moreLikeThis: 'وصفات مشابهة',
+    recipes: 'وصفات',
+    darkMode: 'الوضع الداكن',
   },
 };
 

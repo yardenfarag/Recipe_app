@@ -35,6 +35,8 @@ Traffic is about 140 web sessions a month, and the AI-discovery baseline (PIN-86
   The addresses, meta tags, JSON-LD, status codes and descriptions don't change.
 - The Worker deploys again when `shared/constants/themes.ts` changes, so its colours follow the packs.
 
+**Added 2026-12-13.** The Worker also serves recipe collections at `/recipes/` ("Vegan dessert recipes", 48 recipes a page), because no page on the site linked to the recipe pages. Their rules and words are in `workers/share-page/src/collections.ts`. They are in English only for now. Hub recipe pages got "More like this", links to their collections, and search titles and descriptions that name the dish and its main ingredients. There are no kosher or halal collections yet: the kosher label was on pork recipes when this was built. It was corrected in the same change (migration `20261213130000_fix_kosher_labels`), so they can be added once the corrected labels have been checked.
+
 ## When to look again
 
 Reopen this if one of these becomes true:

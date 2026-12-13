@@ -11,6 +11,7 @@ import {
   HUB_DIET_KEYS,
   sanitizeContains,
   sanitizeDiets,
+  withoutContradictions,
 } from './recipeDiets.ts';
 import { completion, failure, STEAK, withModel } from '../../testing/applianceModelStub.ts';
 
@@ -56,6 +57,35 @@ Deno.test('halal and kosher are Hub diets, with the rules a recipe can show (PIN
 Deno.test('sanitizeDiets: halal and kosher imply nothing and are implied by nothing', () => {
   assertEquals(sanitizeDiets({ diets: ['vegan'] })?.includes('halal'), false);
   assertEquals(sanitizeDiets({ diets: ['halal', 'kosher'] }), ['halal', 'kosher']);
+});
+
+Deno.test('withoutContradictions: pork, shellfish, or meat with dairy is never kosher', () => {
+  assertEquals(withoutContradictions(['dairy_free', 'halal', 'kosher'], ['pork', 'soy']), ['dairy_free']);
+  assertEquals(withoutContradictions(['pescatarian', 'halal', 'kosher'], ['shellfish']), ['pescatarian', 'halal']);
+  assertEquals(withoutContradictions(['halal', 'kosher'], ['milk', 'garlic']), ['halal']);
+});
+
+Deno.test('withoutContradictions reads lard, gelatin, marshmallows and ghee from the ingredient names', () => {
+  const check = (name: string, diets: ('pescatarian' | 'halal' | 'kosher')[]) =>
+    withoutContradictions(diets, [], { ingredients: [{ name }] });
+  for (const name of ['oil/lard for frying', 'miniature marshmallows', 'gelatin', 'מרשמלו']) {
+    assertEquals(check(name, ['pescatarian', 'halal', 'kosher']), ['pescatarian'], name);
+  }
+  for (const name of ['vegan marshmallows', 'kosher gelatin', 'collards', 'mallard']) {
+    assertEquals(check(name, ['halal', 'kosher']), ['halal', 'kosher'], name);
+  }
+  assertEquals(check('ghee', ['halal', 'kosher']), ['halal']);
+  assertEquals(check('ghee', ['pescatarian', 'kosher']), ['pescatarian', 'kosher']);
+});
+
+Deno.test('withoutContradictions keeps kosher for fish or vegetables with dairy, and for meat without it', () => {
+  assertEquals(withoutContradictions(['pescatarian', 'kosher'], ['milk', 'fish']), ['pescatarian', 'kosher']);
+  assertEquals(withoutContradictions(['vegetarian', 'pescatarian', 'kosher'], ['milk', 'eggs']), [
+    'vegetarian',
+    'pescatarian',
+    'kosher',
+  ]);
+  assertEquals(withoutContradictions(['dairy_free', 'halal', 'kosher'], ['onion']), ['dairy_free', 'halal', 'kosher']);
 });
 
 Deno.test('sanitizeContains reads the flat answer the schema asks for', () => {
@@ -106,7 +136,8 @@ function flatAnswer(diets: string[], contains: string[]) {
 Deno.test('deriveRecipeDiets returns the sanitized lists and one usage', async () => {
   await withModel([completion(answer(['gluten_free', 'keto', 'kosher'], ['milk']))], async (stub) => {
     const result = await deriveRecipeDiets(STEAK);
-    assertEquals(result.diets, ['gluten_free', 'low_carb', 'keto', 'kosher']);
+    // The model said kosher, but this is steak in butter.
+    assertEquals(result.diets, ['gluten_free', 'low_carb', 'keto']);
     assertEquals(result.contains, ['milk']);
     assertEquals(result.usages.length, 1);
     assertEquals(result.error, undefined);

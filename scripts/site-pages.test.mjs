@@ -36,7 +36,7 @@ const translated = site.languages.filter((lang) => lang.code !== 'en');
 // Links a built page may use: same-page anchors, a home page and its sections, guide pages (in
 // any language), the app, legal pages and site files, or other sites.
 const LOCAL_LINK =
-  /^(\/((es|he|ru|ar)\/)?(#[a-z-]+)?|\/app\/|\/((es|he|ru|ar)\/)?guides\/[a-z0-9-]+\/|\/[a-z-]+\.(html|png|css|json))$/;
+  /^(\/((es|he|ru|ar)\/)?(#[a-z-]+)?|\/app\/|\/recipes\/|\/((es|he|ru|ar)\/)?guides\/[a-z0-9-]+\/|\/[a-z-]+\.(html|png|css|json))$/;
 
 // A copy of the site where `lang` has no translation of the guide `slug`.
 function withoutGuide(lang, slug) {

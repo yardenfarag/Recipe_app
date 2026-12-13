@@ -11,6 +11,8 @@ routes = [
   { pattern = "pinch-app.io/s/*", zone_name = "pinch-app.io" },
   # Public Hub recipe pages and their sitemap (PIN-124). robots.txt points crawlers at the sitemap.
   { pattern = "pinch-app.io/r/*", zone_name = "pinch-app.io" },
+  # Recipe collections, "Vegan dessert recipes" and the like. No slash before the star, so /recipes works too.
+  { pattern = "pinch-app.io/recipes*", zone_name = "pinch-app.io" },
   { pattern = "pinch-app.io/sitemap-recipes.xml", zone_name = "pinch-app.io" },
   # Universal links (iOS) and App Links (Android) verification files (PIN-110).
   { pattern = "pinch-app.io/.well-known/*", zone_name = "pinch-app.io" },
