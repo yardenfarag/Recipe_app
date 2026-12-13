@@ -165,6 +165,23 @@ select * from public.admin_hidden_recipe_cards();                     -- what is
 Admins can call the same functions from the app (`supabase.rpc`). Look at the hidden list now and
 then: a card the model rejected by mistake is restored with the second line.
 
+## Courses: starter, main, side or dessert
+
+`recipe_cards.courses` and `recipes.courses` say when you would serve a recipe to guests (PIN-224). `null`
+means not checked yet; an empty list means checked, and no course fits (a breakfast, a drink, a sauce, a snack).
+New and changed recipes are labelled in the background, next to their diets
+(`_shared/recipes/enrich/recipeLabelsOnSave.ts`). The rules are the prompt in `recipeCourses.ts`; test a change to
+them with `deno courses` (`eval/README.md`).
+
+Recipes from before PIN-224, and any whose check failed, are filled by the admin-only `backfill-courses` function,
+20 at a time. It costs about $0.0001 a recipe.
+
+1. `POST /functions/v1/backfill-courses {"dry_run": true}` → `{"pending": N}`, with no model calls.
+2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`.
+3. The same with `"table": "recipes"` for the Library.
+
+A recipe without named ingredients can't be checked and stays `null`.
+
 ## Limits on free writes
 
 Migration `20261122101000`. Limits for visitors count per address (a keyed hash of it, kept one

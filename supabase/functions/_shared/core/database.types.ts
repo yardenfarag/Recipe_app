@@ -1420,6 +1420,7 @@ export type Database = {
           canonical_url: string
           contains: string[] | null
           cost_estimate: string | null
+          courses: string[] | null
           created_at: string
           diets: string[] | null
           effort_level: string | null
@@ -1454,6 +1455,7 @@ export type Database = {
           canonical_url: string
           contains?: string[] | null
           cost_estimate?: string | null
+          courses?: string[] | null
           created_at?: string
           diets?: string[] | null
           effort_level?: string | null
@@ -1488,6 +1490,7 @@ export type Database = {
           canonical_url?: string
           contains?: string[] | null
           cost_estimate?: string | null
+          courses?: string[] | null
           created_at?: string
           diets?: string[] | null
           effort_level?: string | null
@@ -1557,20 +1560,23 @@ export type Database = {
       }
       recipe_diets_pending: {
         Row: {
+          courses: string[] | null
           created_at: string
-          diets: string[]
+          diets: string[] | null
           ingredient_key: string
           user_id: string
         }
         Insert: {
+          courses?: string[] | null
           created_at?: string
-          diets: string[]
+          diets?: string[] | null
           ingredient_key: string
           user_id: string
         }
         Update: {
+          courses?: string[] | null
           created_at?: string
-          diets?: string[]
+          diets?: string[] | null
           ingredient_key?: string
           user_id?: string
         }
@@ -1797,6 +1803,7 @@ export type Database = {
           cook_photo_is_cover: boolean
           cook_photo_url: string | null
           cost_estimate: string | null
+          courses: string[] | null
           created_at: string
           diets: string[] | null
           effort_level: string | null
@@ -1838,6 +1845,7 @@ export type Database = {
           cook_photo_is_cover?: boolean
           cook_photo_url?: string | null
           cost_estimate?: string | null
+          courses?: string[] | null
           created_at?: string
           diets?: string[] | null
           effort_level?: string | null
@@ -1879,6 +1887,7 @@ export type Database = {
           cook_photo_is_cover?: boolean
           cook_photo_url?: string | null
           cost_estimate?: string | null
+          courses?: string[] | null
           created_at?: string
           diets?: string[] | null
           effort_level?: string | null
@@ -2441,6 +2450,7 @@ export type Database = {
           canonical_url: string
           contains: string[] | null
           cost_estimate: string | null
+          courses: string[] | null
           created_at: string
           diets: string[] | null
           effort_level: string | null
@@ -2500,6 +2510,7 @@ export type Database = {
           canonical_url: string
           contains: string[] | null
           cost_estimate: string | null
+          courses: string[] | null
           created_at: string
           diets: string[] | null
           effort_level: string | null
@@ -2742,6 +2753,15 @@ export type Database = {
       }
       remember_recipe_diets: {
         Args: { p_diets: string[]; p_ingredients: Json; p_user_id: string }
+        Returns: number
+      }
+      remember_recipe_labels: {
+        Args: {
+          p_courses?: string[]
+          p_diets?: string[]
+          p_ingredients: Json
+          p_user_id: string
+        }
         Returns: number
       }
       remember_recipe_translations: {

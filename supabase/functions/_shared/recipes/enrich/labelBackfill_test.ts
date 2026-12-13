@@ -1,17 +1,18 @@
-// npx deno test -A --no-lock supabase/functions/_shared/dietsBackfill_test.ts
+// npx deno test -A --no-lock supabase/functions/_shared/recipes/enrich/labelBackfill_test.ts
 
 import { assertEquals } from 'jsr:@std/assert@1';
 
 import {
-  clampDietsBatchSize,
-  type DeriveDietsFn,
-  type DietsBackfillDb,
-  type PendingCard,
-  runDietsBackfillBatch,
-} from './dietsBackfill.ts';
+  clampLabelBatchSize,
+  type DeriveLabelFn,
+  type LabelBackfillDb,
+  type PendingRow,
+  runLabelBackfillBatch,
+} from './labelBackfill.ts';
 import type { HubContainsKey, HubDietKey } from './recipeDiets.ts';
 
-type Card = PendingCard & { diets: HubDietKey[] | null; contains: HubContainsKey[] | null };
+type Label = { diets: HubDietKey[]; contains: HubContainsKey[] };
+type Card = PendingRow & { diets: HubDietKey[] | null; contains: HubContainsKey[] | null };
 
 const USAGE = { model: 'openai/gpt-6-luna', kind: 'diets', promptTokenCount: 500, candidatesTokenCount: 20, thoughtsTokenCount: 0, totalTokenCount: 520 };
 
@@ -20,7 +21,7 @@ function card(id: string, diets: HubDietKey[] | null = null, contains: HubContai
   return { id, title: `Card ${id}`, ingredients: [{ name: 'rice' }], instructions: [], diets, contains };
 }
 
-function fakeDb(cards: Card[], onSave?: (id: string) => void): DietsBackfillDb {
+function fakeDb(cards: Card[], onSave?: (id: string) => void): LabelBackfillDb<Label> {
   return {
     fetchPending: (after, limit) =>
       Promise.resolve(
@@ -30,7 +31,7 @@ function fakeDb(cards: Card[], onSave?: (id: string) => void): DietsBackfillDb {
           .slice(0, limit),
       ),
     countPending: () => Promise.resolve(cards.filter((c) => c.contains === null).length),
-    saveDiets(id, diets, contains) {
+    save(id, { diets, contains }) {
       onSave?.(id);
       const target = cards.find((c) => c.id === id);
       if (!target || target.contains !== null) return Promise.resolve(false);
@@ -41,19 +42,20 @@ function fakeDb(cards: Card[], onSave?: (id: string) => void): DietsBackfillDb {
   };
 }
 
-const vegan: DeriveDietsFn = () => Promise.resolve({ diets: ['vegan'], contains: ['soy'], usages: [USAGE] });
+const vegan: DeriveLabelFn<Label> = () =>
+  Promise.resolve({ label: { diets: ['vegan'], contains: ['soy'] }, usages: [USAGE] });
 
 Deno.test('fills only unchecked cards and pages with a cursor', async () => {
   const cards = [card('a'), card('b', [], []), card('c'), card('d')];
   const db = fakeDb(cards);
 
-  const first = await runDietsBackfillBatch(db, vegan, { after: null, limit: 2 });
+  const first = await runLabelBackfillBatch(db, vegan, { after: null, limit: 2 });
   assertEquals(first.scanned, 2);
   assertEquals(first.updated, 2);
   assertEquals(first.nextCursor, 'c');
   assertEquals(first.usages.length, 2);
 
-  const second = await runDietsBackfillBatch(db, vegan, { after: first.nextCursor, limit: 2 });
+  const second = await runLabelBackfillBatch(db, vegan, { after: first.nextCursor, limit: 2 });
   assertEquals(second.scanned, 1);
   assertEquals(second.nextCursor, null);
   assertEquals(cards.map((c) => c.diets), [['vegan'], [], ['vegan'], ['vegan']]);
@@ -62,8 +64,9 @@ Deno.test('fills only unchecked cards and pages with a cursor', async () => {
 
 Deno.test('re-checks cards checked before PIN-180, so they get halal, kosher and foods', async () => {
   const cards = [card('a', ['vegetarian']), card('b', ['keto'], ['milk'])];
-  const derive: DeriveDietsFn = () => Promise.resolve({ diets: ['vegetarian', 'halal'], contains: ['eggs'], usages: [USAGE] });
-  const result = await runDietsBackfillBatch(fakeDb(cards), derive, { after: null, limit: 20 });
+  const derive: DeriveLabelFn<Label> = () =>
+    Promise.resolve({ label: { diets: ['vegetarian', 'halal'], contains: ['eggs'] }, usages: [USAGE] });
+  const result = await runLabelBackfillBatch(fakeDb(cards), derive, { after: null, limit: 20 });
   assertEquals(result.updated, 1);
   assertEquals(cards[0].diets, ['vegetarian', 'halal']);
   assertEquals(cards[0].contains, ['eggs']);
@@ -72,13 +75,13 @@ Deno.test('re-checks cards checked before PIN-180, so they get halal, kosher and
 
 Deno.test('a failed check stays null and is reported', async () => {
   const cards = [card('a'), card('b')];
-  const derive: DeriveDietsFn = (recipe) =>
+  const derive: DeriveLabelFn<Label> = (recipe) =>
     Promise.resolve(
       recipe.title === 'Card a'
-        ? { diets: null, contains: null, usages: [], error: 'timeout' }
-        : { diets: [], contains: [], usages: [USAGE] },
+        ? { label: null, usages: [], error: 'timeout' }
+        : { label: { diets: [], contains: [] }, usages: [USAGE] },
     );
-  const result = await runDietsBackfillBatch(fakeDb(cards), derive, { after: null, limit: 20 });
+  const result = await runLabelBackfillBatch(fakeDb(cards), derive, { after: null, limit: 20 });
   assertEquals(result.updated, 1);
   assertEquals(result.stillNull, 1);
   assertEquals(result.errors, ['a: timeout']);
@@ -94,14 +97,14 @@ Deno.test('a card checked by someone else meanwhile is skipped, not overwritten'
       target.contains = [];
     }
   });
-  const result = await runDietsBackfillBatch(db, vegan, { after: null, limit: 20 });
+  const result = await runLabelBackfillBatch(db, vegan, { after: null, limit: 20 });
   assertEquals(result.skipped, 1);
   assertEquals(cards[0].diets, ['keto']);
 });
 
-Deno.test('clampDietsBatchSize keeps batches between 1 and 20', () => {
-  assertEquals(clampDietsBatchSize(undefined), 20);
-  assertEquals(clampDietsBatchSize(0), 1);
-  assertEquals(clampDietsBatchSize(500), 20);
-  assertEquals(clampDietsBatchSize(5), 5);
+Deno.test('clampLabelBatchSize keeps batches between 1 and 20', () => {
+  assertEquals(clampLabelBatchSize(undefined), 20);
+  assertEquals(clampLabelBatchSize(0), 1);
+  assertEquals(clampLabelBatchSize(500), 20);
+  assertEquals(clampLabelBatchSize(5), 5);
 });
