@@ -1,20 +1,20 @@
-// Cloudflare Worker on pinch-app.io/s/*, /r/*, /recipes*, /sitemap-recipes.xml and /.well-known/*
-// (PIN-9, PIN-110, PIN-124). GitHub Pages can only answer these paths with 404.html, so this
-// renders them with a 200: private share pages (/s/, noindex), public Hub recipe pages (/r/,
-// indexed), the collections that list them (/recipes/) and the recipe sitemap. It also serves the app-link verification files
-// (appLinks.ts) and, once a day, sends changed Hub pages to IndexNow. Every other path goes to
-// Pages untouched.
+// Cloudflare Worker on pinch-app.io/s/*, /r/* and /recipes*, the last two also under each language
+// (/he/r/*, /he/recipes*), /sitemap-recipes* and /.well-known/* (PIN-9, PIN-110, PIN-124). GitHub
+// Pages can only answer these paths with 404.html, so this renders them with a 200: private share
+// pages (/s/, noindex), public Hub recipe pages (/r/, indexed), the collections that list them
+// (/recipes/) and the recipe sitemaps. It also serves the app-link verification files (appLinks.ts)
+// and, once a day, sends changed Hub pages to IndexNow. Every other path goes to Pages untouched.
 
 import { handleAppLinkRequest } from './appLinks';
 import { renderCollectionPage, renderRecipesPage } from './collectionPages';
-import { ALL_RECIPES, collectionBySlug } from './collections';
+import { ALL_RECIPES, collectionBySlug, collectionPath } from './collections';
 import {
   COLLECTION_PAGE_SIZE,
   fetchCollection,
   fetchFeaturedPhotos,
   fetchHubRecipe,
-  fetchIndexableCards,
   fetchRelated,
+  isCompleteTranslation,
   isIndexable,
   recipeSitemap,
   submitChangedRecipes,
@@ -28,7 +28,8 @@ import {
   renderUnavailablePage,
   type SharedRecipe,
 } from './render';
-import { pickLanguage } from './strings';
+import { type PageLanguage, pickLanguage } from './strings';
+import { originalLanguage, originalPath, recipesPath, translatedPath } from './versions';
 
 export type Env = SupabaseEnv;
 
@@ -79,8 +80,8 @@ function html(body: string, status: number, cacheControl: string): Response {
 }
 
 /**
- * Headers for a Hub page. One language per URL (the recipe's own), so search engines see the
- * same page every crawl. Creators see the visit came from pinch-app.io.
+ * Headers for a Hub page. One language per URL, whatever the browser asks for, so search engines
+ * see the same page every crawl. Creators see the visit came from pinch-app.io.
  */
 function hubHtml(body: string, status: number, cacheControl: string, indexable: boolean): Response {
   const headers: Record<string, string> = {
@@ -97,93 +98,104 @@ function methodNotAllowed(): Response {
   return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
 }
 
+function redirect(location: string, status: 301 | 302, maxAge: number): Response {
+  return new Response(null, { status, headers: { Location: location, 'Cache-Control': `public, max-age=${maxAge}` } });
+}
+
+function hubUnavailable(lang: PageLanguage): Response {
+  const response = hubHtml(renderNotFoundPage(lang, 'hub'), 503, 'no-store', false);
+  response.headers.set('Retry-After', '60');
+  return response;
+}
+
+/** /r/<slug> is the recipe as it was written; /he/r/<slug> is its translation into Hebrew. */
 export async function handleHubRequest(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
-  const match = /^\/r\/([^/]+)\/?$/.exec(url.pathname);
+  const match = /^(?:\/(en|es|he|ru|ar))?\/r\/([^/]+)\/?$/.exec(url.pathname);
   if (!match) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
 
-  const notFound = () => hubHtml(renderNotFoundPage('en', 'hub'), 404, 'public, max-age=300', false);
+  const asked = match[1] as PageLanguage | undefined;
+  const notFound = () => hubHtml(renderNotFoundPage(asked, 'hub'), 404, 'public, max-age=300', false);
   let slug: string;
   try {
-    slug = decodeURIComponent(match[1]).toLowerCase();
+    slug = decodeURIComponent(match[2]).toLowerCase();
   } catch {
     return notFound();
   }
 
-  const lookup = await fetchHubRecipe(env, slug);
+  const lookup = await fetchHubRecipe(env, slug, asked);
   if (lookup.status === 'not_found') return notFound();
-  if (lookup.status === 'error') {
-    const response = hubHtml(renderNotFoundPage('en', 'hub'), 503, 'no-store', false);
-    response.headers.set('Retry-After', '60');
-    return response;
-  }
+  if (lookup.status === 'error') return hubUnavailable(asked ?? 'en');
 
   const { recipe } = lookup;
-  // One URL per recipe: an old title, a trailing slash or upper case goes to the canonical slug.
-  if (url.pathname !== `/r/${encodeURIComponent(recipe.public_slug)}`) {
-    return new Response(null, {
-      status: 301,
-      headers: { Location: hubPageUrl(recipe), 'Cache-Control': 'public, max-age=86400' },
-    });
+  const translation = recipe.translation?.[0];
+  if (asked && !translation) {
+    // Written in that language, so the original is the page. Or not translated yet: it may be tomorrow.
+    const isOriginal = originalLanguage(recipe) === asked;
+    return redirect(hubPageUrl(recipe), isOriginal ? 301 : 302, isOriginal ? 86400 : 300);
   }
-  const indexable = isIndexable(recipe);
-  const lang = pickLanguage(null, recipe.source_language);
-  const related = await fetchRelated(env, recipe);
+  // One URL per page: an old title, a trailing slash or upper case goes to the canonical slug.
+  if (url.pathname !== (asked ? translatedPath(recipe, asked) : originalPath(recipe))) {
+    return redirect(hubPageUrl(recipe, asked), 301, 86400);
+  }
+  const indexable = isIndexable(recipe) && (!translation || isCompleteTranslation(recipe, translation));
+  const lang = asked ?? pickLanguage(null, originalLanguage(recipe));
+  const related = await fetchRelated(env, recipe, lang);
   return hubHtml(renderHubPage(recipe, lang, indexable, related), 200, 'public, max-age=3600', indexable);
 }
 
 /** Fewer recipes than this is too thin a page for search. */
 const MIN_COLLECTION = 6;
 
-/** /recipes/ lists the collections; /recipes/<slug>/ is one of them, 48 recipes a page (?page=2). */
+/**
+ * /recipes/ lists the collections; /recipes/<slug>/ is one of them, 48 recipes a page (?page=2). The other languages
+ * have the same pages at /he/recipes/ and so on.
+ */
 export async function handleCollectionRequest(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
-  const match = /^\/recipes(?:\/([^/]*)\/?)?$/.exec(url.pathname);
+  const match = /^(?:\/(es|he|ru|ar))?\/recipes(?:\/([^/]*)\/?)?$/.exec(url.pathname);
   if (!match) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
 
-  const slug = (match[1] ?? '').toLowerCase();
-  const notFound = () => hubHtml(renderNotFoundPage('en', 'hub'), 404, 'public, max-age=300', false);
+  const lang = (match[1] as PageLanguage | undefined) ?? 'en';
+  const slug = (match[2] ?? '').toLowerCase();
+  const notFound = () => hubHtml(renderNotFoundPage(lang, 'hub'), 404, 'public, max-age=300', false);
   const collection = slug ? collectionBySlug(slug) : undefined;
   if (slug && !collection) return notFound();
   // One address per page: lower case, with a slash at the end.
-  const path = slug ? `/recipes/${slug}/` : '/recipes/';
-  if (url.pathname !== path) {
-    return new Response(null, {
-      status: 301,
-      headers: { Location: `${url.origin}${path}${url.search}`, 'Cache-Control': 'public, max-age=86400' },
-    });
-  }
+  const path = collection ? collectionPath(collection, lang) : recipesPath(lang);
+  if (url.pathname !== path) return redirect(`${url.origin}${path}${url.search}`, 301, 86400);
 
   if (!collection) {
     // The links to the collections are the point of this page, so it shows without the newest recipes too.
-    const [newest, photos] = await Promise.all([fetchCollection(env, ALL_RECIPES, 1, 8), fetchFeaturedPhotos(env)]);
-    return hubHtml(renderRecipesPage(newest?.recipes ?? [], photos), 200, newest ? 'public, max-age=3600' : 'no-store', true);
+    const [newest, photos] = await Promise.all([
+      fetchCollection(env, ALL_RECIPES, 1, 8, lang),
+      fetchFeaturedPhotos(env, lang),
+    ]);
+    const body = renderRecipesPage(newest?.recipes ?? [], photos, lang);
+    return hubHtml(body, 200, newest ? 'public, max-age=3600' : 'no-store', true);
   }
 
   const asked = url.searchParams.get('page') ?? '1';
   if (!/^[1-9]\d{0,3}$/.test(asked)) return notFound();
   const pageNumber = Number(asked);
-  const found = await fetchCollection(env, collection, pageNumber);
-  if (!found) {
-    const response = hubHtml(renderNotFoundPage('en', 'hub'), 503, 'no-store', false);
-    response.headers.set('Retry-After', '60');
-    return response;
-  }
+  const found = await fetchCollection(env, collection, pageNumber, COLLECTION_PAGE_SIZE, lang);
+  if (!found) return hubUnavailable(lang);
   if (!found.recipes.length) return notFound();
   const indexable = found.total >= MIN_COLLECTION;
   const pageCount = Math.ceil(found.total / COLLECTION_PAGE_SIZE);
-  const body = renderCollectionPage(collection, { ...found, pageNumber, pageCount, indexable });
+  const body = renderCollectionPage(collection, { ...found, pageNumber, pageCount, indexable }, lang);
   return hubHtml(body, 200, 'public, max-age=3600', indexable);
 }
 
 export async function handleSitemapRequest(request: Request, env: Env): Promise<Response | null> {
-  if (new URL(request.url).pathname !== '/sitemap-recipes.xml') return null;
+  const match = /^\/sitemap-recipes(?:-(en|es|he|ru|ar))?\.xml$/.exec(new URL(request.url).pathname);
+  if (!match) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
-  const cards = await fetchIndexableCards(env);
-  if (!cards) return new Response('Sitemap unavailable', { status: 503, headers: { 'Retry-After': '300' } });
-  return new Response(request.method === 'HEAD' ? null : recipeSitemap(cards), {
+  const sitemap = await recipeSitemap(env, match[1] as PageLanguage | undefined);
+  if (!sitemap) return new Response('Sitemap unavailable', { status: 503, headers: { 'Retry-After': '300' } });
+  return new Response(request.method === 'HEAD' ? null : sitemap, {
     status: 200,
     headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
   });

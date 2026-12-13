@@ -1,24 +1,29 @@
 // The recipe collections at pinch-app.io/recipes/: the page that lists them all, and one page per collection.
-// Pure functions, like render.ts. English only, as the collections are (see collections.ts).
+// Pure functions, like render.ts. One set of pages per app language: /recipes/… and /he/recipes/….
 
-import { ALL_RECIPES, type Collection, COLLECTION_GROUPS, COLLECTIONS, FEATURED, GROUP_NAMES, labelOf } from './collections';
-import { escapeHtml, FALLBACK_IMAGE, httpsUrl, type ListedRecipe, page, promo, recipeCards, SITE_URL } from './render';
-import { stringsFor } from './strings';
-
-const s = stringsFor('en');
-
-const HEADING = 'What do you feel like cooking?';
-const TITLE = 'Recipes from cooking videos and food blogs';
-const INTRO =
-  'Recipes from TikTok, Instagram, YouTube and food blogs, written out with amounts, steps, time and calories. Each one links to its creator.';
-const PROMO =
-  'Pinch turns TikTok, Instagram and YouTube videos into recipes you can scale, shop for and cook from. Get the app to keep the ones you like.';
-const DIET_NOTE =
-  'Pinch works out the diet labels from each recipe’s ingredients. If you have an allergy, check the ingredients and the packaging yourself.';
-
-export function collectionPath(collection: Collection, pageNumber = 1): string {
-  return `/recipes/${collection.slug}/${pageNumber > 1 ? `?page=${pageNumber}` : ''}`;
-}
+import { BROWSE_STRINGS } from './browseStrings';
+import {
+  ALL_RECIPES,
+  type Collection,
+  COLLECTION_GROUPS,
+  collectionPath,
+  COLLECTIONS,
+  featuredIn,
+  textOf,
+} from './collections';
+import {
+  escapeHtml,
+  FALLBACK_IMAGE,
+  httpsUrl,
+  listedPath,
+  type ListedRecipe,
+  page,
+  promo,
+  recipeCards,
+  SITE_URL,
+} from './render';
+import { fill, PAGE_LANGUAGES, type PageLanguage, stringsFor } from './strings';
+import { recipesPath } from './versions';
 
 /** Opens the sidebar on wide screens; on a phone it stays one closed button. Runs before the page paints. */
 const SIDEBAR_SCRIPT = `(function () {
@@ -33,19 +38,20 @@ const SIDEBAR_SCRIPT = `(function () {
  * visitor is in is open, so it never reads as one long list. The links are in the HTML either way, which gives search
  * engines a way from each collection to all the others.
  */
-function sidebar(current?: Collection): string {
+function sidebar(lang: PageLanguage, current?: Collection): string {
+  const t = BROWSE_STRINGS[lang];
   const link = (collection: Collection) =>
-    `<li><a href="${collectionPath(collection)}"${collection === current ? ' aria-current="page"' : ''}>${escapeHtml(labelOf(collection))}</a></li>`;
+    `<li><a href="${collectionPath(collection, lang)}"${collection === current ? ' aria-current="page"' : ''}>${escapeHtml(textOf(collection, lang).label)}</a></li>`;
   const openGroup = current && current !== ALL_RECIPES ? current.group : 'meals';
   const groups = COLLECTION_GROUPS.map(
     (group) => `          <details${group === openGroup ? ' open' : ''}>
-            <summary>${escapeHtml(GROUP_NAMES[group])}</summary>
+            <summary>${escapeHtml(t.groups[group])}</summary>
             <ul>${COLLECTIONS.filter((collection) => collection.group === group).map(link).join('')}</ul>
           </details>`,
   );
   return `      <details class="tile filters">
-        <summary>Browse by category</summary>
-        <nav aria-label="Categories">
+        <summary>${escapeHtml(t.browse)}</summary>
+        <nav aria-label="${escapeHtml(t.categories)}">
           <ul>${link(ALL_RECIPES)}</ul>
 ${groups.join('\n')}
         </nav>
@@ -54,39 +60,45 @@ ${groups.join('\n')}
 }
 
 /** The popular topics, each a photo with its name on it. */
-function featuredTiles(photos: ReadonlyMap<string, string>): string {
-  return `<ul class="topics">${FEATURED.map((collection) => {
+function featuredTiles(photos: ReadonlyMap<string, string>, lang: PageLanguage): string {
+  return `<ul class="topics">${featuredIn(lang).map((collection) => {
     const photo = httpsUrl(photos.get(collection.slug));
     const image = photo ? `<img src="${escapeHtml(photo)}" alt="" decoding="async" onerror="this.remove()" />` : '';
-    return `<li><a href="${collectionPath(collection)}">${image}<span>${escapeHtml(labelOf(collection))}</span></a></li>`;
+    return `<li><a href="${collectionPath(collection, lang)}">${image}<span>${escapeHtml(textOf(collection, lang).label)}</span></a></li>`;
   }).join('')}</ul>`;
 }
 
 /** /recipes/: a few popular topics as photos and the newest recipes, with every collection in the sidebar. */
-export function renderRecipesPage(newest: ListedRecipe[], photos: ReadonlyMap<string, string> = new Map()): string {
+export function renderRecipesPage(
+  newest: ListedRecipe[],
+  photos: ReadonlyMap<string, string> = new Map(),
+  lang: PageLanguage = 'en',
+): string {
+  const t = BROWSE_STRINGS[lang];
   return page({
-    lang: 'en',
-    title: `${TITLE} · Pinch`,
-    description: INTRO,
-    canonical: `${SITE_URL}/recipes/`,
+    lang,
+    title: `${t.title} · Pinch`,
+    description: t.intro,
+    canonical: `${SITE_URL}${recipesPath(lang)}`,
+    versions: PAGE_LANGUAGES.map((code) => ({ code, path: recipesPath(code) })),
     image: FALLBACK_IMAGE,
     ogType: 'website',
     indexable: true,
     body: `    <main class="wrap browse">
-${sidebar()}
+${sidebar(lang)}
       <div>
-        <h1>${escapeHtml(HEADING)}</h1>
-        <p class="lead">${escapeHtml(INTRO)}</p>
-        ${featuredTiles(photos)}
+        <h1>${escapeHtml(t.heading)}</h1>
+        <p class="lead">${escapeHtml(t.intro)}</p>
+        ${featuredTiles(photos, lang)}
         <section class="group">
-          <h2>Newest recipes</h2>
-          ${newest.length ? recipeCards(newest, s) : ''}
-          <p class="all"><a class="btn btn-outline btn-sm" href="${collectionPath(ALL_RECIPES)}">See all recipes</a></p>
+          <h2>${escapeHtml(t.newest)}</h2>
+          ${newest.length ? recipeCards(newest, lang) : ''}
+          <p class="all"><a class="btn btn-outline btn-sm" href="${collectionPath(ALL_RECIPES, lang)}">${escapeHtml(t.seeAll)}</a></p>
         </section>
       </div>
     </main>
     <div class="wrap">
-${promo(s, PROMO)}
+${promo(stringsFor(lang), BROWSE_STRINGS[lang].promo)}
     </div>`,
   });
 }
@@ -101,41 +113,55 @@ export interface CollectionPage {
 }
 
 /** Links to every page, so a crawler reaches any recipe in a few steps. */
-function pageLinks(collection: Collection, pageNumber: number, pageCount: number): string {
+function pageLinks(collection: Collection, pageNumber: number, pageCount: number, lang: PageLanguage): string {
   if (pageCount < 2) return '';
+  const t = BROWSE_STRINGS[lang];
   const links = Array.from({ length: pageCount }, (_, index) => index + 1).map((n) =>
     n === pageNumber
       ? `<b aria-current="page">${n}</b>`
-      : `<a href="${collectionPath(collection, n)}" aria-label="Page ${n}">${n}</a>`,
+      : `<a href="${collectionPath(collection, lang, n)}" aria-label="${escapeHtml(fill(t.page, { n }))}">${n}</a>`,
   );
-  return `<nav class="pages" aria-label="Pages">${links.join('')}</nav>`;
+  return `<nav class="pages" aria-label="${escapeHtml(t.pages)}">${links.join('')}</nav>`;
+}
+
+/** The kosher and halal labels say nothing about certification, so those pages have their own note. */
+function dietNote(diet: string, lang: PageLanguage): string {
+  const t = BROWSE_STRINGS[lang];
+  return diet === 'kosher' ? t.kosherNote : diet === 'halal' ? t.halalNote : t.dietNote;
 }
 
 /** /recipes/<slug>/ */
-export function renderCollectionPage(collection: Collection, options: CollectionPage): string {
+export function renderCollectionPage(collection: Collection, options: CollectionPage, lang: PageLanguage = 'en'): string {
   const { recipes, total, pageNumber, pageCount, indexable } = options;
-  const onPage = pageNumber > 1 ? `, page ${pageNumber}` : '';
+  const s = stringsFor(lang);
+  const t = BROWSE_STRINGS[lang];
+  const { name, intro } = textOf(collection, lang);
+  const onPage = pageNumber > 1 ? fill(t.onPage, { n: pageNumber }) : '';
   const trail = [
-    { name: 'Recipes', item: `${SITE_URL}/recipes/` },
-    { name: collection.name, item: `${SITE_URL}${collectionPath(collection)}` },
+    { name: s.recipes, item: `${SITE_URL}${recipesPath(lang)}` },
+    { name, item: `${SITE_URL}${collectionPath(collection, lang)}` },
   ];
   return page({
-    lang: 'en',
-    title: `${collection.name}${onPage} · Pinch`,
-    description: `${collection.intro} ${total} ${total === 1 ? 'recipe' : 'recipes'} with ingredients, steps and calories${onPage}.`,
-    canonical: `${SITE_URL}${collectionPath(collection, pageNumber)}`,
+    lang,
+    title: `${name}${onPage} · Pinch`,
+    description: `${intro} ${fill(t.count, { n: total })}${onPage}.`,
+    canonical: `${SITE_URL}${collectionPath(collection, lang, pageNumber)}`,
+    // Page 2 in another language holds other recipes, so the language menu always goes to page 1, and search engines
+    // are told about the other languages on page 1 only.
+    versions: PAGE_LANGUAGES.map((code) => ({ code, path: collectionPath(collection, code) })),
+    alternates: pageNumber === 1,
     image: recipes.map((recipe) => httpsUrl(recipe.image_url)).find(Boolean) ?? FALLBACK_IMAGE,
     ogType: 'website',
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': 'ItemList',
-        name: collection.name,
+        name,
         numberOfItems: recipes.length,
         itemListElement: recipes.map((recipe, index) => ({
           '@type': 'ListItem',
           position: index + 1,
-          url: `${SITE_URL}/r/${encodeURIComponent(recipe.public_slug)}`,
+          url: `${SITE_URL}${listedPath(recipe, lang)}`,
         })),
       },
       {
@@ -146,18 +172,18 @@ export function renderCollectionPage(collection: Collection, options: Collection
     ],
     indexable,
     body: `    <main class="wrap browse">
-${sidebar(collection)}
+${sidebar(lang, collection)}
       <div>
-        <nav class="crumbs" aria-label="Breadcrumb"><a href="/recipes/">Recipes</a></nav>
-        <h1>${escapeHtml(collection.name)}</h1>
-        <p class="lead">${escapeHtml(collection.intro)}</p>
-        ${recipeCards(recipes, s, 'h2')}
-        ${pageLinks(collection, pageNumber, pageCount)}
-        ${collection.diet ? `<p class="note">${escapeHtml(DIET_NOTE)}</p>` : ''}
+        <nav class="crumbs" aria-label="${escapeHtml(t.breadcrumb)}"><a href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a></nav>
+        <h1>${escapeHtml(name)}</h1>
+        <p class="lead">${escapeHtml(intro)}</p>
+        ${recipeCards(recipes, lang, 'h2')}
+        ${pageLinks(collection, pageNumber, pageCount, lang)}
+        ${collection.diet ? `<p class="note">${escapeHtml(dietNote(collection.diet, lang))}</p>` : ''}
       </div>
     </main>
     <div class="wrap">
-${promo(s, PROMO)}
+${promo(stringsFor(lang), BROWSE_STRINGS[lang].promo)}
     </div>`,
   });
 }

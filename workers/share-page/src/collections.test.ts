@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ThemePacks } from '../../../shared/constants/themes';
 import { THEME_STORAGE } from '../../../web/lib/theme';
 import { renderCollectionPage } from './collectionPages';
-import { ALL_RECIPES, collectionBySlug, COLLECTIONS, collectionsFor, FEATURED, inCollection, labelOf } from './collections';
+import { ALL_RECIPES, collectionBySlug, COLLECTIONS, collectionsFor, featuredIn, inCollection, textOf } from './collections';
+import { translatedSlugs } from './collectionText';
 import { closestRecipes, collectionFilters, fetchFeaturedPhotos, fetchRelated } from './hub';
 import worker, { handleCollectionRequest, handleHubRequest } from './index';
 import { hubDescription, type HubRecipe, hubTitle, mainIngredients } from './render';
@@ -67,13 +68,32 @@ describe('collection rules', () => {
     expect(inCollection({ ...brownies, contains: null }, vegan)).toBe(false);
   });
 
-  it('has no kosher or halal page until the corrected labels have been checked', () => {
-    expect(COLLECTIONS.filter(({ diet }) => diet === 'kosher' || diet === 'halal')).toEqual([]);
+  it('keeps shellfish and pork off the kosher and halal pages', () => {
+    const kosher = collectionBySlug('kosher')!;
+    const halal = collectionBySlug('halal')!;
+    const labelled = { diets: ['kosher', 'halal'], contains: [] as string[] };
+    expect(inCollection(labelled, kosher) && inCollection(labelled, halal)).toBe(true);
+    expect(inCollection({ ...labelled, contains: ['shellfish'] }, kosher)).toBe(false);
+    expect(inCollection({ ...labelled, contains: ['shellfish'] }, halal)).toBe(true);
+    expect(inCollection({ ...labelled, contains: ['pork'] }, kosher)).toBe(false);
+    expect(inCollection({ ...labelled, contains: ['pork'] }, halal)).toBe(false);
+  });
+
+  it('has a name and an intro for every collection in every language', () => {
+    const slugs = [...COLLECTIONS, ALL_RECIPES].map(({ slug }) => slug).sort();
+    for (const lang of ['es', 'he', 'ru', 'ar'] as const) {
+      expect([...translatedSlugs(lang)].sort()).toEqual(slugs);
+      for (const slug of slugs) {
+        const collection = collectionBySlug(slug)!;
+        const { name, label, intro } = textOf(collection, lang);
+        for (const text of [name, label, intro]) expect(text.trim(), `${lang} ${slug}`).not.toBe('');
+        expect(intro, `${lang} ${slug}`).not.toBe(collection.intro);
+      }
+    }
   });
 
   it('asks the database the same question', () => {
     const filters = decodeURIComponent(collectionFilters(vegan));
-    expect(filters).toContain('source_language=eq.en');
     expect(filters).toContain('ingredients->2=not.is.null');
     expect(filters).toContain('tags=ov.{"dessert",');
     expect(filters).toContain('diets=cs.{"vegan"}');
@@ -103,8 +123,10 @@ describe('collection pages', () => {
   it('opens with a photo tile for each popular collection', async () => {
     mockList([listed]);
     const html = (await (await get('/recipes/'))?.text()) ?? '';
-    expect(FEATURED).toHaveLength(8);
-    for (const collection of FEATURED) expect(html).toContain(`<span>${labelOf(collection)}</span>`);
+    for (const collection of featuredIn('en')) expect(html).toContain(`<span>${textOf(collection, 'en').label}</span>`);
+    for (const lang of PAGE_LANGUAGES) expect(featuredIn(lang)).toHaveLength(8);
+    expect(featuredIn('he').map(({ slug }) => slug)).toContain('kosher');
+    expect(featuredIn('ar').map(({ slug }) => slug)).toContain('halal');
   });
 
   it('has a sidebar with every collection, open at the current topic', async () => {
@@ -177,6 +199,46 @@ describe('collection pages', () => {
     expect(await get('/recipes/vegan/extra')).toBeNull();
   });
 
+  it('has the same pages in the other languages', async () => {
+    const fetchMock = mockList([{ ...listed, translation: [{ title: 'עוגה' }] }], 100);
+    const html = (await (await get('/he/recipes/vegan-desserts/'))?.text()) ?? '';
+    expect(html).toContain('<html lang="he" dir="rtl">');
+    expect(html).toContain('<link rel="canonical" href="https://pinch-app.io/he/recipes/vegan-desserts/" />');
+    expect(html).toContain('hreflang="en" href="https://pinch-app.io/recipes/vegan-desserts/"');
+    expect(html).toContain('hreflang="ar" href="https://pinch-app.io/ar/recipes/vegan-desserts/"');
+    expect(html).toContain('hreflang="x-default" href="https://pinch-app.io/recipes/vegan-desserts/"');
+    expect(html).toContain('href="/he/r/a-000000000001"');
+    expect(html).toContain('עוגה');
+    expect(html).not.toContain('href="/recipes/vegan/"');
+    const asked = decodeURIComponent(fetchMock.mock.calls[0][0]);
+    expect(asked).toContain('translation.language_code=eq.he');
+    expect(asked).toContain('or=(source_language.eq.he,translation.not.is.null)');
+  });
+
+  it('tells search engines about the other languages on the first page only', async () => {
+    mockList([listed], 100);
+    const html = (await (await get('/ru/recipes/vegan/?page=2'))?.text()) ?? '';
+    expect(html).not.toContain('rel="alternate" hreflang');
+    expect(html).toContain('href="/recipes/vegan/"');
+  });
+
+  it('redirects and answers 404 in the language of the address', async () => {
+    const response = await get('/he/recipes/Kosher?page=2');
+    expect(response?.status).toBe(301);
+    expect(response?.headers.get('Location')).toBe('https://pinch-app.io/he/recipes/kosher/?page=2');
+    const missing = await get('/ar/recipes/nope/');
+    expect(missing?.status).toBe(404);
+    expect(await missing?.text()).toContain('<html lang="ar" dir="rtl">');
+    expect(await get('/fr/recipes/')).toBeNull();
+  });
+
+  it('says the kosher and halal labels are not a certificate', async () => {
+    mockList([listed], 100);
+    expect(await (await get('/recipes/kosher/'))?.text()).toContain('certified kosher');
+    expect(await (await get('/recipes/halal-dinners/'))?.text()).toContain('certified halal');
+    expect(await (await get('/recipes/vegan/'))?.text()).not.toContain('certified');
+  });
+
   it('uses only theme colours', () => {
     const html = renderCollectionPage(vegan, { recipes: [listed], total: 1, pageNumber: 1, pageCount: 1, indexable: true });
     const known = new Set(Object.values(ThemePacks).flatMap((pack) => [...Object.values(pack.light), ...Object.values(pack.dark)]));
@@ -213,9 +275,9 @@ describe('more like this', () => {
 
   it('asks for the same language and goes round to the start of the list', async () => {
     const fetchMock = mockList([{ ...listed, tags: ['dessert'] }]);
-    await fetchRelated(env, { ...brownies, source_language: 'he', tags: ['קינוח', 'a"b'] });
+    await fetchRelated(env, { ...brownies, source_language: 'he', tags: ['קינוח', 'a"b'] }, 'he');
     const urls = fetchMock.mock.calls.map(([url]) => decodeURIComponent(url));
-    expect(urls[0]).toContain('source_language=eq.he');
+    expect(urls[0]).toContain('or=(source_language.eq.he,translation.not.is.null)');
     expect(urls[0]).toContain('tags=ov.{"קינוח","a\\"b"}');
     expect(urls[0]).toContain(`id=gt.${brownies.id}`);
     expect(urls[1]).toContain(`id=lt.${brownies.id}`);

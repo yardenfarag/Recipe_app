@@ -78,6 +78,32 @@ Deno.test('withoutContradictions reads lard, gelatin, marshmallows and ghee from
   assertEquals(check('ghee', ['pescatarian', 'kosher']), ['pescatarian', 'kosher']);
 });
 
+Deno.test('withoutContradictions takes halal off a dish with a drink with alcohol in it, and keeps kosher', () => {
+  const check = (name: string) =>
+    withoutContradictions(['pescatarian', 'halal', 'kosher'], [], { ingredients: [{ name }] });
+  for (const name of ['dry white wine', 'Beer', 'mirin', 'dark rum', 'vino blanco', 'יין לבן', 'красное вино', 'نبيذ أبيض']) {
+    assertEquals(check(name), ['pescatarian', 'kosher'], name);
+  }
+  for (
+    const name of [
+      'red wine vinegar',
+      'vinagre de vino tinto',
+      'חומץ יין',
+      'винный уксус',
+      'rum extract',
+      'ginger beer',
+      'שמרי בירה',
+      'levadura de cerveza',
+      'non-alcoholic beer',
+      'ginger',
+      'crumbs',
+      'swine-free sausage',
+    ]
+  ) {
+    assertEquals(check(name), ['pescatarian', 'halal', 'kosher'], name);
+  }
+});
+
 Deno.test('withoutContradictions keeps kosher for fish or vegetables with dairy, and for meat without it', () => {
   assertEquals(withoutContradictions(['pescatarian', 'kosher'], ['milk', 'fish']), ['pescatarian', 'kosher']);
   assertEquals(withoutContradictions(['vegetarian', 'pescatarian', 'kosher'], ['milk', 'eggs']), [

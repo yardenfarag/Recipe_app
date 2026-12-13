@@ -48,6 +48,7 @@ const LANDING_PLACEHOLDERS = [
   'STRUCTURED_DATA',
   'LANG_BANNER',
   'LANG_MENU',
+  'RECIPES',
   'SOCIAL_LINKS',
   'SOCIAL_FOOTER',
   'FAQ',
@@ -66,6 +67,7 @@ const GUIDE_PLACEHOLDERS = [
   'STRUCTURED_DATA',
   'LANG_BANNER',
   'LANG_MENU',
+  'RECIPES',
   'SOCIAL_LINKS',
   'SOCIAL_FOOTER',
   'HOME',
@@ -120,6 +122,11 @@ export function homePath(lang = DEFAULT_LANGUAGE) {
 
 export function guidePath(slug, lang = DEFAULT_LANGUAGE) {
   return `${homePath(lang)}guides/${slug}/`;
+}
+
+// The public recipe lists, served by the share Worker (workers/share-page).
+export function recipesPath(lang = DEFAULT_LANGUAGE) {
+  return `${homePath(lang)}recipes/`;
 }
 
 export function parseGuide(source, file, requiredFields = REQUIRED_FIELDS) {
@@ -587,6 +594,7 @@ export function buildLanding(landingHtml, site, lang = DEFAULT_LANGUAGE) {
     STRUCTURED_DATA: landingStructuredData(site, lang),
     LANG_BANNER: renderLanguageBanner(site, page),
     LANG_MENU: renderLanguageMenu(site, page),
+    RECIPES: recipesPath(lang),
     SOCIAL_LINKS: renderSocialLinks(site, page, 'header'),
     SOCIAL_FOOTER: renderSocialLinks(site, page, 'footer'),
     FAQ: renderFaq(t('faq.items')),
@@ -624,6 +632,7 @@ export function buildGuidePage(templateHtml, site, guide) {
     STRUCTURED_DATA: guideStructuredData(guide, url),
     LANG_BANNER: renderLanguageBanner(site, page),
     LANG_MENU: renderLanguageMenu(site, page),
+    RECIPES: recipesPath(lang),
     SOCIAL_LINKS: renderSocialLinks(site, page, 'header'),
     SOCIAL_FOOTER: renderSocialLinks(site, page, 'footer'),
     HOME: homePath(lang),

@@ -50,7 +50,10 @@ copy('landing/icon-192.png');
 copy('landing/icon-512.png');
 // The App Store and Google Play badges, one of each per language: /badges/app-store-<lang>.svg.
 cpSync(join(root, 'landing/badges'), join(dist, 'badges'), { recursive: true });
-// Inter and Space Grotesk (SIL OFL), for the share Worker's recipe pages: /fonts/<file>.woff2. Same origin, no Google.
+// The photos of the recipe topics on the landing page (Pinch drew them): /topics/<topic>.webp.
+cpSync(join(root, 'landing/topics'), join(dist, 'topics'), { recursive: true });
+// The share Worker's faces: Inter and Space Grotesk, Heebo and Rubik for Hebrew (all SIL OFL): /fonts/<file>.woff2.
+// Same origin, no Google.
 cpSync(join(root, 'landing/fonts'), join(dist, 'fonts'), { recursive: true });
 copy('landing/404.html');
 

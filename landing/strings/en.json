@@ -32,6 +32,19 @@
     "trust": ["10 free recipe credits every month", "No subscription", "iPhone, Android and any browser"],
     "shotAlt": "A recipe saved in Pinch: lemon garlic pasta, with its source video, servings, and ingredients."
   },
+  "recipes": {
+    "title": "Find something to cook tonight",
+    "sub": "More than 1,000 recipes from cooking videos and food blogs. Free to read, no account needed.",
+    "all": "See all recipes",
+    "topics": {
+      "chicken": "Chicken",
+      "soups": "Soups",
+      "desserts": "Desserts",
+      "breakfast": "Breakfast",
+      "salads": "Salads",
+      "vegan": "Vegan"
+    }
+  },
   "features": {
     "title": "A recipe organizer for the videos you cook from",
     "sub": "Save the recipe, plan the week, and shop from one list.",

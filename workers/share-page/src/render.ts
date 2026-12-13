@@ -8,8 +8,9 @@
 import { DEFAULT_THEME_PACK, ThemePacks, type ThemePackColors } from '../../../shared/constants/themes';
 
 import { formatRecipeDuration } from '../../../shared/lib/formatRecipeDuration';
-import { collectionsFor } from './collections';
-import { fill, isRtl, type PageLanguage, type PageStrings, stringsFor } from './strings';
+import { collectionPath, collectionsFor, textOf } from './collections';
+import { asPageLanguage, fill, isRtl, LANGUAGE_NAMES, type PageLanguage, type PageStrings, stringsFor } from './strings';
+import { homePath, originalLanguage, originalPath, type PageVersion, recipesPath, recipeVersions, translatedPath } from './versions';
 
 export const SITE_URL = 'https://pinch-app.io';
 export const APP_STORE_ID = '6796310453';
@@ -198,7 +199,7 @@ function factTiles(recipe: SharedRecipe, s: PageStrings): string {
   const calories = caloriesPerServing(recipe);
   if (calories) tiles.push([`~${calories}`, s.factCalories]);
   if (!tiles.length) return '';
-  return `<ul class="facts">${tiles.map(([value, label]) => `<li><b>${escapeHtml(value)}</b><span>${escapeHtml(label)}</span></li>`).join('')}</ul>`;
+  return `<ul class="facts">${tiles.map(([value, label]) => `<li><b>${value.startsWith('~') ? `<bdi dir="ltr">${escapeHtml(value)}</bdi>` : escapeHtml(value)}</b><span>${escapeHtml(label)}</span></li>`).join('')}</ul>`;
 }
 
 export function shareDescription(recipe: SharedRecipe, lang: PageLanguage = 'en'): string {
@@ -296,11 +297,13 @@ function colorVariables(colors: ThemePackColors): string {
 const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
 const LATIN_EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
 const CYRILLIC = 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116';
+const HEBREW = 'U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F';
 
 /**
- * Inter and Space Grotesk, the web app's two faces, served by the site from /fonts (landing/fonts, SIL OFL). Neither
- * has Hebrew or Arabic, so those fall through to the system's fonts; Space Grotesk has no Cyrillic, so Russian
- * headings fall to Inter. Each file loads only when the page has a letter in its range.
+ * The web app's faces, served by the site from /fonts (landing/fonts, SIL OFL): Inter for text and Space Grotesk for
+ * headings, and in Hebrew Heebo and Rubik. The Hebrew two hold Hebrew letters only and come first in the stacks, or a
+ * system font with Hebrew in it would win. Arabic uses the system's fonts, as in the web app; Space Grotesk has no
+ * Cyrillic, so Russian headings fall to Inter. Each file loads only when the page has a letter in its range.
  */
 const FONT_FACES = (
   [
@@ -309,6 +312,8 @@ const FONT_FACES = (
     ['Inter', 'inter-cyrillic', CYRILLIC],
     ['Space Grotesk', 'space-grotesk-latin', LATIN],
     ['Space Grotesk', 'space-grotesk-latin-ext', LATIN_EXT],
+    ['Heebo', 'heebo-hebrew', HEBREW],
+    ['Rubik', 'rubik-hebrew', HEBREW],
   ] as const
 )
   .map(
@@ -322,7 +327,7 @@ const FONT_FACES = (
 // switch at 860, as before, so tablets keep "Open in Pinch".
 const STYLES = `
 ${FONT_FACES}
-:root{${colorVariables(PACK.light)};color-scheme:light;--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Hebrew","Noto Sans Arabic",Arial,sans-serif;--display:"Space Grotesk",var(--sans)}
+:root{${colorVariables(PACK.light)};color-scheme:light;--sans:Heebo,Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Hebrew","Noto Sans Arabic",Arial,sans-serif;--display:Rubik,"Space Grotesk",var(--sans)}
 @media (prefers-color-scheme:dark){:root:not([data-scheme=light]){${colorVariables(PACK.dark)};color-scheme:dark}}
 :root[data-scheme=dark]{${colorVariables(PACK.dark)};color-scheme:dark}
 *{box-sizing:border-box}
@@ -338,12 +343,21 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .brand{display:inline-flex;align-items:center;gap:8px;font:700 22px/1 var(--display);letter-spacing:-.02em;text-decoration:none}
 .brand svg{width:28px;height:28px;fill:var(--primary)}
 .top-actions{display:flex;align-items:center;gap:8px}
-.scheme{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--text);cursor:pointer}
+.scheme,.langs summary{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--text);cursor:pointer}
 .scheme[hidden]{display:none}
-.scheme:hover{background:var(--element)}
-.scheme svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.scheme:hover,.langs summary:hover,.langs[open] summary{background:var(--element)}
+.scheme svg,.langs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .scheme .sun,.scheme[aria-pressed=true] .moon{display:none}
 .scheme[aria-pressed=true] .sun{display:block}
+.top-link{display:none;align-items:center;height:44px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:600;text-decoration:none}
+.top-link:hover{background:var(--element)}
+.langs{position:relative}
+.langs summary{list-style:none}
+.langs summary::-webkit-details-marker{display:none}
+.langs ul{position:absolute;inset-inline-end:0;top:50px;z-index:6;min-width:168px;margin:0;padding:6px;border:1px solid var(--border);border-radius:16px;background:var(--surface);list-style:none}
+.langs li a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;font-size:15px;text-decoration:none}
+.langs li a:hover{background:var(--element)}
+.langs li a[aria-current]{background:var(--primary-soft);color:var(--primary-text);font-weight:600}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 24px;border:1px solid transparent;border-radius:16px;font-size:17px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;transition:filter .15s,background-color .15s}
 .btn-sm{height:40px;padding:0 16px;border-radius:12px;font-size:14px}
 .btn-primary{background:var(--primary);color:var(--on-primary);font-family:var(--display);font-weight:700}
@@ -363,8 +377,8 @@ h1{margin:0;font-size:28px;line-height:.95;letter-spacing:-.035em;text-wrap:bala
 .t-s h1{font-size:40px}
 .t-m h1{font-size:32px}
 [dir=rtl] h1{line-height:1.15;letter-spacing:normal}
-.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}
-.facts li{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px;border-radius:14px;background:var(--element)}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(min-content,1fr));gap:6px;list-style:none;margin:0;padding:0}
+.facts li{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 8px;border-radius:14px;background:var(--element)}
 .facts b{font:700 17px/1.2 var(--display);text-wrap:balance;overflow-wrap:anywhere}
 .facts span{color:var(--muted);font-size:11px;font-weight:600;line-height:1.35}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
@@ -391,6 +405,7 @@ h2{margin:0;font-size:22px;line-height:1.2}
 .steps li::before{content:counter(step);flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--element);font:700 18px/1 var(--display);font-variant-numeric:tabular-nums}
 .steps li span{flex:1;min-width:0;max-width:65ch;padding-top:7px;text-wrap:pretty}
 .steps .credit{margin:12px 0 0;color:var(--muted);font-size:14px}
+.steps .credit a{color:var(--primary-text);font-weight:600;text-underline-offset:4px}
 .more,.group{margin-top:40px}
 main>h1{margin-top:12px}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:16px 0 0;padding:0}
@@ -447,7 +462,10 @@ footer a:hover{color:var(--text)}
 .sticky{position:fixed;inset-inline:0;bottom:0;z-index:5;display:flex;gap:10px;padding:20px 16px max(env(safe-area-inset-bottom),16px);background:linear-gradient(color-mix(in srgb,var(--bg) 0%,transparent),var(--bg) 35%)}
 .sticky .btn{flex:1;min-width:0;height:54px;padding:0 12px}
 .desktop-only{display:none}
-@media (min-width:640px){.wrap{padding:0 24px}}
+@media (max-width:479px){header.top .top-actions{gap:2px}header.top .btn-sm{padding:0 12px;font-size:13px;white-space:nowrap}}
+/* The longest "Get the app" doesn't fit next to the two buttons here; recipe pages have it at the bottom too. */
+@media (max-width:379px){header.top .btn-sm{display:none}}
+@media (min-width:640px){.wrap{padding:0 24px}.top-link{display:inline-flex}}
 @media (min-width:768px){
   .hero{flex-direction:row;flex-wrap:wrap}
   .photo{flex:7 1 520px;min-height:460px}
@@ -508,6 +526,19 @@ footer a:hover{color:var(--text)}
   .ingredients{position:static;max-height:none}
 }
 `;
+
+/** The faces the top of the page needs, so the first paint already has them. */
+const PRELOADED_FONTS: Partial<Record<PageLanguage, string[]>> = {
+  he: ['heebo-hebrew', 'rubik-hebrew'],
+  ru: ['inter-cyrillic', 'space-grotesk-latin'],
+  ar: ['space-grotesk-latin'],
+};
+
+function fontPreloads(lang: PageLanguage): string {
+  return (PRELOADED_FONTS[lang] ?? ['inter-latin', 'space-grotesk-latin'])
+    .map((file) => `<link rel="preload" href="/fonts/${file}-wght-normal.woff2" as="font" type="font/woff2" crossorigin />`)
+    .join('\n    ');
+}
 
 /** Headlines shrink as titles grow, like the web app's (RecipeHeader): short, medium, long. */
 function titleSizeClass(title: string): string {
@@ -615,6 +646,29 @@ function schemeButton(s: PageStrings): string {
   return `<button class="scheme" type="button" aria-label="${escapeHtml(s.darkMode)}" aria-pressed="false" hidden><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>`;
 }
 
+/** Tells search engines which page to show to whom. Readers of any other language get English, or the original. */
+function alternateLinks(versions: PageVersion[]): string {
+  if (versions.length < 2) return '';
+  const fallback = versions.find(({ code }) => code === 'en') ?? versions[0];
+  return [...versions, { code: 'x-default', path: fallback.path }]
+    .map(({ code, path }) => `<link rel="alternate" hreflang="${code}" href="${SITE_URL}${escapeHtml(path)}" />`)
+    .join('\n    ');
+}
+
+/** A click anywhere else closes the menu. */
+const LANGUAGE_SCRIPT = `document.addEventListener('click',function(e){var m=document.querySelector('.langs');if(m&&!m.contains(e.target))m.open=false})`;
+
+/** The same page in the app's other languages. Plain links, so it works without JavaScript. */
+function languageMenu(versions: PageVersion[], lang: PageLanguage, s: PageStrings): string {
+  const items = versions.flatMap(({ code, path }) => {
+    const own = asPageLanguage(code);
+    if (!own) return [];
+    return `<li><a href="${escapeHtml(path)}" lang="${own}"${own === lang ? ' aria-current="page"' : ''}>${LANGUAGE_NAMES[own]}</a></li>`;
+  });
+  if (items.length < 2) return '';
+  return `<details class="langs"><summary aria-label="${escapeHtml(s.language)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg></summary><ul>${items.join('')}</ul></details><script>${LANGUAGE_SCRIPT}</script>`;
+}
+
 export function page(options: {
   lang: PageLanguage;
   title: string;
@@ -628,9 +682,14 @@ export function page(options: {
   ogType?: 'article' | 'website';
   /** Share pages and error pages stay out of search. Only full Hub recipe pages are indexed. */
   indexable?: boolean;
+  /** This page in every language it exists in, itself included. Gives the language menu and the links search engines read. */
+  versions?: PageVersion[];
+  /** Whether search engines are told about the other versions. False when only the menu should have them. */
+  alternates?: boolean;
   body: string;
 }): string {
   const { lang, title, description, canonical, image, imageAlt, appArgument, jsonLd, ogType = 'article', indexable, body } = options;
+  const { versions = [], alternates = true } = options;
   const s = stringsFor(lang);
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${isRtl(lang) ? 'rtl' : 'ltr'}">
@@ -642,9 +701,9 @@ export function page(options: {
     <meta name="robots" content="${indexable ? 'index, follow, max-image-preview:large' : 'noindex'}" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="${PACK.light.background}" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${PACK.dark.background}" />
-    <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    ${fontPreloads(lang)}
     ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}" />` : ''}
+    ${indexable && alternates ? alternateLinks(versions) : ''}
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />
     <meta property="og:type" content="${ogType}" />
@@ -666,8 +725,10 @@ export function page(options: {
   </head>
   <body>
     <header class="top wrap">
-      <a class="brand" href="/">${logo()}Pinch</a>
+      <a class="brand" href="${homePath(lang)}">${logo()}Pinch</a>
       <div class="top-actions">
+        <a class="top-link" href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a>
+        ${languageMenu(versions, lang, s)}
         ${schemeButton(s)}
         <a class="btn btn-outline btn-sm" href="#get">${escapeHtml(s.getApp)}</a>
       </div>
@@ -675,8 +736,8 @@ export function page(options: {
     <script>${SCHEME_SCRIPT}</script>
 ${body}
     <footer>
-      <a href="/">Pinch</a>
-      <a href="/recipes/">${escapeHtml(s.recipes)}</a>
+      <a href="${homePath(lang)}">Pinch</a>
+      <a href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a>
       <a href="/privacy.html">${escapeHtml(s.privacy)}</a>
       <a href="/terms.html">${escapeHtml(s.terms)}</a>
       <span>© ${new Date().getFullYear()} Pinch</span>
@@ -706,9 +767,9 @@ function sourceName(recipe: SharedRecipe): string | undefined {
 function recipeBody(
   recipe: SharedRecipe,
   s: PageStrings,
-  options: { route: string; eyebrow: string; creditNote?: string; more?: string },
+  options: { route: string; eyebrow: string; creditNote?: string; translatedFrom?: string; more?: string },
 ): string {
-  const { route, eyebrow, creditNote, more = '' } = options;
+  const { route, eyebrow, creditNote, translatedFrom, more = '' } = options;
   const photo = httpsUrl(recipe.image_url);
   const ingredients = ingredientList(recipe);
   const steps = instructionSteps(recipe);
@@ -760,6 +821,9 @@ function recipeBody(
             <ol>${steps.map((text) => `<li><span dir="auto">${escapeHtml(text)}</span></li>`).join('')}</ol>${
               creditNote ? `
             <p class="credit">${escapeHtml(creditNote)}</p>` : ''
+            }${
+              translatedFrom ? `
+            <p class="credit">${escapeHtml(s.translatedNote)} <a href="${escapeHtml(translatedFrom)}">${escapeHtml(s.originalText)}</a></p>` : ''
             }
           </section>`
               : ''
@@ -802,20 +866,34 @@ export interface HubRecipe extends SharedRecipe {
   diets?: string[] | null;
   /** Allergens found in the recipe: "milk", "gluten"… */
   contains?: string[] | null;
+  /** The languages it was translated into. */
+  translations?: { language_code: string }[] | null;
+  /** Its text in the page's language, when the page is a translation. */
+  translation?: RecipeTranslation[] | null;
 }
 
-/** What a recipe card in a list needs. */
-export type ListedRecipe = Pick<HubRecipe, 'public_slug' | 'title' | 'image_url' | 'estimated_time_minutes'>;
+export type RecipeTranslation = Pick<SharedRecipe, 'title' | 'ingredients' | 'instructions'>;
+
+/** What a recipe card in a list needs. `translation` is the title in the list's language, when the recipe was translated. */
+export type ListedRecipe = Pick<HubRecipe, 'public_slug' | 'title' | 'image_url' | 'estimated_time_minutes'> & {
+  translation?: { title: string }[] | null;
+};
+
+/** Where a card goes: the version in the list's language. */
+export function listedPath(recipe: ListedRecipe, lang: PageLanguage): string {
+  return recipe.translation?.length ? translatedPath(recipe, lang) : originalPath(recipe);
+}
 
 /** A grid of recipe cards: photo, title, time. Used under a recipe and on the collection pages. */
-export function recipeCards(recipes: ListedRecipe[], s: PageStrings, heading: 'h2' | 'h3' = 'h3'): string {
+export function recipeCards(recipes: ListedRecipe[], lang: PageLanguage, heading: 'h2' | 'h3' = 'h3'): string {
+  const s = stringsFor(lang);
   return `<ul class="cards">${recipes
     .map((recipe) => {
       const photo = httpsUrl(recipe.image_url);
       const time = minutes(recipe);
-      return `<li><a class="tile card" href="/r/${encodeURIComponent(recipe.public_slug)}"><span class="thumb">${logo()}${
+      return `<li><a class="tile card" href="${listedPath(recipe, lang)}"><span class="thumb">${logo()}${
         photo ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />` : ''
-      }</span><${heading} dir="auto">${escapeHtml(recipe.title)}</${heading}>${
+      }</span><${heading} dir="auto">${escapeHtml(recipe.translation?.[0]?.title ?? recipe.title)}</${heading}>${
         time ? `<span class="time">${escapeHtml(formatRecipeDuration(time, s))}</span>` : ''
       }</a></li>`;
     })
@@ -851,7 +929,8 @@ export function mainIngredients(recipe: SharedRecipe): string[] {
   for (const item of recipe.ingredients as IngredientLike[]) {
     if (!item || typeof item.name !== 'string') continue;
     // "garlic, minced" and "butter (melted)": only the thing itself.
-    const name = item.name.split(/[,،(;:]/)[0].trim();
+    // and "boneless, skinless chicken thighs" is about the chicken.
+    const name = item.name.split(/[,،(;:]/).find((part) => !/^\s*(boneless|skinless)?\s*$/i.test(part))?.trim();
     if (!name || name.length > 30 || names.some((other) => other.toLowerCase() === name.toLowerCase())) continue;
     if (STAPLES.some((staple) => staple.test(name))) continue;
     names.push(name);
@@ -867,7 +946,9 @@ export function mainIngredients(recipe: SharedRecipe): string[] {
 export function hubDescription(recipe: SharedRecipe, lang: PageLanguage = 'en'): string {
   const s = stringsFor(lang);
   const title = recipe.title.trim();
-  const items = mainIngredients(recipe);
+  // Russian ingredient names are in the case their amount asks for ("200 г свежей черники"), so a list of them can't
+  // be read on its own.
+  const items = lang === 'ru' ? [] : mainIngredients(recipe);
   const sentences = [
     items.length
       ? fill(s.madeWith, { title, items: new Intl.ListFormat(lang, { type: 'conjunction' }).format(items) })
@@ -885,35 +966,44 @@ export function hubDescription(recipe: SharedRecipe, lang: PageLanguage = 'en'):
   return sentences.join(' ');
 }
 
-export function hubPageUrl(recipe: Pick<HubRecipe, 'public_slug'>): string {
-  return `${SITE_URL}/r/${encodeURIComponent(recipe.public_slug)}`;
+/** The recipe as it was written, or its translation into `lang`. */
+export function hubPageUrl(recipe: Pick<HubRecipe, 'public_slug'>, lang?: PageLanguage): string {
+  return `${SITE_URL}${lang ? translatedPath(recipe, lang) : originalPath(recipe)}`;
 }
 
-/** "More like this" and, on an English page, the collections the recipe is in (they hold English recipes only). */
-function moreSection(recipe: HubRecipe, related: ListedRecipe[], s: PageStrings): string {
-  const collections = recipe.source_language === 'en' ? collectionsFor(recipe) : [];
+/** "More like this" and the collections the recipe is in. */
+function moreSection(recipe: HubRecipe, related: ListedRecipe[], lang: PageLanguage): string {
+  const s = stringsFor(lang);
+  const collections = collectionsFor(recipe);
   if (!related.length && !collections.length) return '';
-  const links = collections.map(({ slug, name }) => `<li><a href="/recipes/${slug}/">${escapeHtml(name)}</a></li>`);
+  const links = collections.map(
+    (collection) => `<li><a href="${collectionPath(collection, lang)}">${escapeHtml(textOf(collection, lang).name)}</a></li>`,
+  );
   return `      <section class="more">
         <h2>${escapeHtml(s.moreLikeThis)}</h2>
-        ${related.length ? recipeCards(related, s) : ''}
+        ${related.length ? recipeCards(related, lang) : ''}
         ${links.length ? `<ul class="chips">${links.join('')}</ul>` : ''}
       </section>
 `;
 }
 
 /**
- * Public page for a Hub recipe. `indexable` is false for thin recipes (see isIndexable in hub.ts). `related` are the
- * recipes under "More like this".
+ * Public page for a Hub recipe, as it was written or, with `card.translation`, translated into `lang`. `indexable` is
+ * false for thin recipes (see isIndexable in hub.ts). `related` are the recipes under "More like this".
  */
 export function renderHubPage(
-  recipe: HubRecipe,
+  card: HubRecipe,
   lang: PageLanguage,
   indexable: boolean,
   related: ListedRecipe[] = [],
 ): string {
   const s = stringsFor(lang);
-  const pageUrl = hubPageUrl(recipe);
+  const translation = card.translation?.[0];
+  const recipe: HubRecipe = translation ? { ...card, ...translation } : card;
+  const originalUrl = hubPageUrl(card);
+  const pageUrl = translation ? hubPageUrl(card, lang) : originalUrl;
+  // A card's tags are in the language it was written in, so a translated page names its collections instead.
+  const keywords = translation ? collectionsFor(card).map((collection) => textOf(collection, lang).name) : card.tags;
   const photo = httpsUrl(recipe.image_url);
   const source = sourceName(recipe);
   const description = hubDescription(recipe, lang);
@@ -925,14 +1015,20 @@ export function renderHubPage(
     canonical: pageUrl,
     image: photo ?? FALLBACK_IMAGE,
     imageAlt: recipe.title,
-    appArgument: pageUrl,
-    jsonLd: recipeJsonLd(recipe, pageUrl, { description, datePublished }),
+    // The installed app opens /r/ links only.
+    appArgument: originalUrl,
+    jsonLd: {
+      ...recipeJsonLd({ ...recipe, tags: keywords }, pageUrl, { description, datePublished }),
+      inLanguage: translation ? lang : originalLanguage(card),
+    },
     indexable,
+    versions: recipeVersions(card),
     body: recipeBody(recipe, s, {
       route: `hub/${encodeURIComponent(recipe.id)}`,
       eyebrow: source ? fill(s.creditFrom, { source }) : s.leadShared,
       creditNote: source ? fill(s.creditNote, { source }) : undefined,
-      more: moreSection(recipe, related, s),
+      translatedFrom: translation ? originalPath(card) : undefined,
+      more: moreSection(card, related, lang),
     }),
   });
 }
@@ -949,7 +1045,7 @@ export function renderNotFoundPage(lang: PageLanguage = 'en', kind: 'share' | 'h
       <div class="tile notice">
         <h1>${escapeHtml(s.notFoundTitle)}</h1>
         <p>${escapeHtml(message)}</p>
-        <div class="actions"><a class="btn btn-primary" href="/">${escapeHtml(s.goHome)}</a></div>
+        <div class="actions"><a class="btn btn-primary" href="${homePath(lang)}">${escapeHtml(s.goHome)}</a></div>
       </div>
 ${promo(s)}
     </main>`,

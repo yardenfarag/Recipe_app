@@ -54,7 +54,10 @@
         </svg>
         Pinch
       </span>
-      {{LANG_MENU}}
+      <div class="top-end">
+        <a class="recipes-link" href="{{RECIPES}}">{{t:footer.recipes}}</a>
+        {{LANG_MENU}}
+      </div>
     </header>
 
     <main class="wrap">
@@ -90,6 +93,50 @@
           alt="{{t:hero.shotAlt}}"
         />
       </div>
+
+      <section aria-labelledby="recipes">
+        <h2 id="recipes" class="reveal">{{t:recipes.title}}</h2>
+        <p class="sub reveal">{{t:recipes.sub}}</p>
+        <ul class="topics">
+          <li class="reveal">
+            <a href="{{RECIPES}}chicken/">
+              <img src="/topics/chicken.webp" width="560" height="420" alt="" loading="lazy" decoding="async" />
+              <span>{{t:recipes.topics.chicken}}</span>
+            </a>
+          </li>
+          <li class="reveal">
+            <a href="{{RECIPES}}soups/">
+              <img src="/topics/soups.webp" width="560" height="420" alt="" loading="lazy" decoding="async" />
+              <span>{{t:recipes.topics.soups}}</span>
+            </a>
+          </li>
+          <li class="reveal">
+            <a href="{{RECIPES}}desserts/">
+              <img src="/topics/desserts.webp" width="560" height="420" alt="" loading="lazy" decoding="async" />
+              <span>{{t:recipes.topics.desserts}}</span>
+            </a>
+          </li>
+          <li class="reveal">
+            <a href="{{RECIPES}}breakfast/">
+              <img src="/topics/breakfast.webp" width="560" height="420" alt="" loading="lazy" decoding="async" />
+              <span>{{t:recipes.topics.breakfast}}</span>
+            </a>
+          </li>
+          <li class="reveal">
+            <a href="{{RECIPES}}salads/">
+              <img src="/topics/salads.webp" width="560" height="420" alt="" loading="lazy" decoding="async" />
+              <span>{{t:recipes.topics.salads}}</span>
+            </a>
+          </li>
+          <li class="reveal">
+            <a href="{{RECIPES}}vegan/">
+              <img src="/topics/vegan.webp" width="560" height="420" alt="" loading="lazy" decoding="async" />
+              <span>{{t:recipes.topics.vegan}}</span>
+            </a>
+          </li>
+        </ul>
+        <p class="topics-all reveal"><a class="btn" href="{{RECIPES}}">{{t:recipes.all}}</a></p>
+      </section>
 
       <section aria-labelledby="features">
         <h2 id="features" class="reveal">{{t:features.title}}</h2>
@@ -243,7 +290,7 @@
           <a href="https://apps.apple.com/us/app/pinch-recipe-library/id6796310453">{{t:footer.iphone}}</a>
           <a href="https://play.google.com/store/apps/details?id=com.pinch.myapp">{{t:footer.android}}</a>
           <a href="/app/">{{t:footer.web}}</a>
-          <a href="/recipes/">{{t:footer.recipes}}</a>
+          <a href="{{RECIPES}}">{{t:footer.recipes}}</a>
         </nav>
         <nav aria-labelledby="footer-guides">
           <h2 id="footer-guides">{{t:footer.guides}}</h2>
