@@ -2,12 +2,12 @@ import { parseUuidCursor, readBackfillBody } from '../_shared/core/backfillReque
 import { handler, HttpError } from '../_shared/core/handler.ts';
 import type { Db } from '../_shared/core/supabaseAdmin.ts';
 import {
-  clampDietsBatchSize,
-  type DietsBackfillDb,
-  type PendingCard,
-  runDietsBackfillBatch,
-} from '../_shared/recipes/enrich/dietsBackfill.ts';
-import { deriveRecipeDiets } from '../_shared/recipes/enrich/recipeDiets.ts';
+  clampLabelBatchSize,
+  type LabelBackfillDb,
+  type PendingRow,
+  runLabelBackfillBatch,
+} from '../_shared/recipes/enrich/labelBackfill.ts';
+import { deriveRecipeDiets, type HubContainsKey, type HubDietKey } from '../_shared/recipes/enrich/recipeDiets.ts';
 
 interface RequestBody {
   /** next_cursor from the previous response; omit to start. */
@@ -27,7 +27,10 @@ function parseRequest(raw: unknown) {
   return { after, dryRun: body.dry_run === true, limit: body.limit, target: body.target === 'recipes' ? 'recipes' : 'cards' };
 }
 
-function supabaseDietsDb(admin: Db): DietsBackfillDb {
+/** Both lists of a check; they come from one answer. */
+type DietsLabel = { diets: HubDietKey[]; contains: HubContainsKey[] };
+
+function supabaseDietsDb(admin: Db): LabelBackfillDb<DietsLabel> {
   return {
     async fetchPending(after, limit) {
       let query = admin
@@ -39,7 +42,7 @@ function supabaseDietsDb(admin: Db): DietsBackfillDb {
       if (after) query = query.gt('id', after);
       const { data, error } = await query;
       if (error) throw new Error(error.message);
-      return (data ?? []) as PendingCard[];
+      return (data ?? []) as PendingRow[];
     },
     async countPending() {
       const { count, error } = await admin
@@ -49,7 +52,7 @@ function supabaseDietsDb(admin: Db): DietsBackfillDb {
       if (error) throw new Error(error.message);
       return count ?? 0;
     },
-    async saveDiets(id, diets, contains) {
+    async save(id, { diets, contains }) {
       // `is null` makes the write a no-op if a new extract checked the card first.
       const { data, error } = await admin
         .from('recipe_cards')
@@ -67,7 +70,7 @@ function supabaseDietsDb(admin: Db): DietsBackfillDb {
  * Library recipes (PIN-77): only `diets`, which the meal plan uses to leave out recipes that don't fit a strict diet.
  * Allergies are matched on the device, so `contains` isn't kept for them.
  */
-function supabaseRecipeDietsDb(admin: Db): DietsBackfillDb {
+function supabaseRecipeDietsDb(admin: Db): LabelBackfillDb<DietsLabel> {
   return {
     async fetchPending(after, limit) {
       let query = admin
@@ -79,7 +82,7 @@ function supabaseRecipeDietsDb(admin: Db): DietsBackfillDb {
       if (after) query = query.gt('id', after);
       const { data, error } = await query;
       if (error) throw new Error(error.message);
-      return (data ?? []) as PendingCard[];
+      return (data ?? []) as PendingRow[];
     },
     async countPending() {
       const { count, error } = await admin
@@ -89,7 +92,7 @@ function supabaseRecipeDietsDb(admin: Db): DietsBackfillDb {
       if (error) throw new Error(error.message);
       return count ?? 0;
     },
-    async saveDiets(id, diets) {
+    async save(id, { diets }) {
       // `is null`: an edit made since the read cleared it again, and wins.
       const { data, error } = await admin.from('recipes').update({ diets }).eq('id', id).is('diets', null).select('id');
       if (error) throw new Error(error.message);
@@ -122,10 +125,10 @@ handler(
         return { dry_run: true, target, pending: await db.countPending() };
       }
 
-      const result = await runDietsBackfillBatch(db, (recipe) => deriveRecipeDiets(recipe), {
-        after,
-        limit: clampDietsBatchSize(limit),
-      });
+      const result = await runLabelBackfillBatch<DietsLabel>(db, async (row) => {
+        const { diets, contains, usages, error } = await deriveRecipeDiets(row);
+        return { label: diets && contains ? { diets, contains } : null, usages, error };
+      }, { after, limit: clampLabelBatchSize(limit) });
 
       await log.usage({
         action: target === 'recipes' ? 'recipe_diets_backfill' : 'hub_diets_backfill',

@@ -252,6 +252,7 @@ Deno.test('a recipe that passes the check is published without its links', async
     cardId: 'card-1',
     canonicalKey: 'web:https://example.com/leek-soup',
     needsDiets: true,
+    needsCourses: true,
     replaced: false,
   });
   assertEquals(cards.length, 1);
@@ -375,12 +376,14 @@ Deno.test('an existing public card is found again without a second check', async
   await publishRecipeCard(admin, SOUP, null, { moderate: ok, drawImage: drawn });
   cards[0].diets = ['vegetarian'];
   cards[0].contains = ['milk'];
+  cards[0].courses = [];
   const again = await publishRecipeCard(admin, { ...SOUP, title: 'Changed' }, null, { moderate: never });
   assertEquals(again, {
     status: 'existing',
     cardId: 'card-1',
     canonicalKey: 'web:https://example.com/leek-soup',
     needsDiets: false,
+    needsCourses: false,
     filled: [],
   });
   assertEquals(cards[0].title, 'Leek soup', "an existing card's text is never rewritten");
@@ -394,6 +397,16 @@ Deno.test('a card checked before PIN-180 is checked again for its foods', async 
   cards[0].diets = ['vegetarian'];
   const again = await publishRecipeCard(admin, SOUP, null, { moderate: never });
   assertEquals(again.status === 'existing' && again.needsDiets, true);
+});
+
+Deno.test('a card from before PIN-224 is checked for its courses, and only for them', async () => {
+  const cards: Row[] = [];
+  const admin = fakeAdmin(cards);
+  await publishRecipeCard(admin, SOUP, null, { moderate: ok, drawImage: drawn });
+  cards[0].diets = ['vegetarian'];
+  cards[0].contains = ['milk'];
+  const again = await publishRecipeCard(admin, SOUP, null, { moderate: never });
+  assertEquals(again.status === 'existing' && [again.needsDiets, again.needsCourses], [false, true]);
 });
 
 Deno.test('a web card only shows our own copy of the image', () => {
@@ -490,7 +503,7 @@ Deno.test('the decision is stored as one hub_publish row, with its reason', asyn
   );
   await logHubDecision(
     admin,
-    { status: 'published', cardId: 'card-9', canonicalKey: 'facebook:1', needsDiets: true, replaced: false },
+    { status: 'published', cardId: 'card-9', canonicalKey: 'facebook:1', needsDiets: true, needsCourses: true, replaced: false },
     { userId: 'user-1', guestInstallId: 'install-1', platform: 'facebook', durationMs: 30 },
   );
   assertEquals(

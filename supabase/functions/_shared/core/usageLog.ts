@@ -28,6 +28,10 @@ export interface UsageEventInput {
     | 'recipe_diets_backfill'
     /** A Library recipe's diet check when it is saved: an extract with no Hub card, or a written or edited recipe (PIN-77). */
     | 'recipe_diets'
+    /** The same for a recipe's course: a Hub card's check, a Library recipe's, and the admin backfill of both (PIN-224). */
+    | 'hub_courses'
+    | 'recipe_courses'
+    | 'courses_backfill'
     /** An extracted recipe translated into every app language in the background, for its Hub card and the cook's copy (PIN-77). */
     | 'recipe_translations'
     /** The admin backfill of protein, carbs and fat on cards and recipes saved before PIN-80. */

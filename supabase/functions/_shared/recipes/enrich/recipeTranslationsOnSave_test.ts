@@ -18,8 +18,8 @@ const hebrewApp = { userId: 'u1', appLanguage: 'he' } as const;
 
 const content = (title: string): TranslationContent => ({ title, ingredients: [], instructions: [] });
 
-const published: HubPublishDecision = { status: 'published', cardId: 'c1', canonicalKey: 'k', needsDiets: true, replaced: false };
-const existing: HubPublishDecision = { status: 'existing', cardId: 'c1', canonicalKey: 'k', needsDiets: false, filled: [] };
+const published: HubPublishDecision = { status: 'published', cardId: 'c1', canonicalKey: 'k', needsDiets: true, needsCourses: true, replaced: false };
+const existing: HubPublishDecision = { status: 'existing', cardId: 'c1', canonicalKey: 'k', needsDiets: false, needsCourses: false, filled: [] };
 const skipped: HubPublishDecision = { status: 'skipped', reason: 'opted_out' };
 
 function fake(card: CardTranslationsState | null, failOn: AppLanguage[] = []) {

@@ -6,6 +6,7 @@ import type {
   ExtractionStatus,
   Ingredient,
   Instruction,
+  RecipeCourse,
   RecipeNutrition,
 } from './recipe';
 
@@ -43,6 +44,8 @@ export interface RecipeCard {
   diets?: string[] | null;
   /** Allergen and one-tap dislike keys the card has as written (PIN-180). null = not checked yet. */
   contains?: string[] | null;
+  /** When to serve it to guests (PIN-224). null = not checked yet, [] = checked and no course fits. */
+  courses?: RecipeCourse[] | null;
   created_at: string;
   updated_at?: string;
   /** Client-only: the title in the app language, from the card's translation into it (PIN-77). */

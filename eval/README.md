@@ -32,6 +32,15 @@ deno appliances --only=he           # one language; --only=<id part> for single 
 
 Scored in code against hand labels in `cases/appliances.json` (no judge). Writes `results/appliances.md`. Targets are in ADR 017. A 3-run pass costs well under a cent. The scorer has its own tests: `npx -y deno test -A --no-lock eval/appliances_test.ts`.
 
+## Courses (PIN-224)
+
+```bash
+deno courses --runs=2               # 175 Hub recipes in 11 languages through the production courses task
+deno courses --set=tune             # tune or holdout; --only=he or a slug part; --model=<slug> (these don't write the report)
+```
+
+Scored in code against the hand labels in `cases/courses.json` (no judge). Writes `results/courses.md`. Targets: the answer agrees with the label on 95% of recipes for mains and desserts, 90% for starters and sides. The prompt was written against the `tune` recipes; don't change it to fix a `holdout` miss, or that number stops meaning anything. The recipes are downloaded once from the public Hub into `private/courses.json`. Two runs cost about $0.04. Scorer tests: `npx -y deno test -A --no-lock eval/courses_test.ts`.
+
 ## Nutrition (PIN-80)
 
 ```bash
@@ -88,6 +97,7 @@ Code checks are written in `remix.ts`, separately from the server's `remixRules.
 | `cases/gate.json` | yes | Extract-gate cases: full post, description-only variant, or a hand-written non-recipe caption |
 | `cases/invent.json` | yes | Invent prompts |
 | `cases/appliances.json` | yes | Appliances cases with hand labels (PIN-26) |
+| `cases/courses.json` | yes | Hub recipes with hand-labelled courses (PIN-224) |
 | `cases/translate.json` | yes | Translation cases with hand labels (PIN-53) |
 | `cases/nutrition.json` | yes | Nutrition cases with hand-worked references (PIN-80) |
 | `cases/pantry.json` | yes | Pantry photos with hand labels (PIN-181) |
