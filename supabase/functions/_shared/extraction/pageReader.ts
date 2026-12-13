@@ -47,8 +47,11 @@ export interface PageReadEvent {
 
 /** A service read waits this long. With the 18 s normal fetch before it, a page takes at most ~50 s. */
 const READ_TIMEOUT_MS = 30_000;
-/** The service's JSON wraps a page we cap at 2 MB elsewhere; this leaves room for the wrapper. */
-const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+/**
+ * The service sends the whole page, and a longer answer is refused, not cut. Every 10dakot.co.il recipe is
+ * 5.3 MB, most of it scripts (Dec 2026). webRecipe.ts keeps only the start of the page, where the recipe is.
+ */
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 /**
  * Firecrawl, $ per credit. Pay-as-you-go on the Hobby plan is $5 per 1,000 credits; the free plan's

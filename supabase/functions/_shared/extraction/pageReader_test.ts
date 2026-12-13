@@ -65,6 +65,24 @@ Deno.test('Firecrawl: a site that refuses it too gives no page, and the credit s
   }
 });
 
+Deno.test('Firecrawl: a page heavy with scripts is read, and one past the cap is an error', async () => {
+  const pageOf = (mb: number) => RECIPE_PAGE + `<script>${'x'.repeat(mb * 1024 * 1024)}</script>`;
+  // 10dakot.co.il recipes are 5.3 MB.
+  const heavy = stubService(200, { success: true, data: { rawHtml: pageOf(5.5), metadata: { statusCode: 200 } } });
+  try {
+    const read = await firecrawlReader('fc-test').read(PAGE);
+    assert(read.html?.startsWith(RECIPE_PAGE));
+  } finally {
+    heavy.restore();
+  }
+  const huge = stubService(200, { success: true, data: { rawHtml: pageOf(9), metadata: { statusCode: 200 } } });
+  try {
+    await assertRejects(() => firecrawlReader('fc-test').read(PAGE), FetchError, 'too large');
+  } finally {
+    huge.restore();
+  }
+});
+
 Deno.test('Firecrawl: out of credits is an error, not a page', async () => {
   const service = stubService(402, { success: false, error: 'Payment Required: Insufficient credits' });
   try {
