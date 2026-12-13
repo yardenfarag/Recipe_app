@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { formatCount, formatDate, formatUsd, relativeTime, type UserDetail } from "@shared/lib/adminDashboard";
 import { buildUserTimeline, platformName, userDetailStats, type TimelineItem } from "@shared/lib/adminDashboardView";
+import { FREE_MONTHLY_EXTRACT_LIMIT } from "@shared/lib/quotas";
 import { fetchAdminUserDetail, fetchAdminUserFlow } from "@shared/lib/supabase/adminDashboard";
 
 import { PersonFlow, useFirstFlowPage, type LoadUserFlow } from "@/components/admin/dashboard/PersonFlow";
@@ -76,15 +77,54 @@ function PersonSheetBody({ userId, load, loadFlow }: { userId: string; load: (us
         ) : null}
         {detail && stats ? (
           <>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <Figure label="Recipes" value={formatCount(detail.recipes.length)} />
-              <Figure label="Extractions" value={formatCount(stats.extractions)} />
-              <Figure label="Failed" value={formatCount(stats.failures)} />
-              <Figure label="AI cost" value={formatUsd(stats.cost)} />
-              <Figure label="Credits bought" value={formatCount(stats.bought)} />
-              <Figure label="Credit balance" value={formatCount(detail.profile.token_balance)} />
-              <Figure label="Free extracts this month" value={formatCount(detail.profile.free_extracts_this_month)} />
-              <Figure label="Recipes cooked" value={formatCount(stats.cooked)} />
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <Figure
+                label="Recipes"
+                value={formatCount(detail.recipes.length)}
+                hint="Recipes in their Library now, however they got there: extracted, saved from the Hub or typed in."
+              />
+              <Figure
+                label="Extractions"
+                value={formatCount(stats.extractions)}
+                hint="Extractions that gave them a recipe, all time. One that Pinch already had saved doesn't use a credit."
+              />
+              <Figure
+                label="Failed"
+                value={formatCount(stats.failures)}
+                hint="Extractions that ended in an error, all time. A failed extraction doesn't cost them a credit."
+              />
+              <Figure
+                label="Free credits used this month"
+                value={`${formatCount(detail.profile.free_extracts_this_month)} of ${FREE_MONTHLY_EXTRACT_LIMIT}`}
+                hint="Everyone gets these free each calendar month (UTC). They are used before any paid credits."
+              />
+              <Figure
+                label="Paid credits spent"
+                value={`${formatCount(stats.paidSpent)}${stats.paidSpentIsMinimum ? "+" : ""}`}
+                hint={`Bought or gifted credits they have used, all time. These are only used once the month's free credits run out.${
+                  stats.paidSpentIsMinimum ? " The + means their credit history is too long to count in full." : ""
+                }`}
+              />
+              <Figure
+                label="Paid credits left"
+                value={formatCount(detail.profile.token_balance)}
+                hint="Bought or gifted credits they can still use. Their free monthly credits are not included."
+              />
+              <Figure
+                label="Credits bought"
+                value={formatCount(stats.bought)}
+                hint="Credits from packs they paid for, all time. Refunded packs and gifted credits are not included."
+              />
+              <Figure
+                label="AI cost"
+                value={formatUsd(stats.cost)}
+                hint="What this person's use of every AI feature has cost Pinch, all time. Not only extractions."
+              />
+              <Figure
+                label="Recipes cooked"
+                value={formatCount(stats.cooked)}
+                hint="Recipes in their Library that they have marked as cooked at least once."
+              />
             </div>
             {detail.profile.is_admin ? (
               <div>

@@ -91,9 +91,19 @@ export type UserDetailStats = {
   cost: number;
   /** Credits from packs that were not refunded. */
   bought: number;
+  /** Bought or gifted credits used, minus the ones given back after a failure. */
+  paidSpent: number;
+  /** The database sends only the newest ledger rows; true when older ones may be missing, so `paidSpent` is a minimum. */
+  paidSpentIsMinimum: boolean;
   lastActive: string | null;
   cooked: number;
 };
+
+/** `admin_user_detail` sends at most this many ledger rows. */
+const LEDGER_ROW_LIMIT = 100;
+
+/** The ledger rows written when a paid credit is used and when it is given back. Purchases and gifts have others. */
+const PAID_CREDIT_USE = new Set(['recipe_credit_reserved', 'recipe_credit_refunded']);
 
 /** The figures at the top of a person's details. `timeline` is buildUserTimeline's result. */
 export function userDetailStats(detail: UserDetail, timeline: readonly TimelineItem[]): UserDetailStats {
@@ -102,6 +112,11 @@ export function userDetailStats(detail: UserDetail, timeline: readonly TimelineI
     failures: num(detail.profile.failures),
     cost: num(detail.profile.ai_cost_usd),
     bought: detail.purchases.filter((p) => !p.revoked_at).reduce((sum, p) => sum + num(p.credits), 0),
+    paidSpent: Math.max(
+      0,
+      detail.ledger.filter((l) => PAID_CREDIT_USE.has(l.reason)).reduce((sum, l) => sum - num(l.delta), 0),
+    ),
+    paidSpentIsMinimum: detail.ledger.length >= LEDGER_ROW_LIMIT,
     lastActive: timeline[0]?.when ?? null,
     cooked: detail.recipes.filter((r) => r.last_cooked_at).length,
   };

@@ -122,7 +122,26 @@ describe('userDetailStats', () => {
       ],
     });
     const stats = userDetailStats(d, buildUserTimeline(d));
-    expect(stats).toEqual({ extractions: 3, failures: 1, cost: 0.25, bought: 10, lastActive: '2026-11-02T12:00:00Z', cooked: 0 });
+    expect(stats).toEqual({ extractions: 3, failures: 1, cost: 0.25, bought: 10, paidSpent: 0, paidSpentIsMinimum: false, lastActive: '2026-11-02T12:00:00Z', cooked: 0 });
+  });
+
+  it('counts paid credits spent from the ledger, without purchases, gifts or credits given back', () => {
+    const row = (delta: number, reason: string) => ({ created_at: '2026-11-02T12:00:00Z', delta, balance_after: 0, reason });
+    const used = row(-1, 'recipe_credit_reserved');
+    const d = detail({
+      ledger: [
+        used,
+        row(1, 'recipe_credit_refunded'),
+        used,
+        used,
+        row(-5, 'admin_credit_adjustment'),
+        row(-10, 'recipe_credit_purchase_refund'),
+        row(10, 'recipe_credit_purchase'),
+      ],
+    });
+    expect(userDetailStats(d, [])).toMatchObject({ paidSpent: 2, paidSpentIsMinimum: false });
+    const long = detail({ ledger: Array.from({ length: 100 }, () => used) });
+    expect(userDetailStats(long, [])).toMatchObject({ paidSpent: 100, paidSpentIsMinimum: true });
   });
 });
 

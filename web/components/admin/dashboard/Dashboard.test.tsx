@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DashboardInsights } from "@shared/lib/adminHints";
 
+import { TooltipProvider } from "@/components/ui/Tooltip";
 import i18n from "@/lib/i18n";
 
 import { dashboardOf } from "../testFixtures";
@@ -55,7 +56,9 @@ import { Dashboard } from "./Dashboard";
 function renderDashboard() {
   return render(
     <I18nextProvider i18n={i18n}>
-      <Dashboard />
+      <TooltipProvider>
+        <Dashboard />
+      </TooltipProvider>
     </I18nextProvider>,
   );
 }
@@ -130,8 +133,12 @@ describe("Dashboard", () => {
     fireEvent.click(within(table).getByText("cook@example.com"));
     const sheet = await screen.findByRole("dialog");
     expect(mocks.detail).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000001");
-    expect(await within(sheet).findByText("Credit balance")).toBeDefined();
-    expect(within(sheet).getByText("7")).toBeDefined();
+    expect(await within(sheet).findByRole("group", { name: "Paid credits left: 7" })).toBeDefined();
+    expect(within(sheet).getByRole("group", { name: "Paid credits spent: 0" })).toBeDefined();
+    const free = within(sheet).getByRole("group", { name: "Free credits used this month: 2 of 10" });
+    // Every box explains itself on hover or focus.
+    fireEvent.focus(free);
+    expect((await screen.findByRole("tooltip")).textContent).toContain("free each calendar month");
   });
 
   it("shows hints that open the tab with the numbers behind them", async () => {

@@ -94,7 +94,11 @@ test.describe("an admin", () => {
     await main(page).getByRole("table").getByText(users.member.email).click();
     const sheet = page.getByRole("dialog", { name: users.member.email });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByText("Credit balance")).toBeVisible();
+    await sheet.getByText("Paid credits left").hover();
+    await expect(page.getByRole("tooltip")).toContainText("Bought or gifted credits they can still use");
+    // Escape closes an open tooltip first, so leave the box before closing the sheet.
+    await page.mouse.move(5, 5, { steps: 10 });
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   });

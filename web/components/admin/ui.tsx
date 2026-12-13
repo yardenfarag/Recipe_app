@@ -1,5 +1,6 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { deltaOf } from "@shared/lib/adminDashboard";
@@ -9,6 +10,7 @@ import { CookieMark } from "@/components/CookieMark";
 import { Button } from "@/components/ui/Button";
 import { Skeleton as KitSkeleton } from "@/components/ui/Skeleton";
 import { Tile, TileLabel } from "@/components/ui/Tile";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/cn";
 
 /** A tile with an optional heading, a line under it, and actions at the end of the heading. */
@@ -114,14 +116,30 @@ export function StatTile({
   );
 }
 
-/** A plain figure: a label over a number, with an optional line under it. */
-export function Figure({ label, value, sub, strong }: { label: string; value: string; sub?: string; strong?: boolean }) {
-  return (
-    <div className="min-w-0 rounded-2xl bg-element px-3.5 py-2.5">
-      <div className="text-xs text-muted">{label}</div>
+/**
+ * A plain figure: a label over a number, with an optional line under it. `hint` says what the number counts, on
+ * hover or keyboard focus anywhere in the box.
+ */
+export function Figure({ label, value, sub, strong, hint }: { label: string; value: string; sub?: string; strong?: boolean; hint?: string }) {
+  const box = (
+    <div
+      className="min-w-0 rounded-2xl bg-element px-3.5 py-2.5"
+      {...(hint ? { role: "group", "aria-label": `${label}: ${value}`, tabIndex: 0 } : {})}
+    >
+      <div className={cn("text-xs text-muted", hint && "flex items-start justify-between gap-1.5")}>
+        {label}
+        {hint ? <Info aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" /> : null}
+      </div>
       <div className={cn("text-text tabular-nums", strong ? "font-display text-xl font-bold" : "text-base font-semibold")}>{value}</div>
       {sub ? <div className="mt-0.5 text-xs text-muted">{sub}</div> : null}
     </div>
+  );
+  if (!hint) return box;
+  // The admin pages are in English whatever the app's language, and the tooltip is drawn outside their `dir="ltr"`.
+  return (
+    <Tooltip label={hint} className="max-w-64 leading-relaxed [direction:ltr]">
+      {box}
+    </Tooltip>
   );
 }
 
