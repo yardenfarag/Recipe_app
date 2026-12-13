@@ -206,7 +206,7 @@ describe('Night Market look (ADR 031)', () => {
     const pack = ThemePacks[DEFAULT_THEME_PACK];
     expect(html).toContain(`--bg:${pack.light.background}`);
     expect(html).toContain(`--primary:${pack.light.primary}`);
-    expect(html).toContain(`@media (prefers-color-scheme:dark){:root{--bg:${pack.dark.background}`);
+    expect(html).toContain(`@media (prefers-color-scheme:dark){:root:not([data-scheme=light]){--bg:${pack.dark.background}`);
     expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${pack.dark.background}" />`);
   });
 

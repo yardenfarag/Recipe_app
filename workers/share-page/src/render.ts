@@ -7,6 +7,8 @@
 
 import { DEFAULT_THEME_PACK, ThemePacks, type ThemePackColors } from '../../../shared/constants/themes';
 
+import { formatRecipeDuration } from '../../../shared/lib/formatRecipeDuration';
+import { collectionsFor } from './collections';
 import { fill, isRtl, type PageLanguage, type PageStrings, stringsFor } from './strings';
 
 export const SITE_URL = 'https://pinch-app.io';
@@ -14,7 +16,7 @@ export const APP_STORE_ID = '6796310453';
 export const APP_STORE_URL = `https://apps.apple.com/us/app/pinch-recipe-library/id${APP_STORE_ID}`;
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.pinch.myapp';
 const ANDROID_PACKAGE = 'com.pinch.myapp';
-const FALLBACK_IMAGE = `${SITE_URL}/og-image.jpg`;
+export const FALLBACK_IMAGE = `${SITE_URL}/og-image.jpg`;
 
 /** Fields of the `recipe-share` "get" response that the page uses. */
 export interface SharedRecipe {
@@ -136,7 +138,7 @@ function instructionSteps(recipe: SharedRecipe): string[] {
     .map((step) => (step.text as string).trim());
 }
 
-function httpsUrl(value: string | undefined): string | undefined {
+export function httpsUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
   try {
     const url = new URL(value);
@@ -146,7 +148,7 @@ function httpsUrl(value: string | undefined): string | undefined {
   }
 }
 
-function minutes(recipe: SharedRecipe): number | undefined {
+function minutes(recipe: Pick<SharedRecipe, 'estimated_time_minutes'>): number | undefined {
   const value = recipe.estimated_time_minutes;
   return typeof value === 'number' && value > 0 ? Math.round(value) : undefined;
 }
@@ -176,7 +178,7 @@ function caloriesPerServing(recipe: SharedRecipe): number | undefined {
 function facts(recipe: SharedRecipe, s: PageStrings): string[] {
   const list: string[] = [];
   const time = minutes(recipe);
-  if (time) list.push(fill(s.minutes, { n: time }));
+  if (time) list.push(formatRecipeDuration(time, s));
   const serves = servings(recipe);
   if (serves) list.push(fill(s.serves, { n: serves }));
   const count = ingredientLines(recipe).length;
@@ -188,7 +190,7 @@ function facts(recipe: SharedRecipe, s: PageStrings): string[] {
 function factTiles(recipe: SharedRecipe, s: PageStrings): string {
   const tiles: [string, string][] = [];
   const time = minutes(recipe);
-  if (time) tiles.push([fill(s.minutes, { n: time }), s.factTime]);
+  if (time) tiles.push([formatRecipeDuration(time, s), s.factTime]);
   const serves = servings(recipe);
   if (serves) tiles.push([String(serves), s.factServings]);
   const count = ingredientList(recipe).length;
@@ -321,7 +323,8 @@ const FONT_FACES = (
 const STYLES = `
 ${FONT_FACES}
 :root{${colorVariables(PACK.light)};color-scheme:light;--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Hebrew","Noto Sans Arabic",Arial,sans-serif;--display:"Space Grotesk",var(--sans)}
-@media (prefers-color-scheme:dark){:root{${colorVariables(PACK.dark)};color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root:not([data-scheme=light]){${colorVariables(PACK.dark)};color-scheme:dark}}
+:root[data-scheme=dark]{${colorVariables(PACK.dark)};color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
@@ -334,6 +337,13 @@ a{color:inherit}
 header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:16px}
 .brand{display:inline-flex;align-items:center;gap:8px;font:700 22px/1 var(--display);letter-spacing:-.02em;text-decoration:none}
 .brand svg{width:28px;height:28px;fill:var(--primary)}
+.top-actions{display:flex;align-items:center;gap:8px}
+.scheme{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--text);cursor:pointer}
+.scheme[hidden]{display:none}
+.scheme:hover{background:var(--element)}
+.scheme svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.scheme .sun,.scheme[aria-pressed=true] .moon{display:none}
+.scheme[aria-pressed=true] .sun{display:block}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 24px;border:1px solid transparent;border-radius:16px;font-size:17px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;transition:filter .15s,background-color .15s}
 .btn-sm{height:40px;padding:0 16px;border-radius:12px;font-size:14px}
 .btn-primary{background:var(--primary);color:var(--on-primary);font-family:var(--display);font-weight:700}
@@ -381,6 +391,46 @@ h2{margin:0;font-size:22px;line-height:1.2}
 .steps li::before{content:counter(step);flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--element);font:700 18px/1 var(--display);font-variant-numeric:tabular-nums}
 .steps li span{flex:1;min-width:0;max-width:65ch;padding-top:7px;text-wrap:pretty}
 .steps .credit{margin:12px 0 0;color:var(--muted);font-size:14px}
+.more,.group{margin-top:40px}
+main>h1{margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:16px 0 0;padding:0}
+.card{display:flex;flex-direction:column;gap:6px;height:100%;padding:0 0 14px;overflow:hidden;border-radius:20px;text-decoration:none}
+.card:hover{background:var(--element)}
+.card .thumb{position:relative;display:grid;place-items:center;aspect-ratio:4/3;margin-bottom:6px;background:var(--element)}
+.card .thumb svg{width:36px;height:36px;fill:var(--border)}
+.card .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card h2,.card h3{margin:0 14px;font:600 15px/1.3 var(--sans);letter-spacing:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.card .time{margin-top:auto;padding:0 14px;color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:16px 0 0;padding:0}
+.chips a,.pages a,.pages b{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-size:15px;font-weight:600;text-decoration:none}
+.chips a:hover,.pages a:hover{background:var(--element)}
+.pages{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:28px}
+.pages a,.pages b{min-width:44px;justify-content:center;padding:0 12px;font-variant-numeric:tabular-nums}
+.pages b{border-color:transparent;background:var(--primary);color:var(--on-primary)}
+.topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.topics a{position:relative;display:flex;align-items:flex-end;aspect-ratio:4/3;padding:10px;overflow:hidden;border:1px solid var(--border);border-radius:24px;background:var(--primary-soft);text-decoration:none}
+.topics img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.topics a:hover img{transform:scale(1.04)}
+.topics span{position:relative;max-width:100%;padding:7px 12px;border-radius:12px;background:var(--surface);font:700 15px/1.2 var(--display)}
+.browse{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.browse h1{margin-top:4px}
+.filters{align-self:start;padding:0 18px;border-radius:20px}
+.filters summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:600;cursor:pointer;list-style:none}
+.filters summary::-webkit-details-marker{display:none}
+.filters summary::after{content:"";flex:none;width:8px;height:8px;margin-inline:12px 4px;border:solid var(--muted);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.filters details[open]>summary::after,.filters[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.filters nav{padding-bottom:12px}
+.filters details{border-top:1px solid var(--border)}
+.filters ul{list-style:none;margin:0 -10px;padding:0 0 8px}
+.filters li a{display:flex;align-items:center;min-height:44px;padding:0 10px;border-radius:10px;color:var(--muted);font-size:15px;text-decoration:none}
+.filters li a:hover{background:var(--element);color:var(--text)}
+.filters li a[aria-current]{background:var(--primary-soft);color:var(--primary-text);font-weight:600}
+.all{margin:20px 0 0}
+@media (prefers-reduced-motion:reduce){.topics img{transition:none}.topics a:hover img{transform:none}}
+.crumbs{margin:4px 0 12px;font-size:14px}
+.crumbs a{display:inline-block;padding:10px 0;color:var(--primary-text);font-weight:600;text-decoration:none}
+.lead{max-width:60ch;margin:14px 0 24px;color:var(--muted);font-size:17px;text-wrap:pretty}
+.note{max-width:65ch;margin:24px 0 0;color:var(--muted);font-size:14px}
 .promo{margin-top:40px;padding:32px 20px;border-radius:28px;background:var(--primary);color:var(--on-primary);text-align:center}
 .promo svg.logo{width:44px;height:44px;fill:currentColor}
 .promo h2{margin:12px 0 8px;font-size:28px;line-height:1.1}
@@ -418,6 +468,10 @@ footer a:hover{color:var(--text)}
   .steps li{gap:18px;padding:22px 24px}
   .steps li::before{width:44px;height:44px;border-radius:14px;font-size:20px}
   .steps li span{font-size:17px}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .card h2,.card h3{font-size:16px}
+  .topics{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .topics span{font-size:17px}
   .promo{padding:48px 32px}
   .promo h2{font-size:32px}
 }
@@ -433,14 +487,24 @@ footer a:hover{color:var(--text)}
   .content.both{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}
   .ingredients{position:sticky;top:24px;max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain}
 }
+@media (min-width:1024px){
+  .browse{grid-template-columns:232px minmax(0,1fr);gap:32px;margin-top:8px}
+  .filters{position:sticky;top:24px;max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain}
+  .filters[open]>summary{display:none}
+  .filters[open]>nav{padding-top:8px}
+  .filters li a{min-height:36px}
+  .more .cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  .more .card h3{font-size:15px}
+}
 @media (min-width:1280px){
+  .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
   h1{font-size:44px}
   .t-s h1{font-size:72px}
   .t-m h1{font-size:56px}
 }
 @media print{
-  :root{${colorVariables(PACK.light)};color-scheme:light}
-  .sticky,.actions,.promo,header,footer{display:none}
+  :root,:root:not([data-scheme=light]),:root[data-scheme=dark]{${colorVariables(PACK.light)};color-scheme:light}
+  .sticky,.actions,.more,.promo,header,footer{display:none}
   .ingredients{position:static;max-height:none}
 }
 `;
@@ -516,7 +580,42 @@ function openAppScript(route: string): string {
 </script>`;
 }
 
-function page(options: {
+/** Where the web app keeps light or dark (web/lib/theme.ts). Same site, so a choice in one shows in the other. */
+const SCHEME_KEY = 'pinch.themePreference';
+
+/** In <head>, before anything paints, so a saved choice doesn't flash. Without one, the page follows the device. */
+const SCHEME_BOOT = `(function(){try{var p=localStorage.getItem('${SCHEME_KEY}');if(p==='light'||p==='dark')document.documentElement.setAttribute('data-scheme',p)}catch(e){}})()`;
+
+/** The light/dark button. It needs JavaScript, so it stays hidden until this runs. */
+const SCHEME_SCRIPT = `(function () {
+  var root = document.documentElement, button = document.querySelector('.scheme'), system = matchMedia('(prefers-color-scheme: dark)');
+  var bars = document.querySelectorAll('meta[name="theme-color"]'), own = [];
+  for (var b = 0; b < bars.length; b++) own.push(bars[b].content);
+  function show() {
+    var chosen = root.getAttribute('data-scheme');
+    var dark = chosen ? chosen === 'dark' : system.matches;
+    button.setAttribute('aria-pressed', String(dark));
+    // The browser's own bar: one colour for each device setting, unless the visitor chose.
+    for (var i = 0; i < bars.length; i++) bars[i].content = !chosen ? own[i] : dark ? '${PACK.dark.background}' : '${PACK.light.background}';
+  }
+  button.hidden = false;
+  button.addEventListener('click', function () {
+    var next = button.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
+    // Back to what the device uses: follow the device again instead of staying on this choice.
+    var same = next === (system.matches ? 'dark' : 'light');
+    if (same) root.removeAttribute('data-scheme'); else root.setAttribute('data-scheme', next);
+    try { localStorage.setItem('${SCHEME_KEY}', same ? 'system' : next); } catch (e) {}
+    show();
+  });
+  system.addEventListener('change', show);
+  show();
+})()`;
+
+function schemeButton(s: PageStrings): string {
+  return `<button class="scheme" type="button" aria-label="${escapeHtml(s.darkMode)}" aria-pressed="false" hidden><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>`;
+}
+
+export function page(options: {
   lang: PageLanguage;
   title: string;
   description: string;
@@ -524,12 +623,14 @@ function page(options: {
   image: string;
   imageAlt?: string;
   appArgument?: string;
-  jsonLd?: Record<string, unknown>;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  /** "article" for a recipe, "website" for a list of them. */
+  ogType?: 'article' | 'website';
   /** Share pages and error pages stay out of search. Only full Hub recipe pages are indexed. */
   indexable?: boolean;
   body: string;
 }): string {
-  const { lang, title, description, canonical, image, imageAlt, appArgument, jsonLd, indexable, body } = options;
+  const { lang, title, description, canonical, image, imageAlt, appArgument, jsonLd, ogType = 'article', indexable, body } = options;
   const s = stringsFor(lang);
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${isRtl(lang) ? 'rtl' : 'ltr'}">
@@ -546,7 +647,7 @@ function page(options: {
     ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}" />` : ''}
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />
-    <meta property="og:type" content="article" />
+    <meta property="og:type" content="${ogType}" />
     <meta property="og:site_name" content="Pinch" />
     <meta property="og:locale" content="${lang}" />
     ${canonical ? `<meta property="og:url" content="${escapeHtml(canonical)}" />` : ''}
@@ -560,16 +661,22 @@ function page(options: {
     <meta name="twitter:image" content="${escapeHtml(image)}" />
     <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}${appArgument ? `, app-argument=${escapeHtml(appArgument)}` : ''}" />
     ${jsonLd ? `<script type="application/ld+json">${jsonForScript(jsonLd)}</script>` : ''}
+    <script>${SCHEME_BOOT}</script>
     <style>${STYLES}</style>
   </head>
   <body>
     <header class="top wrap">
       <a class="brand" href="/">${logo()}Pinch</a>
-      <a class="btn btn-outline btn-sm" href="#get">${escapeHtml(s.getApp)}</a>
+      <div class="top-actions">
+        ${schemeButton(s)}
+        <a class="btn btn-outline btn-sm" href="#get">${escapeHtml(s.getApp)}</a>
+      </div>
     </header>
+    <script>${SCHEME_SCRIPT}</script>
 ${body}
     <footer>
       <a href="/">Pinch</a>
+      <a href="/recipes/">${escapeHtml(s.recipes)}</a>
       <a href="/privacy.html">${escapeHtml(s.privacy)}</a>
       <a href="/terms.html">${escapeHtml(s.terms)}</a>
       <span>© ${new Date().getFullYear()} Pinch</span>
@@ -579,11 +686,11 @@ ${body}
 `;
 }
 
-function promo(s: PageStrings): string {
+export function promo(s: PageStrings, text = s.promoBody): string {
   return `      <section id="get" class="promo">
         ${logo('logo')}
         <h2>${escapeHtml(s.promoTitle)}</h2>
-        <p>${escapeHtml(s.promoBody)}</p>
+        <p>${escapeHtml(text)}</p>
         <div class="actions">
           ${storeButtons(s)}
         </div>
@@ -599,9 +706,9 @@ function sourceName(recipe: SharedRecipe): string | undefined {
 function recipeBody(
   recipe: SharedRecipe,
   s: PageStrings,
-  options: { route: string; eyebrow: string; creditNote?: string },
+  options: { route: string; eyebrow: string; creditNote?: string; more?: string },
 ): string {
-  const { route, eyebrow, creditNote } = options;
+  const { route, eyebrow, creditNote, more = '' } = options;
   const photo = httpsUrl(recipe.image_url);
   const ingredients = ingredientList(recipe);
   const steps = instructionSteps(recipe);
@@ -659,7 +766,7 @@ function recipeBody(
           }
         </div>
       </article>
-${promo(s)}
+${more}${promo(s)}
     </main>
     <div class="sticky">
       <a class="btn btn-primary" data-open-app href="${appLink(route)}">${escapeHtml(s.openInApp)}</a>
@@ -692,23 +799,119 @@ export interface HubRecipe extends SharedRecipe {
   extraction_status?: string;
   created_at?: string;
   updated_at?: string;
+  diets?: string[] | null;
+  /** Allergens found in the recipe: "milk", "gluten"… */
+  contains?: string[] | null;
 }
 
-/** "Recipe from TikTok · 15 min · Serves 2 · 3 ingredients." */
+/** What a recipe card in a list needs. */
+export type ListedRecipe = Pick<HubRecipe, 'public_slug' | 'title' | 'image_url' | 'estimated_time_minutes'>;
+
+/** A grid of recipe cards: photo, title, time. Used under a recipe and on the collection pages. */
+export function recipeCards(recipes: ListedRecipe[], s: PageStrings, heading: 'h2' | 'h3' = 'h3'): string {
+  return `<ul class="cards">${recipes
+    .map((recipe) => {
+      const photo = httpsUrl(recipe.image_url);
+      const time = minutes(recipe);
+      return `<li><a class="tile card" href="/r/${encodeURIComponent(recipe.public_slug)}"><span class="thumb">${logo()}${
+        photo ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />` : ''
+      }</span><${heading} dir="auto">${escapeHtml(recipe.title)}</${heading}>${
+        time ? `<span class="time">${escapeHtml(formatRecipeDuration(time, s))}</span>` : ''
+      }</a></li>`;
+    })
+    .join('')}</ul>`;
+}
+
+/** Many titles already say "recipe", so it isn't added twice. */
+const SAYS_RECIPE = /recipe|receta|מתכון|рецепт|وصفة|طريقة/i;
+/** Google cuts titles at about 60 characters, so a long one goes without the brand. */
+const TITLE_LIMIT = 60;
+const BRAND = ' · Pinch';
+
+/** "Blueberry Dump Cake Recipe · Pinch": people search for "… recipe", and the dish name alone doesn't say it. */
+export function hubTitle(recipe: Pick<SharedRecipe, 'title'>, lang: PageLanguage): string {
+  const name = recipe.title.trim();
+  const title = SAYS_RECIPE.test(name) ? name : fill(stringsFor(lang).recipeTitle, { title: name });
+  return title.length + BRAND.length > TITLE_LIMIT ? title : `${title}${BRAND}`;
+}
+
+/** Things every kitchen has say nothing about the dish, so they stay out of "made with …". */
+const STAPLES = [
+  /(^|\s)(salt|water|sugar|flour|oil|baking (powder|soda)|vanilla( extract)?)$|^((freshly|ground|black|white|cracked) )*pepper$/i,
+  /^(sal|pimienta|agua|azúcar|aceite|harina)(\s|$)/i,
+  /^(מלח|פלפל שחור|פלפל|מים|סוכר|קמח|שמן)(\s|$)/,
+  /^(соль|перец|ч[её]рный перец|молотый перец|вода|сахар|мука|масло|растительное масло)(\s|$)/i,
+  /^(ملح|فلفل أسود|فلفل|ماء|سكر|زيت|طحين|دقيق)(\s|$)/,
+];
+
+/** Up to three ingredients that tell the dish apart, in the recipe's order: "blueberries, yellow cake mix". */
+export function mainIngredients(recipe: SharedRecipe): string[] {
+  if (!Array.isArray(recipe.ingredients)) return [];
+  const names: string[] = [];
+  for (const item of recipe.ingredients as IngredientLike[]) {
+    if (!item || typeof item.name !== 'string') continue;
+    // "garlic, minced" and "butter (melted)": only the thing itself.
+    const name = item.name.split(/[,،(;:]/)[0].trim();
+    if (!name || name.length > 30 || names.some((other) => other.toLowerCase() === name.toLowerCase())) continue;
+    if (STAPLES.some((staple) => staple.test(name))) continue;
+    names.push(name);
+    if (names.length === 3) break;
+  }
+  return names;
+}
+
+/**
+ * "Blueberry Dump Cake, made with blueberries, yellow cake mix and butter. 40 min · Serves 12 · ~310 calories per
+ * serving. Full ingredients and steps." Shown under the title in search results and link previews.
+ */
 export function hubDescription(recipe: SharedRecipe, lang: PageLanguage = 'en'): string {
   const s = stringsFor(lang);
-  const source = sourceName(recipe);
-  const lead = source ? fill(s.creditFrom, { source }) : s.leadShared;
-  const list = facts(recipe, s);
-  return list.length ? `${lead} · ${list.join(' · ')}.` : `${lead}.`;
+  const title = recipe.title.trim();
+  const items = mainIngredients(recipe);
+  const sentences = [
+    items.length
+      ? fill(s.madeWith, { title, items: new Intl.ListFormat(lang, { type: 'conjunction' }).format(items) })
+      : `${title}.`,
+  ];
+  const list: string[] = [];
+  const time = minutes(recipe);
+  if (time) list.push(formatRecipeDuration(time, s));
+  const serves = servings(recipe);
+  if (serves) list.push(fill(s.serves, { n: serves }));
+  const calories = caloriesPerServing(recipe);
+  if (calories) list.push(fill(s.caloriesEach, { n: calories }));
+  if (list.length) sentences.push(`${list.join(' · ')}.`);
+  sentences.push(s.fullRecipe);
+  return sentences.join(' ');
 }
 
 export function hubPageUrl(recipe: Pick<HubRecipe, 'public_slug'>): string {
   return `${SITE_URL}/r/${encodeURIComponent(recipe.public_slug)}`;
 }
 
-/** Public page for a Hub recipe. `indexable` is false for thin recipes (see isIndexable in hub.ts). */
-export function renderHubPage(recipe: HubRecipe, lang: PageLanguage, indexable: boolean): string {
+/** "More like this" and, on an English page, the collections the recipe is in (they hold English recipes only). */
+function moreSection(recipe: HubRecipe, related: ListedRecipe[], s: PageStrings): string {
+  const collections = recipe.source_language === 'en' ? collectionsFor(recipe) : [];
+  if (!related.length && !collections.length) return '';
+  const links = collections.map(({ slug, name }) => `<li><a href="/recipes/${slug}/">${escapeHtml(name)}</a></li>`);
+  return `      <section class="more">
+        <h2>${escapeHtml(s.moreLikeThis)}</h2>
+        ${related.length ? recipeCards(related, s) : ''}
+        ${links.length ? `<ul class="chips">${links.join('')}</ul>` : ''}
+      </section>
+`;
+}
+
+/**
+ * Public page for a Hub recipe. `indexable` is false for thin recipes (see isIndexable in hub.ts). `related` are the
+ * recipes under "More like this".
+ */
+export function renderHubPage(
+  recipe: HubRecipe,
+  lang: PageLanguage,
+  indexable: boolean,
+  related: ListedRecipe[] = [],
+): string {
   const s = stringsFor(lang);
   const pageUrl = hubPageUrl(recipe);
   const photo = httpsUrl(recipe.image_url);
@@ -717,7 +920,7 @@ export function renderHubPage(recipe: HubRecipe, lang: PageLanguage, indexable: 
   const datePublished = recipe.created_at?.slice(0, 10);
   return page({
     lang,
-    title: `${recipe.title} · Pinch`,
+    title: hubTitle(recipe, lang),
     description,
     canonical: pageUrl,
     image: photo ?? FALLBACK_IMAGE,
@@ -729,6 +932,7 @@ export function renderHubPage(recipe: HubRecipe, lang: PageLanguage, indexable: 
       route: `hub/${encodeURIComponent(recipe.id)}`,
       eyebrow: source ? fill(s.creditFrom, { source }) : s.leadShared,
       creditNote: source ? fill(s.creditNote, { source }) : undefined,
+      more: moreSection(recipe, related, s),
     }),
   });
 }
