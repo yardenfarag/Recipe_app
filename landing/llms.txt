@@ -38,7 +38,7 @@ Pinch: Recipe Library is the app at pinch-app.io. It isn't related to other apps
 
 ## Recipes
 
-- [Recipes from cooking videos and food blogs](https://pinch-app.io/recipes/): public recipes by meal, diet, ingredient and cuisine, each with ingredients, steps, time and calories, and a link to its creator.
+- [Recipes from cooking videos and food blogs](https://pinch-app.io/recipes/): public recipes by meal, diet, ingredient and cuisine, each with ingredients, steps, time and calories, and a link to its creator. Also in [Spanish](https://pinch-app.io/es/recipes/), [Hebrew](https://pinch-app.io/he/recipes/), [Russian](https://pinch-app.io/ru/recipes/) and [Arabic](https://pinch-app.io/ar/recipes/).
 
 ## Other languages
 

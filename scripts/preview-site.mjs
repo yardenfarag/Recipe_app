@@ -45,6 +45,8 @@ function render(path) {
     const type = badge[2] === 'svg' ? 'image/svg+xml' : 'image/png';
     return { type, body: readFileSync(join(root, 'landing/badges', badge[1])) };
   }
+  const photo = path.match(/^\/topics\/([a-z-]+\.webp)$/);
+  if (photo) return { type: 'image/webp', body: readFileSync(join(root, 'landing/topics', photo[1])) };
   if (path === '/support.js' || path === '/track.js') {
     const script = readFileSync(join(root, 'landing', path.slice(1)), 'utf8');
     return {

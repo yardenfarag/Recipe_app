@@ -3,5 +3,11 @@ User-agent: *
 Disallow: /app/
 
 Sitemap: https://pinch-app.io/sitemap.xml
-# Public Hub recipe pages (/r/), served by the share-page Worker (PIN-124).
+# Public Hub recipe pages (/r/) and recipe lists (/recipes/), served by the share-page Worker (PIN-124).
 Sitemap: https://pinch-app.io/sitemap-recipes.xml
+# The same recipes translated (/he/r/, /he/recipes/), a sitemap per language.
+Sitemap: https://pinch-app.io/sitemap-recipes-en.xml
+Sitemap: https://pinch-app.io/sitemap-recipes-es.xml
+Sitemap: https://pinch-app.io/sitemap-recipes-he.xml
+Sitemap: https://pinch-app.io/sitemap-recipes-ru.xml
+Sitemap: https://pinch-app.io/sitemap-recipes-ar.xml

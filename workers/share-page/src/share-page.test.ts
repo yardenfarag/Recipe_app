@@ -220,7 +220,7 @@ describe('Night Market look (ADR 031)', () => {
   it('shows the facts as tiles, value over label', () => {
     const html = renderSharePage({ ...recipe, calories: 900 }, TOKEN);
     expect(html).toContain(
-      '<ul class="facts"><li><b>15 min</b><span>Total time</span></li><li><b>2</b><span>Servings</span></li><li><b>3</b><span>Ingredients</span></li><li><b>~450</b><span>Cal / serving</span></li></ul>',
+      '<ul class="facts"><li><b>15 min</b><span>Total time</span></li><li><b>2</b><span>Servings</span></li><li><b>3</b><span>Ingredients</span></li><li><b><bdi dir="ltr">~450</bdi></b><span>Cal / serving</span></li></ul>',
     );
   });
 

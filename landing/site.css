@@ -110,10 +110,32 @@ footer .social + p {
   fill: currentColor;
 }
 
-/* Language menu: real links in a <details>, so it works without JavaScript. */
-.lang-menu {
+/* End of the header: the recipes, and the language menu. */
+.top-end {
   grid-column: 3;
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recipes-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--pink-button);
+  font-size: 14px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.recipes-link:hover {
+  filter: brightness(1.08);
+}
+
+/* Language menu: real links in a <details>, so it works without JavaScript. */
+.lang-menu {
   position: relative;
   font-size: 14px;
   font-weight: 600;
@@ -252,9 +274,22 @@ footer .social + p {
 }
 /* Phones: a shorter hero, so the screenshot starts above the fold. */
 @media (max-width: 560px) {
-  /* Only two logos fit beside the language menu on a phone; LinkedIn is still in the footer. */
-  header .social a[href*='linkedin.com'] {
+  /* The recipes go where the logos are on a wide screen; the logos are still in the footer. */
+  header .social {
     display: none;
+  }
+  .top-end {
+    display: contents;
+  }
+  .recipes-link {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+  .lang-menu {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
   }
   header.top {
     padding-top: 24px;
@@ -451,6 +486,68 @@ h2 {
   content: "✓";
   margin-inline-end: 7px;
   color: var(--pink-bright);
+}
+
+/* Recipe topics: a photo each, with the name on it, like the tiles on /recipes/. */
+.topics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.topics a {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.topics img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: transform 0.3s;
+}
+.topics a:hover img {
+  transform: scale(1.04);
+}
+.topics span {
+  position: absolute;
+  inset-inline-start: 12px;
+  bottom: 12px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--night);
+  color: var(--cream);
+  font-size: 16px;
+  font-weight: 700;
+}
+.topics-all {
+  margin: 24px 0 0;
+  text-align: center;
+}
+.topics-all .btn {
+  border: 1px solid var(--line);
+  background: var(--glass);
+}
+@media (max-width: 640px) {
+  .topics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .topics span {
+    inset-inline-start: 8px;
+    bottom: 8px;
+    padding: 6px 11px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topics img {
+    transition: none;
+  }
 }
 
 /* How it works: three cards, each with a sketch of that screen in the app. */

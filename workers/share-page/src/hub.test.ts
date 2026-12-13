@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { INDEXNOW_KEY as SITE_INDEXNOW_KEY } from '../../../scripts/indexnow.mjs';
-import { idRangeForSlug, INDEXNOW_KEY, isIndexable, recipeSitemap, submitChangedRecipes } from './hub';
+import { idRangeForSlug, INDEXNOW_KEY, isCompleteTranslation, isIndexable, recipeSitemap, submitChangedRecipes } from './hub';
 import worker, { handleHubRequest, handleSitemapRequest } from './index';
-import { type HubRecipe, renderHubPage } from './render';
+import { type HubRecipe, renderHubPage, type RecipeTranslation } from './render';
+import { originalLanguage, recipeVersions } from './versions';
 
 const env = { SUPABASE_URL: 'https://example.supabase.co/', SUPABASE_KEY: 'sb_publishable_test' };
 const CARD_ID = '16dcf08b-fa53-4a1b-9c2d-0e1f2a3b4c5d';
@@ -31,6 +32,24 @@ const card: HubRecipe = {
   source_language: 'en',
   created_at: '2026-11-02T10:00:00Z',
   updated_at: '2026-11-10T08:30:00Z',
+};
+
+const hebrew: RecipeTranslation = {
+  title: 'לחם תירס בחמאה ודבש',
+  ingredients: [
+    { name: 'קמח תירס', quantity: 200, unit: 'g' },
+    { name: 'דבש', quantity: 0.333, unit: 'cup' },
+    { name: 'מלח', quantity: 0, unit: '' },
+  ],
+  instructions: [
+    { step: 1, text: 'מערבבים.' },
+    { step: 2, text: 'אופים.' },
+  ],
+};
+const translated: HubRecipe = {
+  ...card,
+  translations: [{ language_code: 'he' }, { language_code: 'ru' }],
+  translation: [hebrew],
 };
 
 function mockSupabase(status: number, body: unknown) {
@@ -64,8 +83,35 @@ describe('hub rules', () => {
     expect(isIndexable({ ...card, ingredients: [{ name: 'a' }, { name: 'b' }, { name: ' ' }] })).toBe(false);
   });
 
-  it('lists recipe pages in the sitemap', () => {
-    const xml = recipeSitemap([card]);
+  it('counts a translation as complete only with every ingredient and step', () => {
+    expect(isCompleteTranslation(card, hebrew)).toBe(true);
+    expect(isCompleteTranslation(card, { ...hebrew, title: ' ' })).toBe(false);
+    expect(isCompleteTranslation(card, { ...hebrew, instructions: [{ step: 1, text: 'מערבבים.' }] })).toBe(false);
+    expect(isCompleteTranslation(card, { ...hebrew, ingredients: [] })).toBe(false);
+  });
+
+  it('works out the language of a recipe that wrongly says English', () => {
+    const into = (...codes: string[]) => codes.map((language_code) => ({ language_code }));
+    const language = (source_language: string | null, ...codes: string[]) =>
+      originalLanguage({ public_slug: SLUG, source_language, translations: into(...codes) });
+    expect(language('en', 'es', 'he', 'ru', 'ar')).toBe('en');
+    expect(language('en', 'en', 'es', 'ru', 'ar')).toBe('he');
+    expect(language('en', 'en', 'es', 'he', 'ru', 'ar')).toBeUndefined();
+    expect(language('fr', 'en', 'es', 'he', 'ru', 'ar')).toBe('fr');
+    expect(language(null)).toBeUndefined();
+  });
+
+  it('lists the original first, then each translation, at its own address', () => {
+    expect(recipeVersions(translated)).toEqual([
+      { code: 'en', path: `/r/${SLUG}` },
+      { code: 'he', path: `/he/r/${SLUG}` },
+      { code: 'ru', path: `/ru/r/${SLUG}` },
+    ]);
+  });
+
+  it('lists recipe pages in the sitemap', async () => {
+    mockSupabase(200, [card]);
+    const xml = await recipeSitemap(env);
     expect(xml).toContain(`<loc>https://pinch-app.io/r/${SLUG}</loc>`);
     expect(xml).toContain('<lastmod>2026-11-10</lastmod>');
   });
@@ -96,6 +142,22 @@ describe('renderHubPage', () => {
   it('credits a website source by its host name', () => {
     const html = renderHubPage({ ...card, platform: 'web', original_url: 'https://www.example.com/cornbread' }, 'en', true);
     expect(html).toContain('<p class="eyebrow">Recipe from example.com</p>');
+  });
+
+  it('renders a translation, says so, and links every other version', () => {
+    const html = renderHubPage(translated, 'he', true);
+    expect(html).toContain('<html lang="he" dir="rtl">');
+    expect(html).toContain('לחם תירס בחמאה ודבש</h1>');
+    expect(html).toContain('מערבבים.');
+    expect(html).toContain(`<link rel="canonical" href="https://pinch-app.io/he/r/${SLUG}" />`);
+    expect(html).toContain(`hreflang="en" href="https://pinch-app.io/r/${SLUG}"`);
+    expect(html).toContain(`hreflang="he" href="https://pinch-app.io/he/r/${SLUG}"`);
+    expect(html).toContain(`hreflang="ru" href="https://pinch-app.io/ru/r/${SLUG}"`);
+    expect(html).toContain(`hreflang="x-default" href="https://pinch-app.io/r/${SLUG}"`);
+    expect(html).not.toContain('hreflang="ar"');
+    expect(html).toContain('"inLanguage":"he"');
+    expect(html).toContain('למתכון בשפת המקור');
+    expect(renderHubPage({ ...translated, translation: undefined }, 'en', true)).not.toContain('translated this recipe');
   });
 
   it('marks thin recipe pages noindex', () => {
@@ -130,6 +192,35 @@ describe('handleHubRequest', () => {
     const response = await handleHubRequest(new Request(`https://pinch-app.io/r/${SLUG}`), env);
     expect(response?.status).toBe(200);
     expect(response?.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  it('serves the translation at the address of its language', async () => {
+    const fetchMock = mockSupabase(200, [translated]);
+    const response = await handleHubRequest(new Request(`https://pinch-app.io/he/r/${SLUG}`), env);
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get('X-Robots-Tag')).toBeNull();
+    expect(await response?.text()).toContain('לחם תירס');
+    expect(fetchMock.mock.calls[0][0]).toContain('translation.language_code=eq.he');
+
+    const old = await handleHubRequest(new Request('https://pinch-app.io/he/r/old-title-16dcf08bfa53'), env);
+    expect(old?.status).toBe(301);
+    expect(old?.headers.get('Location')).toBe(`https://pinch-app.io/he/r/${SLUG}`);
+  });
+
+  it('keeps half a translation out of search', async () => {
+    mockSupabase(200, [{ ...translated, translation: [{ ...hebrew, instructions: [] }] }]);
+    const response = await handleHubRequest(new Request(`https://pinch-app.io/he/r/${SLUG}`), env);
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  it('goes to the original for its own language, and for now when there is no translation', async () => {
+    mockSupabase(200, [{ ...translated, translation: [] }]);
+    for (const [lang, status] of [['en', 301], ['ar', 302]] as const) {
+      const response = await handleHubRequest(new Request(`https://pinch-app.io/${lang}/r/${SLUG}`), env);
+      expect(response?.status).toBe(status);
+      expect(response?.headers.get('Location')).toBe(`https://pinch-app.io/r/${SLUG}`);
+    }
   });
 
   it('redirects an old title, upper case or a trailing slash to the canonical URL', async () => {
@@ -202,6 +293,20 @@ describe('handleSitemapRequest', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('extraction_status=eq.full');
   });
 
+  it('has a sitemap for each language', async () => {
+    const row = { language_code: 'he', created_at: '2026-11-12T08:00:00Z', card: { public_slug: SLUG } };
+    const fetchMock = mockSupabase(200, [row]);
+    const get = async (file: string) =>
+      (await (await handleSitemapRequest(new Request(`https://pinch-app.io/${file}`), env))?.text()) ?? '';
+    const xml = await get('sitemap-recipes-he.xml');
+    expect(xml).toContain(`<loc>https://pinch-app.io/he/r/${SLUG}</loc>\n    <lastmod>2026-11-12</lastmod>`);
+    expect(xml).toContain('<loc>https://pinch-app.io/he/recipes/kosher/</loc>');
+    expect(fetchMock.mock.calls[0][0]).toContain('/recipe_card_translations?');
+    expect(fetchMock.mock.calls[0][0]).toContain('&language_code=eq.he');
+    expect(await get('sitemap-recipes-en.xml')).not.toContain('/recipes/kosher/');
+    expect(await handleSitemapRequest(new Request('https://pinch-app.io/sitemap-recipes-fr.xml'), env)).toBeNull();
+  });
+
   it('ignores other paths and fails soft', async () => {
     expect(await handleSitemapRequest(new Request('https://pinch-app.io/sitemap.xml'), env)).toBeNull();
     mockSupabase(500, {});
@@ -212,28 +317,32 @@ describe('handleSitemapRequest', () => {
 
 describe('IndexNow', () => {
   it('sends recipes changed since the last run', async () => {
+    const row = { language_code: 'he', created_at: '2026-11-18T07:00:00Z', card: { public_slug: SLUG } };
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
-      url.includes('indexnow') ? new Response('', { status: 202 }) : new Response(JSON.stringify([card])),
+      url.includes('indexnow')
+        ? new Response('', { status: 202 })
+        : new Response(JSON.stringify(url.includes('/recipe_card_translations?') ? [row] : [card])),
     );
     vi.stubGlobal('fetch', fetchMock);
     await expect(submitChangedRecipes(env, new Date('2026-11-18T06:17:00Z'))).resolves.toBe(
-      'IndexNow: sent 1 recipe URL(s)',
+      'IndexNow: sent 2 recipe URL(s)',
     );
     expect(fetchMock.mock.calls[0][0]).toContain('updated_at=gte.2026-11-18T06:17:00.000Z');
-    const [endpoint, init] = fetchMock.mock.calls[1];
+    expect(fetchMock.mock.calls[1][0]).toContain('created_at=gte.2026-11-18T06:17:00.000Z');
+    const [endpoint, init] = fetchMock.mock.calls[2];
     expect(endpoint).toBe('https://api.indexnow.org/indexnow');
     expect(JSON.parse(init?.body as string)).toMatchObject({
       host: 'pinch-app.io',
       key: INDEXNOW_KEY,
       keyLocation: `https://pinch-app.io/${INDEXNOW_KEY}.txt`,
-      urlList: [`https://pinch-app.io/r/${SLUG}`],
+      urlList: [`https://pinch-app.io/r/${SLUG}`, `https://pinch-app.io/he/r/${SLUG}`],
     });
   });
 
   it('skips the request when nothing changed', async () => {
     const fetchMock = mockSupabase(200, []);
     await expect(submitChangedRecipes(env, new Date())).resolves.toBe('IndexNow: no changed recipes');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('runs from the cron trigger with a 26 hour window', async () => {

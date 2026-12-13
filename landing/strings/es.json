@@ -32,6 +32,19 @@
     "trust": ["10 créditos de recetas gratis cada mes", "Sin suscripción", "iPhone, Android y cualquier navegador"],
     "shotAlt": "Una receta guardada en Pinch: pasta con limón y ajo, con su video de origen, las porciones y los ingredientes."
   },
+  "recipes": {
+    "title": "Encuentra qué cocinar hoy",
+    "sub": "Más de 1000 recetas de videos de cocina y blogs. Léelas gratis, sin crear una cuenta.",
+    "all": "Ver todas las recetas",
+    "topics": {
+      "chicken": "Pollo",
+      "soups": "Sopas",
+      "desserts": "Postres",
+      "breakfast": "Desayuno",
+      "salads": "Ensaladas",
+      "vegan": "Vegano"
+    }
+  },
   "features": {
     "title": "Un organizador de recetas para los videos con los que cocinas",
     "sub": "Guarda la receta, planifica la semana y compra con una sola lista.",

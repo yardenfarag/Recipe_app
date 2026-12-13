@@ -1,9 +1,19 @@
 // Page text for the share page in the app's five languages (ADR 022). Recipe text itself is
-// never translated here: it is shown in the language it was saved in.
+// never translated here: a share page shows it in the language it was saved in, and a Hub page
+// in another language (/he/r/…) shows a translation already in the database.
 // Store names, "Privacy" and "Terms" match landing/strings/<lang>.json.
 
 export const PAGE_LANGUAGES = ['en', 'es', 'he', 'ru', 'ar'] as const;
 export type PageLanguage = (typeof PAGE_LANGUAGES)[number];
+
+/** Each language in its own words, for the language menu. */
+export const LANGUAGE_NAMES: Record<PageLanguage, string> = {
+  en: 'English',
+  es: 'Español',
+  he: 'עברית',
+  ru: 'Русский',
+  ar: 'العربية',
+};
 
 export interface PageStrings {
   sharedWithYou: string;
@@ -52,6 +62,11 @@ export interface PageStrings {
   recipes: string;
   /** The light/dark button in the header. */
   darkMode: string;
+  /** The language menu in the header. */
+  language: string;
+  /** Under the steps of a translated recipe, with a link to the recipe as it was written. */
+  translatedNote: string;
+  originalText: string;
 }
 
 const STRINGS: Record<PageLanguage, PageStrings> = {
@@ -96,6 +111,9 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     moreLikeThis: 'More like this',
     recipes: 'Recipes',
     darkMode: 'Dark mode',
+    language: 'Language',
+    translatedNote: 'Pinch translated this recipe automatically.',
+    originalText: 'Read it in the original language',
   },
   es: {
     sharedWithYou: 'Compartida contigo en Pinch',
@@ -138,6 +156,9 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     moreLikeThis: 'Más recetas parecidas',
     recipes: 'Recetas',
     darkMode: 'Modo oscuro',
+    language: 'Idioma',
+    translatedNote: 'Pinch tradujo esta receta automáticamente.',
+    originalText: 'Leerla en el idioma original',
   },
   he: {
     sharedWithYou: 'שותף איתך ב־Pinch',
@@ -180,6 +201,9 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     moreLikeThis: 'עוד מתכונים דומים',
     recipes: 'מתכונים',
     darkMode: 'מצב כהה',
+    language: 'שפה',
+    translatedNote: 'Pinch תרגמה את המתכון הזה אוטומטית.',
+    originalText: 'למתכון בשפת המקור',
   },
   ru: {
     sharedWithYou: 'С вами поделились в Pinch',
@@ -222,6 +246,9 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     moreLikeThis: 'Похожие рецепты',
     recipes: 'Рецепты',
     darkMode: 'Тёмная тема',
+    language: 'Язык',
+    translatedNote: 'Pinch перевёл этот рецепт автоматически.',
+    originalText: 'Читать на языке оригинала',
   },
   ar: {
     sharedWithYou: 'تمت مشاركتها معك على Pinch',
@@ -264,12 +291,15 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     moreLikeThis: 'وصفات مشابهة',
     recipes: 'وصفات',
     darkMode: 'الوضع الداكن',
+    language: 'اللغة',
+    translatedNote: 'ترجم Pinch هذه الوصفة تلقائيًا.',
+    originalText: 'اقرأها بلغتها الأصلية',
   },
 };
 
 const RTL: ReadonlySet<PageLanguage> = new Set<PageLanguage>(['he', 'ar']);
 
-function asPageLanguage(code: string | undefined | null): PageLanguage | undefined {
+export function asPageLanguage(code: string | undefined | null): PageLanguage | undefined {
   const base = code?.trim().toLowerCase().split(/[-_]/)[0];
   if (base === 'iw') return 'he';
   return (PAGE_LANGUAGES as readonly string[]).includes(base ?? '') ? (base as PageLanguage) : undefined;

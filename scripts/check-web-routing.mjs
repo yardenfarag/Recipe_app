@@ -108,7 +108,11 @@ checks.push(
   // The share Worker. Unknown tokens and slugs get its own "not available" page.
   check('/s/not-a-real-token', ok(404, 'text/html', 'Pinch')),
   check('/r/not-a-real-slug', ok(404, 'text/html', 'Pinch')),
+  check('/he/r/not-a-real-slug', ok(404, 'text/html', 'lang="he"')),
+  check('/recipes/', ok(200, 'text/html', '<h1')),
+  check('/he/recipes/', ok(200, 'text/html', 'lang="he"')),
   check('/sitemap-recipes.xml', ok(200, 'application/xml')),
+  check('/sitemap-recipes-he.xml', ok(200, 'application/xml')),
   check('/apple-app-site-association', ok(200, 'application/json', 'applinks')),
   check('/.well-known/apple-app-site-association', ok(200, 'application/json', 'applinks')),
   check('/.well-known/assetlinks.json', ok(200, 'application/json', 'com.pinch.myapp')),

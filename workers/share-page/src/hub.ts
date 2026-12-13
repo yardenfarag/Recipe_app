@@ -3,8 +3,10 @@
 // publishable key; RLS lets anyone read Hub cards, and only the server writes them (PIN-67).
 // Nothing from a user's own library is ever read here.
 
-import { type Collection, COLLECTIONS, DIET_NEVER_CONTAINS, FEATURED } from './collections';
-import { hubPageUrl, type HubRecipe, type ListedRecipe, SITE_URL } from './render';
+import { ALL_RECIPES, type Collection, collectionPath, COLLECTIONS, DIET_NEVER_CONTAINS, featuredIn } from './collections';
+import { hubPageUrl, type HubRecipe, type ListedRecipe, type RecipeTranslation, SITE_URL } from './render';
+import type { PageLanguage } from './strings';
+import { recipesPath } from './versions';
 
 export interface SupabaseEnv {
   SUPABASE_URL: string;
@@ -38,6 +40,7 @@ const PAGE_COLUMNS = [
   'extraction_status',
   'created_at',
   'updated_at',
+  'translations:recipe_card_translations(language_code)',
 ].join(',');
 
 /** PIN-80. Asked for separately so a page still renders if the column is not there yet (deploy order). */
@@ -74,35 +77,52 @@ export function idRangeForSlug(slug: string): { from: string; to: string } | nul
  */
 export function isIndexable(recipe: Pick<HubRecipe, 'ingredients' | 'instructions' | 'extraction_status'>): boolean {
   if (recipe.extraction_status && recipe.extraction_status !== 'full') return false;
-  const ingredients = Array.isArray(recipe.ingredients)
-    ? recipe.ingredients.filter(
-        (item) => item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string' && (item as { name: string }).name.trim(),
-      )
-    : [];
-  const steps = Array.isArray(recipe.instructions)
-    ? recipe.instructions.filter(
-        (step) => step && typeof step === 'object' && typeof (step as { text?: unknown }).text === 'string' && (step as { text: string }).text.trim(),
-      )
-    : [];
-  return ingredients.length >= MIN_INGREDIENTS && steps.length > 0;
+  return filled(recipe.ingredients, 'name') >= MIN_INGREDIENTS && filled(recipe.instructions, 'text') > 0;
 }
 
-function restUrl(env: SupabaseEnv, query: string): string | null {
+/** How many ingredients have a name, or steps have a text. */
+function filled(list: unknown, key: 'name' | 'text'): number {
+  if (!Array.isArray(list)) return 0;
+  return list.filter((item: Record<string, unknown> | null) => {
+    const value = item && typeof item === 'object' ? item[key] : undefined;
+    return typeof value === 'string' && value.trim() !== '';
+  }).length;
+}
+
+/** Every ingredient and every step is there: half a translation is no page for search either. */
+export function isCompleteTranslation(
+  recipe: Pick<HubRecipe, 'ingredients' | 'instructions'>,
+  translation: RecipeTranslation,
+): boolean {
+  return (
+    translation.title.trim() !== '' &&
+    filled(translation.ingredients, 'name') === filled(recipe.ingredients, 'name') &&
+    filled(translation.instructions, 'text') === filled(recipe.instructions, 'text')
+  );
+}
+
+function restUrl(env: SupabaseEnv, query: string, table = 'recipe_cards'): string | null {
   const base = (env.SUPABASE_URL ?? '').replace(/\/$/, '');
   if (!base || !env.SUPABASE_KEY) return null;
-  return `${base}/rest/v1/recipe_cards?${query}`;
+  return `${base}/rest/v1/${table}?${query}`;
 }
 
 function restHeaders(env: SupabaseEnv): HeadersInit {
   return { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${env.SUPABASE_KEY}`, Accept: 'application/json' };
 }
 
-/** Finds the card for a slug. The caller redirects when `recipe.public_slug` differs from the slug asked for. */
-export async function fetchHubRecipe(env: SupabaseEnv, slug: string): Promise<HubLookup> {
+/**
+ * Finds the card for a slug, with its translation into `lang` if one is asked for and there is one. The caller
+ * redirects when `recipe.public_slug` differs from the slug asked for.
+ */
+export async function fetchHubRecipe(env: SupabaseEnv, slug: string, lang?: PageLanguage): Promise<HubLookup> {
   const range = idRangeForSlug(slug);
   if (!range) return { status: 'not_found' };
+  const translation = lang
+    ? `,translation:recipe_card_translations(title,ingredients,instructions)&translation.language_code=eq.${lang}`
+    : '';
   const query = (columns: string) =>
-    restUrl(env, `select=${columns}&id=gte.${range.from}&id=lte.${range.to}&order=id&limit=2`);
+    restUrl(env, `select=${columns}${translation}&id=gte.${range.from}&id=lte.${range.to}&order=id&limit=2`);
   const url = query(`${PAGE_COLUMNS},${NUTRITION_COLUMN}`);
   if (!url) return { status: 'error' };
   try {
@@ -123,7 +143,12 @@ export async function fetchHubRecipe(env: SupabaseEnv, slug: string): Promise<Hu
   }
 }
 
-const CARD_COLUMNS = 'public_slug,title,image_url,estimated_time_minutes';
+const CARD_COLUMNS = 'public_slug,title,image_url,estimated_time_minutes,translation:recipe_card_translations(title)';
+
+/** Recipes that can be read in `lang`: translated into it, or written in it. CARD_COLUMNS brings the title along. */
+function readableIn(lang: PageLanguage): string {
+  return `translation.language_code=eq.${lang}&or=(source_language.eq.${lang},translation.not.is.null)`;
+}
 
 /** The database's version of isIndexable, so a list of links never has to load whole recipes. */
 const INDEXABLE_FILTER = `extraction_status=eq.full&ingredients->${MIN_INGREDIENTS - 1}=not.is.null&instructions->0=not.is.null`;
@@ -135,7 +160,7 @@ function arrayLiteral(values: readonly string[]): string {
 
 /** The same rule as `inCollection`, for the database. */
 export function collectionFilters(collection: Collection): string {
-  const filters = ['source_language=eq.en', INDEXABLE_FILTER];
+  const filters = [INDEXABLE_FILTER];
   if (collection.tags) filters.push(`tags=ov.${arrayLiteral(collection.tags)}`);
   if (collection.notTags) filters.push(`tags=not.ov.${arrayLiteral(collection.notTags)}`);
   if (collection.diet) {
@@ -158,11 +183,12 @@ export async function fetchCollection(
   collection: Collection,
   pageNumber = 1,
   pageSize = COLLECTION_PAGE_SIZE,
+  lang: PageLanguage = 'en',
 ): Promise<{ recipes: ListedRecipe[]; total: number } | null> {
   const order = collection.slug === 'all' ? 'created_at.desc,id' : 'save_count.desc,created_at.desc,id';
   const url = restUrl(
     env,
-    `select=${CARD_COLUMNS}&${collectionFilters(collection)}&order=${order}&limit=${pageSize}&offset=${(pageNumber - 1) * pageSize}`,
+    `select=${CARD_COLUMNS}&${readableIn(lang)}&${collectionFilters(collection)}&order=${order}&limit=${pageSize}&offset=${(pageNumber - 1) * pageSize}`,
   );
   if (!url) return null;
   try {
@@ -183,12 +209,13 @@ export async function fetchCollection(
  * A photo for each tile on /recipes/, by slug. From food blogs, whose photos show the dish; a video's cover is often
  * a face or a caption. No two tiles share one. A tile without a photo still shows its name.
  */
-export async function fetchFeaturedPhotos(env: SupabaseEnv): Promise<Map<string, string>> {
+export async function fetchFeaturedPhotos(env: SupabaseEnv, lang: PageLanguage = 'en'): Promise<Map<string, string>> {
+  const featured = featuredIn(lang);
   const choices = await Promise.all(
-    FEATURED.map(async (collection): Promise<string[]> => {
+    featured.map(async (collection): Promise<string[]> => {
       const url = restUrl(
         env,
-        `select=image_url&${collectionFilters(collection)}&platform=eq.web&image_url=like.https*&order=save_count.desc,created_at.desc,id&limit=${FEATURED.length}`,
+        `select=image_url&${collectionFilters(collection)}&platform=eq.web&image_url=like.https*&order=save_count.desc,created_at.desc,id&limit=${featured.length}`,
       );
       if (!url) return [];
       try {
@@ -202,7 +229,7 @@ export async function fetchFeaturedPhotos(env: SupabaseEnv): Promise<Map<string,
   );
   const photos = new Map<string, string>();
   const used = new Set<string>();
-  FEATURED.forEach(({ slug }, index) => {
+  featured.forEach(({ slug }, index) => {
     const photo = choices[index].find((candidate) => !used.has(candidate));
     if (!photo) return;
     used.add(photo);
@@ -232,17 +259,17 @@ export function closestRecipes(recipe: Pick<HubRecipe, 'tags'>, others: RelatedC
 }
 
 /**
- * "More like this": recipes in the same language that share a tag. It looks at the recipes next in id order, not the
+ * "More like this": recipes that share a tag and can be read in the page's language. It looks at the recipes next in id order, not the
  * most saved ones, so the links spread over every recipe instead of always going to the same few. Never fails the
  * page: no answer means no section.
  */
-export async function fetchRelated(env: SupabaseEnv, recipe: HubRecipe): Promise<ListedRecipe[]> {
-  const { tags, source_language: language } = recipe;
-  if (!tags?.length || !language) return [];
+export async function fetchRelated(env: SupabaseEnv, recipe: HubRecipe, lang: PageLanguage): Promise<ListedRecipe[]> {
+  const { tags } = recipe;
+  if (!tags?.length) return [];
   const ask = async (side: string): Promise<RelatedCard[]> => {
     const url = restUrl(
       env,
-      `select=${CARD_COLUMNS},tags&source_language=eq.${encodeURIComponent(language)}&${INDEXABLE_FILTER}&tags=ov.${arrayLiteral(tags)}&${side}&order=id.asc&limit=${RELATED_WINDOW}`,
+      `select=${CARD_COLUMNS},tags&${readableIn(lang)}&${INDEXABLE_FILTER}&tags=ov.${arrayLiteral(tags)}&${side}&order=id.asc&limit=${RELATED_WINDOW}`,
     );
     if (!url) return [];
     const response = await fetch(url, { headers: restHeaders(env) });
@@ -261,59 +288,106 @@ export async function fetchRelated(env: SupabaseEnv, recipe: HubRecipe): Promise
 
 type ListedCard = Pick<HubRecipe, 'public_slug' | 'ingredients' | 'instructions' | 'extraction_status' | 'updated_at'>;
 
-/** Every indexable Hub card, newest change first. `since` limits it to cards changed after that time. */
-export async function fetchIndexableCards(env: SupabaseEnv, since?: Date): Promise<ListedCard[] | null> {
-  const cards: ListedCard[] = [];
-  const filter = since ? `&updated_at=gte.${since.toISOString()}` : '';
+/** Every row of a list, a PostgREST page at a time, or null when Supabase can't answer. */
+async function fetchAll<Row>(env: SupabaseEnv, query: string, table?: string): Promise<Row[] | null> {
+  const all: Row[] = [];
   for (let offset = 0; offset < SITEMAP_LIMIT; offset += PAGE_SIZE) {
-    const url = restUrl(
-      env,
-      `select=${LIST_COLUMNS}&extraction_status=eq.full${filter}&order=updated_at.desc,id.asc&limit=${PAGE_SIZE}&offset=${offset}`,
-    );
+    const url = restUrl(env, `${query}&limit=${PAGE_SIZE}&offset=${offset}`, table);
     if (!url) return null;
-    let rows: ListedCard[];
     try {
       const response = await fetch(url, { headers: restHeaders(env) });
-      if (!response.ok) return null;
-      rows = (await response.json()) as ListedCard[];
+      const rows: unknown = response.ok ? await response.json() : null;
       if (!Array.isArray(rows)) return null;
+      all.push(...(rows as Row[]));
+      if (rows.length < PAGE_SIZE) break;
     } catch {
       return null;
     }
-    cards.push(...rows.filter(isIndexable));
-    if (rows.length < PAGE_SIZE) break;
   }
-  return cards.slice(0, SITEMAP_LIMIT);
+  return all;
+}
+
+/** Every indexable Hub card, newest change first. `since` limits it to cards changed after that time. */
+export async function fetchIndexableCards(env: SupabaseEnv, since?: Date): Promise<ListedCard[] | null> {
+  const filter = since ? `&updated_at=gte.${since.toISOString()}` : '';
+  const cards = await fetchAll<ListedCard>(
+    env,
+    `select=${LIST_COLUMNS}&extraction_status=eq.full${filter}&order=updated_at.desc,id.asc`,
+  );
+  return cards && cards.filter(isIndexable);
+}
+
+export interface SitemapEntry {
+  url: string;
+  /** When the page last changed, as the database writes it. */
+  changed?: string;
+}
+
+/** Every translated recipe page, in one language or in all of them, newest first. */
+export async function fetchTranslatedPages(
+  env: SupabaseEnv,
+  { lang, since }: { lang?: PageLanguage; since?: Date },
+): Promise<SitemapEntry[] | null> {
+  const filters = [
+    'card.extraction_status=eq.full',
+    `ingredients->${MIN_INGREDIENTS - 1}=not.is.null`,
+    'instructions->0=not.is.null',
+    ...(lang ? [`language_code=eq.${lang}`] : []),
+    ...(since ? [`created_at=gte.${since.toISOString()}`] : []),
+  ];
+  const rows = await fetchAll<{ language_code: PageLanguage; created_at: string; card: { public_slug: string } }>(
+    env,
+    `select=language_code,created_at,card:recipe_cards!inner(public_slug)&${filters.join('&')}&order=created_at.desc,card_id.asc,language_code.asc`,
+    'recipe_card_translations',
+  );
+  return rows && rows.map((row) => ({ url: hubPageUrl(row.card, row.language_code), changed: row.created_at }));
 }
 
 function escapeXml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export function recipeSitemap(cards: ListedCard[]): string {
-  const pages = ['', 'all/', ...COLLECTIONS.map(({ slug }) => `${slug}/`)]
-    .map((path) => `  <url>\n    <loc>${SITE_URL}/recipes/${path}</loc>\n  </url>`)
-    .join('\n');
-  const urls = cards
-    .map((card) => {
-      const lastmod = card.updated_at ? `\n    <lastmod>${escapeXml(card.updated_at.slice(0, 10))}</lastmod>` : '';
-      return `  <url>\n    <loc>${escapeXml(hubPageUrl(card))}</loc>${lastmod}\n  </url>`;
-    })
-    .join('\n');
+export function sitemapXml(entries: SitemapEntry[]): string {
+  const urls = entries.map(({ url, changed }) => {
+    const lastmod = changed ? `\n    <lastmod>${escapeXml(changed.slice(0, 10))}</lastmod>` : '';
+    return `  <url>\n    <loc>${escapeXml(url)}</loc>${lastmod}\n  </url>`;
+  });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${pages}
-${urls}
+${urls.join('\n')}
 </urlset>
 `;
 }
 
+function browsePages(lang: PageLanguage): SitemapEntry[] {
+  const paths = [recipesPath(lang), ...[ALL_RECIPES, ...COLLECTIONS].map((collection) => collectionPath(collection, lang))];
+  return paths.map((path) => ({ url: `${SITE_URL}${path}` }));
+}
+
+/**
+ * /sitemap-recipes.xml lists the recipes as they were written and the English collections. The translated recipes and
+ * the other collections have a sitemap per language (/sitemap-recipes-he.xml), so Search Console can show how each
+ * language is doing. The English one holds the recipes translated into English.
+ */
+export async function recipeSitemap(env: SupabaseEnv, lang?: PageLanguage): Promise<string | null> {
+  if (lang) {
+    const translated = await fetchTranslatedPages(env, { lang });
+    return translated && sitemapXml([...(lang === 'en' ? [] : browsePages(lang)), ...translated]);
+  }
+  const cards = await fetchIndexableCards(env);
+  if (!cards) return null;
+  return sitemapXml([
+    ...browsePages('en'),
+    ...cards.map((card) => ({ url: hubPageUrl(card), changed: card.updated_at })),
+  ]);
+}
+
 /** Tells Bing and the other IndexNow engines about Hub pages that changed since `since`. */
 export async function submitChangedRecipes(env: SupabaseEnv, since: Date): Promise<string> {
-  const cards = await fetchIndexableCards(env, since);
-  if (!cards) throw new Error('IndexNow: could not list Hub cards');
-  if (cards.length === 0) return 'IndexNow: no changed recipes';
-  const urls = cards.map(hubPageUrl);
+  const [cards, translated] = await Promise.all([fetchIndexableCards(env, since), fetchTranslatedPages(env, { since })]);
+  if (!cards || !translated) throw new Error('IndexNow: could not list Hub cards');
+  const urls = [...cards.map((card) => hubPageUrl(card)), ...translated.map(({ url }) => url)];
+  if (urls.length === 0) return 'IndexNow: no changed recipes';
   // IndexNow takes up to 10,000 URLs a request.
   for (let i = 0; i < urls.length; i += 10_000) {
     const response = await fetch(INDEXNOW_ENDPOINT, {

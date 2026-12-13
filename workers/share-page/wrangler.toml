@@ -13,7 +13,19 @@ routes = [
   { pattern = "pinch-app.io/r/*", zone_name = "pinch-app.io" },
   # Recipe collections, "Vegan dessert recipes" and the like. No slash before the star, so /recipes works too.
   { pattern = "pinch-app.io/recipes*", zone_name = "pinch-app.io" },
-  { pattern = "pinch-app.io/sitemap-recipes.xml", zone_name = "pinch-app.io" },
+  # The same pages in the other languages. A star only works at the ends of a pattern, so each language has its own.
+  # /en/r/ is for recipes translated into English; the English lists are at /recipes/.
+  { pattern = "pinch-app.io/en/r/*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/es/r/*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/he/r/*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/ru/r/*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/ar/r/*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/es/recipes*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/he/recipes*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/ru/recipes*", zone_name = "pinch-app.io" },
+  { pattern = "pinch-app.io/ar/recipes*", zone_name = "pinch-app.io" },
+  # /sitemap-recipes.xml and one per language, /sitemap-recipes-he.xml.
+  { pattern = "pinch-app.io/sitemap-recipes*", zone_name = "pinch-app.io" },
   # Universal links (iOS) and App Links (Android) verification files (PIN-110).
   { pattern = "pinch-app.io/.well-known/*", zone_name = "pinch-app.io" },
   { pattern = "pinch-app.io/apple-app-site-association", zone_name = "pinch-app.io" },

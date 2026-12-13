@@ -236,9 +236,19 @@ const LARD_OR_GELATIN = /(?<!\p{L})(lard|gelatine?|marshmallows?)(?!\p{L})|ג['�
 /** "vegan marshmallows" and "kosher gelatin" are fine. */
 const SUBSTITUTE = /vegan|vegetarian|plant|kosher|halal|beef|fish|טבעוני|כשר|веган|نباتي|حلال/i;
 const GHEE = /(?<!\p{L})ghee(?!\p{L})/iu;
+/** Drinks with alcohol, in the app's languages. One recipe with white wine was called halal (December 2026). */
+const ALCOHOL =
+  /(?<!\p{L})(wine|beer|lager|stout|rum|vodka|whisk(e?y|ies)|bourbon|brandy|cognac|sherry|marsala|prosecco|champagne|liqueur|mirin|sake|tequila|vino|cerveza|ron|יין|בירה|וודקה|רום|ברנדי|ליקר|вин[оа]|пив[оа]|водк[аи]|коньяка?|ром|نبيذ|بيرة)(?!\p{L})/iu;
+/** Wine vinegar, rum extract, ginger beer, brewer's yeast and the like aren't drinks with alcohol. */
+const NOT_ALCOHOL =
+  /vinegar|vinagre|non[- ]?alcoholic|alcohol[- ]free|sin alcohol|(ginger|root) beer|extract|flavou?r|essence|yeast|levadura|חומץ|ללא אלכוהול|תמצית|שמרי|уксус|безалкогол|экстракт|дрожж|خل|بدون كحول|خميرة/i;
 
 function hasIngredient(recipe: DietsRecipeInput, pattern: RegExp): boolean {
   return ingredientLines(recipe).some((line) => pattern.test(line) && !SUBSTITUTE.test(line));
+}
+
+function hasAlcohol(recipe: DietsRecipeInput): boolean {
+  return ingredientLines(recipe).some((line) => ALCOHOL.test(line) && !NOT_ALCOHOL.test(line));
 }
 
 /**
@@ -254,8 +264,9 @@ export function withoutContradictions(
   const pork = contains.includes('pork') || hasIngredient(recipe, LARD_OR_GELATIN);
   const dairy = contains.includes('milk') || hasIngredient(recipe, GHEE);
   const meatWithDairy = dairy && !diets.includes('pescatarian');
+  const notHalal = pork || hasAlcohol(recipe);
   const notKosher = pork || contains.includes('shellfish') || meatWithDairy;
-  return diets.filter((diet) => !(diet === 'kosher' && notKosher) && !(diet === 'halal' && pork));
+  return diets.filter((diet) => !(diet === 'kosher' && notKosher) && !(diet === 'halal' && notHalal));
 }
 
 export async function deriveRecipeDiets(
