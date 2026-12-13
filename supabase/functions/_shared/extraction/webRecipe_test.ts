@@ -9,6 +9,7 @@ import { FetchError } from '../core/errors.ts';
 import { fetchErrorInfo } from './fetchErrorMessage.ts';
 import type { PageRead, PageReader, PageReadEvent } from './pageReader.ts';
 import {
+  charsetOf,
   fetchHtml,
   fetchHtmlOrRead,
   fetchWebRecipeMeta,
@@ -50,6 +51,25 @@ Deno.test('a normal page comes back whole', async () => {
   } finally {
     restore();
   }
+});
+
+Deno.test('a Hebrew page sent as windows-1255 is read in Hebrew', async () => {
+  // "סביח" in windows-1255, as foodsdictionary.co.il sends its pages.
+  const restore = stubFetch(() => new Response(new Uint8Array([0xf1, 0xe1, 0xe9, 0xe7]), {
+    headers: { 'content-type': 'text/html; charset=windows-1255' },
+  }));
+  try {
+    assertEquals(await fetchHtml(PAGE), 'סביח');
+  } finally {
+    restore();
+  }
+});
+
+Deno.test('the charset comes from the Content-Type header, and UTF-8 when it is missing or unknown', () => {
+  assertEquals(charsetOf('text/html; charset=windows-1255'), 'windows-1255');
+  assertEquals(charsetOf('text/html; Charset="ISO-8859-8"'), 'iso-8859-8');
+  assertEquals(charsetOf('text/html'), 'utf-8');
+  assertEquals(charsetOf('text/html; charset=klingon'), 'utf-8');
 });
 
 Deno.test('an endless page stops downloading at the cap', async () => {
