@@ -89,7 +89,7 @@ test.describe("signed in", () => {
     page.on("framenavigated", (frame) => visited.push(frame.url()));
 
     await page.goto("/app");
-    await expect(page.locator("#main h1:visible")).toHaveText("Your recipes");
+    await expect(page.locator("#main h1:visible")).toHaveText("My Library");
     await expect(page.locator("#main article:visible")).toHaveCount(1);
     expect(visited.filter((url) => url.includes("/welcome"))).toEqual([]);
     expect(await sawWelcome(page)).toBe(false);

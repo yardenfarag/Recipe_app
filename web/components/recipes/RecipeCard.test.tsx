@@ -32,10 +32,11 @@ const recipe: Recipe = {
 const wrap = (ui: React.ReactNode) => render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
 
 describe("RecipeCard", () => {
-  it("is one link to the recipe, with its time, effort and cost", () => {
+  it("is one link to the recipe, with its time and nothing else about it", () => {
     wrap(<RecipeCard recipe={recipe} />);
     expect(screen.getByRole("link", { name: "Lemon Pasta" }).getAttribute("href")).toBe("/recipe/r1");
-    expect(screen.getByText("25 min · Easy · Budget")).toBeDefined();
+    expect(screen.getByText("25 min")).toBeDefined();
+    expect(screen.queryByText(/Easy|Budget/)).toBeNull();
   });
 
   it("the heart says what it will do, reports its state, and toggles", () => {
@@ -55,9 +56,22 @@ describe("RecipeCard", () => {
   });
 
   it("can lead somewhere other than the saved recipe, e.g. a Hub recipe", () => {
-    wrap(<RecipeCard recipe={recipe} href="/hub/c1" detail="Saved by 12 people" />);
+    wrap(<RecipeCard recipe={recipe} href="/hub/c1" />);
     expect(screen.getByRole("link", { name: "Lemon Pasta" }).getAttribute("href")).toBe("/hub/c1");
-    expect(screen.getByText("Saved by 12 people")).toBeDefined();
+  });
+
+  it("in the Hub, saves the recipe, then opens the saved one", () => {
+    const onSave = vi.fn();
+    const { rerender } = wrap(<RecipeCard recipe={recipe} save={{ saved: false, onSave }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save Lemon Pasta to your Library" }));
+    expect(onSave).toHaveBeenCalled();
+    rerender(
+      <I18nextProvider i18n={i18n}>
+        <RecipeCard recipe={recipe} variant="list" save={{ saved: true, recipeId: "mine" }} />
+      </I18nextProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Lemon Pasta is in your Library. Open it" }).getAttribute("href")).toBe("/recipe/mine");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("marks a picture Pinch drew, in the grid and in the list, and never a photo", () => {

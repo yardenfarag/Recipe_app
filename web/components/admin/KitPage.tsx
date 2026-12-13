@@ -5,9 +5,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { HOUSEHOLD_AVATAR_IDS, householdAvatarValue } from "@shared/lib/householdAvatars";
+import type { Recipe } from "@shared/types/recipe";
 
 import { AvatarStack, HouseholdAvatar, MemberAvatar } from "@/components/household/HouseholdAvatar";
 import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
+import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { SnapBarField } from "@/components/snapbar/SnapBarField";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -23,6 +25,14 @@ import { FactTile, PhotoTile, StatTile, Tile, TileBadge, TileLabel } from "@/com
 const PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(28 80% 64%)"/><stop offset="1" stop-color="hsl(8 70% 46%)"/></linearGradient></defs><rect width="640" height="480" fill="url(#g)"/><circle cx="430" cy="190" r="120" fill="hsl(44 90% 70%)" opacity="0.7"/></svg>',
 )}`;
+
+const noop = () => {};
+const NO_ACTIONS = { onAddToCollection: noop, onRename: noop, onDelete: noop };
+
+const SAMPLES: Recipe[] = [
+  { id: "kit-1", title: "Crispy Greek chicken with lemon potatoes", image_url: PHOTO, is_favorite: true, estimated_time_minutes: 85 },
+  { id: "kit-2", title: "Red lentil soup", estimated_time_minutes: 35 },
+].map((recipe) => ({ ...recipe, servings: 4, ingredients: [], instructions: [], extraction_status: "full" }));
 
 /** People for the avatar stacks: a food avatar, initials, and enough of them to show "+n". */
 const KIT_PEOPLE = [
@@ -63,10 +73,10 @@ export function KitPage() {
           <p className="font-display text-6xl leading-[0.95] font-bold tracking-tight rtl:leading-[1.15] rtl:tracking-normal">{t("tabs.library")} 42</p>
           <h2 className="text-[26px] font-bold">{t("recipe.ingredients")}</h2>
           <p className="max-w-prose text-[17px] leading-relaxed text-text">{t("snap.subtitle")}</p>
-          <p className="text-sm text-muted">{t("library.cookTonightRule")}</p>
+          <p className="text-sm text-muted">{t("home.filter.atHome")}</p>
           <TileLabel>{t("recipe.servings")}</TileLabel>
           <div className="flex flex-wrap gap-2">
-            <TileBadge>{t("library.cookTonight")}</TileBadge>
+            <TileBadge>{t("home.chip.under30")}</TileBadge>
             <span className="text-sm font-bold text-primary-text">{t("recipe.remix")}</span>
             <span className="text-sm font-bold text-accent-text">{t("recipe.translate")}</span>
           </div>
@@ -110,8 +120,8 @@ export function KitPage() {
             {[
               ["all", t("library.allCollections")],
               ["favorites", t("library.favorites")],
-              ["tonight", t("library.cookTonight")],
-              ["fridge", t("library.fridgeMatch")],
+              ["under30", t("home.chip.under30")],
+              ["fridge", t("home.chip.veggie")],
             ].map(([id, label]) => (
               <Chip key={id} selected={filter === id} onClick={() => setFilter(id)}>
                 {label}
@@ -160,7 +170,7 @@ export function KitPage() {
       <Section title="Tiles">
         <div className="grid auto-rows-[190px] grid-cols-2 gap-4 lg:grid-cols-4">
           <PhotoTile src={PHOTO} className="col-span-2 row-span-2" contentClassName="gap-3 p-6 sm:p-7">
-            <TileBadge tone="photo">{t("library.cookTonight")}</TileBadge>
+            <TileBadge tone="photo">{t("home.chip.under30")}</TileBadge>
             <p className="font-display text-5xl leading-[0.95] font-bold tracking-tight rtl:leading-[1.15] rtl:tracking-normal sm:text-6xl">Shakshuka</p>
             <p className="text-[15px] text-on-scrim-muted">{t("cookbook.servings", { count: 4 })}</p>
             <div className="flex flex-wrap gap-2.5">
@@ -202,6 +212,22 @@ export function KitPage() {
           <FactTile value="310" label={t("recipeEditor.fields.calories")} />
           <FactTile value="●●○" label={t("recipeEditor.fields.cost")} />
         </Tile>
+      </Section>
+
+      <Section title="Recipe cards">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <RecipeCard recipe={SAMPLES[0]} trackId="kit.recipe" actions={NO_ACTIONS} onToggleFavorite={noop} />
+          <RecipeCard
+            recipe={SAMPLES[1]}
+            trackId="kit.recipe"
+            save={{ saved: false, onSave: noop }}
+            flag={{ kind: "allergy", text: t("avoid.allergens.peanuts"), label: t("avoid.allergens.peanuts") }}
+          />
+        </div>
+        <div className="grid gap-2.5 lg:grid-cols-2">
+          <RecipeCard variant="list" recipe={SAMPLES[0]} trackId="kit.recipe" actions={NO_ACTIONS} onToggleFavorite={noop} />
+          <RecipeCard variant="list" recipe={SAMPLES[1]} trackId="kit.recipe" save={{ saved: true, recipeId: null }} />
+        </div>
       </Section>
 
       <Section title="Empty and failed">

@@ -2,8 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { CookbookBook } from "@shared/lib/cookbook/buildCookbookHtml";
 
-import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
-import { localSupabase } from "./env.mjs";
+import { addCollection, resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
 import { signInWithPassword } from "./helpers";
 import { TEST_USER } from "./testUser";
 
@@ -112,8 +111,7 @@ const pick = (page: Page, title: string) => page.getByRole("checkbox", { name: n
 test("picks recipes, orders them, and downloads the PDF, with a placeholder for a photo the server couldn't load", async ({ page }) => {
   await signIn(page);
   const books = await stubPdfServer(page, { missing: [2] });
-  await page.getByRole("link", { name: "PDF cookbook" }).click();
-  await expect(page).toHaveURL(/\/app\/cookbook$/);
+  await page.goto("/app/cookbook");
   await expect(page.locator("#main h1:visible")).toHaveText("PDF cookbook");
   await expect(page).toHaveTitle(/PDF cookbook/);
 
@@ -369,33 +367,3 @@ test("an empty library says to save recipes first", async ({ page }) => {
   await page.goto("/app/cookbook");
   await expect(page.getByText("Save recipes to your Library first, then you can make a cookbook.")).toBeVisible();
 });
-
-/** Signs in as the test account through the API, for the few writes the app has no screen for here. */
-async function asTestUser() {
-  const { url, anonKey } = localSupabase();
-  const signIn = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: { apikey: anonKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ email: TEST_USER.email, password: TEST_USER.password }),
-  });
-  if (!signIn.ok) throw new Error(`Could not sign in the test user (${signIn.status}): ${await signIn.text()}`);
-  const { access_token: token, user } = await signIn.json();
-  return { url, headers: { apikey: anonKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, userId: user.id as string };
-}
-
-async function addCollection(name: string, recipeIds: string[]) {
-  const { url, headers, userId } = await asTestUser();
-  const created = await fetch(`${url}/rest/v1/collections?select=id`, {
-    method: "POST",
-    headers: { ...headers, Prefer: "return=representation" },
-    body: JSON.stringify({ user_id: userId, name }),
-  });
-  if (!created.ok) throw new Error(`Could not add the collection (${created.status}): ${await created.text()}`);
-  const [{ id }] = (await created.json()) as { id: string }[];
-  const added = await fetch(`${url}/rest/v1/collection_recipes`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(recipeIds.map((recipe_id) => ({ collection_id: id, recipe_id }))),
-  });
-  if (!added.ok) throw new Error(`Could not fill the collection (${added.status}): ${await added.text()}`);
-}

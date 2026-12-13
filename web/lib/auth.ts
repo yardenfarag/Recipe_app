@@ -40,6 +40,6 @@ export async function signOut(): Promise<void> {
   // Recipes, collections, the list, the pantry and the plan are kept in memory between visits; they don't outlast the session.
   forgetLibrary();
   forgetPerUser();
-  // Nor does the copy of the pantry Tonight's pick reads (PIN-195).
+  // Nor does the copy of the pantry the Library's filter reads (PIN-195).
   forgetPantry();
 }

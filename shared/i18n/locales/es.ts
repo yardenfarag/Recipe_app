@@ -69,9 +69,6 @@ export default {
     "collectionAddHint": "Marca las recetas que van aquí.",
     "collectionAdded": "Añadido a «{{name}}»",
     "collectionAddFailed": "No se pudieron añadir las recetas. Inténtalo de nuevo.",
-    "cookedTitle": "Aún no has cocinado nada",
-    "cookedBody": "Cada plato que cocines tendrá su sitio aquí, con tu foto si le haces una.",
-    "cookedAction": "Cocinar la de esta noche",
     "fromPlan": "Añadir del plan de esta semana",
     "hubFiltersBody": "Nada en el Hub cumple todos estos filtros. Quítalos para ver más.",
     "openPantry": "Añadir a tu despensa",
@@ -648,7 +645,6 @@ export default {
     "cookedAgain": "Lo volví a cocinar",
     "cookedOn": "La última vez, {{date}}",
     "cookedOnWithNote": "La última vez, {{date}} — {{note}}",
-    "cookedShort": "Cocinado {{date}}",
     "cookedTimes_one": "Cocinado una vez",
     "cookedTimes_many": "Cocinado {{count}} veces",
     "cookedTimes_other": "Cocinado {{count}} veces",
@@ -774,11 +770,6 @@ export default {
     "subtitle": "Tus recetas",
     "empty": "Todavía no hay recetas",
     "emptyHint": "Comparte un video de cocina o pega un enlace en Snap.",
-    "cookTonight": "Cocinar hoy",
-    "cookTonightRule": "Menos de 45 min · media o más fácil",
-    "noCookTonight": "Nada para hoy",
-    "noCookTonightHint": "Este filtro deja recetas de menos de 45 minutos y esfuerzo medio o menor. Sin tiempo estimado, no aparecen.",
-    "fridgeMatch": "Nevera",
     "fridgeMatchTitle": "¿Qué hay en la nevera?",
     "fridgeMatchHint": "Haz una foto de la nevera o la encimera. Ordenamos recetas que ya guardaste — sin platos nuevos.",
     "fridgeMatchSnap": "Hacer o elegir una foto",
@@ -839,16 +830,15 @@ export default {
     "clearFilters": "Quitar filtros",
     "searchPlaceholder": "Buscar recetas…",
     "clearSearch": "Borrar búsqueda",
-    "favoritesFilter": "Filtro de favoritos",
     "favorites": "Favoritos",
-    "toggleFilters": "Mostrar u ocultar filtros",
     "filter": "Filtrar",
     "sort": {
       "newest": "Más nuevas",
       "calories_asc": "Menos calorías",
       "cost_asc": "Más baratas",
       "title_asc": "A–Z",
-      "effort_asc": "Más fáciles"
+      "effort_asc": "Más fáciles",
+      "time_asc": "Más rápidas"
     },
     "tags": "Etiquetas",
     "collections": "Colecciones",
@@ -1386,7 +1376,6 @@ export default {
   },
   "hub": {
     "title": "Cooking Hub",
-    "subtitle": "Recetas que otros ya sacaron de enlaces públicos.",
     "searchPlaceholder": "Buscar en el Hub",
     "searching": "Buscando…",
     "platformAll": "Todas",
@@ -1397,9 +1386,6 @@ export default {
     "platformWeb": "Web",
     "sortPopular": "Populares",
     "sortNewest": "Nuevas",
-    "saveCount_one": "{{count}} guardado",
-    "saveCount_many": "{{count}} guardados",
-    "saveCount_other": "{{count}} guardados",
     "emptyTitle": "El Hub recién empieza",
     "emptyBody": "Saca una receta pública de Instagram, TikTok, YouTube o la web y aparecerá aquí para todos.",
     "snapFirst": "Saca una receta",
@@ -1420,7 +1406,6 @@ export default {
     "clearDefaultServings": "Borrar porciones predeterminadas",
     "clearSearch": "Borrar búsqueda",
     "clearSelectedRecipes": "Quitar la selección de recetas",
-    "clearTags": "Borrar etiquetas",
     "cookModeNextStepHint": "Pasa al siguiente paso",
     "createCollection": "Crear colección",
     "filtersApplied": "Filtros aplicados",
@@ -1450,8 +1435,6 @@ export default {
     "retryLoadingRecipes": "Reintentar cargar las recetas",
     "searchRecipes": "Buscar recetas",
     "showRecipesTagged": "Ver recetas con la etiqueta {{tag}}",
-    "sortBy": "Ordenar: {{option}}",
-    "sourceFilter": "Fuente: {{source}}",
     "stepOf": "Paso {{current}} de {{total}}",
     "suggestionsReady": "Sugerencias listas",
     "swapFromTo": "Cambiar {{from}} por {{to}}",
@@ -1471,7 +1454,6 @@ export default {
     "alternative": "o {{alternative}}",
     "usedInStepOne": "Se usa en el paso {{steps}}",
     "usedInStepOther": "Se usa en los pasos {{steps}}",
-    "needs": "Necesita {{names}}",
     "chipHint": "Muestra los pasos en los que se usa",
     "names": {
       "stovetop": "Fogón",
@@ -1691,43 +1673,14 @@ export default {
     "comingSoon": "Muy pronto en la web",
     "library": {
       "sortBy": "Ordenar por",
-      "tonightsPick": "Para esta noche",
       "startCooking": "Empezar a cocinar",
       "cookAlongVideo": "Cocina con el vídeo",
-      "showAnother": "Enséñame otra",
-      "addMissingCount_one": "Añadir {{count}} a la lista",
-      "addMissingCount_many": "Añadir {{count}} a la lista",
-      "addMissingCount_other": "Añadir {{count}} a la lista",
-      "updatePantry": "Actualizar la despensa",
-      "savedFrom": "guardada de {{source}}",
-      "savedFromPhoto": "guardada de una foto",
-      "sourcePhoto": "Foto",
       "sourceWebsite": "Web",
-      "snapNewTitle": "Saca algo nuevo",
-      "snapNewBody": "Enlaces, fotos, capturas. Un toque y ya es una receta de verdad.",
-      "listLeft": "Lista · quedan {{count}}",
-      "listEmpty": "Nada que comprar. Añade ingredientes desde cualquier receta.",
-      "listDone": "Todo tachado",
-      "listMore": "+{{count}} más",
-      "listOpen": "Abrir la lista de la compra",
       "cookedThisWeek": "Cocinado esta semana",
-      "cookedThisWeekCount_one": "{{count}} cocinada esta semana",
-      "cookedThisWeekCount_many": "{{count}} cocinadas esta semana",
-      "cookedThisWeekCount_other": "{{count}} cocinadas esta semana",
       "credits_one": "{{count, number}} crédito",
       "credits_many": "{{count, number}} créditos",
       "credits_other": "{{count, number}} créditos",
-      "filterAll": "Todas",
-      "quick": {
-        "under30": "Menos de 30 min",
-        "veggie": "Vegetariano",
-        "tiktok": "De TikTok",
-        "cooked": "Cocinadas",
-        "neverCooked": "Sin cocinar aún"
-      },
-      "quickFilters": "Filtros rápidos",
-      "kitchenTiles": "Esta noche",
-      "openRecipe": "Abrir la receta"
+      "filterAll": "Todas"
     },
     "recipe": {
       "viewOriginal": "Ver el original",
@@ -2231,23 +2184,6 @@ export default {
       "later": "Más tarde",
       "laterHint": "Lo tienes en Ajustes, en Despensa, cuando quieras."
     },
-    "cook": {
-      "button": "¿Qué puedo cocinar?",
-      "title": "¿Qué puedo cocinar?",
-      "hint": "Tus recetas, ordenadas por lo que ya tienes en la despensa.",
-      "have": "{{have}} de {{total}} en casa",
-      "allThere": "Lo tienes todo",
-      "missing": "Falta: {{items}}",
-      "addMissing": "Añadir lo que falta a la lista",
-      "added_one": "{{count}} cosa añadida a tu lista",
-      "added_many": "{{count}} cosas añadidas a tu lista",
-      "added_other": "{{count}} cosas añadidas a tu lista",
-      "emptyPantry": "Escanea primero tu cocina y Pinch te enseña qué puedes cocinar con lo que tienes.",
-      "noMatches": "Todavía ninguna de tus recetas encaja con lo que tienes. Guarda una receta nueva con Snap o añade cosas a tu despensa.",
-      "emptyLibrary": "Guarda primero unas recetas y Pinch te enseña qué puedes cocinar.",
-      "stale": "Despensa escaneada {{when}}. Escanea otra vez para tener la lista al día.",
-      "failed": "No se pudo cargar tu despensa. Inténtalo de nuevo."
-    },
     "usedUp": {
       "title": "¿Se ha acabado algo?",
       "body": "Marca lo que se acabó y Pinch lo quita de tu despensa.",
@@ -2467,10 +2403,8 @@ export default {
       "tonightBodyMinutes": "{{minutes}} min. Toca para abrir la receta."
     },
     "libraryTabs": {
-      "label": "Secciones de recetas",
       "mine": "Mis recetas"
     },
-    "tonightPlanned": "Esta noche, de tu plan",
     "add": {
       "title": "Añadir al plan",
       "servings": "Raciones",
@@ -2582,5 +2516,37 @@ export default {
       "failed": "No se pudo añadir a tu lista. Inténtalo de nuevo.",
       "nothing": "Primero planifica algunas comidas."
     }
+  },
+  "home": {
+    "switchLabel": "Mis recetas o el Hub",
+    "toTry": "{{number}} por probar",
+    "toTryMore": "{{number}}+ por probar",
+    "search": "Busca o pega un enlace",
+    "chipsLibrary": "Favoritos y colecciones",
+    "chipsHub": "Tipos de recetas",
+    "chip": {
+      "popular": "Populares",
+      "newest": "Nuevas",
+      "under30": "Rápidas",
+      "veggie": "Vegetarianas"
+    },
+    "filter": {
+      "close": "Cerrar filtros",
+      "under30": "Listas en 30 minutos",
+      "veggie": "Vegetarianas",
+      "neverCooked": "Aún sin cocinar",
+      "atHome": "Tengo casi todo en casa",
+      "showAs": "Ver como",
+      "photos": "Fotos",
+      "rows": "Filas",
+      "clearAll": "Borrar todo",
+      "pantryTitle": "Tu despensa está vacía",
+      "pantryBody": "Añade lo que tienes en casa y aquí verás las recetas que casi puedes cocinar.",
+      "pantryFailed": "No se pudo leer tu despensa. Inténtalo de nuevo.",
+      "show": "Ver {{recipes}}"
+    },
+    "save": "Guardar {{name}} en tus recetas",
+    "openSaved": "{{name}} está en tus recetas. Ábrela",
+    "saveFailed": "No se pudo guardar la receta. Inténtalo de nuevo."
   }
 } as const;

@@ -5,6 +5,7 @@ import { useKitchenProfile } from '@/hooks/useKitchenProfile';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import type { AvoidList } from '@shared/lib/avoidList';
 import { EMPTY_HUB_AVOID, hubAvoidFromKey, hubAvoidKey, hubAvoidOf, type HubAvoid } from '@shared/lib/hubAvoid';
+import { hubChipState, hubQuickQuery, type HubChip, type HubQuickFilter } from '@shared/lib/hubFilters';
 import {
   fetchHubCards,
   fetchHubTags,
@@ -22,6 +23,7 @@ type HubFilters = {
   tags: string[];
   sort: HubSort;
   platform: HubPlatform | 'all';
+  quick: HubQuickFilter[];
   /** Kitchen-profile diets; matching cards come first (PIN-83). */
   diets: string[];
   /** The avoid list: allergies go last, dislikes lower (PIN-180). */
@@ -56,6 +58,7 @@ export function useCookingHub() {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [sort, setSort] = useState<HubSort>('popular');
   const [platform, setPlatform] = useState<HubPlatform | 'all'>('all');
+  const [quick, setQuick] = useState<HubQuickFilter[]>([]);
   const [tagChoices, setTagChoices] = useState<string[]>([]);
   const { profile: kitchen, loading: kitchenLoading, reload: reloadKitchen } = useKitchenProfile();
   const { language } = useLanguagePreference();
@@ -84,6 +87,7 @@ export function useCookingHub() {
     tags: [],
     sort: 'popular',
     platform: 'all',
+    quick: [],
     diets: [],
     avoid: EMPTY_HUB_AVOID,
     language,
@@ -139,6 +143,7 @@ export function useCookingHub() {
           tags: filters.tags,
           sort: filters.sort,
           platform: filters.platform,
+          ...hubQuickQuery(filters.quick),
           diets: filters.diets,
           avoid: filters.avoid,
           language: filters.language,
@@ -191,12 +196,13 @@ export function useCookingHub() {
       tags: tagKey ? tagKey.split('\u0001') : [],
       sort,
       platform,
+      quick,
       diets: dietKey ? dietKey.split(',') : [],
       avoid: hubAvoidFromKey(avoidKey),
       language,
     };
     void run('replace');
-  }, [debouncedSearch, tagKey, sort, platform, dietKey, avoidKey, language, kitchenReady, run]);
+  }, [debouncedSearch, tagKey, sort, platform, quick, dietKey, avoidKey, language, kitchenReady, run]);
 
   useEffect(() => {
     void loadTags(platform);
@@ -222,7 +228,24 @@ export function useCookingHub() {
     );
   }, []);
 
-  const clearTags = useCallback(() => setSelectedTags([]), []);
+  const toggleQuick = useCallback((filter: HubQuickFilter) => {
+    setQuick((prev) => (prev.includes(filter) ? prev.filter((item) => item !== filter) : [...prev, filter]));
+  }, []);
+
+  /** A chip over the list: one tap sets the sort and the filters together. */
+  const pickChip = useCallback((chip: HubChip) => {
+    const state = hubChipState(chip);
+    setSort(state.sort);
+    setQuick(state.quick);
+  }, []);
+
+  /** Everything in the Filter sheet, back to how it starts. */
+  const clearFilters = useCallback(() => {
+    setSort('popular');
+    setQuick([]);
+    setPlatform('all');
+    setSelectedTags([]);
+  }, []);
 
   const availableTags = useMemo(() => {
     const extra = selectedTags.filter((tag) => !tagChoices.includes(tag));
@@ -239,13 +262,18 @@ export function useCookingHub() {
     hasMore,
     total,
     listEpoch,
+    /** The cook's diets, which come first. */
+    diets: kitchen.diets,
     /** The cook's avoid list, for the flags on the cards. */
     avoidList,
     search,
     setSearch,
     selectedTags,
     toggleTag,
-    clearTags,
+    quick,
+    toggleQuick,
+    pickChip,
+    clearFilters,
     sort,
     setSort,
     platform,

@@ -1,12 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
+import { resetTestUserLanguage } from "./admin";
 import { signInWithPassword } from "./helpers";
-import { resetShoppingList, readShoppingList } from "./listSeed";
 import { PHOTO, PHOTOS, readPantry, resetPantry, stubScanPantry } from "./pantrySeed";
 import { TEST_USER } from "./testUser";
 
-/** PIN-181: the pantry page, a scan from photos (with the model stubbed), and What can I cook. */
+/** PIN-181: the pantry page, a scan from photos (with the model stubbed). */
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -136,35 +135,4 @@ test("a link that ran out says so on the phone", async ({ browser }) => {
   await page.goto("/app/phone#abcdefghijklmnopqrstuvwxyz012345");
   await expect(page.locator("#main").getByRole("alert")).toHaveText("This link has expired. Make a new one on your computer.");
   await context.close();
-});
-
-const CREPES: SeedRecipe = {
-  title: "Crepes",
-  servings: 2,
-  ingredients: [
-    { name: "eggs", quantity: 2, unit: "" },
-    { name: "milk", quantity: 1, unit: "cup" },
-    { name: "flour", quantity: 1, unit: "cup" },
-    { name: "vanilla", quantity: 1, unit: "tsp" },
-  ],
-};
-
-test("What can I cook ranks the Library by what's at home and puts what's missing on the list", async ({ page }) => {
-  await resetLibrary([CREPES]);
-  await resetShoppingList([]);
-  await resetPantry([
-    { name: "Eggs", place: "fridge", aisle: "dairy" },
-    { name: "Milk", place: "fridge", aisle: "dairy" },
-    { name: "Flour", place: "cupboard", aisle: "pantry" },
-  ]);
-  await signIn(page);
-  await page.goto("/app");
-  await page.getByRole("button", { name: "What can I cook?" }).click();
-  const dialog = page.getByRole("dialog", { name: "What can I cook?" });
-  await expect(dialog.getByText("Crepes")).toBeVisible();
-  await expect(dialog.getByText("3 of 4 at home")).toBeVisible();
-  await expect(dialog.getByText("Missing: vanilla")).toBeVisible();
-  await dialog.getByRole("button", { name: "Add missing to list" }).click();
-  await expect.poll(async () => (await readShoppingList()).map((row) => row.name)).toEqual(["vanilla"]);
-  await resetLibrary([]);
 });

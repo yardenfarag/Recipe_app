@@ -28,6 +28,10 @@ export interface FetchHubCardsOptions {
    * Search matches both the card as written and its translated titles, in the database.
    */
   language?: string;
+  /** Only cards that take this long or less (PIN-226). */
+  maxMinutes?: number;
+  /** Only cards checked to fit at least one of these diets (PIN-226). */
+  fitsDiets?: string[];
 }
 
 function orNull<T>(list: T[] | undefined): T[] | null {
@@ -63,6 +67,13 @@ export async function fetchHubCards(
       : null;
   const tags = options.tags && options.tags.length > 0 ? options.tags : null;
 
+  // Sent only when asked for, so a list without them works on a database that doesn't know them yet.
+  const narrowing = {
+    ...(options.maxMinutes != null ? { p_max_minutes: options.maxMinutes } : {}),
+    ...(options.fitsDiets?.length ? { p_fits_diets: options.fitsDiets } : {}),
+  };
+  const narrowed = Object.keys(narrowing).length > 0;
+
   const shared = {
     p_diets: sqlNullable(orNull(options.diets)),
     p_platform: sqlNullable(platform),
@@ -83,15 +94,17 @@ export async function fetchHubCards(
       p_dislikes: sqlNullable(orNull(avoid?.dislikes)),
       p_allergy_words: sqlNullable(orNull(avoid?.allergyWords)),
       p_dislike_words: sqlNullable(orNull(avoid?.dislikeWords)),
+      ...narrowing,
     });
-    // A database without it yet (the app can ship before the migration runs): the diet-first list.
-    if (result.error?.code === 'PGRST202') return supabase.rpc('hub_cards', shared);
+    // A database without it yet (the app can ship before the migration runs): the diet-first list. Not for a filter
+    // it can't apply: showing every recipe as "Vegetarian" is worse than an error.
+    if (!narrowed && result.error?.code === 'PGRST202') return supabase.rpc('hub_cards', shared);
     return result;
   };
 
   const [rowsResult, total] = await Promise.all([
     rowsQuery(),
-    includeCount ? countHubCards({ platform, search, tags }) : Promise.resolve(null),
+    includeCount ? countHubCards({ platform, search, tags, narrowing }) : Promise.resolve(null),
   ]);
   if (rowsResult.error) throw rowsResult.error;
 
@@ -124,11 +137,13 @@ async function countHubCards(filters: {
   platform: HubPlatform | null;
   search: string;
   tags: string[] | null;
+  narrowing?: { p_max_minutes?: number; p_fits_diets?: string[] };
 }): Promise<number | null> {
   const counted = await supabase.rpc('hub_cards_count', {
     p_platform: sqlNullable(filters.platform),
     p_search: sqlNullable(filters.search || null),
     p_tags: sqlNullable(filters.tags),
+    ...filters.narrowing,
   });
   if (!counted.error) return typeof counted.data === 'number' ? counted.data : null;
   if (counted.error.code !== 'PGRST202') throw counted.error;
@@ -140,6 +155,34 @@ async function countHubCards(filters: {
   const { count, error } = await query;
   if (error) throw error;
   return typeof count === 'number' ? count : null;
+}
+
+export type HubPeek = { count: number; photos: string[] };
+
+/** What the Hub button on the home page shows (PIN-226): how many recipes there are, and photos of two popular ones. */
+export async function fetchHubPeek(): Promise<HubPeek> {
+  const [count, popular] = await Promise.all([
+    countHubCards({ platform: null, search: '', tags: null }),
+    supabase
+      .from('recipe_cards')
+      .select('image_url')
+      .not('image_url', 'is', null)
+      .eq('image_generated', false)
+      .order('save_count', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id')
+      .limit(2),
+  ]);
+  if (popular.error) throw popular.error;
+  return { count: count ?? 0, photos: (popular.data ?? []).map((row) => row.image_url).filter((url): url is string => Boolean(url)) };
+}
+
+/** Which of these cards are already in the cook's Library: card id → recipe id. */
+export async function fetchSavedHubCards(cardIds: string[]): Promise<Record<string, string>> {
+  if (cardIds.length === 0) return {};
+  const { data, error } = await supabase.rpc('library_recipes_for_cards', { p_card_ids: cardIds });
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map((row) => [row.card_id, row.recipe_id]));
 }
 
 export async function fetchHubTags(platform: HubPlatform | 'all' = 'all'): Promise<string[]> {

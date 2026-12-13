@@ -1,70 +1,53 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   RefreshControl,
-  ScrollView,
-  StyleSheet,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AvoidFlagChip, type AvoidFlag } from '@/components/AvoidFlagChip';
-import { CookieMark } from '@/components/CookieMark';
-import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
-import { RecipeImage } from '@/components/RecipeImage';
-import { RecipeListRow } from '@/components/RecipeListRow';
-import { Screen } from '@/components/Screen';
-import { TextInput } from '@/components/text-input';
-import { Button } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
-import { IconButton } from '@/components/ui/IconButton';
-import { PageHeader } from '@/components/ui/PageHeader';
+import type { AvoidFlag } from '@/components/AvoidFlagChip';
+import { FilterChoice, FilterSheet, FilterTags, FilterToggle, ShowAs } from '@/components/FilterSheet';
+import { FilterButton, HOME_GUTTER, HomeSearch, HubChips } from '@/components/HomeToolbar';
 import { LibraryTabs } from '@/components/LibraryTabs';
+import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
+import { RecipeCard } from '@/components/RecipeCard';
+import { Screen } from '@/components/Screen';
+import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/States';
-import { TopBar } from '@/components/ui/TopBar';
 import { Pressable } from '@/components/ui/Pressable';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
-import { Tile, TileLabel } from '@/components/ui/Tile';
-import { HAIRLINE, Radii, usePhotoColors, withAlpha } from '@/components/ui/tokens';
+import { TopBar } from '@/components/ui/TopBar';
+import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useCookingHub } from '@/hooks/useCookingHub';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
-import { useRtl } from '@/hooks/useRtl';
+import { useSavedHubCards } from '@/hooks/useSavedHubCards';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
+import { toastSaveFailed } from '@/lib/failureText';
 import { haptics } from '@/lib/haptics';
 import { logTap } from '@/lib/interactionLog';
-import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import { hubCardFlag, hubCardFlagLabel, hubCardFlagText } from '@shared/lib/hubAvoid';
-import { hubCardDetail, HUB_PLATFORMS, platformLabelKey } from '@shared/lib/hubCards';
+import { HUB_PLATFORMS, platformLabelKey } from '@shared/lib/hubCards';
+import { HUB_QUICK_FILTERS } from '@shared/lib/hubFilters';
 import { recipeCardToListRecipe } from '@shared/lib/recipeCardMap';
-import { translateRecipeTag } from '@shared/lib/recipeTags';
-import type { RecipeCard } from '@shared/types/recipeCard';
-import type { Recipe } from '@shared/types/recipe';
 
-const SEARCH_HEIGHT = 52;
 /** Space between the columns of the grid, and half of it around each card. */
 const GRID_GAP = 12;
-/** The Library's side margin: the two sides of "My Library | Hub" line up, so switching doesn't jump. */
-const GUTTER = 16;
 
 /**
- * Cooking Hub (Night Market, PIN-177; the web's Hub page): recipes other people already snapped from public links.
- * Search, the popular tags as chips, the source and sort behind Filter, and the recipes as photo cards in a grid
- * (or rows, the Library's choice). It is sorted for the cook: their diets first, foods they don't like lower, their
- * allergies last, and those cards carry a flag (PIN-180).
+ * Cooking Hub (PIN-226; the web's Hub page): recipes other people already snapped from public links, free to save
+ * from the card itself. The same top as the Library: the switch, the search field with Filter, one row of chips. It is
+ * sorted for the cook: their diets first, foods they don't like lower, their allergies last, and those cards carry a
+ * flag (PIN-180).
  */
 export default function CookingHubScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useThemePreference();
-  const type = useTypography();
-  const { textAlign, writingDirection } = useRtl();
   // The Hub is for browsing photos: a grid on phones too, unless the Library's grid/list choice says otherwise.
   const { layout, numColumns, setLayout } = useLibraryLayout('grid');
   const {
@@ -76,12 +59,16 @@ export default function CookingHubScreen() {
     error,
     total,
     listEpoch,
+    diets,
     avoidList,
     search,
     setSearch,
     selectedTags,
     toggleTag,
-    clearTags,
+    quick,
+    toggleQuick,
+    pickChip,
+    clearFilters,
     sort,
     setSort,
     platform,
@@ -103,17 +90,19 @@ export default function CookingHubScreen() {
       }),
     [cards, avoidList, t],
   );
+  const saveOf = useSavedHubCards(
+    cards,
+    useCallback((err: unknown) => toastSaveFailed(err, t, t('home.saveFailed')), [t]),
+  );
+  const openSaved = useCallback((recipeId: string) => router.push(`/recipe/${recipeId}`), []);
+
   const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
-  // The tags are always on show; Filter holds the source and the sort.
-  const sourceOrSortSet = sort !== 'popular' || platform !== 'all';
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount =
+    quick.length + selectedTags.length + Number(platform !== 'all') + Number(sort !== 'popular');
   /** Filters that leave recipes out; the sort only moves them. */
-  const narrowed = selectedTags.length > 0 || platform !== 'all';
-  const [filtersOpen, setFiltersOpen] = useState(sourceOrSortSet);
+  const narrowed = quick.length + selectedTags.length > 0 || platform !== 'all';
   const hasQuery = Boolean(search.trim());
-  const clearFilters = useCallback(() => {
-    clearTags();
-    setPlatform('all');
-  }, [clearTags, setPlatform]);
 
   // The Library sends a search it found nothing for (?q=, PIN-197): look for it in the whole Hub.
   const { q } = useLocalSearchParams<{ q?: string }>();
@@ -147,159 +136,34 @@ export default function CookingHubScreen() {
 
   const count = total || cards.length;
 
+  // How the list is sorted for this cook, said in the Filter sheet.
+  const order = useMemo(() => {
+    const names = diets.map((diet) => t(`recipe.variants.${diet}.label`));
+    let list = names.join(', ');
+    try {
+      list = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names);
+    } catch {
+      // Older engines have no Intl.ListFormat.
+    }
+    return [
+      names.length > 0 ? t('web.hub.dietFirst', { diets: list }) : null,
+      avoidList.allergies.length + avoidList.otherAllergies.length > 0 ? t('web.hub.avoidLastAllergies') : null,
+      avoidList.dislikes.length > 0 ? t('web.hub.avoidLastDislikes') : null,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }, [avoidList, diets, i18n.language, t]);
+
   const header = (
     <View style={{ gap: 14, paddingBottom: 16 }}>
-      {/* The same top as the Library's list (TopBar, 16, the switcher), so the switcher stays put on a switch. */}
-      <View style={{ gap: 16 }}>
-        <TopBar />
-        <LibraryTabs current="hub" />
+      {/* The same top as the Library's list, so the switch stays put when you use it. */}
+      <TopBar credits={null} style={{ marginBottom: -6 }} />
+      <LibraryTabs current="hub" recipeCount={null} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <HomeSearch value={search} onChange={setSearch} placeholder={t('hub.searchPlaceholder')} trackPrefix="hub" />
+        <FilterButton count={filterCount} trackId="hub.filter.toggle" onPress={() => setFiltersOpen(true)} />
       </View>
-      <PageHeader title={t('hub.title')} subtitle={t('hub.subtitle')} style={{ paddingBottom: 6 }} />
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height: SEARCH_HEIGHT,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            paddingStart: 14,
-            paddingEnd: 4,
-            borderRadius: Radii.inner,
-            borderWidth: HAIRLINE,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-          }}
-        >
-          <Ionicons
-            name="search-outline"
-            size={18}
-            color={colors.textSecondary}
-            accessible={false}
-            importantForAccessibility="no"
-          />
-          <TextInput
-            accessibilityLabel={t('hub.searchPlaceholder')}
-            style={[
-              type.font('body', 'regular'),
-              { flex: 1, minWidth: 0, height: SEARCH_HEIGHT, fontSize: 16, color: colors.text, textAlign, writingDirection },
-            ]}
-            value={search}
-            onChangeText={setSearch}
-            placeholder={t('hub.searchPlaceholder')}
-            placeholderTextColor={colors.textSecondary}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {search.length > 0 ? (
-            <IconButton
-              icon="close-circle"
-              iconSize={18}
-              label={t('library.clearSearch')}
-              trackId="hub.search.clear"
-              onPress={() => setSearch('')}
-            />
-          ) : null}
-        </View>
-        <SegmentedControl
-          label={`${t('library.showGrid')} / ${t('library.showList')}`}
-          value={layout}
-          onChange={setLayout}
-          options={[
-            { value: 'grid', label: t('library.showGrid'), icon: 'grid-outline', iconOnly: true, trackId: 'hub.layout.grid' },
-            { value: 'list', label: t('library.showList'), icon: 'list-outline', iconOnly: true, trackId: 'hub.layout.list' },
-          ]}
-        />
-      </View>
-
-      {/* Filter, then the popular tags, in one row that scrolls sideways. */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        style={{ marginHorizontal: -GUTTER }}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}
-      >
-        <Chip
-          trackId="hub.filter.toggle"
-          icon="options-outline"
-          selected={filtersOpen || sourceOrSortSet}
-          onPress={() => setFiltersOpen((open) => !open)}
-          accessibilityLabel={
-            sourceOrSortSet ? `${t('library.toggleFilters')}, ${t('a11y.filtersApplied')}` : t('library.toggleFilters')
-          }
-        >
-          {t('library.filter')}
-        </Chip>
-        {selectedTags.length > 0 ? (
-          <Chip trackId="hub.filter.tags.clear" icon="close" onPress={clearTags} accessibilityLabel={t('a11y.clearTags')}>
-            {t('common.clear')}
-          </Chip>
-        ) : null}
-        {availableTags.map((tag) => (
-          <Chip
-            key={tag}
-            trackId="hub.filter.tag.toggle"
-            selected={selectedTags.includes(tag)}
-            onPress={() => toggleTag(tag)}
-          >
-            {translateRecipeTag(tag, t)}
-          </Chip>
-        ))}
-      </ScrollView>
-
-      {filtersOpen ? (
-        <Tile size="md" style={{ padding: 16, gap: 16 }}>
-          <View accessibilityRole="radiogroup" accessibilityLabel={t('web.hub.source')} style={{ gap: 10 }}>
-            <TileLabel>{t('web.hub.source')}</TileLabel>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {HUB_PLATFORMS.map((item) => (
-                <Chip
-                  key={item}
-                  kind="radio"
-                  size="sm"
-                  trackId={`hub.filter.source.${item}`}
-                  selected={platform === item}
-                  onPress={() => setPlatform(item)}
-                  accessibilityLabel={t('a11y.sourceFilter', { source: t(platformLabelKey(item)) })}
-                >
-                  {t(platformLabelKey(item))}
-                </Chip>
-              ))}
-            </View>
-          </View>
-          <View accessibilityRole="radiogroup" accessibilityLabel={t('web.library.sortBy')} style={{ gap: 10 }}>
-            <TileLabel>{t('web.library.sortBy')}</TileLabel>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {(['popular', 'newest'] as const).map((option) => {
-                const label = option === 'popular' ? t('hub.sortPopular') : t('hub.sortNewest');
-                return (
-                  <Chip
-                    key={option}
-                    kind="radio"
-                    size="sm"
-                    trackId={`hub.sort.${option}`}
-                    selected={sort === option}
-                    onPress={() => setSort(option)}
-                    accessibilityLabel={t('a11y.sortBy', { option: label })}
-                  >
-                    {label}
-                  </Chip>
-                );
-              })}
-            </View>
-          </View>
-        </Tile>
-      ) : null}
-
-      <Text variant="caption" weight="semibold" tone="muted" accessibilityLiveRegion="polite">
-        {showSearching
-          ? t('hub.searching')
-          : t('library.recipeCount', { count })}
-      </Text>
+      <HubChips sort={sort} quick={quick} onPick={pickChip} />
 
       {showInlineError ? (
         <Pressable
@@ -319,7 +183,7 @@ export default function CookingHubScreen() {
             opacity: pressed ? 0.8 : 1,
           })}
         >
-          <Ionicons name="refresh" size={16} color={colors.danger} accessible={false} importantForAccessibility="no" />
+          <KitIcon icon="refresh" size={16} color={colors.danger} />
           <Text variant="caption" weight="semibold" tone="danger" style={{ flex: 1 }}>
             {t('hub.loadFailedTitle')}
           </Text>
@@ -334,28 +198,32 @@ export default function CookingHubScreen() {
         ref={listRef}
         key={`hub-${numColumns}`}
         data={rows}
+        extraData={saveOf}
         keyExtractor={(item) => item.recipe.id}
         numColumns={numColumns}
-        columnWrapperStyle={numColumns > 1 ? { marginBottom: 20 } : undefined}
+        columnWrapperStyle={numColumns > 1 ? { marginBottom: GRID_GAP } : undefined}
         ListHeaderComponent={header}
         ListHeaderComponentStyle={numColumns > 1 ? { marginHorizontal: GRID_GAP / 2 } : undefined}
-        renderItem={({ item, index }) =>
-          grid ? (
-            <View style={{ flex: 1, maxWidth: `${100 / numColumns}%`, paddingHorizontal: GRID_GAP / 2 }}>
-              <HubCard card={item.card} recipe={item.recipe} flag={item.flag} />
-            </View>
-          ) : (
-            <RecipeListRow
+        renderItem={({ item, index }) => {
+          const card = (
+            <RecipeCard
               trackId="hub.recipe"
               recipe={item.recipe}
               index={index}
-              variant="row"
-              detail={hubCardDetail(item.card, t)}
+              variant={grid ? 'card' : 'row'}
+              animateEnter={false}
               flag={item.flag}
+              save={saveOf(item.card.id)}
+              onOpenSaved={openSaved}
               onPress={() => router.push(`/hub/${item.recipe.id}`)}
             />
-          )
-        }
+          );
+          return grid ? (
+            <View style={{ flex: 1, maxWidth: `${100 / numColumns}%`, paddingHorizontal: GRID_GAP / 2 }}>{card}</View>
+          ) : (
+            card
+          );
+        }}
         style={{ flex: 1 }}
         onScroll={handleListScroll}
         scrollEventThrottle={160}
@@ -442,113 +310,56 @@ export default function CookingHubScreen() {
           </View>
         }
         contentContainerStyle={{
-          paddingHorizontal: numColumns > 1 ? GUTTER - GRID_GAP / 2 : GUTTER,
+          paddingHorizontal: numColumns > 1 ? HOME_GUTTER - GRID_GAP / 2 : HOME_GUTTER,
           paddingBottom: 28,
-          gap: numColumns > 1 ? 0 : 12,
+          gap: numColumns > 1 ? 0 : 10,
           flexGrow: 1,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       />
+
+      <FilterSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        onClear={clearFilters}
+        canClear={filterCount > 0}
+        count={count}
+        trackPrefix="hub.filter"
+      >
+        <View>
+          {HUB_QUICK_FILTERS.map((filter) => (
+            <FilterToggle
+              key={filter}
+              label={t(`home.filter.${filter}`)}
+              on={quick.includes(filter)}
+              onToggle={() => toggleQuick(filter)}
+              trackId={`hub.quick.${filter}`}
+            />
+          ))}
+        </View>
+        <FilterChoice
+          label={t('web.library.sortBy')}
+          value={sort}
+          onChange={setSort}
+          trackPrefix="hub.sort"
+          note={order}
+          options={[
+            { value: 'popular', label: t('hub.sortPopular') },
+            { value: 'newest', label: t('hub.sortNewest') },
+          ]}
+        />
+        <ShowAs layout={layout} onChange={setLayout} trackPrefix="hub.layout" />
+        <FilterChoice
+          label={t('web.hub.source')}
+          value={platform}
+          onChange={setPlatform}
+          trackPrefix="hub.filter.source"
+          options={HUB_PLATFORMS.map((value) => ({ value, label: t(platformLabelKey(value)) }))}
+        />
+        <FilterTags tags={availableTags} selected={selectedTags} onToggle={toggleTag} trackId="hub.filter.tag.toggle" />
+      </FilterSheet>
     </Screen>
   );
 }
-
-/**
- * A Hub recipe in the grid, as a Library card (the web's RecipeCard): a square photo with 18 corners and the source
- * on it, the title in Space Grotesk, and how long it takes and how many people saved it, muted.
- */
-const HubCard = memo(function HubCard({ card, recipe, flag }: { card: RecipeCard; recipe: Recipe; flag?: AvoidFlag }) {
-  const { t } = useTranslation();
-  const { colors } = useThemePreference();
-  const photo = usePhotoColors();
-  const type = useTypography();
-  const { rtl } = useRtl();
-  const title = recipe.display_title ?? recipe.title;
-  const source = t(platformLabelKey(card.platform));
-  const saves = t('hub.saveCount', { count: card.save_count });
-  const time =
-    recipe.estimated_time_minutes != null
-      ? formatRecipeDuration(recipe.estimated_time_minutes, {
-          minutes: t('recipe.durationMin'),
-          hours: t('recipe.durationHr'),
-        })
-      : null;
-  const meta = [time, saves].filter(Boolean).join(' · ');
-
-  return (
-    <Pressable
-      trackId="hub.recipe.open"
-      onPress={() => router.push(`/hub/${recipe.id}`)}
-      accessibilityRole="button"
-      accessibilityLabel={[title, hubCardDetail(card, t), time, flag?.label].filter(Boolean).join(', ')}
-      style={({ pressed }) => ({ gap: 10, opacity: pressed ? 0.88 : 1 })}
-    >
-      <View
-        style={{
-          width: '100%',
-          aspectRatio: 1,
-          overflow: 'hidden',
-          borderRadius: 18,
-          backgroundColor: colors.backgroundElement,
-        }}
-      >
-        {recipe.image_url ? (
-          <RecipeImage
-            uri={recipe.image_url}
-            variant="hero"
-            aiGenerated={recipe.image_generated}
-            borderRadius={18}
-            style={{ width: '100%', height: '100%' }}
-          />
-        ) : (
-          <View
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <CookieMark size={40} color={colors.primaryText} />
-          </View>
-        )}
-        {/* A row over the photo pinned to the app language, so the source sits at the start corner before the RTL
-            reload too (no left or right). */}
-        <View
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'flex-start', padding: 8, direction: rtl ? 'rtl' : 'ltr' }]}
-        >
-          <View
-            style={{
-              maxWidth: '75%',
-              borderRadius: Radii.pill,
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-              backgroundColor: withAlpha(photo.scrim, 0.7),
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              color={photo.onScrim}
-              style={{ ...type.font('body', 'semibold'), fontSize: 12, lineHeight: 14 }}
-            >
-              {source}
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View style={{ gap: 4, paddingHorizontal: 2 }}>
-        <Text variant="h3" numberOfLines={2} style={{ fontSize: 15, lineHeight: 19 }}>
-          {title}
-        </Text>
-        {meta ? (
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {meta}
-          </Text>
-        ) : null}
-        {flag ? <AvoidFlagChip flag={flag} /> : null}
-      </View>
-    </Pressable>
-  );
-});

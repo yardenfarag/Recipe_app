@@ -76,7 +76,7 @@ export default function RecipeDetailScreen() {
   }, []);
   const { rtl } = useRtl();
   /**
-   * The Library's "Tonight's pick" sends ?cook=1 (Start cooking) or ?video=1 (play): open it once the recipe shows,
+   * A link with ?cook=1 (Start cooking) or ?video=1 (play): open it once the recipe shows,
    * then forget it, so coming back to the page or closing cook mode doesn't open it again.
    */
   const [autoStart, setAutoStart] = useState<'cook' | 'video' | null>(

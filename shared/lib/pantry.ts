@@ -225,6 +225,19 @@ export function pantryMatcher(homeNames: string[]): (recipe: Pick<Recipe, 'ingre
 }
 
 /**
+ * A test for "I have most of it at home": at least two thirds of a recipe's ingredients are there. Null when there is
+ * nothing at home to compare with.
+ */
+export function mostlyAtHome(homeNames: string[]): ((recipe: Pick<Recipe, 'ingredients'>) => boolean) | null {
+  if (homeNames.length === 0) return null;
+  const match = pantryMatcher(homeNames);
+  return (recipe) => {
+    const { total, have } = match(recipe);
+    return total > 0 && have * 3 >= total * 2;
+  };
+}
+
+/**
  * Saved recipes ranked by how much of them is already at home: fewest missing first, then the largest share at
  * home. Recipes missing more than `maxMissing` ingredients, or with less than half at home, are left out.
  */

@@ -22,7 +22,7 @@ test("the app speaks the account's saved language, right to left for Hebrew", as
   await expect(page.locator("#main")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "he");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { level: 1, name: "המתכונים שלכם" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "המתכונים שלי" })).toBeVisible();
   await expect(page.getByRole("link", { name: "מתכונים" }).filter({ visible: true }).first()).toBeVisible();
   await accountMenuButton(page).click();
   await expect(page.getByRole("menuitem", { name: "התנתקות" })).toBeVisible();

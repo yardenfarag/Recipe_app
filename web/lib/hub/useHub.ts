@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { AvoidList } from "@shared/lib/avoidList";
 import { EMPTY_HUB_AVOID, hubAvoidKey, hubAvoidOf, type HubAvoid } from "@shared/lib/hubAvoid";
+import { hubChipState, hubQuickQuery, type HubChip, type HubQuickFilter } from "@shared/lib/hubFilters";
 import { fetchHubCards, fetchHubTags, type HubSort } from "@shared/lib/supabase/cookingHub";
 import { fetchCloudKitchenProfile } from "@shared/lib/supabase/kitchen";
 import type { HubPlatform, RecipeCard } from "@shared/types/recipeCard";
@@ -35,7 +36,7 @@ export function resetHubSnapshot() {
 }
 
 const viewKey = (userId: string | undefined, filters: HubFilters, language: string) =>
-  JSON.stringify([userId ?? "", language, filters.search.trim(), filters.tags, filters.sort, filters.platform]);
+  JSON.stringify([userId ?? "", language, filters.search.trim(), filters.tags, filters.sort, filters.platform, filters.quick]);
 
 function dedupeAppend(current: RecipeCard[], page: RecipeCard[]): RecipeCard[] {
   const seen = new Set(current.map((card) => card.id));
@@ -83,6 +84,7 @@ export function useHub(initial: HubFilters) {
   const [selectedTags, setSelectedTags] = useState<string[]>(initial.tags);
   const [sort, setSort] = useState<HubSort>(initial.sort);
   const [platform, setPlatform] = useState<HubPlatform | "all">(initial.platform);
+  const [quick, setQuick] = useState<HubQuickFilter[]>(initial.quick);
   const [tagChoices, setTagChoices] = useState<string[]>([]);
 
   // The kitchen profile's diets and avoid list: the Hub is sorted with them (PIN-83, PIN-180). The list waits for
@@ -162,6 +164,7 @@ export function useHub(initial: HubFilters) {
         diets: query.diets,
         avoid: query.avoid,
         language: query.language,
+        ...hubQuickQuery(query.quick),
         offset,
         limit,
         includeCount: mode !== "append",
@@ -217,6 +220,7 @@ export function useHub(initial: HubFilters) {
       tags: tagKey ? tagKey.split("\u0001") : [],
       sort,
       platform,
+      quick,
       diets: dietKey ? dietKey.split(",") : [],
       avoid,
       language,
@@ -227,7 +231,7 @@ export function useHub(initial: HubFilters) {
     const sameAsKept =
       kept != null && kept.dietKey === dietKey && kept.avoidKey === avoidKey && kept.key === viewKey(userIdRef.current, queryRef.current, language);
     void run(sameAsKept ? "refresh" : "replace");
-  }, [debouncedSearch, tagKey, sort, platform, dietKey, avoid, avoidKey, language, kitchenReady, run]);
+  }, [debouncedSearch, tagKey, sort, platform, quick, dietKey, avoid, avoidKey, language, kitchenReady, run]);
 
   useEffect(() => {
     let cancelled = false;
@@ -252,15 +256,30 @@ export function useHub(initial: HubFilters) {
     setSelectedTags((previous) => (previous.includes(tag) ? previous.filter((item) => item !== tag) : [...previous, tag]));
   }, []);
 
-  const clearTags = useCallback(() => setSelectedTags([]), []);
+  const toggleQuick = useCallback((filter: HubQuickFilter) => {
+    setQuick((previous) => (previous.includes(filter) ? previous.filter((item) => item !== filter) : [...previous, filter]));
+  }, []);
+
+  /** A chip over the list sets the sort and the quick filters together; the source and the tags stay. */
+  const pickChip = useCallback((chip: HubChip) => {
+    const state = hubChipState(chip);
+    setSort(state.sort);
+    setQuick(state.quick);
+  }, []);
+
+  /** The Filter panel's "Clear all": the search stays. */
+  const clearPanel = useCallback(() => {
+    setSelectedTags([]);
+    setSort("popular");
+    setPlatform("all");
+    setQuick([]);
+  }, []);
 
   const clearFilters = useCallback(() => {
     setSearch("");
     setDebouncedSearch("");
-    setSelectedTags([]);
-    setSort("popular");
-    setPlatform("all");
-  }, []);
+    clearPanel();
+  }, [clearPanel]);
 
   const availableTags = useMemo(() => {
     const extra = selectedTags.filter((tag) => !tagChoices.includes(tag));
@@ -287,7 +306,10 @@ export function useHub(initial: HubFilters) {
     setSearch,
     selectedTags,
     toggleTag,
-    clearTags,
+    quick,
+    toggleQuick,
+    pickChip,
+    clearPanel,
     sort,
     setSort,
     platform,

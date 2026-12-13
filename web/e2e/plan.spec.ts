@@ -135,7 +135,7 @@ test("sends what the week needs to the list, leaving out what is at home", async
   expect(list.some((item) => item.name === "eggs" || item.name === "spinach")).toBe(false);
 });
 
-test("adds a recipe to tonight's dinner from its page, and the Library shows it as tonight's", async ({ page }) => {
+test("adds a recipe to tonight's dinner from its page", async ({ page }) => {
   const ids = await resetLibrary(LIBRARY);
   const risotto = ids[LIBRARY.findIndex((recipe) => recipe.title === "Mushroom risotto")];
   await openPlan(page);
@@ -151,9 +151,4 @@ test("adds a recipe to tonight's dinner from its page, and the Library shows it 
   const rows = await readMealPlan();
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ meal: "dinner", recipe_id: risotto });
-
-  await page.goto("/app");
-  const tonight = page.getByTestId("tonights-pick");
-  await expect(tonight).toContainText("Tonight, from your plan");
-  await expect(tonight).toContainText("Mushroom risotto");
 });

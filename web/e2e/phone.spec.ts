@@ -87,37 +87,30 @@ const smallTargets = (page: Page, selector: string) =>
 // The Library has its own "My Library | Hub" tabs (a navigation too); the bar comes last on the page.
 const bottomBar = (page: Page) => page.getByRole("navigation").filter({ visible: true }).last();
 
-test("the bottom bar has the five sections, with a raised Snap button in the middle", async ({ page }) => {
+test("the bottom bar has the five sections, with Snap level with the others in the middle", async ({ page }) => {
   await signIn(page);
   const bar = bottomBar(page);
   await expect(bar.getByRole("link")).toHaveText(["Library", "Plan", "", "List", "Settings"]);
   const snap = bar.getByRole("link", { name: "Snap a recipe" });
   const [barBox, snapBox, planBox] = await Promise.all([bar.boundingBox(), snap.boundingBox(), bar.getByRole("link", { name: "Plan" }).boundingBox()]);
-  // Raised: it starts above the bar's top edge. In the middle: its centre is the screen's.
-  expect(snapBox!.y).toBeLessThan(barBox!.y);
+  // Level: it stays inside the bar (PIN-226). In the middle: its centre is the screen's.
+  expect(snapBox!.y).toBeGreaterThanOrEqual(barBox!.y);
+  expect(snapBox!.y + snapBox!.height).toBeLessThanOrEqual(barBox!.y + barBox!.height);
   expect(Math.abs(snapBox!.x + snapBox!.width / 2 - 195)).toBeLessThan(2);
-  expect(snapBox!.width).toBeGreaterThanOrEqual(56);
+  expect(snapBox!.width).toBeGreaterThanOrEqual(48);
   expect(planBox!.height).toBeGreaterThanOrEqual(44);
 
   await snap.click();
   await expect(page).toHaveURL(/\/app\/add$/);
 });
 
-test("Library: the pick on top, the list and cooked tiles side by side, recipes in two columns", async ({ page }) => {
-  await resetShoppingList([{ name: "crushed tomatoes" }, { name: "feta" }, { name: "parsley" }]);
+test("Library: the switch and the search on top, recipes in two columns", async ({ page }) => {
   await signIn(page);
-
-  const pick = page.getByTestId("tonights-pick");
-  const pickBox = (await pick.boundingBox())!;
-  expect(pickBox.width).toBeGreaterThan(350);
-  await expect(pick.getByRole("link", { name: "Start cooking" })).toBeVisible();
-  await expect(pick.getByRole("button", { name: "Show me another" })).toBeVisible();
-
-  const [list, cooked] = await Promise.all([page.getByTestId("list-tile").boundingBox(), page.getByTestId("cooked-this-week").boundingBox()]);
-  expect(Math.abs(list!.y - cooked!.y)).toBeLessThan(2);
-  expect(list!.x + list!.width).toBeLessThanOrEqual(cooked!.x);
-  expect(list!.y).toBeGreaterThan(pickBox.y + pickBox.height - 1);
-  await expect(page.getByTestId("list-tile")).toContainText("crushed tomatoes, feta, +1 more");
+  const tabs = page.getByRole("navigation", { name: "My Library or the Hub" }).getByRole("link");
+  await expect(tabs).toHaveCount(2);
+  const [mine, hub] = await Promise.all([tabs.nth(0).boundingBox(), tabs.nth(1).boundingBox()]);
+  expect(Math.abs(mine!.y - hub!.y)).toBeLessThan(2);
+  expect(mine!.height).toBeGreaterThanOrEqual(64);
 
   const cards = page.locator("#main article:visible");
   await expect(cards).toHaveCount(4);
@@ -125,9 +118,7 @@ test("Library: the pick on top, the list and cooked tiles side by side, recipes 
   expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
   expect(third!.y).toBeGreaterThan(first!.y + first!.height - 1);
 
-  // The filter chips scroll sideways inside their row; the page itself never does.
-  const chips = page.getByRole("group", { name: "Quick filters" });
-  expect(await chips.evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
+  // The page itself never scrolls sideways.
   for (const width of [320, 390, 600, 767]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await sidewaysScroll(page), `Library at ${width}px`).toBeLessThanOrEqual(0);
@@ -138,7 +129,7 @@ test("Library: every control is big enough for a finger", async ({ page }) => {
   await signIn(page);
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
   expect(
-    await smallTargets(page, 'nav[aria-label="Main"] a, [data-testid="snap-bar"] button, [data-testid="tonights-pick"] :is(a, button), #main [role="group"] :is(a, button), #main [role="radio"], #main article button'),
+    await smallTargets(page, 'nav[aria-label="Main"] a, [data-testid="snap-bar"] button, [aria-label="My Library or the Hub"] a, #main [aria-haspopup="dialog"], #main [role="group"] :is(a, button), #main [role="radio"], #main article button'),
   ).toEqual([]);
 });
 
@@ -228,7 +219,7 @@ test("in Hebrew the bottom bar and the swipe rows run right to left", async ({ p
   expect(firstLink!.x).toBeGreaterThan(lastLink!.x);
 
   // The chips start from the right edge, and scrolling them moves leftwards.
-  const chips = page.getByRole("group", { name: "סינון מהיר" });
+  const chips = page.getByRole("group", { name: "מועדפים ואוספים" });
   const firstChip = (await chips.getByRole("button").first().boundingBox())!;
   expect(firstChip.x + firstChip.width).toBeGreaterThan(390 - 24);
   expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);

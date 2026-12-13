@@ -69,9 +69,6 @@ export default {
     "collectionAddHint": "Tick the recipes that belong here.",
     "collectionAdded": "Added to “{{name}}”",
     "collectionAddFailed": "Couldn’t add the recipes. Try again.",
-    "cookedTitle": "Nothing cooked yet",
-    "cookedBody": "Every dish you cook gets a place here, with your photo if you take one.",
-    "cookedAction": "Cook tonight’s pick",
     "fromPlan": "Add from this week’s plan",
     "hubFiltersBody": "Nothing in the Hub fits all of these filters. Clear them to see more.",
     "openPantry": "Add to your pantry",
@@ -637,7 +634,6 @@ export default {
     "cookedAgain": "Cooked it again",
     "cookedOn": "Last time, {{date}}",
     "cookedOnWithNote": "Last time, {{date}} — {{note}}",
-    "cookedShort": "Cooked {{date}}",
     "cookedTimes_one": "Cooked once",
     "cookedTimes_other": "Cooked {{count}} times",
     "firstCookTitle": "Your first cook!",
@@ -760,11 +756,6 @@ export default {
     "subtitle": "Your Library",
     "empty": "No recipes yet",
     "emptyHint": "Share a cooking video, or paste a link on Snap.",
-    "cookTonight": "Cook tonight",
-    "cookTonightRule": "Under 45 min · medium or easier",
-    "noCookTonight": "Nothing fits tonight",
-    "noCookTonightHint": "This keeps recipes under 45 minutes at medium effort or easier. Recipes without a time estimate stay hidden.",
-    "fridgeMatch": "Fridge",
     "fridgeMatchTitle": "What’s in the fridge?",
     "fridgeMatchHint": "Snap your fridge or counter. We’ll rank recipes you already saved — no new dishes.",
     "fridgeMatchSnap": "Take or choose a photo",
@@ -824,16 +815,15 @@ export default {
     "clearFilters": "Clear filters",
     "searchPlaceholder": "Search recipes…",
     "clearSearch": "Clear search",
-    "favoritesFilter": "Favorites filter",
     "favorites": "Favorites",
-    "toggleFilters": "Toggle filters",
     "filter": "Filter",
     "sort": {
       "newest": "Newest",
       "calories_asc": "Lowest cal",
       "cost_asc": "Cheapest",
       "title_asc": "A–Z",
-      "effort_asc": "Easiest"
+      "effort_asc": "Easiest",
+      "time_asc": "Quickest"
     },
     "tags": "Tags",
     "collections": "Collections",
@@ -1357,7 +1347,6 @@ export default {
   },
   "hub": {
     "title": "Cooking Hub",
-    "subtitle": "Recipes people have already snapped from public links.",
     "searchPlaceholder": "Search the Hub",
     "searching": "Searching…",
     "platformAll": "All",
@@ -1368,8 +1357,6 @@ export default {
     "platformWeb": "Web",
     "sortPopular": "Popular",
     "sortNewest": "Newest",
-    "saveCount_one": "{{count}} save",
-    "saveCount_other": "{{count}} saves",
     "emptyTitle": "The Hub is just getting started",
     "emptyBody": "Snap a public Instagram, TikTok, YouTube, or web recipe and it shows up here for everyone.",
     "snapFirst": "Snap a recipe",
@@ -1390,7 +1377,6 @@ export default {
     "clearDefaultServings": "Clear default servings",
     "clearSearch": "Clear search",
     "clearSelectedRecipes": "Clear selected recipes",
-    "clearTags": "Clear tags",
     "cookModeNextStepHint": "Goes to the next step",
     "createCollection": "Create collection",
     "filtersApplied": "Filters applied",
@@ -1419,8 +1405,6 @@ export default {
     "retryLoadingRecipes": "Retry loading recipes",
     "searchRecipes": "Search recipes",
     "showRecipesTagged": "Show recipes tagged {{tag}}",
-    "sortBy": "Sort: {{option}}",
-    "sourceFilter": "Source: {{source}}",
     "stepOf": "Step {{current}} of {{total}}",
     "suggestionsReady": "Suggestions ready",
     "swapFromTo": "Swap {{from}} for {{to}}",
@@ -1440,7 +1424,6 @@ export default {
     "alternative": "or {{alternative}}",
     "usedInStepOne": "Used in step {{steps}}",
     "usedInStepOther": "Used in steps {{steps}}",
-    "needs": "Needs {{names}}",
     "chipHint": "Shows the steps that use it",
     "names": {
       "stovetop": "Stovetop",
@@ -1657,40 +1640,13 @@ export default {
     "comingSoon": "Coming soon to the web",
     "library": {
       "sortBy": "Sort by",
-      "tonightsPick": "Tonight’s pick",
       "startCooking": "Start cooking",
       "cookAlongVideo": "Cook along with the video",
-      "showAnother": "Show me another",
-      "addMissingCount_one": "Add {{count}} to the list",
-      "addMissingCount_other": "Add {{count}} to the list",
-      "updatePantry": "Update your pantry",
-      "savedFrom": "saved from {{source}}",
-      "savedFromPhoto": "saved from a photo",
-      "sourcePhoto": "Photo",
       "sourceWebsite": "Website",
-      "snapNewTitle": "Snap something new",
-      "snapNewBody": "Links, photos, screenshots. One tap and it’s a real recipe.",
-      "listLeft": "List · {{count}} left",
-      "listEmpty": "Nothing to buy. Add ingredients from any recipe.",
-      "listDone": "All ticked off",
-      "listMore": "+{{count}} more",
-      "listOpen": "Open the shopping list",
       "cookedThisWeek": "Cooked this week",
-      "cookedThisWeekCount_one": "{{count}} cooked this week",
-      "cookedThisWeekCount_other": "{{count}} cooked this week",
       "credits_one": "{{count, number}} credit",
       "credits_other": "{{count, number}} credits",
-      "filterAll": "All",
-      "quick": {
-        "under30": "Under 30 min",
-        "veggie": "Veggie",
-        "tiktok": "From TikTok",
-        "cooked": "Cooked",
-        "neverCooked": "Never cooked"
-      },
-      "quickFilters": "Quick filters",
-      "kitchenTiles": "Tonight",
-      "openRecipe": "Open the recipe"
+      "filterAll": "All"
     },
     "recipe": {
       "viewOriginal": "View the original",
@@ -2178,22 +2134,6 @@ export default {
       "later": "Later",
       "laterHint": "It’s in Settings, under Pantry, whenever you want it."
     },
-    "cook": {
-      "button": "What can I cook?",
-      "title": "What can I cook?",
-      "hint": "Recipes from your Library, ranked by what’s already in your pantry.",
-      "have": "{{have}} of {{total}} at home",
-      "allThere": "You have everything",
-      "missing": "Missing: {{items}}",
-      "addMissing": "Add missing to list",
-      "added_one": "Added {{count}} item to your list",
-      "added_other": "Added {{count}} items to your list",
-      "emptyPantry": "Scan your kitchen first, and Pinch shows what you can cook with it.",
-      "noMatches": "Nothing in your Library fits what you have yet. Snap a new recipe, or add to your pantry.",
-      "emptyLibrary": "Save a few recipes first, then Pinch shows what you can cook.",
-      "stale": "Pantry scanned {{when}}. Scan again for a fresher list.",
-      "failed": "Couldn’t load your pantry. Try again."
-    },
     "usedUp": {
       "title": "Used anything up?",
       "body": "Tick what’s gone and Pinch takes it out of your pantry.",
@@ -2407,10 +2347,8 @@ export default {
       "tonightBodyMinutes": "{{minutes}} min. Tap to open the recipe."
     },
     "libraryTabs": {
-      "label": "Library sections",
       "mine": "My Library"
     },
-    "tonightPlanned": "Tonight, from your plan",
     "add": {
       "title": "Add to plan",
       "servings": "Servings",
@@ -2522,5 +2460,37 @@ export default {
       "failed": "Couldn't add to your list. Try again.",
       "nothing": "Plan some meals first."
     }
+  },
+  "home": {
+    "switchLabel": "My Library or the Hub",
+    "toTry": "{{number}} to try",
+    "toTryMore": "{{number}}+ to try",
+    "search": "Search or paste a link",
+    "chipsLibrary": "Favorites and collections",
+    "chipsHub": "Kinds of recipes",
+    "chip": {
+      "popular": "Popular",
+      "newest": "New",
+      "under30": "Quick",
+      "veggie": "Vegetarian"
+    },
+    "filter": {
+      "close": "Close filter",
+      "under30": "Ready in 30 minutes",
+      "veggie": "Vegetarian",
+      "neverCooked": "Not cooked yet",
+      "atHome": "I have most of it at home",
+      "showAs": "Show as",
+      "photos": "Photos",
+      "rows": "Rows",
+      "clearAll": "Clear all",
+      "pantryTitle": "Your pantry is empty",
+      "pantryBody": "Add what you have at home, and this shows the recipes you can almost cook.",
+      "pantryFailed": "Couldn’t read your pantry. Try again.",
+      "show": "Show {{recipes}}"
+    },
+    "save": "Save {{name}} to your Library",
+    "openSaved": "{{name}} is in your Library. Open it",
+    "saveFailed": "Couldn’t save the recipe. Try again."
   }
 } as const;

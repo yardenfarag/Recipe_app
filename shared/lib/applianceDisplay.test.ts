@@ -4,7 +4,6 @@ import {
   applianceAlternativeKey,
   applianceNameKey,
   applianceSteps,
-  cardApplianceKeys,
   groupAppliances,
 } from './applianceDisplay';
 import { ALTERNATIVE_KEYS, APPLIANCE_KEYS, BENEFIT_KEYS, type RecipeAppliance } from './appliances';
@@ -35,20 +34,6 @@ describe('groupAppliances', () => {
 
   it('handles an empty list', () => {
     expect(groupAppliances([])).toEqual({ required: [], better: [] });
-  });
-});
-
-describe('cardApplianceKeys ("Needs: …" on list cards)', () => {
-  it('shows special, required appliances in recipe order, at most two', () => {
-    expect(cardApplianceKeys([OVEN, AIR_FRYER, BLENDER, item('ice_cream_maker', true)])).toEqual(['air_fryer', 'blender']);
-  });
-
-  it('never shows basics, optional items or Pinch tips', () => {
-    expect(cardApplianceKeys([OVEN, item('stovetop', true), item('microwave', true), MIXER, THERMOMETER_TIP])).toEqual([]);
-  });
-
-  it('shows nothing for a recipe that was not analysed', () => {
-    expect(cardApplianceKeys(null)).toEqual([]);
   });
 });
 

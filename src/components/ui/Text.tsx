@@ -61,7 +61,7 @@ export function textDirectionStyle(rtl: boolean, align: 'start' | 'center' | 'en
  * src/constants/typography.ts) in the pack's colours. Use it in place of React Native's Text.
  *
  *   <Text variant="h1">{t('tabs.library')}</Text>
- *   <Text variant="caption" tone="muted">{t('library.cookTonightRule')}</Text>
+ *   <Text variant="caption" tone="muted">{t('home.filter.atHome')}</Text>
  */
 export function Text({ variant = 'body', weight, tone, color, align = 'start', style, ...rest }: TextProps) {
   const { colors } = useThemePreference();

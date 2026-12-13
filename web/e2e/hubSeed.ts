@@ -23,6 +23,9 @@ export type SeedCard = {
   createdSecondsAgo?: number;
   /** Ingredient names, for avoid-list tests. Default: flour and water. */
   ingredients?: string[];
+  /** Default: 25. null = no estimate. */
+  minutes?: number | null;
+  image_url?: string;
   /** Allergen and one-tap dislike keys the card has (PIN-180). */
   contains?: string[];
 };
@@ -87,7 +90,8 @@ export async function resetHub(cards: SeedCard[]): Promise<SeededCard[]> {
         { step: 2, text: "Bake until golden." },
       ],
       servings: 2,
-      estimated_time_minutes: 25,
+      estimated_time_minutes: card.minutes === undefined ? 25 : card.minutes,
+      image_url: card.image_url ?? null,
       effort_level: "Easy",
       extraction_status: "full",
       tags: card.tags ?? [],

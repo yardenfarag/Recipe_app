@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HERO_OVERLAP, HERO_TOP_ROW_OFFSET } from '@/components/recipe/RecipeHero';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { Tile } from '@/components/ui/Tile';
-import { Radii } from '@/components/ui/tokens';
+import { CARD, ROW } from '@/components/RecipeCard';
+import { HAIRLINE, Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 
 /**
@@ -16,7 +17,7 @@ import { useThemePreference } from '@/hooks/useThemePreference';
 
 const times = (count: number, draw: (index: number) => ReactNode) => Array.from({ length: count }, (_, i) => draw(i));
 
-/** Recipes as photo cards in a grid, or as rows (RecipeListRow, the Hub's cards). */
+/** Recipes as photo cards in a grid, or as rows (RecipeCard). */
 export function RecipeCardsSkeleton({
   columns,
   label,
@@ -28,18 +29,30 @@ export function RecipeCardsSkeleton({
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
+  const { colors } = useThemePreference();
   return (
     <SkeletonGroup label={label ?? t('a11y.loadingRecipes')} style={style}>
       {columns > 1 ? (
-        <View style={{ gap: 20 }}>
+        <View style={{ gap: 12 }}>
           {times(3, (row) => (
             <View key={row} style={{ flexDirection: 'row', gap: 12 }}>
               {times(columns, (column) => (
-                <View key={column} style={{ flex: 1, gap: 10 }}>
-                  <Skeleton radius={18} style={{ aspectRatio: 1 }} />
-                  <View style={{ gap: 8, paddingHorizontal: 2 }}>
-                    <Skeleton height={15} width="85%" />
-                    <Skeleton height={12} width="55%" />
+                <View
+                  key={column}
+                  style={{
+                    flex: 1,
+                    borderRadius: CARD.radius,
+                    borderWidth: HAIRLINE,
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                    padding: CARD.frame,
+                  }}
+                >
+                  <Skeleton radius={CARD.photoRadius} style={{ aspectRatio: CARD.photoRatio }} />
+                  <View style={{ height: 88, gap: 8, paddingTop: 14, paddingHorizontal: 8 }}>
+                    <Skeleton height={14} width="85%" />
+                    <Skeleton height={14} width="50%" />
+                    <Skeleton height={12} width="30%" style={{ marginTop: 10 }} />
                   </View>
                 </View>
               ))}
@@ -47,10 +60,10 @@ export function RecipeCardsSkeleton({
           ))}
         </View>
       ) : (
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: 10 }}>
           {times(6, (row) => (
-            <Tile key={row} size="md" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10 }}>
-              <Skeleton width={72} height={72} radius={Radii.inner} />
+            <Tile key={row} size="md" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 }}>
+              <Skeleton width={ROW.photo} height={ROW.photo} radius={Radii.inner} />
               <View style={{ flex: 1, gap: 8 }}>
                 <Skeleton height={15} width="75%" />
                 <Skeleton height={12} width="45%" />
@@ -63,38 +76,20 @@ export function RecipeCardsSkeleton({
   );
 }
 
-/** The Library under its bar: the search field, tonight's pick, the heading with its filters, then the recipes. */
+/** The Library under its switch: the search field with Filter, the chips, then the recipes. */
 export function LibrarySkeleton({ columns }: { columns: number }) {
-  const { t } = useTranslation();
   return (
-    <SkeletonGroup label={t('a11y.loadingRecipes')}>
-      <View style={{ gap: 16 }}>
-        <Skeleton height={52} radius={Radii.inner} />
-        <Skeleton height={280} radius={Radii.tile} />
-        <Skeleton height={24} width="45%" style={{ marginTop: 4 }} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {times(3, (chip) => (
-            <Skeleton key={chip} height={40} width={88} radius={Radii.pill} />
-          ))}
-        </View>
-        <RecipeCards columns={columns} />
+    <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Skeleton height={52} radius={18} style={{ flex: 1 }} />
+        <Skeleton height={52} width={52} radius={18} />
       </View>
-    </SkeletonGroup>
-  );
-}
-
-function RecipeCards({ columns }: { columns: number }) {
-  return columns > 1 ? (
-    <View style={{ flexDirection: 'row', gap: 12 }}>
-      {times(columns, (column) => (
-        <Skeleton key={column} radius={18} style={{ flex: 1, aspectRatio: 1 }} />
-      ))}
-    </View>
-  ) : (
-    <View style={{ gap: 12 }}>
-      {times(3, (row) => (
-        <Skeleton key={row} height={94} radius={Radii.card} />
-      ))}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {times(3, (chip) => (
+          <Skeleton key={chip} height={44} width={92} radius={Radii.pill} />
+        ))}
+      </View>
+      <RecipeCardsSkeleton columns={columns} />
     </View>
   );
 }

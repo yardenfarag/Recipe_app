@@ -214,12 +214,13 @@ Session lives in AsyncStorage via the Supabase client. Profile row is created by
 
 1. `useRecipes` loads guest list **or** Supabase list based on auth  
 2. Optional **thumbnail backfill** for older YouTube `hqdefault`/`sddefault` images  
-3. `RecipeLibraryToolbar`: search + sort (`newest`, etc.) via `recipeListQuery`  
-4. Tap row → detail; ♥ → favorite; long-press → delete  
+3. Top of the page (PIN-226): the My Library / Hub switch, search (a pasted link starts a Snap) with Filter, then one row of chips: All, Favorites, collections  
+4. Filter holds the rest: ready in 30 minutes, vegetarian, not cooked yet, mostly at home, sort, photos or rows, tags (`recipeListQuery`)  
+5. Tap a card → detail; ♥ → favorite; “…” or long-press → menu  
 
-**Why:** List rows (not a grid) prioritize title/meta for cooking decisions (ADR 006). Search/sort matter once the library grows. Focus-refresh keeps the list current after save/sign-in.
+**Why:** People come here to pick a recipe, so the photos are the page and everything else is one tap away (PIN-226). Rows are still there under Filter → Show as. Focus-refresh keeps the list current after save/sign-in.
 
-**Key files:** `(tabs)/index.tsx`, `useRecipes.ts`, `RecipeLibraryToolbar.tsx`, `RecipeListRow.tsx`, `recipeListQuery.ts`
+**Key files:** `(tabs)/index.tsx`, `useRecipes.ts`, `LibraryTabs.tsx`, `HomeToolbar.tsx`, `FilterSheet.tsx`, `RecipeCard.tsx`, `recipeListQuery.ts`
 
 ---
 

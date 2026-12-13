@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         setMigrationStatus('idle');
         setMigrationError(null);
-        // The copy of the pantry Tonight's pick reads (PIN-195) doesn't outlast the session on this phone.
+        // The copy of the pantry the Library's filter reads (PIN-195) doesn't outlast the session on this phone.
         void forgetPantryCopy().catch(() => undefined);
         // Nor does the saved copy of their Library (PIN-198).
         void forgetSavedRecipes().catch(() => undefined);

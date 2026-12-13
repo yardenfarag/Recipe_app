@@ -218,7 +218,7 @@ interface RecipeViewProps {
   onDiscard?: () => void;
   /**
    * Open cook mode ('cook', if the recipe has steps) or the cook-along video ('video', if it has one) as soon as it
-   * shows, once: the Library's "Tonight's pick" links here with ?cook=1 or ?video=1.
+   * shows, once: for links with ?cook=1 or ?video=1.
    */
   autoStart?: 'cook' | 'video' | null;
   /** Called once the auto start has been handled, so the screen can forget it. */

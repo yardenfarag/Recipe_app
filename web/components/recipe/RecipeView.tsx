@@ -49,7 +49,7 @@ type Tab = "ingredients" | "steps";
  * Cook along: the source video plays in a panel stuck to the top of the screen on phones and tablets, and in a
  * column at the end side from `xl`, where the ingredients and steps stack to make room. Cook mode opens over the
  * page. Neither changes the recipe, so both work on recipes that aren't saved. Arriving with `?cook=1` or
- * `?video=1` (the Library's "Start cooking" and "Cook along") opens it straight away.
+ * `?video=1` (start cooking, cook along) opens it straight away.
  */
 export function RecipeView({
   display,

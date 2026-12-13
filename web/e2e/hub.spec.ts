@@ -57,25 +57,27 @@ test("search and filters give the same recipes, in the same order, as the mobile
   await expect(page).toHaveTitle("Hub · Pinch");
   await expect(cardTitles(page)).toHaveText(await hubTitles({ search: HUB_TITLE_PREFIX }));
   await expect(cardTitles(page)).toHaveText(titles(["Ramen", "Pancakes", "Salad", "Curry", "Tacos"]));
-  await expect(page.locator("#main article:visible").first()).toContainText("YouTube · 9 saves");
+  const filter = page.getByRole("button", { name: /^Filter/ });
+  await filter.click();
 
   // Source.
-  await page.getByRole("radio", { name: "YouTube" }).click();
+  await page.getByRole("button", { name: "YouTube" }).click();
   await expect(page).toHaveURL(/source=youtube/);
   await expect(cardTitles(page)).toHaveText(await hubTitles({ search: HUB_TITLE_PREFIX, platform: "youtube" }));
   await expect(cardTitles(page)).toHaveText(titles(["Ramen", "Curry"]));
 
-  // Sort, moved with the keyboard.
-  await page.getByRole("radio", { name: "All" }).click();
-  await page.getByRole("radio", { name: "Popular" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Newest" })).toBeChecked();
+  // Sort. The chip over the list says the same.
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: "Newest" }).click();
+  await expect(page.getByRole("button", { name: "New", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/sort=newest/);
   await expect(cardTitles(page)).toHaveText(await hubTitles({ search: HUB_TITLE_PREFIX, sort: "newest" }));
   await expect(cardTitles(page)).toHaveText(titles(["Salad", "Curry", "Tacos", "Pancakes", "Ramen"]));
 
   // Tags (from the address: the popular-tag chips depend on every card in the database).
   await page.goto(`/app/hub?q=${encodeURIComponent(HUB_TITLE_PREFIX)}&tag=e2e-soup,e2e-breakfast`);
+  await expect(filter).toContainText("2");
+  await filter.click();
   await expect(page.getByRole("button", { name: /^e2e-soup$/i })).toHaveAttribute("aria-pressed", "true");
   await expect(cardTitles(page)).toHaveText(await hubTitles({ search: HUB_TITLE_PREFIX, tags: ["e2e-soup", "e2e-breakfast"] }));
   await expect(cardTitles(page)).toHaveText(titles(["Ramen", "Pancakes"]));
@@ -84,13 +86,58 @@ test("search and filters give the same recipes, in the same order, as the mobile
   await expect(page).toHaveURL(/tag=e2e-breakfast$/);
 });
 
+test("the chips: Quick and Vegetarian leave out what doesn't fit, or wasn't checked", async ({ page }) => {
+  await openHub(page, [
+    { name: "Hummus", save_count: 4, minutes: 10, diets: ["vegan", "vegetarian"] },
+    { name: "Lasagne", save_count: 3, minutes: 90, diets: ["vegetarian"] },
+    { name: "Steak", save_count: 2, minutes: 20, diets: [] },
+    { name: "Stew", save_count: 1, minutes: null },
+  ]);
+  await expect(cardTitles(page)).toHaveText(titles(["Hummus", "Lasagne", "Steak", "Stew"]));
+  const chips = page.getByRole("group", { name: "Kinds of recipes" });
+  await chips.getByRole("button", { name: "Quick" }).click();
+  await expect(cardTitles(page)).toHaveText(titles(["Hummus", "Steak"]));
+  await expect(page).toHaveURL(/quick=under30$/);
+  await chips.getByRole("button", { name: "Vegetarian" }).click();
+  await expect(cardTitles(page)).toHaveText(titles(["Hummus", "Lasagne"]));
+  await chips.getByRole("button", { name: "Popular" }).click();
+  await expect(cardTitles(page)).toHaveCount(4);
+});
+
+test("a recipe is saved from its card, free, and the card then opens it", async ({ page }) => {
+  await openHub(page);
+  const before = await creditState();
+  const name = `${HUB_TITLE_PREFIX} Pancakes`;
+  await page.getByRole("button", { name: `Save ${name} to your Library` }).click();
+  const saved = page.getByRole("link", { name: `${name} is in your Library. Open it` });
+  await expect(saved).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "My Library or the Hub" })).toContainText("1 recipe");
+  expect(await creditState()).toEqual(before);
+
+  // Still saved after a reload.
+  await page.reload();
+  await saved.click();
+  await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}$/);
+  await expect(page.locator("#main h1:visible")).toHaveText(name);
+});
+
+test("a save that fails is put back, with a message", async ({ page }) => {
+  await openHub(page);
+  await page.route("**/rest/v1/rpc/claim_recipe_card", (route) => route.abort());
+  const save = page.getByRole("button", { name: `Save ${HUB_TITLE_PREFIX} Salad to your Library` });
+  await save.click();
+  await expect(page.getByText("Couldn’t save the recipe. Try again.")).toBeVisible();
+  await expect(save).toBeVisible();
+});
+
 test("recipes that fit your diets come first", async ({ page }) => {
   await setKitchenDiets(["vegan", "gluten_free"]);
   await openHub(page);
   await expect(cardTitles(page)).toHaveText(await hubTitles({ search: HUB_TITLE_PREFIX, diets: ["gluten_free", "vegan"] }));
   // Curry fits both diets, Salad one, then the rest by popularity.
   await expect(cardTitles(page)).toHaveText(titles(["Curry", "Salad", "Ramen", "Pancakes", "Tacos"]));
-  await expect(page.locator("#main")).toContainText("Vegan");
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await expect(page.locator("#main")).toContainText("Recipes that fit Gluten-free and Vegan come first.", { ignoreCase: true });
 });
 
 test("recipes with your allergies come last and ones with foods you don't like lower, with a flag (PIN-180)", async ({ page }) => {
@@ -108,13 +155,13 @@ test("recipes with your allergies come last and ones with foods you don't like l
   await expect(cardTitles(page)).toHaveText(titles(["Rice bowl", "Onion soup", "Pork buns", "Satay"]));
   await expect(page.locator("#main article:visible").last()).toContainText("Has ingredients from your allergies: Peanuts");
   await expect(page.locator("#main article:visible").nth(1)).toContainText("Has foods you don’t like: Onion");
+  await page.getByRole("button", { name: /^Filter/ }).click();
   await expect(page.locator("#main")).toContainText("Recipes with your allergies come last.");
   await expect(page.locator("#main")).toContainText("Halal");
 });
 
 test("'/' jumps to the search, Escape clears it, and no matches says so", async ({ page }) => {
   await openHub(page, FIVE, "");
-  await page.locator("#main h1:visible").click();
   await page.keyboard.press("/");
   await expect(searchBox(page)).toBeFocused();
 

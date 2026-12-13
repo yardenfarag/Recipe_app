@@ -3,89 +3,71 @@ import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 
-import type { HubSort } from "@shared/lib/supabase/cookingHub";
-import type { HubPlatform } from "@shared/types/recipeCard";
+import { hubChipState, type HubChipState } from "@shared/lib/hubFilters";
 
-import { HubToolbar } from "@/components/hub/HubToolbar";
+import { HubChips, HubFilterFields, HubSearch } from "@/components/hub/HubToolbar";
 import i18n from "@/lib/i18n";
 
-function Harness({ dir = "ltr", onToggleTag = vi.fn() }: { dir?: "ltr" | "rtl"; onToggleTag?: (tag: string) => void }) {
-  const [platform, setPlatform] = useState<HubPlatform | "all">("all");
-  const [sort, setSort] = useState<HubSort>("popular");
-  const [search, setSearch] = useState("");
-  const [tagsOpen, setTagsOpen] = useState(false);
-  return (
-    <I18nextProvider i18n={i18n}>
-      <div dir={dir} style={{ direction: dir }}>
-        <HubToolbar
-          searchInput={null}
-          search={search}
-          onSearchChange={setSearch}
-          platform={platform}
-          onPlatformChange={setPlatform}
-          sort={sort}
-          onSortChange={setSort}
-          availableTags={["vegan", "quick"]}
-          selectedTags={["quick"]}
-          onToggleTag={onToggleTag}
-          onClearTags={vi.fn()}
-          layout="grid"
-          onLayoutChange={vi.fn()}
-          tagsOpen={tagsOpen}
-          onTagsOpenChange={setTagsOpen}
-        />
-      </div>
-    </I18nextProvider>
-  );
+const wrap = (ui: React.ReactNode) => render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
+
+function Chips() {
+  const [state, setState] = useState<HubChipState>({ sort: "popular", quick: [] });
+  return <HubChips {...state} onPick={(chip) => setState(hubChipState(chip))} />;
 }
 
-describe("HubToolbar", () => {
-  it("the source is one Tab stop, and the arrow keys move the choice", () => {
-    render(<Harness />);
-    const all = screen.getByRole("radio", { name: "All" });
-    expect(all.getAttribute("aria-checked")).toBe("true");
-    expect(all.tabIndex).toBe(0);
-    expect(screen.getByRole("radio", { name: "YouTube" }).tabIndex).toBe(-1);
+function Search() {
+  const [value, setValue] = useState("");
+  return <HubSearch inputRef={null} value={value} onChange={setValue} />;
+}
 
-    fireEvent.keyDown(all, { key: "ArrowRight" });
-    const youtube = screen.getByRole("radio", { name: "YouTube" });
-    expect(youtube.getAttribute("aria-checked")).toBe("true");
-    expect(document.activeElement).toBe(youtube);
-
-    fireEvent.keyDown(youtube, { key: "End" });
-    expect(screen.getByRole("radio", { name: "Web" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.keyDown(screen.getByRole("radio", { name: "Web" }), { key: "ArrowRight" });
-    expect(screen.getByRole("radio", { name: "All" }).getAttribute("aria-checked")).toBe("true");
+describe("HubChips", () => {
+  it("one is on at a time", () => {
+    wrap(<Chips />);
+    const pressed = () => screen.getAllByRole("button").filter((chip) => chip.getAttribute("aria-pressed") === "true").map((chip) => chip.textContent);
+    expect(pressed()).toEqual(["Popular"]);
+    fireEvent.click(screen.getByRole("button", { name: "Quick" }));
+    expect(pressed()).toEqual(["Quick"]);
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    expect(pressed()).toEqual(["New"]);
   });
+});
 
-  it("in a right-to-left page, the left arrow moves forward", () => {
-    render(<Harness dir="rtl" />);
-    fireEvent.keyDown(screen.getByRole("radio", { name: "All" }), { key: "ArrowLeft" });
-    expect(screen.getByRole("radio", { name: "YouTube" }).getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("sorts by popular or newest", () => {
-    render(<Harness />);
-    fireEvent.click(screen.getByRole("radio", { name: "Newest" }));
-    expect(screen.getByRole("radio", { name: "Newest" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radio", { name: "Popular" }).getAttribute("aria-checked")).toBe("false");
-  });
-
-  it("opens the tags, says how many are on, and toggles one", () => {
+describe("HubFilterFields", () => {
+  it("has the toggles, the sort, the source and the tags, and says how the list is sorted", () => {
+    const onToggleQuick = vi.fn();
     const onToggleTag = vi.fn();
-    render(<Harness onToggleTag={onToggleTag} />);
-    const toggle = screen.getByRole("button", { name: /Tags/ });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.textContent).toContain("1");
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: "Quick" }).getAttribute("aria-pressed")).toBe("true");
+    const onPlatformChange = vi.fn();
+    wrap(
+      <HubFilterFields
+        quick={["veggie"]}
+        onToggleQuick={onToggleQuick}
+        sort="newest"
+        onSortChange={vi.fn()}
+        platform="all"
+        onPlatformChange={onPlatformChange}
+        layout="grid"
+        onLayoutChange={vi.fn()}
+        availableTags={["vegan", "quick"]}
+        selectedTags={["quick"]}
+        onToggleTag={onToggleTag}
+        order={["Recipes with your allergies come last."]}
+      />,
+    );
+    expect((screen.getByRole("checkbox", { name: "Vegetarian" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ready in 30 minutes" }));
+    expect(onToggleQuick).toHaveBeenCalledWith("under30");
+    expect(screen.getByRole("button", { name: "Newest" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "TikTok" }));
+    expect(onPlatformChange).toHaveBeenCalledWith("tiktok");
     fireEvent.click(screen.getByRole("button", { name: "Vegan" }));
     expect(onToggleTag).toHaveBeenCalledWith("vegan");
+    expect(screen.getByText("Recipes with your allergies come last.")).toBeDefined();
   });
+});
 
+describe("HubSearch", () => {
   it("Escape clears the search", () => {
-    render(<Harness />);
+    wrap(<Search />);
     const input = screen.getByRole("searchbox", { name: "Search the Hub" });
     fireEvent.change(input, { target: { value: "soup" } });
     expect((input as HTMLInputElement).value).toBe("soup");

@@ -69,9 +69,6 @@ export default {
     "collectionAddHint": "סמנו את המתכונים ששייכים לכאן.",
     "collectionAdded": "נוספו אל „{{name}}”",
     "collectionAddFailed": "לא הצלחנו להוסיף את המתכונים. נסו שוב.",
-    "cookedTitle": "עוד לא בישלתם כלום",
-    "cookedBody": "כל מנה שתבשלו תקבל כאן מקום, עם התמונה שלכם אם צילמתם.",
-    "cookedAction": "לבשל את הבחירה להערב",
     "fromPlan": "הוספה מהתכנון של השבוע",
     "hubFiltersBody": "אין ב־Hub מתכון שמתאים לכל הסינונים. נקו אותם כדי לראות עוד.",
     "openPantry": "הוספה למזווה",
@@ -648,7 +645,6 @@ export default {
     "cookedAgain": "בישלתי שוב",
     "cookedOn": "בפעם הקודמת, {{date}}",
     "cookedOnWithNote": "בפעם הקודמת, {{date}} — {{note}}",
-    "cookedShort": "בושל {{date}}",
     "cookedTimes_one": "בושל פעם אחת",
     "cookedTimes_two": "בושל פעמיים",
     "cookedTimes_other": "בושל {{count}} פעמים",
@@ -774,11 +770,6 @@ export default {
     "subtitle": "כל מה ששמרתם",
     "empty": "עדיין אין מתכונים",
     "emptyHint": "אפשר לשתף סרטון בישול, או פשוט להדביק קישור ב־Snap.",
-    "cookTonight": "לבשל הערב",
-    "cookTonightRule": "עד 45 דק׳ · מאמץ בינוני או קל יותר",
-    "noCookTonight": "אין מה שמתאים להערב",
-    "noCookTonightHint": "הסינון משאיר מתכונים עד 45 דקות במאמץ בינוני או קל. בלי הערכת זמן — לא מופיעים.",
-    "fridgeMatch": "מקרר",
     "fridgeMatchTitle": "מה במקרר?",
     "fridgeMatchHint": "צלמו את המקרר או השיש. נדרג מתכונים שכבר שמרתם — בלי מנות חדשות.",
     "fridgeMatchSnap": "לצלם או לבחור תמונה",
@@ -839,16 +830,15 @@ export default {
     "clearFilters": "ניקוי סינון",
     "searchPlaceholder": "חיפוש מתכונים…",
     "clearSearch": "ניקוי החיפוש",
-    "favoritesFilter": "סינון מועדפים",
     "favorites": "מועדפים",
-    "toggleFilters": "הצגה או הסתרה של סינון",
     "filter": "סינון",
     "sort": {
       "newest": "החדשים",
       "calories_asc": "פחות קלוריות",
       "cost_asc": "הזולים",
       "title_asc": "א–ת",
-      "effort_asc": "הקלים"
+      "effort_asc": "הקלים",
+      "time_asc": "הכי מהירים"
     },
     "tags": "תגיות",
     "collections": "אוספים",
@@ -1386,7 +1376,6 @@ export default {
   },
   "hub": {
     "title": "Cooking Hub",
-    "subtitle": "מתכונים שכבר נשלפו מקישורים ציבוריים.",
     "searchPlaceholder": "חיפוש ב־Hub",
     "searching": "מחפשים…",
     "platformAll": "הכול",
@@ -1397,9 +1386,6 @@ export default {
     "platformWeb": "אתר",
     "sortPopular": "פופולרי",
     "sortNewest": "חדש",
-    "saveCount_one": "שמירה אחת",
-    "saveCount_two": "{{count}} שמירות",
-    "saveCount_other": "{{count}} שמירות",
     "emptyTitle": "ה־Hub רק מתחיל",
     "emptyBody": "שלפו מתכון ציבורי מאינסטגרם, מטיקטוק, מיוטיוב או מהרשת — והוא יופיע כאן לכולם.",
     "snapFirst": "לשלוף מתכון",
@@ -1420,7 +1406,6 @@ export default {
     "clearDefaultServings": "ניקוי מספר המנות המוגדר כברירת מחדל",
     "clearSearch": "ניקוי החיפוש",
     "clearSelectedRecipes": "ניקוי המתכונים שנבחרו",
-    "clearTags": "ניקוי תגיות",
     "cookModeNextStepHint": "מעבר לשלב הבא",
     "createCollection": "יצירת אוסף",
     "filtersApplied": "מסננים פעילים",
@@ -1450,8 +1435,6 @@ export default {
     "retryLoadingRecipes": "ניסיון חוזר לטעון מתכונים",
     "searchRecipes": "חיפוש מתכונים",
     "showRecipesTagged": "הצגת מתכונים עם התגית {{tag}}",
-    "sortBy": "מיון: {{option}}",
-    "sourceFilter": "מקור: {{source}}",
     "stepOf": "שלב {{current}} מתוך {{total}}",
     "suggestionsReady": "ההצעות מוכנות",
     "swapFromTo": "להחליף {{from}} ב{{to}}",
@@ -1471,7 +1454,6 @@ export default {
     "alternative": "או {{alternative}}",
     "usedInStepOne": "בשימוש בשלב {{steps}}",
     "usedInStepOther": "בשימוש בשלבים {{steps}}",
-    "needs": "צריך {{names}}",
     "chipHint": "מציג את השלבים שבהם משתמשים בו",
     "names": {
       "stovetop": "כיריים",
@@ -1691,43 +1673,14 @@ export default {
     "comingSoon": "בקרוב גם באתר",
     "library": {
       "sortBy": "מיון לפי",
-      "tonightsPick": "הבחירה להערב",
       "startCooking": "מתחילים לבשל",
       "cookAlongVideo": "מבשלים עם הסרטון",
-      "showAnother": "הציעו לי אחר",
-      "addMissingCount_one": "הוספת אחד לרשימה",
-      "addMissingCount_two": "הוספת {{count}} לרשימה",
-      "addMissingCount_other": "הוספת {{count}} לרשימה",
-      "updatePantry": "עדכון המזווה",
-      "savedFrom": "נשמר מ־{{source}}",
-      "savedFromPhoto": "נשמר מתמונה",
-      "sourcePhoto": "תמונה",
       "sourceWebsite": "אתר",
-      "snapNewTitle": "שולפים משהו חדש",
-      "snapNewBody": "קישורים, תמונות, צילומי מסך. לחיצה אחת וזה מתכון אמיתי.",
-      "listLeft": "קניות · נשארו {{count}}",
-      "listEmpty": "אין מה לקנות. אפשר להוסיף מצרכים מכל מתכון.",
-      "listDone": "הכול סומן",
-      "listMore": "ועוד {{count}}",
-      "listOpen": "פתיחת רשימת הקניות",
       "cookedThisWeek": "בישלתם השבוע",
-      "cookedThisWeekCount_one": "מתכון אחד בושל השבוע",
-      "cookedThisWeekCount_two": "{{count}} בושלו השבוע",
-      "cookedThisWeekCount_other": "{{count}} בושלו השבוע",
       "credits_one": "קרדיט אחד",
       "credits_two": "{{count, number}} קרדיטים",
       "credits_other": "{{count, number}} קרדיטים",
-      "filterAll": "הכול",
-      "quick": {
-        "under30": "עד 30 דק׳",
-        "veggie": "צמחוני",
-        "tiktok": "מטיקטוק",
-        "cooked": "כבר בושל",
-        "neverCooked": "עוד לא בושל"
-      },
-      "quickFilters": "סינון מהיר",
-      "kitchenTiles": "הערב",
-      "openRecipe": "פתיחת המתכון"
+      "filterAll": "הכול"
     },
     "recipe": {
       "viewOriginal": "לצפייה במקור",
@@ -2231,23 +2184,6 @@ export default {
       "later": "אחר כך",
       "laterHint": "זה מחכה בהגדרות, תחת מזווה, מתי שתרצו."
     },
-    "cook": {
-      "button": "מה אפשר לבשל?",
-      "title": "מה אפשר לבשל?",
-      "hint": "המתכונים שלכם, מסודרים לפי מה שכבר יש במזווה.",
-      "have": "{{have}} מתוך {{total}} בבית",
-      "allThere": "יש לכם הכול",
-      "missing": "חסר: {{items}}",
-      "addMissing": "הוספת החסר לרשימה",
-      "added_one": "פריט אחד נוסף לרשימה",
-      "added_two": "{{count}} פריטים נוספו לרשימה",
-      "added_other": "{{count}} פריטים נוספו לרשימה",
-      "emptyPantry": "סרקו קודם את המטבח, ו-Pinch יראה לכם מה אפשר לבשל ממה שיש.",
-      "noMatches": "עוד אין במתכונים שלכם מתכון שמתאים למה שיש לכם. צלמו מתכון חדש, או הוסיפו פריטים למזווה.",
-      "emptyLibrary": "שמרו קודם כמה מתכונים, ו-Pinch יראה מה אפשר לבשל.",
-      "stale": "המזווה נסרק {{when}}. סרקו שוב לרשימה עדכנית.",
-      "failed": "לא הצלחנו לטעון את המזווה. נסו שוב."
-    },
     "usedUp": {
       "title": "משהו נגמר?",
       "body": "סמנו מה נגמר ו-Pinch יוריד את זה מהמזווה.",
@@ -2467,10 +2403,8 @@ export default {
       "tonightBodyMinutes": "{{minutes}} דק׳. הקישו לפתיחת המתכון."
     },
     "libraryTabs": {
-      "label": "המתכונים וה-Hub",
       "mine": "המתכונים שלי"
     },
-    "tonightPlanned": "הערב, מהתכנון שלכם",
     "add": {
       "title": "הוספה לתכנון",
       "servings": "מנות",
@@ -2582,5 +2516,37 @@ export default {
       "failed": "לא הצלחנו להוסיף לרשימה. נסו שוב.",
       "nothing": "קודם תכננו כמה ארוחות."
     }
+  },
+  "home": {
+    "switchLabel": "המתכונים שלי או ה-Hub",
+    "toTry": "{{number}} לנסות",
+    "toTryMore": "+{{number}} לנסות",
+    "search": "חפשו או הדביקו קישור",
+    "chipsLibrary": "מועדפים ואוספים",
+    "chipsHub": "סוגי מתכונים",
+    "chip": {
+      "popular": "פופולריים",
+      "newest": "חדשים",
+      "under30": "מהירים",
+      "veggie": "צמחוניים"
+    },
+    "filter": {
+      "close": "סגירת הסינון",
+      "under30": "מוכן תוך 30 דקות",
+      "veggie": "צמחוני",
+      "neverCooked": "עוד לא בישלתי",
+      "atHome": "יש לי את הרוב בבית",
+      "showAs": "תצוגה",
+      "photos": "תמונות",
+      "rows": "שורות",
+      "clearAll": "ניקוי הכול",
+      "pantryTitle": "המזווה שלכם ריק",
+      "pantryBody": "הוסיפו את מה שיש לכם בבית, וכאן יופיעו המתכונים שכמעט אפשר לבשל.",
+      "pantryFailed": "לא הצלחנו לקרוא את המזווה. נסו שוב.",
+      "show": "הצגת {{recipes}}"
+    },
+    "save": "שמירת {{name}} במתכונים שלכם",
+    "openSaved": "{{name}} כבר במתכונים שלכם. פתיחה",
+    "saveFailed": "לא הצלחנו לשמור את המתכון. נסו שוב."
   }
 } as const;

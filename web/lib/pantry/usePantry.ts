@@ -46,7 +46,7 @@ export function usePantry() {
 
   useHouseholdLive("pantry", () => void read());
 
-  // Tonight's pick shows what's at home from the last pantry read (PIN-195).
+  // The Library's "I have most of it at home" filter starts from the last pantry read.
   useEffect(() => {
     if (userId && items) rememberPantry(userId, items);
   }, [items, userId]);

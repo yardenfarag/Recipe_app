@@ -108,6 +108,19 @@ describe('fetchHubCards', () => {
     expect(mocks.countRpc).not.toHaveBeenCalled();
   });
 
+  it('sends the time and diet filters to the list and the count, only when asked for (PIN-226)', async () => {
+    await fetchHubCards({ maxMinutes: 30, fitsDiets: ['vegetarian', 'vegan'] });
+    const filters = { p_max_minutes: 30, p_fits_diets: ['vegetarian', 'vegan'] };
+    expect(mocks.rpc).toHaveBeenCalledWith('hub_cards_for_cook', expect.objectContaining(filters));
+    expect(mocks.countRpc).toHaveBeenCalledWith(expect.objectContaining(filters));
+  });
+
+  it('fails rather than show unfiltered recipes on a database without those filters', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'not found' } });
+    await expect(fetchHubCards({ maxMinutes: 30 })).rejects.toMatchObject({ code: 'PGRST202' });
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('sends the avoid list (PIN-180)', async () => {
     await fetchHubCards({
       avoid: { allergens: ['peanuts'], dislikes: ['onion', 'cilantro'], allergyWords: ['kiwi'], dislikeWords: [] },

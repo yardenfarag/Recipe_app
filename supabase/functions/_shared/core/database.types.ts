@@ -269,6 +269,143 @@ export type Database = {
         }
         Relationships: []
       }
+      event_dishes: {
+        Row: {
+          added_by_host: boolean
+          card_id: string | null
+          course: string
+          created_at: string
+          event_id: string
+          id: string
+          listed_at: string | null
+          position: number
+          recipe_id: string | null
+          title: string
+        }
+        Insert: {
+          added_by_host?: boolean
+          card_id?: string | null
+          course: string
+          created_at?: string
+          event_id: string
+          id?: string
+          listed_at?: string | null
+          position?: number
+          recipe_id?: string | null
+          title: string
+        }
+        Update: {
+          added_by_host?: boolean
+          card_id?: string | null
+          course?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          listed_at?: string | null
+          position?: number
+          recipe_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_dishes_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "recipe_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_dishes_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_dishes_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_shares: {
+        Row: {
+          created_at: string
+          event_id: string
+          include_recipes: boolean
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          include_recipes?: boolean
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          include_recipes?: boolean
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_shares_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          courses: Json
+          created_at: string
+          event_date: string
+          id: string
+          missing_appliances: string[]
+          name: string
+          needs: Json
+          people: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          courses?: Json
+          created_at?: string
+          event_date: string
+          id?: string
+          missing_appliances?: string[]
+          name: string
+          needs?: Json
+          people: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          courses?: Json
+          created_at?: string
+          event_date?: string
+          id?: string
+          missing_appliances?: string[]
+          name?: string
+          needs?: Json
+          people?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       extract_usage_monthly: {
         Row: {
           extract_count: number
@@ -2320,6 +2457,13 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: undefined
       }
+      event_recipe_allergens: {
+        Args: never
+        Returns: {
+          contains: string[]
+          recipe_id: string
+        }[]
+      }
       finalize_guest_extraction: {
         Args: { p_install_id: string; p_reservation_id: string }
         Returns: boolean
@@ -2486,7 +2630,13 @@ export type Database = {
         }
       }
       hub_cards_count: {
-        Args: { p_platform?: string; p_search?: string; p_tags?: string[] }
+        Args: {
+          p_fits_diets?: string[]
+          p_max_minutes?: number
+          p_platform?: string
+          p_search?: string
+          p_tags?: string[]
+        }
         Returns: number
       }
       hub_cards_for_cook: {
@@ -2496,7 +2646,9 @@ export type Database = {
           p_diets?: string[]
           p_dislike_words?: string[]
           p_dislikes?: string[]
+          p_fits_diets?: string[]
           p_limit?: number
+          p_max_minutes?: number
           p_offset?: number
           p_platform?: string
           p_search?: string
@@ -2590,6 +2742,13 @@ export type Database = {
       library_recipe_for_url: {
         Args: { p_platform: string; p_url: string }
         Returns: string
+      }
+      library_recipes_for_cards: {
+        Args: { p_card_ids: string[] }
+        Returns: {
+          card_id: string
+          recipe_id: string
+        }[]
       }
       log_interaction_events: {
         Args: {
