@@ -98,7 +98,7 @@ Answer every key with true or false. For the diets, judge each one on its own ru
 Diets:
 - vegan: no meat, poultry, fish, seafood, eggs, dairy, honey, gelatin or other animal products.
 - vegetarian: no meat, poultry, fish or seafood, and no meat or fish stock, gelatin, lard or fish sauce. Eggs, dairy and honey are fine, so most cakes, pancakes, muffins, breads and pasta dishes without meat or fish ARE vegetarian.
-- pescatarian: no meat or poultry (including their stock, gelatin and lard). Fish, seafood, eggs and dairy are fine.
+- pescatarian: no meat or poultry (including turkey pepperoni and other cold cuts, and their stock, gelatin and lard). Fish, seafood, eggs and dairy are fine.
 - gluten_free: no wheat, barley, rye, spelt, regular pasta, bread, couscous, regular soy sauce, beer or other gluten sources.
 - dairy_free: no milk, butter, cream, cheese, yogurt, ghee or whey.
 - low_carb: few starchy carbs and little added sugar; mostly vegetables, protein and fat. Not low_carb: bread, cakes, cookies, pancakes, pasta, rice, couscous, potato dishes, or anything built on grains, pseudo-grains (quinoa, buckwheat, amaranth, oats) or wheat, rice or corn flour, or sweetened with sugar, honey, syrup, dates or banana. Nut, seed or coconut flour with little or no sugar is fine.
@@ -107,7 +107,7 @@ Diets:
 - paleo: only meat, fish, eggs, vegetables, fruit, nuts, seeds and natural fats (olive, avocado and coconut oil, animal fat). No grains or pseudo-grains (quinoa, buckwheat, amaranth, oats, rice, corn — so a quinoa bread is NOT paleo), legumes (including peanuts and soy), dairy, refined sugar, sweetened chocolate, or seed oils (sunflower, canola, vegetable oil) and things made with them, such as regular mayonnaise or store-bought dressings. Honey, maple syrup and dates are fine in small amounts.
 - mediterranean: the dish itself follows the Mediterranean pattern: olive oil as the main fat, with vegetables, legumes, whole grains, fish or seafood at the centre, and herbs; little red meat, butter, cream or added sugar. Do not add it just because nothing breaks it: sweet bakes, desserts and snacks almost never qualify.
 - halal: no pork or pork products (bacon, ham, lard, pork sausage, prosciutto, chorizo, pork gelatin), no alcohol in the dish (wine, beer, mirin, sake, spirits, cooking wine), and no blood. Fish and seafood are fine. Assume any other meat comes from a halal source. Gelatin of unknown source breaks it. So a cheeseburger IS halal and a beef stew with red wine is NOT.
-- kosher: no pork, rabbit or other non-kosher animals; no shellfish or fish without fins and scales (shrimp, prawns, crab, lobster, clams, mussels, oysters, scallops, squid, octopus, catfish, eel, monkfish, shark); and never meat or poultry together with dairy in the same dish (butter, cream, cheese, milk or yogurt with meat or poultry). Wine is fine. Assume the meat comes from a kosher source. Gelatin of unknown source breaks it. So a cheeseburger is NOT kosher, a shrimp pasta is NOT kosher, and a beef stew with red wine IS kosher.
+- kosher: no pork, rabbit or other non-kosher animals; no shellfish or fish without fins and scales (shrimp, prawns, crab, lobster, clams, mussels, oysters, scallops, squid, octopus, catfish, eel, monkfish, shark); and never meat or poultry together with dairy in the same dish (butter, cream, cheese, milk or yogurt with meat or poultry). Wine is fine. Assume the meat comes from a kosher source. Lard breaks it, even as one choice of cooking fat, and so does gelatin of unknown source, including marshmallows and gummy candy. Ghee is dairy. So a cheeseburger is NOT kosher, chicken cooked in butter or ghee is NOT kosher, a shrimp pasta is NOT kosher, and a beef stew with red wine IS kosher.
 
 Foods: answer each contains_ key with true when the recipe has that food in any ingredient, sauce, stock or product normally made with it, else false:
 - contains_milk: milk or dairy (butter, cream, cheese, yogurt, ghee, whey). Plant milks, coconut milk and peanut butter are not milk.
@@ -231,6 +231,33 @@ export function sanitizeContains(value: unknown): HubContainsKey[] | null {
   return HUB_CONTAINS_KEYS.filter((key) => found.has(key));
 }
 
+/** Pork fat and gelatin under names the model lets through, asked plainly or not (checked December 2026). */
+const LARD_OR_GELATIN = /(?<!\p{L})(lard|gelatine?|marshmallows?)(?!\p{L})|ג['׳]לטין|מרשמלו|желатин|маршмеллоу|جيلاتين|مارشميلو/iu;
+/** "vegan marshmallows" and "kosher gelatin" are fine. */
+const SUBSTITUTE = /vegan|vegetarian|plant|kosher|halal|beef|fish|טבעוני|כשר|веган|نباتي|حلال/i;
+const GHEE = /(?<!\p{L})ghee(?!\p{L})/iu;
+
+function hasIngredient(recipe: DietsRecipeInput, pattern: RegExp): boolean {
+  return ingredientLines(recipe).some((line) => pattern.test(line) && !SUBSTITUTE.test(line));
+}
+
+/**
+ * Takes away kosher and halal when the rest of the answer rules them out. The model judges each key on its own, and
+ * in December 2026 it called pork stews and chicken in butter kosher while also answering contains_pork and
+ * contains_milk. Meat has no key of its own: a recipe that isn't pescatarian has meat or poultry in it.
+ */
+export function withoutContradictions(
+  diets: HubDietKey[],
+  contains: HubContainsKey[],
+  recipe: DietsRecipeInput = {},
+): HubDietKey[] {
+  const pork = contains.includes('pork') || hasIngredient(recipe, LARD_OR_GELATIN);
+  const dairy = contains.includes('milk') || hasIngredient(recipe, GHEE);
+  const meatWithDairy = dairy && !diets.includes('pescatarian');
+  const notKosher = pork || contains.includes('shellfish') || meatWithDairy;
+  return diets.filter((diet) => !(diet === 'kosher' && notKosher) && !(diet === 'halal' && pork));
+}
+
 export async function deriveRecipeDiets(
   recipe: DietsRecipeInput,
   options: { timeoutMs?: number } = {},
@@ -254,7 +281,7 @@ export async function deriveRecipeDiets(
     const contains = sanitizeContains(data);
     return diets === null || contains === null
       ? { diets: null, contains: null, usages: [usage], error: 'diets_not_a_list' }
-      : { diets, contains, usages: [usage] };
+      : { diets: withoutContradictions(diets, contains, recipe), contains, usages: [usage] };
   } catch (error) {
     console.warn('[diets] derive failed; leaving the card unchecked', error);
     return {
