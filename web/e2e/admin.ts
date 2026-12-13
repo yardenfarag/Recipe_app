@@ -61,6 +61,8 @@ export type SeedRecipe = {
   tags?: string[];
   image_url?: string;
   servings?: number;
+  /** Courses it can be served as (PIN-224). */
+  courses?: string[];
   calories?: number;
   /** PIN-80: grams for all servings. */
   nutrition?: { protein_g: number; carbs_g: number; fat_g: number };
@@ -127,6 +129,7 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
     ingredients: recipe.ingredients ?? [{ name: "salt", quantity: 1, unit: "pinch" }],
     instructions: recipe.instructions ?? [{ step: 1, text: "Cook it." }],
     servings: recipe.servings ?? 1,
+    courses: recipe.courses ?? null,
     calories: recipe.calories ?? null,
     nutrition: recipe.nutrition ?? null,
     source_language: recipe.source_language ?? "en",

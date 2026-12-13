@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +15,7 @@ import { AddRecipesToCollectionModal } from '@/components/AddRecipesToCollection
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CookieMark } from '@/components/CookieMark';
 import { CookVerdictCard } from '@/components/CookVerdictCard';
+import { EventsCard } from '@/components/events/EventsCard';
 import { FilterChoice, FilterSheet, FilterTags, FilterToggle, ShowAs } from '@/components/FilterSheet';
 import { FilterButton, HOME_GUTTER as GUTTER, HomeSearch, LibraryChips } from '@/components/HomeToolbar';
 import { NameEditModal } from '@/components/NameEditModal';
@@ -494,6 +495,8 @@ export default function HomeScreen() {
           }
         />
       ) : null}
+
+      {!searching && !error ? <EventsCard /> : null}
 
       {verdict.cook && !searching && !error ? (
         <CookVerdictCard cook={verdict.cook} recipes={recipes} onAnswer={verdict.answer} />

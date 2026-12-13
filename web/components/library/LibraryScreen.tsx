@@ -24,6 +24,7 @@ import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppE
 import { isCollectionNameTaken, isRecipeNameTaken } from "@shared/lib/uniqueNames";
 import type { Recipe } from "@shared/types/recipe";
 
+import { EventsCard } from "@/components/events/EventsCard";
 import { AddRecipesDialog } from "@/components/library/AddRecipesDialog";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
 import { CookVerdictCard } from "@/components/library/CookVerdictCard";
@@ -377,7 +378,12 @@ export function LibraryScreen() {
         </div>
       )}
 
-      {libraryEmpty || error || searching || loading ? null : <CookVerdictCard recipes={recipes} />}
+      {libraryEmpty || error || searching || loading ? null : (
+        <>
+          <EventsCard />
+          <CookVerdictCard recipes={recipes} />
+        </>
+      )}
 
       <div className="mt-4 flex items-start gap-6 md:mt-5">
         <FilterPanel open={filtersOpen && !libraryEmpty} onOpenChange={setFiltersOpen} onClear={clearPanel} canClear={panelCount > 0} count={count} trackPrefix="library.filter">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import type { KitchenProfile } from "@shared/lib/kitchenProfile";
 import type { LibraryOnlyStatus, PlanReason } from "@shared/lib/mealPlan/fillWeek";
@@ -16,7 +16,7 @@ import type { Recipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
-import { useRecipes } from "@/lib/library/useRecipes";
+import { useWholeLibrary } from "@/lib/library/useWholeLibrary";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
 
 export type { FillOutcome, FillRequest };
@@ -44,7 +44,8 @@ export function usePlan(week: PlanWeek) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const { language } = useLanguage();
-  const { recipes, loading: recipesLoading, hasMore, error: recipesError, ensureAllLoaded, refresh: refreshRecipes } = useRecipes(40);
+  // Filling needs the whole Library, not the first page.
+  const { recipes, loading: recipesLoading, refresh: refreshRecipes, whenLoaded: whenLibraryLoaded } = useWholeLibrary();
   const { staples } = usePantryStaples();
   const [profile, setProfile] = useState<KitchenProfile | null>(null);
   const [prefs, setPrefs] = useState<MealPlanPrefs>(() => cleanMealPlanPrefs(null));
@@ -57,29 +58,6 @@ export function usePlan(week: PlanWeek) {
   /** The week that couldn't be read. One that is on screen already stays there. */
   const [failedStore, setFailedStore] = useState<PlanStore | null>(null);
   const failed = entries == null && store != null && failedStore === store;
-
-  // Filling needs the whole Library, not the first page.
-  useEffect(() => {
-    if (hasMore) void ensureAllLoaded();
-  }, [ensureAllLoaded, hasMore]);
-
-  // A fill waits for the whole Library (a failed page counts as done: plan with what came), then reads the latest.
-  const libraryLoaded = !recipesLoading && (!hasMore || recipesError != null);
-  const libraryRef = useRef<Recipe[]>(recipes);
-  const loadedRef = useRef(libraryLoaded);
-  const waiting = useRef<(() => void)[]>([]);
-  useEffect(() => {
-    libraryRef.current = recipes;
-    loadedRef.current = libraryLoaded;
-    if (!libraryLoaded) return;
-    const ready = waiting.current;
-    waiting.current = [];
-    for (const resolve of ready) resolve();
-  }, [libraryLoaded, recipes]);
-  const whenLibraryLoaded = useCallback(
-    () => new Promise<void>((resolve) => (loadedRef.current ? resolve() : waiting.current.push(resolve))),
-    [],
-  );
 
   const load = useCallback(async () => {
     if (!store) return;
@@ -134,7 +112,7 @@ export function usePlan(week: PlanWeek) {
     async (request: FillRequest, options: FillOptions = {}): Promise<FillOutcome> => {
       if (!store) return { filled: 0, empty: 0, reasons: {}, savedHubRecipes: false };
       // The whole Library first: planning from a part of it would bring in Hub recipes the cook already has.
-      await whenLibraryLoaded();
+      const library = await whenLibraryLoaded();
       let before: Record<string, PlanReason> | null = null;
       const explain = (next: Record<string, PlanReason>) =>
         setReasons((previous) => {
@@ -144,7 +122,7 @@ export function usePlan(week: PlanWeek) {
       const outcome = await store
         .fill(
           request,
-          { recipes: libraryRef.current, homeNames, language },
+          { recipes: library, homeNames, language },
           {
             ...options,
             known: profile,

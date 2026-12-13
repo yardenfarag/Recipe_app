@@ -80,12 +80,10 @@ test("Library filters: Clear takes every chosen tag off at once", async ({ page 
   await signIn(page);
   await page.goto("/app?tag=soup,pasta");
   await expect(page.getByRole("link", { name: "Tag Soup" }).first()).toBeVisible();
-  // With tags chosen the panel may already be open; a press on Filter would close it.
-  const filter = page.getByRole("button", { name: /^Filter/ });
-  if ((await filter.getAttribute("aria-expanded")) !== "true") await filter.click();
-  await page.getByRole("button", { name: "Clear tags" }).click();
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page.getByRole("button", { name: "Clear all" }).click();
   await expect(page).not.toHaveURL(/tag=/);
-  await expect(page.getByRole("button", { name: "Clear tags" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear all" })).toBeDisabled();
 });
 
 test("a Hub recipe can be shared: its source link is copied", async ({ page, context }) => {

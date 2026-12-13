@@ -63,6 +63,9 @@ Pinch turns a social cooking video into a clean, usable recipe.
 | `/settings/recipe` | Recipe prefs | Measurements + kitchen profile (diets, swaps, auto-apply) |
 | `/recipe/preview` | **Preview** | Unsaved extraction result + Save |
 | `/recipe/[id]` | **Recipe detail** | Saved recipe (guest id `guest-…` or Supabase uuid) |
+| `/events`, `/events/new` | **Cooking for guests** | Events coming up and past ones; the form for a new one (PIN-223) |
+| `/events/[id]` | **Event menu** | Dishes by course, swap, add your own; `/edit`, `/list`, `/share` under it |
+| `/m/[token]` | **Menu for guests** | The menu behind a link, signed in or not |
 | `/auth` | **Welcome** (modal) | Email / Apple / Google sign-in & sign-up |
 
 Root wiring (`src/app/_layout.tsx`): theme → error boundary → auth → share-intent router → stack navigator.
@@ -224,6 +227,24 @@ Session lives in AsyncStorage via the Supabase client. Profile row is created by
 
 ---
 
+### 4.7b Cooking for guests
+
+**User story:** "Eight people on Friday, one can't have nuts and one is vegan. What do I cook, and what do I buy?"
+
+**Flow:**
+
+1. Open it from the card in the Library or from Settings. The form starts with the host's own allergies, diets and kitchen
+2. **Suggest a menu** picks dishes by course from the Library and the Hub. It never loosens an allergy or diet: a course stays short instead
+3. Swap any dish, take one out, or add your own recipe. The page says how much of each to make and what to check
+4. **See the shopping list** joins all dishes by aisle, with what is at home set apart. Sent dishes are not offered again
+5. **Share the menu** as a picture or a link (`pinch-app.io/m/<token>`). Neither shows who the guests are or what they can't eat
+
+**Why it's built this way:** [ADR 038](./adr/038-cooking-for-guests.md)
+
+**Key files:** `shared/lib/events/`, `shared/lib/picture/`, `shared/lib/supabase/events.ts`, `src/app/events/`, `web/components/events/`, `supabase/functions/event-share/`, `workers/share-page/src/menu.ts`
+
+---
+
 ### 4.8 Favorites
 
 **User story:** “Pin the recipes I actually cook.”
@@ -334,6 +355,7 @@ Guests use the same shape with ids like `guest-<timestamp>-…` and no `user_id`
 | `invent-recipe` | `{ url }` or `{ image_base64 }` | `{ status, platform, recipe?, code? }` | Guess the recipe — invent after food gate |
 | `suggest-substitution` | ingredient + recipe context | 2–3 alternatives + rationale | Per-ingredient Swap |
 | `transform-recipe` | `{ variant, recipe }` | remixed recipe + summary | Dietary / lifestyle remix |
+| `event-share` | `{ token }` | `{ status, event }` | The menu behind an event's link, for guests without an account |
 | `backfill-thumbnails` | `{ videoIds, recipeIds }` | updated thumbnail URLs | Upgrade legacy YouTube images |
 
 Secrets (server only): `OPENROUTER_API_KEY`, `SCRAPECREATORS_API_KEY`, optional `YOUTUBE_API_KEY`, optional per-task `OPENROUTER_MODEL_<KIND>` overrides (ADR 015). Setup: [`supabase/README.md`](../supabase/README.md).

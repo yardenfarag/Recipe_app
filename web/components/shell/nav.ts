@@ -27,6 +27,8 @@ export const NAV_ITEMS: NavItem[] = [
       path === "/" ||
       path.startsWith("/favorites") ||
       path.startsWith("/cookbook") ||
+      path === "/events" ||
+      path.startsWith("/events/") ||
       path === "/hub" ||
       path.startsWith("/hub/") ||
       (path.startsWith("/recipe") && !isSnapPreview(path)),

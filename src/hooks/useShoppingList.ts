@@ -77,6 +77,8 @@ export function useShoppingList() {
     /** Several recipes: lines with the same name and unit are stacked onto the list's (unlike addFromRecipe). */
     addFromRecipes: (recipes: { id: string; ingredients: RecipeIngredient[] }[]) =>
       list.merge(recipes.flatMap((recipe) => linesOf(recipe.ingredients, recipe.id))),
+    /** Lines worked out already (an event's list), stacked the same way. */
+    addLines: (lines: ShoppingListIncomingItem[]) => list.merge(lines),
     combineDuplicates: list.combineDuplicates,
     toggleChecked: list.toggleChecked,
     updateItem: list.updateItem,

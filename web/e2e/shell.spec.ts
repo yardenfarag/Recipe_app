@@ -102,12 +102,12 @@ test.describe("desktop", () => {
     await page.getByRole("menuitemradio", { name: "עברית" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.locator("#main h1:visible")).toHaveText("המתכונים שלכם");
+    await expect(page.locator("#main h1:visible")).toHaveText("המתכונים שלי");
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-pack", "dracula");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.locator("#main h1:visible")).toHaveText("המתכונים שלכם");
+    await expect(page.locator("#main h1:visible")).toHaveText("המתכונים שלי");
 
   });
 });

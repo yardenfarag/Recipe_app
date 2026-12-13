@@ -10,7 +10,11 @@ export type ProductEventName =
   | 'app_shared'
   | 'heard_about'
   | 'recipe_cooked'
-  | 'first_recipes_picked';
+  | 'first_recipes_picked'
+  | 'event_created'
+  | 'event_menu_made'
+  | 'event_list_made'
+  | 'event_shared';
 
 /** Where "cooked" was marked: the button at the end of cook mode, or the one on the recipe. */
 export type RecipeCookedFrom = 'cook_mode' | 'recipe';
@@ -28,6 +32,8 @@ export type RecipeEntryMode = 'extract' | 'invent';
 export function recipePlatformProperty(platform: string | null | undefined): string {
   return platform?.trim() || 'unknown';
 }
+/** How an event's menu left the app (PIN-223). `link_full`: the link shows the whole recipes. */
+export type EventShareKind = 'picture' | 'link' | 'link_full';
 /** Why the credit purchase sheet opened. */
 export type PaywallTrigger = 'out_of_credits' | 'settings';
 /** What happened after "Share Pinch". */

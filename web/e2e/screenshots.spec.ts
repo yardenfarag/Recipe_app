@@ -5,6 +5,7 @@ import { test, type Browser, type Page } from "@playwright/test";
 
 import { addCollection, createUser, resetLibrary, resetTestUserLanguage, uniqueEmail, type SeedRecipe } from "./admin";
 import { createAdminPagesUsers, deleteAdminPagesUsers, seedMemberFlow } from "./adminSeed";
+import { addEvent, DINNER_CARDS, resetEvents } from "./eventsSeed";
 import { signInWithPassword } from "./helpers";
 import { addListItemsAs, householdOf, newAccount, setFoodAvatar, type Account } from "./householdSeed";
 import { resetHub } from "./hubSeed";
@@ -29,7 +30,7 @@ const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
 } as const;
 
-type Prefs = { language: "en" | "he"; scheme: "light" | "dark"; pack?: string };
+type Prefs = { language: "en" | "he" | "ar"; scheme: "light" | "dark"; pack?: string };
 
 let storageState: Awaited<ReturnType<Awaited<ReturnType<Browser["newContext"]>>["storageState"]>>;
 
@@ -132,7 +133,6 @@ test("sign-in page", async ({ browser }) => {
   }
 });
 
-/** A flat picture standing in for a recipe photo, so the cards look as they do with real ones. */
 /** Real food photos from the website, so the glass cards are judged on the kind of picture they get. */
 const FOOD = ["breakfast", "chicken", "desserts", "salads", "soups", "vegan"].map(
   (name) => `data:image/webp;base64,${readFileSync(path.join(__dirname, `../../landing/topics/${name}.webp`)).toString("base64")}`,
@@ -981,4 +981,44 @@ test("meal plan: whole week, day by day, Plan my week and Send to list", async (
   }
   await resetMealPlan();
   await setPantryStaples([]);
+});
+
+test("events: the list, the form, the menu, what to buy and sharing (PIN-223)", async ({ browser }) => {
+  test.setTimeout(600_000);
+  await resetEvents();
+  const cards = await resetHub(DINNER_CARDS.map((card, index) => ({ ...card, image_url: picture(index) })));
+  const dish = (name: string, course: string) => ({ title: name, course, cardId: cards.find((card) => card.title.endsWith(name))!.id });
+  const id = await addEvent(
+    {
+      name: "Friday dinner",
+      daysAway: 5,
+      needs: [
+        { kind: "allergy", key: "tree_nuts", guests: null },
+        { kind: "diet", key: "vegan", guests: 2 },
+      ],
+      courses: { starter: 1, main: 3, side: 1, dessert: 2 },
+    },
+    [dish("Pepper hummus", "starter"), dish("Lemon chicken", "main"), dish("Cashew noodles", "main"), dish("Roast carrots", "side"), dish("Olive oil cake", "dessert"), dish("Fruit sorbet", "dessert")],
+  );
+  await addEvent({ name: "Mum’s birthday lunch", daysAway: 19, people: 14 });
+  await addEvent({ name: "Book club", daysAway: -12, people: 5 });
+  const pages = { card: "/app", list: "/app/events", form: "/app/events/new", menu: `/app/events/${id}`, buy: `/app/events/${id}/list`, share: `/app/events/${id}/share` };
+  for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
+    for (const [language, scheme] of [["en", "light"], ["he", "dark"], ["he", "light"], ["en", "dark"], ["ar", "light"]] as const) {
+      const { page, context } = await open(browser, viewport, { language, scheme });
+      for (const [name, path] of Object.entries(pages)) {
+        await page.goto(path);
+        await page.locator("#main h1:visible, #main h1.sr-only").first().waitFor();
+        if (name === "share") await page.locator("#share-panel img").first().waitFor({ timeout: 20_000 });
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: `${OUT}/events-${name}-${viewport}-${language}-${scheme}.png`, fullPage: name !== "card" });
+      }
+      await page.getByRole("tab").nth(1).click();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/events-link-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await context.close();
+    }
+  }
+  await resetEvents();
+  await resetHub([]);
 });

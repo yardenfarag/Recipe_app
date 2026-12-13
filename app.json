@@ -60,6 +60,11 @@
             {
               "scheme": "https",
               "host": "pinch-app.io",
+              "pathPrefix": "/m/"
+            },
+            {
+              "scheme": "https",
+              "host": "pinch-app.io",
               "pathPrefix": "/app/join/"
             }
           ],

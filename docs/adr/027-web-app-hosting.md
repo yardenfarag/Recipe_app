@@ -25,7 +25,7 @@ The facts and sources are in `docs/research/08-web-app-hosting.md` (PIN-125).
   |---|---|
   | `/`, language versions, guides, legal pages, sitemaps, `llms.txt` | GitHub Pages |
   | `/app` and `/app/*` | `pinch-web` Worker |
-  | `/s/*`, `/r/*`, `/sitemap-recipes.xml`, `/.well-known/*`, `/apple-app-site-association` | `pinch-share-page` Worker |
+  | `/s/*`, `/m/*` (an event's menu, ADR 038), `/r/*`, `/sitemap-recipes.xml`, `/.well-known/*`, `/apple-app-site-association` | `pinch-share-page` Worker |
   | Old root links (`/s/...`, `/auth-callback...` before `/app` existed) | `404.html` on Pages, forwarding only |
 
   The routes are exactly `pinch-app.io/app` and `pinch-app.io/app/*`. Never `pinch-app.io/app*`, which would also catch `/apple-app-site-association`.

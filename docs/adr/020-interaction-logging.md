@@ -7,7 +7,7 @@
 
 ## Context
 
-`product_events` records 7 named milestones (recipe saved, paywall viewed and so on). It can't answer "what did this person do before the bug?" or "does anyone use this button?". We want a record of every screen view, button tap, login and signup. It has to serve both product questions and support debugging, it must not slow the app down, and only admins may see it.
+`product_events` records 7 named milestones (recipe saved, paywall viewed and so on). (Since 2026-12-13 also four for events: `event_created`, `event_menu_made`, `event_list_made`, `event_shared`, ADR 038.) It can't answer "what did this person do before the bug?" or "does anyone use this button?". We want a record of every screen view, button tap, login and signup. It has to serve both product questions and support debugging, it must not slow the app down, and only admins may see it.
 
 ## Decision
 
