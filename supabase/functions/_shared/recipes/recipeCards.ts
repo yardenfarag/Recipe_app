@@ -20,6 +20,7 @@ import {
   type ModerationResult,
 } from './hubModeration.ts';
 import { recipeAppliancesOf } from './enrich/appliances.ts';
+import { type CoursesRecipeInput, deriveRecipeCourses } from './enrich/recipeCourses.ts';
 import { deriveRecipeDiets, type DietsRecipeInput } from './enrich/recipeDiets.ts';
 import { logUsageEvent } from '../core/usageLog.ts';
 import { fitNutrition } from './recipeLimits.ts';
@@ -223,11 +224,26 @@ export function hubImageUrl(platform: HubPlatform, imageUrl: string | null | und
  * - `existing`: the link already had a public card, which keeps its text (it may gain a picture,
  *   appliances or nutrition it was missing);
  * - `skipped`: no public card, for `reason`.
- * `needsDiets` says the card's diets and foods still need checking (PIN-83, PIN-180).
+ * `needsDiets` says the card's diets and foods still need checking (PIN-83, PIN-180), `needsCourses` the same for
+ * its courses (PIN-224).
  */
 export type HubPublishDecision =
-  | { status: 'published'; cardId: string; canonicalKey: string; needsDiets: true; replaced: boolean }
-  | { status: 'existing'; cardId: string; canonicalKey: string; needsDiets: boolean; filled: string[] }
+  | {
+    status: 'published';
+    cardId: string;
+    canonicalKey: string;
+    needsDiets: true;
+    needsCourses: true;
+    replaced: boolean;
+  }
+  | {
+    status: 'existing';
+    cardId: string;
+    canonicalKey: string;
+    needsDiets: boolean;
+    needsCourses: boolean;
+    filled: string[];
+  }
   | {
     status: 'skipped';
     reason: HubSkipReason;
@@ -302,7 +318,7 @@ export async function publishRecipeCard(
 
   const { data: existing, error: existingError } = await admin
     .from('recipe_cards')
-    .select('id, extraction_status, image_url, image_generated, appliances, calories, nutrition, diets, contains, hidden_at')
+    .select('id, extraction_status, image_url, image_generated, appliances, calories, nutrition, diets, contains, courses, hidden_at')
     .eq('canonical_key', key)
     .maybeSingle();
 
@@ -349,7 +365,14 @@ export async function publishRecipeCard(
       console.error('[recipe-cards] insert failed', error);
       return skip('db_error', { canonicalKey: key });
     }
-    return { status: 'published', cardId: inserted.id as string, canonicalKey: key, needsDiets: true, replaced: false };
+    return {
+      status: 'published',
+      cardId: inserted.id as string,
+      canonicalKey: key,
+      needsDiets: true,
+      needsCourses: true,
+      replaced: false,
+    };
   }
 
   // A real photo also replaces a drawn one.
@@ -363,6 +386,7 @@ export async function publishRecipeCard(
   const shouldFillNutrition = existing.nutrition == null && newNutrition != null &&
     typeof existing.calories === 'number' && nutritionFitsCalories(newNutrition, existing.calories);
   const needsDiets = shouldReplace || existing.diets == null || existing.contains == null;
+  const needsCourses = shouldReplace || existing.courses == null;
   const cardId = existing.id as string;
   const filled = [
     ...(shouldFillImage ? ['image'] : []),
@@ -370,8 +394,8 @@ export async function publishRecipeCard(
     ...(shouldFillNutrition ? ['nutrition'] : []),
   ];
   const decision: HubPublishDecision = shouldReplace
-    ? { status: 'published', cardId, canonicalKey: key, needsDiets: true, replaced: true }
-    : { status: 'existing', cardId, canonicalKey: key, needsDiets, filled };
+    ? { status: 'published', cardId, canonicalKey: key, needsDiets: true, needsCourses: true, replaced: true }
+    : { status: 'existing', cardId, canonicalKey: key, needsDiets, needsCourses, filled };
   if (!shouldReplace && filled.length === 0) return decision;
 
   const fill: TablesUpdate<'recipe_cards'> = { updated_at: row.updated_at };
@@ -382,16 +406,16 @@ export async function publishRecipeCard(
   if (shouldFillAppliances) fill.appliances = row.appliances;
   if (shouldFillNutrition) fill.nutrition = row.nutrition;
 
-  // New content means the old diet check no longer applies.
+  // New content means the old diet and course checks no longer apply.
   const { error } = await admin
     .from('recipe_cards')
-    .update(shouldReplace ? { ...row, diets: null, contains: null } : fill)
+    .update(shouldReplace ? { ...row, diets: null, contains: null, courses: null } : fill)
     .eq('id', existing.id);
   if (error) {
     console.error('[recipe-cards] update failed', error);
     if (shouldReplace) return skip('db_error', { canonicalKey: key });
     // Only filling a missing field failed; the public card itself is still up.
-    return { status: 'existing', cardId, canonicalKey: key, needsDiets, filled: [] };
+    return { status: 'existing', cardId, canonicalKey: key, needsDiets, needsCourses, filled: [] };
   }
   return decision;
 }
@@ -519,6 +543,43 @@ export async function fillRecipeCardDiets(
     metadata: { card_id: cardId, diets: result.diets, contains: result.contains, saved },
   });
   return result.diets;
+}
+
+/**
+ * Checks when you would serve a published card to guests, and stores it (PIN-224). Like the diets above: writes only
+ * while the card has no courses, never throws, and returns the answer for the cook's own copy.
+ */
+export async function fillRecipeCardCourses(
+  admin: Db,
+  cardId: string,
+  recipe: CoursesRecipeInput,
+  userId: string | null,
+): Promise<string[] | null> {
+  const started = Date.now();
+  const result = await deriveRecipeCourses(recipe);
+  let saved = false;
+  if (result.courses !== null) {
+    const { data, error } = await admin
+      .from('recipe_cards')
+      .update({ courses: result.courses })
+      .eq('id', cardId)
+      .is('courses', null)
+      .select('id');
+    if (error) console.error('[recipe-cards] courses update failed', error);
+    saved = !error && (data ?? []).length > 0;
+  }
+  if (result.usages.length === 0) return result.courses;
+  await logUsageEvent(admin, {
+    userId,
+    action: 'hub_courses',
+    status: result.courses === null ? 'failed' : 'ok',
+    usages: result.usages,
+    tokensCharged: 0,
+    durationMs: Date.now() - started,
+    errorMessage: result.error ?? null,
+    metadata: { card_id: cardId, courses: result.courses, saved },
+  });
+  return result.courses;
 }
 
 export async function userContributesToHub(

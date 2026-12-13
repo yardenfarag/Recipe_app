@@ -1,6 +1,8 @@
 import type { RecipeAppliance } from '../lib/appliances';
 
 export type EffortLevel = 'Easy' | 'Medium' | 'Hard';
+/** When you would serve a recipe to guests (PIN-224). Matches the recipes_courses_known CHECK. */
+export type RecipeCourse = 'starter' | 'main' | 'side' | 'dessert';
 export type CostEstimate = '$' | '$$' | '$$$';
 export type Platform =
   | 'youtube'
@@ -117,9 +119,11 @@ export interface Recipe {
   calories_reasoning?: string;
   /** Gemini reasoning for the time estimate — stored for QA, not shown in MVP UI. */
   time_reasoning?: string;
-  /** Short lowercase labels (cuisine, meal, dish type, etc.) for browsing / trends. */
   /** Kitchen-profile diets it fits as written (PIN-77). null or absent = not checked yet. */
   diets?: string[] | null;
+  /** When to serve it to guests (PIN-224). null or absent = not checked yet, [] = checked and no course fits. */
+  courses?: RecipeCourse[] | null;
+  /** Short lowercase labels (cuisine, meal, dish type, etc.) for browsing / trends. */
   tags?: string[];
   missing_fields?: string[];
   migrated_from_guest?: boolean;

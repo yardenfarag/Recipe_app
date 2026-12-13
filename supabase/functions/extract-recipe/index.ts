@@ -118,7 +118,7 @@ import { formatMaxVideoDurationLabel, hasWatchableVideo, isVideoTooLong } from '
 import { fetchWebRecipeMeta } from '../_shared/extraction/webRecipe.ts';
 import { pageReadLogger, type PageReadEvent } from '../_shared/extraction/pageReader.ts';
 import { fetchYouTubeMeta } from '../_shared/extraction/sources/youtube.ts';
-import { labelExtractedRecipe } from '../_shared/recipes/enrich/recipeDietsOnSave.ts';
+import { labelExtractedRecipe } from '../_shared/recipes/enrich/recipeLabelsOnSave.ts';
 import { translateExtractedRecipe } from '../_shared/recipes/enrich/recipeTranslationsOnSave.ts';
 import {
   findRecipeCard,
@@ -1218,9 +1218,9 @@ async function extractRecipe(
     }));
 
     if (admin) {
-      // Publishing to the Hub includes a moderation check (PIN-153) and then the diet check
-      // (PIN-83), each a model call. Both run after the response, so they never slow the
-      // extract down; the user's own recipe doesn't depend on either. Every full or partial
+      // Publishing to the Hub includes a moderation check (PIN-153) and then the diet and course
+      // checks (PIN-83, PIN-224), each a model call. All run after the response, so they never slow the
+      // extract down; the user's own recipe doesn't depend on them. Every full or partial
       // extraction logs whether it went to the Hub and why not (a `hub_publish` row).
       const publishToHub = async () => {
         const publishStarted = Date.now();
@@ -1233,7 +1233,7 @@ async function extractRecipe(
           platform,
           durationMs: Date.now() - publishStarted,
         });
-        // The card's diet check (or one of its own when there is no card) also labels the cook's copy, and the
+        // The card's diet and course checks (or its own when there is no card) also label the cook's copy, and the
         // recipe is translated: a Hub card into every app language, a recipe of the cook's own into theirs (PIN-77,
         // PIN-205). Side by side: neither needs the other, and both must finish within the background time limit.
         await Promise.all([

@@ -54,6 +54,7 @@ export type LlmTaskKind =
   | 'remix_related'
   | 'appliances'
   | 'diets'
+  | 'courses'
   | 'hub_moderation'
   | 'recipe_estimates'
   | 'pantry_scan';
@@ -112,6 +113,8 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   appliances: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // Which diets a Hub card fits as written (PIN-83). Classification like appliances; follows it.
   diets: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // When to serve a recipe to guests: starter, main, side, dessert (PIN-224). Classification like diets.
+  courses: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // May this card be a public Hub page (PIN-153)? Classification over the recipe text, like diets.
   hub_moderation: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // Calories (with protein, carbs and fat, PIN-80), time, effort, cost, tags and metric/spoons after

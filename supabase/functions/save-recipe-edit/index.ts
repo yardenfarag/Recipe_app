@@ -40,7 +40,7 @@ import {
   type SaveRecipeEditRequest,
   type SaveRecipeEditResult,
 } from '../_shared/recipes/recipeEditTypes.ts';
-import { labelSavedRecipe } from '../_shared/recipes/enrich/recipeDietsOnSave.ts';
+import { labelSavedRecipe, missingLabels } from '../_shared/recipes/enrich/recipeLabelsOnSave.ts';
 import { runRecipeRecalculation } from '../_shared/recipes/recipeRecalc.ts';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
@@ -124,7 +124,7 @@ handler(
         throw saveFailed;
       }
 
-      labelDietsInBackground(admin, user.id, saved);
+      labelInBackground(admin, user.id, saved);
       return startRecalculation(admin, user.id, saved, pending, startedAt, reservation, request.mode);
     } catch (err) {
       if (err instanceof HttpError) throw err;
@@ -156,15 +156,18 @@ async function retry(admin: Db, userId: string, recipeId: string): Promise<SaveR
 }
 
 /**
- * A written recipe, or one whose ingredients changed (the database clears its diets then), is checked for the diets
- * it fits, after the response (PIN-77). One small model call; the meal plan uses the answer.
+ * A written recipe, or one whose ingredients changed (the database clears its labels then), is checked for the diets
+ * it fits (PIN-77) and its course (PIN-224), after the response. One small model call for each label it lacks.
  */
-function labelDietsInBackground(admin: Db, userId: string, saved: Row): void {
-  if (saved.diets != null || typeof saved.id !== 'string') return;
+function labelInBackground(admin: Db, userId: string, saved: Row): void {
+  if (typeof saved.id !== 'string' || missingLabels(saved).length === 0) return;
   const run = labelSavedRecipe(admin, userId, saved.id, {
     title: saved.title,
     ingredients: saved.ingredients,
     instructions: saved.instructions,
+    servings: saved.servings,
+    diets: saved.diets,
+    courses: saved.courses,
   });
   if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(run);
 }
