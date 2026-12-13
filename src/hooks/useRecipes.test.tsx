@@ -2,7 +2,7 @@
  * The Library opens on the phone's saved copy, then takes the server's (PIN-198).
  * React Native Testing Library v14: renderHook is async, always await it.
  */
-import { QueryClientProvider } from '@tanstack/react-query';
+import { notifyManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import { useEffect, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +49,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const keep = (recipes: Recipe[], total = recipes.length) =>
   queryClient.setQueryData<LibraryData>(libraryKey('user-1', 'en'), { recipes, total, wholeAt: Date.now() });
 const titles = (recipes: Recipe[]) => recipes.map((row) => row.title);
+
+// TanStack Query tells the screen about a change from a timer, which can fire after act() is done on a busy machine.
+// Told at once, the screen is up to date when act() returns.
+notifyManager.setScheduler((notify) => notify());
 
 beforeEach(() => {
   vi.clearAllMocks();
