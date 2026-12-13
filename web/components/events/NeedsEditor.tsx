@@ -78,8 +78,8 @@ export function NeedsEditor({ needs, people, onChange }: { needs: EventNeed[]; p
         </ul>
       ) : null}
       {needs.some((need) => need.guests != null) ? <p className="text-sm leading-relaxed text-muted">{t("events.needs.someHint")}</p> : null}
-      <Button variant="outline" className="self-start" trackId="events.need.add" disabled={needs.length >= MAX_EVENT_NEEDS} onClick={() => setAdding(true)}>
-        <Plus aria-hidden className="h-[18px] w-[18px]" />
+      <Button variant="outline" className="h-auto min-h-12 max-w-full self-start py-2 text-start whitespace-normal" trackId="events.need.add" disabled={needs.length >= MAX_EVENT_NEEDS} onClick={() => setAdding(true)}>
+        <Plus aria-hidden className="h-[18px] w-[18px] shrink-0" />
         {t("events.needs.add")}
       </Button>
       <Dialog open={adding} onOpenChange={setAdding}>

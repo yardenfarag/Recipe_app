@@ -77,7 +77,7 @@ export function EventForm({
       }}
       className="flex flex-col gap-4"
     >
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <SettingsCard title={t("events.setup.event")}>
             <div className="flex flex-col gap-4">
