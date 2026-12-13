@@ -2,6 +2,7 @@
  * What auth needs on the web beyond the shared calls (shared/lib/supabase/auth.ts): Google through a full-page
  * redirect, reset links that return to this site, and sign-out.
  */
+import { forgetPerUser } from "@shared/lib/perUser";
 import { friendlyAuthError, requestPasswordReset as requestSharedPasswordReset } from "@shared/lib/supabase/auth";
 
 import { flushActivity, logAuth } from "@/lib/activity/activityLog";
@@ -36,8 +37,9 @@ export async function signOut(): Promise<void> {
   await flushActivity();
   const { error } = await getSupabase().auth.signOut();
   if (error) throw error;
-  // The Library's recipes are kept in memory between visits; they don't outlast the session.
+  // Recipes, collections, the list, the pantry and the plan are kept in memory between visits; they don't outlast the session.
   forgetLibrary();
+  forgetPerUser();
   // Nor does the copy of the pantry Tonight's pick reads (PIN-195).
   forgetPantry();
 }

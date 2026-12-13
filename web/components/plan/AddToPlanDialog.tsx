@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { planChanged } from "@shared/lib/mealPlan/planChanged";
 import { addDays, mealsOfDay, toPlanDate } from "@shared/lib/mealPlan/week";
 import { fetchCloudKitchenProfile } from "@shared/lib/supabase/kitchen";
 import { fetchMealPlanPrefs, fetchMealPlanWithTitles, replacePlanMeal } from "@shared/lib/supabase/mealPlan";
@@ -43,8 +44,6 @@ function Body({ recipe, title, onDone }: { recipe: Recipe; title: string; onDone
   const [meals, setMeals] = useState<PlanMeal[]>(["breakfast", "lunch", "dinner"]);
   const [servings, setServings] = useState(recipe.servings > 0 ? recipe.servings : 2);
   const [picked, setPicked] = useState<{ date: string; meal: PlanMeal } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const userId = user?.id;
 
   useEffect(() => {
@@ -74,21 +73,16 @@ function Body({ recipe, title, onDone }: { recipe: Recipe; title: string; onDone
   const at = (date: string, meal: PlanMeal) => planned?.find((row) => row.date === date && row.meal === meal) ?? null;
   const replacing = picked ? at(picked.date, picked.meal) : null;
 
-  async function add() {
-    if (!userId || !picked) {
-      setError(t("plan.add.pick"));
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await replacePlanMeal(userId, { date: picked.date, meal: picked.meal, recipeId: recipe.id, servings }, replacing);
-      showToast(t("plan.add.done"));
-      onDone();
-    } catch {
-      setError(t("plan.add.failed"));
-      setBusy(false);
-    }
+  function add() {
+    if (!userId || !picked) return;
+    replacePlanMeal(userId, { date: picked.date, meal: picked.meal, recipeId: recipe.id, servings }, replacing).then(
+      () => {
+        planChanged();
+        showToast(t("plan.add.done"));
+      },
+      () => showToast(t("plan.add.failed"), "error"),
+    );
+    onDone();
   }
 
   return (
@@ -99,11 +93,11 @@ function Body({ recipe, title, onDone }: { recipe: Recipe; title: string; onDone
       footer={
         <>
           <DialogClose asChild>
-            <Button variant="ghost" trackId="plan.add.cancel" disabled={busy}>
+            <Button variant="ghost" trackId="plan.add.cancel">
               {t("common.cancel")}
             </Button>
           </DialogClose>
-          <Button trackId="plan.add.confirm" busy={busy} disabled={!picked} onClick={() => void add()}>
+          <Button trackId="plan.add.confirm" disabled={!picked} onClick={add}>
             {picked ? t("plan.add.addTo", { slot: `${dayLabel(picked.date)} · ${t(`plan.meals.${picked.meal}`)}` }) : t("plan.add.title")}
           </Button>
         </>
@@ -176,11 +170,6 @@ function Body({ recipe, title, onDone }: { recipe: Recipe; title: string; onDone
             </table>
           </div>
           {replacing ? <p className="text-sm text-muted">{t("plan.add.replaces", { title: replacing.title })}</p> : null}
-          {error ? (
-            <p role="alert" className="text-sm font-medium text-danger">
-              {error}
-            </p>
-          ) : null}
         </div>
       )}
     </DialogContent>

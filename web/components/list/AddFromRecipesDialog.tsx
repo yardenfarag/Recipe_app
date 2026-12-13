@@ -20,7 +20,6 @@ import { ErrorState } from "@/components/ui/States";
 import { useCollections } from "@/lib/library/useCollections";
 import { useRecipes } from "@/lib/library/useRecipes";
 import { ingredientChoices, initialSelection } from "@/lib/list/ingredientChoices";
-import type { AddToListResult } from "@/lib/list/shoppingListSync";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
@@ -36,12 +35,12 @@ export function AddFromRecipesDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd: (items: ShoppingListIncomingItem[]) => Promise<AddToListResult>;
+  onAdd: (items: ShoppingListIncomingItem[]) => Promise<{ addedCount: number; mergedCount: number }>;
 }) {
   return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <Body onAdd={onAdd} onDone={() => onOpenChange(false)} /> : null}</Dialog>;
 }
 
-function Body({ onAdd, onDone }: { onAdd: (items: ShoppingListIncomingItem[]) => Promise<AddToListResult>; onDone: () => void }) {
+function Body({ onAdd, onDone }: { onAdd: (items: ShoppingListIncomingItem[]) => Promise<{ addedCount: number; mergedCount: number }>; onDone: () => void }) {
   const { t } = useTranslation();
   const { language } = useLanguage();
   const { system } = useMeasurementSystem();

@@ -1,23 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { hubAvoidOf } from '@shared/lib/hubAvoid';
 import type { LibraryOnlyStatus, PlanReason } from '@shared/lib/mealPlan/fillWeek';
-import { fillAndSavePlan, libraryStatusFor, type FillOutcome, type FillRequest } from '@shared/lib/mealPlan/planner';
-import { cleanMealPlanPrefs, mealsOfDay, weekendFor, type PlanWeek } from '@shared/lib/mealPlan/week';
+import { onPlanChanged } from '@shared/lib/mealPlan/planChanged';
+import { libraryStatusFor, type FillOutcome, type FillRequest } from '@shared/lib/mealPlan/planner';
+import { createPlanStore, type EntryChange, type FillOptions, type PlanStore } from '@shared/lib/mealPlan/planStore';
+import { cleanMealPlanPrefs, mealsOfDay, type PlanWeek } from '@shared/lib/mealPlan/week';
 import { pantryHomeNames } from '@shared/lib/pantry';
-import { fetchHubCards } from '@shared/lib/supabase/cookingHub';
-import { fetchCloudKitchenProfile } from '@shared/lib/supabase/kitchen';
-import {
-  deleteMealPlanEntries,
-  fetchMealPlan,
-  fetchMealPlanPrefs,
-  saveMealPlanPrefs,
-  updateMealPlanEntry,
-} from '@shared/lib/supabase/mealPlan';
+import { perUser } from '@shared/lib/perUser';
+import { fetchMealPlanPrefs, saveMealPlanPrefs } from '@shared/lib/supabase/mealPlan';
 import type { MealPlanEntry, MealPlanPrefs, PlanMeal } from '@shared/types/mealPlan';
 import type { Recipe } from '@shared/types/recipe';
-import type { RecipeCard } from '@shared/types/recipeCard';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useKitchenProfile } from '@/hooks/useKitchenProfile';
@@ -25,14 +19,26 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { usePantry } from '@/hooks/usePantry';
 import { useRecipes } from '@/hooks/useRecipes';
 import { useStaples } from '@/hooks/useStaples';
+import { EMPTY_KITCHEN_PROFILE } from '@/lib/kitchenProfile';
 import { scheduleMealReminders } from '@/lib/mealPlanReminders';
 
-const HUB_POOL = 240;
+/** The weeks of the signed-in person's plan opened so far, by their first day. */
+const weeksFor = perUser(() => new Map<string, PlanStore>());
+
+function planStoreFor(userId: string, first: string, last: string): PlanStore {
+  const weeks = weeksFor(userId);
+  const store = weeks.get(first) ?? createPlanStore(userId, first, last);
+  weeks.set(first, store);
+  return store;
+}
+const noWeek = () => null;
+const never = () => () => undefined;
 
 /**
  * One week of the signed-in cook's meal plan (PIN-77), and filling it: the same shared planner as the web
- * (shared/lib/mealPlan/planner), fed with the cook's recipes, kitchen profile and what is at home. After every
- * change the phone's reminders for the coming days are scheduled again.
+ * (shared/lib/mealPlan/planner), fed with the cook's recipes, kitchen profile and what is at home. Changes show at
+ * once and are put back if saving fails (shared/lib/mealPlan/planStore.ts, PIN-199); the promise then rejects, for the
+ * screen to say so. After every change the phone's reminders for the coming days are scheduled again.
  */
 export function useMealPlan(week: PlanWeek) {
   const { t } = useTranslation();
@@ -40,16 +46,26 @@ export function useMealPlan(week: PlanWeek) {
   const userId = user?.id ?? null;
   const { language } = useLanguagePreference();
   const { recipes, loading: recipesLoading, hasMore, error: recipesError, ensureAllLoaded, refresh: refreshRecipes } = useRecipes({ paged: true });
-  const { profile } = useKitchenProfile();
+  const { profile, loading: profileLoading, reload: reloadProfile } = useKitchenProfile();
+  // This screen stays open behind Settings: allergies changed there count from the next swap on.
+  const visited = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (visited.current) void reloadProfile();
+      visited.current = true;
+    }, [reloadProfile]),
+  );
   const { staples } = useStaples();
   const { items: pantryItems } = usePantry();
-  const [entries, setEntries] = useState<MealPlanEntry[] | null>(null);
-  const [failed, setFailed] = useState(false);
   const [prefs, setPrefs] = useState<MealPlanPrefs>(() => cleanMealPlanPrefs(null));
   const [reasons, setReasons] = useState<Record<string, PlanReason>>({});
-  const hubPool = useRef<{ key: string; cards: RecipeCard[] } | null>(null);
   const first = week.days[0];
   const last = week.days[6];
+  const store = useMemo(() => (userId ? planStoreFor(userId, first, last) : null), [first, last, userId]);
+  const entries = useSyncExternalStore(store?.subscribe ?? never, store?.get ?? noWeek);
+  /** The week that couldn't be read. One that is on screen already stays there. */
+  const [failedStore, setFailedStore] = useState<PlanStore | null>(null);
+  const failed = entries == null && store != null && failedStore === store;
 
   useEffect(() => {
     if (hasMore) void ensureAllLoaded();
@@ -73,19 +89,22 @@ export function useMealPlan(week: PlanWeek) {
     [],
   );
 
-  const load = useCallback(async () => {
-    if (!userId) return;
+  /** False when the week couldn't be read. What was on screen is still there then. */
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!store) return true;
+    setFailedStore(null);
     try {
-      setEntries(await fetchMealPlan(first, last));
-      setFailed(false);
+      await store.refresh();
+      return true;
     } catch {
-      setFailed(true);
+      setFailedStore(store);
+      return false;
     }
-  }, [first, last, userId]);
+  }, [store]);
 
   useEffect(() => {
-    setEntries(null);
     void load();
+    return onPlanChanged(() => void load());
   }, [load]);
 
   useEffect(() => {
@@ -127,100 +146,65 @@ export function useMealPlan(week: PlanWeek) {
     [userId],
   );
 
+  // Null while it isn't known (or couldn't be read): a swap then waits for the saved one.
+  const known = profileLoading || profile === EMPTY_KITCHEN_PROFILE ? null : profile;
+
   /**
-   * Fills the plan and then shows it. `showWhen` decides when the week on screen catches up: the "Plan my week"
-   * sheet holds it until the sheet has gone (iOS stall, PIN-207). By default it happens before `fill` resolves.
+   * Fills (or reshuffles) the chosen days and meals and saves the result. With `showWhen`, the week on screen catches
+   * up when it says so: the "Plan my week" sheet holds it until the sheet has gone (iOS stall, PIN-207).
    */
   const fill = useCallback(
-    async (
-      request: FillRequest,
-      onlySlot?: { date: string; meal: PlanMeal },
-      exclude: string[] = [],
-      showWhen?: (show: () => void) => void,
-    ): Promise<FillOutcome> => {
-      if (!userId || !entries) return { filled: 0, empty: 0, reasons: {}, savedHubRecipes: false };
+    async (request: FillRequest, options: FillOptions = {}): Promise<FillOutcome> => {
+      if (!store) return { filled: 0, empty: 0, reasons: {}, savedHubRecipes: false };
       // The whole Library first: planning from a part of it would bring in Hub recipes the cook already has.
       await whenLibraryLoaded();
-      // The kitchen profile as saved now. If it can't be read, the fill fails: never plan without the allergies.
-      const kitchen = await fetchCloudKitchenProfile(userId);
-      const kitchenAvoid = { allergies: kitchen.allergies, otherAllergies: kitchen.otherAllergies, dislikes: kitchen.dislikes };
-      const hubKey = JSON.stringify([kitchen.diets, kitchenAvoid]);
-      const outcome = await fillAndSavePlan(
-        {
-          userId,
-          entries,
-          recipes: libraryRef.current,
-          avoid: kitchenAvoid,
-          diets: kitchen.diets,
-          homeNames,
-          weekend: weekendFor(language),
-          language,
-          defaultServings: kitchen.defaultServings ?? 2,
-          hubCards: async () => {
-            if (hubPool.current?.key !== hubKey) {
-              const { cards } = await fetchHubCards({
-                diets: kitchen.diets,
-                avoid: hubAvoidOf(kitchenAvoid),
-                sort: 'popular',
-                limit: HUB_POOL,
-                includeCount: false,
-              });
-              hubPool.current = { key: hubKey, cards };
-            }
-            return hubPool.current.cards;
+      let before: Record<string, PlanReason> | null = null;
+      const explain = (next: Record<string, PlanReason>) =>
+        setReasons((previous) => {
+          before = previous;
+          return { ...previous, ...next };
+        });
+      const outcome = await store
+        .fill(
+          request,
+          { recipes: libraryRef.current, homeNames, language },
+          {
+            ...options,
+            known,
+            onShown: (next) => {
+              explain(next);
+              options.onShown?.(next);
+            },
           },
-        },
-        request,
-        onlySlot,
-        exclude,
-      );
-      const show = async () => {
-        setReasons((previous) => ({ ...previous, ...outcome.reasons }));
+        )
+        .catch((caught: unknown) => {
+          if (before) setReasons(before);
+          throw caught;
+        });
+      const finish = () => {
+        explain(outcome.reasons);
         if (outcome.savedHubRecipes) void refreshRecipes();
-        await load();
       };
-      if (showWhen) showWhen(() => void show());
-      else await show();
+      if (options.showWhen) options.showWhen(finish);
+      else finish();
       return outcome;
     },
-    [entries, homeNames, language, load, refreshRecipes, userId, whenLibraryLoaded],
+    [homeNames, known, language, refreshRecipes, store, whenLibraryLoaded],
   );
 
+  /** Another recipe for one meal. Its leftovers go with it. `onShown`: it is on screen, though maybe not saved yet. */
   const shuffle = useCallback(
-    (entry: MealPlanEntry) =>
+    (entry: MealPlanEntry, onShown?: () => void) =>
       fill(
         { days: [entry.date], meals: [entry.meal], mode: 'reshuffle', useHub: prefs.useHub, leftovers: false, adjust: {} },
-        { date: entry.date, meal: entry.meal },
-        [entry.recipeId],
+        // Another recipe: never the one being replaced.
+        { onlySlot: { date: entry.date, meal: entry.meal }, exclude: [entry.recipeId], onShown },
       ),
     [fill, prefs.useHub],
   );
 
-  const change = useCallback(
-    async (entry: MealPlanEntry, patch: { locked?: boolean; cookedAt?: string | null }) => {
-      setEntries((current) => current?.map((row) => (row.id === entry.id ? { ...row, ...patch } : row)) ?? current);
-      try {
-        await updateMealPlanEntry(entry.id, patch);
-      } catch (caught) {
-        await load();
-        throw caught;
-      }
-    },
-    [load],
-  );
-
-  const remove = useCallback(
-    async (entry: MealPlanEntry) => {
-      setEntries((current) => current?.filter((row) => row.id !== entry.id && row.leftoverOf !== entry.id) ?? current);
-      try {
-        await deleteMealPlanEntries([entry.id]);
-      } catch (caught) {
-        await load();
-        throw caught;
-      }
-    },
-    [load],
-  );
+  const change = useCallback(async (entry: MealPlanEntry, patch: EntryChange) => store?.change(entry.id, patch), [store]);
+  const remove = useCallback(async (entry: MealPlanEntry) => store?.remove(entry.id), [store]);
 
   const recipeFor = useCallback((entry: MealPlanEntry): Recipe | null => recipesById.get(entry.recipeId) ?? null, [recipesById]);
 

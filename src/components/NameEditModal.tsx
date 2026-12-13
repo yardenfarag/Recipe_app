@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -7,12 +7,11 @@ import { TextInput } from '@/components/text-input';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { HAIRLINE, Radii } from '@/components/ui/tokens';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
-import { saveFailedText } from '@/lib/failureText';
 import { logTap } from '@/lib/interactionLog';
-import { translateAppError } from '@shared/lib/translateAppError';
 
 interface NameEditModalProps {
   visible: boolean;
@@ -20,7 +19,10 @@ interface NameEditModalProps {
   initialValue: string;
   placeholder?: string;
   onClose: () => void;
-  onSave: (name: string) => Promise<void>;
+  /** Why a name can't be used, or null. It shows under the field, and the sheet stays. */
+  validate?: (name: string) => string | null;
+  /** The new name, once the sheet has gone (iOS stall, PIN-207). Shows it and saves it; says so if that fails (PIN-199). */
+  onSave: (name: string) => void;
   /** Extra content below the field (e.g. delete action). */
   footer?: ReactNode;
   /** Prefix for admin Activity log ids ('.cancel', '.save', '.submit'). */
@@ -34,6 +36,7 @@ export function NameEditModal({
   initialValue,
   placeholder,
   onClose,
+  validate,
   onSave,
   footer,
   trackId = 'name_edit',
@@ -42,36 +45,33 @@ export function NameEditModal({
   const { colors } = useThemePreference();
   const type = useTypography();
   const [draft, setDraft] = useState(initialValue);
-  const [saving, setSaving] = useState(false);
+  const sheetGone = useAfterSheetDismiss();
+  const done = useRef(false);
+  useEffect(() => {
+    if (visible) done.current = false;
+  }, [visible]);
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     setDraft(initialValue);
-    setSaving(false);
     setError(null);
   }, [visible, initialValue]);
 
-  async function handleSave() {
-    const trimmed = draft.trim();
-    if (!trimmed) {
-      setError(t('library.nameRequired'));
-      announce(t('library.nameRequired'));
+  function handleSave() {
+    const name = draft.trim();
+    const problem = name ? (validate?.(name) ?? null) : t('library.nameRequired');
+    if (problem) {
+      setError(problem);
+      announce(problem);
       return;
     }
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(trimmed);
-      onClose();
-    } catch (err) {
-      const message = saveFailedText(err, t, translateAppError(err, t, 'library.couldNotSave'));
-      setError(message);
-      announce(message);
-    } finally {
-      setSaving(false);
-    }
+    // A second tap while the sheet slides away.
+    if (done.current) return;
+    done.current = true;
+    sheetGone.run(() => onSave(name));
+    onClose();
   }
 
   return (
@@ -79,10 +79,11 @@ export function NameEditModal({
       trackId={`${trackId}.sheet`}
       visible={visible}
       onClose={onClose}
+      onDismiss={sheetGone.onDismiss}
       title={title}
       showCloseButton={false}
       headerLeft={
-        <Button variant="ghost" size="sm" trackId={`${trackId}.cancel`} disabled={saving} onPress={onClose}>
+        <Button variant="ghost" size="sm" trackId={`${trackId}.cancel`} onPress={onClose}>
           {t('common.cancel')}
         </Button>
       }
@@ -91,9 +92,8 @@ export function NameEditModal({
           variant="secondary"
           size="sm"
           trackId={`${trackId}.save`}
-          busy={saving}
           accessibilityLabel={t('common.save')}
-          onPress={() => void handleSave()}
+          onPress={handleSave}
         >
           {t('common.save')}
         </Button>
@@ -129,7 +129,7 @@ export function NameEditModal({
           returnKeyType="done"
           onSubmitEditing={() => {
             logTap(`${trackId}.submit`);
-            void handleSave();
+            handleSave();
           }}
         />
         {error ? (

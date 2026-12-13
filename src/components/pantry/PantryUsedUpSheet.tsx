@@ -7,11 +7,11 @@ import { SheetModal } from '@/components/SheetModal';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { HAIRLINE } from '@/components/ui/tokens';
-import { setPantryCache } from '@/hooks/usePantry';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
+import { pantryFor } from '@/hooks/usePantry';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { saveFailedText } from '@/lib/failureText';
+import { toastSaveFailed } from '@/lib/failureText';
 import { pantryItemsUsedBy } from '@shared/lib/pantry';
-import { deletePantryItems, fetchPantryItems } from '@shared/lib/supabase/pantry';
 import { showToast } from '@shared/lib/toast';
 import type { PantryItem } from '@shared/types/pantry';
 import type { Recipe } from '@shared/types/recipe';
@@ -39,18 +39,19 @@ export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId }: Pan
   const [items, setItems] = useState<PantryItem[] | null>(null);
   const [ready, setReady] = useState(false);
   const [ticked, setTicked] = useState<Set<string>>(() => new Set());
-  const [removing, setRemoving] = useState(false);
+  const sheetGone = useAfterSheetDismiss();
   const ingredientsRef = useRef(ingredients);
   ingredientsRef.current = ingredients;
 
   useEffect(() => {
     if (trigger === 0) return;
     let active = true;
-    void fetchPantryItems()
-      .then((pantry) => {
+    const pantry = pantryFor(userId);
+    void pantry
+      .refresh()
+      .then(() => {
         if (!active) return;
-        setPantryCache(userId, pantry);
-        const used = pantryItemsUsedBy({ ingredients: ingredientsRef.current }, pantry);
+        const used = pantryItemsUsedBy({ ingredients: ingredientsRef.current }, pantry.get());
         if (used.length === 0) return;
         setTicked(new Set());
         setItems(used);
@@ -77,22 +78,19 @@ export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId }: Pan
     setReady(false);
   }
 
-  async function remove() {
-    if (removing || ticked.size === 0) return;
-    setRemoving(true);
+  /** Out of the pantry and closed at once; a toast says how saving went. */
+  function remove() {
     const ids = [...ticked];
-    try {
-      await deletePantryItems(ids);
-      showToast(t('pantry.usedUp.removed', { count: ids.length }));
-      void fetchPantryItems()
-        .then((pantry) => setPantryCache(userId, pantry))
-        .catch(() => {});
-      close();
-    } catch (err) {
-      showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
-    } finally {
-      setRemoving(false);
-    }
+    if (ids.length === 0) return;
+    sheetGone.run(() => {
+      pantryFor(userId)
+        .remove(ids)
+        .then(
+          () => showToast(t('pantry.usedUp.removed', { count: ids.length })),
+          (err) => toastSaveFailed(err, t, t('pantry.saveFailed')),
+        );
+    });
+    close();
   }
 
   function toggle(id: string) {
@@ -109,6 +107,7 @@ export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId }: Pan
       trackId="pantry_used_up.sheet"
       visible={Boolean(items) && ready && !blocked}
       onClose={close}
+      onDismiss={sheetGone.onDismiss}
       title={t('pantry.usedUp.title')}
       footer={
         <View style={{ gap: 8, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: HAIRLINE, borderColor: colors.border }}>
@@ -116,8 +115,7 @@ export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId }: Pan
             trackId="pantry_used_up.remove"
             fullWidth
             disabled={ticked.size === 0}
-            busy={removing}
-            onPress={() => void remove()}
+            onPress={remove}
           >
             {t('pantry.usedUp.remove', { count: ticked.size })}
           </Button>

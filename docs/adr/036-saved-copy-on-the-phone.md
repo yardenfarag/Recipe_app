@@ -23,6 +23,6 @@ The phone app opened on a spinner and read the Library from the server every tim
 ## Consequences
 
 - Change `buster` in `persistOptions` whenever the shape of `LibraryData` changes. An older copy is then dropped, not misread.
-- Code that changes a recipe must tell the copy (`patchSavedRecipe`, `rememberRecipe`, `forgetSavedRecipe`), or the Library shows the old one until the next read.
+- Code that changes a recipe must tell the copy (`patchSavedRecipe`, `rememberRecipe`, `forgetSavedRecipe`), or the Library shows the old one until the next read. A change that shows before it is saved goes through `recipeChangesFor` or `showRecipeChange` (ADR 037).
 - Recipe photos come from `expo-image`, whose own disk cache keeps the ones already seen. A cover never shown on this phone stays a placeholder offline.
 - Time to the first recipes is logged once per start as `library.first_shown`, with `ms` and `source` (`saved` or `network`).

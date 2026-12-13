@@ -22,7 +22,8 @@ export type ShoppingItemRowProps = {
   /** How many lines share this name. Above 1 shows the "also listed" badge, which offers to combine them. */
   duplicateCount: number;
   onToggle: (item: ShoppingListItem) => void;
-  onSave: (item: ShoppingListItem, patch: ItemPatch) => Promise<void>;
+  /** Shows the change and saves it; the row closes at once. */
+  onSave: (item: ShoppingListItem, patch: ItemPatch) => void;
   onRemove: (item: ShoppingListItem) => void;
   onKeepAtHome: (item: ShoppingListItem) => void;
   onCombine: (item: ShoppingListItem) => void;
@@ -191,9 +192,8 @@ function EditRow({ item, onSave, onDone }: ShoppingItemRowProps & { onDone: () =
   const [quantityText, setQuantityText] = useState(item.quantity != null ? String(item.quantity) : "");
   const [unit, setUnit] = useState(item.unit ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  async function save(event: FormEvent) {
+  function save(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) {
       setError(t("list.enterItemName"));
@@ -204,13 +204,8 @@ function EditRow({ item, onSave, onDone }: ShoppingItemRowProps & { onDone: () =
       setError(t("list.positiveQuantity"));
       return;
     }
-    setBusy(true);
-    try {
-      await onSave(item, { name: name.trim(), quantity: quantity.quantity, unit: unit.trim() ? unit.trim() : null });
-      onDone();
-    } catch {
-      setBusy(false); // The page says what went wrong; the edit stays open to try again.
-    }
+    onSave(item, { name: name.trim(), quantity: quantity.quantity, unit: unit.trim() ? unit.trim() : null });
+    onDone();
   }
 
   const field =
@@ -219,7 +214,7 @@ function EditRow({ item, onSave, onDone }: ShoppingItemRowProps & { onDone: () =
   return (
     <li className="rounded-2xl bg-element p-2">
       <form
-        onSubmit={(event) => void save(event)}
+        onSubmit={save}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -274,10 +269,9 @@ function EditRow({ item, onSave, onDone }: ShoppingItemRowProps & { onDone: () =
             label={t("common.save")}
             trackId="shopping_list.edit.save"
             icon={<Check className="h-5 w-5" />}
-            disabled={busy}
             className="text-primary-text hover:text-primary-text"
           />
-          <IconButton label={t("common.cancel")} trackId="shopping_list.edit.cancel" icon={<X className="h-5 w-5" />} onClick={onDone} disabled={busy} />
+          <IconButton label={t("common.cancel")} trackId="shopping_list.edit.cancel" icon={<X className="h-5 w-5" />} onClick={onDone} />
         </div>
       </form>
       {error ? (

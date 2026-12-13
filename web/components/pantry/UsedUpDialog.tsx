@@ -4,13 +4,14 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { deletePantryItems } from "@shared/lib/supabase/pantry";
 import { showToast } from "@shared/lib/toast";
 import type { PantryItem } from "@shared/types/pantry";
 
+import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { cn } from "@/lib/cn";
+import { pantryFor } from "@/lib/pantry/usePantry";
 
 /**
  * After "I cooked this" (PIN-181): the pantry items the recipe used, none ticked, to take out what ran out. A pantry
@@ -26,20 +27,17 @@ export function UsedUpDialog({ items, onClose }: { items: PantryItem[] | null; o
 
 function Body({ items, onClose }: { items: PantryItem[]; onClose: () => void }) {
   const { t } = useTranslation();
+  const userId = useAuth().user?.id;
   const [gone, setGone] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
 
-  async function remove() {
-    setBusy(true);
-    try {
-      await deletePantryItems([...gone]);
-      showToast(t("pantry.usedUp.removed", { count: gone.size }));
-      onClose();
-    } catch {
-      showToast(t("pantry.saveFailed"), "error");
-    } finally {
-      setBusy(false);
-    }
+  /** Closes at once; only a failure needs a word later. */
+  function remove() {
+    if (!userId) return;
+    showToast(t("pantry.usedUp.removed", { count: gone.size }));
+    onClose();
+    pantryFor(userId)
+      .remove([...gone])
+      .catch(() => showToast(t("pantry.saveFailed"), "error"));
   }
 
   return (
@@ -48,10 +46,10 @@ function Body({ items, onClose }: { items: PantryItem[]; onClose: () => void }) 
       description={t("pantry.usedUp.body")}
       footer={
         <>
-          <Button variant="ghost" trackId="pantry.used_up.skip" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" trackId="pantry.used_up.skip" onClick={onClose}>
             {t("pantry.usedUp.skip")}
           </Button>
-          <Button trackId="pantry.used_up.remove" busy={busy} disabled={gone.size === 0} onClick={() => void remove()}>
+          <Button trackId="pantry.used_up.remove" disabled={gone.size === 0} onClick={remove}>
             {t("pantry.usedUp.remove", { count: gone.size })}
           </Button>
         </>

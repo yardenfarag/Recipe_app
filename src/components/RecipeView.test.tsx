@@ -32,7 +32,8 @@ const h = vi.hoisted(() => {
     buttons,
     standIn,
     kitchen: { allergies: [], otherAllergies: [], dislikes: [] as string[] },
-    addFromRecipe: vi.fn(async () => ({ items: [], alreadyOnList: [] as string[] })),
+    tag: vi.fn(async () => undefined),
+    addFromRecipe: vi.fn(() => ({ alreadyOnList: [] as string[], saved: Promise.resolve() })),
     showToast: vi.fn(),
     remixReady: vi.fn(),
     cooked: vi.fn(),
@@ -152,8 +153,9 @@ vi.mock('@/lib/haptics', () => ({
     remixApplied: vi.fn(),
   },
 }));
-vi.mock('@/lib/guestRecipes', () => ({ isFirstGuestCookEver: h.isFirstGuestCookEver, setGuestRecipeTags: vi.fn() }));
-vi.mock('@/lib/recipeCache', () => ({ patchSavedRecipe: vi.fn() }));
+vi.mock('@/lib/guestRecipes', () => ({ isFirstGuestCookEver: h.isFirstGuestCookEver }));
+vi.mock('@/lib/recipeChanges', () => ({ recipeChangesFor: () => ({ tag: h.tag }) }));
+vi.mock('@/lib/network', () => ({ isOffline: () => false }));
 vi.mock('@/lib/recipeVideo', () => ({
   getRecipePlatformLabel: () => '',
   getRecipeVideoInfo: () => ({ mode: 'none' }),
@@ -166,7 +168,7 @@ vi.mock('@/lib/supabase/repairRecipe', () => ({
   settleRepairRecipe: vi.fn(),
 }));
 vi.mock('@shared/lib/supabase/recipeShare', () => ({ createRecipeShare: vi.fn() }));
-vi.mock('@shared/lib/supabase/recipes', () => ({ isFirstCookEver: h.isFirstCookEver, setRecipeTags: vi.fn() }));
+vi.mock('@shared/lib/supabase/recipes', () => ({ isFirstCookEver: h.isFirstCookEver }));
 vi.mock('@shared/lib/supabase/client', () => ({ supabase: {} }));
 vi.mock('@shared/lib/toast', () => ({ showToast: h.showToast }));
 
@@ -445,6 +447,29 @@ describe('RecipeView: adding to the shopping list', () => {
     await doing(() => h.seen.AddToShoppingListModal.onConfirm([cheddar]));
 
     expect(h.addFromRecipe).toHaveBeenCalledWith([expect.objectContaining({ name: 'cheddar', quantity: 227, unit: 'g' })], 'r1');
+  });
+
+  it('says so when they could not be saved', async () => {
+    await open({ translated: false });
+    h.addFromRecipe.mockReturnValueOnce({ alreadyOnList: [], saved: Promise.reject(new Error('no')) });
+    await doing(() => h.seen.AddToShoppingListModal.onConfirm([{ name: 'salt', quantity: 1, unit: 'tsp' }]));
+
+    expect(h.showToast).toHaveBeenCalledWith(expect.stringContaining('addToList.failed'), 'error');
+  });
+});
+
+describe('RecipeView: tags', () => {
+  it('show at once, and go back when they could not be saved', async () => {
+    await open({ translated: false });
+    const before = h.seen.EditTagsModal.tags;
+    let fail: (err: Error) => void = () => undefined;
+    h.tag.mockReturnValueOnce(new Promise<undefined>((_, reject) => (fail = reject)));
+    await doing(() => h.seen.EditTagsModal.onSave(['quick']));
+    expect(h.seen.EditTagsModal.tags).toEqual(['quick']);
+
+    await doing(() => fail(new Error('no')));
+    expect(h.seen.EditTagsModal.tags).toEqual(before);
+    expect(h.showToast).toHaveBeenCalledWith(expect.stringContaining('tags.saveFailed'), 'error');
   });
 });
 

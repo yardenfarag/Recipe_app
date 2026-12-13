@@ -8,17 +8,16 @@ import { backfillRecipeThumbnails } from '@/lib/backfillRecipeThumbnails';
 import { getGuestRecipes } from '@/lib/guestRecipes';
 import { isOffline } from '@/lib/network';
 import {
-  forgetSavedRecipe,
+  GUEST_LIBRARY,
   keepOnlyLanguage,
   libraryKey,
   needsWholeRead,
-  patchSavedRecipe,
   readFirstPage,
   readNextPage,
   readWholeLibrary,
   type LibraryData,
 } from '@/lib/recipeCache';
-import { normalizeRecipes, toggleRecipeFavorite } from '@/lib/recipeFavorites';
+import { normalizeRecipes } from '@/lib/recipeFavorites';
 import { withDisplayTitles } from '@shared/lib/recipeDisplayTitle';
 import { Recipe } from '@shared/types/recipe';
 
@@ -28,8 +27,6 @@ type UseRecipesOptions = {
 };
 
 const NO_RECIPES: Recipe[] = [];
-/** Cache-key stand-in for someone without an account; their recipes are on the phone already. */
-const GUEST = 'guest';
 /** How long the first page has the connection to itself before the rest of the Library is read for offline use. */
 const WHOLE_READ_DELAY_MS = 3000;
 
@@ -56,12 +53,12 @@ export function useRecipes(options?: UseRecipesOptions) {
   const ready = !authLoading && !(userId && migrationStatus === 'running');
 
   const query = useQuery({
-    queryKey: libraryKey(userId ?? GUEST, language),
+    queryKey: libraryKey(userId ?? GUEST_LIBRARY, language),
     queryFn: () => (userId ? readFirstPage(userId, language) : readGuestLibrary(language)),
     enabled: ready,
     // After a language change, the Library in the old language stays until the new one is here. Never another account's.
     placeholderData: (previous: LibraryData | undefined, from) =>
-      from?.queryKey[2] === (userId ?? GUEST) ? previous : undefined,
+      from?.queryKey[2] === (userId ?? GUEST_LIBRARY) ? previous : undefined,
   });
   const { data, refetch, isPlaceholderData } = query;
   const [loadingMore, setLoadingMore] = useState(false);
@@ -125,30 +122,6 @@ export function useRecipes(options?: UseRecipesOptions) {
     if (userId && fresh) keepOnlyLanguage(userId, language);
   }, [fresh, language, userId]);
 
-  const patchRecipe = useCallback(
-    (id: string, patch: Partial<Recipe>) => patchSavedRecipe(userId ?? GUEST, id, patch),
-    [userId],
-  );
-
-  const removeRecipe = useCallback((id: string) => forgetSavedRecipe(userId ?? GUEST, id), [userId]);
-
-  const toggleFavorite = useCallback(
-    async (recipe: Recipe) => {
-      const previous = recipe.is_favorite === true;
-      const next = !previous;
-      patchRecipe(recipe.id, { is_favorite: next });
-      try {
-        await toggleRecipeFavorite(recipe, next);
-        // Again, now that the server has it: a read that started before the save finished still carries the old heart.
-        patchRecipe(recipe.id, { is_favorite: next });
-      } catch (err) {
-        patchRecipe(recipe.id, { is_favorite: previous });
-        throw err;
-      }
-    },
-    [patchRecipe],
-  );
-
   const error: unknown = query.error ?? moreError;
   return {
     recipes: data?.recipes ?? NO_RECIPES,
@@ -162,8 +135,5 @@ export function useRecipes(options?: UseRecipesOptions) {
     refresh,
     loadMore,
     ensureAllLoaded,
-    patchRecipe,
-    removeRecipe,
-    toggleFavorite,
   };
 }

@@ -93,31 +93,22 @@ function Picker({
   const { t } = useTranslation();
   const { user } = useAuth();
   const [selected, setSelected] = useState(() => initialSelection(choices, staples));
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const count = choices.filter((choice) => selected.has(choice.key)).length;
 
-  async function add() {
+  /** Closes at once; a toast says how saving went (PIN-199). */
+  function add() {
     const picked = choices.filter((choice) => selected.has(choice.key)).map((choice) => choice.item);
     if (picked.length === 0) {
       setError(t("addToList.pickOne"));
       return;
     }
-    setBusy(true);
-    setError(null);
-    try {
-      const save = onAdd ?? ((items: ShoppingListIncomingItem[]) => {
-        if (!user) throw new Error(t("addToList.failed"));
-        return addToShoppingList(user.id, items, "append");
-      });
-      const result = await save(picked);
-      showToast(addedMessage(t, picked.length, result.alreadyOnList));
-      onDone();
-    } catch (caught) {
-      setError(translateAppError(caught, t, "addToList.failed"));
-    } finally {
-      setBusy(false);
-    }
+    const save = onAdd ?? ((items: ShoppingListIncomingItem[]) => (user ? addToShoppingList(user.id, items, "append") : Promise.reject(new Error("signed out"))));
+    save(picked).then(
+      (result) => showToast(addedMessage(t, picked.length, result.alreadyOnList)),
+      (caught) => showToast(translateAppError(caught, t, "addToList.failed"), "error"),
+    );
+    onDone();
   }
 
   function keep(choice: IngredientChoice) {
@@ -139,11 +130,11 @@ function Picker({
       ) : null}
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <DialogClose asChild>
-          <Button variant="ghost" trackId="add_to_list.cancel" disabled={busy}>
+          <Button variant="ghost" trackId="add_to_list.cancel">
             {t("common.cancel")}
           </Button>
         </DialogClose>
-        <Button trackId="add_to_list.add" busy={busy} disabled={count === 0} onClick={() => void add()}>
+        <Button trackId="add_to_list.add" disabled={count === 0} onClick={add}>
           {t("addToList.add", { count })}
         </Button>
       </div>

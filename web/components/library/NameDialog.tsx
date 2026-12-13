@@ -9,7 +9,7 @@ import { TextField } from "@/components/ui/TextField";
 
 /**
  * Asks for one name: a new collection, a renamed collection, a renamed recipe. `validate` returns the message to
- * show under the field (or null); `onSubmit` does the saving and may throw, which is shown the same way.
+ * show under the field (or null). The dialog closes as soon as the name is fine: `onSubmit` shows it and saves it.
  * The field is filled and selected when it opens, so typing replaces the old name.
  */
 export function NameDialog({
@@ -30,7 +30,7 @@ export function NameDialog({
   initialValue?: string;
   submitLabel: string;
   validate: (name: string) => string | null;
-  onSubmit: (name: string) => Promise<void>;
+  onSubmit: (name: string) => void;
   /** Activity-log id prefix: its buttons log `<trackId>.cancel` and `<trackId>.save`, as on mobile. */
   trackId?: string;
 }) {
@@ -68,30 +68,22 @@ function NameForm({
   initialValue: string;
   submitLabel: string;
   validate: (name: string) => string | null;
-  onSubmit: (name: string) => Promise<void>;
+  onSubmit: (name: string) => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     const message = validate(value);
     if (message) {
       setError(message);
       return;
     }
-    setBusy(true);
-    try {
-      await onSubmit(value.trim());
-      onDone();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("common.tryAgain"));
-    } finally {
-      setBusy(false);
-    }
+    onSubmit(value.trim());
+    onDone();
   }
 
   return (
@@ -112,11 +104,11 @@ function NameForm({
         />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <DialogClose asChild>
-            <Button variant="ghost" trackId={`${trackId}.cancel`} disabled={busy}>
+            <Button variant="ghost" trackId={`${trackId}.cancel`}>
               {t("common.cancel")}
             </Button>
           </DialogClose>
-          <Button type="submit" trackId={`${trackId}.save`} busy={busy}>
+          <Button type="submit" trackId={`${trackId}.save`}>
             {submitLabel}
           </Button>
         </div>

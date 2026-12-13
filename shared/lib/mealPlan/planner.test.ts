@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MealPlanEntry } from '../../types/mealPlan';
 import type { Recipe } from '../../types/recipe';
 import type { RecipeCard } from '../../types/recipeCard';
-import { fillAndSavePlan, type FillContext, type FillRequest } from './planner';
+import { pickMeals, savePicks, type FillContext, type FillRequest } from './planner';
 
 const mocks = vi.hoisted(() => ({
   order: [] as string[],
@@ -64,7 +64,10 @@ beforeEach(() => {
   });
 });
 
-describe('fillAndSavePlan', () => {
+const fillAndSavePlan = async (context: FillContext, ...asked: [FillRequest, { date: string; meal: 'dinner' }?, string[]?]) =>
+  savePicks(context, await pickMeals(context, ...asked));
+
+describe('pickMeals and savePicks', () => {
   it('saves before it deletes, and deletes only the replaced rows the new plan did not write over', async () => {
     const replaced = entry({ id: 'x', date: '2026-11-30', meal: 'dinner' });
     // Leftovers of the replaced dinner, on a day this refill doesn't cover: they go with it.
@@ -83,7 +86,7 @@ describe('fillAndSavePlan', () => {
     );
 
     expect(mocks.order).toEqual(['save', 'delete:l']);
-    expect(outcome).toMatchObject({ filled: 1, empty: 0 });
+    expect(outcome).toMatchObject({ filled: 1, empty: 0, removed: ['l'] });
   });
 
   it('keeps the old plan when the save fails', async () => {

@@ -20,6 +20,7 @@ import { readSavedSession, renewSessionNow } from '@/lib/savedSession';
 import { setSignedIn } from '@/lib/signedInFlag';
 import { createAuthActivityTracker } from '@shared/lib/authActivity';
 import { isNetworkError } from '@shared/lib/networkError';
+import { forgetPerUser } from '@shared/lib/perUser';
 import { runSingleFlight } from '@shared/lib/singleFlight';
 import { supabase } from '@/lib/supabase/client';
 
@@ -150,6 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void forgetPantryCopy().catch(() => undefined);
         // Nor does the saved copy of their Library (PIN-198).
         void forgetSavedRecipes().catch(() => undefined);
+        // Nor what the screens keep of their list, pantry, collections and plan (PIN-199).
+        forgetPerUser();
       }
 
       // What was asked for while the session couldn't be renewed.

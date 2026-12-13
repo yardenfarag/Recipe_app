@@ -4,16 +4,14 @@ import type { ShoppingListItem } from '../../types/shoppingList';
 import { syncMergedShoppingList } from './shoppingList';
 
 const mocks = vi.hoisted(() => {
-  const calls: { op: string; id?: string; row?: Record<string, unknown> }[] = [];
+  const calls: { op: string; id?: string; names?: string; row?: Record<string, unknown> }[] = [];
   const gone = new Set<string>();
   const from = vi.fn(() => ({
-    insert: (row: Record<string, unknown>) => ({
-      select: () => ({
-        single: async () => {
-          calls.push({ op: 'insert', row });
-          return { data: { id: `new-${String(row.name)}`, ...row, created_at: 'c' }, error: null };
-        },
-      }),
+    insert: (rows: Record<string, unknown>[]) => ({
+      select: async () => {
+        calls.push({ op: 'insert', names: rows.map((row) => row.name).join(',') });
+        return { data: rows.map((row) => ({ ...row, id: `new-${String(row.name)}`, created_at: 'c' })), error: null };
+      },
     }),
     update: (row: Record<string, unknown>) => ({
       eq: (_column: string, id: string) => ({
@@ -59,10 +57,10 @@ beforeEach(() => {
 describe('syncMergedShoppingList', () => {
   it('writes only the lines the merge changed, so other members\' ticks are not overwritten', async () => {
     const previous = [line('a'), line('b'), line('c')];
-    const next = [line('a'), line('b', { quantity: 3, updated_at: '2026-11-26T01:00:00.000Z' }), line('list-1', { name: 'eggs' })];
+    const next = [line('a'), line('b', { quantity: 3, updated_at: '2026-11-26T01:00:00.000Z' }), line('list-1', { name: 'eggs' }), line('list-2', { name: 'oil' })];
     const saved = await syncMergedShoppingList('me', previous, next);
-    expect(mocks.calls.map((c) => `${c.op}:${c.id ?? c.row?.name}`)).toEqual(['delete:c', 'update:b', 'insert:eggs']);
-    expect(saved.map((item) => item.id)).toEqual(['a', 'b', 'new-eggs']);
+    expect(mocks.calls.map((c) => `${c.op}:${c.id ?? c.names}`)).toEqual(['delete:c', 'update:b', 'insert:eggs,oil']);
+    expect(saved.map((item) => item.id)).toEqual(['a', 'b', 'new-eggs', 'new-oil']);
   });
 
   it('adds a changed line again when someone deleted it meanwhile, and carries on', async () => {
@@ -70,7 +68,7 @@ describe('syncMergedShoppingList', () => {
     const previous = [line('b'), line('d')];
     const next = [line('b', { quantity: 2 }), line('d', { checked: true })];
     const saved = await syncMergedShoppingList('me', previous, next);
-    expect(mocks.calls.map((c) => `${c.op}:${c.id ?? c.row?.name}`)).toEqual(['update:b', 'insert:b', 'update:d']);
+    expect(mocks.calls.map((c) => `${c.op}:${c.id ?? c.names}`)).toEqual(['update:b', 'update:d', 'insert:b']);
     expect(saved.map((item) => item.id)).toEqual(['new-b', 'd']);
   });
 

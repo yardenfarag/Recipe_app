@@ -1,132 +1,69 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { useAuth } from '@/hooks/useAuth';
 import { readPantryCopy, savePantryCopy } from '@/lib/savedPantry';
-import { fetchPantryItems } from '@shared/lib/supabase/pantry';
+import { createPantryStore } from '@shared/lib/pantryStore';
+import { perUser } from '@shared/lib/perUser';
 import type { PantryItem } from '@shared/types/pantry';
 
 export type PantryStatus = 'loading' | 'ready' | 'failed';
 
-type Cache = { userId: string; items: PantryItem[] };
-
-let cache: Cache | null = null;
-const listeners = new Set<() => void>();
-
-function notify() {
-  for (const listener of listeners) listener();
-}
-
-/** After a screen changed the pantry: every open `usePantry` shows the new list. */
-export function setPantryCache(userId: string, items: PantryItem[]): void {
-  cache = { userId, items };
-  notify();
+/**
+ * The signed-in person's pantry, one copy for every screen. Changes made with it show at once and are put back if
+ * saving fails (shared/lib/pantryStore.ts, PIN-199).
+ */
+export const pantryFor = perUser((userId) => {
+  const pantry = createPantryStore(userId);
   // Kept on the phone for Tonight's pick (PIN-195); without it, the pick is as before.
-  void savePantryCopy(userId, items).catch(() => undefined);
-}
+  pantry.subscribe(() => {
+    if (pantry.isLoaded()) void savePantryCopy(userId, pantry.get()).catch(() => undefined);
+  });
+  return pantry;
+});
 
-/** The cached pantry of this account, if one was read in this session. */
+/** A guest has no pantry: always empty, and never changed. */
+const nobodys = createPantryStore('');
+const storeOf = (userId: string | null | undefined) => (userId ? pantryFor(userId) : nobodys);
+
+/** This account's pantry, if it was read in this session. */
 export function cachedPantry(userId: string | null | undefined): PantryItem[] | null {
-  return userId && cache?.userId === userId ? cache.items : null;
-}
-
-// Pantry saves in flight on this phone. A refresh from someone else's change waits for them, so it can't bring back
-// a row the person just removed, or drop one they just added, before the save lands.
-let writesInFlight = 0;
-let reloadWaiting: string | null = null;
-
-/** Wraps a pantry save, so a household refresh (another member's change) waits until it is done. */
-export async function trackPantryWrite<T>(write: Promise<T>): Promise<T> {
-  writesInFlight += 1;
-  try {
-    return await write;
-  } finally {
-    writesInFlight -= 1;
-    if (writesInFlight === 0 && reloadWaiting) {
-      const userId = reloadWaiting;
-      reloadWaiting = null;
-      void reloadPantryCache(userId);
-    }
-  }
+  const pantry = storeOf(userId);
+  return pantry.isLoaded() ? pantry.get() : null;
 }
 
 /**
- * Someone in the household changed the pantry (households, PIN-181): re-read it into the shared cache, so every open
- * `usePantry` shows it. Only when this account's pantry was read already; a failed read keeps what is shown.
+ * Someone in the household changed the pantry (households, PIN-181): read it again, so every open `usePantry` shows
+ * it. Only when this account's pantry was read already; a failed read keeps what is shown.
  */
 export async function reloadPantryCache(userId: string): Promise<void> {
-  if (cache?.userId !== userId) return;
-  if (writesInFlight > 0) {
-    reloadWaiting = userId;
-    return;
-  }
-  try {
-    const next = await fetchPantryItems();
-    // A save started meanwhile wins: it reloads once it lands.
-    if (writesInFlight > 0) {
-      reloadWaiting = userId;
-      return;
-    }
-    if (cache?.userId === userId) setPantryCache(userId, next);
-  } catch {
-    // Keep what is shown; the next focus or change reads again.
-  }
+  const pantry = pantryFor(userId);
+  if (pantry.isLoaded()) await pantry.refresh().catch(() => undefined);
 }
 
 /**
- * The signed-in person's pantry (PIN-181), read when `active` turns true and kept in a small cache that every screen
- * shares. Guests have none: their list is always empty and ready. A failed read keeps what was cached.
+ * The signed-in person's pantry (PIN-181), read when `active` turns true. Guests have none: their list is always
+ * empty and ready. A failed read keeps what was there. `add`, `remove` and `move` show at once, and reject with the
+ * change put back when saving fails.
  */
 export function usePantry(active = true) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [items, setItems] = useState<PantryItem[]>(() => cachedPantry(userId) ?? []);
-  const [status, setStatus] = useState<PantryStatus>(() =>
-    !userId ? 'ready' : cachedPantry(userId) ? 'ready' : 'loading',
-  );
+  const pantry = storeOf(userId);
+  const items = useSyncExternalStore(pantry.subscribe, pantry.get);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    const listener = () => {
-      const next = cachedPantry(userId);
-      if (next) setItems(next);
-    };
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, [userId]);
-
-  const reload = useCallback(async (): Promise<PantryItem[] | null> => {
-    if (!userId) {
-      setItems([]);
-      setStatus('ready');
-      return [];
-    }
-    if (!cachedPantry(userId)) setStatus('loading');
-    try {
-      const next = await fetchPantryItems();
-      setPantryCache(userId, next);
-      setItems(next);
-      setStatus('ready');
-      return next;
-    } catch {
-      setStatus(cachedPantry(userId) ? 'ready' : 'failed');
-      return null;
-    }
-  }, [userId]);
+  const reload = useCallback(async (): Promise<void> => {
+    if (!userId) return;
+    setFailed(false);
+    await pantry.refresh().catch(() => setFailed(true));
+  }, [pantry, userId]);
 
   useEffect(() => {
     if (active) void reload();
   }, [active, reload]);
 
-  const replace = useCallback(
-    (next: PantryItem[]) => {
-      setItems(next);
-      if (userId) setPantryCache(userId, next);
-    },
-    [userId],
-  );
-
-  return { items, status, reload, replace, userId };
+  const status: PantryStatus = !userId || pantry.isLoaded() ? 'ready' : failed ? 'failed' : 'loading';
+  return { items, status, reload, userId, add: pantry.add, remove: pantry.remove, move: pantry.move };
 }
 
 /**
@@ -137,43 +74,25 @@ export function usePantry(active = true) {
 export function useSavedPantry(): { items: PantryItem[] | null; ready: boolean } {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [items, setItems] = useState<PantryItem[] | null>(() => cachedPantry(userId));
-  const [looked, setLooked] = useState<string | null>(() => (cachedPantry(userId) ? userId : null));
+  const pantry = storeOf(userId);
+  const current = useSyncExternalStore(pantry.subscribe, pantry.get);
+  const [copy, setCopy] = useState<{ userId: string; items: PantryItem[] | null } | null>(null);
+  const known = pantry.isLoaded();
 
   useEffect(() => {
-    const listener = () => {
-      const next = cachedPantry(userId);
-      if (next) setItems(next);
-    };
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, [userId]);
-
-  useEffect(() => {
-    if (!userId) return;
-    const known = cachedPantry(userId);
-    if (known) {
-      setItems(known);
-      setLooked(userId);
-      return;
-    }
+    if (!userId || known) return;
     let active = true;
     readPantryCopy(userId)
       .catch(() => null)
-      .then((saved) => {
-        if (!active) return;
-        // A read that landed meanwhile is newer than the copy.
-        const next = cachedPantry(userId) ?? saved;
-        setItems(next);
-        setLooked(userId);
+      .then((items) => {
+        if (active) setCopy({ userId, items });
       });
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [known, userId]);
 
-  const current = userId ? items : null;
-  return { items: current, ready: !userId || looked === userId };
+  if (!userId) return { items: null, ready: true };
+  if (known) return { items: current, ready: true };
+  return copy?.userId === userId ? { items: copy.items, ready: true } : { items: null, ready: false };
 }

@@ -17,11 +17,10 @@ import { usePantry } from '@/hooks/usePantry';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
-import { saveFailedText } from '@/lib/failureText';
+import { alertSaveFailed } from '@/lib/failureText';
 import { daysSinceLastScan, pantryWhen } from '@/lib/pantryHelpers';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
 import { PANTRY_STALE_DAYS, pantryHomeNames, rankCookable, type CookableRecipe } from '@shared/lib/pantry';
-import { showToast } from '@shared/lib/toast';
 import type { Recipe } from '@shared/types/recipe';
 
 type FridgeMatchModalProps = {
@@ -55,7 +54,6 @@ function CookMatches({ recipes, onClose }: { recipes: Recipe[]; onClose: () => v
   const { system: measurementSystem } = useMeasurementPreference();
   const { units } = useUnitSystemPreference();
   const [added, setAdded] = useState<Record<string, number>>({});
-  const [adding, setAdding] = useState<string | null>(null);
 
   const ranked = useMemo(
     () => (items.length === 0 ? [] : rankCookable(recipes, pantryHomeNames(items, pantryStaples))),
@@ -69,8 +67,7 @@ function CookMatches({ recipes, onClose }: { recipes: Recipe[]; onClose: () => v
     router.push(path);
   }
 
-  async function addMissing(match: CookableRecipe) {
-    if (adding) return;
+  function addMissing(match: CookableRecipe) {
     const missing = new Set(match.missing);
     const ingredients = (match.recipe.ingredients ?? [])
       .filter((ing) => missing.has(ing.name))
@@ -79,16 +76,13 @@ function CookMatches({ recipes, onClose }: { recipes: Recipe[]; onClose: () => v
         return { name: ing.name, quantity: amount.quantity, unit: amount.unit };
       });
     if (ingredients.length === 0) return;
-    setAdding(match.recipe.id);
-    try {
-      await addFromRecipe(ingredients, match.recipe.id);
-      setAdded((current) => ({ ...current, [match.recipe.id]: ingredients.length }));
-      showToast(t('pantry.cook.added', { count: ingredients.length }));
-    } catch (err) {
-      showToast(saveFailedText(err, t, t('addToList.failed')), 'error');
-    } finally {
-      setAdding(null);
-    }
+    const id = match.recipe.id;
+    setAdded((current) => ({ ...current, [id]: ingredients.length }));
+    addFromRecipe(ingredients, id).saved.catch((err) => {
+      setAdded(({ [id]: _failed, ...rest }) => rest);
+      // An alert: a toast would be under this sheet.
+      alertSaveFailed(err, t, t('addToList.failed'));
+    });
   }
 
   let body: ReactNode;
@@ -189,8 +183,7 @@ function CookMatches({ recipes, onClose }: { recipes: Recipe[]; onClose: () => v
                       size="sm"
                       icon={addedCount ? 'checkmark' : 'cart-outline'}
                       disabled={Boolean(addedCount)}
-                      busy={adding === match.recipe.id}
-                      onPress={() => void addMissing(match)}
+                      onPress={() => addMissing(match)}
                       style={{ marginTop: 4 }}
                     >
                       {addedCount ? t('pantry.cook.added', { count: addedCount }) : t('pantry.cook.addMissing')}

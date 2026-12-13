@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -30,13 +30,14 @@ import { Tile, TileBadge, TileLabel } from '@/components/ui/Tile';
 import { TopBar } from '@/components/ui/TopBar';
 import { HAIRLINE } from '@/components/ui/tokens';
 import { FormContentWidth } from '@/constants/theme';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useAuth } from '@/hooks/useAuth';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCollections } from '@/hooks/useCollections';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
-import { trackPantryWrite, usePantry } from '@/hooks/usePantry';
+import { usePantry } from '@/hooks/usePantry';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { useRecipes } from '@/hooks/useRecipes';
 import { useRtl } from '@/hooks/useRtl';
@@ -45,12 +46,10 @@ import { useStaples } from '@/hooks/useStaples';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce, CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
-import { alertSaveFailed, saveFailedText } from '@/lib/failureText';
+import { toastSaveFailed } from '@/lib/failureText';
 import { makeAtHome, splitAtHome } from '@/lib/pantryHelpers';
 import { memberWhoAdded } from '@shared/lib/household';
 import { pantryHomeNames, placeForAisle } from '@shared/lib/pantry';
-import { upsertPantryItems } from '@shared/lib/supabase/pantry';
-import { showToast } from '@shared/lib/toast';
 import { translateAppError } from '@shared/lib/translateAppError';
 import { formatQuantity } from '@shared/lib/formatQuantity';
 import { haptics } from '@/lib/haptics';
@@ -112,22 +111,22 @@ export default function ShoppingListScreen() {
   const { t } = useTranslation();
 
   const [name, setName] = useState('');
+  const typedName = useRef(name);
+  typedName.current = name;
   const [quantityText, setQuantityText] = useState('');
   const [unit, setUnit] = useState('');
-  const [adding, setAdding] = useState(false);
   const [fromRecipesOpen, setFromRecipesOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ShoppingListItem | null>(null);
   const [editName, setEditName] = useState('');
   const [editQuantity, setEditQuantity] = useState('');
   const [editUnit, setEditUnit] = useState('');
-  const [savingEdit, setSavingEdit] = useState(false);
+  const editGone = useAfterSheetDismiss();
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
     message: string;
     label: string;
-    run: () => Promise<void>;
+    run: () => void;
   } | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<{
     message: string;
     combineName?: string;
@@ -169,16 +168,18 @@ export default function ShoppingListScreen() {
     return items.filter((item) => normalizeShoppingName(item.name) === key).length;
   }, [items, name]);
 
+  // Every change is on screen at once, and put back if it couldn't be saved (PIN-199).
+  const sayFailed = useCallback(
+    (err: unknown, title: string) => toastSaveFailed(err, t, t(title), translateAppError(err, t)),
+    [t],
+  );
+
   const handleCombine = useCallback(
-    async (duplicateName: string) => {
-      try {
-        await combineDuplicates(duplicateName);
-        setNotice(null);
-      } catch (err) {
-        alertSaveFailed(err, t, t('list.combineFailed'), translateAppError(err, t));
-      }
+    (duplicateName: string) => {
+      setNotice(null);
+      combineDuplicates(duplicateName).catch((err) => sayFailed(err, 'list.combineFailed'));
     },
-    [combineDuplicates, t],
+    [combineDuplicates, sayFailed],
   );
 
   const handleAddFromRecipes = useCallback(
@@ -218,7 +219,7 @@ export default function ShoppingListScreen() {
     [addFromRecipes, homeNames, measurementSystem, recipes, t, units],
   );
 
-  const handleAdd = useCallback(async () => {
+  const handleAdd = useCallback(() => {
     const trimmedName = name.trim();
     if (!trimmedName) {
       Alert.alert(t('list.nameRequired'), t('list.enterItem'));
@@ -236,43 +237,34 @@ export default function ShoppingListScreen() {
       quantity = parsed;
     }
 
-    setAdding(true);
-    try {
-      const result = await addManual(
-        trimmedName,
-        quantity,
-        unit.trim() ? unit.trim() : null,
-      );
-      setName('');
-      setQuantityText('');
-      setUnit('');
+    const { alreadyOnList, saved } = addManual(trimmedName, quantity, unit.trim() || null);
+    setName('');
+    setQuantityText('');
+    setUnit('');
+    const label = alreadyOnList[0];
+    setNotice(label ? { message: t('list.alreadyListed', { name: label }), combineName: label } : null);
 
-      if (result.alreadyOnList.length > 0) {
-        const label = result.alreadyOnList[0];
-        setNotice({
-          message: t('list.alreadyListed', { name: label }),
-          combineName: label,
-        });
-      } else {
-        setNotice(null);
+    saved.catch((err) => {
+      // Back in the fields, unless another item is being typed there.
+      if (!typedName.current.trim()) {
+        setName(name);
+        setQuantityText(quantityText);
+        setUnit(unit);
       }
-    } catch (err) {
-      alertSaveFailed(err, t, t('list.addFailed'), translateAppError(err, t));
-    } finally {
-      setAdding(false);
-    }
-  }, [addManual, name, quantityText, t, unit]);
+      if (label) setNotice((current) => (current?.combineName === label ? null : current));
+      sayFailed(err, 'list.addFailed');
+    });
+  }, [addManual, name, quantityText, sayFailed, t, unit]);
 
   const atHome = useMemo(() => makeAtHome(homeNames), [homeNames]);
 
   const handleToggle = useCallback(
-    async (item: ShoppingListItem) => {
-      try {
-        await toggleChecked(item.id);
-      } catch (err) {
-        alertSaveFailed(err, t, t('list.updateFailed'), translateAppError(err, t));
-        return;
-      }
+    (item: ShoppingListItem) => {
+      toggleChecked(item.id).catch((err) => {
+        // Not bought after all.
+        setNotice((current) => (current?.bought?.id === item.id ? null : current));
+        sayFailed(err, 'list.updateFailed');
+      });
       // Bought it: offer to add it to the pantry, unless it's there already.
       if (user && !item.checked && !atHome(item.name)) {
         setNotice({ message: t('pantry.bought.prompt', { name: item.name }), bought: item });
@@ -280,39 +272,32 @@ export default function ShoppingListScreen() {
         setNotice(null);
       }
     },
-    [atHome, notice, t, toggleChecked, user],
+    [atHome, notice, sayFailed, t, toggleChecked, user],
   );
 
-  const pantryItems = pantry.items;
-  const replacePantry = pantry.replace;
+  const addToPantry = pantry.add;
   const handleAddBought = useCallback(
-    async (item: ShoppingListItem) => {
+    (item: ShoppingListItem) => {
       if (!user) return;
       const aisle = shoppingAisleForName(item.name);
-      try {
-        const saved = await trackPantryWrite(
-          upsertPantryItems(user.id, [
-            { name: item.name, place: placeForAisle(aisle), aisle, source: 'shopping_list' },
-          ]),
+      const message = t('pantry.bought.added', { name: item.name });
+      setNotice({ message });
+      addToPantry([{ name: item.name, place: placeForAisle(aisle), aisle, source: 'shopping_list' }]).catch((err) => {
+        // The offer again, unless the notice is about something else by now.
+        setNotice((current) =>
+          current?.message === message ? { message: t('pantry.bought.prompt', { name: item.name }), bought: item } : current,
         );
-        replacePantry([...pantryItems.filter((row) => !saved.some((s) => s.id === row.id)), ...saved]);
-        setNotice({ message: t('pantry.bought.added', { name: item.name }) });
-      } catch (err) {
-        showToast(saveFailedText(err, t, t('pantry.saveFailed')), 'error');
-      }
+        toastSaveFailed(err, t, t('pantry.saveFailed'));
+      });
     },
-    [pantryItems, replacePantry, t, user],
+    [addToPantry, t, user],
   );
 
   const handleRemove = useCallback(
-    async (item: ShoppingListItem) => {
-      try {
-        await removeItem(item.id);
-      } catch (err) {
-        alertSaveFailed(err, t, t('list.removeFailed'), translateAppError(err, t));
-      }
+    (item: ShoppingListItem) => {
+      removeItem(item.id).catch((err) => sayFailed(err, 'list.removeFailed'));
     },
-    [removeItem, t],
+    [removeItem, sayFailed],
   );
 
   const openEdit = useCallback((item: ShoppingListItem) => {
@@ -322,7 +307,7 @@ export default function ShoppingListScreen() {
     setEditUnit(item.unit ?? '');
   }, []);
 
-  const handleSaveEdit = useCallback(async () => {
+  const handleSaveEdit = useCallback(() => {
     if (!editingItem) return;
     const trimmed = editName.trim();
     if (!trimmed) {
@@ -341,20 +326,13 @@ export default function ShoppingListScreen() {
       quantity = parsed;
     }
 
-    setSavingEdit(true);
-    try {
-      await updateItem(editingItem.id, {
-        name: trimmed,
-        quantity,
-        unit: editUnit.trim() ? editUnit.trim() : null,
-      });
-      setEditingItem(null);
-    } catch (err) {
-      alertSaveFailed(err, t, t('list.updateFailed'), translateAppError(err, t));
-    } finally {
-      setSavingEdit(false);
-    }
-  }, [editName, editQuantity, editUnit, editingItem, t, updateItem]);
+    editGone.run(() => {
+      updateItem(editingItem.id, { name: trimmed, quantity, unit: editUnit.trim() || null }).catch((err) =>
+        sayFailed(err, 'list.updateFailed'),
+      );
+    });
+    setEditingItem(null);
+  }, [editGone, editName, editQuantity, editUnit, editingItem, sayFailed, t, updateItem]);
 
   const handleLongPress = useCallback(
     (item: ShoppingListItem) => {
@@ -371,7 +349,7 @@ export default function ShoppingListScreen() {
       if (dupCount > 1) {
         buttons.push({
           text: t('list.combineDuplicates'),
-          onPress: () => void handleCombine(item.name),
+          onPress: () => handleCombine(item.name),
         });
       }
 
@@ -392,15 +370,9 @@ export default function ShoppingListScreen() {
       title: t('list.clearCheckedTitle'),
       message: t('list.clearCheckedBody', { count: checkedCount }),
       label: t('list.clearChecked'),
-      run: async () => {
-        try {
-          await clearChecked();
-        } catch (err) {
-          alertSaveFailed(err, t, t('list.clearFailed'), translateAppError(err, t));
-        }
-      },
+      run: () => void clearChecked().catch((err) => sayFailed(err, 'list.clearFailed')),
     });
-  }, [checkedCount, clearChecked, t]);
+  }, [checkedCount, clearChecked, sayFailed, t]);
 
   const handleDeleteAll = useCallback(() => {
     if (items.length === 0) return;
@@ -410,15 +382,9 @@ export default function ShoppingListScreen() {
         count: items.length,
       }),
       label: t('list.deleteAll'),
-      run: async () => {
-        try {
-          await clearAll();
-        } catch (err) {
-          alertSaveFailed(err, t, t('list.deleteFailed'), translateAppError(err, t));
-        }
-      },
+      run: () => void clearAll().catch((err) => sayFailed(err, 'list.deleteFailed')),
     });
-  }, [clearAll, items.length, t]);
+  }, [clearAll, items.length, sayFailed, t]);
 
   const renderItemRow = useCallback(
     (item: ShoppingListItem) => {
@@ -441,7 +407,7 @@ export default function ShoppingListScreen() {
             { text: t('list.keepSeparate'), style: 'cancel' },
             {
               text: t('list.combine'),
-              onPress: () => void handleCombine(item.name),
+              onPress: () => handleCombine(item.name),
             },
           ],
         );
@@ -461,7 +427,7 @@ export default function ShoppingListScreen() {
             trackId="shopping_list.item.toggle"
             onPress={() => {
               haptics.tick();
-              void handleToggle(item);
+              handleToggle(item);
             }}
             onLongPress={() => handleLongPress(item)}
             accessibilityRole="checkbox"
@@ -743,7 +709,7 @@ export default function ShoppingListScreen() {
           returnKeyType="done"
           onSubmitEditing={() => {
             logTap('shopping_list.add.name_submit_key');
-            void handleAdd();
+            handleAdd();
           }}
           leading={<Ionicons name="add" size={20} color={colors.textSecondary} />}
         />
@@ -778,15 +744,14 @@ export default function ShoppingListScreen() {
             returnKeyType="done"
             onSubmitEditing={() => {
               logTap('shopping_list.add.unit_submit_key');
-              void handleAdd();
+              handleAdd();
             }}
           />
           <Button
             trackId="shopping_list.add.submit"
             icon="add"
-            busy={adding}
             accessibilityLabel={t('list.addItem')}
-            onPress={() => void handleAdd()}
+            onPress={handleAdd}
           >
             {t('list.addItem')}
           </Button>
@@ -841,7 +806,7 @@ export default function ShoppingListScreen() {
               <Button
                 trackId="shopping_list.notice.combine"
                 variant="link"
-                onPress={() => void handleCombine(notice.combineName!)}
+                onPress={() => handleCombine(notice.combineName!)}
               >
                 {t('list.combineOneLine')}
               </Button>
@@ -851,7 +816,7 @@ export default function ShoppingListScreen() {
                 trackId="shopping_list.notice.add_to_pantry"
                 variant="link"
                 icon="basket-outline"
-                onPress={() => void handleAddBought(notice.bought!)}
+                onPress={() => handleAddBought(notice.bought!)}
               >
                 {t('pantry.bought.add')}
               </Button>
@@ -926,6 +891,7 @@ export default function ShoppingListScreen() {
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => setEditingItem(null)}
+        onDismiss={editGone.onDismiss}
       >
         <SafeAreaView
           style={{ flex: 1, backgroundColor: colors.background, direction: rtl ? 'rtl' : 'ltr' }}
@@ -957,9 +923,8 @@ export default function ShoppingListScreen() {
               <Button
                 trackId="shopping_list.edit.save"
                 size="sm"
-                busy={savingEdit}
                 accessibilityLabel={t('common.save')}
-                onPress={() => void handleSaveEdit()}
+                onPress={handleSaveEdit}
               >
                 {t('common.save')}
               </Button>
@@ -1009,17 +974,10 @@ export default function ShoppingListScreen() {
         confirmLabel={confirmAction?.label ?? t('common.delete')}
         cancelLabel={t('common.cancel')}
         destructive
-        loading={confirming}
-        onCancel={() => {
-          if (!confirming) setConfirmAction(null);
-        }}
+        onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
-          if (!confirmAction) return;
-          setConfirming(true);
-          void confirmAction.run().finally(() => {
-            setConfirming(false);
-            setConfirmAction(null);
-          });
+          confirmAction?.run();
+          setConfirmAction(null);
         }}
       />
     </Screen>

@@ -25,7 +25,7 @@ import { FormContentWidth } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
-import { setPantryCache } from '@/hooks/usePantry';
+import { pantryFor } from '@/hooks/usePantry';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { askConfirm } from '@/lib/dialog';
@@ -419,9 +419,9 @@ export default function PantryScanScreen() {
       return;
     }
     await writeCurrentScanId(userId, null);
-    void fetchPantryItems()
-      .then((items) => setPantryCache(userId, items))
-      .catch(() => {});
+    void pantryFor(userId)
+      .refresh()
+      .catch(() => undefined);
     showToast(t('pantry.review.saved'));
     leaveTo(next);
   }

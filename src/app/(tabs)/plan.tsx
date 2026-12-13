@@ -22,11 +22,12 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { TopBar } from '@/components/ui/TopBar';
+import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useMealPlan } from '@/hooks/useMealPlan';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { saveFailedText } from '@/lib/failureText';
+import { toastSaveFailed } from '@/lib/failureText';
 import { haptics } from '@/lib/haptics';
 
 /** The page's side gutter, as on the Library. */
@@ -50,7 +51,9 @@ export default function PlanScreen() {
   const [fillOpen, setFillOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<MealPlanEntry | null>(null);
-  const [busySlot, setBusySlot] = useState<string | null>(null);
+  /** Meals still being picked. */
+  const [busySlots, setBusySlots] = useState<ReadonlySet<string>>(new Set());
+  const menuGone = useAfterSheetDismiss();
   const [refreshing, setRefreshing] = useState(false);
 
   const weekday = useMemo(() => new Intl.DateTimeFormat(language, { weekday: 'short' }), [language]);
@@ -97,15 +100,16 @@ export default function PlanScreen() {
     [plan.profile, t],
   );
 
-  async function guarded(key: string, run: () => Promise<unknown>) {
-    setBusySlot(key);
-    try {
-      await run();
-    } catch (err) {
-      showToast(saveFailedText(err, t, t('plan.saveFailed')), 'error');
-    } finally {
-      setBusySlot(null);
-    }
+  /** Shows at once; put back with a message if saving fails (PIN-199). */
+  function save(change: Promise<unknown>) {
+    change.catch((err) => toastSaveFailed(err, t, t('plan.saveFailed')));
+  }
+
+  /** A new recipe for a meal: busy until it is on screen, which is at once unless it comes from the Hub. */
+  function pick(key: string, run: (shown: () => void) => Promise<unknown>) {
+    const shown = () => setBusySlots((busy) => new Set([...busy].filter((other) => other !== key)));
+    setBusySlots((busy) => new Set(busy).add(key));
+    save(run(shown).finally(shown));
   }
 
   if (!user) {
@@ -139,7 +143,11 @@ export default function PlanScreen() {
             onRefresh={() => {
               haptics.refresh();
               setRefreshing(true);
-              void plan.reload().finally(() => setRefreshing(false));
+              void plan.reload().then((read) => {
+                setRefreshing(false);
+                // The week that was here stays; without one, the page says it couldn't be loaded.
+                if (!read && plan.entries) showToast(t('plan.loadFailed'), 'error');
+              });
             }}
           />
         }
@@ -248,13 +256,16 @@ export default function PlanScreen() {
                       have={have}
                       tonight={day === today && meal === 'dinner' && entry != null && !entry.leftoverOf}
                       readOnly={!editable || day < today}
-                      busy={busySlot === key}
-                      onLock={() => entry && void guarded(key, () => plan.change(entry, { locked: !entry.locked }))}
-                      onShuffle={() => entry && void guarded(key, () => plan.shuffle(entry))}
+                      busy={busySlots.has(key)}
+                      onLock={() => entry && save(plan.change(entry, { locked: !entry.locked }))}
+                      onShuffle={() => entry && pick(key, (shown) => plan.shuffle(entry, shown))}
                       onMore={() => entry && setMenuFor(entry)}
                       onFill={() =>
-                        void guarded(key, () =>
-                          plan.fill({ days: [day], meals: [meal], mode: 'fill', useHub: plan.prefs.useHub, leftovers: false, adjust: {} }, { date: day, meal }),
+                        pick(key, (shown) =>
+                          plan.fill(
+                            { days: [day], meals: [meal], mode: 'fill', useHub: plan.prefs.useHub, leftovers: false, adjust: {} },
+                            { onlySlot: { date: day, meal }, onShown: shown },
+                          ),
                         )
                       }
                     />
@@ -276,7 +287,7 @@ export default function PlanScreen() {
         libraryStatus={plan.libraryStatus}
         hasMeals={entries.some((entry) => openDays.includes(entry.date))}
         onSavePrefs={plan.savePrefs}
-        onFill={(request, showWhen) => plan.fill(request, undefined, [], showWhen)}
+        onFill={(request, showWhen) => plan.fill(request, { showWhen })}
       />
       <SendWeekSheet
         visible={sendOpen}
@@ -286,7 +297,7 @@ export default function PlanScreen() {
         homeNames={plan.homeNames}
         dayLabel={dayLabel}
       />
-      <SheetModal visible={menuFor != null} onClose={() => setMenuFor(null)} title={menuFor ? t(`plan.meals.${menuFor.meal}`) : ''} trackId="plan.meal.menu">
+      <SheetModal visible={menuFor != null} onClose={() => setMenuFor(null)} title={menuFor ? t(`plan.meals.${menuFor.meal}`) : ''} trackId="plan.meal.menu" onDismiss={menuGone.onDismiss}>
         {menuFor ? (
           <View style={{ gap: 8, paddingBottom: 8 }}>
             <Button
@@ -308,9 +319,10 @@ export default function PlanScreen() {
                 trackId={menuFor.cookedAt ? 'plan.meal.not_cooked' : 'plan.meal.cooked'}
                 onPress={() => {
                   const entry = menuFor;
+                  const cookedAt = entry.cookedAt ? null : new Date().toISOString();
+                  if (cookedAt) haptics.cooked();
+                  menuGone.run(() => save(plan.change(entry, { cookedAt })));
                   setMenuFor(null);
-                  if (!entry.cookedAt) haptics.cooked();
-                  void guarded(slotKey(entry.date, entry.meal), () => plan.change(entry, { cookedAt: entry.cookedAt ? null : new Date().toISOString() }));
                 }}
               >
                 {menuFor.cookedAt ? t('plan.actions.markNotCooked') : t('plan.actions.markCooked')}
@@ -322,8 +334,8 @@ export default function PlanScreen() {
               trackId="plan.meal.remove"
               onPress={() => {
                 const entry = menuFor;
+                menuGone.run(() => save(plan.remove(entry)));
                 setMenuFor(null);
-                void guarded(slotKey(entry.date, entry.meal), () => plan.remove(entry));
               }}
             >
               {t('plan.actions.remove')}

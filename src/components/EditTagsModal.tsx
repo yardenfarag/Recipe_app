@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,8 +14,6 @@ import { SheetModal } from '@/components/SheetModal';
 import { TextInput } from '@/components/text-input';
 import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { announce } from '@/lib/a11y';
-import { saveFailedText } from '@/lib/failureText';
 import { logTap } from '@/lib/interactionLog';
 import { normalizeRecipeTags, translateRecipeTag } from '@shared/lib/recipeTags';
 
@@ -24,27 +21,21 @@ interface EditTagsModalProps {
   visible: boolean;
   tags: string[];
   onClose: () => void;
-  /** Saves the tags while the sheet is open; if it throws, the sheet says so and stays. */
-  onSave: (tags: string[]) => Promise<void>;
-  /** Shows the saved tags, once the sheet has gone (iOS stall, PIN-207). */
-  onSaved?: (tags: string[]) => void;
+  /** The tags to keep, once the sheet has gone (iOS stall, PIN-207). Shows and saves them; says so if that fails (PIN-199). */
+  onSave: (tags: string[]) => void;
 }
 
-export function EditTagsModal({ visible, tags, onClose, onSave, onSaved }: EditTagsModalProps) {
+export function EditTagsModal({ visible, tags, onClose, onSave }: EditTagsModalProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const [draft, setDraft] = useState<string[]>([]);
   const [input, setInput] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const sheetGone = useAfterSheetDismiss();
 
   useEffect(() => {
     if (!visible) return;
     setDraft([...tags]);
     setInput('');
-    setError(null);
-    setSaving(false);
   }, [visible, tags]);
 
   function addTag() {
@@ -57,21 +48,10 @@ export function EditTagsModal({ visible, tags, onClose, onSave, onSaved }: EditT
     setDraft((prev) => prev.filter((t) => t !== tag));
   }
 
-  async function handleSave() {
-    setSaving(true);
-    setError(null);
-    try {
-      const next = normalizeRecipeTags(draft);
-      await onSave(next);
-      if (onSaved) sheetGone.run(() => onSaved(next));
-      onClose();
-    } catch (err) {
-      const message = saveFailedText(err, t, t('tags.saveFailed'));
-      setError(message);
-      announce(message);
-    } finally {
-      setSaving(false);
-    }
+  function handleSave() {
+    const next = normalizeRecipeTags(draft);
+    sheetGone.run(() => onSave(next));
+    onClose();
   }
 
   return (
@@ -96,20 +76,14 @@ export function EditTagsModal({ visible, tags, onClose, onSave, onSaved }: EditT
       headerRight={
         <Pressable
           trackId="tags.edit.save"
-          onPress={() => void handleSave()}
-          disabled={saving}
+          onPress={handleSave}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.save')}
-          accessibilityState={{ disabled: saving, busy: saving }}
         >
-          {saving ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <Text className="font-bold" style={{ color: colors.primary }}>
-              {t('common.save')}
-            </Text>
-          )}
+          <Text className="font-bold" style={{ color: colors.primary }}>
+            {t('common.save')}
+          </Text>
         </Pressable>
       }
     >
@@ -179,14 +153,6 @@ export function EditTagsModal({ visible, tags, onClose, onSave, onSaved }: EditT
           </Pressable>
         </View>
 
-        {error ? (
-          <Text
-            className="text-sm"
-            style={{ color: colors.danger }}
-          >
-            {error}
-          </Text>
-        ) : null}
       </ScrollView>
       </KeyboardAvoidingView>
     </SheetModal>

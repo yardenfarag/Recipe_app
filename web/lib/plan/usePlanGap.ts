@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { planChanged } from "@shared/lib/mealPlan/planChanged";
 import { findPlanGap, planGapSlot, type FoundPlanGap } from "@shared/lib/mealPlan/planGap";
 import { weekStartFor } from "@shared/lib/mealPlan/week";
 import { replacePlanMeal } from "@shared/lib/supabase/mealPlan";
@@ -24,7 +25,6 @@ export function usePlanGap(recipe: Recipe | null | undefined, enabled: boolean) 
   const userId = user?.id;
   const [now] = useState(() => new Date());
   const [gap, setGap] = useState<FoundPlanGap | null>(null);
-  const [adding, setAdding] = useState(false);
   const recipeRef = useRef(recipe);
   useEffect(() => {
     recipeRef.current = recipe;
@@ -44,19 +44,21 @@ export function usePlanGap(recipe: Recipe | null | undefined, enabled: boolean) 
     };
   }, [enabled, userId, recipeId, language, now]);
 
-  const add = useCallback(async () => {
-    if (!userId || !recipeId || !gap || adding) return;
-    setAdding(true);
-    try {
-      await replacePlanMeal(userId, { date: gap.date, meal: gap.meal, recipeId, servings: gap.servings }, null);
-      setGap(null);
-      showToast(t("plan.add.done"));
-    } catch {
-      showToast(t("plan.add.failed"), "error");
-    } finally {
-      setAdding(false);
-    }
-  }, [adding, gap, recipeId, t, userId]);
+  /** The offer goes at once, and comes back if the meal couldn't be saved. */
+  const add = useCallback(() => {
+    if (!userId || !recipeId || !gap) return;
+    setGap(null);
+    replacePlanMeal(userId, { date: gap.date, meal: gap.meal, recipeId, servings: gap.servings }, null).then(
+      () => {
+        planChanged();
+        showToast(t("plan.add.done"));
+      },
+      () => {
+        setGap(gap);
+        showToast(t("plan.add.failed"), "error");
+      },
+    );
+  }, [gap, recipeId, t, userId]);
 
-  return { slot: gap ? planGapSlot(gap, now, t, language) : null, adding, add };
+  return { slot: gap ? planGapSlot(gap, now, t, language) : null, add };
 }

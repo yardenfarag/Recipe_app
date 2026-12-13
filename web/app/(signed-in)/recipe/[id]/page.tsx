@@ -6,7 +6,6 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { deleteRecipe } from "@shared/lib/supabase/recipes";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 
@@ -21,7 +20,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
-import { removeFromLibrary } from "@/lib/library/libraryCache";
+import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useRecipe } from "@/lib/recipe/useRecipe";
 
 /**
@@ -78,15 +77,12 @@ function SavedRecipeView({ display, onToggleFavorite }: { display: RecipeDisplay
     [root],
   );
 
-  async function remove() {
-    try {
-      await deleteRecipe(display.recipe.id);
-      // Gone from the Library at once, not after its refresh (PIN-174).
-      removeFromLibrary(display.recipe.id);
-      router.replace("/");
-    } catch (caught) {
-      showToast(joinErrorSentences(t("library.couldNotDelete"), translateAppError(caught, t)), "error");
-    }
+  /** Back in the Library at once, without it. It comes back there if the delete fails (PIN-199). */
+  function remove() {
+    recipeChanges.remove(display.recipe.id).catch((caught) =>
+      showToast(joinErrorSentences(t("library.couldNotDelete"), translateAppError(caught, t)), "error"),
+    );
+    router.replace("/");
   }
 
   return (

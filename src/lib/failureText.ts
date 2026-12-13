@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 
 import { isOffline } from '@/lib/network';
 import { isNetworkError } from '@shared/lib/networkError';
+import { showToast } from '@shared/lib/toast';
+import { joinErrorSentences } from '@shared/lib/translateAppError';
 
 /** True when a change failed because the phone couldn't reach Pinch. */
 function noConnection(err: unknown): boolean {
@@ -21,4 +23,12 @@ export function saveFailedText(err: unknown, t: TFunction, message: string): str
 export function alertSaveFailed(err: unknown, t: TFunction, title: string, body?: string): void {
   if (noConnection(err)) Alert.alert(t('states.cantSaveOffline'));
   else Alert.alert(title, body);
+}
+
+/**
+ * The same as a toast, for a change that was on screen already and has just been put back (PIN-199). Not from an open
+ * sheet: a toast sits under it.
+ */
+export function toastSaveFailed(err: unknown, t: TFunction, title: string, body?: string): void {
+  showToast(saveFailedText(err, t, body ? joinErrorSentences(title, body) : title), 'error');
 }

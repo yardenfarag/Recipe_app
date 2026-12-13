@@ -47,21 +47,22 @@ export function PantryPage() {
   const stale = (daysSince(latest) ?? 0) >= PANTRY_STALE_DAYS;
 
   function remove(item: PantryItem) {
-    pantry
-      .remove([item.id])
-      .then(() =>
-        setUndo({
-          message: t("pantry.removed", { name: item.name }),
-          run: () => pantry.add([{ name: item.name, nameEn: item.nameEn, brand: item.brand, place: item.place, aisle: item.aisle, source: item.source }]),
-        }),
-      )
-      .catch(() => showToast(t("pantry.saveFailed"), "error"));
+    const offer: Undo = {
+      message: t("pantry.removed", { name: item.name }),
+      run: () => pantry.add([{ name: item.name, nameEn: item.nameEn, brand: item.brand, place: item.place, aisle: item.aisle, source: item.source }]),
+    };
+    const saved = pantry.remove([item.id]);
+    setUndo(offer);
+    saved.catch(() => {
+      setUndo((current) => (current === offer ? null : current));
+      showToast(t("pantry.saveFailed"), "error");
+    });
   }
 
   async function addTyped(place: PantryPlace, name: string) {
+    setUndo(null);
     try {
       await pantry.add([{ name, place, source: "manual" }]);
-      setUndo(null);
       return true;
     } catch {
       showToast(t("pantry.saveFailed"), "error");
@@ -226,8 +227,10 @@ function PlaceCard({
             onAdd={() => {
               const name = draft.trim();
               if (!name) return;
+              setDraft("");
+              // Give back what was typed, unless something new is being typed already.
               void onAdd(name).then((ok) => {
-                if (ok) setDraft("");
+                if (!ok) setDraft((current) => current || name);
               });
             }}
             maxLength={60}

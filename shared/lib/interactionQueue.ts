@@ -10,6 +10,7 @@
  * Both apps use it: the mobile app in src/lib/interactionLog.ts, the web app
  * in web/lib/activity/activityLog.ts (ADR 020).
  */
+import { newId } from './newId';
 
 export type InteractionKind = 'screen' | 'tap' | 'auth' | 'setting';
 
@@ -41,16 +42,8 @@ export type InteractionQueueOptions = {
 // Same character set the database accepts (interaction_events.name).
 const NAME_PATTERN = /^[A-Za-z0-9_.:/()[\]-]{1,120}$/;
 
-/** A random UUID for a session id (or a visitor id), with a fallback for runtimes without `crypto.randomUUID`. */
-export function newSessionId(): string {
-  const cryptoObj = globalThis.crypto as { randomUUID?: () => string } | undefined;
-  if (cryptoObj?.randomUUID) return cryptoObj.randomUUID();
-  // RFC 4122 v4 shape.
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
+/** A random UUID for a session id (or a visitor id). */
+export const newSessionId = newId;
 
 export function sanitizeEventName(raw: string): string {
   const cleaned = raw.replace(/[^A-Za-z0-9_.:/()[\]-]/g, '_').slice(0, 120);
