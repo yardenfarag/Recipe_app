@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addAppliance,
+  addHeading,
   addIngredient,
   addStep,
   addTag,
@@ -13,6 +14,7 @@ import {
   errorsFromBlockReasons,
   errorsFromLimitErrors,
   hasChanges,
+  ingredientNumber,
   isLocked,
   lockedFields,
   moveIngredient,
@@ -370,8 +372,8 @@ describe('ingredients in the request', () => {
     );
     state = updateIngredient(state, state.ingredients[1].id, { quantity: '3' });
     expect(content(state).ingredients).toEqual([
-      { name: 'sugar', quantity: 1 / 3, unit: 'cup', metric: { quantity: 67, unit: 'g' } },
-      { name: 'egg', quantity: 3, unit: '' },
+      { part: '', name: 'sugar', quantity: 1 / 3, unit: 'cup', metric: { quantity: 67, unit: 'g' } },
+      { part: '', name: 'egg', quantity: 3, unit: '' },
     ]);
   });
 
@@ -394,7 +396,7 @@ describe('ingredients in the request', () => {
     state = updateStep(state, state.steps[0].id, ' Toast it. ');
     const out = content(state);
     expect(out.title).toBe('Toast');
-    expect(out.ingredients).toEqual([{ name: 'bread', quantity: 2, unit: 'slices' }]);
+    expect(out.ingredients).toEqual([{ part: '', name: 'bread', quantity: 2, unit: 'slices' }]);
     expect(out.instructions).toEqual([{ step: 1, text: 'Toast it.' }]);
   });
 });
@@ -647,7 +649,7 @@ describe('buildSaveRequest', () => {
         title: 'Grandma’s pancakes',
         photo: { action: 'replace', base64: 'BASE64', mime_type: 'image/jpeg' },
         servings: 3,
-        ingredients: [{ name: 'flour', quantity: 200, unit: 'g' }],
+        ingredients: [{ part: '', name: 'flour', quantity: 200, unit: 'g' }],
         instructions: [{ step: 1, text: 'Mix and fry.' }],
         estimated_time_minutes: 20,
         calories: null,
@@ -842,5 +844,66 @@ describe('finishing a partial import (ADR 019)', () => {
     expect(state.ingredients).toHaveLength(1);
     expect(state.ingredients[0].name).toBe('');
     expect(state.steps).toHaveLength(3);
+  });
+});
+
+describe('headings in the ingredient list', () => {
+  const CABBAGE = 'For the cabbage';
+  const CHICKEN = 'For the chicken';
+  const twoParts = () =>
+    recipe({
+      ingredients: [
+        { part: CABBAGE, name: 'olive oil', quantity: 2, unit: 'tbsp', spoons: { quantity: 2, unit: 'tbsp' } },
+        { part: CABBAGE, name: 'cabbage', quantity: 1, unit: '' },
+        { part: CHICKEN, name: 'olive oil', quantity: 1, unit: 'tbsp' },
+      ],
+    });
+  const savedParts = (state: RecipeEditorState) => save(state).content.ingredients.map((i) => [i.part, i.name]);
+
+  it('opens with a row for each heading, and nothing to save', () => {
+    const state = createEditorState(twoParts());
+    expect(state.ingredients.map((row) => (row.heading ? `# ${row.name}` : row.name))).toEqual([
+      `# ${CABBAGE}`,
+      'olive oil',
+      'cabbage',
+      `# ${CHICKEN}`,
+      'olive oil',
+    ]);
+    expect(hasChanges(state)).toBe(false);
+  });
+
+  it('a row moved past a heading changes its part and keeps its amounts', () => {
+    const state = moveIngredient(createEditorState(twoParts()), 1, 3);
+    const request = save(state);
+    expect(savedParts(state)).toEqual([[CABBAGE, 'cabbage'], [CHICKEN, 'olive oil'], [CHICKEN, 'olive oil']]);
+    expect(request.content.ingredients[1].spoons).toEqual({ quantity: 2, unit: 'tbsp' });
+    expect(request.mode === 'edit' && request.ingredient_sources).toEqual([1, 0, 2]);
+    expect(hasChanges(state)).toBe(true);
+  });
+
+  it('deleting a heading gives its ingredients to the one above, or to none', () => {
+    const state = createEditorState(twoParts());
+    expect(savedParts(removeIngredient(state, state.ingredients[3].id)).map(([part]) => part)).toEqual([CABBAGE, CABBAGE, CABBAGE]);
+    expect(savedParts(removeIngredient(state, state.ingredients[0].id)).map(([part]) => part)).toEqual(['', '', CHICKEN]);
+  });
+
+  it('says there is no heading, so the server does not bring an old one back', () => {
+    expect(save(setTitle(createEditorState(recipe()), 'Soup')).content.ingredients.map((i) => i.part)).toEqual(['', '', '']);
+  });
+
+  it('a heading is not an ingredient: it fills no list, has no number, and left empty it changes nothing', () => {
+    const written = addHeading(createEditorState(null));
+    expect(validate(updateIngredient(written, written.ingredients[1].id, { name: 'Sauce' })).fields.ingredients).toBeDefined();
+    const state = addHeading(createEditorState(twoParts()));
+    expect(hasChanges(state)).toBe(false);
+    expect(ingredientNumber(state, state.ingredients[4].id)).toBe(3);
+    expect(ingredientNumber(state, state.ingredients[0].id)).toBe(0);
+  });
+
+  it('a heading over 60 characters is an error on its row', () => {
+    const state = createEditorState(twoParts());
+    const id = state.ingredients[0].id;
+    expect(validate(updateIngredient(state, id, { name: 'a'.repeat(60) })).ingredientRows[id]).toBeUndefined();
+    expect(validate(updateIngredient(state, id, { name: 'a'.repeat(61) })).ingredientRows[id]?.name).toBeDefined();
   });
 });

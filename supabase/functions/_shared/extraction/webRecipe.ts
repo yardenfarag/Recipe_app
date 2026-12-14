@@ -251,12 +251,19 @@ function buildPageDescription(input: {
   parts.push(`Source URL: ${input.url}`);
   if (input.title?.trim()) parts.push(`Page title: ${input.title.trim()}`);
 
+  const text = stripHtmlToText(input.html);
+  const shownList = input.recipeLd ? ingredientListOnPage(input.recipeLd, text) : null;
+  if (shownList) {
+    parts.push('--- INGREDIENT LIST AS SHOWN ON THE PAGE (for its headings) ---');
+    parts.push(shownList);
+  }
+
   if (input.recipeLd) {
     parts.push('--- STRUCTURED RECIPE (schema.org JSON-LD) ---');
     parts.push(JSON.stringify(input.recipeLd).slice(0, 8_000));
   }
 
-  const visible = stripHtmlToText(input.html);
+  const visible = truncate(text, MAX_DESCRIPTION_CHARS);
   if (visible) {
     parts.push('--- PAGE TEXT ---');
     parts.push(visible);
@@ -488,7 +495,42 @@ function stripHtmlToText(html: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
-  return truncate(text, MAX_DESCRIPTION_CHARS);
+  return text;
+}
+
+const MAX_SHOWN_LIST_CHARS = 3_000;
+
+/**
+ * The page's own ingredient list, headings included ("For the frosting"). JSON-LD has the ingredients in one flat
+ * list, and on a long page the recipe card is past the point where the page text is cut. Found by the first and last
+ * JSON-LD ingredient, looking from the end, where the card is. Null when the two aren't found close together.
+ */
+export function ingredientListOnPage(recipeLd: Record<string, unknown>, text: string): string | null {
+  const items = Array.isArray(recipeLd.recipeIngredient)
+    ? recipeLd.recipeIngredient.filter((i): i is string => typeof i === 'string' && i.trim() !== '')
+    : [];
+  if (items.length < 2) return null;
+  const first = placesOf(items[0], text);
+  const last = placesOf(items[items.length - 1], text);
+  for (const end of last.reverse()) {
+    const start = first.filter((place) => place.start < end.start).at(-1);
+    if (start && end.end - start.start <= MAX_SHOWN_LIST_CHARS) {
+      // The first heading is on the line above the first ingredient.
+      return text.slice(Math.max(0, start.start - 120), end.end).replace(/\s*\n\s*/g, '\n').trim();
+    }
+  }
+  return null;
+}
+
+/**
+ * Where an ingredient's first words are in the text, whatever spaces or marks the page puts between them. Numbers are
+ * left out: pages write "1/4" where JSON-LD has "¼" or "0.25".
+ */
+function placesOf(ingredient: string, text: string): { start: number; end: number }[] {
+  const words = decodeHtmlEntities(ingredient).match(/\p{L}+/gu)?.slice(0, 4) ?? [];
+  if (words.length === 0 || words.join('').length < 4) return [];
+  const pattern = new RegExp(words.join('[^\\p{L}]{1,16}'), 'giu');
+  return [...text.matchAll(pattern)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
 }
 
 /** Named entities common in recipe text (Google Docs exports use them for quotes and degrees). */

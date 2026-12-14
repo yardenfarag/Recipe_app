@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, ExternalLink, ImageUp, Minus, Plus, Save } from "lucide-react";
+import { CircleAlert, ExternalLink, Heading, ImageUp, Minus, Plus, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,7 +18,7 @@ import { AppliancesField } from "@/components/editor/AppliancesField";
 import { CharCount, EditorCard, FieldLabel, FieldMessage, inputClasses, LockedNote, useEditorMessage } from "@/components/editor/parts";
 import { PhotoField } from "@/components/editor/PhotoField";
 import { ReorderableList } from "@/components/editor/ReorderableList";
-import { IngredientRowEditor, StepRowEditor } from "@/components/editor/RowEditors";
+import { HeadingRowEditor, IngredientRowEditor, StepRowEditor } from "@/components/editor/RowEditors";
 import { TagsField } from "@/components/editor/TagsField";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -31,7 +31,7 @@ import { FIELD_IDS, focusById, ingredientFieldId, stepFieldId } from "@/lib/edit
 import { clearImportDraft } from "@/lib/editor/importDraft";
 import { dragHasFiles, imageFileFrom, photoFromFile, photoPreviewSrc } from "@/lib/editor/photoFile";
 import { parseIngredientPaste, parseStepPaste } from "@/lib/editor/pasteRows";
-import { insertIngredientAfter, insertStepAfter, pasteIngredients, pasteSteps } from "@/lib/editor/rows";
+import { insertHeading, insertIngredientAfter, insertStepAfter, pasteIngredients, pasteSteps } from "@/lib/editor/rows";
 import { useLeaveGuard } from "@/lib/editor/useLeaveGuard";
 import { firstErrorFieldId, visibleErrors } from "@/lib/editor/visibleErrors";
 
@@ -182,7 +182,7 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
     const index = state.ingredients.findIndex((row) => row.id === rowId);
     const following = state.ingredients[index + 1];
     // The row after this one when it is still empty; otherwise a new one right here.
-    if (following && !following.name.trim() && !following.quantity.trim() && !following.unit.trim()) {
+    if (following && !following.heading && !following.name.trim() && !following.quantity.trim() && !following.unit.trim()) {
       focusById(ingredientFieldId(following.id, "quantity"));
       return;
     }
@@ -195,6 +195,18 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
     const inserted = insertIngredientAfter(state, null);
     pendingFocus.current = ingredientFieldId(inserted.id, "quantity");
     change(() => inserted.state, { field: "ingredients" });
+  }
+
+  function addHeadingAtEnd() {
+    const inserted = insertHeading(state);
+    pendingFocus.current = ingredientFieldId(inserted.id, "name");
+    change(() => inserted.state, { field: "ingredients" });
+  }
+
+  function removeBlankIngredient(rowId: string) {
+    if (state.ingredients.length < 2) return false;
+    removeIngredient(rowId, true);
+    return true;
   }
 
   function removeIngredient(rowId: string, focusNeighbour: boolean) {
@@ -423,7 +435,7 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
                     if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                       event.preventDefault();
                       const first = state.ingredients[0];
-                      if (first) focusById(ingredientFieldId(first.id, "quantity"));
+                      if (first) focusById(ingredientFieldId(first.id, first.heading ? "name" : "quantity"));
                       else addIngredientAtEnd();
                     }
                   }}
@@ -509,22 +521,28 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
             <ReorderableList
               items={state.ingredients}
               label={t("recipeEditor.sections.ingredients")}
-              itemLabel={(row, index) => row.name.trim() || t("web.editor.ingredientN", { n: index + 1 })}
+              itemLabel={(row) => row.name.trim() || (row.heading ? t("recipeEditor.fields.heading") : t("web.editor.ingredientN", { n: editor.ingredientNumber(state, row.id) }))}
               onMove={(from, to) => change((s) => editor.moveIngredient(s, from, to))}
-              renderItem={(row, index, handle) => (
+              renderItem={(row, _index, handle) => row.heading ? (
+                <HeadingRowEditor
+                  row={row}
+                  handle={handle}
+                  errors={errors.ingredientRows[row.id]}
+                  onChange={(name) => change((s) => editor.updateIngredient(s, row.id, { name }), { ingredientRow: row.id })}
+                  onRemove={() => removeIngredient(row.id, false)}
+                  onEnter={() => nextIngredient(row.id)}
+                  onRemoveBlank={() => removeBlankIngredient(row.id)}
+                />
+              ) : (
                 <IngredientRowEditor
                   row={row}
-                  index={index}
+                  index={editor.ingredientNumber(state, row.id) - 1}
                   handle={handle}
                   errors={errors.ingredientRows[row.id]}
                   onChange={(patch) => change((s) => editor.updateIngredient(s, row.id, patch), { ingredientRow: row.id })}
                   onRemove={() => removeIngredient(row.id, false)}
                   onEnter={() => nextIngredient(row.id)}
-                  onRemoveBlank={() => {
-                    if (state.ingredients.length < 2) return false;
-                    removeIngredient(row.id, true);
-                    return true;
-                  }}
+                  onRemoveBlank={() => removeBlankIngredient(row.id)}
                   onPasteLines={(text) => {
                     const lines = parseIngredientPaste(text);
                     if (!lines) return false;
@@ -537,10 +555,16 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
               )}
             />
             <FieldMessage id={`${FIELD_IDS.ingredients}-error`} message={format(errors.fields.ingredients)} />
-            <Button id={FIELD_IDS.ingredients} variant="secondary" size="sm" className="mt-3" trackId="recipe_editor.ingredient.add" onClick={addIngredientAtEnd}>
-              <Plus aria-hidden className="h-4 w-4" />
-              {t("web.editor.addIngredient")}
-            </Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button id={FIELD_IDS.ingredients} variant="secondary" size="sm" trackId="recipe_editor.ingredient.add" onClick={addIngredientAtEnd}>
+                <Plus aria-hidden className="h-4 w-4" />
+                {t("web.editor.addIngredient")}
+              </Button>
+              <Button variant="outline" size="sm" trackId="recipe_editor.heading.add" onClick={addHeadingAtEnd}>
+                <Heading aria-hidden className="h-4 w-4" />
+                {t("recipeEditor.addHeading")}
+              </Button>
+            </div>
           </EditorCard>
 
           <EditorCard size="lg" title={t("recipeEditor.sections.steps")} hint={t("web.editor.stepsHint")}>

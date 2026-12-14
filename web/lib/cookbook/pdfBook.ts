@@ -63,7 +63,8 @@ function recipe(value: unknown): CookbookHtmlRecipe | null {
     if (!isObject(row)) return null;
     const amount = text(row.amount, PDF_LIMITS.shortText);
     const name = text(row.name, PDF_LIMITS.longText);
-    return amount === null || name === null ? null : { amount, name };
+    const heading = row.heading === undefined ? undefined : text(row.heading, PDF_LIMITS.shortText);
+    return amount === null || name === null || heading === null ? null : { amount, name, ...(heading ? { heading } : {}) };
   });
   const instructions = list(value.instructions, PDF_LIMITS.rows, (row) => {
     if (!isObject(row)) return null;

@@ -36,9 +36,19 @@ export function diffIngredients(original: Ingredient[], remixed: Ingredient[]): 
     before.set(key, [...(before.get(key) ?? []), ingredient]);
   }
 
+  // An ingredient listed under two headings goes with the one under the same heading, so those are matched first.
+  const matched = new Map<Ingredient, Ingredient>();
+  for (const samePart of [true, false]) {
+    for (const ingredient of remixed) {
+      if (matched.has(ingredient)) continue;
+      const left = before.get(ingredientKey(ingredient.name)) ?? [];
+      const at = left.findIndex((row) => !samePart || ingredientKey(row.part ?? '') === ingredientKey(ingredient.part ?? ''));
+      if (at >= 0) matched.set(ingredient, left.splice(at, 1)[0]);
+    }
+  }
+
   const changes: IngredientChange[] = remixed.map((ingredient) => {
-    const matches = before.get(ingredientKey(ingredient.name));
-    const match = matches?.shift();
+    const match = matched.get(ingredient);
     if (!match) return { kind: 'added', ingredient };
     return sameAmount(match, ingredient) ? { kind: 'same', ingredient } : { kind: 'changed', ingredient, before: match };
   });

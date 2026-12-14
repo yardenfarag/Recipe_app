@@ -4,6 +4,7 @@ import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
 import { displayedAmountIsPinch, displayIngredientAmount, recipeHasUnknownAmounts } from "@shared/lib/displayIngredientAmount";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
+import { alsoUsedIn, ingredientHeadings } from "@shared/lib/ingredientParts";
 import { isRtlRecipeLanguage } from "@shared/lib/recipeLanguages";
 import type { Ingredient } from "@shared/types/recipe";
 
@@ -15,6 +16,10 @@ export type IngredientRow = {
   /** The amount reads as the word pinch, which mobile highlights. */
   isPinch: boolean;
   avoid: "allergy" | "dislike" | null;
+  /** The heading to show above this row ("For the sauce"), on the first row of each part. */
+  heading: string | null;
+  /** The later parts that use this ingredient too. */
+  alsoIn: string[];
 };
 
 export type IngredientRowsInput = {
@@ -39,12 +44,16 @@ export function ingredientRows({ ingredients, recipeServings, servings, system, 
   hasUnknownAmounts: boolean;
 } {
   const scaled = scaleIngredients(ingredients, recipeServings, servings);
+  const headings = ingredientHeadings(ingredients);
+  const alsoIn = alsoUsedIn(ingredients);
   const rows = scaled.map((ingredient, index) => ({
     key: `${index}-${ingredient.name}`,
     name: ingredient.name,
     amount: displayIngredientAmount(ingredient, { system, language: unitLanguage, units }),
     isPinch: displayedAmountIsPinch(ingredient, { system }),
     avoid: avoid?.byIngredient[index] ?? null,
+    heading: headings[index],
+    alsoIn: alsoIn[index],
   }));
   return { rows, hasUnknownAmounts: recipeHasUnknownAmounts(scaled, system) };
 }

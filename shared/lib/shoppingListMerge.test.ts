@@ -78,6 +78,17 @@ describe('appendToShoppingList', () => {
   });
 });
 
+describe('an ingredient two parts of a recipe use', () => {
+  it('gets a line each and is not reported as already on the list', () => {
+    const { items, alreadyOnList } = appendToShoppingList([], [
+      { name: 'Olive oil', quantity: 5, unit: 'tbsp' },
+      { name: 'olive oil', quantity: 1, unit: 'tbsp' },
+    ]);
+    expect(items).toHaveLength(2);
+    expect(alreadyOnList).toEqual([]);
+  });
+});
+
 describe('mergeIntoShoppingList', () => {
   it('stacks quantities for the same name+unit', () => {
     const existing = [item({ id: 'a', name: 'Butter', quantity: 200, unit: 'g' })];

@@ -5,7 +5,8 @@ import { parseQuantity } from "@shared/lib/recipeEditor";
  * one row per line instead of one long field.
  */
 
-export type PastedIngredient = { quantity: string; unit: string; name: string };
+/** `heading`: a line such as "For the sauce:", over the lines after it. */
+export type PastedIngredient = { quantity: string; unit: string; name: string; heading?: true };
 
 /** Bullets and list markers people paste with: "- ", "• ", "* ", "1. ", "2) ", "Step 3:". */
 const BULLET = /^\s*(?:[-–—•*·▪◦○●✓✔☐□]+\s*|\(?\d{1,2}[.)]\s+|(?:step|paso|шаг|שלב|خطوة)\s*\d{1,2}\s*[:.)-]?\s*)/iu;
@@ -53,7 +54,10 @@ function lines(text: string): string[] {
 export function parseIngredientLine(raw: string): PastedIngredient {
   const line = raw.replace(BULLET, "").trim();
   const amount = AMOUNT.exec(line);
-  if (!amount) return { quantity: "", unit: "", name: line };
+  if (!amount) {
+    const heading = /^(.*\S)\s*[:：]$/u.exec(line);
+    return heading ? { quantity: "", unit: "", name: heading[1], heading: true } : { quantity: "", unit: "", name: line };
+  }
   // A range keeps its first number: the editor stores one amount.
   const quantityText = amount[1].replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").trim();
   if (parseQuantity(quantityText) === null) return { quantity: "", unit: "", name: line };

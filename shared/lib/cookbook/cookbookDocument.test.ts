@@ -101,6 +101,19 @@ describe('buildCookbookDocument', () => {
     expect(sections(html)[0]).not.toContain('dir=');
   });
 
+  it('puts a heading over each part of a recipe', () => {
+    const ingredients = [
+      { part: 'For the pasta', name: 'pasta', quantity: 200, unit: 'g' },
+      { part: 'For the sauce', name: 'cream', quantity: 1, unit: 'cup' },
+      { part: 'For the sauce', name: 'salt', quantity: 1, unit: 'tsp' },
+    ];
+    const build = (one: Recipe) =>
+      buildCookbookDocument({ title: 'Book', recipes: [one], language: 'en', measurementSystem: 'original', pageSize: 'a4', t });
+    const html = build(recipe({ ingredients }));
+    expect(html.match(/<li class="part">[^<]*/g)).toEqual(['<li class="part">For the pasta', '<li class="part">For the sauce']);
+    expect(build(recipe({}))).not.toContain('<li class="part">');
+  });
+
   it('leaves photos and placeholders out when asked', () => {
     const html = buildCookbookDocument({
       title: 'Book',

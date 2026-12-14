@@ -3,8 +3,9 @@
 
 import { FetchError } from '../core/errors.ts';
 import {
-  DUAL_INGREDIENT_SCHEMA,
+  EXTRACTED_INGREDIENT_SCHEMA,
   MEASUREMENT_RULES,
+  PART_RULES,
   mapDualIngredients,
   type DualIngredient,
 } from '../recipes/ingredientAmounts.ts';
@@ -81,9 +82,10 @@ const TEXT_SYSTEM_PROMPT = `You are a master chef. Analyze the provided text fro
 Rules:
 - Use ONLY the text provided — do not guess or invent ingredients/steps that are not present.
 - Comments marked "(from the video's creator)" are especially likely to contain the complete recipe.
-- When a structured recipe (schema.org JSON-LD) is present, prefer it over surrounding page chrome (ads, navigation, related posts).
+- When a structured recipe (schema.org JSON-LD) is present, prefer it over surrounding page chrome (ads, navigation, related posts). Its ingredient list has no headings: take the groups from the ingredient list as shown on the page.
 - Include ingredients with measurements, and step-by-step instructions when present.
 ${MEASUREMENT_RULES}
+${PART_RULES}
 ${INSTRUCTION_RULES}
 - Estimate a cost tier from 1-3 dollar signs and an effort level when you can infer them.
 ${TIME_RULES}
@@ -102,6 +104,7 @@ Rules:
 - Comments marked "(from the video's creator)" are especially likely to contain the authoritative recipe.
 - Include ingredients with measurements, and step-by-step instructions.
 ${MEASUREMENT_RULES}
+${PART_RULES}
 ${INSTRUCTION_RULES}
 - For each instruction, set timestamp_seconds to when that step begins in the video (whole seconds from 0). Omit if unclear.
 - Steps must follow video chronology. Skip sponsor intros — first step may start after 0:15.
@@ -124,7 +127,7 @@ export const RECIPE_SCHEMA = {
     servings: { type: 'integer' },
     ingredients: {
       type: 'array',
-      items: DUAL_INGREDIENT_SCHEMA,
+      items: EXTRACTED_INGREDIENT_SCHEMA,
     },
     instructions: {
       type: 'array',
@@ -673,6 +676,7 @@ Rules:
 - Use ONLY what is visible in the image — do not guess or invent ingredients/steps that are not present.
 - Include ingredients with measurements, and step-by-step instructions when present.
 ${MEASUREMENT_RULES}
+${PART_RULES}
 ${INSTRUCTION_RULES}
 - Estimate a cost tier from 1-3 dollar signs and an effort level when you can infer them.
 ${TIME_RULES}
@@ -752,6 +756,7 @@ Rules:
 - Do not replace a complete ingredients or steps list with a different recipe.
 - Never invent quantities, techniques, times, or equipment that are not in the source or draft.
 ${MEASUREMENT_RULES}
+${PART_RULES}
 ${INSTRUCTION_RULES}
 ${TIME_RULES}
 ${CALORIE_RULES}
@@ -981,6 +986,7 @@ Rules:
 - Use ONLY what the slides, caption and comments show: do not guess or invent ingredients or steps.
 - Include ingredients with measurements, and step-by-step instructions when present.
 ${MEASUREMENT_RULES}
+${PART_RULES}
 ${INSTRUCTION_RULES}
 - Estimate a cost tier from 1-3 dollar signs and an effort level when you can infer them.
 ${TIME_RULES}

@@ -7,7 +7,15 @@
 
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 
-import { imageRecalc, planRecipeEdit, type RecipeBeforeEdit, type RecipeEditPlanInput } from './recipeEditPlan.ts';
+import {
+  diffRecipeEdit,
+  imageRecalc,
+  keepPartsUnknownToApp,
+  planRecipeEdit,
+  type RecipeBeforeEdit,
+  type RecipeEditPlanInput,
+  storedEditContent,
+} from './recipeEditPlan.ts';
 import {
   RECALC_FIELDS,
   type RecipeEditBlockReason as Reason,
@@ -526,4 +534,38 @@ Deno.test('Pinch draws a picture only when the owner asks for one (PIN-169)', ()
   // A photo put in or taken out stops a drawing an earlier save started.
   assertEquals(imageRecalc('replace'), { draw: false, cancel: true });
   assertEquals(imageRecalc('remove'), { draw: false, cancel: true });
+});
+
+// --- Headings ---------------------------------------------------------------------------------
+
+const withHeadings: RecipeBeforeEdit = {
+  ...before,
+  ingredients: before.ingredients.map((item, i) => ({ ...item, part: i < 2 ? 'For the soup' : 'For the stock' })),
+};
+const partsIn = (content: Pick<RecipeEditContent, 'ingredients'>) => content.ingredients.map((i) => i.part);
+
+Deno.test('an edit from an app that has no headings keeps them', () => {
+  const after = contentFrom(before);
+  // The cook moved the stock to the top and added salt.
+  after.ingredients = [after.ingredients[2], after.ingredients[0], after.ingredients[1], { name: 'salt', quantity: 1, unit: 'tsp' }];
+  const kept = keepPartsUnknownToApp(after, withHeadings, [2, 0, 1, null]);
+  assertEquals(partsIn(kept), ['For the stock', 'For the soup', 'For the soup', undefined]);
+});
+
+Deno.test('an edit from an app with headings can change and clear them', () => {
+  const after = contentFrom(withHeadings);
+  after.ingredients[0].part = '';
+  after.ingredients[1].part = 'Soup';
+  const kept = keepPartsUnknownToApp(after, withHeadings, [0, 1, 2]);
+  const stored = storedEditContent(kept);
+  assertEquals(partsIn(stored), [undefined, 'Soup', 'For the stock']);
+  assert(!('part' in stored.ingredients[0]));
+});
+
+Deno.test('a new heading on its own recalculates nothing', async () => {
+  const after = contentFrom(before);
+  after.ingredients = after.ingredients.map((item) => ({ ...item, part: 'For the soup' }));
+  const diff = diffRecipeEdit(before, after, [1, 2, 3], [0, 1, 2]);
+  assertEquals(diff.lines[0], 'Ingredient 1 heading: "" -> "For the soup"');
+  assertEquals(await recalculated(edit((c) => (c.ingredients = after.ingredients))), []);
 });

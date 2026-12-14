@@ -27,6 +27,9 @@ export interface PageStrings {
   factServings: string;
   factCalories: string;
   ingredients: string;
+  /** On an ingredient a later part of the recipe uses too. `alsoForPart` is for a heading that starts with "for". */
+  alsoForPart: string;
+  alsoInPart: string;
   steps: string;
   openInApp: string;
   saveOnWeb: string;
@@ -80,6 +83,8 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     factServings: 'Servings',
     factCalories: 'Cal / serving',
     ingredients: 'Ingredients',
+    alsoForPart: 'also {part}',
+    alsoInPart: 'also in {part}',
     steps: 'Steps',
     openInApp: 'Open in Pinch',
     saveOnWeb: 'Save it on the web',
@@ -125,6 +130,8 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     factServings: 'Porciones',
     factCalories: 'Cal / ración',
     ingredients: 'Ingredientes',
+    alsoForPart: 'también {part}',
+    alsoInPart: 'también en: {part}',
     steps: 'Pasos',
     openInApp: 'Abrir en Pinch',
     saveOnWeb: 'Guardarla en la web',
@@ -170,6 +177,8 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     factServings: 'מנות',
     factCalories: 'קל׳ למנה',
     ingredients: 'מרכיבים',
+    alsoForPart: 'גם: {part}',
+    alsoInPart: 'גם: {part}',
     steps: 'שלבים',
     openInApp: 'פתיחה ב־Pinch',
     saveOnWeb: 'שמירה בדפדפן',
@@ -215,6 +224,8 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     factServings: 'Порции',
     factCalories: 'ккал / порция',
     ingredients: 'Ингредиенты',
+    alsoForPart: 'также {part}',
+    alsoInPart: 'также: {part}',
     steps: 'Шаги',
     openInApp: 'Открыть в Pinch',
     saveOnWeb: 'Сохранить в браузере',
@@ -260,6 +271,8 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     factServings: 'حصص',
     factCalories: 'سعرة / حصة',
     ingredients: 'المكونات',
+    alsoForPart: 'أيضًا: {part}',
+    alsoInPart: 'أيضًا: {part}',
     steps: 'الخطوات',
     openInApp: 'افتح في Pinch',
     saveOnWeb: 'احفظها على الويب',

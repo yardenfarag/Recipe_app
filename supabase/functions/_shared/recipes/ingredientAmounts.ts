@@ -3,6 +3,7 @@
 
 import { canonicalUnitKey, isCountUnit, isKnownCulinaryUnit } from './culinaryUnits.ts';
 import { sanitizeLlmText } from '../llm/llmClient.ts';
+import { RECIPE_LIMITS, truncateChars } from './recipeLimits.ts';
 
 export const INGREDIENT_AMOUNT_SCHEMA = {
   type: 'object',
@@ -32,6 +33,23 @@ export const DUAL_INGREDIENT_SCHEMA = {
   },
   required: ['name', 'quantity', 'unit', 'metric', 'spoons'],
 };
+
+/** An ingredient as an import reads it: the amounts, and the part of the recipe it is listed under. */
+export const EXTRACTED_INGREDIENT_SCHEMA = {
+  ...DUAL_INGREDIENT_SCHEMA,
+  properties: {
+    part: {
+      type: 'string',
+      description: 'The heading this ingredient is listed under in the source ("For the dough", "Sauce"). "" when there is none.',
+    },
+    ...DUAL_INGREDIENT_SCHEMA.properties,
+  },
+  required: ['part', ...DUAL_INGREDIENT_SCHEMA.required],
+};
+
+export const PART_RULES = `- part: when the source splits its ingredients into groups with headings ("For the dough", "Sauce", "לציפוי"), set part on EVERY ingredient of a group to that heading, as written, in the source language, without the colon, numbers or emoji. Keep the groups and their ingredients in the source's order.
+- An ingredient listed in two groups is two rows, each with its own part and amount. Never merge them or add their amounts up.
+- A plain list has no parts: use "" for every ingredient. Never invent a group, and never use the recipe's title, "Ingredients" or a serving count as one.`;
 
 export const MEASUREMENT_RULES = `- Every ingredient MUST include quantity+unit (as written) AND metric AND spoons when the source states an amount.
 - If the source does not state an amount, set quantity to 0 and unit to "" (or "to taste" only when the source says to taste). Do not guess grams, cups, or spoons. Leave metric and spoons at quantity 0 as well — do not invent conversions for unknown amounts.
@@ -64,6 +82,7 @@ export const TAKE_INGREDIENT_SCHEMA = {
     name: { type: 'string' },
     quantity: { type: 'number' },
     unit: { type: 'string' },
+    part: { type: 'string', description: 'Only when the original list has headings: the heading this ingredient goes under.' },
     metric: {
       ...INGREDIENT_AMOUNT_SCHEMA,
       description: 'Only when quantity+unit is not already g, kg, ml or liter, and not a count.',
@@ -89,6 +108,8 @@ export const TAKE_MEASUREMENT_RULES = `- quantity + unit: the amount in the reci
 export type IngredientAmount = { quantity: number; unit: string };
 
 export type DualIngredient = {
+  /** The heading it is listed under ("For the sauce"); left out in a recipe with one plain list. */
+  part?: string;
   name: string;
   quantity: number;
   unit: string;
@@ -143,14 +164,16 @@ export function normalizeDualIngredient(raw: DualIngredient): DualIngredient {
   const name = sanitizeLlmText(ingredient.name ?? '');
   const quantity = Number(ingredient.quantity);
   const unit = typeof ingredient.unit === 'string' ? sanitizeLlmText(ingredient.unit) : '';
+  const part = cleanPart(ingredient.part);
   const source: DualIngredient = {
+    ...(part ? { part } : {}),
     name,
     quantity: Number.isFinite(quantity) ? quantity : 0,
     unit,
   };
 
   if (source.quantity <= 0 && !isTasteUnit(source.unit)) {
-    return { name, quantity: 0, unit };
+    return { ...source, quantity: 0 };
   }
 
   let metric = parseAmount(ingredient.metric);
@@ -170,7 +193,31 @@ export function normalizeDualIngredient(raw: DualIngredient): DualIngredient {
 }
 
 export function mapDualIngredients(ingredients: DualIngredient[] | undefined): DualIngredient[] {
-  return joinSplitRanges((ingredients ?? []).map(normalizeDualIngredient));
+  const rows = (ingredients ?? []).map(normalizeDualIngredient);
+  return joinSplitRanges(tidyParts(rows));
+}
+
+/** A part's heading on one line, without a closing colon, cut to the limit. Undefined when there is none. */
+export function cleanPart(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = sanitizeLlmText(value).replace(/\s+/g, ' ').replace(/\s*[:：]+\s*$/, '').trim();
+  return truncateChars(text, RECIPE_LIMITS.ingredientPartChars).trim() || undefined;
+}
+
+/**
+ * Parts the apps can show as headings: each part's rows together, in the order the parts first appear. A row the model
+ * left without a part after a named one belongs to it. One part on every row ("Ingredients") says nothing, so it goes.
+ */
+function tidyParts(ingredients: DualIngredient[]): DualIngredient[] {
+  if (!ingredients.some((row) => row.part)) return ingredients;
+  let current: string | undefined;
+  const rows = ingredients.map((row) => {
+    current = row.part ?? current;
+    return current ? { ...row, part: current } : row;
+  });
+  const parts = [...new Set(rows.map((row) => row.part))];
+  if (parts.length === 1) return rows.map(({ part: _part, ...row }) => row);
+  return parts.flatMap((part) => rows.filter((row) => row.part === part));
 }
 
 const GLYPHS: Record<string, string> = {
@@ -289,8 +336,8 @@ function withoutAmountInUnit(ingredient: DualIngredient): DualIngredient {
 
 /**
  * "2-3 onions" written as two rows, 2 onions and 3 onions (Dec 2026): the second row goes, or the shopping list adds
- * them up to 5. Only for neighbours with the same name and unit, where the second amount is larger but at most double:
- * the same ingredient in another part of the recipe sits further down, or has its own unrelated amount.
+ * them up to 5. Only for neighbours in the same part with the same name and unit, where the second amount is larger
+ * but at most double: the same ingredient in another part is a row of its own.
  */
 function joinSplitRanges(ingredients: DualIngredient[]): DualIngredient[] {
   const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -299,7 +346,7 @@ function joinSplitRanges(ingredients: DualIngredient[]): DualIngredient[] {
   return ingredients.filter((row, index) => {
     const before = ingredients[index - 1];
     if (!before || !(before.quantity > 0)) return true;
-    const sameRow = sameText(before.name, row.name) && unitKey(before.unit) === unitKey(row.unit);
+    const sameRow = before.part === row.part && sameText(before.name, row.name) && unitKey(before.unit) === unitKey(row.unit);
     return !(sameRow && row.quantity > before.quantity && row.quantity <= before.quantity * 2);
   });
 }

@@ -148,3 +148,25 @@ Deno.test('a take fills in the amount it left out because it is the recipe\'s ow
     ]);
   });
 });
+
+Deno.test('a remix sees the headings and keeps them on its ingredients', async () => {
+  const answer = {
+    ingredients: [
+      { part: 'For the steak', name: 'firm tofu', quantity: 400, unit: 'g' },
+      { part: 'For the sauce', name: 'olive oil', quantity: 2, unit: 'tbsp' },
+    ],
+    instructions: [{ step: 1, text: 'Sear the tofu.' }],
+    servings: 2,
+    summary: 'Swapped the steak for tofu.',
+  };
+  await withModel([completion(answer)], async ({ calls }) => {
+    const ingredients = [
+      { part: 'For the steak', name: 'steak', quantity: 2, unit: '' },
+      { part: 'For the sauce', name: 'olive oil', quantity: 2, unit: 'tbsp' },
+    ];
+    const remixed = await transformRecipeWithLlm({ variant: 'vegan', servings: 2, ...STEAK, ingredients });
+    assertEquals(remixed.ingredients.map((i) => i.part), ['For the steak', 'For the sauce']);
+    const prompt = JSON.stringify(calls[0]);
+    assertEquals(prompt.includes('[For the steak]') && prompt.includes('[For the sauce]'), true);
+  });
+});

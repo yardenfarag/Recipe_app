@@ -13,6 +13,7 @@ import {
   type BenefitKey,
   recipeAppliancesOf,
 } from './appliances';
+import { ingredientHeadings } from './ingredientParts';
 import { recipeCover } from './recipeCover';
 import { charCount, RECIPE_LIMITS } from './recipeLimits';
 import { recalcUpdatingFields, recipeRecalcState } from './recipeRecalc';
@@ -39,8 +40,14 @@ export type EditorMode = 'edit' | 'write' | 'import';
 /** The part a partial import is missing (ADR 019). */
 export type MissingPart = 'ingredients' | 'instructions';
 
+/**
+ * A row of the ingredient list: an ingredient, or a heading over the ones below it ("For the sauce"). A heading is a
+ * row like the others, so it moves, and other rows move past it, the same way.
+ */
 export interface IngredientRow {
   id: string;
+  /** `name` is then the heading's text; its amount and unit stay empty. */
+  heading?: true;
   name: string;
   /** As typed: "1.5", "1/2", "1 ½". Blank = 0 ("to taste"). */
   quantity: string;
@@ -281,13 +288,18 @@ export function createEditorState(recipe?: Recipe | null, now: number = Date.now
     return withBaseline(state, []);
   }
 
-  const ingredients: IngredientRow[] = (recipe.ingredients ?? []).map((item, index) => ({
-    id: id('i'),
-    name: item.name ?? '',
-    quantity: quantityText(item.quantity),
-    unit: item.unit ?? '',
-    source: index,
-  }));
+  const headings = ingredientHeadings(recipe.ingredients ?? []);
+  const ingredients: IngredientRow[] = (recipe.ingredients ?? []).flatMap((item, index) => {
+    const row = {
+      id: id('i'),
+      name: item.name ?? '',
+      quantity: quantityText(item.quantity),
+      unit: item.unit ?? '',
+      source: index,
+    };
+    const heading = headings[index];
+    return heading ? [{ id: id('i'), heading: true as const, name: heading, quantity: '', unit: '', source: null }, row] : [row];
+  });
 
   const steps: StepRow[] = (recipe.instructions ?? []).map((item, index) => {
     const row: StepRow = { id: id('s'), text: item.text ?? '', source: stepNumberOf(item, index) };
@@ -568,10 +580,21 @@ export function addIngredient(state: RecipeEditorState): RecipeEditorState {
   return { ...state, ingredients: [...state.ingredients, row], nextId: state.nextId + 1 };
 }
 
+/** A heading at the end of the list, for the ingredients added after it or moved under it. */
+export function addHeading(state: RecipeEditorState): RecipeEditorState {
+  const row: IngredientRow = { id: `i${state.nextId}`, heading: true, name: '', quantity: '', unit: '', source: null };
+  return { ...state, ingredients: [...state.ingredients, row], nextId: state.nextId + 1 };
+}
+
+/** The number a row is called by ("Ingredient 3"): headings don't count. 0 when it isn't an ingredient in the list. */
+export function ingredientNumber(state: Pick<RecipeEditorState, 'ingredients'>, id: string): number {
+  return state.ingredients.filter((row) => !row.heading).findIndex((row) => row.id === id) + 1;
+}
+
 export function updateIngredient(
   state: RecipeEditorState,
   id: string,
-  patch: Partial<Pick<IngredientRow, 'name' | 'quantity' | 'unit'>>,
+  patch: Partial<Pick<IngredientRow, 'heading' | 'name' | 'quantity' | 'unit'>>,
 ): RecipeEditorState {
   return {
     ...state,
@@ -689,6 +712,18 @@ function isBlankIngredient(row: IngredientRow): boolean {
   return !row.name.trim() && !row.quantity.trim() && !row.unit.trim();
 }
 
+/** The ingredients as they will be saved: without headings and blank rows, each with the heading it is under. */
+function filledIngredients(state: RecipeEditorState): { row: IngredientRow; part: string }[] {
+  const filled: { row: IngredientRow; part: string }[] = [];
+  let part = '';
+  for (const row of state.ingredients) {
+    // A heading left empty isn't one yet.
+    if (row.heading) part = row.name.trim() || part;
+    else if (!isBlankIngredient(row)) filled.push({ row, part });
+  }
+  return filled;
+}
+
 function isBlankStep(row: StepRow): boolean {
   return !row.text.trim();
 }
@@ -699,9 +734,12 @@ function snapshot(state: RecipeEditorState): string {
   return JSON.stringify({
     title: state.title.trim(),
     servings: state.servings.trim(),
-    ingredients: state.ingredients
-      .filter((row) => !isBlankIngredient(row))
-      .map((row) => [row.name.trim(), row.quantity.trim(), row.unit.trim()]),
+    ingredients: filledIngredients(state).map(({ row, part }) => [
+      row.name.trim(),
+      row.quantity.trim(),
+      row.unit.trim(),
+      part,
+    ]),
     steps: steps.map((row) => row.text.trim()),
     time: state.time.trim(),
     calories: state.calories.trim(),
@@ -767,7 +805,7 @@ const msg = {
 export function canSave(state: RecipeEditorState): boolean {
   return (
     state.title.trim().length > 0 &&
-    state.ingredients.some((row) => row.name.trim().length > 0) &&
+    state.ingredients.some((row) => !row.heading && row.name.trim().length > 0) &&
     state.steps.some((row) => row.text.trim().length > 0)
   );
 }
@@ -787,7 +825,12 @@ export function validate(state: RecipeEditorState): EditorErrors {
     fields.servings = msg.outOfRange(L.servingsMin, L.servingsMax);
   }
 
-  const ingredients = state.ingredients.filter((row) => !isBlankIngredient(row));
+  for (const row of state.ingredients) {
+    if (row.heading && charCount(row.name.trim()) > L.ingredientPartChars) {
+      errors.ingredientRows[row.id] = { name: msg.tooLong(L.ingredientPartChars) };
+    }
+  }
+  const ingredients = filledIngredients(state).map(({ row }) => row);
   if (ingredients.length === 0) fields.ingredients = msg.needIngredient();
   else if (ingredients.length > L.ingredients) fields.ingredients = msg.tooMany(L.ingredients);
   for (const row of ingredients) {
@@ -847,14 +890,18 @@ export function buildSaveRequest(state: RecipeEditorState, appLanguage: string):
   const errors = validate(state);
   if (hasErrors(errors)) return { ok: false, errors };
 
-  const ingredientRows = state.ingredients.filter((row) => !isBlankIngredient(row));
+  const filled = filledIngredients(state);
+  const ingredientRows = filled.map(({ row }) => row);
   const stepRows = state.steps.filter((row) => !isBlankStep(row));
 
-  const ingredients: Ingredient[] = ingredientRows.map((row) => {
+  // `part` is always sent, empty for none: a missing one tells the server this is an app that has no headings.
+  const ingredients: Ingredient[] = filled.map(({ row, part }) => {
     const original = row.source != null ? state.baseline.ingredients[row.source] : undefined;
     // An untouched row keeps its exact amount and its grams/spoons; a changed one is recalculated.
-    if (original && sameIngredient(row, original)) return { ...original, name: row.name.trim(), unit: row.unit.trim() };
-    return { name: row.name.trim(), quantity: parseQuantity(row.quantity) ?? 0, unit: row.unit.trim() };
+    if (original && sameIngredient(row, original)) {
+      return { ...original, part, name: row.name.trim(), unit: row.unit.trim() };
+    }
+    return { part, name: row.name.trim(), quantity: parseQuantity(row.quantity) ?? 0, unit: row.unit.trim() };
   });
 
   const instructions = stepRows.map((row, index) => {
@@ -1049,11 +1096,11 @@ export function errorsFromBlockReasons(
 
     if (reason.field === 'ingredients' && reason.index !== undefined && allowed.includes('ingredient')) {
       const id = rows.ingredientIds[reason.index];
-      const position = state.ingredients.findIndex((row) => row.id === id);
-      if (id && position >= 0) {
+      const n = ingredientNumber(state, id);
+      if (id && n > 0) {
         errors.ingredientRows[id] = {
           ...errors.ingredientRows[id],
-          row: { key: `${KEY}.blocked.${code}.ingredient`, params: { n: position + 1 } },
+          row: { key: `${KEY}.blocked.${code}.ingredient`, params: { n } },
         };
         continue;
       }

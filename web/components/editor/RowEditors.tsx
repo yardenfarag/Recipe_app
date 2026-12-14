@@ -132,6 +132,60 @@ export function IngredientRowEditor({
   );
 }
 
+type HeadingRowEditorProps = Pick<IngredientRowEditorProps, "row" | "handle" | "errors" | "onRemove" | "onEnter" | "onRemoveBlank"> & {
+  onChange: (name: string) => void;
+};
+
+/** Grip · the heading ("For the sauce") · delete. It goes over the ingredients under it; Enter adds one there. */
+export function HeadingRowEditor({ row, handle, errors, onChange, onRemove, onEnter, onRemoveBlank }: HeadingRowEditorProps) {
+  const { t } = useTranslation();
+  const format = useEditorMessage();
+  const message = format(errors?.name);
+  const id = ingredientFieldId(row.id, "name");
+  const messageId = `${id}-error`;
+
+  return (
+    <div className="pt-3 pb-1">
+      <div className="flex items-start gap-1.5 sm:gap-2">
+        {handle}
+        <input
+          id={id}
+          value={row.name}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (isPlainEnter(event)) {
+              event.preventDefault();
+              onEnter();
+            } else if (event.key === "Backspace" && row.name === "" && onRemoveBlank()) {
+              event.preventDefault();
+            }
+          }}
+          placeholder={t("recipeEditor.placeholders.heading")}
+          aria-label={t("recipeEditor.fields.heading")}
+          aria-invalid={Boolean(message) || undefined}
+          aria-describedby={message ? messageId : undefined}
+          autoComplete="off"
+          dir="auto"
+          enterKeyHint="next"
+          className={inputClasses(Boolean(message), "h-11 flex-1 font-display font-bold")}
+        />
+        <IconButton
+          label={t("a11y.removeItem", { item: row.name.trim() || t("recipeEditor.fields.heading") })}
+          trackId="recipe_editor.heading.remove"
+          icon={<Trash2 className="h-[18px] w-[18px]" />}
+          onClick={onRemove}
+          className="hover:bg-danger-soft hover:text-danger"
+        />
+      </div>
+      {message ? (
+        <p id={messageId} className="mt-1 ms-10 text-sm font-medium text-danger">
+          {message}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 type StepRowEditorProps = {
   row: StepRow;
   position: number;

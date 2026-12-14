@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeftRight, CircleAlert, CircleMinus, Scale, ShoppingCart, UtensilsCrossed } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { ArrowLeftRight, CircleAlert, CircleMinus, Repeat2, Scale, ShoppingCart, UtensilsCrossed } from "lucide-react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
+import { alsoUsedInLabel, groupByHeading } from "@shared/lib/ingredientParts";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
@@ -200,6 +201,7 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
  * The tick box, the amount and the name are cells of a shared grid, so the amounts line up in one column and never
  * run into the name. Amount and name are each isolated (`<bdi>`), so an English name in a Hebrew list, or a Hebrew
  * unit beside an English name, keeps its own reading order and its digits and fractions where they belong.
+ * A recipe made of parts gets a list per part, under its heading, on the same columns.
  */
 function IngredientList({
   rows,
@@ -219,61 +221,86 @@ function IngredientList({
 }) {
   const { t, i18n } = useTranslation();
   const reveal = useIngredientReveal();
+  const groupId = useId();
+  const groups = groupByHeading(rows, rows.map((row) => row.heading));
 
   return (
-    <ul
+    <div
       dir={direction}
       className={cn("grid gap-x-3", onSwap ? "grid-cols-[auto_fit-content(9rem)_minmax(0,1fr)_auto]" : "grid-cols-[auto_fit-content(9rem)_minmax(0,1fr)]")}
     >
-      {rows.map((row, index) => {
-        const amount = row.amount || t("recipe.amountUnknown");
-        const have = ticked.has(index);
-        return (
-          <li key={row.key} {...reveal(index, rows.length)} className="col-span-full grid min-h-[46px] grid-cols-subgrid items-center border-b border-border py-2 last:border-b-0">
-            {/* The label gives the small box a 44 px target. */}
-            <label className="-my-2 grid h-11 w-7 cursor-pointer place-items-center">
-              <input
-                type="checkbox"
-                checked={have}
-                data-track="recipe.ingredient.have"
-                aria-label={t("web.recipe.haveIt", { name: row.name })}
-                onChange={(event) => onTick(index, event.target.checked)}
-                className="h-5 w-5"
-              />
-            </label>
-            <span
-              className={cn(
-                "text-start tabular-nums",
-                row.amount ? "text-[15px] font-bold text-primary-text md:text-base" : "text-xs text-muted italic",
-                have && "opacity-60",
-              )}
-            >
-              <bdi key={amount} dir={amountDirection(amount, unitLanguage)} className="motion-safe:animate-fade-in">
-                {amount}
-              </bdi>
-            </span>
-            <span className="min-w-0 text-start">
-              <bdi className={cn("text-[15px] [overflow-wrap:anywhere] md:text-base", have ? "text-muted line-through" : "text-text")}>{row.name}</bdi>
-              {row.avoid ? <AvoidFlag kind={row.avoid} /> : null}
-            </span>
-            {onSwap ? (
-              <button
-                type="button"
-                data-track="recipe.ingredient.swap"
-                dir={i18n.dir()}
-                aria-haspopup="dialog"
-                aria-label={t("a11y.swapIngredient", { name: row.name })}
-                title={t("recipe.swapAction")}
-                onClick={() => onSwap(index)}
-                className="-my-1 grid h-9 w-9 place-items-center self-center rounded-[10px] text-muted transition-colors hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"
-              >
-                <ArrowLeftRight aria-hidden className="h-4 w-4" />
-              </button>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+      {groups.map((group, groupIndex) => (
+        <Fragment key={groupIndex}>
+          {group.heading ? (
+            <h3 id={`${groupId}-${groupIndex}`} className={cn("col-span-full border-b border-border pb-2 text-base font-bold text-text", groupIndex > 0 && "mt-6")}>
+              <bdi>{group.heading}</bdi>
+            </h3>
+          ) : null}
+          <ul dir={direction} aria-labelledby={group.heading ? `${groupId}-${groupIndex}` : undefined} className="col-span-full grid grid-cols-subgrid">
+            {group.rows.map(({ row, index }) => {
+              const amount = row.amount || t("recipe.amountUnknown");
+              const have = ticked.has(index);
+              return (
+                <li key={row.key} {...reveal(index, rows.length)} className="col-span-full grid min-h-[46px] grid-cols-subgrid items-center border-b border-border py-2 last:border-b-0">
+                  {/* The label gives the small box a 44 px target. */}
+                  <label className="-my-2 grid h-11 w-7 cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      checked={have}
+                      data-track="recipe.ingredient.have"
+                      aria-label={t("web.recipe.haveIt", { name: row.name })}
+                      onChange={(event) => onTick(index, event.target.checked)}
+                      className="h-5 w-5"
+                    />
+                  </label>
+                  <span
+                    className={cn(
+                      "text-start tabular-nums",
+                      row.amount ? "text-[15px] font-bold text-primary-text md:text-base" : "text-xs text-muted italic",
+                      have && "opacity-60",
+                    )}
+                  >
+                    <bdi key={amount} dir={amountDirection(amount, unitLanguage)} className="motion-safe:animate-fade-in">
+                      {amount}
+                    </bdi>
+                  </span>
+                  <span className="min-w-0 text-start">
+                    <bdi className={cn("text-[15px] [overflow-wrap:anywhere] md:text-base", have ? "text-muted line-through" : "text-text")}>{row.name}</bdi>
+                    {row.alsoIn.length > 0 ? <AlsoIn parts={row.alsoIn} /> : null}
+                    {row.avoid ? <AvoidFlag kind={row.avoid} /> : null}
+                  </span>
+                  {onSwap ? (
+                    <button
+                      type="button"
+                      data-track="recipe.ingredient.swap"
+                      dir={i18n.dir()}
+                      aria-haspopup="dialog"
+                      aria-label={t("a11y.swapIngredient", { name: row.name })}
+                      title={t("recipe.swapAction")}
+                      onClick={() => onSwap(index)}
+                      className="-my-1 grid h-9 w-9 place-items-center self-center rounded-[10px] text-muted transition-colors hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"
+                    >
+                      <ArrowLeftRight aria-hidden className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+/** On an ingredient a later part uses too ("also for the chicken"), so the cook gets enough of it out. */
+function AlsoIn({ parts }: { parts: string[] }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <span data-testid="also-in" dir={i18n.dir()} className="mt-1 flex w-fit items-center gap-1 rounded-full bg-element px-2 py-0.5 text-xs font-semibold text-muted">
+      <Repeat2 aria-hidden className="h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{alsoUsedInLabel(t, parts)}</span>
+    </span>
   );
 }
 

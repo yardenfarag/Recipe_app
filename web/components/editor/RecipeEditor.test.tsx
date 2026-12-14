@@ -124,12 +124,36 @@ describe("RecipeEditor: writing a recipe", () => {
     if (request.mode !== "write") return;
     expect(request.content.title).toBe("Lemon Pasta");
     expect(request.content.ingredients).toEqual([
-      { name: "spaghetti", quantity: 200, unit: "g" },
-      { name: "lemon", quantity: 0, unit: "" },
+      { part: "", name: "spaghetti", quantity: 200, unit: "g" },
+      { part: "", name: "lemon", quantity: 0, unit: "" },
     ]);
     expect(request.content.instructions.map((s) => s.text)).toEqual(["Boil the pasta.", "Add the lemon."]);
     expect(mocks.replace).toHaveBeenCalledWith("/recipe/new-1");
     expect(mocks.showToast).toHaveBeenCalledWith("Saved. Pinch is updating the calories, time and cost.", "success");
+  });
+
+  it("puts ingredients under a heading, and moves one there with the keyboard", async () => {
+    mocks.saveRecipeEdit.mockResolvedValue(saved());
+    renderEditor();
+    typeInto(field("Title"), "Lemon Pasta");
+    typeInto(field("Ingredient 1"), "lemon");
+    typeInto(field("Step 1"), "Boil the pasta.");
+    fireEvent.click(screen.getByRole("button", { name: "Add a heading" }));
+    const heading = field("Heading");
+    expect(document.activeElement).toBe(heading);
+    typeInto(heading, "For the sauce");
+    // Enter adds an ingredient under it. The heading has no number.
+    press(heading, "Enter");
+    expect(document.activeElement).toBe(field("Amount, Ingredient 2"));
+    typeInto(field("Ingredient 2"), "cream");
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    const partsSaved = () => {
+      const request = lastRequest();
+      return request.mode === "write" ? request.content.ingredients.map((i) => [i.part, i.name]) : null;
+    };
+    expect(partsSaved()).toEqual([["", "lemon"], ["For the sauce", "cream"]]);
   });
 
   it("says what's missing and goes to it instead of saving", async () => {

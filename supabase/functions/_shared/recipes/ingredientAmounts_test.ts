@@ -1,6 +1,6 @@
-import { assertEquals } from 'jsr:@std/assert@1';
+import { assert, assertEquals } from 'jsr:@std/assert@1';
 
-import { type DualIngredient, type IngredientAmount, mapDualIngredients } from './ingredientAmounts.ts';
+import { cleanPart, type DualIngredient, type IngredientAmount, mapDualIngredients } from './ingredientAmounts.ts';
 
 const row = (name: string, quantity: number, unit = ''): DualIngredient => ({ name, quantity, unit });
 const shown = (rows: DualIngredient[]) => mapDualIngredients(rows).map((r) => `${r.quantity} ${r.unit} ${r.name}`);
@@ -123,4 +123,41 @@ Deno.test('a size in the unit that is not a range of the amount stays', () => {
 Deno.test('normalizing twice gives the same rows', () => {
   const once = mapDualIngredients([row('garlic', 3, 'cloves'), row('garlic', 4, 'cloves'), row('lemon', 1, '-2 large')]);
   assertEquals(mapDualIngredients(once), once);
+});
+
+const partRow = (part: string | undefined, name: string, quantity = 1, unit = ''): DualIngredient => ({ ...row(name, quantity, unit), ...(part === undefined ? {} : { part }) });
+const parts = (rows: DualIngredient[]) => mapDualIngredients(rows).map((r) => `${r.part ?? '-'}: ${r.name}`);
+
+Deno.test('a heading is one clean line of at most 60 characters', () => {
+  assertEquals(cleanPart(' For the\n  sauce : '), 'For the sauce');
+  assertEquals(cleanPart('לציפוי:'), 'לציפוי');
+  assertEquals([cleanPart(''), cleanPart(' : '), cleanPart(undefined), cleanPart(3)], [undefined, undefined, undefined, undefined]);
+  assertEquals(cleanPart('a'.repeat(80))?.length, 60);
+});
+
+Deno.test('each part is shown once, with its rows together', () => {
+  assertEquals(
+    parts([partRow('Cabbage', 'oil'), partRow('Chicken', 'chicken'), partRow('Cabbage', 'cabbage'), partRow('Chicken', 'oil')]),
+    ['Cabbage: oil', 'Cabbage: cabbage', 'Chicken: chicken', 'Chicken: oil'],
+  );
+  // A row the model left without a part belongs to the one above it; rows before the first heading stay without.
+  assertEquals(parts([partRow('', 'flour'), partRow('Sauce', 'tomato'), partRow('', 'basil')]), ['-: flour', 'Sauce: tomato', 'Sauce: basil']);
+});
+
+Deno.test('one heading over the whole list, or none, leaves a plain list', () => {
+  for (const rows of [
+    [partRow('Ingredients', 'egg'), partRow('Ingredients', 'milk')],
+    [partRow('', 'egg'), partRow('', 'milk')],
+  ]) {
+    const result = mapDualIngredients(rows);
+    assertEquals(result.map((r) => r.name), ['egg', 'milk']);
+    assert(result.every((r) => !('part' in r)));
+  }
+});
+
+Deno.test('the last row of one part and the first of the next are never joined as a range', () => {
+  assertEquals(
+    mapDualIngredients([partRow('Dough', 'flour', 500, 'g'), partRow('Dough', 'salt', 1, 'tsp'), partRow('Filling', 'salt', 2, 'tsp')]).length,
+    3,
+  );
 });

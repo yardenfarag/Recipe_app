@@ -171,6 +171,22 @@ describe("IngredientsPanel", () => {
     expect(rowCells()[0][0]).toBe("190 g");
   });
 
+  it("gives each part of a recipe a heading and a list, and says once where else an ingredient is used", () => {
+    const parts = [
+      { part: "For the cabbage", name: "olive oil", quantity: 5, unit: "tbsp" },
+      { part: "For the cabbage", name: "cabbage", quantity: 1, unit: "" },
+      { part: "For the chicken", name: "olive oil", quantity: 1, unit: "tbsp" },
+    ];
+    renderPanel({ display: makeDisplay({ ingredients: parts }) });
+    expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["For the cabbage", "For the chicken"]);
+    const chicken = screen.getByRole("list", { name: "For the chicken" });
+    expect(within(chicken).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getAllByTestId("also-in").map((tag) => tag.textContent)).toEqual(["also for the chicken"]);
+    // A tick goes to the row's place in the whole list.
+    fireEvent.click(within(chicken).getByRole("checkbox"));
+    expect(screen.getAllByRole("checkbox").map((box) => (box as HTMLInputElement).checked)).toEqual([false, false, true]);
+  });
+
   it("flags allergies and dislikes on their rows", () => {
     renderPanel({ avoid: { allergies: [], dislikes: [], byIngredient: ["allergy", null, "dislike", null] } });
     const rows = within(screen.getByRole("list")).getAllByRole("listitem");

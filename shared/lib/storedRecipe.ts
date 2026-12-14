@@ -1,4 +1,5 @@
 import { readIngredientAmount } from './ingredientAmounts';
+import { RECIPE_LIMITS } from './recipeLimits';
 import { parseRecipeNutrition } from './recipeNutrition';
 import { LOCKABLE_FIELDS, type LockedField, Recipe, RecipeTranslationContent } from '../types/recipe';
 
@@ -131,7 +132,9 @@ function sanitizeIngredients(value: unknown): Recipe['ingredients'] | null {
     if (!name || unit === null || quantity === null) return null;
     const metric = readIngredientAmount(item.metric);
     const spoons = readIngredientAmount(item.spoons);
+    const part = readString(item.part)?.slice(0, RECIPE_LIMITS.ingredientPartChars);
     ingredients.push({
+      ...(part ? { part } : {}),
       name,
       unit,
       quantity,

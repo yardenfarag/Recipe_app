@@ -579,6 +579,8 @@ export default {
     "shareSignInToSave": "Crea una cuenta para guardar esta receta",
     "shareSaveHint": "Te queda una copia igual en tus recetas. Lo que cambies es solo tuyo.",
     "swapAction": "Cambiar",
+    "alsoForPart": "también {{part}}",
+    "alsoInPart": "también en: {{part}}",
     "swapTitle": "Cambiar ingrediente",
     "swapInsteadOf": "En lugar de",
     "swapFinding": "Buscando cambios que funcionen…",
@@ -1506,6 +1508,7 @@ export default {
     }
   },
   "recipeEditor": {
+    "addHeading": "Añadir un encabezado",
     "titleEdit": "Editar receta",
     "titleWrite": "Escribir una receta",
     "titleImport": "Completa la receta",
@@ -1525,6 +1528,7 @@ export default {
       "photo": "Foto",
       "servings": "Porciones",
       "ingredientName": "Ingrediente",
+      "heading": "Encabezado",
       "quantity": "Cantidad",
       "unit": "Unidad",
       "step": "Paso {{n}}",
@@ -1542,6 +1546,7 @@ export default {
       "quantity": "1",
       "title": "Nombre de la receta",
       "ingredientName": "p. ej., zanahoria",
+      "heading": "p. ej., Para la salsa",
       "unit": "g",
       "step": "Describe este paso",
       "tag": "Añade una etiqueta",
