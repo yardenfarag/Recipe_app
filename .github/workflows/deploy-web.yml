@@ -69,7 +69,7 @@ jobs:
           test -f dist/site.css
           test -f dist/support.js
           grep -q 'data-support' dist/index.html
-          test -f dist/hero-recipe.webp
+          test -f dist/try-it.js
           test -f dist/badges/app-store-en.svg
           test -f dist/badges/google-play-en.png
           grep -q 'id="save-tiktok-recipes"' dist/index.html

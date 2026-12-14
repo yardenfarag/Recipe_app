@@ -234,22 +234,220 @@ footer .social + p {
 :lang(ar) {
   letter-spacing: 0 !important;
 }
+
+/* Links to the page's sections, always at hand. The mark slides to the section on screen. */
+.sections {
+  position: sticky;
+  top: 10px;
+  z-index: 4;
+  display: flex;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 22px auto 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(20, 12, 17, 0.86);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sections::-webkit-scrollbar {
+  display: none;
+}
+.sections a {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.25s;
+}
+.sections a:hover,
+.sections a[aria-current] {
+  color: var(--cream);
+}
+.sections a:focus-visible {
+  outline-offset: -3px;
+}
+.sections-mark {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 0;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--well);
+  opacity: 0;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.6, 0.2, 1),
+    width 0.45s cubic-bezier(0.2, 0.6, 0.2, 1),
+    opacity 0.3s;
+}
+.sections.has-mark .sections-mark {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+/* A section's heading stops below the links, not under them. */
+h2[id] {
+  scroll-margin-top: 96px;
+}
 .hero {
   text-align: center;
   max-width: 760px;
   margin: 0 auto;
 }
-/* A real screen from the app, framed like a phone. */
-.hero-shot {
-  display: block;
-  width: min(280px, 72vw);
-  height: auto;
+/* A recipe in the app, framed like a phone. */
+.hero-phone {
+  width: min(290px, 80vw);
   margin: 40px auto 0;
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: 34px;
+  background: #140c11;
   box-shadow:
     0 24px 60px -20px rgba(0, 0, 0, 0.8),
     0 0 0 6px rgba(255, 255, 255, 0.04);
+  text-align: start;
+}
+.hero-screen {
+  overflow: hidden;
+  border-radius: 33px;
+}
+.hero-photo {
+  position: relative;
+}
+.hero-photo img {
+  display: block;
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+}
+.hero-photo span {
+  position: absolute;
+  inset-inline-start: 12px;
+  bottom: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--night);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hero-recipe {
+  display: grid;
+  gap: 14px;
+  padding: 18px 18px 20px;
+}
+.hero-title {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+}
+.hero-recipe ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+.hero-recipe li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.hero-recipe li span:first-child {
+  flex: 1;
+}
+.hero-recipe li span:last-child {
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* A tick on what is already at home, an empty box on what isn't. */
+.hero-recipe li::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+}
+.hero-recipe li.is-home::before {
+  content: "✓";
+  border-color: var(--pink-bright);
+  background: var(--pink-bright);
+  color: var(--night);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* "Made yours": what Pinch did with the recipe, in one line, as in the app. */
+.made-yours {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--well);
+  font-size: 14px;
+  line-height: 20px;
+  transition:
+    background-color 0.35s,
+    border-color 0.35s;
+}
+.made-yours svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--pink-bright);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition:
+    opacity 0.35s,
+    transform 0.5s cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+.made-yours b {
+  display: block;
+  color: var(--pink-bright);
+}
+.made-yours-line {
+  display: block;
+  text-wrap: balance;
+}
+.made-yours.is-original {
+  border-color: var(--line);
+  background: transparent;
+}
+.made-yours.is-original svg {
+  opacity: 0.45;
+  transform: rotate(-90deg) scale(0.8);
+}
+
+/* A line across what was replaced. It draws itself in reading direction. */
+.strike {
+  color: var(--muted);
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1.5px;
+  transition:
+    background-size 0.45s cubic-bezier(0.6, 0, 0.3, 1),
+    color 0.3s;
+}
+[dir="rtl"] .strike {
+  background-position-x: 100%;
 }
 /* Wide screens: copy on the left, the app on the right. */
 @media (min-width: 860px) {
@@ -268,8 +466,12 @@ footer .social + p {
   .hero .trust {
     justify-content: flex-start;
   }
-  .hero-shot {
+  .hero-phone {
     margin: 40px 0 0;
+  }
+  /* The two badges and the button on one row. */
+  .hero .btn-web {
+    min-width: 0;
   }
 }
 /* Phones: a shorter hero, so the screenshot starts above the fold. */
@@ -295,10 +497,10 @@ footer .social + p {
     padding-top: 24px;
   }
   .tagline {
-    display: none;
+    margin-top: 22px;
   }
   h1 {
-    margin-top: 20px;
+    margin-top: 8px;
     font-size: 32px;
     letter-spacing: -1px;
   }
@@ -317,7 +519,7 @@ footer .social + p {
     margin-top: 18px;
     font-size: 13px;
   }
-  .hero-shot {
+  .hero-phone {
     margin-top: 28px;
   }
   section {
@@ -414,13 +616,267 @@ h2 {
   font-size: 17px;
   color: var(--muted);
 }
+/* Three groups, each a card with its features. */
 .features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
   gap: 16px;
   margin: 32px 0 0;
+}
+.features .card .group-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.4px;
+  color: var(--pink-bright);
+}
+.features ul {
+  display: grid;
+  gap: 22px;
+  margin: 20px 0 0;
   padding: 0;
   list-style: none;
+}
+.features li {
+  display: flex;
+  gap: 14px;
+}
+.features li > div:last-child {
+  min-width: 0;
+}
+.features .icon {
+  flex: none;
+}
+.features .card h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+}
+.features .card li p {
+  margin-top: 4px;
+}
+
+/* "Watch one recipe become yours": the choices, and the recipe they change (landing/try-it.mjs). */
+.try {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  margin: 32px 0 0;
+}
+.try-choices {
+  display: grid;
+  gap: 26px;
+}
+/* Nothing to choose without the script. */
+html:not(.js) .try-choices fieldset,
+html:not(.js) .try-toggle {
+  display: none;
+}
+.try fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.try legend {
+  margin: 0 0 10px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.chip {
+  position: relative;
+  cursor: pointer;
+}
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.chip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s,
+    transform 0.25s cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+.chip:hover span {
+  color: var(--cream);
+}
+.chip input:checked + span {
+  border-color: var(--pink-button);
+  background: var(--pink-button);
+  color: #fff;
+}
+.chip:active span {
+  transform: scale(0.95);
+}
+.chip input:focus-visible + span {
+  outline: 2px solid var(--pink-bright);
+  outline-offset: 3px;
+}
+.card .try-note {
+  margin: 0;
+  font-size: 14px;
+}
+/* Side by side: the choices, the note under them, and the recipe. */
+@media (min-width: 760px) {
+  .try {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 26px 40px;
+    padding: 32px;
+  }
+  .try-recipe {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+/* Phones: a row per question that scrolls sideways, so the recipe is on screen while they tap. */
+@media (max-width: 759px) {
+  .try-choices {
+    gap: 14px;
+  }
+  .try fieldset {
+    flex-wrap: nowrap;
+    margin-inline: -22px;
+    padding: 4px 22px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .try fieldset::-webkit-scrollbar {
+    display: none;
+  }
+  .try legend {
+    margin-bottom: 4px;
+    font-size: 15px;
+  }
+  .chip {
+    flex: none;
+  }
+  .try-recipe {
+    margin-inline: -8px;
+    padding: 16px;
+  }
+}
+.try-recipe {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(7, 5, 8, 0.5);
+}
+.try-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+}
+.try .try-head h3 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.4px;
+}
+.try-toggle {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+  color: var(--cream);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+.try-toggle span {
+  display: block;
+}
+.try-toggle:hover {
+  background: var(--well);
+}
+.try-rows {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.try-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+  line-height: 24px;
+}
+.try-rows li > div {
+  min-width: 0;
+}
+.try-rows li:not(.is-changed) .strike {
+  color: var(--cream);
+  background-size: 0 1.5px;
+}
+/* What it became opens under the old name, and closes the same way. */
+.try-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.45s cubic-bezier(0.2, 0.6, 0.2, 1),
+    opacity 0.35s;
+}
+.try-more > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.is-changed .try-more {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.try-to,
+.try-why {
+  display: block;
+}
+.try-why {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--pink-bright);
+}
+.try-amount {
+  flex: none;
+  color: var(--muted);
+}
+.try-recipe .btn {
+  display: flex;
+  min-width: 0;
+  margin-top: 20px;
+  text-align: center;
 }
 .card {
   border: 1px solid var(--line);
@@ -592,6 +1048,42 @@ h2 {
   line-height: 18px;
   overflow: hidden;
 }
+/* Each line is struck through and replaced, one after the other, once the card is in view. */
+.mock-swaps {
+  justify-content: center;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 20px;
+}
+.mock-swaps > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.mock-swaps b {
+  transition:
+    opacity 0.45s,
+    transform 0.45s cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+.js .reveal:not(.is-visible) .mock-swaps .strike {
+  background-size: 0 1.5px;
+}
+.js .reveal:not(.is-visible) .mock-swaps b {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+[dir="rtl"].js .reveal:not(.is-visible) .mock-swaps b {
+  transform: translateX(8px);
+}
+.mock-swaps > :nth-child(1) * {
+  transition-delay: 0.6s;
+}
+.mock-swaps > :nth-child(2) * {
+  transition-delay: 1s;
+}
+.mock-swaps > :nth-child(3) * {
+  transition-delay: 1.4s;
+}
 .mock-video {
   position: relative;
   flex: 1;
@@ -673,7 +1165,8 @@ h2 {
     margin-inline: auto;
     gap: 16px;
   }
-  .steps li + li::before {
+  .steps li + li::before,
+  [dir="rtl"] .steps li + li::before {
     content: none;
   }
 }
@@ -778,6 +1271,15 @@ footer button:hover {
   .js .reveal {
     opacity: 1;
     transform: none;
+    transition: none;
+  }
+  .strike,
+  .made-yours,
+  .made-yours svg,
+  .mock-swaps b,
+  .sections-mark,
+  .try-more,
+  .chip span {
     transition: none;
   }
   dialog.support[open] {

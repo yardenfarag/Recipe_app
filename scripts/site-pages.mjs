@@ -21,6 +21,8 @@ import { join } from 'node:path';
 
 import { Marked } from 'marked';
 
+import { describeRecipe, DIETS, DISLIKES, FIRST_CHOICES, PEOPLE, UNITS } from '../landing/try-it.mjs';
+
 export const SITE_URL = 'https://pinch-app.io';
 export const DEFAULT_LANGUAGE = 'en';
 // The app's languages (shared/lib/appLanguages.ts), in the same order.
@@ -52,6 +54,10 @@ const LANDING_PLACEHOLDERS = [
   'SOCIAL_LINKS',
   'SOCIAL_FOOTER',
   'FAQ',
+  'TRY_CHOICES',
+  'TRY_LINE',
+  'TRY_ROWS',
+  'TRY_TEXT',
   'SUPPORT_TEXT',
 ];
 const GUIDE_PLACEHOLDERS = [
@@ -437,6 +443,40 @@ function renderFaq(items) {
     .join('\n          ');
 }
 
+// The choices of "Watch one recipe become yours": real checkboxes and radio buttons that look like chips.
+function renderTryChoices(text) {
+  const group = (legend, type, name, options, picked) => `<fieldset>
+              <legend>${escapeHtml(legend)}</legend>
+              ${options
+                .map(
+                  ([value, label]) =>
+                    `<label class="chip"><input type="${type}" name="${name}" value="${value}"${picked.includes(value) ? ' checked' : ''} /><span>${escapeHtml(label)}</span></label>`,
+                )
+                .join('\n              ')}
+            </fieldset>`;
+  const { diets, dislikes, people, units } = FIRST_CHOICES;
+  return [
+    group(text.eat, 'checkbox', 'diet', DIETS.map((key) => [key, text.diets[key]]), diets),
+    group(text.avoid, 'checkbox', 'dislike', DISLIKES.map((key) => [key, text.foods[key]]), dislikes),
+    group(text.cookFor, 'radio', 'people', PEOPLE.map((n) => [n, n]), [people]),
+    group(text.measure, 'radio', 'units', UNITS.map((key) => [key, text[key]]), [units]),
+  ].join('\n            ');
+}
+
+function renderTryRows(rows) {
+  return rows
+    .map(
+      (row) => `<li${row.changed ? ' class="is-changed"' : ''} data-food="${row.food}">
+                <div>
+                  <span class="strike">${escapeHtml(row.from)}</span>
+                  <div class="try-more" aria-hidden="${!row.changed}"><div><b class="try-to">${escapeHtml(row.to)}</b><span class="try-why">${escapeHtml(row.why)}</span></div></div>
+                </div>
+                <span class="try-amount">${escapeHtml(row.amount)}</span>
+              </li>`,
+    )
+    .join('\n              ');
+}
+
 const APP_STORE_URL = 'https://apps.apple.com/us/app/pinch-recipe-library/id6796310453';
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.pinch.myapp';
 const ORGANIZATION_ID = `${SITE_URL}/#organization`;
@@ -586,6 +626,8 @@ export function buildLanding(landingHtml, site, lang = DEFAULT_LANGUAGE) {
   }
   const t = translator(site, lang);
   const page = { lang };
+  const tryText = t('try');
+  const tryRecipe = describeRecipe(FIRST_CHOICES, tryText, lang);
   const values = {
     LANG: lang,
     DIR: language(lang).dir,
@@ -598,6 +640,10 @@ export function buildLanding(landingHtml, site, lang = DEFAULT_LANGUAGE) {
     SOCIAL_LINKS: renderSocialLinks(site, page, 'header'),
     SOCIAL_FOOTER: renderSocialLinks(site, page, 'footer'),
     FAQ: renderFaq(t('faq.items')),
+    TRY_CHOICES: renderTryChoices(tryText),
+    TRY_LINE: escapeHtml(tryRecipe.line),
+    TRY_ROWS: renderTryRows(tryRecipe.rows),
+    TRY_TEXT: scriptJson(tryText),
     SUPPORT_TEXT: supportText(t),
   };
   return fill(landingHtml, 'landing/index.html', LANDING_PLACEHOLDERS, values, t)

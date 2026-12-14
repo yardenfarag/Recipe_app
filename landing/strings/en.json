@@ -23,14 +23,127 @@
     "googlePlay": "Get it on Google Play",
     "web": "Continue on the web"
   },
+  "nav": {
+    "label": "On this page",
+    "try": "Try it"
+  },
   "hero": {
-    "tagline": "See it. Snap it. Cook it.",
+    "tagline": "Saved from anywhere. Made yours.",
     "title": "Save recipes from <span>TikTok, Instagram &amp; YouTube</span>",
     "lede": "Share a cooking video and get the ingredients, steps, and shopping list.",
-    "ledeMore": "No pausing, no rewinding, no subscription.",
+    "ledeMore": "Then Pinch fits the recipe to your diet, your servings and what’s in your kitchen.",
     "trustLabel": "Why Pinch",
     "trust": ["10 free recipe credits every month", "No subscription", "iPhone, Android and any browser"],
-    "shotAlt": "A recipe saved in Pinch: lemon garlic pasta, with its source video, servings, and ingredients."
+    "shotAlt": "A recipe in Pinch, made yours: lemon roast chicken for 2, in grams, with the ingredients you already have checked off.",
+    "phone": {
+      "source": "Saved from Instagram",
+      "title": "Lemon roast chicken",
+      "line": "For 2 · in grams · you have 6 of 9",
+      "items": [
+        {
+          "name": "Chicken drumsticks",
+          "amount": "500 g"
+        },
+        {
+          "name": "Baby potatoes",
+          "amount": "400 g"
+        },
+        {
+          "name": "Lemon",
+          "amount": "1"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "30 ml"
+        },
+        {
+          "name": "Fresh thyme",
+          "amount": "5 g"
+        }
+      ]
+    }
+  },
+  "try": {
+    "title": "Watch one recipe become yours",
+    "sub": "Tap how you cook, and the pasta changes. The original is always one tap away.",
+    "eat": "How do you eat?",
+    "avoid": "Anything you don’t like?",
+    "cookFor": "How many do you cook for?",
+    "measure": "How do you measure?",
+    "note": "Pinch adapts recipes to what you tell it. If you have an allergy, always check the labels.",
+    "dish": "Creamy chicken pasta",
+    "mine": "Made yours",
+    "original": "The original",
+    "showOriginal": "See the original",
+    "showMine": "Back to your version",
+    "cta": "Make every recipe yours",
+    "servings": "for {n}",
+    "inGrams": "in grams",
+    "inCups": "in cups and spoons",
+    "without": "no {food}",
+    "leftOut": "Left out",
+    "becauseDiet": "Because you chose {diet}",
+    "becauseAvoid": "Because you don’t like {food}",
+    "swaps": {
+      "part": "{n} swap",
+      "one": "{n} swap",
+      "two": "{n} swaps",
+      "few": "{n} swaps",
+      "many": "{n} swaps",
+      "other": "{n} swaps"
+    },
+    "metric": "Grams",
+    "cups": "Cups and spoons",
+    "diets": {
+      "vegan": "Vegan",
+      "vegetarian": "Vegetarian",
+      "dairy_free": "Dairy-free",
+      "gluten_free": "Gluten-free",
+      "low_carb": "Low-carb",
+      "kosher": "Kosher"
+    },
+    "foods": {
+      "penne": "Penne",
+      "glutenFreePenne": "Gluten-free penne",
+      "zucchini": "Zucchini ribbons",
+      "chicken": "Chicken breast",
+      "tofu": "Tofu",
+      "cream": "Heavy cream",
+      "coconutMilk": "Coconut milk",
+      "parmesan": "Parmesan",
+      "nutritionalYeast": "Nutritional yeast",
+      "mushrooms": "Mushrooms",
+      "garlic": "Garlic",
+      "onion": "Onion"
+    },
+    "amounts": {
+      "g": "g",
+      "ml": "ml",
+      "cup": {
+        "part": "cup",
+        "one": "cup",
+        "two": "cups",
+        "few": "cups",
+        "many": "cups",
+        "other": "cups"
+      },
+      "tbsp": {
+        "part": "tbsp",
+        "one": "tbsp",
+        "two": "tbsp",
+        "few": "tbsp",
+        "many": "tbsp",
+        "other": "tbsp"
+      },
+      "clove": {
+        "part": "clove",
+        "one": "clove",
+        "two": "cloves",
+        "few": "cloves",
+        "many": "cloves",
+        "other": "cloves"
+      }
+    }
   },
   "recipes": {
     "title": "Find something to cook tonight",
@@ -48,6 +161,7 @@
   "features": {
     "title": "A recipe organizer for the videos you cook from",
     "sub": "Save the recipe, plan the week, and shop from one list.",
+    "groups": ["Save", "Make it yours", "Plan, shop, cook"],
     "items": [
       {
         "title": "Save TikTok and Instagram recipes",
@@ -70,6 +184,26 @@
         "text": "Bring in the links, written recipes and photos your family shared in a group chat, all at once."
       },
       {
+        "title": "Fits your diet",
+        "text": "Vegan, gluten-free, dairy-free, low-carb, kosher, halal and more. Remix any recipe, and Pinch swaps what doesn’t fit."
+      },
+      {
+        "title": "Your servings, your units",
+        "text": "Cook for two, in grams or in cups. The amounts change, and the recipe stays the same."
+      },
+      {
+        "title": "Skips what you don’t like",
+        "text": "Tell Pinch once that you don’t eat mushrooms, and it points them out in every recipe."
+      },
+      {
+        "title": "The original stays",
+        "text": "Swap an ingredient, remix it or translate it. The recipe as it was posted is one tap away."
+      },
+      {
+        "title": "Your recipe library",
+        "text": "Keep every saved recipe in one place, group them into collections, or turn them into a PDF cookbook."
+      },
+      {
         "title": "Plan your week",
         "text": "Pinch fills breakfast, lunch and dinner around your diet and what's at home. Free, and one tap sends it to your list."
       },
@@ -88,14 +222,6 @@
       {
         "title": "Cook along",
         "text": "Keep the source video beside the steps, or cook step by step with timers and the steps read aloud."
-      },
-      {
-        "title": "Make it yours",
-        "text": "Remix any recipe (healthier, vegetarian, gluten-free, and more), swap an ingredient, scale servings, or translate it."
-      },
-      {
-        "title": "Your recipe library",
-        "text": "Keep every saved recipe in one place, group them into collections, or turn them into a PDF cookbook."
       }
     ]
   },
@@ -105,11 +231,11 @@
     "steps": [
       {
         "title": "Share the video",
-        "text": "Tap Share on a TikTok, Instagram Reel, or YouTube video and pick Pinch. Or copy the link and paste it in."
+        "text": "Tap Share on a TikTok, Instagram Reel, or YouTube video and pick Pinch, or paste the link. Pinch writes out the ingredients and steps."
       },
       {
-        "title": "Get the recipe",
-        "text": "Pinch's AI writes out the ingredients and steps, even the ones only said out loud or shown on screen."
+        "title": "Make it yours",
+        "text": "Your diet, your servings, your way of measuring. Pinch never swaps an ingredient unless you say so."
       },
       {
         "title": "Shop the list",
@@ -120,15 +246,15 @@
       "share": "Share",
       "copyLink": "Copy link",
       "messages": "Messages",
-      "recipeTitle": "Creamy tomato pasta",
-      "ingredients": "Ingredients",
-      "steps": "Steps",
-      "firstStep": "1. Boil the pasta…",
       "rigatoni": "200 g rigatoni",
       "garlic": "2 cloves garlic",
       "onion": "1 onion",
       "produce": "Produce",
-      "pastaGrains": "Pasta & grains"
+      "pastaGrains": "Pasta & grains",
+      "four": "For 4",
+      "two": "For 2",
+      "cup": "1 cup",
+      "ml": "120 ml"
     }
   },
   "guides": {
@@ -146,6 +272,10 @@
       {
         "q": "What does Pinch do?",
         "a": "Pinch turns a cooking video from TikTok, Instagram, or YouTube into a written recipe: ingredients, steps, and a shopping list you can check off at the store. It also plans your week around your diet and keeps track of what's already in your pantry."
+      },
+      {
+        "q": "Can Pinch change a recipe to fit my diet?",
+        "a": "Yes. Tell Pinch your diet, what you avoid and what you don’t like. It offers to adapt each recipe, or adapts every new one if you choose that. The original stays one tap away. Pinch can miss an ingredient, so if you have an allergy, always check the ingredients and product labels yourself."
       },
       {
         "q": "Is this the same as other apps called Pinch?",

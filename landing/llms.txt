@@ -14,6 +14,7 @@ Pinch: Recipe Library is the app at pinch-app.io. It isn't related to other apps
 - Build one shopping list from several recipes or the week's plan: same ingredients merge into one line, grouped by aisle, and what's already in the pantry stays off.
 - Fill the pantry from photos of the fridge, freezer and cupboards, then see which saved recipes you can cook with what you have.
 - Share the shopping list and pantry with up to 8 people in a household, with live updates. Recipes and credits stay personal.
+- Make every recipe yours: set your diet, allergies, dislikes, servings and units once, and Pinch fits recipes to them. It asks before it swaps an ingredient, and the original is always one tap away.
 - Remix a recipe with AI (healthier, vegetarian, vegan, gluten-free, dairy-free, halal, kosher and more), swap an ingredient, scale servings, switch metric and US units, or translate it.
 - Calories, protein, carbs and fat per serving on every recipe.
 - Cook mode with step-by-step instructions, timers and steps read aloud, next to the source video.
