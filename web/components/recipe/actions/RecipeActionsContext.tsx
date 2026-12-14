@@ -64,6 +64,8 @@ export type RecipeActions = {
   /** The cook's own photo of the dish (PIN-193). */
   cookPhoto: CookPhoto;
   revert: () => void;
+  /** "Got it" on the notes about what looks wrong (PIN-231). */
+  dismissNotes: () => void;
   showOriginalLanguage: () => void;
   /** Translates into the app's language straight from the notice. */
   translateToAppLanguage: () => void;

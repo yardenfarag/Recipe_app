@@ -87,6 +87,8 @@ export type SeedRecipe = {
   cookCount?: number;
   /** The cook's photo of the dish, on that last cook (PIN-193). */
   cookPhoto?: string;
+  /** What Pinch's check found wrong in it (PIN-231). */
+  checkNotes?: { kind: string; message: string; translations?: Record<string, string> }[];
   /** Leave that cook unanswered, so the Library asks how it turned out. Other seeded cooks never show the card. */
   askVerdict?: boolean;
 };
@@ -134,6 +136,7 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
     instructions: recipe.instructions ?? [{ step: 1, text: "Cook it." }],
     servings: recipe.servings ?? 1,
     courses: recipe.courses ?? null,
+    check_notes: recipe.checkNotes ?? null,
     calories: recipe.calories ?? null,
     nutrition: recipe.nutrition ?? null,
     source_language: recipe.source_language ?? "en",

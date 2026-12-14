@@ -10,7 +10,7 @@ import {
 import { recipeContentEquals } from '../recipeContentEquals';
 import { extractYouTubeId, recipeUrlsMatch as youtubeUrlsMatch } from '../youtube';
 import { recipeMatchesUrlOrigin, type RecipeUrlOrigin } from '../recipeOrigin';
-import { LockedField, Recipe } from '../../types/recipe';
+import { LockedField, Recipe, type RecipeCheckNote } from '../../types/recipe';
 
 /** Recipe fields owned by the client on insert — server generates id/created_at. */
 export type NewRecipe = Omit<Recipe, 'id' | 'created_at' | 'user_id'>;
@@ -326,6 +326,19 @@ function ingredientNamesChanged(before: Recipe['ingredients'] | undefined, after
  */
 export async function clearOwnVersion(id: string): Promise<void> {
   const { error } = await supabase.from('recipes').update({ own_version: false }).eq('id', id);
+  if (error) throw error;
+}
+
+/** Only the notes on what looks wrong (PIN-231), for a page that opened before the check was done. */
+export async function fetchRecipeNotes(id: string): Promise<RecipeCheckNote[] | null> {
+  const { data, error } = await supabase.from('recipes').select('check_notes').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return (data?.check_notes ?? null) as unknown as RecipeCheckNote[] | null;
+}
+
+/** "Got it": the cook read the notes. An empty list, so a check that finishes late doesn't bring them back. */
+export async function dismissRecipeNotes(id: string): Promise<void> {
+  const { error } = await supabase.from('recipes').update({ check_notes: [] }).eq('id', id);
   if (error) throw error;
 }
 

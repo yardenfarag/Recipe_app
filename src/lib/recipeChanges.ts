@@ -11,6 +11,8 @@ const saves: RecipeSaves = {
   rename: (id, name, translations) =>
     onThisPhone(id) ? renameGuestRecipe(id, name) : serverSaves.rename(id, name, translations),
   tags: (id, tags) => (onThisPhone(id) ? setGuestRecipeTags(id, tags) : serverSaves.tags(id, tags)),
+  // A recipe kept on the phone only has no notes.
+  dismissNotes: (id) => (onThisPhone(id) ? Promise.resolve() : serverSaves.dismissNotes(id)),
   remove: (id) => (onThisPhone(id) ? removeGuestRecipe(id) : serverSaves.remove(id)),
 };
 

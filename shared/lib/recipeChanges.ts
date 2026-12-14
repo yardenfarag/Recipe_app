@@ -4,7 +4,7 @@
  */
 import { createLatestValueSaver } from './latestValue';
 import { withSaveLimit } from './saveLimit';
-import { deleteRecipe, renameRecipe, setRecipeFavorite, setRecipeTags } from './supabase/recipes';
+import { deleteRecipe, dismissRecipeNotes, renameRecipe, setRecipeFavorite, setRecipeTags } from './supabase/recipes';
 import { upsertRecipeTranslation } from './supabase/recipeTranslations';
 import type { Recipe } from '../types/recipe';
 
@@ -22,6 +22,7 @@ export type RecipeSaves = {
   favorite: (id: string, favorite: boolean) => Promise<unknown>;
   rename: (id: string, name: string, translations: Translations) => Promise<unknown>;
   tags: (id: string, tags: string[]) => Promise<unknown>;
+  dismissNotes: (id: string) => Promise<unknown>;
   remove: (id: string) => Promise<unknown>;
 };
 
@@ -32,6 +33,7 @@ export const serverSaves: RecipeSaves = {
     await Promise.all(Object.entries(translations ?? {}).map(([code, content]) => upsertRecipeTranslation(id, code, content)));
   },
   tags: setRecipeTags,
+  dismissNotes: dismissRecipeNotes,
   remove: deleteRecipe,
 };
 
@@ -81,6 +83,11 @@ export function createRecipeChanges(onScreen: RecipesOnScreen, saves: RecipeSave
         { tags, locked_fields: locked.includes('tags') ? locked : [...locked, 'tags'] },
         () => queue(() => saves.tags(recipe.id, tags)),
       );
+    },
+
+    /** The notes on what looks wrong (PIN-231), read and put away. */
+    dismissNotes(recipe: Pick<Recipe, 'id' | 'check_notes'>): Promise<void> {
+      return change(recipe.id, 'notes', { check_notes: recipe.check_notes }, { check_notes: [] }, () => saves.dismissNotes(recipe.id));
     },
 
     async remove(id: string): Promise<void> {

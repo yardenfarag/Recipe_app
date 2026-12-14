@@ -289,6 +289,29 @@ describe("with recipe actions (a saved recipe's page)", () => {
   });
 });
 
+const check_notes = [
+  { kind: "missing_heat", message: "La receta no dice a qué temperatura va el horno.", translations: { en: "The recipe doesn't say how hot the oven should be." } },
+  { kind: "amount", message: "9 cucharadas de sal parecen mucho." },
+];
+
+describe("notes on what looks wrong (PIN-231)", () => {
+  it("shows them in the app's language, else in the recipe's own words", () => {
+    wrap(<RecipeNotices display={displayOf({ check_notes })} avoid={null} />);
+    const notes = within(screen.getByTestId("check-notes"));
+    expect(notes.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "The recipe doesn't say how hot the oven should be.",
+      "9 cucharadas de sal parecen mucho.",
+    ]);
+    // A Hub recipe isn't the cook's own: nothing to put away.
+    expect(notes.queryByRole("button")).toBeNull();
+  });
+
+  it("says nothing about a recipe that was checked and is fine", () => {
+    const { container } = wrap(<RecipeNotices display={displayOf({ check_notes: [] })} avoid={null} />);
+    expect(container.textContent).toBe("");
+  });
+});
+
 describe("RecipeNotices with recipe actions", () => {
   beforeAll(() => addRecipeActionStrings());
 
@@ -311,6 +334,14 @@ describe("RecipeNotices with recipe actions", () => {
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]);
     expect(actions.open).toHaveBeenCalledWith({ kind: "fix" });
+  });
+
+  it("puts the notes on what looks wrong away", () => {
+    const display = displayOf({ check_notes });
+    const actions = fakeActions(display);
+    inContext(display, actions);
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("recipe.notesDismiss") }));
+    expect(actions.dismissNotes).toHaveBeenCalledOnce();
   });
 
   it("offers Repair on a partial import, with what it costs", () => {

@@ -6,6 +6,7 @@ import type {
   ExtractionStatus,
   Ingredient,
   Instruction,
+  RecipeCheckNote,
   RecipeCourse,
   RecipeNutrition,
 } from './recipe';
@@ -46,6 +47,8 @@ export interface RecipeCard {
   contains?: string[] | null;
   /** When to serve it to guests (PIN-224). null = not checked yet, [] = checked and no course fits. */
   courses?: RecipeCourse[] | null;
+  /** What looks wrong in it (PIN-231). null = not checked, [] = nothing to say. */
+  check_notes?: RecipeCheckNote[] | null;
   created_at: string;
   updated_at?: string;
   /** Client-only: the title in the app language, from the card's translation into it (PIN-77). */

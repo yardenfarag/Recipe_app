@@ -1,13 +1,15 @@
 "use client";
 
-import { CircleAlert, Info, Languages, Sparkles, TriangleAlert, Undo2, WandSparkles, Wrench } from "lucide-react";
+import { Check, CircleAlert, Eye, Info, Languages, Sparkles, TriangleAlert, Undo2, WandSparkles, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AvoidHit } from "@shared/lib/avoidList";
+import { recipeNotesIn } from "@shared/lib/recipeNotes";
 import { recipeHasSource, recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 
+import { useLanguage } from "@/components/LanguageProvider";
 import { useRecipeActions, type RecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import type { AvoidMatches, RecipeDisplay } from "@/components/recipe/types";
 import { Button } from "@/components/ui/Button";
@@ -103,8 +105,8 @@ function HitList({ hits, label, direction }: { hits: AvoidHit[]; label: (hit: Av
 }
 
 /**
- * What the reader should know before cooking: ingredients from their allergies or dislikes, an import that missed
- * details or was guessed, a remix, and a translation. On a saved recipe each one offers its fix: "Make it without
+ * What the reader should know before cooking: ingredients from their allergies or dislikes, something in the recipe that
+ * looks wrong (PIN-231; "Got it" puts it away on a saved recipe), an import that missed details or was guessed, a remix, and a translation. On a saved recipe each one offers its fix: "Make it without
  * these", Repair, "Revert to original", "Show original language", and "Translate" when the recipe is in another
  * language than the app's (PIN-135). A saved recipe adapted to the cook's kitchen says so under its title instead
  * (MadeYoursStrip); one that isn't saved says it here.
@@ -123,8 +125,10 @@ export function RecipeNotices({
   languageToggle?: LanguageToggle | null;
 }) {
   const { t } = useTranslation();
+  const { language } = useLanguage();
   const actions = useRecipeActions();
   const { recipe } = display;
+  const checkNotes = recipeNotesIn(recipe, language);
   const allergies = avoid?.allergies ?? [];
   const dislikes = avoid?.dislikes ?? [];
   const invented = recipeIsInvented(recipe);
@@ -157,6 +161,33 @@ export function RecipeNotices({
         action={allergies.length > 0 ? null : fixButton}
       >
         <HitList hits={dislikes} direction={display.direction} label={(hit) => hit.item} />
+      </Notice>,
+    );
+  }
+  if (checkNotes.length > 0) {
+    notices.push(
+      <Notice
+        key="check"
+        testId="check-notes"
+        tone="warning"
+        icon={<Eye />}
+        title={t("recipe.notesTitle")}
+        action={
+          actions ? (
+            <NoticeButton icon={<Check />} trackId="recipe.check_notes.dismiss" onClick={actions.dismissNotes}>
+              {t("recipe.notesDismiss")}
+            </NoticeButton>
+          ) : null
+        }
+      >
+        <ul className="mt-1 space-y-1 text-text">
+          {checkNotes.map((note) => (
+            <li key={note} dir="auto" className="text-start">
+              {note}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-muted">{t("recipe.notesHint")}</p>
       </Notice>,
     );
   }

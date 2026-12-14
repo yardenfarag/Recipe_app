@@ -28,6 +28,10 @@ _Avoid_: Personalized, safe for you
 A saved recipe whose words changed since it was saved: adapted, remixed, swapped or edited. Marked on its Library card.
 _Avoid_: Modified, custom recipe
 
+**Recipe note**:
+A line on a recipe saying what looks wrong in it ("The recipe doesn't say how hot the oven should be"), found while it was imported. "Got it" puts it away (ADR 040). Not the **cook note**, which the cook writes.
+_Avoid_: Error, warning, verified
+
 **Write a recipe**:
 Typing a recipe in from scratch, with no URL, photo or AI guess. The result is a **written recipe**: it has no source and never appears in the Hub. Free, like Edit recipe.
 _Avoid_: Add recipe, manual import, create

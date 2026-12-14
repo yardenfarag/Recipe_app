@@ -20,6 +20,7 @@ import { ensureRecipeTranslation } from '@/lib/ensureRecipeTranslation';
 import { alertSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
+import { sameWords } from '@shared/lib/ownVersion';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { recipeIsInvented } from '@shared/lib/recipeOrigin';
 import {
@@ -155,6 +156,8 @@ export default function RecipePreviewScreen() {
           // A swap on a translation writes the kept original's language in (PIN-188).
           next.kitchen_original = kitchenOriginal;
         }
+        // The notes were about the words before (PIN-231).
+        if (!sameWords(prev, next)) next.check_notes = null;
         void setRecipeDraft(next).catch((error) => {
           console.warn('[recipe-draft] update persistence failed', error);
         });

@@ -44,6 +44,7 @@ import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } fr
 import { cookCountAfter } from '@shared/lib/cooks';
 import { isOwnVersion, ownVersionAfter, sameWords } from '@shared/lib/ownVersion';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
+import { watchForLateNotes } from '@shared/lib/recipeNotes';
 import type { CookPhotoFields } from '@shared/lib/supabase/cookPhotos';
 import { clearOwnVersion, setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
 import { showToast } from '@shared/lib/toast';
@@ -237,6 +238,34 @@ export default function RecipeDetailScreen() {
       });
   }
 
+  /** "Got it" on the notes about what looks wrong (PIN-231): gone at once, back if it couldn't be saved. */
+  function handleDismissNotes() {
+    if (!recipe) return;
+    const setNotes = (check_notes: Recipe['check_notes']) => {
+      if (recipeRef.current?.id === recipe.id) show({ ...recipeRef.current, check_notes });
+    };
+    changes.current += 1;
+    setNotes([]);
+    recipeChangesFor(userId)
+      .dismissNotes(recipe)
+      .catch((err) => {
+        setNotes(recipe.check_notes);
+        toastSaveFailed(err, t, t('recipe.saveFailedTitle'), translateAppError(err, t));
+      });
+  }
+
+  // Opened right after its import: the check may finish a moment later (PIN-231).
+  const shownId = recipe?.id;
+  useEffect(() => {
+    const current = recipeRef.current;
+    if (!current || !userId || current.id !== shownId) return;
+    return watchForLateNotes(current, (check_notes) => {
+      if (recipeRef.current?.id !== shownId || recipeRef.current.check_notes) return;
+      patchSavedRecipe(userId, current.id, { check_notes });
+      show({ ...recipeRef.current, check_notes });
+    });
+  }, [shownId, show, userId]);
+
   const handleContentChange = useCallback(
     (content: {
       title: string;
@@ -279,6 +308,8 @@ export default function RecipeDetailScreen() {
       const opened = openedRef.current;
       const asOpened = opened != null && !isOwnVersion(opened) && !optimistic.kitchen_adapted_summary && sameWords(opened, optimistic);
       optimistic.own_version = !asOpened && ownVersionAfter(current, optimistic);
+      // The notes were about the words before (PIN-231); the database clears them too.
+      if (!sameWords(current, optimistic)) optimistic.check_notes = null;
       changes.current += 1;
       show(optimistic);
 
@@ -539,6 +570,7 @@ export default function RecipeDetailScreen() {
         recipeId={recipe.id}
         isFavorite={recipe.is_favorite === true}
         onToggleFavorite={handleToggleFavorite}
+        onDismissNotes={handleDismissNotes}
         onContentChange={handleContentChange}
         onCookedChange={handleCookedChange}
         // Photos are kept with the account, so a recipe that is only on this phone has none.
