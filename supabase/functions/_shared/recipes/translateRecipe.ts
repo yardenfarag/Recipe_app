@@ -4,6 +4,7 @@ import {
   isKnownCulinaryUnit,
   localizeCulinaryUnit,
 } from './culinaryUnits.ts';
+import { withoutRepeatedUnit } from './repeatedUnit.ts';
 import { generateLlmJson } from '../llm/llmClient.ts';
 import { sanitizeLlmText } from '../llm/llmClient.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
@@ -261,14 +262,15 @@ export async function translateRecipeWithLlm(
     const rawUnit = sanitizeLlmText(typeof translated?.unit === 'string' ? translated.unit : '');
     const unit = resolveTranslatedUnit(sourceUnit, rawUnit, input.targetLanguage, source.quantity);
     const part = source.part ? (parts.get(source.part) ?? source.part) : undefined;
-    return {
+    const row = withoutRepeatedUnit({
       ...(part ? { part } : {}),
-      name: nameWithoutUnit(name, unit),
+      name,
       quantity: source.quantity,
       unit,
       ...(source.metric ? { metric: source.metric } : {}),
       ...(source.spoons ? { spoons: source.spoons } : {}),
-    };
+    });
+    return { ...row, name: nameWithoutUnit(row.name, row.unit) };
   });
 
   const translatedInstructions = input.instructions.map((source, index) => {
