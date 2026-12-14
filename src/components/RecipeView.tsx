@@ -83,6 +83,7 @@ import { savedLibraryRecipes } from '@/lib/recipeCache';
 import { startingServings } from '@shared/lib/startingServings';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { pickIngredientAmount, scaleIngredient, scaleIngredients } from '@shared/lib/ingredientAmounts';
+import { alsoUsedIn, ingredientHeadings } from '@shared/lib/ingredientParts';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
 import { askConfirm, showNotice } from '@/lib/dialog';
 import { clearExtractionRequestId } from '@/lib/extractionRequestId';
@@ -486,6 +487,8 @@ export function RecipeView({
   const recipeCollections = recipeId ? collectionsForRecipe(recipeId) : [];
 
   const scaledIngredients = scaleIngredients(baseIngredients, baseServings, servings);
+  const partHeadings = ingredientHeadings(baseIngredients);
+  const partsAlsoIn = alsoUsedIn(baseIngredients);
   const swapTarget = swapIndex != null ? scaledIngredients[swapIndex] : null;
   const calorieDisplay = getCalorieDisplay(calories, baseServings, servings);
   // PIN-80: macros are a split of Pinch's calories, so none next to calories set by hand.
@@ -668,6 +671,8 @@ export function RecipeView({
       i === swapIndex
         ? scaleIngredient(
             {
+              // It takes the other's place, under the same heading.
+              ...(ing.part ? { part: ing.part } : {}),
               name: alternative.name,
               unit: alternative.unit,
               quantity: alternative.quantity,
@@ -1468,6 +1473,8 @@ export function RecipeView({
           isPinch: displayedAmountIsPinch(ing, { system: measurementSystem }),
           avoid: avoidMatches.byIngredient[index] ?? null,
           updating: isUpdating('ingredient_amounts') && !ing.metric && !ing.spoons,
+          heading: partHeadings[index],
+          alsoIn: partsAlsoIn[index],
         }))}
         direction={textDirection}
         rowDirection={recipeRowDirection}

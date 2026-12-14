@@ -606,6 +606,8 @@ export default {
     "shareSignInToSave": "أنشئ حسابًا لحفظ هذه الوصفة",
     "shareSaveHint": "ستحصل على نسخة مماثلة عندك. تعديلاتك تبقى لك.",
     "swapAction": "تبديل",
+    "alsoForPart": "أيضًا: {{part}}",
+    "alsoInPart": "أيضًا: {{part}}",
     "swapTitle": "تبديل مكوّن",
     "swapInsteadOf": "بدلًا من",
     "swapFinding": "نبحث عن بدائل مناسبة…",
@@ -1692,6 +1694,7 @@ export default {
     }
   },
   "recipeEditor": {
+    "addHeading": "إضافة عنوان",
     "titleEdit": "تعديل الوصفة",
     "titleWrite": "اكتب وصفة",
     "titleImport": "أكمل الوصفة",
@@ -1711,6 +1714,7 @@ export default {
       "photo": "الصورة",
       "servings": "حصص",
       "ingredientName": "المكوّن",
+      "heading": "العنوان",
       "quantity": "الكمية",
       "unit": "الوحدة",
       "step": "الخطوة {{n}}",
@@ -1728,6 +1732,7 @@ export default {
       "quantity": "1",
       "title": "اسم الوصفة",
       "ingredientName": "مثلًا: جزر",
+      "heading": "مثلًا: للصلصة",
       "unit": "غ",
       "step": "اشرح هذه الخطوة",
       "tag": "أضف وسمًا",

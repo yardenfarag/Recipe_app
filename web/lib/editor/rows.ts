@@ -22,6 +22,11 @@ export function insertIngredientAfter(state: RecipeEditorState, afterId: string 
   return { state: next, id };
 }
 
+/** A blank heading at the end of the ingredients. Returns its id, to focus it. */
+export function insertHeading(state: RecipeEditorState): Inserted {
+  return { state: editor.addHeading(state), id: nextRowId(state, "i") };
+}
+
 /** A blank step right after `afterId` (at the end when it isn't found). */
 export function insertStepAfter(state: RecipeEditorState, afterId: string | null): Inserted {
   const id = nextRowId(state, "s");

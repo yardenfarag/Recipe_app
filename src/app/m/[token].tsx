@@ -21,6 +21,7 @@ import { openOriginal, originalLink } from '@/lib/openOriginal';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayedAmountIsPinch, displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
+import { alsoUsedIn, ingredientHeadings } from '@shared/lib/ingredientParts';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { courseName, eventDateText } from '@shared/lib/events/eventView';
 import { toPlanDate } from '@shared/lib/mealPlan/week';
@@ -160,6 +161,8 @@ function GuestRecipe({ recipe }: { recipe: NonNullable<GuestDish['recipe']> }) {
   const rowDirection = rtl === isRtlAppLanguage(language) ? 'row' : 'row-reverse';
   const source = recipeSource(recipe);
   const original = originalLink(source, recipe.original_url);
+  const headings = ingredientHeadings(recipe.ingredients);
+  const alsoIn = alsoUsedIn(recipe.ingredients);
   return (
     <View style={{ gap: 12 }}>
       <Text variant="h3">{t('recipe.ingredients')}</Text>
@@ -171,6 +174,8 @@ function GuestRecipe({ recipe }: { recipe: NonNullable<GuestDish['recipe']> }) {
           isPinch: displayedAmountIsPinch(row, { system }),
           avoid: null,
           updating: false,
+          heading: headings[index],
+          alsoIn: alsoIn[index],
         }))}
         direction={direction}
         rowDirection={rowDirection}

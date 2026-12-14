@@ -26,6 +26,9 @@ Deno.test('sameTranslationText: case and spaces aside, the same title, ingredien
     true,
   );
   assertEquals(sameTranslationText(soup, { ...soup, title: 'Dal' }), false);
+  // A translation has its headings in it, so a new heading needs a new one. No heading and an empty one are the same.
+  assertEquals(sameTranslationText(soup, { ...soup, ingredients: [{ ...soup.ingredients[0], part: 'For the soup' }] }), false);
+  assertEquals(sameTranslationText(soup, { ...soup, ingredients: [{ ...soup.ingredients[0], part: '' }] }), true);
   assertEquals(sameTranslationText(soup, { ...soup, ingredients: [{ name: 'lentils', quantity: 2, unit: 'cup' }] }), false);
   assertEquals(sameTranslationText(soup, { ...soup, instructions: [{ step: 1, text: 'Boil' }] }), false);
   assertEquals(sameTranslationText({ title: 'Soup', ingredients: [], instructions: [] }, { title: 'Soup', ingredients: [], instructions: [] }), false);

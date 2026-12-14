@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type LayoutChangeEvent } from 'react-native';
 
@@ -8,6 +8,7 @@ import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
 import { Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import { ingredientHeadings } from '@shared/lib/ingredientParts';
 import { diffIngredients, type IngredientChange } from '@shared/lib/remixDiff';
 import type { RemixTake } from '@shared/lib/supabase/transformRecipe';
 import type { Ingredient, Instruction } from '@shared/types/recipe';
@@ -194,10 +195,21 @@ function ChangeList({
   changes: IngredientChange[];
   formatAmount: (ingredient: Ingredient) => string;
 }) {
+  // The ones the take drops come last, after every part, so they have no heading.
+  const headings = ingredientHeadings(
+    changes.filter((change) => change.kind !== 'removed').map((change) => change.ingredient),
+  );
   return (
     <View style={{ gap: 10 }}>
       {changes.map((change, index) => (
-        <ChangeRow key={index} change={change} formatAmount={formatAmount} />
+        <Fragment key={index}>
+          {headings[index] ? (
+            <Text variant="bodySmall" weight="bold" accessibilityRole="header" style={{ marginTop: index > 0 ? 8 : 0 }}>
+              {headings[index]}
+            </Text>
+          ) : null}
+          <ChangeRow change={change} formatAmount={formatAmount} />
+        </Fragment>
       ))}
     </View>
   );

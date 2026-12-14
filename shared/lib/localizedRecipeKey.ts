@@ -16,7 +16,7 @@ export function recipeTextKey(recipe: TextFields): string {
   return JSON.stringify([
     recipe.title,
     recipe.servings,
-    recipe.ingredients.map((item) => [item.name, item.quantity, item.unit]),
+    recipe.ingredients.map((item) => [item.name, item.quantity, item.unit, item.part ?? '']),
     recipe.instructions.map((step) => [step.step, step.text]),
   ]);
 }

@@ -52,6 +52,7 @@ export function appendToShoppingList(
     sourceRecipeIds: item.sourceRecipeIds ? [...item.sourceRecipeIds] : undefined,
   }));
 
+  // Only what was there before: an ingredient in two parts of one recipe comes twice, and isn't "already on the list".
   const existingNames = new Map<string, string>();
   for (const item of result) {
     const key = normalizeShoppingName(item.name);
@@ -65,11 +66,7 @@ export function appendToShoppingList(
     if (!name) continue;
 
     const nameKey = normalizeShoppingName(name);
-    if (existingNames.has(nameKey)) {
-      alreadyKeys.add(nameKey);
-    } else {
-      existingNames.set(nameKey, name);
-    }
+    if (existingNames.has(nameKey)) alreadyKeys.add(nameKey);
 
     const quantity = hasQuantity(next.quantity) ? next.quantity : null;
     const unit = next.unit?.trim() ? next.unit.trim() : null;

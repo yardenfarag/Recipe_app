@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
@@ -7,9 +8,10 @@ import { RevealView } from '@/components/recipe/SnapReveal';
 import { IconButton } from '@/components/ui/IconButton';
 import { Text } from '@/components/ui/Text';
 import { Tile } from '@/components/ui/Tile';
-import { HAIRLINE, KitIcon } from '@/components/ui/tokens';
+import { HAIRLINE, KitIcon, Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
+import { alsoUsedInLabel } from '@shared/lib/ingredientParts';
 import { ingredientRevealWindow } from '@shared/lib/snapReveal';
 
 export type IngredientRowData = {
@@ -21,12 +23,16 @@ export type IngredientRowData = {
   avoid: 'allergy' | 'dislike' | null;
   /** The server cleared this row's grams/spoons; the written amount shows meanwhile (ADR 018). */
   updating: boolean;
+  /** The heading to show above this row ("For the sauce"), on the first row of each part. */
+  heading: string | null;
+  /** The later parts that use this ingredient too. */
+  alsoIn: string[];
 };
 
 /**
  * The ingredients in one tile (PIN-177): a row each, the name at the start and the amount at the end in muted
  * figures, hairline dividers between them. A row the cook's avoid list flags gets a small icon; on a saved recipe
- * each row ends in a Swap button. The rows follow the recipe text's direction, which can differ from the app's.
+ * each row ends in a Swap button. A recipe made of parts has a heading over each one. The rows follow the recipe text's direction, which can differ from the app's.
  */
 export function RecipeIngredientList({
   rows,
@@ -55,9 +61,9 @@ export function RecipeIngredientList({
   return (
     <Tile style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
       {rows.map((row, index) => {
-        const spoken = row.avoid
-          ? `${row.name}, ${row.amount}, ${t(row.avoid === 'allergy' ? 'avoid.ingredientAllergy' : 'avoid.ingredientDislike')}`
-          : `${row.name}, ${row.amount}`;
+        const also = alsoUsedInLabel(t, row.alsoIn);
+        const avoid = row.avoid && t(row.avoid === 'allergy' ? 'avoid.ingredientAllergy' : 'avoid.ingredientDislike');
+        const spoken = [row.name, row.amount, also, avoid].filter(Boolean).join(', ');
         const rowStyle = {
           flexDirection: rowDirection,
           alignItems: 'center',
@@ -76,14 +82,38 @@ export function RecipeIngredientList({
                 color={row.avoid === 'allergy' ? colors.warning : colors.textSecondary}
               />
             ) : null}
-            <Text
-              variant="body"
-              weight="medium"
-              accessibilityLabel={spoken}
-              style={{ flex: 1, minWidth: 0, writingDirection: direction, textAlign: start }}
-            >
-              {row.name}
-            </Text>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Text
+                variant="body"
+                weight="medium"
+                accessibilityLabel={spoken}
+                style={{ writingDirection: direction, textAlign: start }}
+              >
+                {row.name}
+              </Text>
+              {also ? (
+                <View
+                  // Said with the name above.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={{
+                    alignSelf: rowDirection === 'row' ? 'flex-start' : 'flex-end',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    borderRadius: Radii.pill,
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                    backgroundColor: colors.backgroundElement,
+                  }}
+                >
+                  <KitIcon icon="repeat" size={12} color={colors.textSecondary} />
+                  <Text variant="caption" weight="semibold" tone="muted" style={{ flexShrink: 1 }}>
+                    {also}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
             <View style={{ flexShrink: 1, maxWidth: '45%', alignItems: rowDirection === 'row' ? 'flex-end' : 'flex-start' }}>
               <IngredientAmountText
                 hideFromAccessibility
@@ -117,18 +147,42 @@ export function RecipeIngredientList({
             ) : null}
           </>
         );
+        const heading = row.heading ? (
+          <Text
+            variant="body"
+            weight="bold"
+            accessibilityRole="header"
+            style={{ ...type.font('display', 'bold'), writingDirection: direction, textAlign: start }}
+          >
+            {row.heading}
+          </Text>
+        ) : null;
+        const headingStyle = {
+          paddingTop: index > 0 ? 22 : 12,
+          paddingBottom: 8,
+          borderBottomWidth: HAIRLINE,
+          borderBottomColor: colors.border,
+        } as const;
         if (!reveal) {
           return (
-            <View key={row.key} style={rowStyle}>
-              {content}
-            </View>
+            <Fragment key={row.key}>
+              {heading ? <View style={headingStyle}>{heading}</View> : null}
+              <View style={rowStyle}>{content}</View>
+            </Fragment>
           );
         }
         const [revealStart, revealEnd] = ingredientRevealWindow(index, rows.length);
         return (
-          <RevealView key={row.key} progress={reveal} start={revealStart} end={revealEnd} rise={8} style={rowStyle}>
-            {content}
-          </RevealView>
+          <Fragment key={row.key}>
+            {heading ? (
+              <RevealView progress={reveal} start={revealStart} end={revealEnd} rise={8} style={headingStyle}>
+                {heading}
+              </RevealView>
+            ) : null}
+            <RevealView progress={reveal} start={revealStart} end={revealEnd} rise={8} style={rowStyle}>
+              {content}
+            </RevealView>
+          </Fragment>
         );
       })}
     </Tile>

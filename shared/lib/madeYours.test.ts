@@ -30,6 +30,29 @@ describe('pairSwaps', () => {
   });
 });
 
+describe('pairSwaps, in a recipe made of parts', () => {
+  const part = (heading: string, ...names: string[]) => list(...names).map((ingredient) => ({ ...ingredient, part: heading }));
+  const vegan = profile({ diets: ['vegan'] });
+
+  it('lists the same swap in two parts once', () => {
+    const before = [...part('For the dough', 'Flour', 'Butter'), ...part('For the sauce', 'Butter', 'Garlic')];
+    const after = [...part('For the dough', 'Flour', 'Olive oil'), ...part('For the sauce', 'Olive oil', 'Garlic')];
+    expect(pairSwaps(before, after, vegan)).toEqual([{ from: 'Butter', to: 'Olive oil', because: { kind: 'diet', diet: 'vegan' } }]);
+  });
+
+  it('sees a swap in one part when the other keeps the ingredient', () => {
+    const before = [...part('For the dough', 'Flour', 'Butter'), ...part('For the sauce', 'Butter', 'Garlic')];
+    const after = [...part('For the dough', 'Flour', 'Olive oil'), ...part('For the sauce', 'Butter', 'Garlic')];
+    expect(pairSwaps(before, after, profile())).toEqual([{ from: 'Butter', to: 'Olive oil', because: null }]);
+  });
+
+  it('does not call an ingredient that went to another part left out', () => {
+    const before = [...part('For the dough', 'Flour', 'Salt'), ...part('For the sauce', 'Garlic')];
+    const after = [...part('For the dough', 'Flour'), ...part('For the sauce', 'Garlic', 'Salt')];
+    expect(pairSwaps(before, after, profile())).toEqual([]);
+  });
+});
+
 describe('swapsSinceOriginal', () => {
   it('lists nothing when the original is in another language', () => {
     const recipe = {
@@ -70,6 +93,22 @@ describe('madeYours', () => {
     });
     expect(items.map((item) => item.kind)).toEqual(['servings', 'units', 'swaps', 'tweak', 'pantry']);
     expect(items[4]).toEqual({ kind: 'pantry', have: 2, total: 3, missing: ['Coconut milk'] });
+  });
+});
+
+describe('what is at home', () => {
+  it('counts an ingredient two parts use once', () => {
+    const items = madeYours({
+      ingredients: list('Butter', 'Flour', 'Butter, softened', 'Garlic'),
+      ownServings: 4,
+      servings: 4,
+      adapted: false,
+      swaps: [],
+      profile: profile(),
+      system: 'metric',
+      homeNames: ['garlic'],
+    });
+    expect(items.find((item) => item.kind === 'pantry')).toEqual({ kind: 'pantry', have: 1, total: 3, missing: ['Butter', 'Flour'] });
   });
 });
 

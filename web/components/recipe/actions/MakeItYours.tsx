@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
+import { ingredientHeadings } from "@shared/lib/ingredientParts";
 
 import type { RecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
@@ -51,6 +52,7 @@ export function MakeItYours({ actions, servings }: { actions: RecipeActions; ser
   const { t } = useTranslation();
   const { display } = actions;
   const [picking, setPicking] = useState(false);
+  const headings = ingredientHeadings(display.ingredients);
 
   const swap = (index: number) => {
     const ingredient = scaleIngredients(display.ingredients, display.recipe.servings, servings)[index];
@@ -99,6 +101,11 @@ export function MakeItYours({ actions, servings }: { actions: RecipeActions; ser
           <ul dir={display.direction} className="-mx-2 flex max-h-[50dvh] flex-col overflow-y-auto">
             {display.ingredients.map((ingredient, index) => (
               <li key={`${ingredient.name}-${index}`}>
+                {headings[index] ? (
+                  <p className="px-3 pt-3 pb-1 text-sm font-bold text-text">
+                    <bdi>{headings[index]}</bdi>
+                  </p>
+                ) : null}
                 <button
                   type="button"
                   data-track="recipe.ingredient.swap"

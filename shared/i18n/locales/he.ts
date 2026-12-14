@@ -579,6 +579,8 @@ export default {
     "shareSignInToSave": "נרשמים כדי לשמור את המתכון",
     "shareSaveHint": "תקבלו עותק מדויק משלכם. מה שתערכו יישאר אצלכם.",
     "swapAction": "החלפה",
+    "alsoForPart": "גם: {{part}}",
+    "alsoInPart": "גם: {{part}}",
     "swapTitle": "החלפת מצרך",
     "swapInsteadOf": "במקום",
     "swapFinding": "מחפשים תחליפים שעובדים…",
@@ -1599,6 +1601,7 @@ export default {
     }
   },
   "recipeEditor": {
+    "addHeading": "הוספת כותרת",
     "titleEdit": "עריכת מתכון",
     "titleWrite": "כתיבת מתכון",
     "titleImport": "השלמת המתכון",
@@ -1618,6 +1621,7 @@ export default {
       "photo": "תמונה",
       "servings": "מנות",
       "ingredientName": "מצרך",
+      "heading": "כותרת",
       "quantity": "כמות",
       "unit": "יחידה",
       "step": "שלב {{n}}",
@@ -1635,6 +1639,7 @@ export default {
       "quantity": "1",
       "title": "שם המתכון",
       "ingredientName": "למשל גזר",
+      "heading": "למשל לרוטב",
       "unit": "גרם",
       "step": "תארו את השלב הזה",
       "tag": "הוספת תגית",

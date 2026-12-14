@@ -104,6 +104,14 @@ describe("swapChange", () => {
   });
 });
 
+describe("a swap in a recipe made of parts", () => {
+  it("goes under the heading of what it replaces", () => {
+    const ingredients = recipe.ingredients.map((ingredient) => ({ ...ingredient, part: "For the batter" }));
+    const change = swapChange(displayOf({ ingredients }), 1, { name: "oat milk", quantity: 1, unit: "cup", reason: "" }, 2, recipe.instructions);
+    expect(change.update.ingredients.map((i) => i.part)).toEqual(ingredients.map(() => "For the batter"));
+  });
+});
+
 describe("remixChange / kitchenFixChange / revertChange", () => {
   it("a remix replaces the text and clears an earlier kitchen adaptation (ADR 018)", () => {
     const { update } = remixChange(displayOf(), remixed);

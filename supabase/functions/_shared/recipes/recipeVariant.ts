@@ -72,6 +72,7 @@ How to adapt:
 - Rewrite the steps to match: new prep (press the tofu, soak the cashews), new times and temperatures where a swap cooks differently, and no steps for ingredients that are gone. Every ingredient in the list is used in the steps, and every ingredient the steps use is in the list.
 - Check every ingredient against the goal, including marinades, coatings, sauces, stocks, garnishes and store-bought products. Swap any that break it, or name a version that fits ("vegetable stock", "tamari", "sugar-free BBQ sauce").
 ${TAKE_MEASUREMENT_RULES}
+- When the original list has headings in square brackets, give every ingredient a part: its heading copied exactly, without the brackets. A swap goes under the heading of what it replaces, and an ingredient used under two headings stays two rows. Without headings, leave part out.
 - An ingredient name is only the ingredient ("canola oil"), never a note on what it replaces; key_swaps says that.
 - Name ingredients as a cook writes a shopping list. Add no label words (kosher-certified, halal-certified, certified, pareve, soy-free, gluten-free, vegan) unless the everyday version of that ingredient would break the goal or the cook's allergies: "non-dairy margarine", "vegan butter", "gluten-free soy sauce", but "canola oil", "honey" and "lemon juice" as they are.
 - Every ingredient you add gets a real amount. Quantity 0 is only for ingredients the original also had without one (oil for frying, salt to taste).
@@ -259,6 +260,7 @@ export async function generateRemixTake(
     name: cleanText(parsed.name).slice(0, 60),
     ingredients: mapDualIngredients(parsed.ingredients).map((ing) =>
       withCopiedAmounts({
+        ...(ing.part ? { part: ing.part } : {}),
         name: sanitizeLlmText(ing.name ?? ''),
         quantity: Number(ing.quantity),
         unit: sanitizeLlmText(ing.unit ?? ''),
@@ -327,7 +329,7 @@ function takeExtras(options: RemixTakeOptions): string[] {
     const { draft, violations } = options.repair;
     const previous = {
       name: draft.name,
-      ingredients: draft.ingredients.map(({ name, quantity, unit }) => ({ name, quantity, unit })),
+      ingredients: draft.ingredients.map(({ part, name, quantity, unit }) => ({ ...(part ? { part } : {}), name, quantity, unit })),
       instructions: draft.instructions.map((step) => step.text),
       removed: draft.removed,
       key_swaps: draft.key_swaps,
@@ -395,7 +397,10 @@ export function buildTextContext(input: TransformRecipeInput, goal: string): str
   }
 
   lines.push('\n--- INGREDIENTS ---');
+  let part: string | undefined;
   for (const ing of input.ingredients) {
+    if (ing.part && ing.part !== part) lines.push(`[${ing.part}]`);
+    part = ing.part;
     // "oil for frying" comes with quantity 0 and no unit: show just the name, not "- 0  oil for frying" (PIN-202).
     const amount = ing.quantity > 0 || ing.unit ? `${ing.quantity > 0 ? ing.quantity : ''} ${ing.unit}`.trim() : '';
     lines.push(`- ${amount ? `${amount} ` : ''}${ing.name}`);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Home } from "lucide-react";
-import { useId } from "react";
+import { Fragment, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
@@ -87,7 +87,13 @@ function Section({
           const staple = isStaple(choice.name);
           const amount = choice.amount || t("recipe.amountUnknown");
           return (
-            <li key={choice.key} className="flex items-center gap-1 border-b border-border last:border-b-0">
+            <Fragment key={choice.key}>
+              {choice.heading ? (
+                <li className="border-b border-border px-1 pt-4 pb-1.5 text-sm font-bold text-text first:pt-1">
+                  <bdi>{choice.heading}</bdi>
+                </li>
+              ) : null}
+              <li className="flex items-center gap-1 border-b border-border last:border-b-0">
               <button
                 type="button"
                 role="checkbox"
@@ -126,7 +132,8 @@ function Section({
                   {t("addToList.keepThis")}
                 </Chip>
               ) : null}
-            </li>
+              </li>
+            </Fragment>
           );
         })}
       </ul>

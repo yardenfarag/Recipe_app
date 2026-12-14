@@ -144,3 +144,13 @@ describe('withSourceAmounts', () => {
     expect(withSourceAmounts(translated, [flour, milk])).toBe(translated);
   });
 });
+
+describe('withSourceAmounts and headings', () => {
+  it("shows the recipe's heading when the translation has none, and the translation's when it has", () => {
+    const source = [{ ...flour, part: 'For the dough' }];
+    const translated: Ingredient = { name: 'קמח', quantity: 1, unit: 'כוס' };
+    expect(withSourceAmounts([translated], source)[0].part).toBe('For the dough');
+    expect(withSourceAmounts([{ ...translated, part: 'לבצק' }], source)[0].part).toBe('לבצק');
+    expect(withSourceAmounts([translated], [flour])[0]).not.toHaveProperty('part');
+  });
+});

@@ -10,7 +10,7 @@ import { getDocumentProxy } from 'npm:unpdf@2.1.0';
 
 import { generateLlmJson } from '../llm/llmClient.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
-import { MEASUREMENT_RULES } from '../recipes/ingredientAmounts.ts';
+import { MEASUREMENT_RULES, PART_RULES } from '../recipes/ingredientAmounts.ts';
 import {
   CALORIE_RULES,
   type LlmRecipe,
@@ -218,6 +218,7 @@ Rules:
 - When the document holds more than one recipe, extract the main one (the one with the most complete ingredients and steps).
 - Include ingredients with measurements, and step-by-step instructions when present.
 ${MEASUREMENT_RULES}
+${PART_RULES}
 ${INSTRUCTION_RULES}
 - Estimate a cost tier from 1-3 dollar signs and an effort level when you can infer them.
 ${TIME_RULES}
@@ -236,6 +237,7 @@ Rules:
 - When the document holds more than one recipe, extract the main one (the one with the most complete ingredients and steps).
 - Include ingredients with measurements, and step-by-step instructions when present.
 ${MEASUREMENT_RULES}
+${PART_RULES}
 ${INSTRUCTION_RULES}
 - Estimate a cost tier from 1-3 dollar signs and an effort level when you can infer them.
 ${TIME_RULES}

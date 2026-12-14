@@ -74,6 +74,10 @@ _Avoid_: Incomplete recipe, half extraction
 A single recipe component with a name, quantity, and unit. Stored as JSONB in Supabase.
 _Avoid_: Item, component
 
+**Part**:
+A section of a recipe with its own ingredients, such as "For the sauce". Each ingredient carries its part's heading, and every part lists all it needs, so the same ingredient can appear in two parts. A recipe with one plain list has no parts. In the apps a part is shown as a heading.
+_Avoid_: Group, section, component
+
 **Serving scale**:
 Client-side logic that recalculates ingredient quantities when the user changes the number of servings. Not an AI concern.
 _Avoid_: Portion resize, multiplier

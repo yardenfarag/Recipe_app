@@ -78,6 +78,8 @@ export function swapChange(
     i === index
       ? scaleIngredient(
           {
+            // It takes the other's place, under the same heading.
+            ...(ingredient.part ? { part: ingredient.part } : {}),
             name: alternative.name,
             unit: alternative.unit,
             quantity: alternative.quantity,

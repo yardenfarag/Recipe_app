@@ -36,7 +36,7 @@ import {
 } from '@/components/recipeEditor/EditorParts';
 import { PhotoField } from '@/components/recipeEditor/PhotoField';
 import { ReorderableList } from '@/components/recipeEditor/ReorderableList';
-import { IngredientRowEditor, StepRowEditor } from '@/components/recipeEditor/RowEditors';
+import { HeadingRowEditor, IngredientRowEditor, StepRowEditor } from '@/components/recipeEditor/RowEditors';
 import { TagsField } from '@/components/recipeEditor/TagsField';
 import { Screen } from '@/components/Screen';
 import { useAuth } from '@/hooks/useAuth';
@@ -503,7 +503,16 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
                 logTap('recipe_editor.ingredient.reorder');
                 change((s) => editor.moveIngredient(s, from, to));
               }}
-              renderItem={(row, _index, handle) => (
+              renderItem={(row, _index, handle) => row.heading ? (
+                <HeadingRowEditor
+                  row={row}
+                  handle={handle}
+                  errors={errors.ingredientRows[row.id]}
+                  format={format}
+                  onChange={(name) => change((s) => editor.updateIngredient(s, row.id, { name }), { ingredientRow: row.id })}
+                  onDelete={() => change((s) => editor.removeIngredient(s, row.id), { ingredientRow: row.id })}
+                />
+              ) : (
                 <IngredientRowEditor
                   row={row}
                   handle={handle}
@@ -521,6 +530,11 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
               trackId="recipe_editor.ingredient.add"
               label={t('web.editor.addIngredient')}
               onPress={() => change((s) => editor.addIngredient(s), { field: 'ingredients' })}
+            />
+            <AddRowButton
+              trackId="recipe_editor.heading.add"
+              label={t('recipeEditor.addHeading')}
+              onPress={() => change((s) => editor.addHeading(s), { field: 'ingredients' })}
             />
           </EditorSection>
 

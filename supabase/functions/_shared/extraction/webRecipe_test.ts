@@ -8,7 +8,7 @@ import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import { FetchError } from '../core/errors.ts';
 import { fetchErrorInfo } from './fetchErrorMessage.ts';
 import type { PageRead, PageReader, PageReadEvent } from './pageReader.ts';
-import { fetchHtml, fetchHtmlOrRead, googleDocExportUrl, pageImageCandidates } from './webRecipe.ts';
+import { fetchHtml, fetchHtmlOrRead, googleDocExportUrl, ingredientListOnPage, pageImageCandidates } from './webRecipe.ts';
 
 // An address literal, so safeFetch needs no DNS lookup.
 const PAGE = 'http://93.184.216.34/recipe';
@@ -290,4 +290,27 @@ Deno.test('reads ImageObjects with their stated size, and pages with only og:ima
     'https://site.com/t.jpg',
   ]);
   assertEquals(pageImageCandidates('<meta property="og:image" content="/relative.jpg">', null), []);
+});
+
+const carrotCake = { recipeIngredient: ['2 ¼ cups all-purpose flour', '1 tsp baking soda', '8 oz cream cheese, softened', '1 cup powdered sugar'] };
+
+Deno.test("the page's own ingredient list is found, for the headings JSON-LD leaves out", () => {
+  const page = [
+    'We love all-purpose flour in this cake.',
+    'x '.repeat(3000),
+    'Ingredients', 'Cake', '2 1/4 cups all-purpose flour', '1 tsp baking soda',
+    'Cream Cheese Frosting', '8 oz cream  cheese, softened', '1 cup powdered sugar',
+    'Instructions', 'Mix the flour.',
+  ].join('\n');
+  const list = ingredientListOnPage(carrotCake, page)!;
+  assert(list.includes('\nCake\n2 1/4 cups'));
+  assert(list.includes('\nCream Cheese Frosting\n8 oz'));
+  assert(!list.includes('Instructions'));
+});
+
+Deno.test('a page without its ingredient list gives none', () => {
+  assertEquals(ingredientListOnPage(carrotCake, 'A story about cake.'), null);
+  assertEquals(ingredientListOnPage({}, 'flour'), null);
+  // The first and last ingredient far apart are two mentions in the story, not a list.
+  assertEquals(ingredientListOnPage(carrotCake, `all-purpose flour ${'x '.repeat(20_000)} powdered sugar`), null);
 });

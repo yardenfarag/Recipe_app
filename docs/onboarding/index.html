@@ -479,7 +479,7 @@ details>*:not(summary){margin-bottom:12px}
   original_url?: string;
   platform?: 'youtube' | 'instagram' | 'tiktok' | 'facebook' | 'pinterest' | 'web' | 'photo' | 'unknown';
   image_url?: string;
-  ingredients: { name: string; quantity: number; unit: string; metric?: {...}; spoons?: {...} }[];
+  ingredients: { part?: string; name: string; quantity: number; unit: string; metric?: {...}; spoons?: {...} }[];
   instructions: { step: number; text: string; timestamp_seconds?: number }[];
   servings: number;
   calories?: number;

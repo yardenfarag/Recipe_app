@@ -200,11 +200,30 @@ const same = (a: string, b: string) => a.trim() === b.trim();
 
 function ingredientLine(item: Ingredient): string {
   const amount = item.quantity > 0 ? `${item.quantity} ${item.unit.trim()}`.trim() : item.unit.trim();
-  return amount ? `${amount} ${item.name.trim()}` : item.name.trim();
+  const line = amount ? `${amount} ${item.name.trim()}` : item.name.trim();
+  return item.part ? `[${item.part}] ${line}` : line;
 }
 
 function cleanTagList(tags: readonly string[]): string[] {
   return tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean);
+}
+
+/**
+ * An app from before headings sends its ingredients without `part`: each keeps the heading of the row it came from,
+ * so an edit there doesn't flatten the list. `""` is an app that knows headings saying there is none.
+ */
+export function keepPartsUnknownToApp(
+  after: RecipeEditContent,
+  before: Pick<RecipeBeforeEdit, 'ingredients'>,
+  ingredientSources: readonly (number | null)[],
+): RecipeEditContent {
+  return {
+    ...after,
+    ingredients: after.ingredients.map((item, index) => {
+      const part = before.ingredients[ingredientSources[index] ?? -1]?.part;
+      return item.part === undefined && part ? { ...item, part } : item;
+    }),
+  };
 }
 
 export function diffRecipeEdit(
@@ -234,6 +253,9 @@ export function diffRecipeEdit(
     }
     usedIngredients.add(src as number);
     const renamed = !same(old.name, item.name);
+    if (!same(old.part ?? '', item.part ?? '')) {
+      lines.push(`Ingredient ${index + 1} heading: "${old.part ?? ''}" -> "${item.part ?? ''}"`);
+    }
     const reAmounted = old.quantity !== item.quantity || !same(old.unit, item.unit);
     if (renamed) ingredientSetChanged = true;
     if (reAmounted) amountChanged = true;
@@ -714,7 +736,12 @@ export function storedEditContent(content: RecipeEditContent) {
   return {
     title: content.title.trim(),
     servings: content.servings,
-    ingredients: content.ingredients.map((item) => ({ ...item, name: item.name.trim(), unit: item.unit.trim() })),
+    ingredients: content.ingredients.map(({ part, ...item }) => ({
+      ...(part ? { part } : {}),
+      ...item,
+      name: item.name.trim(),
+      unit: item.unit.trim(),
+    })),
     instructions: content.instructions.map((step, index) => ({ ...step, step: index + 1, text: step.text.trim() })),
     estimated_time_minutes: content.estimated_time_minutes,
     calories: content.calories,

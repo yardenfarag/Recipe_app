@@ -4,7 +4,7 @@
  * extract-recipe's step after an extraction (enrich/recipeTranslationsOnSave.ts) and by backfill-translations.
  */
 
-import { parseIngredientAmount } from './ingredientAmounts.ts';
+import { cleanPart, parseIngredientAmount } from './ingredientAmounts.ts';
 import { resolveRecipeSourceLanguage } from './recipeSourceLanguage.ts';
 import {
   recipeAlreadyInLanguage,
@@ -45,6 +45,7 @@ export function translationSourceFrom(recipe: StoredRecipeText | null | undefine
       const metric = parseIngredientAmount(i.metric);
       const spoons = parseIngredientAmount(i.spoons);
       return {
+        ...(cleanPart(i.part) ? { part: cleanPart(i.part) } : {}),
         name: String(i.name).trim(),
         quantity: Number(i.quantity),
         unit: typeof i.unit === 'string' ? i.unit.trim() : '',
@@ -83,13 +84,17 @@ export function languagesToTranslate(sourceLanguage: string, have: Iterable<stri
 const trim = (value: string) => value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
 const text = (value: unknown) => (typeof value === 'string' ? trim(value) : '');
 
-/** The lines recipe_content_key (SQL) reads: the title, each named ingredient with its amount and unit, each step. */
+/** The lines recipe_content_key (SQL) reads: the title, each named ingredient with its amount, unit and part, each step. */
 function contentLines(recipe: StoredRecipeText): string[] | null {
   const title = text(recipe.title).toLowerCase();
   const items = (Array.isArray(recipe.ingredients) ? recipe.ingredients : [])
     .filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object' && !Array.isArray(i))
     .filter((i) => text(i.name) !== '')
-    .map((i) => `${text(i.name).toLowerCase()}\x1f${i.quantity == null ? '' : String(i.quantity)}\x1f${text(i.unit).toLowerCase()}`);
+    .map((i) => {
+      const line = `${text(i.name).toLowerCase()}\x1f${i.quantity == null ? '' : String(i.quantity)}\x1f${text(i.unit).toLowerCase()}`;
+      const part = text(i.part).toLowerCase();
+      return part ? `${line}\x1f${part}` : line;
+    });
   const steps = (Array.isArray(recipe.instructions) ? recipe.instructions : [])
     .filter((s): s is Record<string, unknown> => Boolean(s) && typeof s === 'object' && !Array.isArray(s))
     .map((s) => text(s.text).toLowerCase())

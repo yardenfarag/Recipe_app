@@ -205,3 +205,55 @@ Deno.test('PIN-205: usual names from the ingredient bank go beside their ingredi
     },
   );
 });
+
+const twoParts = {
+  targetLanguage: 'he' as const,
+  title: 'Cabbage and chicken',
+  ingredients: [
+    { part: 'For the cabbage', name: 'olive oil', quantity: 2, unit: 'tbsp' },
+    { part: 'For the chicken', name: 'olive oil', quantity: 1, unit: 'tbsp' },
+  ],
+  instructions: [{ step: 1, text: 'Roast the cabbage.' }],
+};
+const twoPartsAnswer = (parts: unknown) =>
+  completion({
+    title: 'כרוב ועוף',
+    ingredients: [{ i: 0, name: 'שמן זית', unit: 'כפות' }, { i: 1, name: 'שמן זית', unit: 'כף' }],
+    instructions: [{ i: 0, text: 'צולים את הכרוב.' }],
+    parts,
+  });
+
+Deno.test('headings are translated once each and put back on their ingredients', async () => {
+  await withModel([twoPartsAnswer(['לכרוב', 'לעוף'])], async ({ calls }) => {
+    const result = await translateRecipeWithLlm(twoParts);
+    assertEquals(result.ingredients.map((i) => i.part), ['לכרוב', 'לעוף']);
+    const messages = calls[0].messages as { role: string; content: string }[];
+    assertStringIncludes(messages.find((m) => m.role === 'user')!.content, '1. For the cabbage\n2. For the chicken');
+  });
+});
+
+Deno.test('a heading the model left out or gave twice stays in the source language', async () => {
+  for (const answer of [undefined, ['למנה', 'למנה']]) {
+    await withModel([twoPartsAnswer(answer)], async () => {
+      const result = await translateRecipeWithLlm(twoParts);
+      assertEquals(result.ingredients.map((i) => i.part), ['For the cabbage', 'For the chicken']);
+    });
+  }
+});
+
+Deno.test('a plain list is translated without asking for headings', async () => {
+  await withModel(
+    [
+      completion({
+        title: 'Чесночный хлеб',
+        ingredients: [{ i: 0, name: 'чеснока', unit: 'зубчика' }, { i: 1, name: 'сливочного масла', unit: 'г' }],
+        instructions: [{ i: 0, text: 'Смешайте и намажьте.' }],
+      }),
+    ],
+    async ({ calls }) => {
+      const result = await translateRecipeWithLlm(garlicBread);
+      assert(result.ingredients.every((i) => !('part' in i)));
+      assert(!JSON.stringify(calls[0]).includes('"parts"'));
+    },
+  );
+});

@@ -232,6 +232,21 @@ describe('Night Market look (ADR 031)', () => {
     expect(html).toContain('<span class="amount"></span><span class="name" dir="auto">salt</span>');
   });
 
+  it('puts a heading over each part, and says where else an ingredient is used', () => {
+    const parts = [
+      { part: 'For the <cabbage>', name: 'olive oil', quantity: 2, unit: 'tbsp' },
+      { part: 'For the <cabbage>', name: 'cabbage', quantity: 1, unit: '' },
+      { part: 'For the chicken', name: 'olive oil', quantity: 1, unit: 'tbsp' },
+    ];
+    const html = renderSharePage({ ...recipe, ingredients: parts }, TOKEN);
+    expect(html.match(/<li class="part"/g)).toHaveLength(2);
+    expect(html).toContain('<li class="part" dir="auto">For the &lt;cabbage&gt;</li><li><label>');
+    expect(html.match(/<span class="also">also for the chicken<\/span>/g)).toHaveLength(1);
+    // Google reads a flat list.
+    expect(html).toContain('"recipeIngredient":["2 tbsp olive oil","1 cabbage","1 tbsp olive oil"]');
+    expect(renderSharePage(recipe, TOKEN)).not.toMatch(/<li class="part"|<span class="also"/);
+  });
+
   it('leaves out the photo tile when there is no photo', () => {
     expect(renderSharePage(recipe, TOKEN)).toContain('<figure class="photo">');
     expect(renderSharePage({ ...recipe, image_url: undefined }, TOKEN)).not.toContain('class="photo"');

@@ -55,3 +55,14 @@ describe("parseStepPaste", () => {
     expect(parseStepPaste("Bake for 20 minutes.")).toBeNull();
   });
 });
+
+describe("headings in a pasted list", () => {
+  it("a line that ends in a colon and has no amount is a heading", () => {
+    expect(parseIngredientPaste("For the sauce:\n2 cups cream\nלרוטב :\nsalt")).toEqual([
+      { quantity: "", unit: "", name: "For the sauce", heading: true },
+      { quantity: "2", unit: "cups", name: "cream" },
+      { quantity: "", unit: "", name: "לרוטב", heading: true },
+      { quantity: "", unit: "", name: "salt" },
+    ]);
+  });
+});

@@ -94,7 +94,7 @@ function recipeHtml(recipe: SharedRecipe, lang: PageLanguage): string {
   return [
     factTiles(recipe, s),
     ingredients.length &&
-      `<section class="ingredients"><h4>${escapeHtml(s.ingredients)}</h4><ul>${ingredients.map(ingredientHtml).join('')}</ul></section>`,
+      `<section class="ingredients"><h4>${escapeHtml(s.ingredients)}</h4><ul>${ingredients.map((row) => ingredientHtml(row, s)).join('')}</ul></section>`,
     steps.length &&
       `<section class="steps"><h4>${escapeHtml(s.steps)}</h4><ol>${steps.map((text) => `<li><span dir="auto">${escapeHtml(text)}</span></li>`).join('')}</ol></section>`,
     sourceLine(recipe, s),

@@ -15,7 +15,7 @@ import { fetchYouTubeMeta } from './sources/youtube.ts';
 import { fetchWebRecipeMeta } from './webRecipe.ts';
 import type { RecipeAppliance } from '../recipes/enrich/appliances.ts';
 import { normalizeStoredCalories } from '../recipes/calories.ts';
-import { parseIngredientAmount } from '../recipes/ingredientAmounts.ts';
+import { cleanPart, parseIngredientAmount } from '../recipes/ingredientAmounts.ts';
 import { normalizeStoredNutrition } from '../recipes/nutrition.ts';
 import { fitRecipeToLimits } from '../recipes/recipeLimits.ts';
 import { normalizeRecipeTags } from '../recipes/tags.ts';
@@ -26,6 +26,7 @@ const MAX_INGREDIENTS = 60;
 const MAX_INSTRUCTIONS = 50;
 
 interface RepairIngredient {
+  part?: string;
   name?: string;
   quantity?: number;
   unit?: string;
@@ -67,6 +68,7 @@ export function toLlmRecipe(raw: RepairRequestBody['recipe']): LlmRecipe | null 
   const ingredients = raw.ingredients
     .filter((item) => typeof item?.name === 'string' && item.name.trim())
     .map((item) => ({
+      ...(cleanPart(item.part) ? { part: cleanPart(item.part) } : {}),
       name: item.name!.trim(),
       quantity: typeof item.quantity === 'number' && Number.isFinite(item.quantity) ? item.quantity : 0,
       unit: typeof item.unit === 'string' ? item.unit.trim() : '',
