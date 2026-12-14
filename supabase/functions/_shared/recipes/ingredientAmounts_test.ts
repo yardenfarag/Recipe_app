@@ -11,7 +11,7 @@ Deno.test('a range split into two rows becomes one row with the lower amount', (
     '0.5 ראש כרוב',
   ]);
   assertEquals(shown([row('Salt', 0.5, 'teaspoon'), row('salt', 1, 'teaspoons')]), ['0.5 teaspoon Salt']);
-  assertEquals(shown([row('protein powder', 1, 'scoop'), row('protein powder', 2, 'scoop')]), ['1 scoop protein powder']);
+  assertEquals(shown([row('protein powder', 1, 'scoop'), row('protein powder', 2, 'scoops')]), ['1 scoop protein powder']);
 });
 
 Deno.test('the same ingredient in two parts of a recipe keeps both rows', () => {

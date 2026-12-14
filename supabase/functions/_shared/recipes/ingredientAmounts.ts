@@ -208,11 +208,12 @@ function withoutRangeInUnit(ingredient: DualIngredient): DualIngredient {
  */
 function joinSplitRanges(ingredients: DualIngredient[]): DualIngredient[] {
   const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // "1 scoop" and "2 scoops": units we don't know have no canonical form.
+  const unitKey = (unit: string) => canonicalizeUnit(unit).toLowerCase().replace(/s$/, '');
   return ingredients.filter((row, index) => {
     const before = ingredients[index - 1];
     if (!before || !(before.quantity > 0)) return true;
-    const sameRow =
-      sameText(before.name, row.name) && sameText(canonicalizeUnit(before.unit), canonicalizeUnit(row.unit));
+    const sameRow = sameText(before.name, row.name) && unitKey(before.unit) === unitKey(row.unit);
     return !(sameRow && row.quantity > before.quantity && row.quantity <= before.quantity * 2);
   });
 }
