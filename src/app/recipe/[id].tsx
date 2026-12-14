@@ -42,9 +42,10 @@ import {
 import { recipeChangesFor } from '@/lib/recipeChanges';
 import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } from '@/lib/guestRecipes';
 import { cookCountAfter } from '@shared/lib/cooks';
+import { isOwnVersion, ownVersionAfter, sameWords } from '@shared/lib/ownVersion';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import type { CookPhotoFields } from '@shared/lib/supabase/cookPhotos';
-import { setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
+import { clearOwnVersion, setRecipeCooked, updateRecipeContent } from '@shared/lib/supabase/recipes';
 import { showToast } from '@shared/lib/toast';
 import { isNetworkError } from '@shared/lib/networkError';
 import { translateAppError } from '@shared/lib/translateAppError';
@@ -88,6 +89,9 @@ export default function RecipeDetailScreen() {
   /** What is on screen: the phone's saved copy at once, then the server's (PIN-198). Undefined: nothing to show yet. */
   const [recipe, setRecipe] = useState<Recipe | null | undefined>(() => savedRecipe(userId, id) ?? undefined);
   const recipeRef = useRef<Recipe | null>(recipe ?? null);
+  /** The recipe as this visit found it. Undoing a remix brings it back here, so it isn't "Your version" any more. */
+  const openedRef = useRef<Recipe | null>(null);
+  if (recipe && openedRef.current?.id !== recipe.id) openedRef.current = recipe;
   const [loadFailure, setLoadFailure] = useState<'offline' | 'failed' | null>(null);
   const offline = useOffline();
   const { colors } = useThemePreference();
@@ -272,6 +276,9 @@ export default function RecipeDetailScreen() {
         // A swap on a translation writes the kept original's language in (PIN-188).
         optimistic.kitchen_original = kitchenOriginal;
       }
+      const opened = openedRef.current;
+      const asOpened = opened != null && !isOwnVersion(opened) && !optimistic.kitchen_adapted_summary && sameWords(opened, optimistic);
+      optimistic.own_version = !asOpened && ownVersionAfter(current, optimistic);
       changes.current += 1;
       show(optimistic);
 
@@ -280,7 +287,11 @@ export default function RecipeDetailScreen() {
           const saved = id.startsWith('guest-')
             ? await updateGuestRecipeContent(id, content)
             : await updateRecipeContent(id, content);
-          if (saved) showSaved(saved);
+          // Best effort: a mark left on is only a mark.
+          const cleared = saved?.own_version === true && asOpened && !id.startsWith('guest-')
+            ? await clearOwnVersion(id).then(() => true, () => false)
+            : false;
+          if (saved) showSaved(cleared ? { ...saved, own_version: false } : saved);
         })
         .catch((err) => {
           alertSaveFailed(err, t, t('recipe.saveFailedTitle'), t('common.tryAgain'));

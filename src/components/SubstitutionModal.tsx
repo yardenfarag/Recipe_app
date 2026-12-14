@@ -11,6 +11,7 @@ import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
+import { scaleIngredient } from '@shared/lib/ingredientAmounts';
 import { displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
 import {
   mergeRewrittenInstructions,
@@ -31,6 +32,8 @@ interface SubstitutionModalProps {
   recipeTitle: string;
   otherIngredients: string[];
   instructions: Instruction[];
+  /** The servings on screen over the recipe's own: `ingredient` is scaled, the steps aren't. */
+  scale?: number;
   /** Active translation language — biases swaps to that locale's supermarket. */
   language?: RecipeLanguageCode | null;
   onClose: () => void;
@@ -47,6 +50,7 @@ export function SubstitutionModal({
   recipeTitle,
   otherIngredients,
   instructions,
+  scale = 1,
   language = null,
   onClose,
   onApply,
@@ -112,8 +116,9 @@ export function SubstitutionModal({
 
     try {
       const result = await rewriteInstructionsForSubstitution(
-        ingredient,
-        alt,
+        // The steps are the recipe's own, so the amounts written into them have to be too.
+        scale === 1 ? ingredient : scaleIngredient(ingredient, 1 / scale),
+        scale === 1 ? alt : { ...alt, ...scaleIngredient(alt, 1 / scale) },
         instructions,
         recipeTitle,
         language,

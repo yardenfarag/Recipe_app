@@ -51,6 +51,17 @@ describe("StepsPanel", () => {
     expect(screen.getByText("Whisk in 1 cup flour.")).toBeDefined();
   });
 
+  it("scales the amounts in the steps with the servings on screen, and says so", () => {
+    const { unmount } = wrap(<StepsPanel display={displayOf()} system="metric" servings={4} />);
+    expect(screen.getByText("Melt 28 g of unsalted butter.")).toBeDefined();
+    expect(screen.getByTestId("steps-scaled").textContent).toBe(
+      "Amounts are adjusted from 2 to 4 servings. Cooking times may need a small change.",
+    );
+    unmount();
+    wrap(<StepsPanel display={displayOf()} system="metric" servings={2} />);
+    expect(screen.queryByTestId("steps-scaled")).toBeNull();
+  });
+
   it("has a heading and numbers the steps", () => {
     wrap(<StepsPanel display={displayOf()} system="original" />);
     expect(screen.getByRole("heading", { level: 2, name: "Instructions" })).toBeDefined();

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_SOURCE_LANGUAGE } from '@shared/lib/appLanguages';
 import { cookCountAfter } from '@shared/lib/cooks';
 import { detectPlatform, recipeUrlsMatch } from '@shared/lib/platformUrls';
+import { ownVersionAfter } from '@shared/lib/ownVersion';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { recipeMatchesUrlOrigin, recipeUrlOrigin } from '@shared/lib/recipeOrigin';
 import { sanitizeStoredRecipe } from '@shared/lib/storedRecipe';
@@ -220,6 +221,7 @@ export async function updateGuestRecipeContent(
         ...(content.source_language ? { source_language: content.source_language } : {}),
         translations: textChanged ? undefined : recipe.translations,
       };
+      updated.own_version = ownVersionAfter(recipe, updated);
       return updated;
     });
     if (!updated) return null;

@@ -251,6 +251,29 @@ function KitchenCards({
 
       <AppliancesSettings />
 
+      {profile.tweaks?.length ? (
+        <SettingsCard title={t("madeYours.notesTitle")} hint={t("madeYours.settingsHint")}>
+          <ul className="flex flex-col gap-2">
+            {profile.tweaks.map((tweak) => {
+              const name = t(`madeYours.${tweak.kind}`, { food: tweak.food });
+              return (
+                <li key={tweak.food} className="flex min-h-14 items-center gap-3 rounded-2xl bg-element py-1.5 ps-4 pe-1.5">
+                  <span className="min-w-0 flex-1 text-[15px] text-text first-letter:uppercase">{name}</span>
+                  <IconButton
+                    trackId="settings.kitchen.tweak.remove"
+                    onClick={() => onChange({ ...profile, tweaks: profile.tweaks?.filter((other) => other !== tweak) })}
+                    label={t("madeYours.forget", { name })}
+                    tooltip={false}
+                    icon={<X aria-hidden className="h-[18px] w-[18px]" />}
+                    className="hover:bg-selected hover:text-danger"
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </SettingsCard>
+      ) : null}
+
       <SettingsCard title={t("settings.kitchenAlwaysSwap")}>
         {profile.alwaysSwap.length > 0 ? (
           <ul className="mb-4 flex flex-col gap-2">

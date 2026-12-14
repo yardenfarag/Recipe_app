@@ -18,7 +18,7 @@ async function signIn(email: string, password: string) {
 
 export type OnboardingAccount = {
   metadata: Record<string, unknown>;
-  kitchen: { diets?: string[]; allergies?: string[]; dislikes?: string[]; allergyNoticeAcceptedAt?: string; autoApplyOnExtract?: boolean } | null;
+  kitchen: { diets?: string[]; allergies?: string[]; dislikes?: string[]; allergyNoticeAcceptedAt?: string; autoApplyOnExtract?: boolean; defaultServings?: number } | null;
 };
 
 export async function readOnboardingAccount(email: string, password: string): Promise<OnboardingAccount> {

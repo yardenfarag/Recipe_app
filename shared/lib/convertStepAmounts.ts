@@ -7,6 +7,7 @@ import {
 } from './culinaryUnits';
 import { formatQuantity } from './formatQuantity';
 import { isValidIngredientAmount } from './ingredientAmounts';
+import { roundForKitchen } from './kitchenRounding';
 import type { Ingredient, IngredientAmount } from '../types/recipe';
 
 /** Units an amount in a step can be converted between. */
@@ -90,31 +91,42 @@ function nameWords(name: string): string[] {
 
 type Match = { ingredient: Ingredient; from: IngredientAmount; to: IngredientAmount };
 
-/** The ingredient this amount measures: same unit, name right after it. */
+/**
+ * The ingredient this amount measures: same unit, name right after it. `sameUnit` also finds one already written in
+ * the reader's unit, or with no amount in it: nothing to convert, but there is something to scale.
+ */
 function findIngredient(
   ingredients: Ingredient[],
   key: string,
   window: string,
   system: MeasurementSystem,
   units: UnitSystem,
+  sameUnit: boolean,
 ): Match | null {
   let best: { match: Match; hits: number; position: number } | null = null;
   for (const ingredient of ingredients) {
-    let to = system === 'metric' ? ingredient.metric : ingredient.spoons;
-    if (!isValidIngredientAmount(to) || to.quantity <= 0) continue;
-    // Spoons mode for a Metric reader: a weight in ounces reads in grams, as in the ingredient list.
-    if (system === 'original' && units === 'metric' && isImperialWeight(to.unit)) {
-      to = isValidIngredientAmount(ingredient.metric) && ingredient.metric.quantity > 0
-        ? ingredient.metric
-        : convertToSpoons(to.quantity, to.unit, units);
-    }
-    if (unitKey(to.unit) === key) continue;
     const sides = [ingredient.metric, ingredient.spoons, { quantity: ingredient.quantity, unit: ingredient.unit }];
     const from = sides.find(
       (side): side is IngredientAmount =>
         isValidIngredientAmount(side) && side.quantity > 0 && unitKey(side.unit) === key,
     );
     if (!from) continue;
+
+    let to = system === 'metric' ? ingredient.metric : ingredient.spoons;
+    if (!isValidIngredientAmount(to) || to.quantity <= 0) {
+      if (!sameUnit) continue;
+      to = from;
+    }
+    // Spoons mode for a Metric reader: a weight in ounces reads in grams, as in the ingredient list.
+    if (system === 'original' && units === 'metric' && isImperialWeight(to.unit)) {
+      to = isValidIngredientAmount(ingredient.metric) && ingredient.metric.quantity > 0
+        ? ingredient.metric
+        : convertToSpoons(to.quantity, to.unit, units);
+    }
+    if (unitKey(to.unit) === key) {
+      if (!sameUnit) continue;
+      to = from;
+    }
 
     let hits = 0;
     let position = Infinity;
@@ -144,11 +156,56 @@ function formatConverted(quantity: number, unit: string, language: CulinaryUnitL
   return formatQuantity(roundTo(quantity, unit), unit, language);
 }
 
+const COUNTED = new RegExp(`(?<![\\p{L}\\d.,/–-])(${NUMBER})(\\s+)([\\p{L}\\p{M}]+)`, 'gu');
+
+/** "egg" and "eggs", "tomato" and "tomatoes": the same word to compare. */
+function stem(word: string): string {
+  return /^[a-z]{4,}$/.test(word) ? word.replace(/(?<=[osxh])es$|s$/, '') : word;
+}
+
+/** English only: the word's form for the new number, so "1 egg" becomes "2 eggs" and not "2 egg". */
+function wordFor(word: string, before: number, after: number, isName: boolean): string {
+  if (!isName || !/^[a-z]{3,}$/i.test(word) || (before <= 1) === (after <= 1)) return word;
+  if (after <= 1) return word.replace(/(?<=[osxh])es$|(?<!s)s$/, '');
+  return /s$/.test(word) ? word : `${word}${/([sx]|[cs]h|to)$/.test(word) ? 'es' : 's'}`;
+}
+
+/**
+ * Scales counted things in a step: "Crack in 2 eggs", "2 cloves of garlic". Only a number that is the whole amount in
+ * the ingredient list, right before the ingredient or its unit, so "2 minutes" and "add 1 egg at a time" stay.
+ */
+function scaleCounts(text: string, ingredients: Ingredient[], scale: number, language: CulinaryUnitLanguage | null): string {
+  const counted = ingredients
+    .filter((ingredient) => ingredient.quantity > 0 && !MEASURE_KEYS.has(unitKey(ingredient.unit)))
+    .map((ingredient) => {
+      const names = nameWords(ingredient.name).map(stem);
+      return { ingredient, names, unit: canonicalUnitKey(ingredient.unit), main: names[names.length - 1] };
+    });
+  if (counted.length === 0) return text;
+  return text.replace(COUNTED, (whole, number: string, gap: string, word: string) => {
+    const quantity = parseNumber(number);
+    const key = stem(word.toLowerCase());
+    const found = counted.find(
+      ({ ingredient, names, unit }) =>
+        ingredient.quantity === quantity && (names.includes(key) || (unit !== '' && canonicalUnitKey(word) === unit)),
+    );
+    if (!found) return whole;
+    const { ingredient, main } = found;
+    const scaled = roundForKitchen(quantity * scale, ingredient.unit, ingredient.name);
+    const plural = (language === null || language === 'en') && (key === main || !found.names.includes(key));
+    return `${formatQuantity(scaled, '', null)}${gap}${wordFor(word, quantity, scaled, plural)}`;
+  });
+}
+
 /**
  * Rewrites amounts inside a step ("3 tbsp butter") into the reader's chosen
  * grams/spoons system, using that ingredient's own dual amounts so solids
  * become grams rather than milliliters. Amounts that don't clearly belong to
  * an ingredient (a "4 liter pot") are left as written.
+ *
+ * `scale` is the reader's servings over the recipe's own. The ingredient list shows scaled amounts, so a step that
+ * names one has to agree: "add 400 g pasta" reads "add 200 g pasta" at half. Rounded like the list
+ * (`roundForKitchen`). Pass the recipe's own ingredients, not scaled ones.
  */
 export function convertStepAmounts(
   text: string,
@@ -156,25 +213,32 @@ export function convertStepAmounts(
   system: MeasurementSystem,
   language: CulinaryUnitLanguage | null = null,
   units: UnitSystem = 'us',
+  scale = 1,
 ): string {
   if (!text || ingredients.length === 0) return text;
+  const scaling = scale !== 1 && Number.isFinite(scale) && scale > 0;
+  const source = scaling ? scaleCounts(text, ingredients, scale, language) : text;
   const pattern = getAmountPattern();
   pattern.lastIndex = 0;
-  const lower = text.toLowerCase();
+  const lower = source.toLowerCase();
 
-  return text.replace(pattern, (whole, low: string, high: string | undefined, unit: string, offset: number) => {
+  return source.replace(pattern, (whole, low: string, high: string | undefined, unit: string, offset: number) => {
     const key = formKeys.get(unit.toLowerCase().replace(/[.\s]/g, ''));
     if (!key) return whole;
     const end = offset + whole.length;
-    const match = findIngredient(ingredients, key, lower.slice(end, end + NAME_WINDOW), system, units);
+    const match = findIngredient(ingredients, key, lower.slice(end, end + NAME_WINDOW), system, units, scaling);
     if (!match) return whole;
 
     const ratio = match.to.quantity / match.from.quantity;
-    const lowValue = parseNumber(low) * ratio;
+    const shown = (written: string) => {
+      const value = parseNumber(written) * ratio;
+      return scaling ? roundForKitchen(value * scale, match.to.unit, match.ingredient.name) : value;
+    };
+    const lowValue = shown(low);
     if (!Number.isFinite(lowValue) || lowValue <= 0) return whole;
     if (!high) return formatConverted(lowValue, match.to.unit, language);
 
-    const highValue = parseNumber(high) * ratio;
+    const highValue = shown(high);
     if (!Number.isFinite(highValue) || highValue <= 0) return whole;
     const highLabel = formatConverted(highValue, match.to.unit, language);
     const lowLabel = formatConverted(lowValue, match.to.unit, language);

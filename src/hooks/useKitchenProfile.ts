@@ -15,12 +15,22 @@ import { fetchCloudKitchenProfile, saveCloudKitchenProfile } from '@/lib/supabas
 import { logKitchenChanges } from '@/lib/interactionLog';
 
 /**
+ * The last profile read or saved in this session, and whose it is. A recipe opens on it, so its servings don't jump
+ * from the recipe's count to the cook's a moment later. Another person's is never shown: the key is the account.
+ */
+let lastKnown: { key: string; profile: KitchenProfile } | null = null;
+const keyOf = (userId: string | undefined) => userId ?? 'guest';
+const knownFor = (userId: string | undefined) => (lastKnown?.key === keyOf(userId) ? lastKnown.profile : null);
+
+/**
  * Kitchen prefs (diets, swaps, pantry) for the current guest or signed-in user.
  */
 export function useKitchenProfile() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [profile, setProfile] = useState<KitchenProfile>(EMPTY_KITCHEN_PROFILE);
+  const [profile, setProfile] = useState<KitchenProfile>(() => knownFor(user?.id) ?? EMPTY_KITCHEN_PROFILE);
+  /** The profile is really theirs, not the empty one shown until it is read. */
+  const [known, setKnown] = useState(() => knownFor(user?.id) !== null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,10 +48,15 @@ export function useKitchenProfile() {
         : await loadGuestKitchenProfile();
       profileRef.current = next;
       savedRef.current = next;
+      lastKnown = { key: keyOf(user?.id), profile: next };
       setProfile(next);
+      setKnown(true);
     } catch {
-      profileRef.current = EMPTY_KITCHEN_PROFILE;
-      setProfile(EMPTY_KITCHEN_PROFILE);
+      // Offline, say: what this session last saw is better than nothing.
+      const kept = knownFor(user?.id);
+      profileRef.current = kept ?? EMPTY_KITCHEN_PROFILE;
+      setProfile(profileRef.current);
+      setKnown(kept !== null);
     } finally {
       setLoading(false);
     }
@@ -52,12 +67,14 @@ export function useKitchenProfile() {
   }, [load]);
 
   const persist = useCallback(
-    async (next: KitchenProfile) => {
+    /** Shows it at once. False when saving it failed. */
+    async (next: KitchenProfile): Promise<boolean> => {
       profileRef.current = next;
       setProfile(next);
       pendingRef.current = next;
-      if (savingRef.current) return;
+      if (savingRef.current) return true;
       savingRef.current = true;
+      let saved = true;
       setSaving(true);
       setError(null);
       try {
@@ -68,14 +85,17 @@ export function useKitchenProfile() {
           else await saveGuestKitchenProfile(toSave);
           logKitchenChanges(savedRef.current, toSave);
           savedRef.current = toSave;
+          lastKnown = { key: keyOf(user?.id), profile: toSave };
         }
       } catch {
+        saved = false;
         setError(t('settings.kitchenSaveFailed'));
       } finally {
         savingRef.current = false;
         setSaving(false);
       }
       if (pendingRef.current) void persist(pendingRef.current);
+      return saved;
     },
     [t, user],
   );
@@ -101,6 +121,7 @@ export function useKitchenProfile() {
 
   return {
     profile,
+    known,
     loading,
     saving,
     error,

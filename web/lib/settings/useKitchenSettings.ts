@@ -8,6 +8,7 @@ import { fetchCloudKitchenProfile, saveCloudKitchenProfile } from "@shared/lib/s
 
 import { useAuth } from "@/components/AuthProvider";
 import { logKitchenChanges, logSetting } from "@/lib/activity/activityLog";
+import { rememberKitchen } from "@/lib/settings/kitchenMemory";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "failed";
 
@@ -42,6 +43,7 @@ export function useKitchenSettings() {
         fetchContributeToHub(userId).catch(() => true),
       ]);
       saved.current = profile;
+      rememberKitchen(userId, profile);
       setLoaded({ userId, profile, contributeToHub });
     } catch {
       setLoadFailed(true);
@@ -66,6 +68,8 @@ export function useKitchenSettings() {
         await saveCloudKitchenProfile(userId, next);
         logKitchenChanges(saved.current, next);
         saved.current = next;
+        // The recipe page starts from these answers (its servings, what it was made yours by).
+        rememberKitchen(userId, next);
       } catch {
         failed = true;
       }

@@ -1,3 +1,4 @@
+import { scaleIngredient } from "@shared/lib/ingredientAmounts";
 import { mergeRewrittenInstructions, patchInstructionsForSubstitution } from "@shared/lib/patchInstructionsForSubstitution";
 import type { RecipeLanguageCode } from "@shared/lib/recipeLanguages";
 import {
@@ -38,15 +39,20 @@ export async function findAlternatives(
 /**
  * The steps after a swap, as mobile makes them: the model rewrites the steps that use the ingredient; if that fails,
  * the old name is replaced by the new one in the steps, so the swap still goes through.
+ *
+ * Steps are stored at the recipe's own servings, and the swap was chosen at the servings on screen, so both amounts go
+ * back to the recipe's own count before they reach the model. Otherwise a step would say 1 cup for a recipe that uses ½.
  */
 export async function stepsAfterSwap(
   target: SwapTarget,
   alternative: SubstitutionAlternative,
-  context: { title: string; instructions: Instruction[]; language: RecipeLanguageCode | null },
+  /** `servings`: the recipe's own count. */
+  context: { title: string; instructions: Instruction[]; language: RecipeLanguageCode | null; servings: number },
 ): Promise<Instruction[]> {
   const patched = patchInstructionsForSubstitution(context.instructions, target.ingredient.name, alternative.name);
+  const factor = Math.max(1, context.servings) / Math.max(1, target.servingsShown);
   try {
-    const result = await rewriteInstructionsForSubstitution(target.ingredient, alternative, context.instructions, context.title, context.language);
+    const result = await rewriteInstructionsForSubstitution(scaleIngredient(target.ingredient, factor), scaleIngredient(alternative, factor), context.instructions, context.title, context.language);
     // A rewrite without exactly the recipe's steps isn't used (PIN-186).
     if (result.status === "ok" && result.instructions?.length) return mergeRewrittenInstructions(context.instructions, result.instructions) ?? patched;
   } catch {

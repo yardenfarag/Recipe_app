@@ -16,6 +16,7 @@ export type SettingName =
   | 'diets'
   | 'servings'
   | 'avoid_list'
+  | 'tweaks'
   | 'swaps'
   | 'pantry_staples'
   | 'auto_apply'
@@ -57,6 +58,9 @@ export function kitchenSettingChanges(before: KitchenProfile | null | undefined,
   }
   if (before.alwaysSwap.length !== after.alwaysSwap.length || JSON.stringify(before.alwaysSwap) !== JSON.stringify(after.alwaysSwap)) {
     changes.push({ name: 'swaps', value: after.alwaysSwap.length });
+  }
+  if (JSON.stringify(before.tweaks ?? []) !== JSON.stringify(after.tweaks ?? [])) {
+    changes.push({ name: 'tweaks', value: after.tweaks?.length ?? 0 });
   }
   if (!sameList(before.pantryStaples, after.pantryStaples)) changes.push({ name: 'pantry_staples', value: after.pantryStaples.length });
   if (before.autoApplyOnExtract !== after.autoApplyOnExtract) changes.push({ name: 'auto_apply', value: after.autoApplyOnExtract });

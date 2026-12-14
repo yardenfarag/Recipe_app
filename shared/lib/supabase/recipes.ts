@@ -320,6 +320,15 @@ function ingredientNamesChanged(before: Recipe['ingredients'] | undefined, after
   return names(before) !== names(after);
 }
 
+/**
+ * The recipe reads as it was saved again, after a remix was undone: it is no longer "Your version". Its own update, after
+ * the text's: the database marks any update that changes the text.
+ */
+export async function clearOwnVersion(id: string): Promise<void> {
+  const { error } = await supabase.from('recipes').update({ own_version: false }).eq('id', id);
+  if (error) throw error;
+}
+
 const COOK_NOTE_MAX = 160;
 
 /** Marks a recipe as cooked (date + optional one-line note). */

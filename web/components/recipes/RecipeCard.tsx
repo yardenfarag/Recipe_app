@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import type { CardSave } from "@shared/lib/hubSaves";
+import { isOwnVersion } from "@shared/lib/ownVersion";
 import { recipeCover } from "@shared/lib/recipeCover";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -66,8 +67,9 @@ function GlassBack({ url }: { url: string | null }) {
  * one stop for a screen reader; the buttons sit above that link. Shared by the Library and the Hub.
  *
  * Every card is the same size: the name always takes two lines' room. The words sit on `glass-strong`, which reads at
- * AA over any photo in every theme pack (themes.test.ts). Two small marks may sit on the photo: "AI image", so a
- * drawn picture is never taken for a real one, and foods the cook avoids.
+ * AA over any photo in every theme pack (themes.test.ts). One or two small marks may sit on the photo: "AI image", so a
+ * drawn picture is never taken for a real one; foods the cook avoids (the Hub); and "Your version", on a saved recipe
+ * that was adapted, remixed or edited.
  */
 function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, save, href, trackId = "library.recipe", flag }: RecipeCardProps) {
   const { t } = useTranslation();
@@ -196,6 +198,19 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
     </p>
   ) : null;
 
+  // The Hub's copy is nobody's version; a saved one may be.
+  const ownMark = !save && isOwnVersion(recipe) ? (
+    <p
+      data-testid="own-version"
+      className={cn(
+        "w-fit max-w-full truncate text-xs leading-tight font-semibold",
+        list ? "text-primary-text" : "rounded-full border border-glass-edge bg-glass-strong px-2 py-1 text-text",
+      )}
+    >
+      {t("madeYours.yourVersion")}
+    </p>
+  ) : null;
+
   if (list) {
     return (
       <article
@@ -211,7 +226,12 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1 ps-2.5">
           <h3 className="line-clamp-2 text-base leading-snug font-bold text-text">{link}</h3>
-          {time ? <p className="text-[13px] text-muted">{time}</p> : null}
+          {time || ownMark ? (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              {time ? <p className="text-[13px] text-muted">{time}</p> : null}
+              {ownMark}
+            </div>
+          ) : null}
           {flagMark}
         </div>
         {heart}
@@ -228,7 +248,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
         <div className="relative aspect-[1.36] overflow-hidden rounded-[17px]">
           {picture}
           {aiMark}
-          {flagMark ? <div className="absolute inset-x-2 bottom-2">{flagMark}</div> : null}
+          {flagMark || ownMark ? <div className="pointer-events-none absolute inset-x-2 bottom-2">{flagMark ?? ownMark}</div> : null}
           {heart}
           {saveButton}
         </div>

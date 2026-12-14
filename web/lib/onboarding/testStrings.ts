@@ -13,7 +13,7 @@ export const ONBOARDING_STRINGS_EN = {
       body: "Paste a link from TikTok, Instagram, YouTube or any recipe site, or snap a cookbook page. Pinch writes out the ingredients and steps, so you stop pausing videos and start cooking.",
       getStarted: "Get started free",
       haveAccount: "I already have an account",
-      signupReason: "Create your free account. Then three quick questions, so every recipe fits your kitchen.",
+      signupReason: "Create your free account. Then a few quick questions, so every recipe fits your kitchen.",
       benefitsTitle: "Why cooks use Pinch",
       timeTitle: "Seconds, not screenshots",
       timeBody: "No more pausing and rewinding. Get the whole recipe from a video in one go.",
@@ -27,7 +27,7 @@ export const ONBOARDING_STRINGS_EN = {
     },
     onboarding: {
       tabTitle: "Set up your kitchen",
-      railBody: "Three quick questions, so every recipe you save fits the way you cook. It takes about 30 seconds.",
+      railBody: "A few quick questions, so every recipe you save fits the way you cook. It takes about 30 seconds.",
       stepDiet: "How you cook",
       stepAvoid: "Allergies and dislikes",
       stepHeard: "How you found Pinch",

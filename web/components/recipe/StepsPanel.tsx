@@ -13,6 +13,7 @@ import type { CookModeTimers } from "@/components/cook/CookMode";
 import type { RecipeDisplay } from "@/components/recipe/types";
 import { cn } from "@/lib/cn";
 import { secondsLeft } from "@/lib/cook/useCookTimers";
+import { stepScale } from "@/lib/recipe/useServings";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
 
 /** The cook-along video, when the recipe has one that plays here. */
@@ -38,6 +39,7 @@ const stepChip = "inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-
 export function StepsPanel({
   display,
   system,
+  servings,
   video,
   timers,
   onCookMode,
@@ -46,6 +48,8 @@ export function StepsPanel({
 }: {
   display: RecipeDisplay;
   system: MeasurementSystem;
+  /** The count on screen: amounts in the steps follow it. Left out, the recipe's own. */
+  servings?: number;
   video?: StepsVideo | null;
   timers?: CookModeTimers;
   onCookMode?: () => void;
@@ -56,13 +60,14 @@ export function StepsPanel({
   const { t } = useTranslation();
   const { instructions, ingredients, unitLanguage } = display;
   const { units } = useUnitSystem();
+  const scale = stepScale(display.recipe.servings, servings);
   const steps = useMemo(
     () =>
       instructions.map((step) => {
-        const text = displayStepText(step.text, ingredients, system, unitLanguage, units);
+        const text = displayStepText(step.text, ingredients, system, unitLanguage, units, scale);
         return { ...step, text, timers: parseStepTimers(text) };
       }),
-    [instructions, ingredients, system, unitLanguage, units],
+    [instructions, ingredients, system, unitLanguage, units, scale],
   );
 
   if (steps.length === 0) return null;
@@ -188,6 +193,11 @@ export function StepsPanel({
           );
         })}
       </ol>
+      {scale !== 1 ? (
+        <p data-testid="steps-scaled" className="mt-3 px-1 text-[13px] leading-relaxed text-pretty text-muted">
+          {t("madeYours.stepsScaled", { n: display.recipe.servings, shown: servings })}
+        </p>
+      ) : null}
     </section>
   );
 }

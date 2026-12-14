@@ -9,15 +9,16 @@ import type { KitchenDietKey, KitchenProfile } from "@shared/lib/kitchenProfile"
 import { HEARD_ABOUT_SOURCES, type HeardAboutSource } from "@shared/lib/productEvents";
 import { RECIPE_VARIANTS } from "@shared/lib/recipeVariants";
 
+import { FitChoices, type FitChoice } from "@/components/onboarding/FitStep";
 import { StepFooter } from "@/components/onboarding/OnboardingFrame";
 import { AvoidListEditor } from "@/components/settings/AvoidListEditor";
-import { SaveStatusLine, SubHeading, SwitchRow } from "@/components/settings/controls";
+import { ChoiceGroup, choiceChipClass, SaveStatusLine, SubHeading } from "@/components/settings/controls";
 import { MeasurementChoice, UnitsChoice } from "@/components/settings/RecipeSettings";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
-import { hasSomethingToApply, MAX_DIETS } from "@/lib/onboarding/steps";
+import { MAX_DIETS } from "@/lib/onboarding/steps";
 import type { SaveStatus } from "@/lib/settings/useKitchenSettings";
 
 const DIET_KEYS = RECIPE_VARIANTS.map((variant) => variant.key).filter((key): key is KitchenDietKey => key !== "custom");
@@ -163,6 +164,7 @@ export function DietStep({ kitchen, onNext }: { kitchen: KitchenState; onNext: (
                 {t("onboarding.dietLimit", { count: MAX_DIETS })}
               </p>
             ) : null}
+            <ServingsChoice profile={profile} onChange={kitchen.save} />
           </>
         )}
       </KitchenBody>
@@ -175,6 +177,33 @@ export function DietStep({ kitchen, onNext }: { kitchen: KitchenState; onNext: (
         />
       </StepFooter>
     </>
+  );
+}
+
+/** One tap for most tables; Settings goes further. */
+const SERVINGS = [1, 2, 3, 4, 5, 6, 8];
+
+/** How many they usually cook for: every recipe opens at it. "It varies" keeps each recipe's own count. */
+function ServingsChoice({ profile, onChange }: { profile: KitchenProfile; onChange: (next: KitchenProfile) => void }) {
+  const { t } = useTranslation();
+  const usual = profile.defaultServings;
+  const counts = usual == null || SERVINGS.includes(usual) ? SERVINGS : [...SERVINGS, usual].sort((a, b) => a - b);
+  return (
+    <Tile as="section" aria-labelledby="onboarding-servings" className="mt-6 p-5 sm:p-6">
+      <h2 id="onboarding-servings" className="text-xl font-bold text-text">
+        {t("onboarding.servingsTitle")}
+      </h2>
+      <p className="mt-1 mb-4 text-sm leading-relaxed text-muted">{t("onboarding.servingsHint")}</p>
+      <ChoiceGroup
+        label={t("onboarding.servingsTitle")}
+        value={usual == null ? "varies" : String(usual)}
+        onChange={(next) => onChange({ ...profile, defaultServings: next === "varies" ? undefined : Number(next) })}
+        trackId="onboarding.servings"
+        className="flex flex-wrap gap-2"
+        optionClassName={cn(choiceChipClass, "min-w-11 justify-center tabular-nums")}
+        options={[...counts.map((count) => ({ value: String(count), label: String(count) })), { value: "varies", label: t("onboarding.servingsVaries") }]}
+      />
+    </Tile>
   );
 }
 
@@ -214,22 +243,9 @@ export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; 
       <StepHeader title={t("avoid.stepTitle")} subtitle={t("avoid.stepSubtitle")} />
       <KitchenBody kitchen={kitchen}>
         {(profile) => (
-          <>
-            <div className="grid items-start gap-4 xl:grid-cols-2">
-              <AvoidListEditor profile={profile} onChange={kitchen.save} trackPrefix="onboarding.avoid" />
-            </div>
-            {hasSomethingToApply(profile) ? (
-              <div className="mt-4">
-                <SwitchRow
-                  label={t("avoid.autoApplyTitle")}
-                  trackId="onboarding.avoid.auto_apply.toggle"
-                  hint={t("avoid.autoApplyHint")}
-                  checked={profile.autoApplyOnExtract}
-                  onChange={(next) => kitchen.save({ ...profile, autoApplyOnExtract: next })}
-                />
-              </div>
-            ) : null}
-          </>
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            <AvoidListEditor profile={profile} onChange={kitchen.save} trackPrefix="onboarding.avoid" />
+          </div>
         )}
       </KitchenBody>
       <StepFooter step="avoid" onBack={onBack} status={<SaveStatusLine status={kitchen.status} />}>
@@ -238,6 +254,44 @@ export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; 
           trackId={empty ? "onboarding.avoid.nothing" : "onboarding.avoid.next"}
           onClick={onNext}
         />
+      </StepFooter>
+    </>
+  );
+}
+
+/** Whether to fit every new recipe to the answers so far, shown on a sample recipe first. */
+export function FitStep({
+  kitchen,
+  choice,
+  onChoose,
+  onBack,
+  onNext,
+}: {
+  kitchen: KitchenState;
+  /** What they picked on this visit. Nothing is picked for them. */
+  choice: FitChoice | null;
+  onChoose: (next: FitChoice) => void;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <StepHeader title={t("onboarding.fitTitle")} subtitle={t("onboarding.fitSubtitle")} />
+      <KitchenBody kitchen={kitchen}>
+        {(profile) => (
+          <FitChoices
+            profile={profile}
+            value={profile.autoApplyOnExtract ? "always" : choice === "ask" ? "ask" : null}
+            onChange={(next) => {
+              onChoose(next);
+              kitchen.save({ ...profile, autoApplyOnExtract: next === "always" });
+            }}
+          />
+        )}
+      </KitchenBody>
+      <StepFooter step="fit" onBack={onBack} status={<SaveStatusLine status={kitchen.status} />}>
+        <NextButton label={t("onboarding.continue")} trackId="onboarding.fit.next" onClick={onNext} />
       </StepFooter>
     </>
   );

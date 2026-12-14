@@ -103,7 +103,12 @@ function Body({
     onApplying(true);
     setError(null);
     try {
-      const steps = await stepsAfterSwap(target, alternative, { title: display.title, instructions: display.instructions, language });
+      const steps = await stepsAfterSwap(target, alternative, {
+        title: display.title,
+        instructions: display.instructions,
+        language,
+        servings: display.recipe.servings,
+      });
       await onApply(target, alternative, steps);
       onApplying(false);
       onApplied();

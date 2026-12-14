@@ -10,6 +10,7 @@ export function fakeActions(display: RecipeDisplay, patch: Partial<RecipeActions
     updatingFields: [],
     collections: [],
     adaptation: null,
+    madeMine: false,
     canRevert: false,
     canRepair: false,
     canFix: false,

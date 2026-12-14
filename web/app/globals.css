@@ -135,6 +135,38 @@
   }
 }
 
+/* A swap on an adapted recipe (components/recipe/SwapMoment.tsx): a line draws across the old name, the new one comes
+   in, then why. "waiting" holds the first frame while the Snap reveal plays. The line is a background, so it crosses a
+   name that wraps as well, in the name's own reading direction. Reduced motion: the last frame, at once. */
+.swap-from {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1.5px;
+}
+.swap-from[dir="rtl"] {
+  background-position-x: 100%;
+}
+@keyframes swap-strike {
+  from {
+    background-size: 0 1.5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-swaps="waiting"] .swap-from {
+    background-size: 0 1.5px;
+  }
+  [data-swaps="waiting"] :is(.swap-to, .swap-why) {
+    opacity: 0;
+  }
+  [data-swaps="playing"] .swap-from {
+    animation: swap-strike 420ms cubic-bezier(0.6, 0, 0.3, 1) var(--swap-at, 0ms) both;
+  }
+  [data-swaps="playing"] .swap-to {
+    animation: snap-strip-in 340ms cubic-bezier(0.2, 0.9, 0.3, 1) calc(var(--swap-at, 0ms) + 380ms) both;
+  }
+  [data-swaps="playing"] .swap-why {
+    animation: fade-in 320ms ease-out calc(var(--swap-at, 0ms) + 620ms) both;
+  }
+}
+
 /* The first-cook celebration (PIN-193, FirstCookDialog.tsx): the cookie pops, its crumbs fly out and stay. */
 @keyframes cookie-pop {
   from {

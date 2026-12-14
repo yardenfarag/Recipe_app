@@ -9,7 +9,7 @@ import { LanguageSelect } from "@/components/onboarding/LanguageChoice";
 import { Button } from "@/components/ui/Button";
 import { TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
-import { ONBOARDING_STEPS, STEP_LABEL_KEYS, stepIndex, type OnboardingStep } from "@/lib/onboarding/steps";
+import { STEP_LABEL_KEYS, type OnboardingStep } from "@/lib/onboarding/steps";
 
 /**
  * The first-run questions' page: a slim top bar (language, skip), and on a wide screen a rail that lists the
@@ -18,19 +18,22 @@ import { ONBOARDING_STEPS, STEP_LABEL_KEYS, stepIndex, type OnboardingStep } fro
  */
 export function OnboardingFrame({
   step,
+  steps,
   onGoTo,
   onSkip,
   children,
 }: {
   step: OnboardingStep;
+  /** The questions this person gets (`stepsFor`), in order. */
+  steps: readonly OnboardingStep[];
   onGoTo: (step: OnboardingStep) => void;
   /** Absent on the last step, whose own Skip ends it. */
   onSkip?: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const current = stepIndex(step);
-  const total = ONBOARDING_STEPS.length;
+  const current = steps.indexOf(step);
+  const total = steps.length;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -66,7 +69,7 @@ export function OnboardingFrame({
             <TileLabel className="text-primary-text">{t("web.onboarding.tabTitle")}</TileLabel>
             <p className="mt-2 text-[15px] leading-relaxed text-pretty text-muted">{t("web.onboarding.railBody")}</p>
             <ol className="mt-7 space-y-1" aria-label={t("web.onboarding.tabTitle")}>
-              {ONBOARDING_STEPS.map((item, index) => {
+              {steps.map((item, index) => {
                 const done = index < current;
                 const here = index === current;
                 const content = (
@@ -118,7 +121,7 @@ export function OnboardingFrame({
           <div className="mb-6 lg:hidden">
             <TileLabel className="text-primary-text">{t("a11y.stepOf", { current: current + 1, total })}</TileLabel>
             <div aria-hidden className="mt-2 flex gap-1.5">
-              {ONBOARDING_STEPS.map((item, index) => (
+              {steps.map((item, index) => (
                 <span
                   key={item}
                   className={cn("h-1.5 flex-1 rounded-full transition-colors", index <= current ? "bg-primary" : "bg-element")}

@@ -17,6 +17,8 @@ export type RecipeDialog =
   | { kind: "remix" }
   /** "Make it without these": the remix sheet, starting at once with the reader's allergies and dislikes. */
   | { kind: "fix" }
+  /** "Make it mine": the same sheet, starting at once with the cook's whole kitchen profile. */
+  | { kind: "mine" }
   | { kind: "translate" }
   | { kind: "tags" }
   | { kind: "collection" }
@@ -39,6 +41,8 @@ export type RecipeActions = {
   updatingFields: readonly RecalcField[];
   collections: RecipeCollection[];
   adaptation: Adaptation | null;
+  /** "Make it mine" was used on this visit: the page shows what became what, one swap after another. */
+  madeMine: boolean;
   canRevert: boolean;
   /** A partial import with a source to look at again (ADR 019). */
   canRepair: boolean;

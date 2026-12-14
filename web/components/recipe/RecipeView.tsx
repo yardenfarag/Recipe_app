@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { findAvoidMatches } from "@shared/lib/avoidList";
 import { displayStepText } from "@shared/lib/displayStepText";
 import { SNAP_REVEAL } from "@shared/lib/snapReveal";
+import { startingServings } from "@shared/lib/startingServings";
 import { showToast } from "@shared/lib/toast";
 
 import { CookAlongPlayer } from "@/components/cook/CookAlongPlayer";
@@ -15,6 +16,7 @@ import { CookMode } from "@/components/cook/CookMode";
 import { useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { IngredientsPanel } from "@/components/recipe/IngredientsPanel";
 import { RecipeActionsSlot } from "@/components/recipe/RecipeActionsSlot";
+import { MadeYours } from "@/components/recipe/MadeYours";
 import { RecipeAppliancesSection } from "@/components/recipe/RecipeAppliancesSection";
 import { RecipeHeader } from "@/components/recipe/RecipeHeader";
 import { RecipeNotices, type LanguageToggle } from "@/components/recipe/RecipeNotices";
@@ -31,7 +33,7 @@ import { useCookTimers } from "@/lib/cook/useCookTimers";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
-import { clampServings, MIN_SERVINGS, useServings } from "@/lib/recipe/useServings";
+import { clampServings, MIN_SERVINGS, stepScale, useServings } from "@/lib/recipe/useServings";
 
 const PLAYER_ID = "cook-along-player";
 
@@ -60,6 +62,7 @@ export function RecipeView({
   onCooked,
   onDelete,
   immersive = false,
+  justSaved = false,
   languageToggle,
 }: {
   display: RecipeDisplay;
@@ -77,6 +80,8 @@ export function RecipeView({
   onDelete?: () => void;
   /** The saved recipe's own page: on a phone the photo runs to the top of the screen and the Start bar is fixed. */
   immersive?: boolean;
+  /** A Snap saved it a moment ago: what was adapted plays once under the title. */
+  justSaved?: boolean;
   /** A read-only recipe shown in a saved translation (a Hub card): "Show original language" and back. */
   languageToggle?: LanguageToggle | null;
 }) {
@@ -84,16 +89,18 @@ export function RecipeView({
   const recipeActions = useRecipeActions();
   const reveal = useRevealAttributes();
   const tabsId = useId();
-  // Remembered per recipe; an unsaved recipe has its own id or key, so this works for it too.
-  const { servings, setServings } = useServings(display.recipe.id, display.recipe.servings);
+  const { profile, known } = useKitchenProfile();
+  // It opens at the cook's usual count. One they pick here is remembered per recipe; an unsaved recipe has its own id or
+  // key, so this works for it too.
+  const opensAt = startingServings(display.recipe, profile?.defaultServings);
+  const { servings, setServings } = useServings(display.recipe.id, display.recipe.servings, opensAt);
   const { system, setSystem } = useMeasurementSystem();
   const { units } = useUnitSystem();
-  const { profile } = useKitchenProfile();
   const avoid = useMemo(
     () => (profile ? findAvoidMatches(display.ingredients.map((ingredient) => ingredient.name), profile) : null),
     [display, profile],
   );
-  const choices = { servings: servings ?? display.recipe.servings, onServingsChange: setServings, system, onSystemChange: setSystem };
+  const choices = { servings: servings ?? opensAt, onServingsChange: setServings, system, onSystemChange: setSystem };
 
   // What the cook ticked as already at home, for this visit. Shared by the card and the phone's "add to my list".
   const [have, setHave] = useState<ReadonlySet<number>>(() => new Set());
@@ -118,14 +125,15 @@ export function RecipeView({
   const playerOpen = cookAlong.open && playable != null;
   const hasStepTimes = display.instructions.some((step) => step.timestamp_seconds != null);
 
-  // Cook mode, with the steps as the page shows them.
+  // Cook mode, with the steps as the page shows them: their amounts follow the servings on screen.
+  const scale = stepScale(display.recipe.servings, choices.servings);
   const cookSteps = useMemo(
     () =>
       display.instructions.map((step) => ({
         step: step.step,
-        text: displayStepText(step.text, display.ingredients, system, display.unitLanguage, units),
+        text: displayStepText(step.text, display.ingredients, system, display.unitLanguage, units, scale),
       })),
-    [display.instructions, display.ingredients, system, display.unitLanguage, units],
+    [display.instructions, display.ingredients, system, display.unitLanguage, units, scale],
   );
   const [cookModeOpen, setCookModeOpen] = useState(false);
   const [cookIndex, setCookIndex] = useState(0);
@@ -191,6 +199,7 @@ export function RecipeView({
         onToggleFavorite={onToggleFavorite}
         back={back}
         cook={{ video, playerOpen, playerId: PLAYER_ID, onTogglePlayer: cookAlong.toggle, onCookMode: openCookMode, hasStepTimes }}
+        madeYours={<MadeYours display={display} choices={choices} profile={profile} known={known} opensAt={opensAt} justSaved={justSaved} />}
         extraActions={actions}
         onDelete={onDelete}
         immersive={immersive}
@@ -199,7 +208,7 @@ export function RecipeView({
       {/* What the cook must know (allergies first) comes before the tools that change the recipe. */}
       <RecipeNotices display={display} avoid={avoid} languageToggle={languageToggle} />
       {readOnly ? null : <RecipeActionsSlot display={display} servings={choices.servings} />}
-      <RecipeAppliancesSection display={display} system={system} />
+      <RecipeAppliancesSection display={display} system={system} servings={choices.servings} />
 
       {/* Phones: one of the two at a time, with the servings beside the tabs. */}
       {hasBoth ? (
@@ -266,6 +275,7 @@ export function RecipeView({
             <StepsPanel
               display={display}
               system={system}
+              servings={choices.servings}
               timers={timers}
               video={playable ? { onPlayAt: cookAlong.playAt, activeStep: playerOpen ? cookAlong.activeStep : null } : null}
               onCookMode={openCookMode ?? undefined}

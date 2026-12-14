@@ -87,6 +87,21 @@ describe("RecipeCard", () => {
     expect(screen.queryByTestId("ai-image-mark")).toBeNull();
   });
 
+  it("marks a saved recipe that became the cook's own version, and never a Hub card", () => {
+    const mine = { ...recipe, own_version: true };
+    const { unmount } = wrap(<RecipeCard recipe={mine} />);
+    expect(screen.getByText("Your version")).toBeDefined();
+    unmount();
+    const list = wrap(<RecipeCard recipe={{ ...recipe, kitchen_adapted_summary: "Used oil." }} variant="list" />);
+    expect(screen.getByText("Your version")).toBeDefined();
+    list.unmount();
+    const hub = wrap(<RecipeCard recipe={mine} save={{ saved: true, recipeId: "mine" }} />);
+    expect(screen.queryByTestId("own-version")).toBeNull();
+    hub.unmount();
+    wrap(<RecipeCard recipe={{ ...recipe, own_version: false }} />);
+    expect(screen.queryByTestId("own-version")).toBeNull();
+  });
+
   it("shows the translated title when there is one, and no buttons when nothing can be done", () => {
     wrap(<RecipeCard recipe={{ ...recipe, display_title: "Pasta al limone" }} />);
     expect(screen.getByRole("link", { name: "Pasta al limone" })).toBeDefined();

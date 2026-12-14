@@ -1,12 +1,11 @@
 "use client";
 
-import { ArrowLeft, CalendarCheck, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, Plus, Share } from "lucide-react";
+import { ArrowLeft, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, Plus, Share } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { COST_I18N_KEYS, COST_TIER_COUNT, costFilledCount } from "@shared/lib/formatCostEstimate";
-import { cookedLine } from "@shared/lib/cooks";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
@@ -21,9 +20,9 @@ import { joinErrorSentences } from "@shared/lib/translateAppError";
 import type { RecipeCollection } from "@shared/types/collection";
 
 import { CookAlongButton, StartCookingButton } from "@/components/cook/CookBar";
-import { useLanguage } from "@/components/LanguageProvider";
 import { isUpdating, useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { RecipeMoreMenu } from "@/components/recipe/actions/RecipeMoreMenu";
+import { CookHistory } from "@/components/recipe/CookHistory";
 import { NutritionPanel } from "@/components/recipe/NutritionPanel";
 import { useRevealAttributes, useRevealing } from "@/components/recipe/SnapReveal";
 import type { RecipeDisplay } from "@/components/recipe/types";
@@ -100,10 +99,10 @@ export type HeaderCook = {
 
 /**
  * The top of a recipe (PIN-162): a bar with the way back, the heart, Share and "more"; the photo, with "Cook along
- * with the video" on it; and a tile with where it was saved from, the title, the facts (time, servings, cost as a
- * tier, never an amount), a per-serving tile with calories, protein, carbs and fat (just calories as a fact when
- * there are no macros), its tags and collections, when it was last cooked, and the buttons that
- * start cooking.
+ * with the video" on it; and a tile with where it was saved from, the title, what makes it this cook's ("Made yours",
+ * and their history with it), the facts (time, servings, cost as a tier, never an amount), a per-serving tile with
+ * calories, protein, carbs and fat (just calories as a fact when there are no macros), its tags and collections, and the
+ * buttons that start cooking.
  *
  * On a phone, on the saved recipe's own page (`immersive`), the photo fills the width from the top of the screen
  * with the back, heart and "more" buttons on it, and the details slide up over it (PIN-163).
@@ -114,6 +113,7 @@ export function RecipeHeader({
   onToggleFavorite,
   back,
   cook,
+  madeYours,
   extraActions,
   onDelete,
   immersive = false,
@@ -125,6 +125,8 @@ export function RecipeHeader({
   /** Where the back link goes. Defaults to the Library; null hides it. */
   back?: { href: string; label: string } | null;
   cook?: HeaderCook;
+  /** The "Made yours" strip, right under the title (MadeYours.tsx). */
+  madeYours?: ReactNode;
   /** Buttons for this kind of recipe (Save, Add to library…), beside "Start cooking". */
   extraActions?: ReactNode;
   /** "Delete" in the more menu. Only on a saved recipe's page. */
@@ -132,7 +134,6 @@ export function RecipeHeader({
   immersive?: boolean;
 }) {
   const { t } = useTranslation();
-  const { language } = useLanguage();
   const actions = useRecipeActions();
   const reveal = useRevealAttributes();
   const revealing = useRevealing();
@@ -160,8 +161,6 @@ export function RecipeHeader({
   const nutritionPanel = calories && nutrition ? <NutritionPanel calories={calories.perServing} nutrition={nutrition.perServing} /> : null;
   const cost = recipe.cost_estimate;
   const tags = normalizeRecipeTags(recipe.tags);
-  const cookedLabel = cookedLine(recipe, t, language);
-  const cookNote = recipe.cook_note?.trim();
   const cooked = Boolean(recipe.last_cooked_at);
 
   // Without a photo the details take the full width: a large empty frame would only push the recipe down.
@@ -329,6 +328,9 @@ export function RecipeHeader({
             {title}
           </h1>
 
+          {madeYours}
+          {actions && cooked ? <CookHistory recipe={recipe} photoUrl={actions.cookPhoto.url} onEditNote={() => actions.open({ kind: "note" })} /> : null}
+
           <ul className={cn("grid gap-2 md:gap-2.5", nutritionPanel ? "grid-cols-3" : "grid-cols-4")}>
             {isUpdating(actions, "estimated_time_minutes") ? (
               <UpdatingFact field={t("recipeEditor.fields.time")} label={t("web.recipe.factTime")} />
@@ -406,39 +408,18 @@ export function RecipeHeader({
 
           {actions ? <CollectionChips recipeId={recipe.id} collections={actions.collections} /> : <SavedCollectionChips recipeId={recipe.id} />}
 
-          {cookedLabel || recipe.original_url ? (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              {cookedLabel ? (
-                <p className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted">
-                  <CalendarCheck aria-hidden className="h-4 w-4 shrink-0" />
-                  {cookedLabel}
-                  {actions ? (
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      data-track="recipe.cooked.note"
-                      onClick={() => actions.open({ kind: "note" })}
-                      className="ms-1 inline-flex items-center rounded font-semibold text-primary-text underline-offset-4 hover:underline pointer-coarse:min-h-11"
-                    >
-                      {cookNote ? t("web.recipeActions.editNote") : t("web.recipeActions.addNote")}
-                    </button>
-                  ) : null}
-                </p>
-              ) : null}
-              {recipe.original_url ? (
-                <a
-                  href={recipe.original_url}
-                  data-track="recipe.view_original"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold text-primary-text underline-offset-4 hover:underline pointer-coarse:min-h-11"
-                >
-                  {t("web.recipe.viewOriginal")}
-                  <span className="sr-only"> ({t("web.recipe.opensInNewTab")})</span>
-                  <ExternalLink aria-hidden className="h-4 w-4 rtl:-scale-x-100" />
-                </a>
-              ) : null}
-            </div>
+          {recipe.original_url ? (
+            <a
+              href={recipe.original_url}
+              data-track="recipe.view_original"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-primary-text underline-offset-4 hover:underline pointer-coarse:min-h-11"
+            >
+              {t("web.recipe.viewOriginal")}
+              <span className="sr-only"> ({t("web.recipe.opensInNewTab")})</span>
+              <ExternalLink aria-hidden className="h-4 w-4 rtl:-scale-x-100" />
+            </a>
           ) : null}
 
           {actions && cooked ? <YourPhoto photo={actions.cookPhoto} /> : null}

@@ -70,11 +70,18 @@ test.describe("desktop", () => {
 
     // The mobile app saves a dislike and a pantry staple (the household's "Always have", ADR 034); a refresh here
     // shows them.
-    await writeProfileSettings({ kitchen: { diets: ["vegan"], dislikes: ["Celery"] } });
+    await writeProfileSettings({
+      kitchen: { diets: ["vegan"], dislikes: ["Celery"], tweaks: [{ kind: "less", food: "garlic" }, { kind: "more", food: "lemon" }] },
+    });
     await setPantryStaples(["olive oil"]);
     await page.reload();
     await expect(main(page).getByRole("button", { name: "Remove Celery" })).toBeVisible();
     await expect(main(page).getByRole("switch", { name: "Share recipes I snap from public links in the Cooking Hub" })).toHaveAttribute("aria-checked", "false");
+    // What Pinch learned from their notes is listed, and can be forgotten.
+    const learned = main(page).getByRole("region", { name: "From your notes" });
+    await learned.getByRole("button", { name: "Forget “less garlic”" }).click();
+    await expect(learned.getByRole("listitem")).toHaveText(["more lemon"]);
+    await expect.poll(async () => (await readProfileSettings()).kitchen?.tweaks).toEqual([{ kind: "more", food: "lemon" }]);
     // Staples live on the Pantry page since PIN-181, under "Always have".
     await page.goto("/app/settings/pantry");
     await expect(main(page).getByRole("region", { name: "Always have" }).getByRole("button", { name: "Remove olive oil" })).toBeVisible();

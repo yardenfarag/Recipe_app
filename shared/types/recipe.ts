@@ -151,6 +151,8 @@ export interface Recipe {
   translations?: Record<string, RecipeTranslationContent>;
   /** Client-only: preferred-language title for library rows. */
   display_title?: string;
+  /** Adapted, remixed or edited since it was saved. Kept by the database; read it with `isOwnVersion`. */
+  own_version?: boolean;
   /** Kitchen auto-apply summary. Survives save so the whisper stays on the recipe. */
   kitchen_adapted_summary?: string;
   /** Content before kitchen auto-apply, used to revert. */

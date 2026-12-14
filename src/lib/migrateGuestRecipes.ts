@@ -61,6 +61,7 @@ export async function migrateGuestRecipesToSupabase(
       last_cooked_at: recipe.last_cooked_at,
       cook_count: cookCountOf(recipe),
       cook_note: recipe.cook_note,
+      own_version: recipe.own_version === true,
       kitchen_adapted_summary: recipe.kitchen_adapted_summary,
       kitchen_original: recipe.kitchen_original,
       migrated_from_guest: true,

@@ -60,6 +60,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { cn } from "@/lib/cn";
 import { useOwnedAppliances } from "@/lib/settings/ownedAppliances";
+import { stepScale } from "@/lib/recipe/useServings";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
 
 /** Where "My appliances" is edited (Settings → Recipe preferences). */
@@ -119,7 +120,16 @@ export function ApplianceIcon({ appliance, className }: { appliance: ApplianceKe
  * one they don't have gets a note with "Make it without these" on a saved recipe. Before that, a recipe that needs
  * something special offers to set the list up, in one quiet line.
  */
-export function RecipeAppliancesSection({ display, system }: { display: RecipeDisplay; system: MeasurementSystem }) {
+export function RecipeAppliancesSection({
+  display,
+  system,
+  servings,
+}: {
+  display: RecipeDisplay;
+  system: MeasurementSystem;
+  /** The count on screen: the steps in an appliance's dialog follow it. */
+  servings?: number;
+}) {
   const { t } = useTranslation();
   const actions = useRecipeActions();
   const owned = useOwnedAppliances();
@@ -271,6 +281,7 @@ export function RecipeAppliancesSection({ display, system }: { display: RecipeDi
             fit={fitLabel(applianceFit(open, kitchen))}
             display={display}
             system={system}
+            servings={servings}
           />
         ) : null}
       </Dialog>
@@ -339,6 +350,7 @@ function ApplianceDialog({
   fit,
   display,
   system,
+  servings,
 }: {
   appliance: RecipeAppliance;
   name: string;
@@ -348,13 +360,14 @@ function ApplianceDialog({
   fit: string | null;
   display: RecipeDisplay;
   system: MeasurementSystem;
+  servings?: number;
 }) {
   const { t } = useTranslation();
   const { units } = useUnitSystem();
   // Steps quote amounts ("3 tbsp butter") and heat; show them in the chosen systems, as the steps list does.
   const converted = display.instructions.map((step) => ({
     ...step,
-    text: displayStepText(step.text, display.ingredients, system, display.unitLanguage, units),
+    text: displayStepText(step.text, display.ingredients, system, display.unitLanguage, units, stepScale(display.recipe.servings, servings)),
   }));
   const steps = applianceSteps(appliance, converted);
 

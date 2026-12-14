@@ -8,6 +8,7 @@ import { AvoidListEditor } from '@/components/AvoidListEditor';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { MeasurementToggle } from '@/components/MeasurementToggle';
 import { UnitSystemToggle } from '@/components/UnitSystemToggle';
+import { FitStep } from '@/components/onboarding/FitStep';
 import { OnboardingProgress } from '@/components/onboarding/OnboardingProgress';
 import { OnboardingVision } from '@/components/onboarding/OnboardingVision';
 import { ThemePackPicker } from '@/components/ThemePackPicker';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
+import { Stepper } from '@/components/ui/Stepper';
 import { Tile, TileLabel } from '@/components/ui/Tile';
 import { HAIRLINE, MIN_TOUCH, Radii } from '@/components/ui/tokens';
 import { useKitchenProfile } from '@/hooks/useKitchenProfile';
@@ -31,12 +33,16 @@ import { promptRtlReloadIfLayoutMismatch } from '@/lib/rtlLayout';
 import { RECIPE_VARIANTS, type RecipeVariantKey } from '@shared/lib/recipeVariants';
 
 /**
- * Vision, then language, look, measurements, an optional diet, an optional avoid list, and how
- * they heard about Pinch.
+ * Vision, then language, look, measurements, an optional diet, an optional avoid list, whether to fit every recipe to
+ * those, and how they heard about Pinch. With no diet and nothing to avoid, the fit question is skipped.
  */
-const QUESTION_STEP_COUNT = 6;
+const QUESTION_STEP_COUNT = 7;
 export const ONBOARDING_STEP_COUNT = QUESTION_STEP_COUNT + 1;
 const MAX_DIETS = 4;
+const FIT_STEP = 6;
+const HEARD_STEP = 7;
+/** What "How many do you usually cook for?" starts at when they first touch it. */
+const FIRST_SERVINGS = 2;
 
 type OnboardingPagerProps = {
   onAccount: () => void;
@@ -139,10 +145,14 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
   const isMeasure = step === 3;
   const isCook = step === 4;
   const isAvoid = step === 5;
-  const isHeard = step === 6;
+  const isFit = step === FIT_STEP;
+  const isHeard = step === HEARD_STEP;
+  const hasSomethingToFit = profile.diets.length > 0 || !avoidListIsEmpty(profile);
+  /** Their answer to the fit question. Null until they tap one, unless they already turned it on. */
+  const [fitChoice, setFitChoice] = useState<boolean | null>(null);
   // Fixed step names for the admin Activity log ids.
   const stepName =
-    (['vision', 'language', 'look', 'measure', 'cook', 'avoid', 'heard'] as const)[step] ?? 'step';
+    (['vision', 'language', 'look', 'measure', 'cook', 'avoid', 'fit', 'heard'] as const)[step] ?? 'step';
 
   const stepTitleKeys = [
     null,
@@ -151,6 +161,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
     'onboarding.measureTitle',
     'onboarding.cookTitle',
     'avoid.stepTitle',
+    'onboarding.fitTitle',
     'onboarding.heardTitle',
   ] as const;
 
@@ -165,7 +176,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
   }
 
   function goNext() {
-    goTo(Math.min(step + 1, ONBOARDING_STEP_COUNT - 1));
+    goTo(isAvoid && !hasSomethingToFit ? HEARD_STEP : Math.min(step + 1, ONBOARDING_STEP_COUNT - 1));
     // Flip the layout now, not after three more steps of mirrored screens.
     if (isLanguage) promptRtlReloadIfLayoutMismatch(language);
   }
@@ -180,7 +191,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
   }
 
   async function saveDiets(nextDiets: KitchenDietKey[]) {
-    // Auto-apply stays as it is: off until they turn it on in the avoid step or in Settings.
+    // Auto-apply stays as it is: off until they choose it in the fit step or in Settings.
     await persist({ ...profile, diets: nextDiets });
   }
 
@@ -218,14 +229,14 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
               directional={false}
               label={t('common.back')}
               trackId={`onboarding.${stepName}.back`}
-              onPress={() => goTo(step - 1)}
+              onPress={() => goTo(isHeard && !hasSomethingToFit ? step - 2 : step - 1)}
               style={{ marginStart: -10 }}
             />
           </View>
           <OnboardingProgress count={QUESTION_STEP_COUNT} index={step - 1} />
           <View style={{ flex: 1, minWidth: 72, alignItems: 'flex-end' }}>
             {/* On the diet and avoid steps, the main button is the skip; the last step has its own. */}
-            {isCook || isAvoid || isHeard ? null : (
+            {isCook || isAvoid || isFit || isHeard ? null : (
               <Button
                 variant="ghost"
                 size="sm"
@@ -276,6 +287,34 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
             <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>
               {t('measurement.unitsHint')}
             </Text>
+            <TileLabel style={{ marginTop: 28, marginBottom: 10 }}>{t('onboarding.servingsTitle')}</TileLabel>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+              <Stepper
+                trackId="onboarding.servings"
+                label={t('onboarding.servingsTitle')}
+                value={profile.defaultServings ?? 0}
+                min={1}
+                max={24}
+                onChange={(next) => void persist({ ...profile, defaultServings: profile.defaultServings ? next : FIRST_SERVINGS })}
+                decreaseLabel={t('recipe.decreaseServings')}
+                increaseLabel={t('recipe.increaseServings')}
+                spokenValue={
+                  profile.defaultServings
+                    ? t('cookbook.servings', { count: profile.defaultServings })
+                    : t('onboarding.servingsVaries')
+                }
+              >
+                <Text weight="semibold">{profile.defaultServings ?? t('onboarding.servingsVaries')}</Text>
+              </Stepper>
+              {profile.defaultServings ? (
+                <Button variant="link" trackId="onboarding.servings.clear" onPress={() => void persist({ ...profile, defaultServings: undefined })}>
+                  {t('onboarding.servingsVaries')}
+                </Button>
+              ) : null}
+            </View>
+            <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>
+              {t('onboarding.servingsHint')}
+            </Text>
           </>
         ) : null}
 
@@ -313,54 +352,20 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
               onChange={(next) => void persist(next)}
               trackPrefix="onboarding.avoid"
             />
-            {/* The same switch as Settings → Recipe, offered once there is something to apply. */}
-            {profile.diets.length > 0 || !avoidListIsEmpty(profile) ? (
-              <Tile
-                size="md"
-                trackId="onboarding.avoid.auto_apply.toggle"
-                onPress={() => void persist({ ...profile, autoApplyOnExtract: !profile.autoApplyOnExtract })}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: profile.autoApplyOnExtract }}
-                accessibilityLabel={t('avoid.autoApplyTitle')}
-                accessibilityHint={t('avoid.autoApplyHint')}
-                style={{
-                  marginTop: 24,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingHorizontal: 18,
-                  paddingVertical: 16,
-                }}
-              >
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Text weight="semibold">{t('avoid.autoApplyTitle')}</Text>
-                  <Text variant="caption" tone="muted">
-                    {t('avoid.autoApplyHint')}
-                  </Text>
-                </View>
-                <View
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                  style={{
-                    width: 46,
-                    height: 28,
-                    borderRadius: 14,
-                    padding: 3,
-                    backgroundColor: profile.autoApplyOnExtract ? colors.primary : colors.backgroundSelected,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: 11,
-                      backgroundColor: profile.autoApplyOnExtract ? colors.onPrimary : colors.surface,
-                      alignSelf: profile.autoApplyOnExtract ? 'flex-end' : 'flex-start',
-                    }}
-                  />
-                </View>
-              </Tile>
-            ) : null}
+          </>
+        ) : null}
+
+        {isFit ? (
+          <>
+            <StepHeading title={t('onboarding.fitTitle')} subtitle={t('onboarding.fitSubtitle')} />
+            <FitStep
+              profile={profile}
+              choice={fitChoice ?? (profile.autoApplyOnExtract ? true : null)}
+              onChoose={(always) => {
+                setFitChoice(always);
+                void persist({ ...profile, autoApplyOnExtract: always });
+              }}
+            />
           </>
         ) : null}
 
@@ -437,7 +442,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
               ? t('onboarding.visionCta')
               : isAvoid && avoidListIsEmpty(profile)
                 ? t('avoid.nothing')
-                : isCook || isAvoid
+                : isCook || isAvoid || isFit
                   ? t('onboarding.continue')
                   : t('onboarding.next')}
           </Button>

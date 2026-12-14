@@ -43,6 +43,11 @@ export function readLibrary(key: string): LibrarySnapshot | null {
   return snapshot?.key === key ? snapshot : null;
 }
 
+/** The account's recipes kept here, whatever the language or page size. Empty when the Library hasn't been open. */
+export function cachedRecipes(userId: string): Recipe[] {
+  return snapshot?.key.startsWith(`${userId}:`) ? snapshot.recipes : [];
+}
+
 export function writeLibrary(next: LibrarySnapshot): void {
   snapshot = next;
 }
