@@ -99,6 +99,15 @@ deno checks --sample=300 --seed=7    # random Hub recipes: read the notes by han
 
 Scored in code: a mistake counts as found when a note names its row, its step or its kind, and any note on a right dish is a false alarm. The Hub's recipes are read once into `private/checks.json` and are not in git: they belong to their authors. Delete the file to read them again. Findings and numbers: `results/checks.md`. The 52 cases twice cost about $0.10, a sample of 300 about $0.25. Scorer tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/checks_test.ts`.
 
+## Ask Pinch reading (PIN-212)
+
+```bash
+deno ask-read                                   # 5 models in askRead.ts on the 50 asks in cases/ask.json
+deno ask-read --models=a,b@low --only=<id part> # some models or asks; --force calls again instead of using raw/
+```
+
+Runs the production `readAsk` in `_shared/recipes/askRecipe.ts` (the first, free call of an ask) with one model pinned and no fallbacks, and scores the verdict in code against `expect.outcome` and `alsoAccept`: right verdict, refusals, food asks refused, questions when the dish is open and on a clear dish, plus checks on the reading (a dish and query for a recipe, at most 3 questions with choices, Hebrew text for Hebrew asks). The 2 import cases are listed apart until the reading prompt has an import verdict. No judge, no search, no recipe; a full run costs about $0.25. Findings: `results/ask-read-2026-12-14.md`. Tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/askRead_test.ts` (from `supabase/functions` with `--config deno.json` in a worktree without node_modules).
+
 ## Layout
 
 | Path | In git | What |
