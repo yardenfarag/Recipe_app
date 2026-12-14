@@ -23,7 +23,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
   - the **brief** (below);
   - the **questions**, when the verdict is `ask`.
 
-  It runs before any credit is held, so it is free. The photo content gate is not changed. Its model is chosen in the Ask Pinch model bake-off (PIN-212), with Hebrew questions as a test.
+  It runs before any credit is held, so it is free. The photo content gate is not changed. Its model is GPT-6 Luna with Claude Haiku 5.5 as fallback, the generic `text` task's models (PIN-212 reading check, 14 Dec 2026, `eval/results/ask-read-2026-12-14.md`). On the 50 asks they got 42 and 43 of 48 verdicts right at under $0.0002 an ask, and no larger model did better.
 
 - **The brief.** What the call pulls out of the ask. It maps onto Pinch's closed lists wherever Pinch has one, so it can be checked:
 
@@ -83,6 +83,8 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
   - The ask text is capped at 500 characters. The screen shows a counter near the limit.
   - v1 is signed-in only (PIN-65 map), so there is no guest cap.
 
+- **The prompt states every rule in this section.** The PIN-212 check ran the demo's shorter prompt, and every model missed the rules it left out: all 5 wrote cat treats, all 5 asked questions on "something with chicken", none had an import verdict, and some asked a baby's age or refused a food ask with instructions tacked on. Models don't infer these rules, so `ask_read`'s prompt spells each one out, and `eval/cli.ts ask-read` (about $0.25) is run again on it before merge.
+
 - **Where it lives.**
   - A new Edge Function, `ask-recipe`, built with the helpers in `_shared`: credit reserve, finalize or refund; the recipe writer; `drawRecipeImage()`; usage logging.
   - It follows ADR 024. `invent-recipe` stays photo- and link-shaped.
@@ -99,7 +101,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 
 ## Not decided here
 
-- The model for `ask_read` and for the recipe writer: PIN-212.
+- The model for the recipe writer: PIN-212. The reading model is settled above.
 - What the ask screen, the question sheet, the refusal messages and the hand-off to import look like: PIN-211.
 - How baby and dog recipes are marked (column, values, every filter): the spec.
 - The credit price: PIN-214.
