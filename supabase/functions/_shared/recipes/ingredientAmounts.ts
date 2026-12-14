@@ -38,6 +38,7 @@ export const MEASUREMENT_RULES = `- Every ingredient MUST include quantity+unit 
 - quantity + unit: copy the source as written, in the source language. Do not convert this pair.
 - A range is ONE row. For "2-3 onions" or "400–450 g flour", write one row with the LOWER number as quantity, metric and spoons, and keep the range as written in the step that uses it. Never write one row for each end of a range, and never an average.
 - unit holds only the unit word. Never put a number or the rest of a range in it ("cloves", not "-3 cloves" or "2-3 cloves").
+- A fraction goes into quantity as a decimal, never into unit: "3/4 cup" or "¾ כוס" is quantity 0.75 with unit "cup" or "כוס" (not 3 and "3/4 cup"), and "1 1/2 cups" is 1.5 and "cups".
 - metric and spoons units MUST be canonical English: g, kg, ml, liter, cup, tbsp, tsp, pinch, clove, slice, can, package, stick, or "" for countable pieces (eggs).
 - metric — how a cook using a scale / measuring jug would measure this:
   - Solids, powders, pastes, butter, cheese, chocolate, meat, pasta, nuts, cocoa, spices, salt, baking powder/soda, honey, syrup → g or kg. NEVER milliliters.
@@ -76,6 +77,7 @@ export const TAKE_INGREDIENT_SCHEMA = {
 };
 
 export const TAKE_MEASUREMENT_RULES = `- quantity + unit: the amount in the recipe's own units and language, as the original writes its amounts.
+- quantity is the whole number to show, fractions as decimals, and unit holds only the unit word: 0.75 and "cup", never 3 and "3/4 cup".
 - If an ingredient has no amount (the original gave none), set quantity to 0 and unit to "" (or "to taste" only when the original says to taste), with no metric or spoons.
 - Each ingredient with an amount gets at most ONE conversion, into the other measuring system. metric and spoons units MUST be canonical English: g, kg, ml, liter, cup, tbsp, tsp, pinch, clove, slice, can, package, stick, or "" for countable pieces.
   - Amount in cups, spoons, oz, lb or another non-metric unit → add metric: how a cook with a scale or measuring jug measures it. Solids, powders, pastes, butter, cheese, chocolate, meat, pasta, nuts, cocoa, spices, salt, baking powder/soda, honey, syrup → g or kg, NEVER ml. True liquids only (water, milk, stock, oil, vinegar, wine, juice, extracts, soy sauce) → ml or liter.
@@ -115,8 +117,8 @@ function parseAmount(value: unknown): IngredientAmount | undefined {
   const record = value as Record<string, unknown>;
   const quantity = Number(record.quantity);
   if (!Number.isFinite(quantity) || quantity < 0) return undefined;
-  const unit = typeof record.unit === 'string' ? canonicalizeUnit(sanitizeLlmText(record.unit)) : '';
-  return { quantity, unit };
+  const unit = typeof record.unit === 'string' ? withoutRangeInUnit({ quantity, unit: sanitizeLlmText(record.unit) }).unit : '';
+  return { quantity, unit: canonicalizeUnit(unit) };
 }
 
 export function parseIngredientAmount(value: unknown): IngredientAmount | undefined {
@@ -136,7 +138,8 @@ function isTasteUnit(unit: string): boolean {
  * Canonicalize dual amounts from the model. Count-like items that omitted
  * metric/spoons get the source copied into both so the toggle stays stable.
  */
-export function normalizeDualIngredient(ingredient: DualIngredient): DualIngredient {
+export function normalizeDualIngredient(raw: DualIngredient): DualIngredient {
+  const ingredient = withoutAmountInUnit(withoutRangeInUnit(raw));
   const name = sanitizeLlmText(ingredient.name ?? '');
   const quantity = Number(ingredient.quantity);
   const unit = typeof ingredient.unit === 'string' ? sanitizeLlmText(ingredient.unit) : '';
@@ -167,15 +170,30 @@ export function normalizeDualIngredient(ingredient: DualIngredient): DualIngredi
 }
 
 export function mapDualIngredients(ingredients: DualIngredient[] | undefined): DualIngredient[] {
-  return joinSplitRanges((ingredients ?? []).map((ingredient) => normalizeDualIngredient(withoutRangeInUnit(ingredient))));
+  return joinSplitRanges((ingredients ?? []).map(normalizeDualIngredient));
 }
 
-const NUMBER = String.raw`(?:\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)`;
+const GLYPHS: Record<string, string> = {
+  '½': '1/2',
+  '¼': '1/4',
+  '¾': '3/4',
+  '⅓': '1/3',
+  '⅔': '2/3',
+  '⅛': '1/8',
+  '⅜': '3/8',
+  '⅝': '5/8',
+  '⅞': '7/8',
+};
+/** "3/4", "¾", "1 1/2", "1½", "0,5" or "12". */
+const NUMBER = String.raw`(?:\d+\s*[½¼¾⅓⅔⅛⅜⅝⅞]|[½¼¾⅓⅔⅛⅜⅝⅞]|\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)`;
+/** Between the two ends of a range, in the source's language: "2-3", "2 to 3", "2 или 3". */
+const RANGE_WORD = String.raw`(?:[-–—]|(?:to|or|a|o|до|или|עד|או|إلى|أو)(?=[\s\d]))`;
 /** "-3 cloves" (the quantity is the range's start), or "2-3 cloves" (the whole range). */
-const RANGE_AT_START = new RegExp(`^\\s*(${NUMBER})?\\s*[-–—]\\s*(${NUMBER})(?![\\d/.,])\\s*`);
+const RANGE_AT_START = new RegExp(`^\\s*(${NUMBER})?\\s*${RANGE_WORD}\\s*(${NUMBER})(?![\\d/.,])\\s*`, 'i');
 
 function readNumber(text: string): number {
   return text
+    .replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g, (glyph) => ` ${GLYPHS[glyph]}`)
     .trim()
     .replace(',', '.')
     .replace(/\s*\/\s*/g, '/')
@@ -191,7 +209,7 @@ function readNumber(text: string): number {
  * the recipe is scaled ("4 -3 cloves"), so only the unit word is kept. A size that isn't this amount's range stays
  * ("1" + "14-16 oz can").
  */
-function withoutRangeInUnit(ingredient: DualIngredient): DualIngredient {
+function withoutRangeInUnit<T extends IngredientAmount>(ingredient: T): T {
   const unit = typeof ingredient.unit === 'string' ? ingredient.unit : '';
   const quantity = Number(ingredient.quantity);
   const match = RANGE_AT_START.exec(unit);
@@ -199,6 +217,71 @@ function withoutRangeInUnit(ingredient: DualIngredient): DualIngredient {
   const start = match[1] === undefined ? quantity : readNumber(match[1]);
   if (Math.abs(start - quantity) > 0.01 || readNumber(match[2]) <= quantity) return ingredient;
   return { ...ingredient, unit: unit.slice(match[0].length) };
+}
+
+/** Measures that convert into each other, in ml and in grams. */
+const VOLUME_ML: Record<string, number> = { tsp: 5, teaspoon: 5, tbsp: 15, tablespoon: 15, cup: 240, ml: 1, liter: 1000 };
+const WEIGHT_G: Record<string, number> = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 };
+/** With the "de" of "3/4 de taza". */
+const NUMBER_AT_START = new RegExp(`^\\s*(${NUMBER})(?![\\d/.,])\\s*(?:de\\s+)?`, 'i');
+const FRACTION_END_AT_START = /^\s*\/\s*(\d+)(?![\d/.,])\s*(?:de\s+)?/i;
+/** How far a conversion may be from the amount it measures: 0.33 cup for ⅓, 0.13 tsp for ⅛. */
+const CONVERSION_ROUNDING = 0.05;
+
+function measured(quantity: number, unit: string): { kind: 'volume' | 'weight'; amount: number } | null {
+  const key = canonicalUnitKey(unit.replace(/\(.*$/, ''));
+  if (VOLUME_ML[key]) return { kind: 'volume', amount: quantity * VOLUME_ML[key] };
+  if (WEIGHT_G[key]) return { kind: 'weight', amount: quantity * WEIGHT_G[key] };
+  return null;
+}
+
+/**
+ * The model sometimes splits a fraction between the two fields (PIN-229): "3/4 cup" comes back as 3 + "3/4 cup",
+ * 3 + "/4 cup" or 3 + "4 cup", which reads "3 3/4 cup sugar". The conversions it wrote next to it (spoons 0.75 cup)
+ * are right, so the reading that agrees with them is the amount. A size that isn't the amount stays in the unit
+ * ("1" + "15-oz can"): what follows the number has to be a measure.
+ */
+function withoutAmountInUnit(ingredient: DualIngredient): DualIngredient {
+  const unit = typeof ingredient.unit === 'string' ? ingredient.unit : '';
+  const quantity = Number(ingredient.quantity);
+  if (!Number.isFinite(quantity) || quantity < 0) return ingredient;
+
+  const fix = (amount: number, match: RegExpExecArray): DualIngredient => {
+    const fixed = { quantity: Math.round(amount * 1000) / 1000, unit: unit.slice(match[0].length) };
+    // A conversion that only copied the split amount ("1 lb" of carrots as spoons).
+    const side = (value?: IngredientAmount) => (value?.unit?.trim() === unit.trim() ? fixed : value);
+    return { ...ingredient, ...fixed, metric: side(ingredient.metric), spoons: side(ingredient.spoons) };
+  };
+
+  const end = FRACTION_END_AT_START.exec(unit);
+  if (end) return quantity > 0 && Number(end[1]) > 0 ? fix(quantity / Number(end[1]), end) : ingredient;
+
+  const start = NUMBER_AT_START.exec(unit);
+  const rest = start ? unit.slice(start[0].length) : '';
+  if (!start || !measured(1, rest)) return ingredient;
+  const inUnit = readNumber(start[1]);
+  if (!(inUnit > 0)) return ingredient;
+  if (quantity === 0 || Math.abs(quantity - inUnit) < 0.01) return fix(inUnit, start);
+
+  const readings = [
+    inUnit,
+    ...(inUnit < 1 ? [quantity + inUnit] : []),
+    ...(Number.isInteger(inUnit) && quantity < inUnit ? [quantity / inUnit] : []),
+    quantity,
+  ];
+  let checked = false;
+  for (const side of [ingredient.spoons, ingredient.metric]) {
+    const written = side ? measured(Number(side.quantity), String(side.unit ?? '')) : null;
+    if (!written || !(written.amount > 0) || written.kind !== measured(1, rest)?.kind) continue;
+    checked = true;
+    const off = (reading: number) => Math.abs(measured(reading, rest)!.amount / written.amount - 1);
+    const best = readings.reduce((a, b) => (off(b) < off(a) ? b : a));
+    if (off(best) <= CONVERSION_ROUNDING) return fix(best, start);
+  }
+  // Nothing to check against (grams for a cup of flour): a repeated top number, 3 + "3/4 cup", is the fraction.
+  const top = (GLYPHS[start[1]] ?? start[1]).split('/')[0];
+  const repeatsTop = inUnit < 1 && Number(top) === quantity;
+  return !checked && repeatsTop ? fix(inUnit, start) : ingredient;
 }
 
 /**
