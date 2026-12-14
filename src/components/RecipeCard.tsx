@@ -18,6 +18,7 @@ import { recipeImageSource } from '@/lib/recipeImageSource';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import type { CardSave } from '@shared/lib/hubSaves';
 import { recipeCover } from '@shared/lib/recipeCover';
+import { isOwnVersion } from '@shared/lib/ownVersion';
 import type { Recipe } from '@shared/types/recipe';
 
 export type RecipeCardProps = {
@@ -78,7 +79,8 @@ function GlassBack({ uri }: { uri: string }) {
  *
  * Every card is the same size: the name always takes two lines' room. The words sit on `glassStrong`, which reads at
  * AA over any photo in every theme pack (themes.test.ts). Two small marks may sit on the photo: the sparkle on a
- * picture Pinch drew, so it is never taken for a real one, and foods the cook avoids.
+ * picture Pinch drew, so it is never taken for a real one, and foods the cook avoids. A recipe the cook made their own
+ * says "Your version", in words only: the sparkle means a picture Pinch drew.
  */
 export const RecipeCard = memo(function RecipeCard({
   recipe,
@@ -107,6 +109,8 @@ export const RecipeCard = memo(function RecipeCard({
           hours: t('recipe.durationHr'),
         })
       : null;
+
+  const own = isOwnVersion(recipe) ? t('madeYours.yourVersion') : null;
 
   const cover = recipeCover(recipe);
   const picture = cover.url ? (
@@ -201,7 +205,7 @@ export const RecipeCard = memo(function RecipeCard({
     onLongPress,
     accessibilityRole: 'button' as const,
     // One VoiceOver/TalkBack stop per recipe instead of a fragment per line.
-    accessibilityLabel: [title, time, flag?.label].filter(Boolean).join(', '),
+    accessibilityLabel: [title, time, own, flag?.label].filter(Boolean).join(', '),
     accessibilityActions: onLongPress ? [{ name: 'longpress', label: t('library.recipeActions') }] : undefined,
     onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
       if (event.nativeEvent.actionName === 'longpress') onLongPress?.();
@@ -222,6 +226,10 @@ export const RecipeCard = memo(function RecipeCard({
                   // Room at the end for the sparkle mark.
                   <View style={{ position: 'absolute', bottom: 8, start: 8, end: 30 }}>
                     <AvoidFlagChip flag={flag} />
+                  </View>
+                ) : own ? (
+                  <View style={{ position: 'absolute', bottom: 8, start: 8, end: 30 }}>
+                    <OwnMark label={own} />
                   </View>
                 ) : null}
               </View>
@@ -265,6 +273,11 @@ export const RecipeCard = memo(function RecipeCard({
                 {time}
               </Text>
             ) : null}
+            {own ? (
+              <Text variant="caption" weight="semibold" tone="primary" numberOfLines={1}>
+                {own}
+              </Text>
+            ) : null}
             {flag ? <AvoidFlagChip flag={flag} /> : null}
           </View>
         </Pressable>
@@ -275,6 +288,32 @@ export const RecipeCard = memo(function RecipeCard({
     </Animated.View>
   );
 });
+
+/** "Your version" on the photo: adapted, remixed or edited since it was saved. The card's label reads it out. */
+function OwnMark({ label }: { label: string }) {
+  const { colors } = useThemePreference();
+  const type = useTypography();
+  return (
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        alignSelf: 'flex-start',
+        maxWidth: '100%',
+        borderRadius: 999,
+        borderWidth: HAIRLINE,
+        borderColor: colors.glassEdge,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        backgroundColor: colors.glassStrong,
+      }}
+    >
+      <Text numberOfLines={1} style={{ ...type.font('body', 'semibold'), fontSize: 12, lineHeight: 16 }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
 
 /** A 44 pt target around a small round button: glass on a photo, or filled in the brand colour when `filled`. */
 function PhotoButton({

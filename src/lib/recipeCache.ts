@@ -202,6 +202,13 @@ function applyEditsSince(since: number, userId: string, language: string, data: 
     .reduce((next, edit) => edit.apply(next, language), data);
 }
 
+/** The saved recipes this phone has, in whichever language's copy holds the most. Empty when there is none. */
+export function savedLibraryRecipes(userId: string): Recipe[] {
+  return queryClient
+    .getQueriesData<LibraryData>({ queryKey: ['recipes', 'library', userId] })
+    .reduce<Recipe[]>((most, [, data]) => (data && data.recipes.length > most.length ? data.recipes : most), []);
+}
+
 /** Changes every language's copy of the Library. */
 function changeLibraries(userId: string, apply: Edit['apply']): void {
   for (const [key, data] of queryClient.getQueriesData<LibraryData>({ queryKey: ['recipes', 'library', userId] })) {

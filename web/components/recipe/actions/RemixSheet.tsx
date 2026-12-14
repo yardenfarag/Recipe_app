@@ -43,6 +43,7 @@ import {
   remixRequestOf,
   startRemix,
   takePayload,
+  type PresetKind,
   type RemixRequest,
 } from "@/lib/recipe/actions/remix";
 
@@ -77,8 +78,10 @@ const FINISH_MS = 450;
 
 type Props = {
   open: boolean;
-  /** "Make it without these": run this request as soon as the sheet opens, and land on the result. */
+  /** "Make it without these" or "Make it mine": run this request as soon as the sheet opens, and land on the result. */
   preset: string | null;
+  /** Which of the two the preset is. */
+  presetKind?: PresetKind;
   /** The reader's allergies, added to every remix so an adapted recipe never brings one in. */
   allergies: string | null;
   /** A line under the result, such as the reminder to check labels. */
@@ -88,15 +91,15 @@ type Props = {
   system?: MeasurementSystem;
   onClose: () => void;
   /**
-   * Saves the version; `fix` is true for the "Make it without these" result. Throws when saving failed; the sheet
-   * stays open and says so.
+   * Saves the version; `kind` says whether it is a remix or an adaptation to the kitchen. Throws when saving failed;
+   * the sheet stays open and says so.
    */
-  onApply: (result: TransformedRecipePayload, variant: RecipeVariantKey, fix: boolean) => Promise<void>;
+  onApply: (result: TransformedRecipePayload, variant: RecipeVariantKey, kind: RemixRequest["kind"]) => Promise<void>;
   onOutOfCredits: (needed?: number) => void;
 };
 
 /**
- * Remix (healthier, vegan… or in your own words) and "Make it without these". A remix comes back as a few takes
+ * Remix (healthier, vegan… or in your own words), "Make it without these" and "Make it mine". A remix comes back as a few takes
  * (PIN-204); the cook opens one to see every change, can put it beside the original, and only "Use this one"
  * replaces the recipe. The request runs as this recipe's remix job (shared/lib/remixJobs.ts), so the cook can close
  * the sheet while it works and find the wait, or the takes, when they open it again. A side panel on wide screens,
@@ -120,6 +123,7 @@ export function RemixSheet(props: Props) {
 
 function Body({
   preset,
+  presetKind = "fix",
   allergies,
   notice,
   display,
@@ -132,7 +136,7 @@ function Body({
   const { t } = useTranslation();
   const key = remixKey(display);
   const job = useRemixJob(key);
-  const kind = job ? remixKind(key) : preset ? "fix" : "remix";
+  const kind = job ? remixKind(key) : preset ? presetKind : "remix";
   const [instruction, setInstruction] = useState("");
   const [openTake, setOpenTake] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
@@ -151,15 +155,15 @@ function Body({
     void startRemix(display, request, allergies);
   }
 
-  // "Make it without these" starts at once, once per opening, unless this recipe's remix is still working (there
+  // A preset ("Make it without these", "Make it mine") starts at once, once per opening, unless this recipe's remix is still working (there
   // is one at a time) or its answer is already waiting.
   const started = useRef(false);
   useEffect(() => {
     if (!preset || started.current) return;
     started.current = true;
     const current = getRemixJob(key);
-    if (current?.status === "running" || (current?.status === "done" && remixKind(key) === "fix")) return;
-    void startRemix(display, { kind: "fix", instruction: preset }, allergies);
+    if (current?.status === "running" || (current?.status === "done" && remixKind(key) === presetKind)) return;
+    void startRemix(display, { kind: presetKind, instruction: preset }, allergies);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
 
@@ -223,7 +227,7 @@ function Body({
     setSaveError(null);
     onLock(true);
     try {
-      await onApply(takePayload(take), variant, kind === "fix");
+      await onApply(takePayload(take), variant, kind);
       onLock(false);
       clearRemixJob(key);
       onClose();
@@ -234,10 +238,9 @@ function Body({
     }
   }
 
-  const title = kind === "fix" ? t("avoid.makeWithout") : t("recipe.remixTitle");
-  // One take with nothing to choose between ("Make it without these", or a server before PIN-204) opens straight
-  // away. A remix's takes stay a list, even of one, since more may still come (PIN-206).
-  const single = takes?.length === 1 && !moreComing && (kind === "fix" || !takes[0].name);
+  const title = kind === "fix" ? t("avoid.makeWithout") : kind === "mine" ? t("madeYours.makeMine") : t("recipe.remixTitle");
+  // One take with nothing to choose between (a preset, or a server before PIN-204) opens straight away. A remix's takes stay a list, even of one, since more may still come (PIN-206).
+  const single = takes?.length === 1 && !moreComing && (kind !== "remix" || !takes[0].name);
   const take = takes ? (single ? takes[0] : takes.find((candidate) => candidate.id === openTake)) : undefined;
   const picking = !waiting && !takes;
 

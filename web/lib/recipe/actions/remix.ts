@@ -16,8 +16,11 @@ import { logTap } from "@/lib/activity/activityLog";
 export type RemixRequest =
   /** A style from the list, or the reader's own words, with their allergies added (as on mobile). */
   | { kind: "remix"; variant: RecipeVariantKey; instruction?: string }
-  /** "Make it without these": a complete request, sent as it is. */
-  | { kind: "fix"; instruction: string };
+  /** "Make it without these" and "Make it mine": a complete request, sent as it is. */
+  | { kind: PresetKind; instruction: string };
+
+/** A request that starts by itself: without what the cook avoids, or fitted to their whole kitchen profile. */
+export type PresetKind = "fix" | "mine";
 
 /**
  * Why a remix failed. `limit`: the recipe's free remixes are used up. `unrelated`: the request isn't about this
@@ -26,9 +29,9 @@ export type RemixRequest =
 export type RemixFailure = "limit" | "unrelated" | "no_credits" | "timeout" | "other";
 
 /**
- * Remix and "Make it without these" (PIN-105) call `transform-recipe` exactly as the mobile remix sheet does, so they
+ * Remix, "Make it mine" and "Make it without these" (PIN-105) call `transform-recipe` exactly as the mobile remix sheet does, so they
  * count against the same per-recipe limit (RECIPE_REMIX_LIMIT) and cost the same: nothing. A remix asks for a few
- * takes (PIN-204); "Make it without these" asks for one, since it has one right answer.
+ * takes (PIN-204); the other two ask for one, since they have one right answer.
  */
 export async function requestRemix(
   display: RecipeDisplay,
@@ -38,8 +41,8 @@ export async function requestRemix(
 ): Promise<TransformRecipeResult> {
   const { recipe } = display;
   const instruction =
-    request.kind === "fix" ? request.instruction : (fitInstruction([request.instruction?.trim() || null, allergies]) ?? undefined);
-  const variant = request.kind === "fix" ? "custom" : request.variant;
+    request.kind !== "remix" ? request.instruction : (fitInstruction([request.instruction?.trim() || null, allergies]) ?? undefined);
+  const variant = request.kind !== "remix" ? "custom" : request.variant;
   return transformRecipe(
     variant,
     {
@@ -53,7 +56,7 @@ export async function requestRemix(
     },
     instruction,
     // A remix's takes show as they are ready (PIN-206).
-    request.kind === "fix" ? { takes: 1 } : { takes: REMIX_TAKES, onTakes },
+    request.kind !== "remix" ? { takes: 1 } : { takes: REMIX_TAKES, onTakes },
   );
 }
 
@@ -63,7 +66,7 @@ export function remixKey(display: RecipeDisplay): string {
 }
 
 /**
- * Whether each recipe's job is a remix or "Make it without these", which is saved differently. Kept beside the job
+ * Whether each recipe's job is a remix, "Make it without these" or "Make it mine", which are saved differently. Kept beside the job
  * store, in memory like it, so a job the cook left and came back to is still applied the right way.
  */
 const kinds = new Map<string, RemixRequest["kind"]>();
@@ -76,11 +79,11 @@ export function startRemix(display: RecipeDisplay, request: RemixRequest, allerg
   const key = remixKey(display);
   const joining = getRemixJob(key)?.status === "running";
   if (!joining) kinds.set(key, request.kind);
-  const variant = request.kind === "fix" ? "custom" : request.variant;
+  const variant = request.kind !== "remix" ? "custom" : request.variant;
   const words = request.instruction?.trim() || undefined;
   const job = startRemixJob(key, { variant, instruction: words }, (onTakes) => requestRemix(display, request, allergies, onTakes));
   // How each remix ended and how long it took, for the "spins forever" reports (PIN-204). Once per request.
-  if (!joining) void job.then((settled) => logRemixAnswer(settled, request.kind === "fix"));
+  if (!joining) void job.then((settled) => logRemixAnswer(settled, request.kind !== "remix"));
   return job;
 }
 
@@ -97,14 +100,14 @@ export function logRemixAnswer(settled: RemixJob, fix: boolean, now: () => numbe
   });
 }
 
-/** Whether the job kept under `key` is a remix or "Make it without these". */
+/** What the job kept under `key` is: a remix, "Make it without these" or "Make it mine". */
 export function remixKind(key: string): RemixRequest["kind"] {
   return kinds.get(key) ?? "remix";
 }
 
 /** The request that made a job, for "Try again". */
 export function remixRequestOf(job: RemixJob, kind: RemixRequest["kind"]): RemixRequest {
-  if (kind === "fix") return { kind: "fix", instruction: job.request.instruction ?? "" };
+  if (kind !== "remix") return { kind, instruction: job.request.instruction ?? "" };
   return job.request.instruction
     ? { kind: "remix", variant: job.request.variant, instruction: job.request.instruction }
     : { kind: "remix", variant: job.request.variant };

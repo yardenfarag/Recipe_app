@@ -43,7 +43,7 @@ test.describe("desktop", () => {
 
     await page.getByRole("link", { name: "Get started free" }).click();
     await expect(page).toHaveURL(/\/app\/auth\?mode=signup&reason=welcome&next=%2Fonboarding$/);
-    await expect(page.getByText("Create your free account. Then three quick questions")).toBeVisible();
+    await expect(page.getByText("Create your free account. Then a few quick questions")).toBeVisible();
     await signUp(page, email);
 
     // Question 1: diets. Wide screen: the questions are listed beside the current one.
@@ -55,6 +55,7 @@ test.describe("desktop", () => {
     const vegetarian = page.getByRole("button", { name: /^Vegetarian/ });
     await vegetarian.click();
     await expect(vegetarian).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("radiogroup", { name: "How many do you usually cook for?" }).getByRole("radio", { name: "2", exact: true }).click();
     await page.getByRole("button", { name: "Continue" }).click();
 
     // Question 2: allergies and dislikes, with the same allergy notice as Settings.
@@ -64,7 +65,6 @@ test.describe("desktop", () => {
     await page.getByRole("button", { name: "Peanuts" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "I understand" }).click();
     await expect(page.getByRole("button", { name: "Peanuts" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("switch", { name: "Always adapt new recipes for me" })).toBeVisible();
 
     // The browser's Back goes to the previous question, with the answer kept.
     await page.goBack();
@@ -74,7 +74,18 @@ test.describe("desktop", () => {
     await expect(page.locator("#main h1:visible")).toHaveText("Any allergies, or foods you don’t like?");
     await page.getByRole("button", { name: "Continue" }).click();
 
-    // Question 3: one press answers and finishes.
+    // Question 3, only for someone with something to fit: what Pinch would do, and whether to always do it.
+    await expect(page).toHaveURL(/\/app\/onboarding\?step=fit$/);
+    await expect(page.locator("#main h1:visible")).toHaveText("Make every recipe yours?");
+    await expect(page.getByTestId("sample-recipe")).toContainText("Because you chose vegetarian");
+    await expect(page.getByRole("radio", { name: /^Ask me each time/ })).toHaveAttribute("aria-checked", "false");
+    const always = page.getByRole("radio", { name: /^Make every recipe mine/ });
+    await expect(always).toHaveAttribute("aria-checked", "false");
+    await always.click();
+    await expect(always).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // Question 4: one press answers and finishes.
     await expect(page.locator("#main h1:visible")).toHaveText("How did you hear about Pinch?");
     await page.getByRole("button", { name: "A friend or family member" }).click();
 
@@ -106,10 +117,12 @@ test.describe("desktop", () => {
           onboarded: typeof account.metadata.onboarded_at === "string",
           diets: account.kitchen?.diets,
           allergies: account.kitchen?.allergies,
+          servings: account.kitchen?.defaultServings,
+          always: account.kitchen?.autoApplyOnExtract,
           notice: typeof account.kitchen?.allergyNoticeAcceptedAt === "string",
         };
       })
-      .toEqual({ onboarded: true, diets: ["vegetarian"], allergies: ["peanuts"], notice: true });
+      .toEqual({ onboarded: true, diets: ["vegetarian"], allergies: ["peanuts"], servings: 2, always: true, notice: true });
 
     // And a Snap of their own, saved as it comes in.
     await page.goto("/app/add");

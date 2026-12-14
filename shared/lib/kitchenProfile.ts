@@ -7,15 +7,20 @@ import {
   MAX_DISLIKES,
   MAX_OTHER_ALLERGIES,
   allergyInstruction,
+  cleanAvoidItem,
   cleanAvoidItems,
   dislikeInstruction,
   fitInstruction,
   isAllergenKey,
+  normalizeFoodText,
   type AllergenKey,
 } from './avoidList';
 import { RECIPE_VARIANTS, type RecipeVariantKey } from './recipeVariants';
 
 export type KitchenSwap = { from: string; to: string };
+
+/** "Always use less garlic": learned from the cook's own notes, once they agreed (noteTweaks.ts). */
+export type KitchenTweak = { kind: 'less' | 'more'; food: string };
 
 export type KitchenDietKey = Exclude<RecipeVariantKey, 'custom'>;
 
@@ -31,6 +36,8 @@ export type KitchenProfile = {
   /** Allergies typed in, outside the fixed list. */
   otherAllergies: string[];
   dislikes: string[];
+  /** Absent when there are none. */
+  tweaks?: KitchenTweak[];
   /** When the cook confirmed the allergy notice (ISO date). Asked once, before the first allergy. */
   allergyNoticeAcceptedAt?: string;
 };
@@ -47,8 +54,24 @@ export const EMPTY_KITCHEN_PROFILE: KitchenProfile = {
 
 export const MAX_PANTRY_STAPLES = 40;
 const MAX_PANTRY_NAME = 60;
+export const MAX_TWEAKS = 8;
 
 const DIET_KEYS = new Set<string>(RECIPE_VARIANTS.map((v) => v.key));
+
+/** At most one tweak per food; the last one wins, so "more salt" replaces "less salt". */
+export function cleanTweaks(value: unknown): KitchenTweak[] {
+  if (!Array.isArray(value)) return [];
+  const byFood = new Map<string, KitchenTweak>();
+  for (const raw of value) {
+    const { kind, food } = (raw ?? {}) as Partial<KitchenTweak>;
+    const name = cleanAvoidItem(food);
+    const key = normalizeFoodText(name);
+    if (!key || (kind !== 'less' && kind !== 'more')) continue;
+    byFood.delete(key);
+    byFood.set(key, { kind, food: name });
+  }
+  return [...byFood.values()].slice(-MAX_TWEAKS);
+}
 
 export function sanitizeKitchenProfile(value: unknown): KitchenProfile {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -86,6 +109,7 @@ export function sanitizeKitchenProfile(value: unknown): KitchenProfile {
   const allergies = Array.isArray(raw.allergies)
     ? ALLERGEN_KEYS.filter((key) => (raw.allergies as unknown[]).some((item) => isAllergenKey(item) && item === key))
     : [];
+  const tweaks = cleanTweaks(raw.tweaks);
   const acceptedAt = raw.allergyNoticeAcceptedAt;
   const allergyNoticeAcceptedAt =
     typeof acceptedAt === 'string' && acceptedAt.length <= 40 && !Number.isNaN(Date.parse(acceptedAt))
@@ -100,6 +124,7 @@ export function sanitizeKitchenProfile(value: unknown): KitchenProfile {
     allergies,
     otherAllergies: cleanAvoidItems(raw.otherAllergies, MAX_OTHER_ALLERGIES),
     dislikes: cleanAvoidItems(raw.dislikes, MAX_DISLIKES),
+    ...(tweaks.length > 0 ? { tweaks } : {}),
     ...(allergyNoticeAcceptedAt ? { allergyNoticeAcceptedAt } : {}),
   };
 }
@@ -139,6 +164,7 @@ export function kitchenInstruction(profile: KitchenProfile): string | null {
     parts.push(`Always swap ${swap.from} for ${swap.to}`);
   }
   parts.push(dislikeInstruction(profile.dislikes));
+  for (const tweak of profile.tweaks ?? []) parts.push(`Use ${tweak.kind} ${tweak.food}`);
   return fitInstruction(parts);
 }
 
@@ -160,6 +186,7 @@ export function kitchenProfileIsEmpty(profile: KitchenProfile): boolean {
     profile.pantryStaples.length === 0 &&
     profile.allergies.length === 0 &&
     profile.otherAllergies.length === 0 &&
-    profile.dislikes.length === 0
+    profile.dislikes.length === 0 &&
+    !profile.tweaks?.length
   );
 }

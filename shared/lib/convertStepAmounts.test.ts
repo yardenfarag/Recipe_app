@@ -48,3 +48,48 @@ describe('convertStepAmounts', () => {
     expect(convertStepAmounts('Add 28 g butter.', english, 'metric')).toBe('Add 28 g butter.');
   });
 });
+
+describe('convertStepAmounts at other servings', () => {
+  const pasta: Ingredient[] = [
+    { name: 'Penne', quantity: 400, unit: 'g', metric: { quantity: 400, unit: 'g' }, spoons: { quantity: 400, unit: 'g' } },
+    { name: 'Heavy cream', quantity: 1, unit: 'cup', metric: { quantity: 240, unit: 'ml' }, spoons: { quantity: 1, unit: 'cup' } },
+    { name: 'Garlic', quantity: 4, unit: 'cloves' },
+    { name: 'Eggs', quantity: 2, unit: '' },
+    { name: 'Onion', quantity: 1, unit: '' },
+    { name: 'Olive oil', quantity: 2, unit: 'tbsp' },
+  ];
+  const at = (text: string, scale: number, system: 'metric' | 'original' = 'original') =>
+    convertStepAmounts(text, pasta, system, 'en', 'us', scale);
+
+  it('scales an amount already in the chosen unit', () => {
+    expect(at('Boil 400 g penne for 10 minutes.', 0.5)).toBe('Boil 200 g penne for 10 minutes.');
+  });
+
+  it('converts and scales together', () => {
+    expect(at('Pour in 1 cup of cream.', 0.5, 'metric')).toBe('Pour in 120 ml of cream.');
+  });
+
+  it('scales an ingredient with a single amount', () => {
+    expect(at('Heat 2 tbsp olive oil.', 2, 'metric')).toBe('Heat 4 tbsp olive oil.');
+  });
+
+  it('scales counted ingredients, and keeps the English plural right', () => {
+    expect(at('Fry 4 cloves of garlic and 1 onion.', 2)).toBe('Fry 8 cloves of garlic and 2 onions.');
+    expect(at('Crack in 2 eggs.', 0.5)).toBe('Crack in 1 egg.');
+  });
+
+  it('leaves times, part amounts and equipment alone', () => {
+    const step = 'Add 1 egg at a time, cook 2 minutes, then move to a 4 liter pot.';
+    expect(at(step, 2)).toBe(step);
+  });
+
+  it('agrees with the rounding of the ingredient list', () => {
+    expect(at('Boil 400 g penne.', 1 / 3)).toBe('Boil 135 g penne.');
+  });
+
+  it('scales Hebrew steps', () => {
+    expect(convertStepAmounts('הוסיפו 2 כפות חמאה ללא מלח.', popcorn, 'original', 'he', 'us', 2)).toBe(
+      'הוסיפו 4 כפות חמאה ללא מלח.',
+    );
+  });
+});

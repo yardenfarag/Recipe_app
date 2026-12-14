@@ -60,6 +60,7 @@ const BACKUP_RECIPE_FIELDS = [
   'cook_note',
   'created_at',
   'source_language',
+  'own_version',
   'kitchen_adapted_summary',
   'kitchen_original',
   'appliances',

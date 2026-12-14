@@ -20,6 +20,14 @@ _Avoid_: Cookbook, Collection, Feed
 Changing a saved recipe by hand. It's free and never spends recipe credits. The edit stays private: it never changes the recipe's Hub card, and the recipe keeps where it came from.
 _Avoid_: Manual remix, modify
 
+**Made yours**:
+The line on a recipe saying what Pinch fitted to this cook: servings, units, swaps, what's at home (ADR 039). "Make it mine" is the button that adapts one recipe.
+_Avoid_: Personalized, safe for you
+
+**Your version**:
+A saved recipe whose words changed since it was saved: adapted, remixed, swapped or edited. Marked on its Library card.
+_Avoid_: Modified, custom recipe
+
 **Write a recipe**:
 Typing a recipe in from scratch, with no URL, photo or AI guess. The result is a **written recipe**: it has no source and never appears in the Hub. Free, like Edit recipe.
 _Avoid_: Add recipe, manual import, create

@@ -12,6 +12,7 @@ import { resetHub } from "./hubSeed";
 import { resetShoppingList, setPantryStaples } from "./listSeed";
 import { PHOTOS, resetPantry, stubScanPantry } from "./pantrySeed";
 import { resetMealPlan } from "./planSeed";
+import { writeProfileSettings } from "./settingsSeed";
 import { setRecipeVideo } from "./cookSeed";
 import { writeAccountPrefs } from "./prefsSeed";
 import { resetShares, stubRecipeShare } from "./shareSeed";
@@ -259,6 +260,128 @@ test("recipe page", async ({ browser }) => {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/recipe-hebrew-in-en-${viewport}.png`, fullPage: true });
     await context.close();
+  }
+});
+
+/** Recipes that match their photos, so the pictures read as real ones. */
+const SOUP: SeedRecipe = {
+  title: "Creamy tomato soup",
+  image_url: picture(4),
+  servings: 4,
+  calories: 1240,
+  nutrition: { protein_g: 20, carbs_g: 92, fat_g: 88 },
+  estimated_time_minutes: 35,
+  effort_level: "Easy",
+  cost_estimate: "$",
+  tags: ["soup", "dinner"],
+  original_url: "https://example.com/tomato-soup",
+  ingredients: [
+    { name: "butter", quantity: 3, unit: "tbsp", metric: { quantity: 42, unit: "g" }, spoons: { quantity: 3, unit: "tbsp" } },
+    { name: "onion, chopped", quantity: 2, unit: "" },
+    { name: "garlic cloves, sliced", quantity: 4, unit: "" },
+    { name: "crushed tomatoes", quantity: 800, unit: "g", metric: { quantity: 800, unit: "g" }, spoons: { quantity: 28, unit: "oz" } },
+    { name: "heavy cream", quantity: 1, unit: "cup", metric: { quantity: 240, unit: "ml" }, spoons: { quantity: 1, unit: "cup" } },
+    { name: "parsley", quantity: 0.5, unit: "cup" },
+    { name: "salt", quantity: 1, unit: "pinch" },
+  ],
+  instructions: [
+    { step: 1, text: "Melt 3 tbsp butter in a large pot and soften the onion for 8 minutes. Add the garlic for the last one." },
+    { step: 2, text: "Add the crushed tomatoes and salt, and simmer for 20 minutes." },
+    { step: 3, text: "Blend until smooth, then stir in 1 cup heavy cream. Top with parsley." },
+  ],
+};
+const DAIRY_FREE: Record<string, string> = { butter: "olive oil", "heavy cream": "coconut milk" };
+const QUICHE: SeedRecipe = {
+  title: "Spinach and cheese quiche",
+  image_url: picture(0),
+  servings: 6,
+  estimated_time_minutes: 55,
+  effort_level: "Medium",
+  tags: ["breakfast"],
+  original_url: "https://www.example.com/quiche",
+  ingredients: [
+    { name: "eggs", quantity: 6, unit: "" },
+    { name: "heavy cream", quantity: 1, unit: "cup" },
+    { name: "spinach", quantity: 300, unit: "g" },
+    { name: "cheddar, grated", quantity: 1, unit: "cup" },
+    { name: "garlic cloves", quantity: 2, unit: "" },
+    { name: "salt", quantity: 1, unit: "pinch" },
+  ],
+  instructions: [
+    { step: 1, text: "Whisk 6 eggs with the cream, then stir in the spinach, garlic and cheddar." },
+    { step: 2, text: "Pour into a dish and bake at 180°C for 40 minutes." },
+  ],
+};
+
+test("made yours: the strip, its sheet, the swaps, the offer and the invite", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const before = SOUP.ingredients!;
+  const adapted = before.map((item) => ({ ...item, name: DAIRY_FREE[item.name] ?? item.name }));
+  const [mine, plain] = await resetLibrary([
+    {
+      ...SOUP,
+      createdSecondsAgo: 1,
+      ingredients: adapted,
+      instructions: [
+        { step: 1, text: "Warm 3 tbsp olive oil in a large pot and soften the onion for 8 minutes. Add the garlic for the last one." },
+        SOUP.instructions![1],
+        { step: 3, text: "Blend until smooth, then stir in 1 cup coconut milk. Top with parsley." },
+      ],
+      adapted: { summary: "Swapped the cream for coconut milk and the butter for olive oil.", ingredients: before },
+      cookedDaysAgo: 12,
+      cookCount: 4,
+      cookNote: "Less garlic, more parsley",
+      cookPhoto: picture(4),
+    },
+    { ...QUICHE, createdSecondsAgo: 2 },
+  ]);
+  await resetPantry([
+    { name: "garlic", place: "cupboard" },
+    { name: "salt", place: "cupboard" },
+  ]);
+  const kitchen = { diets: ["dairy_free"], allergies: ["peanuts"], defaultServings: 2, tweaks: [{ kind: "less", food: "garlic" }] };
+  try {
+    for (const viewport of ["phone", "desktop"] as const) {
+      for (const [language, scheme] of [["en", "light"], ["en", "dark"], ["he", "light"], ["he", "dark"]] as const) {
+        await writeProfileSettings({ kitchen });
+        const tag = `${viewport}-${language}-${scheme}`;
+        // Just saved: the swaps play, then stay. One picture halfway, one after.
+        const { page, context } = await open(browser, viewport, { language, scheme }, `/app/recipe/${mine}?justSaved=1`);
+        await page.getByTestId("swap-moment").waitFor();
+        await page.waitForTimeout(4500);
+        await page.screenshot({ path: `${OUT}/made-yours-swaps-${tag}.png` });
+        await page.goto(`/app/recipe/${mine}`);
+        await page.getByTestId("cook-history").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${OUT}/made-yours-recipe-${tag}.png`, fullPage: true });
+        await page.locator("[data-track='recipe.made_yours.open']").click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${OUT}/made-yours-sheet-${tag}.png` });
+        await page.goto(`/app/recipe/${plain}?justSaved=1`);
+        await page.locator("[data-track='recipe.make_mine']").waitFor();
+        await page.waitForTimeout(3500);
+        await page.screenshot({ path: `${OUT}/made-yours-offer-${tag}.png` });
+        await page.goto("/app");
+        await page.getByTestId("own-version").first().waitFor();
+        await page.waitForTimeout(600);
+        await page.screenshot({ path: `${OUT}/made-yours-library-${tag}.png` });
+        // A cook Pinch knows nothing about yet.
+        await writeProfileSettings({ kitchen: {} });
+        await resetPantry([]);
+        await page.goto(`/app/recipe/${plain}`);
+        await page.locator("[data-track='recipe.kitchen_invite']").waitFor();
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${OUT}/made-yours-invite-${tag}.png` });
+        await resetPantry([
+          { name: "garlic", place: "cupboard" },
+          { name: "salt", place: "cupboard" },
+        ]);
+        await context.close();
+      }
+    }
+  } finally {
+    await writeProfileSettings({ kitchen: {} });
+    await resetPantry([]);
   }
 });
 
@@ -594,6 +717,17 @@ test("welcome and onboarding", async ({ browser }) => {
       await page.locator("h1:visible").first().waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/onboarding-${viewport}-${language}.png`, fullPage: true });
+      // Whether to fit every recipe, with a diet and a dislike to fit the sample to.
+      await writeProfileSettings({ kitchen: { diets: ["dairy_free"], dislikes: ["Cilantro"] } }, email, TEST_USER.password);
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await writeAccountPrefs({ prefs: { scheme } }, email, TEST_USER.password);
+        await page.evaluate((value) => localStorage.setItem("pinch.themePreference", value), scheme);
+        await page.goto("/app/onboarding?step=fit");
+        await page.getByTestId("sample-recipe").waitFor();
+        await page.waitForTimeout(2500);
+        await page.screenshot({ path: `${OUT}/onboarding-fit-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      }
       await context.close();
     }
   }

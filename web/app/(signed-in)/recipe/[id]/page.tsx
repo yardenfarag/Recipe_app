@@ -103,6 +103,7 @@ function SavedRecipeView({ display, onToggleFavorite }: { display: RecipeDisplay
             onCooked={actions ? () => actions.markCooked("cook_mode") : undefined}
             onDelete={() => setDeleting(true)}
             immersive
+            justSaved={justSaved}
           />
         </SnapRevealProvider>
       </div>

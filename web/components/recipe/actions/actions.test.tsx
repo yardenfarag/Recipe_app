@@ -202,7 +202,7 @@ describe("RemixSheet", () => {
     expect(screen.getByText("Cook the Oat milk pancakes.")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Use this one" }));
-    await waitFor(() => expect(onApply).toHaveBeenCalledWith({ ...oat.recipe, summary: "Swapped milk for oat milk." }, "vegan", false));
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith({ ...oat.recipe, summary: "Swapped milk for oat milk." }, "vegan", "remix"));
     expect(onClose).toHaveBeenCalled();
     expect(getRemixJob("r1")).toBeUndefined();
   });
@@ -227,7 +227,17 @@ describe("RemixSheet", () => {
     expect(screen.queryByText("Pick your take")).toBeNull();
     expect(screen.queryByRole("button", { name: "All takes" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Use this one" }));
-    await waitFor(() => expect(onApply).toHaveBeenCalledWith(result, "custom", true));
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith(result, "custom", "fix"));
+  });
+
+  it("'Make it mine' works the same way, under its own name", async () => {
+    remixLib.transformRecipe.mockResolvedValue({ status: "ok", recipe: result });
+    const onApply = vi.fn().mockResolvedValue(undefined);
+    wrap(sheet({ preset: "Adapt this recipe to be dairy free", presetKind: "mine", onApply }));
+    expect(screen.getByRole("dialog", { name: "Make it mine" })).toBeDefined();
+    fireEvent.click(await screen.findByRole("button", { name: "Use this one" }));
+    expect(remixLib.transformRecipe).toHaveBeenCalledWith("custom", expect.anything(), "Adapt this recipe to be dairy free", { takes: 1 });
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith(result, "custom", "mine"));
   });
 
   it("compares a take with the original, switching sides on a phone, and goes back to all takes", async () => {
@@ -343,7 +353,7 @@ describe("RemixSheet", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Banana pancakes/ }));
     fireEvent.click(screen.getByRole("button", { name: "Use this one" }));
-    await waitFor(() => expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ summary: "Banana instead of milk." }), "vegan", false));
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ summary: "Banana instead of milk." }), "vegan", "remix"));
     expect(getRemixJob("r1")).toBeUndefined();
     await act(async () => resolve(takes));
     expect(getRemixJob("r1")).toBeUndefined();

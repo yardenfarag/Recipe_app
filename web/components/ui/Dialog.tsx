@@ -74,6 +74,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel,
   confirmVariant = "danger",
   onConfirm,
   trackId,
@@ -83,6 +84,8 @@ export function ConfirmDialog({
   title: string;
   description?: string;
   confirmLabel: string;
+  /** Defaults to "Cancel"; a question answered with yes or no names its no. */
+  cancelLabel?: string;
   confirmVariant?: ButtonVariant;
   onConfirm: () => Promise<void> | void;
   /** Activity-log id prefix (ADR 020): the buttons log `<trackId>.confirm` and `<trackId>.cancel`. */
@@ -99,7 +102,7 @@ export function ConfirmDialog({
           <>
             <DialogClose asChild>
               <Button variant="ghost" trackId={trackId ? `${trackId}.cancel` : undefined} disabled={busy}>
-                {t("common.cancel")}
+                {cancelLabel ?? t("common.cancel")}
               </Button>
             </DialogClose>
             <Button

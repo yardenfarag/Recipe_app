@@ -22,7 +22,10 @@ import { RemixReadyBanner } from '@/components/remix/RemixReadyBanner';
 import { remixError } from '@/components/remix/remixErrors';
 import { SubstitutionModal } from '@/components/SubstitutionModal';
 import { TokenPurchaseSheet } from '@/components/TokenPurchaseSheet';
+import { CookHistory } from '@/components/recipe/CookHistory';
 import { FirstCookSheet } from '@/components/recipe/FirstCookSheet';
+import { MadeYoursSheet } from '@/components/recipe/MadeYoursSheet';
+import { MadeYoursStrip } from '@/components/recipe/MadeYoursStrip';
 import { RecipeCookBar } from '@/components/recipe/RecipeCookBar';
 import { CostDots, RecipeFact, RecipeUpdatingFact } from '@/components/recipe/RecipeFact';
 import { RecipeNutritionPanel } from '@/components/recipe/RecipeNutritionPanel';
@@ -53,6 +56,7 @@ import { RecipeReadingWidth } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCollections } from '@/hooks/useCollections';
 import type { CookPhoto } from '@/hooks/useCookPhoto';
+import { useHomeNames } from '@/hooks/useHomeNames';
 import { useKitchenProfile } from '@/hooks/useKitchenProfile';
 import { useOwnedAppliances } from '@/hooks/useOwnedAppliances';
 import { useRemixJob } from '@/hooks/useRemixJob';
@@ -71,6 +75,12 @@ import { captureRecipeCooked, type RecipeCookedFrom } from '@/lib/analytics';
 import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
 import { isFirstGuestCookEver } from '@/lib/guestRecipes';
+import { kitchenInstruction, kitchenProfileIsEmpty } from '@shared/lib/kitchenProfile';
+import { closeInvite, declinedTweaks, declineTweak, inviteClosed } from '@/lib/madeYoursMemory';
+import { madeYours, offersMakeItMine, swapsSinceOriginal, type Swap } from '@shared/lib/madeYours';
+import { tweakKey, tweakToAsk, withTweak } from '@shared/lib/noteTweaks';
+import { savedLibraryRecipes } from '@/lib/recipeCache';
+import { startingServings } from '@shared/lib/startingServings';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { pickIngredientAmount, scaleIngredient, scaleIngredients } from '@shared/lib/ingredientAmounts';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
@@ -78,7 +88,7 @@ import { askConfirm, showNotice } from '@/lib/dialog';
 import { clearExtractionRequestId } from '@/lib/extractionRequestId';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
-import { cookCountAfter, cookCountOf, cookedLine } from '@shared/lib/cooks';
+import { cookCountAfter, cookCountOf } from '@shared/lib/cooks';
 import { recipeCover } from '@shared/lib/recipeCover';
 import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
@@ -235,6 +245,7 @@ interface RecipeViewProps {
 /** Stack header height — used so the side cook-along can fill the rest of a wide screen. */
 const WIDE_RECIPE_HEADER = 64;
 const NO_FIELDS: readonly RecalcField[] = [];
+const NO_SWAPS: Swap[] = [];
 /** The reveal: notices, tools and the ingredients heading come in just before the first ingredient. */
 const INGREDIENTS_HEAD = [SNAP_REVEAL.ingredientsFrom - 50, SNAP_REVEAL.ingredientsFrom + 200] as const;
 
@@ -340,7 +351,9 @@ export function RecipeView({
   );
   const [calories, setCalories] = useState(recipe.calories);
   const [nutrition, setNutrition] = useState<RecipeNutrition | null>(recipe.nutrition ?? null);
-  const [servings, setServings] = useState(recipe.servings);
+  /** The count picked on the page. Null: the one the recipe opens at (`startingServings`). */
+  const [pickedServings, setPickedServings] = useState<number | null>(null);
+  const ownServingsRef = useRef(recipe.servings);
   const [tags, setTags] = useState<string[]>(recipe.tags ?? []);
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [shoppingListModalOpen, setShoppingListModalOpen] = useState(false);
@@ -361,6 +374,11 @@ export function RecipeView({
   const [repairing, setRepairing] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [kitchenAdapted, setKitchenAdapted] = useState(Boolean(recipe.kitchen_adapted_summary));
+  const [madeYoursOpen, setMadeYoursOpen] = useState(false);
+  /** Adapted to the kitchen during this visit: the swaps play once more, now that they are news. */
+  const [justAdapted, setJustAdapted] = useState(false);
+  /** "Always use less garlic?" is being worked out or asked. */
+  const [askingTweak, setAskingTweak] = useState(false);
   const [cookModeOpen, setCookModeOpen] = useState(false);
   /** `afterCook`: opened by "I cooked this", so it offers to add a photo too. */
   const [cookedNote, setCookedNote] = useState<{ afterCook: boolean } | null>(null);
@@ -380,7 +398,7 @@ export function RecipeView({
 
   // The avoid list (PIN-105). Matched against the ingredients on screen, so a swap, a remix or a
   // translation is always reflected.
-  const { profile: kitchen, reload: reloadKitchen } = useKitchenProfile();
+  const { profile: kitchen, known: kitchenKnown, persist: saveKitchen, reload: reloadKitchen } = useKitchenProfile();
   const kitchenLoadedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -389,6 +407,9 @@ export function RecipeView({
       kitchenLoadedOnce.current = true;
     }, [reloadKitchen]),
   );
+  const servings =
+    pickedServings ??
+    startingServings({ servings: baseServings, courses: recipe.courses, tags: recipe.tags }, kitchen.defaultServings);
   const avoidMatches = useMemo(
     () =>
       findAvoidMatches(
@@ -451,6 +472,12 @@ export function RecipeView({
     openRemix();
   }
 
+  /** "Make it mine": the same request an automatic adaptation sends. It starts as the sheet opens. */
+  function openMakeItMine() {
+    setAvoidInstruction(kitchenInstruction(kitchen));
+    openRemix();
+  }
+
   function openCookAlong(startSeconds = 0) {
     setCookAlongStartSeconds(Math.max(0, Math.round(startSeconds)));
     setCookAlongOpen(true);
@@ -487,9 +514,9 @@ export function RecipeView({
     () =>
       baseInstructions.map((step) => ({
         ...step,
-        text: displayStepText(step.text, baseIngredients, measurementSystem, unitLanguage, units),
+        text: displayStepText(step.text, baseIngredients, measurementSystem, unitLanguage, units, servings / Math.max(1, baseServings)),
       })),
-    [baseInstructions, baseIngredients, measurementSystem, unitLanguage, units],
+    [baseInstructions, baseIngredients, measurementSystem, unitLanguage, units, servings, baseServings],
   );
   const appRtl = isRtlAppLanguage(appLanguage);
   const contentRtl = textDirection === 'rtl';
@@ -534,7 +561,9 @@ export function RecipeView({
     setBaseServings(recipe.servings);
     setCalories(recipe.calories);
     setNutrition(recipe.nutrition ?? null);
-    setServings(recipe.servings);
+    // Another serving count arrived (an edit, or a read): what was picked was for the old one.
+    if (ownServingsRef.current !== recipe.servings) setPickedServings(null);
+    ownServingsRef.current = recipe.servings;
     setTags(recipe.tags ?? []);
     // An edit can complete a partial recipe: the banner follows the refreshed row.
     setExtractionStatus(recipe.extraction_status);
@@ -707,10 +736,13 @@ export function RecipeView({
     const remixedNutrition = result.nutrition ?? null;
     setCalories(result.calories);
     setNutrition(remixedNutrition);
-    setServings(result.servings);
+    // A remix for another number of people shows that number.
+    if (result.servings !== baseServings) setPickedServings(result.servings);
+    ownServingsRef.current = result.servings;
     setActiveVariant(variant);
     setVariantSummary(result.summary);
     setKitchenAdapted(kitchenFix);
+    setJustAdapted(kitchenFix);
     if (kitchenFix) {
       originalRef.current = before;
       originalLanguageRef.current = beforeLanguage;
@@ -737,6 +769,12 @@ export function RecipeView({
       ...(result.appliances !== undefined ? { appliances: result.appliances } : {}),
       ...(promotedLanguage != null ? { source_language: promotedLanguage } : {}),
     });
+    if (kitchenFix) {
+      const always = user && !kitchen.autoApplyOnExtract && kitchenInstruction(kitchen) !== null;
+      showToast(t('madeYours.madeToast'), 'success', {
+        ...(always ? { action: { label: t('madeYours.always'), onPress: () => void makeEveryRecipeMine() } } : {}),
+      });
+    }
   }
 
   function handleRevertVariant() {
@@ -747,7 +785,8 @@ export function RecipeView({
     setBaseInstructions(original.instructions);
     setCalories(original.calories);
     setNutrition(original.nutrition ?? null);
-    setServings(original.servings);
+    setPickedServings(null);
+    setJustAdapted(false);
     setActiveVariant(null);
     setVariantSummary(null);
     setActiveLanguage(null);
@@ -849,7 +888,7 @@ export function RecipeView({
       setBaseInstructions(next.instructions);
       setCalories(next.calories ?? undefined);
       setNutrition(next.nutrition ?? null);
-      setServings(next.servings);
+      setPickedServings(null);
       setExtractionStatus(next.extraction_status);
       setActiveLanguage(null);
       translationSourceRef.current = {
@@ -909,7 +948,6 @@ export function RecipeView({
     setBaseInstructions(prior.instructions);
     setCalories(prior.calories);
     setNutrition(prior.nutrition ?? null);
-    setServings(prior.servings);
     setActiveLanguage(null);
   }
 
@@ -1014,11 +1052,87 @@ export function RecipeView({
     [baseInstructions],
   );
   const hasUnknownAmounts = recipeHasUnknownAmounts(scaledIngredients, measurementSystem);
-  const cookedLabel = cookedLine(
-    { last_cooked_at: lastCookedAt, cook_count: cookCount, cook_note: cookNote },
-    t,
-    appLanguage,
+
+  // "Made yours": what fits this recipe to this cook, under the title.
+  const swaps = useMemo(
+    () => (kitchenAdapted && activeLanguage == null ? swapsSinceOriginal(recipe, kitchen) : []),
+    [kitchenAdapted, activeLanguage, recipe, kitchen],
   );
+  const { names: homeNames } = useHomeNames(pantryUserId !== null);
+  const madeYoursItems = madeYours({
+    ingredients: baseIngredients,
+    ownServings: baseServings,
+    servings,
+    adapted: kitchenAdapted,
+    swaps,
+    profile: kitchen,
+    system: measurementSystem,
+    homeNames: pantryUserId !== null ? (homeNames ?? []) : [],
+  });
+  const offerMakeItMine =
+    allowAdaptations &&
+    activeVariant == null &&
+    offersMakeItMine({
+      profile: kitchen,
+      recipe: {
+        ingredients: baseIngredients,
+        diets: recipe.diets,
+        extraction_source: recipe.extraction_source,
+        extraction_status: extractionStatus,
+      },
+      justSaved: reveal,
+    });
+  // Nothing set up yet: one invite, until it is closed.
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const canInvite = pantryUserId !== null && kitchenKnown && kitchenProfileIsEmpty(kitchen);
+  useEffect(() => {
+    if (!canInvite || !pantryUserId) {
+      setInviteOpen(false);
+      return;
+    }
+    let active = true;
+    void inviteClosed(pantryUserId).then((closed) => {
+      if (active) setInviteOpen(!closed);
+    });
+    return () => {
+      active = false;
+    };
+  }, [canInvite, pantryUserId]);
+
+  /** Turns on adapting every new recipe, from the toast after this one was. */
+  async function makeEveryRecipeMine() {
+    const saved = await saveKitchen({ ...kitchen, autoApplyOnExtract: true });
+    if (saved) showToast(t('madeYours.alwaysOn'));
+    else showToast(t('madeYours.alwaysFailed'), 'error');
+  }
+
+  /** The same note on a second recipe is a habit: ask once whether to keep it (noteTweaks.ts). */
+  async function askAboutNote(note: string) {
+    if (!pantryUserId || !recipeId || !note.trim()) return;
+    setAskingTweak(true);
+    try {
+      const declined = await declinedTweaks(pantryUserId);
+      const noted = { id: recipeId, cook_note: note, ingredients: baseIngredients };
+      const tweak = tweakToAsk(noted, savedLibraryRecipes(pantryUserId), kitchen, declined);
+      if (!tweak) return;
+      const title = { less: 'madeYours.askLess', more: 'madeYours.askMore', without: 'madeYours.askWithout' } as const;
+      const yes = await askConfirm({
+        title: t(title[tweak.kind], { food: tweak.food }),
+        message: t('madeYours.askBody'),
+        confirmLabel: t('madeYours.askYes'),
+        cancelLabel: t('madeYours.askNo'),
+      });
+      if (!yes) {
+        await declineTweak(pantryUserId, tweakKey(tweak));
+        return;
+      }
+      const saved = await saveKitchen(withTweak(kitchen, tweak));
+      if (saved) showToast(t('madeYours.remembered'));
+      else showToast(t('madeYours.rememberFailed'), 'error');
+    } finally {
+      setAskingTweak(false);
+    }
+  }
 
   async function handleStepTimestamp(seconds: number) {
     if (sourceVideo.mode === 'none' || !recipe.original_url) return;
@@ -1052,7 +1166,7 @@ export function RecipeView({
 
   function changeServings(next: number) {
     const clamped = Math.max(1, next);
-    setServings(clamped);
+    setPickedServings(clamped);
     announce(t('cookbook.servings', { count: clamped }));
   }
 
@@ -1403,6 +1517,11 @@ export function RecipeView({
         rowDirection={recipeRowDirection}
         onJump={hasVideo ? (seconds) => void handleStepTimestamp(seconds) : undefined}
       />
+      {servings !== baseServings ? (
+        <Text variant="caption" tone="muted">
+          {t('madeYours.stepsScaled', { n: baseServings, shown: servings })}
+        </Text>
+      ) : null}
     </RevealBox>
   ) : null;
 
@@ -1472,6 +1591,47 @@ export function RecipeView({
                   </Text>
                 </RevealGroup>
                 <RevealGroup progress={revealProgress} at={SNAP_REVEAL.rest} style={{ gap: 14 }}>
+                <MadeYoursStrip
+                  items={madeYoursItems}
+                  swaps={reveal || justAdapted ? swaps : NO_SWAPS}
+                  playSwaps
+                  swapDelay={justAdapted ? 350 : SNAP_REVEAL.total + 150}
+                  onOpen={() => setMadeYoursOpen(true)}
+                  onRevert={kitchenAdapted ? handleRevertVariant : undefined}
+                  note={kitchenAdapted && cookHasAllergies ? t('avoid.checkLabels') : undefined}
+                  offer={
+                    offerMakeItMine
+                      ? {
+                          text: t('madeYours.offerBody'),
+                          label: t('madeYours.makeMine'),
+                          trackId: 'recipe.make_it_mine',
+                          onPress: openMakeItMine,
+                        }
+                      : inviteOpen && pantryUserId
+                        ? {
+                            title: t('madeYours.inviteTitle'),
+                            text: t('madeYours.inviteBody'),
+                            label: t('madeYours.inviteAction'),
+                            trackId: 'recipe.made_yours.invite',
+                            onPress: () => router.push('/settings/recipe'),
+                            onDismiss: () => {
+                              setInviteOpen(false);
+                              void closeInvite(pantryUserId);
+                            },
+                          }
+                        : null
+                  }
+                />
+                {onCookedChange ? (
+                  <CookHistory
+                    count={cookCount}
+                    lastCookedAt={lastCookedAt}
+                    note={cookNote}
+                    photoUrl={cookPhoto?.url}
+                    language={appLanguage}
+                    onEditNote={() => setCookedNote({ afterCook: false })}
+                  />
+                ) : null}
                 <View style={{ flexDirection: 'row', gap: 6 }}>{facts}</View>
                 {showNutritionPanel ? (
                   <RecipeNutritionPanel calories={calorieDisplay.perServing} nutrition={nutritionDisplay.perServing} />
@@ -1555,16 +1715,6 @@ export function RecipeView({
 
                 {onCookedChange ? (
                   <View style={{ gap: 10 }}>
-                    {cookedLabel ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-                        <View style={{ paddingTop: 3 }}>
-                          <KitIcon icon="calendar-outline" size={16} color={colors.textSecondary} />
-                        </View>
-                        <Text variant="bodySmall" tone="muted" style={{ flex: 1, minWidth: 0 }}>
-                          {cookedLabel}
-                        </Text>
-                      </View>
-                    ) : null}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       <Button
                         variant="outline"
@@ -1642,15 +1792,12 @@ export function RecipeView({
                 />
               ) : null}
 
-              {activeVariant != null ? (
+              {/* Adapted to the kitchen: the strip under the title says so. */}
+              {activeVariant != null && !kitchenAdapted ? (
                 <RecipeNotice
                   tone="primary"
                   icon="color-wand-outline"
-                  title={
-                    kitchenAdapted
-                      ? t('recipe.kitchenAdapted')
-                      : t('recipe.variantVersion', { variant: t(`recipe.variants.${activeVariant}.label`) })
-                  }
+                  title={t('recipe.variantVersion', { variant: t(`recipe.variants.${activeVariant}.label`) })}
                   actions={
                     <Button variant="link" trackId="recipe.remix.revert" onPress={handleRevertVariant}>
                       {t('recipe.revertOriginal')}
@@ -2039,7 +2186,7 @@ export function RecipeView({
       {/* Modals must sit outside ScrollView — nested Modals often fail to present on iOS. */}
       <RecipeMoreMenu visible={moreOpen} title={title} items={menuItems} onClose={() => setMoreOpen(false)} />
       {pinchShareRecipeId ? (
-        <AddToPlanSheet visible={planOpen} onClose={() => setPlanOpen(false)} recipeId={pinchShareRecipeId} servings={recipe.servings} title={title} />
+        <AddToPlanSheet visible={planOpen} onClose={() => setPlanOpen(false)} recipeId={pinchShareRecipeId} servings={servings} title={title} />
       ) : null}
 
       <AddToShoppingListModal
@@ -2103,6 +2250,19 @@ export function RecipeView({
         />
       ) : null}
 
+      <MadeYoursSheet
+        visible={madeYoursOpen}
+        onClose={() => setMadeYoursOpen(false)}
+        items={madeYoursItems}
+        servings={servings}
+        ownServings={baseServings}
+        onServings={changeServings}
+        summary={kitchenAdapted ? variantSummary : null}
+        swaps={swaps}
+        onRevert={kitchenAdapted ? handleRevertVariant : undefined}
+        onEditKitchen={() => router.push('/settings/recipe')}
+      />
+
       <SubstitutionModal
         visible={swapIndex != null}
         ingredient={swapTarget ?? null}
@@ -2111,6 +2271,7 @@ export function RecipeView({
           .filter((_, i) => i !== swapIndex)
           .map((ing) => ing.name)}
         instructions={baseInstructions}
+        scale={servings / Math.max(1, baseServings)}
         language={contentLanguage}
         onClose={() => setSwapIndex(null)}
         onApply={handleApplySubstitution}
@@ -2188,7 +2349,7 @@ export function RecipeView({
         <PantryUsedUpOffer
           trigger={cookedTimes}
           ingredients={[...(recipe.ingredients ?? []), ...scaledIngredients]}
-          blocked={cookedNote !== null || cookModeOpen || firstCook !== null || addingPhoto}
+          blocked={cookedNote !== null || askingTweak || cookModeOpen || firstCook !== null || addingPhoto}
           userId={pantryUserId}
         />
       ) : null}
@@ -2214,6 +2375,7 @@ export function RecipeView({
             setCookCount((current) => Math.max(1, current));
             setCookNote(note);
             onCookedChange({ last_cooked_at: at, cook_note: note });
+            void askAboutNote(note);
           }}
         />
       ) : null}

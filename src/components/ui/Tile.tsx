@@ -85,7 +85,7 @@ export function Tile({
       onLongPress={onLongPress}
       disabled={disabled}
       accessibilityRole={rest.accessibilityRole ?? 'button'}
-      accessibilityState={{ disabled: Boolean(disabled) }}
+      accessibilityState={{ ...rest.accessibilityState, disabled: Boolean(disabled) }}
       style={({ pressed }) => [
         base,
         padded,

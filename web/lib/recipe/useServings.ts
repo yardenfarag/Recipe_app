@@ -40,37 +40,54 @@ export function clampServings(servings: number, recipeServings: number): number 
   return Math.min(max, Math.max(MIN_SERVINGS, Math.round(servings)));
 }
 
+/** How many times the recipe's own amounts the screen shows, for the amounts in its steps (`displayStepText`). */
+export function stepScale(recipeServings: number, shown: number | undefined): number {
+  return shown == null ? 1 : shown / Math.max(1, recipeServings);
+}
+
 /**
- * The serving count the reader chose for this recipe, remembered in this browser. Like the mobile app, it never
- * changes the recipe itself: amounts always scale from the recipe's own count. Null until that count is known.
+ * Remembers the count picked for a recipe in this browser. Back at the count it opens at (`start`), the choice is
+ * forgotten instead, so the page follows the recipe and the cook's usual servings if those change.
  */
-export function useServings(recipeId: string, recipeServings: number | null): { servings: number | null; setServings: (servings: number) => void } {
+export function pickServings(recipeId: string, next: number, recipeServings: number, start: number): void {
+  const value = clampServings(next, recipeServings);
+  const forget = value === start;
+  if (forget) memory.delete(recipeId);
+  else memory.set(recipeId, value);
+  try {
+    if (forget) window.localStorage.removeItem(keyFor(recipeId));
+    else window.localStorage.setItem(keyFor(recipeId), String(value));
+  } catch {
+    storageFailed = true; // Kept in memory instead.
+  }
+  for (const listener of listeners) listener();
+}
+
+/**
+ * The serving count on screen: the one the reader chose for this recipe, remembered in this browser, else `start`,
+ * where the recipe opens (`startingServings`: the cook's usual count; left out, the recipe's own). Like the mobile app,
+ * it never changes the recipe itself: amounts always scale from the recipe's own count. Null until that count is known.
+ */
+export function useServings(
+  recipeId: string,
+  recipeServings: number | null,
+  start?: number,
+): { servings: number | null; setServings: (servings: number) => void } {
   const saved = useSyncExternalStore(
     subscribe,
     () => readSaved(recipeId),
     () => null,
   );
+  const own = recipeServings == null ? null : Math.max(MIN_SERVINGS, recipeServings);
+  const opensAt = own == null ? null : start == null ? own : clampServings(start, own);
 
   const setServings = useCallback(
     (next: number) => {
-      if (recipeServings == null) return;
-      const value = clampServings(next, recipeServings);
-      // Back at the recipe's own count, forget the choice so the page follows the recipe if it is edited.
-      const forget = value === recipeServings;
-      if (forget) memory.delete(recipeId);
-      else memory.set(recipeId, value);
-      try {
-        if (forget) window.localStorage.removeItem(keyFor(recipeId));
-        else window.localStorage.setItem(keyFor(recipeId), String(value));
-      } catch {
-        storageFailed = true; // Kept in memory instead.
-      }
-      for (const listener of listeners) listener();
+      if (own != null && opensAt != null) pickServings(recipeId, next, own, opensAt);
     },
-    [recipeId, recipeServings],
+    [recipeId, own, opensAt],
   );
 
-  const own = recipeServings == null ? null : Math.max(MIN_SERVINGS, recipeServings);
-  const servings = own == null ? null : saved == null ? own : clampServings(saved, own);
+  const servings = own == null ? null : saved == null ? opensAt : clampServings(saved, own);
   return { servings, setServings };
 }

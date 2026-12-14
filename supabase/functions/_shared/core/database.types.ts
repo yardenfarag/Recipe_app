@@ -1965,6 +1965,7 @@ export type Database = {
           missing_fields: string[] | null
           nutrition: Json | null
           original_url: string | null
+          own_version: boolean
           platform: string | null
           recalc_pending: string[]
           recalc_started_at: string | null
@@ -2007,6 +2008,7 @@ export type Database = {
           missing_fields?: string[] | null
           nutrition?: Json | null
           original_url?: string | null
+          own_version?: boolean
           platform?: string | null
           recalc_pending?: string[]
           recalc_started_at?: string | null
@@ -2049,6 +2051,7 @@ export type Database = {
           missing_fields?: string[] | null
           nutrition?: Json | null
           original_url?: string | null
+          own_version?: boolean
           platform?: string | null
           recalc_pending?: string[]
           recalc_started_at?: string | null
@@ -2859,6 +2862,10 @@ export type Database = {
       recipe_tags_within_limits: {
         Args: { p_tags: string[] }
         Returns: boolean
+      }
+      recipe_words: {
+        Args: { p_ingredients: Json; p_instructions: Json }
+        Returns: Json
       }
       record_in_app_message_event: {
         Args: { p_button?: string; p_event: string; p_message_id: string }

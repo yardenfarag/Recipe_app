@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -106,13 +106,51 @@ describe("OnboardingFlow", () => {
     expect(screen.getByRole("button", { name: /^Vegan/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("asks about allergies and dislikes with the Settings editor, and offers to adapt new imports once there is something", async () => {
-    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, dislikes: ["Olives"] } };
+  it("asks how many they cook for, where 'It varies' keeps each recipe's own count", async () => {
+    renderFlow();
+    const group = await screen.findByRole("radiogroup", { name: "How many do you usually cook for?" });
+    expect(within(group).getByRole("radio", { name: "It varies" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(group).getByRole("radio", { name: "2" }));
+    expect(kitchen.state.save).toHaveBeenCalledWith(expect.objectContaining({ defaultServings: 2 }));
+  });
+
+  it("asks about allergies and dislikes with the Settings editor, then goes straight on when there are none", async () => {
     renderFlow("step=avoid");
     await screen.findByRole("heading", { level: 1, name: "Any allergies, or foods you don’t like?" });
     expect(screen.getByRole("heading", { level: 2, name: "Allergies" })).toBeDefined();
-    fireEvent.click(screen.getByRole("switch", { name: "Always adapt new recipes for me" }));
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByText("Step 2 of 3")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("avoid.nothing") }));
+    expect(nav.push).toHaveBeenCalledWith("/onboarding?step=heard");
+  });
+
+  it("with something to fit, shows it on a sample recipe and asks whether to always do it", async () => {
+    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, diets: ["dairy_free"] } };
+    const { unmount } = renderFlow("step=avoid");
+    expect(await screen.findByText("Step 2 of 4")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("avoid.nothing") }));
+    expect(nav.push).toHaveBeenCalledWith("/onboarding?step=fit");
+    unmount();
+
+    renderFlow("step=fit");
+    await screen.findByRole("heading", { level: 1, name: "Make every recipe yours?" });
+    expect(screen.getByText("Step 3 of 4")).toBeDefined();
+    expect(screen.getByText("Heavy cream becomes coconut milk. Because you chose dairy-free")).toBeDefined();
+    // Nothing is picked for them.
+    const choices = screen.getAllByRole("radio");
+    expect(choices.map((choice) => choice.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    fireEvent.click(screen.getByRole("radio", { name: /^Make every recipe mine\. Recommended/ }));
     expect(kitchen.state.save).toHaveBeenCalledWith(expect.objectContaining({ autoApplyOnExtract: true }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Ask me each time/ }));
+    expect(kitchen.state.save).toHaveBeenLastCalledWith(expect.objectContaining({ autoApplyOnExtract: false }));
+  });
+
+  it("going on without choosing leaves recipes as posted", async () => {
+    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, dislikes: ["Olives"] } };
+    renderFlow("step=fit");
+    fireEvent.click(await screen.findByRole("button", { name: /^Continue/ }));
+    expect(nav.push).toHaveBeenCalledWith("/onboarding?step=heard");
+    expect(kitchen.state.save).not.toHaveBeenCalled();
   });
 
   it("Back on a step opened directly goes to the one before", async () => {

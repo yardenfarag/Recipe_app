@@ -9,6 +9,9 @@ import type { RecipeDisplay } from "@/components/recipe/types";
 
 const calls = vi.hoisted(() => ({
   updateRecipeContent: vi.fn(),
+  clearOwnVersion: vi.fn(),
+  suggestSubstitution: vi.fn(),
+  rewriteInstructions: vi.fn(),
   from: vi.fn(),
   fetchRecipeTranslation: vi.fn(),
   upsertRecipeTranslation: vi.fn(),
@@ -21,6 +24,11 @@ const calls = vi.hoisted(() => ({
 vi.mock("@shared/lib/supabase/recipes", async (original) => ({
   ...(await original<typeof import("@shared/lib/supabase/recipes")>()),
   updateRecipeContent: calls.updateRecipeContent,
+  clearOwnVersion: calls.clearOwnVersion,
+}));
+vi.mock("@shared/lib/supabase/suggestSubstitution", () => ({
+  suggestSubstitution: calls.suggestSubstitution,
+  rewriteInstructionsForSubstitution: calls.rewriteInstructions,
 }));
 vi.mock("@shared/lib/supabase/client", () => ({ supabase: { from: calls.from } }));
 vi.mock("@shared/lib/supabase/recipeTranslations", () => ({
@@ -38,6 +46,7 @@ vi.mock("@/lib/activity/activityLog", () => ({ logTap: calls.logTap }));
 import { remixFailureMessage, remixFailureOf, remixKind, requestRemix, startRemix } from "@/lib/recipe/actions/remix";
 import { saveRecipeContent } from "@/lib/recipe/actions/saveContent";
 import { shareRecipeLink } from "@/lib/recipe/actions/share";
+import { stepsAfterSwap } from "@/lib/recipe/actions/swap";
 import { translateRecipeTo } from "@/lib/recipe/actions/translate";
 
 const recipe = {
@@ -91,6 +100,50 @@ describe("saveRecipeContent", () => {
     // The recipe's own language again (a revert): nothing to relabel.
     expect((await saveRecipeContent(recipe, { update, sourceLanguage: "en" })).textChanged).toBe(false);
     expect(calls.updateRecipeContent).toHaveBeenLastCalledWith("r1", update);
+  });
+});
+
+describe("saveRecipeContent and \"Your version\"", () => {
+  const revert = { title: recipe.title, servings: 2, ingredients: recipe.ingredients, instructions: recipe.instructions };
+
+  it("clears the mark once the recipe reads as it was opened", async () => {
+    calls.updateRecipeContent.mockResolvedValue({ ...recipe, own_version: true });
+    calls.clearOwnVersion.mockResolvedValue(undefined);
+    const { saved } = await saveRecipeContent({ ...recipe, title: "Vegan" }, { update: revert, sourceLanguage: null }, recipe);
+    expect(calls.clearOwnVersion).toHaveBeenCalledWith("r1");
+    expect(saved.own_version).toBe(false);
+  });
+
+  it("keeps it for other words, or when the recipe was already the cook's own", async () => {
+    const changed = { ...recipe, ingredients: [{ name: "oats", quantity: 1, unit: "cup" }], own_version: true };
+    calls.updateRecipeContent.mockResolvedValueOnce(changed).mockResolvedValueOnce({ ...recipe, own_version: true });
+    expect((await saveRecipeContent(recipe, { update: revert, sourceLanguage: null }, recipe)).saved.own_version).toBe(true);
+    const own = { ...recipe, own_version: true };
+    expect((await saveRecipeContent(own, { update: revert, sourceLanguage: null }, own)).saved.own_version).toBe(true);
+    expect(calls.clearOwnVersion).not.toHaveBeenCalled();
+  });
+
+  it("still saves the recipe when the mark can't be cleared", async () => {
+    calls.updateRecipeContent.mockResolvedValue({ ...recipe, own_version: true });
+    calls.clearOwnVersion.mockRejectedValue(new Error("offline"));
+    expect((await saveRecipeContent(recipe, { update: revert, sourceLanguage: null }, recipe)).saved.own_version).toBe(true);
+  });
+});
+
+describe("stepsAfterSwap", () => {
+  it("asks for the steps at the recipe's own servings, not the ones on screen", async () => {
+    calls.rewriteInstructions.mockResolvedValue({ status: "ok", instructions: [{ step: 1, text: "Whisk the oats." }] });
+    const target = { index: 0, ingredient: { name: "flour", quantity: 3, unit: "cup" }, servingsShown: 6 };
+    const oats = { name: "oats", quantity: 4.5, unit: "cup", reason: "Hearty." };
+    const steps = await stepsAfterSwap(target, oats, { title: "Pancakes", instructions: recipe.instructions, language: "en", servings: 2 });
+    expect(calls.rewriteInstructions).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "flour", quantity: 1 }),
+      expect.objectContaining({ name: "oats", quantity: 1.5 }),
+      recipe.instructions,
+      "Pancakes",
+      "en",
+    );
+    expect(steps[0].text).toBe("Whisk the oats.");
   });
 });
 

@@ -127,8 +127,11 @@ test("Library, slow: heart, rename, collections and delete show at once and stay
 test("Library, offline: heart, rename, collections and delete are put back, with a message", async ({ page, context }) => {
   await resetLibrary(THREE);
   await signIn(page, "/app");
+  // Saved, not only on screen: one still on its way when the connection goes is put back too.
+  const saved = page.waitForResponse((res) => res.url().includes("/rest/v1/collections") && res.request().method() === "POST" && res.ok());
   await collections(page).getByRole("button", { name: "New collection" }).click();
   await nameIn(page, "New collection", "Collection name", "Weeknight", "New");
+  await saved;
   await page.waitForLoadState("networkidle");
   await collections(page).getByRole("button", { name: "All", exact: true }).click();
 

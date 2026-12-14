@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
-import { useServings } from "@/lib/recipe/useServings";
+import { stepScale, useServings } from "@/lib/recipe/useServings";
 
 afterEach(() => window.localStorage.clear());
 
@@ -27,6 +27,24 @@ describe("useServings", () => {
     act(() => result.current.setServings(5));
     act(() => result.current.setServings(4));
     expect(window.localStorage.getItem("pinch:servings:r1")).toBeNull();
+  });
+
+  it("opens at the cook's usual count, and remembers only a count that differs from that", () => {
+    const { result } = renderHook(() => useServings("r1", 4, 2));
+    expect(result.current.servings).toBe(2);
+    expect(window.localStorage.getItem("pinch:servings:r1")).toBeNull();
+    // The recipe's own count is a choice too, when the page opens at another.
+    act(() => result.current.setServings(4));
+    expect(result.current.servings).toBe(4);
+    expect(window.localStorage.getItem("pinch:servings:r1")).toBe("4");
+    act(() => result.current.setServings(2));
+    expect(window.localStorage.getItem("pinch:servings:r1")).toBeNull();
+  });
+
+  it("says how far the amounts in the steps are scaled", () => {
+    expect(stepScale(4, 2)).toBe(0.5);
+    expect(stepScale(4, undefined)).toBe(1);
+    expect(stepScale(0, 3)).toBe(3);
   });
 
   it("is null until the recipe's count is known", () => {

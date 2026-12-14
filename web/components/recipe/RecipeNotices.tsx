@@ -104,9 +104,10 @@ function HitList({ hits, label, direction }: { hits: AvoidHit[]; label: (hit: Av
 
 /**
  * What the reader should know before cooking: ingredients from their allergies or dislikes, an import that missed
- * details or was guessed, a version adapted to their kitchen or remixed, and a translation. On a saved recipe each
- * one offers its fix: "Make it without these", Repair, "Revert to original", "Show original language", and
- * "Translate" when the recipe is in another language than the app's (PIN-135).
+ * details or was guessed, a remix, and a translation. On a saved recipe each one offers its fix: "Make it without
+ * these", Repair, "Revert to original", "Show original language", and "Translate" when the recipe is in another
+ * language than the app's (PIN-135). A saved recipe adapted to the cook's kitchen says so under its title instead
+ * (MadeYoursStrip); one that isn't saved says it here.
  */
 export function RecipeNotices({
   display,
@@ -252,21 +253,17 @@ export function RecipeNotices({
   return <div className="grid gap-3">{notices}</div>;
 }
 
-/** A remix made on this visit, or a saved kitchen adaptation, with what changed and the way back. */
+/** A remix made on this visit, with what changed and the way back. */
 function adaptationNotice(actions: RecipeActions, t: (key: string, values?: Record<string, unknown>) => string): ReactNode {
   const { adaptation } = actions;
-  if (!adaptation) return null;
-  const title =
-    adaptation.kind === "remix"
-      ? t("recipe.variantVersion", { variant: t(`recipe.variants.${adaptation.variant}.label`) })
-      : t("recipe.kitchenAdapted");
+  if (adaptation?.kind !== "remix") return null;
   return (
     <Notice
       key="adapted"
       testId="adaptation-notice"
       tone="primary"
-      icon={adaptation.kind === "remix" ? <WandSparkles /> : <Info />}
-      title={title}
+      icon={<WandSparkles />}
+      title={t("recipe.variantVersion", { variant: t(`recipe.variants.${adaptation.variant}.label`) })}
       action={
         actions.canRevert ? (
           <NoticeButton icon={<Undo2 className="rtl:-scale-x-100" />} trackId="recipe.remix.revert" busy={actions.busy.revert} onClick={actions.revert}>

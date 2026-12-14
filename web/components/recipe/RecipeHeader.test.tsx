@@ -240,12 +240,33 @@ describe("with recipe actions (a saved recipe's page)", () => {
     expect(screen.getByText("25 min")).toBeDefined();
   });
 
-  it("lets the cook add or edit the note next to when it was last cooked", () => {
-    const display = displayOf({ last_cooked_at: "2026-11-01T10:00:00Z" });
+  it("shows the cook's own history near the title, and opens the note from it", () => {
+    const display = displayOf({ last_cooked_at: "2026-11-01T10:00:00Z", cook_count: 4 });
     const actions = fakeActions(display);
-    inContext(<RecipeHeader display={display} servings={2} />, actions);
-    fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
+    const { unmount } = inContext(<RecipeHeader display={display} servings={2} />, actions);
+    const history = screen.getByTestId("cook-history");
+    expect(history.textContent).toContain("Cooked 4 times · Last time, Nov 1");
+    expect(history.textContent).toContain("Add a note");
+    expect(history.querySelector("img")).toBeNull();
+    fireEvent.click(history);
     expect(actions.open).toHaveBeenCalledWith({ kind: "note" });
+    unmount();
+
+    const noted = displayOf({ last_cooked_at: "2026-11-01T10:00:00Z", cook_note: "Less salt" });
+    const photo = { ...fakeActions(noted).cookPhoto, url: "https://example.com/mine.jpg" };
+    inContext(<RecipeHeader display={noted} servings={2} />, fakeActions(noted, { cookPhoto: photo }));
+    const second = screen.getByTestId("cook-history");
+    expect(second.textContent).toContain("“Less salt”");
+    expect(second.querySelector("img")?.getAttribute("src")).toBe("https://example.com/mine.jpg");
+  });
+
+  it("has no history before the first cook, or on a recipe that isn't the cook's", () => {
+    const display = displayOf();
+    const { unmount } = inContext(<RecipeHeader display={display} servings={2} />, fakeActions(display));
+    expect(screen.queryByTestId("cook-history")).toBeNull();
+    unmount();
+    wrap(<RecipeHeader display={displayOf({ last_cooked_at: "2026-11-01T10:00:00Z" })} servings={2} />);
+    expect(screen.queryByTestId("cook-history")).toBeNull();
   });
 
   it("holds the picture's place with a loader while Pinch draws one, then marks the drawing as AI", () => {
@@ -309,6 +330,13 @@ describe("RecipeNotices with recipe actions", () => {
     expect(screen.getByText("Used tofu.")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Revert to original" }));
     expect(actions.revert).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a kitchen adaptation to the strip under the title", () => {
+    const display = displayOf({ kitchen_adapted_summary: "Used oil." });
+    const actions = fakeActions(display, { adaptation: { kind: "kitchen", summary: "Used oil." }, canRevert: true });
+    const { container } = inContext(display, actions);
+    expect(container.textContent).toBe("");
   });
 
   it("goes back from a translation, and offers one when the recipe is in another language", () => {

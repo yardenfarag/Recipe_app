@@ -15,6 +15,8 @@ import {
 import { recipeAppliancesOf } from "@shared/lib/appliances";
 import { cookCountAfter } from "@shared/lib/cooks";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
+import { kitchenInstruction } from "@shared/lib/kitchenProfile";
+import { tweakToAsk, type NoteTweak } from "@shared/lib/noteTweaks";
 import { isRecipeLanguageCode, type RecipeLanguageCode } from "@shared/lib/recipeLanguages";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
@@ -22,6 +24,7 @@ import { applianceWorkaroundInstruction, checkKitchen } from "@shared/lib/ownedA
 import type { RecipeCookedFrom } from "@shared/lib/productEvents";
 import { normalizeRecipeTags } from "@shared/lib/recipeTags";
 import type { RecipeVariantKey } from "@shared/lib/recipeVariants";
+import { startingServings } from "@shared/lib/startingServings";
 import { pantryItemsUsedBy } from "@shared/lib/pantry";
 import { fetchPantryItems } from "@shared/lib/supabase/pantry";
 import { isFirstCookEver, setRecipeCooked } from "@shared/lib/supabase/recipes";
@@ -32,6 +35,7 @@ import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences } from "@shared/lib/translateAppError";
 import type { Instruction, Recipe } from "@shared/types/recipe";
 
+import { useAuth } from "@/components/AuthProvider";
 import { OutOfCreditsDialog } from "@/components/credits/OutOfCreditsDialog";
 import { useLanguage } from "@/components/LanguageProvider";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
@@ -47,10 +51,11 @@ import { CookPhotoOffer } from "@/components/recipe/YourPhoto";
 import { RepairDialog } from "@/components/recipe/actions/RepairDialog";
 import { SwapDialog } from "@/components/recipe/actions/SwapDialog";
 import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
+import { TweakDialog } from "@/components/recipe/actions/TweakDialog";
 import { useRemixDoneNotice } from "@/components/recipe/remix/useRemixDoneNotice";
 import { captureRecipeCooked } from "@/lib/analytics";
 import { useRecipeRecalc } from "@/lib/editor/useRecipeRecalc";
-import { patchLibrary } from "@/lib/library/libraryCache";
+import { cachedRecipes, patchLibrary } from "@/lib/library/libraryCache";
 import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useCollections } from "@/lib/library/useCollections";
 import {
@@ -64,26 +69,31 @@ import {
   type ContentChange,
   type OriginalContent,
 } from "@/lib/recipe/actions/contentEdits";
-import { remixKey } from "@/lib/recipe/actions/remix";
+import { remixKey, type RemixRequest } from "@/lib/recipe/actions/remix";
 import { saveRecipeContent } from "@/lib/recipe/actions/saveContent";
 import { createSaveQueue } from "@/lib/recipe/actions/saveQueue";
 import { shareRecipeLink } from "@/lib/recipe/actions/share";
 import type { SwapTarget } from "@/lib/recipe/actions/swap";
 import { useCookPhoto } from "@/lib/recipe/actions/useCookPhoto";
 import { translateFailure, translateRecipeTo, type TranslateOutcome } from "@/lib/recipe/actions/translate";
+import { declinedTweaks } from "@/lib/recipe/declinedTweaks";
 import { needsTranslation } from "@/lib/recipe/recipeDisplay";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import type { ReadyRecipe } from "@/lib/recipe/useRecipe";
+import { pickServings } from "@/lib/recipe/useServings";
+import { changeKitchen } from "@/lib/settings/kitchenMemory";
 import { useOwnedAppliances } from "@/lib/settings/ownedAppliances";
 
-/** The text before a remix made on this visit, and the language it was in, for "Revert to original". */
-/** This visit's adaptation. `original` carries the language it is in, so Revert saves it with the text (PIN-188). */
-type Session = { original: OriginalContent; remix: { variant: RecipeVariantKey; summary: string } | null };
+/**
+ * This visit's adaptation. `original` carries the language it is in, so Revert saves it with the text (PIN-188).
+ * `mine`: made with "Make it mine".
+ */
+type Session = { original: OriginalContent; remix: { variant: RecipeVariantKey; summary: string } | null; mine?: boolean };
 
 /**
- * Everything a saved recipe's page can do to it beyond reading (PIN-135): swap, remix, "Make it without these",
- * translate, repair, share, "I cooked this", tags, collections and the shopping list. Wraps the page's RecipeView;
+ * Everything a saved recipe's page can do to it beyond reading (PIN-135): swap, remix, "Make it without these", "Make
+ * it mine", translate, repair, share, "I cooked this", tags, collections and the shopping list. Wraps the page's RecipeView;
  * the header, the ingredients, the notices and the action bar read it through `useRecipeActions`.
  *
  * A change to the recipe's text is saved before the page shows it, so one that fails leaves the recipe as it was and
@@ -95,7 +105,8 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const { display, replaceRecipe, setView } = state;
   const { recipe } = display;
   const { system } = useMeasurementSystem();
-  const { profile } = useKitchenProfile();
+  const { profile, known } = useKitchenProfile();
+  const userId = useAuth().user?.id;
   const { kitchen } = useOwnedAppliances();
   const { collections, createCollection, setMembershipsForRecipe } = useCollections();
 
@@ -105,6 +116,11 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const [busy, setBusy] = useState({ share: false, revert: false, translate: false });
   const [queue] = useState(createSaveQueue);
   const [usedUp, setUsedUp] = useState<PantryItem[] | null>(null);
+  /** A habit two notes share ("less garlic"), to ask about once the note's dialog has closed. */
+  const [tweak, setTweak] = useState<NoteTweak | null>(null);
+  /** The recipe as this page opened it, to know when a change was undone. */
+  const [opened, setOpened] = useState(recipe);
+  if (opened.id !== recipe.id) setOpened(recipe);
   const usedUpAfterNote = useRef<PantryItem[] | null>(null);
   // Whether the note or the first-cook celebration is still open (or about to be): the pantry may answer after it closes, and then asks straight away.
   const noteOpen = useRef(false);
@@ -127,15 +143,17 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const close = () => setDialog(null);
 
   // A remix keeps working when the cook closes its sheet (PIN-204); say when it is done.
-  useRemixDoneNotice(remixKey(display), dialog?.kind === "remix" || dialog?.kind === "fix", setCreditsNeeded, () =>
+  useRemixDoneNotice(remixKey(display), dialog?.kind === "remix" || dialog?.kind === "fix" || dialog?.kind === "mine", setCreditsNeeded, () =>
     setDialog({ kind: "remix" }),
   );
 
   /** Saves a change to the text and puts the saved row on the page. Throws, leaving the page as it was. */
   const saveChange = (change: ContentChange) =>
     queue.run(async () => {
-      const { saved, textChanged } = await saveRecipeContent(recipe, change);
+      const { saved, textChanged } = await saveRecipeContent(recipe, change, opened);
       replaceRecipe(saved, { textChanged });
+      // The Library's card shows "Your version" (or no longer does) without waiting for its next read.
+      patchLibrary(recipe.id, { own_version: saved.own_version === true, kitchen_adapted_summary: saved.kitchen_adapted_summary }).saved();
       return saved;
     });
 
@@ -144,20 +162,42 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     showToast(t("web.recipeActions.swapped", { from: target.ingredient.name, to: alternative.name }));
   }
 
-  async function applyRemix(result: TransformedRecipePayload, variant: RecipeVariantKey | "fix") {
+  /**
+   * A new version made for other servings is shown at those; back at the old count, the page opens where it always does.
+   * Otherwise the cook's own count would stay on screen over a recipe they just asked to be "for 6".
+   */
+  function showServings(next: number, kept: boolean) {
+    if (next === recipe.servings) return;
+    const start = startingServings({ ...recipe, servings: next }, profile?.defaultServings);
+    pickServings(recipe.id, kept ? next : start, next, start);
+  }
+
+  /** "Do this every time", on the toast after "Make it mine": new recipes arrive already adapted. */
+  function alwaysAdapt() {
+    if (!userId) return;
+    changeKitchen(userId, (current) => ({ ...current, autoApplyOnExtract: true })).then(
+      () => showToast(t("madeYours.alwaysOn")),
+      () => showToast(t("madeYours.alwaysFailed"), "error"),
+    );
+  }
+
+  async function applyRemix(result: TransformedRecipePayload, variant: RecipeVariantKey, kind: RemixRequest["kind"]) {
     const language = promotedLanguage(display);
     const before: Session = session ?? {
       original: (!language && keptOriginalOf(recipe)) || shownOriginal(display),
       remix: null,
     };
-    if (variant === "fix") {
-      await saveChange(kitchenFixChange(display, result, session?.original));
-      setSession({ ...before, remix: null });
-    } else {
+    if (kind === "remix") {
       await saveChange(remixChange(display, result));
-      setSession({ ...before, remix: { variant, summary: result.summary } });
+      setSession({ original: before.original, remix: { variant, summary: result.summary } });
+    } else {
+      await saveChange(kitchenFixChange(display, result, session?.original));
+      setSession({ original: before.original, remix: null, mine: kind === "mine" });
     }
-    showToast(t("web.recipeActions.updated"));
+    showServings(result.servings, true);
+    if (kind !== "mine") showToast(t("web.recipeActions.updated"));
+    else if (profile?.autoApplyOnExtract || !known) showToast(t("madeYours.madeToast"));
+    else showToast(t("madeYours.madeToast"), "success", { action: { label: t("madeYours.always"), onPress: alwaysAdapt } });
   }
 
   function revert() {
@@ -167,6 +207,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     saveChange(revertChange(original, resolveRecipeSourceLanguage(recipe)))
       .then(() => {
         setSession(null);
+        showServings(original.servings, false);
         showToast(t("web.recipeActions.reverted"));
       })
       .catch(() => showToast(t("web.recipeActions.saveFailed"), "error"))
@@ -246,6 +287,11 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       cook_count: saved.cook_count ?? current.cook_count,
       cook_note: saved.cook_note ?? undefined,
     }));
+    // The same wish on another recipe's note is a habit: ask once whether to always do it.
+    if (userId && profile && known) {
+      const noted = { id: recipe.id, cook_note: note, ingredients: display.ingredients };
+      setTweak(tweakToAsk(noted, cachedRecipes(userId), profile, declinedTweaks(userId)));
+    }
   }
 
   function saveTags(tags: string[]) {
@@ -305,6 +351,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     updatingFields,
     collections,
     adaptation,
+    madeMine: session?.mine === true,
     canRevert: Boolean(session?.original ?? recipe.kitchen_original),
     canRepair: recipe.extraction_status === "partial" && recipeHasSource(recipe),
     canFix,
@@ -335,18 +382,21 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         onApply={applySwap}
       />
       <RemixSheet
-        open={kind === "remix" || kind === "fix"}
+        open={kind === "remix" || kind === "fix" || kind === "mine"}
+        presetKind={kind === "mine" ? "mine" : "fix"}
         preset={
           kind === "fix"
             ? makeWithoutInstruction(profile ?? EMPTY_AVOID, avoid ?? EMPTY_MATCHES, applianceWorkaroundInstruction(missingAppliances, kitchen))
-            : null
+            : kind === "mine" && profile
+              ? kitchenInstruction(profile)
+              : null
         }
         allergies={profile ? allergyInstruction(profile) : null}
         notice={profile && hasAllergies(profile) ? t("avoid.checkLabels") : undefined}
         display={display}
         system={system}
         onClose={close}
-        onApply={(result, variant, fix) => applyRemix(result, fix ? "fix" : variant)}
+        onApply={applyRemix}
         onOutOfCredits={(needed) => setCreditsNeeded(needed ?? 0)}
       />
       <TranslateDialog open={kind === "translate"} display={display} onClose={close} onTranslate={translate} onShowOriginal={showOriginalLanguage} />
@@ -359,7 +409,9 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         onClose={closeAfterCook}
         onSave={saveNote}
       />
-      <UsedUpDialog items={usedUp} onClose={() => setUsedUp(null)} />
+      {userId ? <TweakDialog tweak={tweak} open={tweak !== null && dialog === null} userId={userId} onClose={() => setTweak(null)} /> : null}
+      {/* One question at a time: the pantry's waits for the one about the note. */}
+      <UsedUpDialog items={tweak ? null : usedUp} onClose={() => setUsedUp(null)} />
       <RepairDialog
         open={kind === "repair"}
         recipe={recipe}
@@ -404,7 +456,6 @@ const EMPTY_MATCHES: AvoidMatches = { allergies: [], dislikes: [], byIngredient:
 function withDisplayTitle(recipe: Recipe, title: string): Recipe {
   return { ...recipe, display_title: title };
 }
-
 
 /** The ingredients at the servings on screen, without the ones the cook ticked as already at home (unless that is all of them). */
 function missingFor(display: { ingredients: Recipe["ingredients"]; recipe: Recipe }, servings: number, have: number[] = []) {

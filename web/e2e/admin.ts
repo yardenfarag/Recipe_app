@@ -79,6 +79,10 @@ export type SeedRecipe = {
   platform?: "web" | "tiktok" | "instagram" | "youtube" | "photo";
   /** Marked as cooked this many days ago. Left out: never cooked. */
   cookedDaysAgo?: number;
+  /** The note the cook left for next time. */
+  cookNote?: string;
+  /** Adapted to the kitchen: what changed, and the recipe before (its ingredients and steps). */
+  adapted?: { summary: string; ingredients: SeedRecipe["ingredients"]; instructions?: SeedRecipe["instructions"] };
   /** How many times it was cooked, with `cookedDaysAgo` as the last. Left out: once. */
   cookCount?: number;
   /** The cook's photo of the dish, on that last cook (PIN-193). */
@@ -138,6 +142,17 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
     platform: recipe.platform ?? "web",
     last_cooked_at: recipe.cookedDaysAgo == null ? null : new Date(now - recipe.cookedDaysAgo * 24 * 60 * 60 * 1000).toISOString(),
     cook_count: recipe.cookCount ?? 0,
+    cook_note: recipe.cookNote ?? null,
+    kitchen_adapted_summary: recipe.adapted?.summary ?? null,
+    kitchen_original: recipe.adapted
+      ? {
+          title: recipe.title,
+          servings: recipe.servings ?? 1,
+          ingredients: recipe.adapted.ingredients ?? [],
+          instructions: recipe.adapted.instructions ?? recipe.instructions ?? [],
+          language: recipe.source_language ?? "en",
+        }
+      : null,
     created_at: new Date(now - (recipe.createdSecondsAgo ?? index) * 1000).toISOString(),
   }));
   const insert = await fetch(`${url}/rest/v1/recipes?select=id`, {

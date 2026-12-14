@@ -68,6 +68,7 @@ export function sanitizeStoredRecipe(value: unknown): Recipe | null {
     recipe.extraction_source = value.extraction_source as Recipe['extraction_source'];
   }
   if (typeof value.is_favorite === 'boolean') recipe.is_favorite = value.is_favorite;
+  if (value.own_version === true) recipe.own_version = true;
   if (typeof value.migrated_from_guest === 'boolean') {
     recipe.migrated_from_guest = value.migrated_from_guest;
   }

@@ -1,0 +1,214 @@
+/**
+ * "Made yours": what Pinch did to fit a recipe to this cook, in the order the recipe page lists it. Both apps show it
+ * under the title, so the Library never reads as a pile of links.
+ *
+ * It only says what is true on screen now. It never says a recipe is safe or free of an allergen: the avoid list can
+ * miss one (avoidList.ts).
+ */
+import type { TFunction } from 'i18next';
+
+import { findAvoidMatches, type AvoidHit } from './avoidList';
+import { resolveRecipeSourceLanguage } from './recipeSourceLanguage';
+import { keptOriginalLanguage } from './keptOriginal';
+import type { MeasurementSystem } from './convertMeasurement';
+import type { KitchenDietKey, KitchenProfile, KitchenTweak } from './kitchenProfile';
+import { tweaksFor } from './noteTweaks';
+import { foodWords, pantryMatcher } from './pantry';
+import { ingredientKey } from './remixDiff';
+import type { Ingredient, Recipe } from '../types/recipe';
+
+/** Why an ingredient changed. `diet` is a diet key, the others name a food. */
+export type SwapReason =
+  | { kind: 'diet'; diet: KitchenDietKey }
+  | { kind: 'allergy' | 'dislike'; hit: Pick<AvoidHit, 'item' | 'allergen'> };
+
+/** One ingredient that became another. `to` null: it was left out. */
+export type Swap = { from: string; to: string | null; because: SwapReason | null };
+
+export type MadeYoursItem =
+  | { kind: 'servings'; count: number }
+  | { kind: 'swaps'; swaps: Swap[] }
+  /** Adapted, but what changed can't be listed (another language, or only the steps). */
+  | { kind: 'adapted' }
+  | { kind: 'tweak'; tweak: KitchenTweak }
+  | { kind: 'units'; system: MeasurementSystem }
+  | { kind: 'pantry'; have: number; total: number; missing: string[] };
+
+/** What these diets never contain, as avoid-list keys, so a swap can say which diet it was for. */
+const DIET_AVOIDS: Partial<Record<KitchenDietKey, KitchenProfile['allergies']>> = {
+  dairy_free: ['milk'],
+  gluten_free: ['gluten'],
+  vegan: ['milk', 'eggs', 'fish', 'shellfish'],
+  vegetarian: ['fish', 'shellfish'],
+  paleo: ['milk', 'gluten'],
+  kosher: ['shellfish'],
+};
+
+/** Words about how an ingredient is cut or bought: a rename that only adds one is not a swap. */
+const PREPARATION = new Set([
+  'fresh', 'freshly', 'chopped', 'minced', 'diced', 'sliced', 'grated', 'ground', 'large', 'small', 'medium', 'finely',
+  'roughly', 'peeled', 'crushed', 'optional', 'to', 'taste', 'for', 'serving', 'garnish', 'room', 'temperature', 'melted',
+  'softened', 'and', 'or', 'of', 'about',
+]);
+
+function sameIngredient(a: string, b: string): boolean {
+  const plain = (name: string) => foodWords(name).filter((word) => !PREPARATION.has(word)).sort().join(' ');
+  return ingredientKey(a) === ingredientKey(b) || (plain(a) !== '' && plain(a) === plain(b));
+}
+
+function reasonFor(name: string, profile: KitchenProfile): SwapReason | null {
+  const { allergies, dislikes } = findAvoidMatches([name], profile);
+  if (allergies[0]) return { kind: 'allergy', hit: allergies[0] };
+  if (dislikes[0]) return { kind: 'dislike', hit: dislikes[0] };
+  const diet = profile.diets.find(
+    (key) => findAvoidMatches([name], { allergies: DIET_AVOIDS[key] ?? [], otherAllergies: [], dislikes: [] }).allergies.length > 0,
+  );
+  return diet ? { kind: 'diet', diet } : null;
+}
+
+/**
+ * Which ingredients became which. Adapting keeps the list's order, so between two ingredients that stayed, the first
+ * one gone goes with the first one new ("cream" → "coconut milk"). Extra new ones are not listed: they are additions,
+ * not something the cook has to unlearn.
+ */
+export function pairSwaps(before: Ingredient[], after: Ingredient[], profile: KitchenProfile): Swap[] {
+  const swaps: Swap[] = [];
+  let gone: string[] = [];
+  let next = 0;
+  const flush = (added: string[]) => {
+    gone.forEach((from, index) => swaps.push({ from, to: added[index] ?? null, because: reasonFor(from, profile) }));
+    gone = [];
+  };
+  for (const { name } of before) {
+    const at = after.findIndex((ingredient, index) => index >= next && sameIngredient(ingredient.name, name));
+    if (at === -1) {
+      // Listed earlier in the new recipe, so it moved. It didn't go away.
+      if (!after.some((ingredient) => sameIngredient(ingredient.name, name))) gone.push(name);
+      continue;
+    }
+    const added = after.slice(next, at).filter(({ name: other }) => !before.some((ingredient) => sameIngredient(ingredient.name, other)));
+    flush(added.map((ingredient) => ingredient.name));
+    next = at + 1;
+  }
+  flush(
+    after
+      .slice(next)
+      .filter(({ name: other }) => !before.some((ingredient) => sameIngredient(ingredient.name, other)))
+      .map((ingredient) => ingredient.name),
+  );
+  return swaps;
+}
+
+/** The swaps a kept original shows, or [] when it is in another language than the recipe is now. */
+export function swapsSinceOriginal(
+  recipe: Pick<Recipe, 'title' | 'ingredients' | 'instructions' | 'source_language' | 'kitchen_original'>,
+  profile: KitchenProfile,
+): Swap[] {
+  const original = recipe.kitchen_original;
+  if (!original) return [];
+  if (keptOriginalLanguage(original, recipe.source_language) !== resolveRecipeSourceLanguage(recipe)) return [];
+  return pairSwaps(original.ingredients, recipe.ingredients, profile);
+}
+
+export type MadeYoursInput = {
+  /** The ingredients on screen (in the reader's language). */
+  ingredients: Ingredient[];
+  /** The recipe's own serving count, and the one on screen. */
+  ownServings: number;
+  servings: number;
+  /** Adapted to this kitchen (kitchen_adapted_summary), and the swaps when they are known. */
+  adapted: boolean;
+  swaps: Swap[];
+  profile: KitchenProfile;
+  system: MeasurementSystem;
+  /** What's at home (pantryHomeNames). Empty when they never said. */
+  homeNames: string[];
+};
+
+/** The strip's items, most personal first. Empty when nothing was fitted to this cook. */
+export function madeYours(input: MadeYoursInput): MadeYoursItem[] {
+  const names = input.ingredients.map((ingredient) => ingredient.name);
+  const items: MadeYoursItem[] = [];
+  if (input.servings !== input.ownServings) items.push({ kind: 'servings', count: input.servings });
+  if (input.adapted) items.push(input.swaps.length > 0 ? { kind: 'swaps', swaps: input.swaps } : { kind: 'adapted' });
+  for (const tweak of tweaksFor(input.profile, names).slice(0, 2)) items.push({ kind: 'tweak', tweak });
+  if (input.homeNames.length > 0) {
+    const match = pantryMatcher(input.homeNames)({ ingredients: input.ingredients });
+    if (match.have > 0) items.push({ kind: 'pantry', ...match });
+  }
+  // Grams or spoons is a setting for every recipe: worth saying next to something else, not by itself.
+  if (items.length > 0) items.splice(items[0].kind === 'servings' ? 1 : items.length, 0, { kind: 'units', system: input.system });
+  return items;
+}
+
+type Offer = {
+  profile: KitchenProfile;
+  recipe: Pick<Recipe, 'ingredients' | 'diets' | 'kitchen_adapted_summary' | 'extraction_source' | 'extraction_status'>;
+  justSaved: boolean;
+};
+
+/**
+ * Whether to offer "Make it mine": the recipe isn't adapted, and one of the cook's diets may call for it.
+ * - It was checked and doesn't fit one of them, or
+ * - it was just saved, so the check hasn't run yet.
+ * Not when it has a food from their avoid list: that notice has its own button, "Make it without these". Never for a
+ * guessed recipe, which is already Pinch's own, or one that still misses parts.
+ */
+export function offersMakeItMine({ profile, recipe, justSaved }: Offer): boolean {
+  if (recipe.kitchen_adapted_summary || recipe.extraction_source === 'invented') return false;
+  if (recipe.extraction_status === 'partial' || recipe.ingredients.length === 0) return false;
+  const { allergies, dislikes } = findAvoidMatches(recipe.ingredients.map((ingredient) => ingredient.name), profile);
+  if (allergies.length > 0 || dislikes.length > 0) return false;
+  // "Healthier" is a wish, not something a recipe is checked against.
+  const diets = profile.diets.filter((diet) => diet !== 'healthier');
+  if (diets.length === 0) return false;
+  return recipe.diets ? diets.some((diet) => !recipe.diets?.includes(diet)) : justSaved;
+}
+
+// ── Words ────────────────────────────────────────────────────────────────────
+
+const inPhrase = (name: string) => (/^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLocaleLowerCase() + name.slice(1) : name);
+
+/** One item as a few words that can sit in a line: "for 2", "coconut milk instead of cream". */
+export function madeYoursText(item: MadeYoursItem, t: TFunction): string {
+  switch (item.kind) {
+    case 'servings':
+      return t('madeYours.servings', { n: item.count });
+    case 'units':
+      return t(item.system === 'metric' ? 'madeYours.unitsMetric' : 'madeYours.unitsOriginal');
+    case 'adapted':
+      return t('madeYours.adapted');
+    case 'tweak':
+      return t(`madeYours.${item.tweak.kind}`, { food: item.tweak.food });
+    case 'pantry':
+      return t('madeYours.pantry', { have: item.have, total: item.total });
+    case 'swaps': {
+      const [swap] = item.swaps;
+      if (item.swaps.length > 1) return t('madeYours.swaps', { count: item.swaps.length });
+      return swap.to
+        ? t('madeYours.swap', { from: inPhrase(swap.from), to: inPhrase(swap.to) })
+        : t('madeYours.without', { from: inPhrase(swap.from) });
+    }
+  }
+}
+
+/** The strip's line: "For 2 · in grams · 2 swaps · you have 6 of 9". */
+export function madeYoursLine(items: MadeYoursItem[], t: TFunction): string {
+  const line = items.map((item) => madeYoursText(item, t)).join(' · ');
+  return line.charAt(0).toLocaleUpperCase() + line.slice(1);
+}
+
+/** "Because you chose dairy-free", "Because you avoid cilantro". */
+export function swapReasonText(reason: SwapReason, t: TFunction): string {
+  if (reason.kind === 'diet') {
+    return t('madeYours.becauseDiet', { diet: inPhrase(t(`recipe.variants.${reason.diet}.label`)) });
+  }
+  const what = reason.hit.allergen ? t(`avoid.allergens.${reason.hit.allergen}`) : reason.hit.item;
+  return t('madeYours.becauseAvoid', { what: inPhrase(what) });
+}
+
+/** A swap as one sentence, for a screen reader: "Heavy cream becomes coconut milk. Because you chose dairy-free". */
+export function swapSpoken(swap: Pick<Swap, 'from' | 'to' | 'because'>, t: TFunction): string {
+  const change = swap.to ? t('madeYours.becomes', { from: swap.from, to: inPhrase(swap.to) }) : `${swap.from}: ${t('madeYours.leftOut')}`;
+  return swap.because ? `${change}. ${swapReasonText(swap.because, t)}` : change;
+}

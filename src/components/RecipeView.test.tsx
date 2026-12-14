@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { resetRemixJobsForTests, startRemixJob } from '@shared/lib/remixJobs';
 import type { TransformRecipeResult } from '@shared/lib/supabase/transformRecipe';
+import type { KitchenProfile } from '@shared/lib/kitchenProfile';
 import type { Recipe, RecipeTranslationContent } from '@shared/types/recipe';
 
 import type { CookPhoto } from '@/hooks/useCookPhoto';
@@ -31,7 +32,21 @@ const h = vi.hoisted(() => {
     seen,
     buttons,
     standIn,
-    kitchen: { allergies: [], otherAllergies: [], dislikes: [] as string[] },
+    kitchen: {
+      diets: [] as string[],
+      allergies: [],
+      otherAllergies: [],
+      dislikes: [] as string[],
+      alwaysSwap: [],
+      pantryStaples: [],
+      autoApplyOnExtract: false,
+    } as unknown as KitchenProfile,
+    saveKitchen: vi.fn(async (_next: KitchenProfile) => true),
+    askConfirm: vi.fn(async (_options: Record<string, any>) => true),
+    inviteClosed: vi.fn(async (_userId: string) => true),
+    declined: [] as string[],
+    declineTweak: vi.fn(async (_userId: string, _key: string) => undefined),
+    library: [] as unknown[],
     tag: vi.fn(async () => undefined),
     addFromRecipe: vi.fn(() => ({ alreadyOnList: [] as string[], saved: Promise.resolve() })),
     showToast: vi.fn(),
@@ -67,6 +82,9 @@ vi.mock('@/components/SubstitutionModal', () => ({ SubstitutionModal: h.standIn(
 vi.mock('@/components/TokenPurchaseSheet', () => ({ TokenPurchaseSheet: h.standIn('TokenPurchaseSheet') }));
 vi.mock('@/components/recipe/YourPhoto', () => ({ YourPhoto: h.standIn('YourPhoto') }));
 vi.mock('@/components/recipe/FirstCookSheet', () => ({ FirstCookSheet: h.standIn('FirstCookSheet') }));
+vi.mock('@/components/recipe/CookHistory', () => ({ CookHistory: h.standIn('CookHistory') }));
+vi.mock('@/components/recipe/MadeYoursSheet', () => ({ MadeYoursSheet: h.standIn('MadeYoursSheet') }));
+vi.mock('@/components/recipe/MadeYoursStrip', () => ({ MadeYoursStrip: h.standIn('MadeYoursStrip') }));
 vi.mock('@/components/recipe/RecipeCookBar', () => ({ RecipeCookBar: h.standIn('RecipeCookBar') }));
 vi.mock('@/components/recipe/RecipeFact', () => ({
   CostDots: h.standIn('CostDots'),
@@ -125,7 +143,17 @@ vi.mock('@/hooks/useCollections', () => ({
     collectionsForRecipe: () => [],
   }),
 }));
-vi.mock('@/hooks/useKitchenProfile', () => ({ useKitchenProfile: () => ({ profile: h.kitchen, reload: vi.fn() }) }));
+vi.mock('@/hooks/useHomeNames', () => ({ useHomeNames: () => ({ names: null, failed: false, retry: vi.fn() }) }));
+vi.mock('@/hooks/useKitchenProfile', () => ({
+  useKitchenProfile: () => ({ profile: h.kitchen, known: true, persist: h.saveKitchen, reload: vi.fn() }),
+}));
+vi.mock('@/lib/madeYoursMemory', () => ({
+  closeInvite: vi.fn(async () => undefined),
+  inviteClosed: h.inviteClosed,
+  declinedTweaks: vi.fn(async () => h.declined),
+  declineTweak: h.declineTweak,
+}));
+vi.mock('@/lib/recipeCache', () => ({ savedLibraryRecipes: () => h.library }));
 vi.mock('@/hooks/useOwnedAppliances', () => ({ useOwnedAppliances: () => ({ kitchen: null, userId: null }) }));
 vi.mock('@/hooks/useLanguagePreference', () => ({ useLanguagePreference: () => ({ language: 'es' }) }));
 vi.mock('@/hooks/useMeasurementPreference', () => ({ useMeasurementPreference: () => ({ system: 'original' }) }));
@@ -138,7 +166,7 @@ vi.mock('@/hooks/useTypography', () => ({
 
 vi.mock('@/lib/a11y', () => ({ announce: vi.fn() }));
 vi.mock('@/lib/analytics', () => ({ captureRecipeCooked: vi.fn() }));
-vi.mock('@/lib/dialog', () => ({ askConfirm: vi.fn(), showNotice: vi.fn() }));
+vi.mock('@/lib/dialog', () => ({ askConfirm: h.askConfirm, showNotice: vi.fn() }));
 vi.mock('@/lib/extractionRequestId', () => ({ clearExtractionRequestId: vi.fn() }));
 vi.mock('@/lib/goBackOrHome', () => ({ goBackOrHome: vi.fn() }));
 vi.mock('@/lib/haptics', () => ({
@@ -291,6 +319,15 @@ beforeEach(() => {
   h.remixReady.mockClear();
   saved = [];
   h.kitchen.dislikes = [];
+  h.kitchen.diets = [];
+  h.kitchen.defaultServings = undefined;
+  h.library = [];
+  h.declined = [];
+  h.saveKitchen.mockClear();
+  h.askConfirm.mockClear();
+  h.askConfirm.mockResolvedValue(true);
+  h.inviteClosed.mockResolvedValue(true);
+  h.declineTweak.mockClear();
   for (const key of Object.keys(h.seen)) delete h.seen[key];
   for (const key of Object.keys(h.buttons)) delete h.buttons[key];
 });
@@ -568,6 +605,83 @@ describe('the "Saved from" tag', () => {
     await open({ recipe: { ...english, platform: 'photo' } });
     expect(h.seen.SourceBadge).toBeUndefined();
     expect(h.seen.TileBadge).toMatchObject({ children: 'web.recipe.savedFromPhoto' });
+  });
+});
+
+describe('Made yours', () => {
+  const amounts = () => (h.seen.RecipeIngredientList.rows as Props[]).map((row) => row.amount);
+
+  it('opens on the number of servings the cook always wants, amounts and steps too', async () => {
+    h.kitchen.defaultServings = 4;
+    const recipe = { ...english, instructions: [{ step: 1, text: 'Boil 200 g pasta.' }] } as Recipe;
+    await open({ recipe, translated: false });
+    expect(h.seen.Stepper.value).toBe(4);
+    expect(amounts()[0]).toContain('400');
+    await doing(() => h.seen.SegmentedControl.onChange('steps'));
+    expect(JSON.stringify(h.seen.RecipeStepList.steps)).toContain('400');
+    expect(h.seen.MadeYoursStrip.items).toContainEqual(expect.objectContaining({ kind: 'servings', count: 4 }));
+    expect(saved).toHaveLength(0);
+  });
+
+  it('a swap made while 4 are shown is saved for the 2 the recipe is for', async () => {
+    h.kitchen.defaultServings = 4;
+    await open({ translated: false });
+    await doing(() => h.seen.RecipeIngredientList.onSwap(1));
+    expect(h.seen.SubstitutionModal.scale).toBe(2);
+  });
+
+  it('offers “Make it mine” for a diet the recipe does not fit, and adapting it offers to always do so', async () => {
+    h.kitchen.diets = ['vegan'] as KitchenProfile['diets'];
+    await open({ recipe: { ...english, diets: [] } as Recipe, translated: false });
+    expect(h.seen.MadeYoursStrip.offer).toMatchObject({ trackId: 'recipe.make_it_mine' });
+    await doing(() => h.seen.MadeYoursStrip.offer.onPress());
+    expect(h.seen.RecipeVariantModal.visible).toBe(true);
+    await remix();
+
+    expect(saved[0].kitchen_original).toMatchObject({ ingredients: english.ingredients });
+    expect(h.seen.MadeYoursStrip.offer).toBeNull();
+    expect(h.seen.MadeYoursStrip.onRevert).toBeDefined();
+    const toast = h.showToast.mock.calls.find((call) => call[2]?.action?.label === 'madeYours.always');
+    await doing(() => toast![2].action.onPress());
+    expect(h.saveKitchen).toHaveBeenCalledWith(expect.objectContaining({ autoApplyOnExtract: true }));
+  });
+
+  it('invites a cook with nothing set up, until they close it', async () => {
+    h.inviteClosed.mockResolvedValue(false);
+    await open({ translated: false });
+    expect(h.seen.MadeYoursStrip.offer).toMatchObject({ trackId: 'recipe.made_yours.invite' });
+    await doing(() => h.seen.MadeYoursStrip.offer.onDismiss());
+    expect(h.seen.MadeYoursStrip.offer).toBeNull();
+  });
+
+  describe('learning from notes', () => {
+    const other = { id: 'r2', cook_note: 'less cream next time', ingredients: [{ name: 'cream' }] };
+    const note = async (text: string) => {
+      await render(<RecipeView recipe={english} recipeId="r1" onCookedChange={vi.fn()} />);
+      await act(async () => {});
+      await doing(() => h.seen.CookedNoteModal.onSave(text));
+    };
+
+    it('asks once the same note is on a second recipe, and keeps it after a yes', async () => {
+      h.library = [other];
+      await note('Less cream');
+      expect(h.askConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'madeYours.askLess' }));
+      expect(h.saveKitchen).toHaveBeenCalledWith(expect.objectContaining({ tweaks: [{ kind: 'less', food: 'cream' }] }));
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    });
+
+    it('remembers a no, and changes nothing', async () => {
+      h.library = [other];
+      h.askConfirm.mockResolvedValue(false);
+      await note('Less cream');
+      expect(h.declineTweak).toHaveBeenCalledOnce();
+      expect(h.saveKitchen).not.toHaveBeenCalled();
+    });
+
+    it('asks nothing after one note', async () => {
+      await note('Less cream');
+      expect(h.askConfirm).not.toHaveBeenCalled();
+    });
   });
 });
 
