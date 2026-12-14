@@ -16,7 +16,7 @@
 import { refundDailyAiUsage } from '../_shared/core/dailyAiUsage.ts';
 import { handler, HttpError } from '../_shared/core/handler.ts';
 import type { Db } from '../_shared/core/supabaseAdmin.ts';
-import { planRecipeEdit } from '../_shared/recipes/recipeEditPlan.ts';
+import { keepPartsUnknownToApp, planRecipeEdit } from '../_shared/recipes/recipeEditPlan.ts';
 import {
   beforeOf,
   contentColumns,
@@ -85,9 +85,14 @@ handler(
       const existing = request.mode === 'edit' ? await loadOwnRecipe(admin, user.id, request.recipe_id) : null;
       if (request.mode === 'edit' && !existing) throw notFound;
 
+      const before = existing ? beforeOf(existing) : null;
+      const content = before && request.mode === 'edit'
+        ? keepPartsUnknownToApp(request.content, before, request.ingredient_sources)
+        : request.content;
+
       const plan = await planRecipeEdit({
-        before: existing ? beforeOf(existing) : null,
-        after: request.content,
+        before,
+        after: content,
         lockedFields: request.locked_fields,
         ...(request.mode === 'edit'
           ? { stepSources: request.step_sources, ingredientSources: request.ingredient_sources }
@@ -105,7 +110,7 @@ handler(
       const pending = pendingAfterSave(request.content, request.locked_fields, plan.recalculate, existing);
       const reservation = pending.length ? await reserveRecipeEdit(admin, user.id) : null;
       const startedAt = reservation?.ok ? new Date().toISOString() : null;
-      const columns = contentColumns(request.content, request.locked_fields, pending, plan.amountRows);
+      const columns = contentColumns(content, request.locked_fields, pending, plan.amountRows);
       const recalc = { recalc_pending: pending, recalc_started_at: startedAt };
 
       const saved = request.mode === 'edit'

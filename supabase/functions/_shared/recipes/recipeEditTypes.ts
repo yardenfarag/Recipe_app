@@ -8,6 +8,7 @@
  */
 
 import type { RecipeAppliance } from './enrich/appliances.ts';
+import { cleanPart } from './ingredientAmounts.ts';
 
 export type { RecipeAppliance };
 
@@ -47,6 +48,8 @@ export interface IngredientAmount {
 }
 
 export interface Ingredient {
+  /** The heading it is listed under. In a request, "" means none and a missing one is an app that doesn't know parts. */
+  part?: string;
   name: string;
   quantity: number;
   unit: string;
@@ -220,6 +223,7 @@ function parseIngredient(value: unknown): Ingredient {
   const metric = amount(item.metric);
   const spoons = amount(item.spoons);
   return {
+    ...(typeof item.part === 'string' ? { part: cleanPart(item.part) ?? '' } : {}),
     name: str(item.name),
     quantity: num(item.quantity),
     unit: str(item.unit).slice(0, 40),

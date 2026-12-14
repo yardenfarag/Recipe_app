@@ -1,5 +1,5 @@
 import { HttpError } from '../core/httpError.ts';
-import { parseIngredientAmount } from './ingredientAmounts.ts';
+import { cleanPart, parseIngredientAmount } from './ingredientAmounts.ts';
 import { isTranslateLanguageCode, type TranslateRecipeInput } from './translateRecipe.ts';
 
 export const MAX_TRANSLATE_BODY_BYTES = 64_000;
@@ -15,6 +15,7 @@ interface RequestBody {
   recipe?: {
     title?: string;
     ingredients?: {
+      part?: string;
       name?: string;
       quantity?: number;
       unit?: string;
@@ -88,6 +89,7 @@ export function parseTranslateRequest(raw: unknown): TranslateRecipeInput {
       const metric = parseIngredientAmount(i.metric);
       const spoons = parseIngredientAmount(i.spoons);
       return {
+        ...(cleanPart(i.part) ? { part: cleanPart(i.part) } : {}),
         name: i.name!.trim(),
         quantity: Number(i.quantity),
         unit: typeof i.unit === 'string' ? i.unit.trim() : '',

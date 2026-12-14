@@ -7,6 +7,8 @@ export const RECIPE_LIMITS = {
   titleChars: 120,
   ingredients: 60,
   ingredientNameChars: 100,
+  /** The heading an ingredient is listed under ("For the sauce"). */
+  ingredientPartChars: 60,
   quantityMax: 10_000,
   steps: 40,
   stepChars: 800,
@@ -98,6 +100,7 @@ export function fitRecipeToLimits<T extends LimitedFields>(recipe: T): T {
         ...(typeof item.name === 'string'
           ? { name: truncateChars(item.name, L.ingredientNameChars) }
           : {}),
+        ...(typeof item.part === 'string' ? { part: truncateChars(item.part, L.ingredientPartChars) } : {}),
         quantity: Number.isFinite(quantity) ? Math.min(Math.max(quantity, 0), L.quantityMax) : 0,
       };
     });

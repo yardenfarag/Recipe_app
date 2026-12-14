@@ -7,6 +7,7 @@ import {
 import { generateLlmJson } from '../llm/llmClient.ts';
 import { sanitizeLlmText } from '../llm/llmClient.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
+import { cleanPart } from './ingredientAmounts.ts';
 import { assertTranslationIdentity } from './translationIntegrity.ts';
 import { glossaryFor } from './translationGlossary.ts';
 
@@ -138,10 +139,18 @@ const TRANSLATE_SCHEMA = {
   required: ['title', 'ingredients', 'instructions'],
 };
 
+/** The same, for a recipe whose ingredient list has headings. */
+const TRANSLATE_WITH_PARTS_SCHEMA = {
+  ...TRANSLATE_SCHEMA,
+  properties: { ...TRANSLATE_SCHEMA.properties, parts: { type: 'array', items: { type: 'string' } } },
+  required: [...TRANSLATE_SCHEMA.required, 'parts'],
+};
+
 export interface TranslateRecipeInput {
   targetLanguage: TranslateLanguageCode;
   title: string;
   ingredients: {
+    part?: string;
     name: string;
     quantity: number;
     unit: string;
@@ -154,6 +163,7 @@ export interface TranslateRecipeInput {
 export interface TranslatedRecipe {
   title: string;
   ingredients: {
+    part?: string;
     name: string;
     quantity: number;
     unit: string;
@@ -166,6 +176,7 @@ export interface TranslatedRecipe {
 
 interface TranslatedRecipeJson {
   title: string;
+  parts?: unknown;
   ingredients: { i: number; name: string; unit: string }[];
   instructions: { i: number; text: string }[];
 }
@@ -187,6 +198,25 @@ export function translateTimeouts(kind: TranslateTaskKind): { timeoutMs: number;
     : { timeoutMs: REQUEST_TIMEOUT_MS };
 }
 
+/** The headings in the ingredient list, each once, in order. */
+function partsOf(input: Pick<TranslateRecipeInput, 'ingredients'>): string[] {
+  return [...new Set(input.ingredients.flatMap((i) => (i.part ? [i.part] : [])))];
+}
+
+/**
+ * Each heading's translation. A heading left out, or given the same words as another, keeps its own: the headings
+ * still have to tell the parts apart, and a recipe isn't worth failing over one.
+ */
+function translatedParts(sources: string[], answer: unknown): Map<string, string> {
+  const answers = Array.isArray(answer) && answer.length === sources.length ? answer.map(cleanPart) : [];
+  return new Map(
+    sources.map((source, i) => {
+      const part = answers[i];
+      return [source, part && answers.indexOf(part) === answers.lastIndexOf(part) ? part : source];
+    }),
+  );
+}
+
 export async function translateRecipeWithLlm(
   input: TranslateRecipeInput,
   options: {
@@ -201,7 +231,7 @@ export async function translateRecipeWithLlm(
   const { data: parsed, usage } = await generateLlmJson<TranslatedRecipeJson>({
     systemPrompt: SYSTEM_PROMPT,
     parts: [{ text }],
-    responseSchema: TRANSLATE_SCHEMA,
+    responseSchema: partsOf(input).length > 0 ? TRANSLATE_WITH_PARTS_SCHEMA : TRANSLATE_SCHEMA,
     ...translateTimeouts(options.kind ?? 'translate'),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     kind: options.kind ?? 'translate',
@@ -219,6 +249,7 @@ export async function translateRecipeWithLlm(
   // checks alone cannot detect same-length reordering by the model.
   assertTranslationIdentity(input.ingredients.length, input.instructions.length, ingredients, instructions);
 
+  const parts = translatedParts(partsOf(input), parsed.parts);
   const translatedIngredients = input.ingredients.map((source, index) => {
     const translated = ingredients[index];
     const name = sanitizeLlmText(translated?.name ?? '').trim();
@@ -229,7 +260,9 @@ export async function translateRecipeWithLlm(
     // The model's unit as given: "" is its answer for a count ("1 lemon"), not a gap to fill with the source unit.
     const rawUnit = sanitizeLlmText(typeof translated?.unit === 'string' ? translated.unit : '');
     const unit = resolveTranslatedUnit(sourceUnit, rawUnit, input.targetLanguage, source.quantity);
+    const part = source.part ? (parts.get(source.part) ?? source.part) : undefined;
     return {
+      ...(part ? { part } : {}),
       name: nameWithoutUnit(name, unit),
       quantity: source.quantity,
       unit,
@@ -350,7 +383,15 @@ function buildTextContext(
     input.targetLanguage,
   );
   if (glossary.length > 0) lines.push(`\n--- GLOSSARY ---\n${glossary.join('\n')}`);
-  lines.push(`\nTitle: ${input.title}`, '\n--- INGREDIENTS ---');
+  lines.push(`\nTitle: ${input.title}`);
+  const parts = partsOf(input);
+  if (parts.length > 0) {
+    lines.push(
+      `\nThe ingredient list has ${parts.length} headings. Return "parts": each one translated as a short heading, in this order:`,
+      ...parts.map((part, i) => `${i + 1}. ${part}`),
+    );
+  }
+  lines.push('\n--- INGREDIENTS ---');
 
   for (const [index, ing] of input.ingredients.entries()) {
     const usual = usualNames?.get(index);
