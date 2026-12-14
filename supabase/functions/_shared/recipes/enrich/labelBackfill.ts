@@ -1,9 +1,9 @@
 /**
- * One batch of a label backfill: the admin functions that fill a label (diets and foods, or courses) on Hub cards and
- * Library recipes not checked yet. A row is pending while its label is null.
+ * One batch of a label backfill: the admin functions that fill a label (diets and foods, courses, or the notes on what
+ * looks wrong) on Hub cards and Library recipes not checked yet. A row is pending while its label is null.
  *
  * The database and the check are passed in, so the batch logic is tested without a network or a database
- * (labelBackfill_test.ts). backfill-diets and backfill-courses wire in Supabase.
+ * (labelBackfill_test.ts). backfill-diets, backfill-courses and backfill-checks wire in Supabase.
  */
 
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';

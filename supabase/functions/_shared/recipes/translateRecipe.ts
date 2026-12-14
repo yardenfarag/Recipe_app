@@ -25,6 +25,8 @@ export const BACKGROUND_ATTEMPT_TIMEOUT_MS = 22_000;
  * and 15 steps took terra 23-31 s and its fallback 40 s on 14 Dec 2026, so it failed every time with the limits above.
  */
 export const BACKFILL_TRANSLATE_TIMEOUTS = { timeoutMs: 100_000, attemptTimeoutMs: 50_000 };
+/** Supabase stops an Edge Function 150 s after its request came in (free plan), background work included. */
+const BACKGROUND_DEADLINE_MS = 145_000;
 const MAX_OUTPUT_TOKENS = 8_192;
 
 export const TRANSLATE_LANGUAGE_CODES = ['en', 'es', 'he', 'ru', 'ar', 'de', 'fr'] as const;
@@ -202,6 +204,19 @@ export function translateTimeouts(kind: TranslateTaskKind): { timeoutMs: number;
   return kind === 'translate_background'
     ? { timeoutMs: REQUEST_TIMEOUT_MS, attemptTimeoutMs: BACKGROUND_ATTEMPT_TIMEOUT_MS }
     : { timeoutMs: REQUEST_TIMEOUT_MS };
+}
+
+/**
+ * The limits for a translation made after the answer to a request that came in at `startedAt` (PIN-231). A quick import
+ * leaves a long recipe the backfill's time. One that used most of its 150 s gets the usual 45 s, as it may still finish.
+ */
+export function translateTimeoutsAfterAnswer(
+  startedAt: number,
+  now = Date.now(),
+): { timeoutMs: number; attemptTimeoutMs: number } {
+  const leftMs = startedAt + BACKGROUND_DEADLINE_MS - now;
+  const timeoutMs = Math.min(BACKFILL_TRANSLATE_TIMEOUTS.timeoutMs, Math.max(REQUEST_TIMEOUT_MS, leftMs));
+  return { timeoutMs, attemptTimeoutMs: Math.floor(timeoutMs / 2) };
 }
 
 /** The headings in the ingredient list, each once, in order. */

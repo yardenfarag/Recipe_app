@@ -28,6 +28,7 @@ import {
   type TranslatedRecipe,
   translateRecipeWithLlm,
   type TranslateRecipeInput,
+  translateTimeoutsAfterAnswer,
 } from '../translateRecipe.ts';
 import {
   type AppLanguage,
@@ -170,8 +171,13 @@ export async function translationsAfterExtract(
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
-/** The Supabase side of the step. */
-export function supabaseTranslationsOnSaveDeps(admin: Db, recipe: StoredRecipeText, userId: string | null): TranslationsOnSaveDeps {
+/** The Supabase side of the step. `startedAt`: when the request came in, as the translations share its time limit. */
+export function supabaseTranslationsOnSaveDeps(
+  admin: Db,
+  recipe: StoredRecipeText,
+  userId: string | null,
+  startedAt: number,
+): TranslationsOnSaveDeps {
   return {
     async readCard(cardId) {
       const { data: card, error } = await admin
@@ -198,8 +204,14 @@ export function supabaseTranslationsOnSaveDeps(admin: Db, recipe: StoredRecipeTe
       }
       return { id: card.id, text: card, translations };
     },
-    translate: async (input) =>
-      translateRecipeWithLlm(input, { kind: 'translate_background', usualNames: await usualIngredientNames(admin, input) }),
+    translate: async (input) => {
+      const usualNames = await usualIngredientNames(admin, input);
+      return translateRecipeWithLlm(input, {
+        kind: 'translate_background',
+        usualNames,
+        timeouts: translateTimeoutsAfterAnswer(startedAt),
+      });
+    },
     async saveCard(cardId, language, content) {
       // Replaces only an older translator's row: readCard left the current ones out.
       const { error } = await admin.from('recipe_card_translations').upsert({
@@ -240,9 +252,10 @@ export async function translateExtractedRecipe(
   recipe: StoredRecipeText,
   cook: ExtractingCook,
   full: boolean,
+  startedAt: number,
 ): Promise<void> {
   if (!full) return;
-  await translateAndLog(admin, decision, recipe, cook);
+  await translateAndLog(admin, decision, recipe, cook, startedAt);
 }
 
 /**
@@ -254,8 +267,9 @@ export async function translateAdaptedRecipe(
   admin: Db,
   recipe: StoredRecipeText,
   cook: { userId: string; appLanguage: AppLanguage },
+  startedAt: number,
 ): Promise<void> {
-  await translateAndLog(admin, null, recipe, cook);
+  await translateAndLog(admin, null, recipe, cook, startedAt);
 }
 
 /** `decision` is null for an adapted recipe, which never goes to the Hub. */
@@ -264,11 +278,13 @@ async function translateAndLog(
   decision: HubPublishDecision | null,
   recipe: StoredRecipeText,
   cook: ExtractingCook,
+  startedAt: number,
 ): Promise<void> {
   const { userId } = cook;
   const started = Date.now();
   try {
-    const outcome = await translationsAfterExtract(decision, recipe, cook, supabaseTranslationsOnSaveDeps(admin, recipe, userId));
+    const deps = supabaseTranslationsOnSaveDeps(admin, recipe, userId, startedAt);
+    const outcome = await translationsAfterExtract(decision, recipe, cook, deps);
     if (outcome.cardLanguages.length === 0 && outcome.cookLanguages.length === 0 && outcome.failed.length === 0) return;
     const made = outcome.cardLanguages.length + outcome.cookLanguages.length;
     await logUsageEvent(admin, {

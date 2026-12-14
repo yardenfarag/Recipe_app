@@ -1269,7 +1269,7 @@ async function extractRecipe(
         // PIN-205). Side by side: neither needs the other, and both must finish within the background time limit.
         await Promise.all([
           labelExtractedRecipe(admin, decision, recipe, userId ?? null, status === 'full'),
-          translateExtractedRecipe(admin, decision, recipe, { userId: userId ?? null, appLanguage }, status === 'full'),
+          translateExtractedRecipe(admin, decision, recipe, { userId: userId ?? null, appLanguage }, status === 'full', started),
         ]);
       };
       const publishing = publishToHub().catch((error) =>
