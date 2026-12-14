@@ -53,6 +53,8 @@ export interface HubRecipeSnapshot {
   source_language?: string | null;
   /** ADR 017: null = not analysed. */
   appliances?: unknown;
+  /** PIN-231: what looks wrong in it, from the card's own check. null = not checked. */
+  check_notes?: unknown;
 }
 
 export function isHubPlatform(value: string | null | undefined): value is HubPlatform {
@@ -175,6 +177,7 @@ export function hubCardToExtractRecipe(card: Record<string, unknown>): HubRecipe
     tags: Array.isArray(card.tags) ? (card.tags as string[]) : [],
     source_language: typeof card.source_language === 'string' ? card.source_language : 'en',
     appliances: recipeAppliancesOf(card),
+    check_notes: Array.isArray(card.check_notes) ? card.check_notes : null,
   };
 }
 

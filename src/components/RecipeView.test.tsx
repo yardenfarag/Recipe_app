@@ -62,7 +62,7 @@ vi.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 
 vi.mock('@/components/MeasurementToggle', () => ({ MeasurementToggle: h.standIn('MeasurementToggle') }));
 vi.mock('@/components/AddToCollectionModal', () => ({ AddToCollectionModal: h.standIn('AddToCollectionModal') }));
@@ -812,6 +812,25 @@ describe('marking a recipe cooked (PIN-193)', () => {
 
       await rerender(view({ ...mine, cook_photo_is_cover: true }, photo({ url: 'https://x/mine.jpg', isCover: true })));
       expect(h.seen.RecipeHero).toMatchObject({ imageUrl: 'https://x/mine.jpg', aiGenerated: false });
+    });
+  });
+
+  describe('notes on what looks wrong (PIN-231)', () => {
+    const check_notes = [{ kind: 'missing_heat', message: 'How hot?' }];
+    const dismiss = 'recipe.check_notes.dismiss';
+
+    it('can be put away on a saved recipe', async () => {
+      const onDismissNotes = vi.fn();
+      await render(<RecipeView recipe={{ ...english, check_notes } as Recipe} recipeId="r1" onDismissNotes={onDismissNotes} />);
+      await doing(() => h.buttons[dismiss]());
+      expect(onDismissNotes).toHaveBeenCalledOnce();
+    });
+
+    it('have no button on a recipe that is not saved, and none without notes', async () => {
+      const { rerender } = await render(<RecipeView recipe={{ ...english, check_notes } as Recipe} />);
+      expect(h.buttons[dismiss]).toBeUndefined();
+      await rerender(<RecipeView recipe={{ ...english, check_notes: [] } as Recipe} recipeId="r1" onDismissNotes={vi.fn()} />);
+      expect(h.buttons[dismiss]).toBeUndefined();
     });
   });
 

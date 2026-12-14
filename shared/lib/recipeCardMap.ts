@@ -23,6 +23,7 @@ export function recipeCardToExtracted(card: RecipeCard): ExtractedRecipe {
     tags: card.tags ?? [],
     source_language: card.source_language ?? 'en',
     appliances: card.appliances ?? null,
+    check_notes: card.check_notes ?? null,
   };
 }
 
@@ -48,6 +49,7 @@ export function recipeCardToListRecipe(card: RecipeCard): Recipe {
     tags: card.tags ?? [],
     source_language: card.source_language ?? 'en',
     appliances: card.appliances ?? null,
+    check_notes: card.check_notes ?? null,
     created_at: card.created_at,
     ...(card.display_title ? { display_title: card.display_title } : {}),
   };

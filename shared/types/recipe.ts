@@ -75,6 +75,16 @@ export interface Ingredient {
   spoons?: IngredientAmount;
 }
 
+/** Something in the recipe that looks wrong (PIN-231), as the server's check stores it. Read it with `recipeNotesIn`. */
+export interface RecipeCheckNote {
+  /** What it is about: missing_heat, missing_steps, amount… (CHECK_KINDS on the server). */
+  kind: string;
+  /** In the recipe's language. */
+  message: string;
+  /** By app language. */
+  translations?: Record<string, string>;
+}
+
 export interface Instruction {
   step: number;
   text: string;
@@ -125,6 +135,8 @@ export interface Recipe {
   diets?: string[] | null;
   /** When to serve it to guests (PIN-224). null or absent = not checked yet, [] = checked and no course fits. */
   courses?: RecipeCourse[] | null;
+  /** What looks wrong in it (PIN-231). null or absent = not checked, or changed since; [] = nothing to say, or dismissed. */
+  check_notes?: RecipeCheckNote[] | null;
   /** Short lowercase labels (cuisine, meal, dish type, etc.) for browsing / trends. */
   tags?: string[];
   missing_fields?: string[];

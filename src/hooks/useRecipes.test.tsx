@@ -39,6 +39,7 @@ vi.mock('@shared/lib/supabase/recipes', () => ({
   renameRecipe: vi.fn(),
   setRecipeTags: vi.fn(),
   deleteRecipe: vi.fn(),
+  dismissRecipeNotes: vi.fn(),
 }));
 
 const recipe = (id: string): Recipe =>

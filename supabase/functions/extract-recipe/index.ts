@@ -120,6 +120,7 @@ import { fetchWebRecipeMeta } from '../_shared/extraction/webRecipe.ts';
 import { pageReadLogger, type PageReadEvent } from '../_shared/extraction/pageReader.ts';
 import { fetchYouTubeMeta } from '../_shared/extraction/sources/youtube.ts';
 import { labelExtractedRecipe } from '../_shared/recipes/enrich/recipeLabelsOnSave.ts';
+import { keepRecipeNotes, startRecipeCheck } from '../_shared/recipes/enrich/recipeNotes.ts';
 import { translateExtractedRecipe } from '../_shared/recipes/enrich/recipeTranslationsOnSave.ts';
 import {
   findRecipeCard,
@@ -1019,6 +1020,9 @@ async function extractRecipe(
               metadata: { parts_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
             };
           });
+    // Does it make sense (PIN-231)? Runs next to the calls below, and nothing waits for it: notes found by the time the
+    // answer goes out go with it, later ones are put on the saved recipe.
+    const checking = isPartial ? null : startRecipeCheck(llmRecipe);
     const [{ appliances, metadata: applianceMetadata }, estimates, withHeadings] = await timer.time('enrich_ms', () =>
       Promise.all([
         isPartial
@@ -1204,6 +1208,8 @@ async function extractRecipe(
       }
     }
 
+    const checkNotes = checking?.found() ?? null;
+
     // Written after the answer has gone out (afterResponse): the row is complete here, and the app isn't waiting
     // on it.
     await afterResponse(logUsageEvent(admin, {
@@ -1245,11 +1251,13 @@ async function extractRecipe(
       // checks (PIN-83, PIN-224), each a model call. All run after the response, so they never slow the
       // extract down; the user's own recipe doesn't depend on them. Every full or partial
       // extraction logs whether it went to the Hub and why not (a `hub_publish` row).
-      const publishToHub = async () => {
-        const publishStarted = Date.now();
-        const decision: HubPublishDecision = userId && !(await userContributesToHub(admin, userId))
+      const publishStarted = Date.now();
+      const deciding = (async (): Promise<HubPublishDecision> =>
+        userId && !(await userContributesToHub(admin, userId))
           ? { status: 'skipped', reason: 'opted_out' }
-          : await publishRecipeCard(admin, recipe, meta?.contentId ?? contentId, { userId });
+          : await publishRecipeCard(admin, recipe, meta?.contentId ?? contentId, { userId }))();
+      const publishToHub = async () => {
+        const decision = await deciding;
         await logHubDecision(admin, decision, {
           userId,
           guestInstallId,
@@ -1267,14 +1275,23 @@ async function extractRecipe(
       const publishing = publishToHub().catch((error) =>
         console.error('[extract-recipe] hub publish failed', error)
       );
-      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(publishing);
-      else await publishing;
+      const keepingNotes = checking
+        ? keepRecipeNotes(admin, checking, recipe, {
+          userId: userId ?? null,
+          guestInstallId,
+          cardId: deciding.then((decision) => (decision.status === 'skipped' ? null : decision.cardId), () => null),
+          inTime: checkNotes !== null,
+        }).catch((error) => console.error('[extract-recipe] recipe notes failed', error))
+        : null;
+      const background = Promise.all([publishing, keepingNotes]);
+      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(background);
+      else await background;
     }
 
     return jsonResponse({
       status,
       platform,
-      recipe,
+      recipe: checkNotes ? { ...recipe, check_notes: checkNotes } : recipe,
       tokens_charged: userId && !isPartial ? 1 : 0,
       ...quotaFields(snapshot),
       guest_extracts_remaining: guestRemaining,

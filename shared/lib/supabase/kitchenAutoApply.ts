@@ -51,6 +51,8 @@ export async function applyKitchenOnExtract(
         nutrition: adapted.recipe.nutrition ?? null,
         // ADR 017: present only when the adaptation changed the steps.
         ...(adapted.recipe.appliances !== undefined ? { appliances: adapted.recipe.appliances } : {}),
+        // The notes were about the recipe before this (PIN-231).
+        check_notes: null,
         kitchen_adapted_summary: adapted.recipe.summary,
         kitchen_original: {
           title: recipe.title,

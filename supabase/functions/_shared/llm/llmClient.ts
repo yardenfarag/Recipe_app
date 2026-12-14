@@ -58,6 +58,7 @@ export type LlmTaskKind =
   | 'hub_moderation'
   | 'recipe_estimates'
   | 'ingredient_parts'
+  | 'recipe_check'
   | 'pantry_scan';
 
 export interface TaskModelConfig {
@@ -126,6 +127,11 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // 14 Dec 2026: Terra gave 208 of them sensible headings with every row placed, at $0.002 and 3.7 s a recipe. Luna
   // put a row in two parts or left one out.
   ingredient_parts: { model: TERRA, fallbacks: [SONNET], reasoning: 'low' },
+  // Does the recipe make sense (PIN-231)? A wrong note costs more than a missed one, so precision decided it
+  // (eval/results/checks.md, 14 Dec 2026): Terra found 60 of 60 known mistakes with 0 wrong notes
+  // on 44 odd but right dishes, and 1 wrong note in the whole Hub (1,064 recipes), at about $0.001 and 1.5 s.
+  // Luna was wrong about 4 of 150 ordinary recipes. Sonnet misses more and is as careful.
+  recipe_check: { model: TERRA, fallbacks: [SONNET], reasoning: 'low' },
   photo: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
   repair: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
   // Reasoning sweep of 7 Dec 2026 (eval/results/reasoning-2026-12-07.md): Sonnet at high won 27 of 28 blind

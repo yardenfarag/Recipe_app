@@ -88,6 +88,17 @@ Eight hand-written recipes (one in Hebrew) × diets, plus three allergy notes an
 
 Code checks are written in `remix.ts`, separately from the server's `remixRules.ts`, so the eval doesn't grade the server with its own code: banned ingredients per diet in the list and in the steps (English and Hebrew, with substitutes such as "vegan butter" or "קמח שקדים" allowed), kosher meat with dairy, allergens from the note, summary vs list (anything the summary or key_swaps says is gone must not still be listed; a take's removed[], which the app doesn't show, and a noun copied into the unit field, which is cosmetic, are reported but left out of the rule pass), amounts, servings, steps present, the answer in the recipe's language, and goal checks (low-carb lists fewer carb items, high-protein adds a protein source, Mediterranean uses olive oil). Gemini 3.1 Pro judges every case and Opus 5.5 the core ones, all candidates of a case side by side and blind, from 1 to 5 on swaps, steps, dish identity and goal (and take diversity in the takes pipeline). Every run appends its rows to the history table in `results/remix.md`. The 2 Dec 2026 bake-off (7 models, findings at the top of `results/remix.md`) cost about $4: $1.95 candidates, $2.15 judges; a takes run costs about $0.05 a case with GPT-6.2 Sol. It stops at once on a 402/403 from OpenRouter. Scorer tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/remix_test.ts`.
 
+## Recipe check (PIN-231)
+
+```bash
+deno checks --runs=2                 # 30 recipes with a known mistake and 22 odd but right ones, through the production check
+deno checks --set=holdout            # only the cases the prompt wasn't tuned on; --only=<id part>
+deno checks --model=<slug>@low       # another model
+deno checks --sample=300 --seed=7    # random Hub recipes: read the notes by hand, that is the false-alarm rate that counts
+```
+
+Scored in code: a mistake counts as found when a note names its row, its step or its kind, and any note on a right dish is a false alarm. The Hub's recipes are read once into `private/checks.json` and are not in git: they belong to their authors. Delete the file to read them again. Findings and numbers: `results/checks.md`. The 52 cases twice cost about $0.10, a sample of 300 about $0.25. Scorer tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/checks_test.ts`.
+
 ## Layout
 
 | Path | In git | What |
@@ -98,6 +109,7 @@ Code checks are written in `remix.ts`, separately from the server's `remixRules.
 | `cases/invent.json` | yes | Invent prompts |
 | `cases/appliances.json` | yes | Appliances cases with hand labels (PIN-26) |
 | `cases/courses.json` | yes | Hub recipes with hand-labelled courses (PIN-224) |
+| `cases/checks.json` | yes | Recipes with a known mistake and odd but right dishes, by Hub slug (PIN-231) |
 | `cases/translate.json` | yes | Translation cases with hand labels (PIN-53) |
 | `cases/nutrition.json` | yes | Nutrition cases with hand-worked references (PIN-80) |
 | `cases/pantry.json` | yes | Pantry photos with hand labels (PIN-181) |

@@ -1576,6 +1576,7 @@ export type Database = {
           calories: number | null
           canonical_key: string
           canonical_url: string
+          check_notes: Json | null
           contains: string[] | null
           cost_estimate: string | null
           courses: string[] | null
@@ -1611,6 +1612,7 @@ export type Database = {
           calories?: number | null
           canonical_key: string
           canonical_url: string
+          check_notes?: Json | null
           contains?: string[] | null
           cost_estimate?: string | null
           courses?: string[] | null
@@ -1646,6 +1648,7 @@ export type Database = {
           calories?: number | null
           canonical_key?: string
           canonical_url?: string
+          check_notes?: Json | null
           contains?: string[] | null
           cost_estimate?: string | null
           courses?: string[] | null
@@ -1718,6 +1721,8 @@ export type Database = {
       }
       recipe_diets_pending: {
         Row: {
+          check_notes: Json | null
+          check_words: Json | null
           courses: string[] | null
           created_at: string
           diets: string[] | null
@@ -1725,6 +1730,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          check_notes?: Json | null
+          check_words?: Json | null
           courses?: string[] | null
           created_at?: string
           diets?: string[] | null
@@ -1732,6 +1739,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          check_notes?: Json | null
+          check_words?: Json | null
           courses?: string[] | null
           created_at?: string
           diets?: string[] | null
@@ -1956,6 +1965,7 @@ export type Database = {
           appliances: Json | null
           calories: number | null
           calories_reasoning: string | null
+          check_notes: Json | null
           cook_count: number
           cook_note: string | null
           cook_photo_is_cover: boolean
@@ -1999,6 +2009,7 @@ export type Database = {
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
+          check_notes?: Json | null
           cook_count?: number
           cook_note?: string | null
           cook_photo_is_cover?: boolean
@@ -2042,6 +2053,7 @@ export type Database = {
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
+          check_notes?: Json | null
           cook_count?: number
           cook_note?: string | null
           cook_photo_is_cover?: boolean
@@ -2627,6 +2639,7 @@ export type Database = {
           calories: number | null
           canonical_key: string
           canonical_url: string
+          check_notes: Json | null
           contains: string[] | null
           cost_estimate: string | null
           courses: string[] | null
@@ -2695,6 +2708,7 @@ export type Database = {
           calories: number | null
           canonical_key: string
           canonical_url: string
+          check_notes: Json | null
           contains: string[] | null
           cost_estimate: string | null
           courses: string[] | null
@@ -2970,6 +2984,16 @@ export type Database = {
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
+      }
+      remember_recipe_check: {
+        Args: {
+          p_card_id?: string
+          p_ingredients: Json
+          p_instructions: Json
+          p_notes: Json
+          p_user_id?: string
+        }
+        Returns: number
       }
       remember_recipe_diets: {
         Args: { p_diets: string[]; p_ingredients: Json; p_user_id: string }

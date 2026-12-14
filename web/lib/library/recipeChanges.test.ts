@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Recipe } from "@shared/types/recipe";
 
-const server = vi.hoisted(() => ({ deleteRecipe: vi.fn(), renameRecipe: vi.fn(), setRecipeFavorite: vi.fn(), setRecipeTags: vi.fn() }));
+const server = vi.hoisted(() => ({ deleteRecipe: vi.fn(), dismissRecipeNotes: vi.fn(), renameRecipe: vi.fn(), setRecipeFavorite: vi.fn(), setRecipeTags: vi.fn() }));
 const upsertRecipeTranslation = vi.hoisted(() => vi.fn());
 vi.mock("@shared/lib/supabase/recipes", () => server);
 vi.mock("@shared/lib/supabase/recipeTranslations", () => ({ upsertRecipeTranslation }));
@@ -61,6 +61,19 @@ describe("changes to a recipe (PIN-199)", () => {
     await save;
     expect(queue).toHaveBeenCalledOnce();
     expect(server.setRecipeTags).toHaveBeenCalledWith("a", ["quick"]);
+  });
+
+  it("puts the notes on what looks wrong away at once, and shows them again when that fails", async () => {
+    const check_notes = [{ kind: "missing_heat", message: "How hot?" }];
+    const noted = recipe("a", { check_notes });
+    await recipeChanges.dismissNotes(noted);
+    expect(server.dismissRecipeNotes).toHaveBeenCalledWith("a");
+    expect(shown("a")?.check_notes).toEqual([]);
+    server.dismissRecipeNotes.mockRejectedValueOnce(offline);
+    const failing = recipeChanges.dismissNotes(noted);
+    expect(shown("a")?.check_notes).toEqual([]);
+    await expect(failing).rejects.toBe(offline);
+    expect(shown("a")?.check_notes).toEqual(check_notes);
   });
 
   it("takes a deleted recipe out at once, and puts it back where it was when that fails", async () => {

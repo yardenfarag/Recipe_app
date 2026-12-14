@@ -100,6 +100,7 @@ import { originalLink } from '@/lib/openOriginal';
 import { recordCookForReviewPrompt } from '@/lib/reviewPrompt';
 import { getCalorieDisplay } from '@shared/lib/recipeCalories';
 import { getNutritionDisplay } from '@shared/lib/recipeNutrition';
+import { recipeNotesIn } from '@shared/lib/recipeNotes';
 import { recipeHasSource, recipeIsInvented, recipeOriginChip } from '@shared/lib/recipeOrigin';
 import { recipeSource } from '@shared/lib/recipeSource';
 import {
@@ -225,6 +226,8 @@ interface RecipeViewProps {
    * The screen's main action in the bottom bar (a preview's Save). "Start cooking" then becomes an icon beside it.
    */
   primaryAction?: { label: string; onPress: () => void; busy?: boolean; trackId: string };
+  /** "Got it" on the notes about what looks wrong (PIN-231). Saved recipes only; without it they stay. */
+  onDismissNotes?: () => void;
   /** "Discard" in the more menu (a preview that isn't saved). */
   onDiscard?: () => void;
   /**
@@ -281,13 +284,15 @@ export function RecipeView({
   onBack,
   topNotice,
   primaryAction,
+  onDismissNotes,
   onDiscard,
   autoStart = null,
   onAutoStarted,
   reveal = false,
   onRevealed,
 }: RecipeViewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const checkNotes = recipeNotesIn(recipe, i18n.language);
   const { user } = useAuth();
   const [planOpen, setPlanOpen] = useState(false);
   const { colors, scheme } = useThemePreference();
@@ -1867,6 +1872,31 @@ export function RecipeView({
                       {t('avoid.checkLabels')}
                     </Text>
                   ) : null}
+                </RecipeNotice>
+              ) : null}
+
+              {checkNotes.length > 0 ? (
+                <RecipeNotice
+                  testID="check-notes"
+                  tone="warning"
+                  icon="eye-outline"
+                  title={t('recipe.notesTitle')}
+                  actions={
+                    onDismissNotes ? (
+                      <Button variant="secondary" size="sm" icon="checkmark" trackId="recipe.check_notes.dismiss" onPress={onDismissNotes}>
+                        {t('recipe.notesDismiss')}
+                      </Button>
+                    ) : undefined
+                  }
+                >
+                  {checkNotes.map((note) => (
+                    <Text key={note} variant="bodySmall">
+                      {note}
+                    </Text>
+                  ))}
+                  <Text variant="caption" tone="muted">
+                    {t('recipe.notesHint')}
+                  </Text>
                 </RecipeNotice>
               ) : null}
 

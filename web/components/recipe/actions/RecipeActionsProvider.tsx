@@ -18,6 +18,7 @@ import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { kitchenInstruction } from "@shared/lib/kitchenProfile";
 import { tweakToAsk, type NoteTweak } from "@shared/lib/noteTweaks";
 import { isRecipeLanguageCode, type RecipeLanguageCode } from "@shared/lib/recipeLanguages";
+import { watchForLateNotes } from "@shared/lib/recipeNotes";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 import { applianceWorkaroundInstruction, checkKitchen } from "@shared/lib/ownedAppliances";
@@ -298,6 +299,20 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     recipeChanges.tag(recipe, normalizeRecipeTags(tags), queue.run).catch(() => showToast(t("tags.saveFailed"), "error"));
   }
 
+  function dismissNotes() {
+    recipeChanges.dismissNotes(recipe).catch(() => showToast(t("recipe.saveFailedTitle"), "error"));
+  }
+
+  // A recipe opened right after its import: the check may finish a moment later (PIN-231).
+  const recipeLatest = useRef(recipe);
+  useEffect(() => {
+    recipeLatest.current = recipe;
+  });
+  useEffect(
+    () => watchForLateNotes(recipeLatest.current, (check_notes) => replaceRecipe((current) => (current.check_notes ? current : { ...current, check_notes }))),
+    [recipe.id, replaceRecipe],
+  );
+
   async function translate(language: RecipeLanguageCode): Promise<TranslateOutcome> {
     const outcome = await translateRecipeTo(recipe, language);
     if (outcome.status === "source") setView({ kind: "source" });
@@ -363,6 +378,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     markCooked,
     cookPhoto: cookPhoto.photo,
     revert,
+    dismissNotes,
     showOriginalLanguage,
     translateToAppLanguage,
   };
