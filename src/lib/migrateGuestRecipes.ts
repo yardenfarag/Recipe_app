@@ -43,6 +43,7 @@ export async function migrateGuestRecipesToSupabase(
       platform: recipe.platform,
       image_url: recipe.image_url,
       source_video_url: recipe.source_video_url,
+      ai_label: recipe.ai_label ?? null,
       ingredients: recipe.ingredients,
       instructions: recipe.instructions,
       servings: recipe.servings,

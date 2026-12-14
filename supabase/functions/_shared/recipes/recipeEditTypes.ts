@@ -7,6 +7,7 @@
  * shapes; the hard limits (lengths, counts, ranges) run in recipeEditPlan.ts.
  */
 
+import { type AiLabel, readAiLabel } from '../extraction/platformMeta.ts';
 import type { RecipeAppliance } from './enrich/appliances.ts';
 import { cleanPart } from './ingredientAmounts.ts';
 
@@ -117,6 +118,8 @@ export interface RecipeImportSource {
   extraction_source: ImportExtractionSource;
   image_url: string | null;
   source_video_url: string | null;
+  /** PIN-227. null from an app version that doesn't send it. */
+  ai_label: AiLabel | null;
   source_language: string | null;
 }
 
@@ -323,6 +326,7 @@ function parseImportSource(value: unknown): RecipeImportSource | null {
     extraction_source,
     image_url: httpUrl(value.image_url),
     source_video_url: httpUrl(value.source_video_url),
+    ai_label: readAiLabel(value.ai_label),
     source_language: /^[a-z]{2,3}$/.test(language) ? language : null,
   };
 }

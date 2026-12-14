@@ -29,6 +29,8 @@ export interface YouTubeMeta {
   scrapeCredits?: number;
   /** Video length in seconds when available from the Data API or player metadata. */
   durationSeconds?: number;
+  /** YouTube says the video was made with AI (PIN-227). */
+  aiLabel?: 'youtube';
   /** Watch URL for the ladder's video step; unset when the length is unknown. */
   videoUrl?: string;
   topComments: YouTubeComment[];
@@ -88,25 +90,28 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
   const apiKey = Deno.env.get('YOUTUBE_API_KEY');
   const playerPromise = fetchYouTubePlayerMetadata(videoId);
   const captionsPromise = playerPromise.then((player) => resolveCaptions(videoId, player));
+  const aiLabelPromise = fetchYouTubeAiLabel(videoId);
 
   if (!apiKey) {
-    const [player, captions] = await Promise.all([playerPromise, captionsPromise]);
+    const [player, captions, aiLabelled] = await Promise.all([playerPromise, captionsPromise, aiLabelPromise]);
     return {
       topComments: [],
       captions: captions.text,
       scrapeCredits: captions.scrapeCredits,
       durationSeconds: player.durationSeconds,
       videoUrl: youTubeVideoUrlForModel(videoId, player.durationSeconds),
+      ...(aiLabelled ? { aiLabel: 'youtube' as const } : {}),
     };
   }
 
-  // Captions, the snippet, and comments are independent.
-  const [player, captions, { description, title, channelId, thumbnailUrl, durationSeconds }, rawComments] =
+  // Captions, the snippet, comments and the AI label are independent.
+  const [player, captions, { description, title, channelId, thumbnailUrl, durationSeconds }, rawComments, aiLabelled] =
     await Promise.all([
       playerPromise,
       captionsPromise,
       fetchVideoSnippet(videoId, apiKey),
       fetchTopComments(videoId, apiKey),
+      aiLabelPromise,
     ]);
 
   // Surface the creator's own comment(s) first — that's almost always
@@ -128,6 +133,7 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
     scrapeCredits: captions.scrapeCredits,
     durationSeconds: knownDuration,
     videoUrl: youTubeVideoUrlForModel(videoId, knownDuration),
+    ...(aiLabelled ? { aiLabel: 'youtube' as const } : {}),
     topComments,
   };
 }
@@ -212,6 +218,52 @@ interface YouTubePlayerMetadata {
 
 function logNoPlayerCaptions(videoId: string, reason: string, details: Record<string, unknown> = {}): void {
   console.log('[youtube] player has no captions', { videoId, reason, ...details });
+}
+
+/** The label takes under a second. Past this the import goes on without it. */
+const AI_LABEL_TIMEOUT_MS = 4_000;
+
+/** The one part of YouTube's watch page we read. Without this mask the answer is about 400 KB; with it, 1 KB. */
+const HOW_IT_WAS_MADE_MASK = 'engagementPanels.engagementPanelSectionListRenderer.content' +
+  '.structuredDescriptionContentRenderer.items.howThisWasMadeSectionViewModel';
+
+/**
+ * The help page behind "Learn more" in a "Made with AI" label. The same section also says "Auto-dubbed", with another
+ * page (15569972), so the section alone means nothing; the words depend on the language, the number doesn't.
+ */
+const MADE_WITH_AI_HELP_PAGE = /support\.google\.com\/youtube\/answer\/15447836\b/;
+
+/** Whether the watch page's "How this was made" section says the video was made with AI. */
+export function saysMadeWithAi(watchPageJson: string): boolean {
+  return MADE_WITH_AI_HELP_PAGE.test(watchPageJson);
+}
+
+/**
+ * Whether YouTube labels the video "Made with AI" (PIN-227). The Data API has a field for it
+ * (status.containsSyntheticMedia) but returned it for none of 93 videos, labelled ones included (2026-12-14), so this
+ * asks the watch page. False when it can't tell; never throws and never holds up an import for long.
+ */
+async function fetchYouTubeAiLabel(videoId: string): Promise<boolean> {
+  try {
+    const res = await fetch('https://www.youtube.com/youtubei/v1/next?prettyPrint=false', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-FieldMask': HOW_IT_WAS_MADE_MASK },
+      body: JSON.stringify({
+        videoId,
+        context: { client: { clientName: 'WEB', clientVersion: '2.20261201.00.00', hl: 'en', gl: 'US' } },
+      }),
+      signal: AbortSignal.timeout(AI_LABEL_TIMEOUT_MS),
+    });
+    const body = await res.text();
+    if (!res.ok) {
+      console.log('[youtube] AI label not read', { videoId, status: res.status });
+      return false;
+    }
+    return saysMadeWithAi(body);
+  } catch (err) {
+    console.log('[youtube] AI label not read', { videoId, error: err instanceof Error ? err.message : String(err) });
+    return false;
+  }
 }
 
 /**

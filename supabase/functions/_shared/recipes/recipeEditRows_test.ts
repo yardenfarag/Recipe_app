@@ -93,6 +93,7 @@ Deno.test('importColumns keeps the source; a written recipe has none', () => {
     extraction_source: 'web' as const,
     image_url: null,
     source_video_url: null,
+    ai_label: 'tiktok' as const,
     source_language: 'en',
   };
   assertEquals(importColumns(source), {
@@ -101,6 +102,7 @@ Deno.test('importColumns keeps the source; a written recipe has none', () => {
     platform: 'web',
     image_url: null,
     source_video_url: null,
+    ai_label: 'tiktok',
   });
   assertEquals(WRITTEN_COLUMNS, { extraction_source: 'manual', original_url: null, platform: 'unknown' });
 });

@@ -4,6 +4,7 @@
  */
 import type { RecipeClassifyStatus } from '../extraction/classifyRecipe.ts';
 import type { Platform } from '../extraction/platform.ts';
+import type { AiLabel } from '../extraction/platformMeta.ts';
 import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import { normalizeStoredCalories } from './calories.ts';
 import type { RecipeAppliance } from './enrich/appliances.ts';
@@ -19,12 +20,14 @@ export function inventedRecipe(
     platform: Platform;
     imageUrl: string | null;
     sourceVideoUrl: string | null;
+    /** The platform labels the post as made with AI (PIN-227). */
+    aiLabel: AiLabel | null;
     status: RecipeClassifyStatus;
     missingFields: string[];
     appliances: RecipeAppliance[] | null;
   },
 ) {
-  const { language, originalUrl, platform, imageUrl, sourceVideoUrl, status, missingFields, appliances } = opts;
+  const { language, originalUrl, platform, imageUrl, sourceVideoUrl, aiLabel, status, missingFields, appliances } = opts;
   return fitRecipeToLimits({
     title: llmRecipe.title,
     source_language: normalizeLanguageCode(llmRecipe.source_language) || language,
@@ -32,6 +35,7 @@ export function inventedRecipe(
     platform,
     image_url: imageUrl,
     source_video_url: sourceVideoUrl,
+    ai_label: aiLabel,
     ingredients: llmRecipe.ingredients,
     instructions: llmRecipe.instructions,
     servings: llmRecipe.servings > 0 ? llmRecipe.servings : 1,

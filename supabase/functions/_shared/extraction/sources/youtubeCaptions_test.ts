@@ -157,13 +157,13 @@ Deno.test('a video without captions, or a failing transcript call, imports witho
     }
   }));
 
-Deno.test('without a ScrapeCreators key nothing is fetched beyond the player', () =>
+Deno.test('without a ScrapeCreators key only YouTube is asked: the player, and the AI label (aiLabel_test.ts)', () =>
   withEnv({ YOUTUBE_API_KEY: null, SCRAPECREATORS_API_KEY: null }, async () => {
     const stub = stubFetch(() => Response.json(PLAYER_WITHOUT_TRACKS));
     try {
       const meta = await fetchYouTubeMeta(ID);
       assertEquals(meta.captions, undefined);
-      assertEquals(stub.calls.length, 1);
+      assertEquals(stub.calls.map((url) => new URL(url).pathname).sort(), ['/youtubei/v1/next', '/youtubei/v1/player']);
     } finally {
       stub.restore();
     }

@@ -173,7 +173,14 @@ export async function fetchInstagramMeta(url: string): Promise<PlatformMeta> {
     ...(slideUrls.length > 0 ? { slideUrls } : {}),
     durationSeconds,
     contentId: readString(media, 'shortcode') ?? readString(media, 'code') ?? shortcode,
+    ...(hasInstagramAiLabel(media) ? { aiLabel: 'instagram' as const } : {}),
   };
+}
+
+/** Whether Instagram shows its AI label on the post: `ai_label_info` is an object then, and null otherwise. */
+export function hasInstagramAiLabel(media: Record<string, unknown>): boolean {
+  const label = media.ai_label_info;
+  return Boolean(label) && typeof label === 'object';
 }
 
 export async function fetchInstagramMediaWithFallback(

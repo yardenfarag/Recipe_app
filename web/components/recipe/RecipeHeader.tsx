@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { aiLabelPlatform } from "@shared/lib/aiLabel";
 import { COST_I18N_KEYS, COST_TIER_COUNT, costFilledCount } from "@shared/lib/formatCostEstimate";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
@@ -22,6 +23,7 @@ import type { RecipeCollection } from "@shared/types/collection";
 import { CookAlongButton, StartCookingButton } from "@/components/cook/CookBar";
 import { isUpdating, useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { RecipeMoreMenu } from "@/components/recipe/actions/RecipeMoreMenu";
+import { AiLabelTag } from "@/components/recipe/AiLabelTag";
 import { CookHistory } from "@/components/recipe/CookHistory";
 import { NutritionPanel } from "@/components/recipe/NutritionPanel";
 import { useRevealAttributes, useRevealing } from "@/components/recipe/SnapReveal";
@@ -172,6 +174,7 @@ export function RecipeHeader({
 
   const source = recipeSource(recipe);
   const origin = recipeOriginChip(recipe);
+  const aiLabelledBy = aiLabelPlatform(recipe);
   const badge = source
     ? source.platform === "photo"
       ? t("web.recipe.savedFromPhoto")
@@ -313,10 +316,11 @@ export function RecipeHeader({
             overPhoto && "max-md:relative max-md:-mx-4 max-md:-mt-12 max-md:rounded-b-none max-md:border-0 max-md:bg-bg max-md:px-4 max-md:pt-[22px] max-md:pb-0 sm:max-md:-mx-6 sm:max-md:px-6",
           )}
         >
-          {badge ? (
-            <TileBadge {...reveal(SNAP_REVEAL.title)} className="text-[11px] md:text-xs">
-              {badge}
-            </TileBadge>
+          {badge || aiLabelledBy ? (
+            <div {...reveal(SNAP_REVEAL.title)} className="flex flex-wrap items-center gap-2">
+              {badge ? <TileBadge className="text-[11px] md:text-xs">{badge}</TileBadge> : null}
+              {aiLabelledBy ? <AiLabelTag platform={aiLabelledBy} /> : null}
+            </div>
           ) : null}
 
           <h1

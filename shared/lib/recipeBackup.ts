@@ -40,6 +40,7 @@ const BACKUP_RECIPE_FIELDS = [
   'platform',
   'image_url',
   'source_video_url',
+  'ai_label',
   'ingredients',
   'instructions',
   'servings',

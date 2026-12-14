@@ -9,6 +9,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import type { RecipeAppliance } from '../appliances';
 import { supabase } from './client';
 import type {
+  AiLabel,
   CostEstimate,
   EffortLevel,
   Ingredient,
@@ -91,6 +92,8 @@ export interface RecipeImportSource {
   extraction_source: string;
   image_url: string | null;
   source_video_url: string | null;
+  /** The platform that labels the post as made with AI (PIN-227). */
+  ai_label: AiLabel | null;
   source_language: string | null;
 }
 

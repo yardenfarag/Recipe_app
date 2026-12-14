@@ -385,6 +385,7 @@ export function createImportEditorState(draft: ExtractedRecipe): RecipeEditorSta
       extraction_source: draft.extraction_source ?? 'description',
       image_url: draft.image_url ?? null,
       source_video_url: draft.source_video_url ?? null,
+      ai_label: draft.ai_label ?? null,
       source_language: draft.source_language ?? null,
     },
   };

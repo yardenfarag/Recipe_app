@@ -34,6 +34,10 @@ export type SeedCard = {
   appliances?: string[];
   /** Default: 2. */
   servings?: number;
+  /** The platform that labels the post as made with AI (PIN-227). */
+  ai_label?: "youtube" | "instagram" | "tiktok";
+  /** A TikTok video number: the card gets a real TikTok key and address, which a saved copy is matched to its card by. */
+  tiktokId?: string;
 };
 
 export type SeededCard = { id: string; title: string; public_slug: string };
@@ -80,8 +84,8 @@ export async function resetHub(cards: SeedCard[]): Promise<SeededCard[]> {
     const path = card.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const link = `${HOST}/${path}`;
     return {
-      canonical_key: `web:${link}`,
-      canonical_url: link,
+      canonical_key: card.tiktokId ? `tiktok:${card.tiktokId}` : `web:${link}`,
+      canonical_url: card.tiktokId ? `https://www.tiktok.com/video/${card.tiktokId}` : link,
       original_url: link,
       platform: card.platform ?? "web",
       title: `${HUB_TITLE_PREFIX} ${card.name}`,
@@ -105,6 +109,7 @@ export async function resetHub(cards: SeedCard[]): Promise<SeededCard[]> {
       contains: card.contains ?? null,
       courses: card.courses ?? null,
       appliances: card.appliances?.map((key) => ({ key, required: true, steps: [1], origin: "source" })) ?? null,
+      ai_label: card.ai_label ?? null,
       source_language: "en",
       save_count: card.save_count ?? 0,
       created_at: new Date(now - (card.createdSecondsAgo ?? index) * 1000).toISOString(),

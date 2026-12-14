@@ -361,6 +361,7 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
       platform,
       imageUrl,
       sourceVideoUrl,
+      aiLabel: meta?.aiLabel ?? null,
       status,
       missingFields,
       appliances,

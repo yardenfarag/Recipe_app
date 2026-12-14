@@ -103,6 +103,7 @@ vi.mock('@/components/recipe/RecipeMoreMenu', () => ({ RecipeMoreMenu: h.standIn
 vi.mock('@/components/recipe/RecipeNotice', () => ({
   RecipeNotice: (props: Record<string, any>) => props.actions ?? null,
 }));
+vi.mock('@/components/recipe/AiLabelTag', () => ({ AiLabelTag: h.standIn('AiLabelTag') }));
 vi.mock('@/components/recipe/SourceBadge', () => ({ SourceBadge: h.standIn('SourceBadge') }));
 vi.mock('@/components/recipe/RecipeStepList', () => ({ RecipeStepList: h.standIn('RecipeStepList') }));
 // The Snap reveal (PIN-192) is off on these pages: its wrappers pass their children through.
@@ -605,6 +606,19 @@ describe('the "Saved from" tag', () => {
     await open({ recipe: { ...english, platform: 'photo' } });
     expect(h.seen.SourceBadge).toBeUndefined();
     expect(h.seen.TileBadge).toMatchObject({ children: 'web.recipe.savedFromPhoto' });
+  });
+});
+
+describe('the "Made with AI" tag (PIN-227)', () => {
+  it('shows who labelled the post, and nothing when nobody did', async () => {
+    await open({ recipe: { ...english, platform: 'tiktok', original_url: 'https://www.tiktok.com/@a/video/1', ai_label: 'tiktok' } });
+    expect(h.seen.AiLabelTag).toMatchObject({ platform: 'TikTok' });
+    expect(h.seen.SourceBadge).toBeDefined();
+  });
+
+  it('is left out without a label', async () => {
+    await open({ recipe: { ...english, platform: 'tiktok', original_url: 'https://www.tiktok.com/@a/video/1' } });
+    expect(h.seen.AiLabelTag).toBeUndefined();
   });
 });
 

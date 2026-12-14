@@ -20,6 +20,7 @@ import {
   hubImageUrl,
   hubSkipReason,
   logHubDecision,
+  hubCardToExtractRecipe,
   publishRecipeCard,
   recipeCardCanonicalKey,
 } from './recipeCards.ts';
@@ -388,6 +389,18 @@ Deno.test('an existing public card is found again without a second check', async
   });
   assertEquals(cards[0].title, 'Leek soup', "an existing card's text is never rewritten");
   assert((await findRecipeCard(admin, 'web', 'https://www.example.com/leek-soup/'))?.id === 'card-1');
+});
+
+Deno.test('a card takes the AI label of its post, also when a later import finds it, and keeps it (PIN-227)', async () => {
+  const cards: Row[] = [];
+  const admin = fakeAdmin(cards);
+  await publishRecipeCard(admin, SOUP, null, { moderate: ok, drawImage: drawn });
+  assertEquals(cards[0].ai_label, null);
+  const again = await publishRecipeCard(admin, { ...SOUP, ai_label: 'tiktok' }, null, { moderate: never });
+  assertEquals(again.status === 'existing' && again.filled, ['ai_label']);
+  await publishRecipeCard(admin, SOUP, null, { moderate: never });
+  assertEquals(cards[0].ai_label, 'tiktok');
+  assertEquals(hubCardToExtractRecipe(cards[0]).ai_label, 'tiktok');
 });
 
 Deno.test('a card checked before PIN-180 is checked again for its foods', async () => {

@@ -11,6 +11,7 @@ import {
 } from '../extraction/platform.ts';
 import { type Db, type TablesUpdate, toJson } from '../core/supabaseAdmin.ts';
 
+import { type AiLabel, readAiLabel } from '../extraction/platformMeta.ts';
 import { hubWebUrl } from './hubSourceUrl.ts';
 import {
   moderateHubRecipe,
@@ -38,6 +39,8 @@ export interface HubRecipeSnapshot {
   /** image_url is a picture Pinch drew (recipeImage.ts), not a photo of the dish. */
   image_generated?: boolean;
   source_video_url?: string | null;
+  /** The platform that labels the post as made with AI (PIN-227). null = no label found. */
+  ai_label?: AiLabel | null;
   ingredients: unknown;
   instructions: unknown;
   servings: number;
@@ -161,6 +164,7 @@ export function hubCardToExtractRecipe(card: Record<string, unknown>): HubRecipe
     image_url: typeof card.image_url === 'string' ? card.image_url : null,
     image_generated: card.image_generated === true && typeof card.image_url === 'string',
     source_video_url: typeof card.source_video_url === 'string' ? card.source_video_url : null,
+    ai_label: readAiLabel(card.ai_label),
     ingredients: card.ingredients ?? [],
     instructions: card.instructions ?? [],
     servings: typeof card.servings === 'number' && card.servings >= 1 ? card.servings : 1,
@@ -303,6 +307,7 @@ export async function publishRecipeCard(
     image_url: imageUrl,
     image_generated: imageUrl != null && recipe.image_generated === true,
     source_video_url: recipe.source_video_url ?? null,
+    ai_label: recipe.ai_label ?? null,
     ingredients: toJson(recipe.ingredients ?? []),
     instructions: toJson(recipe.instructions ?? []),
     servings: recipe.servings >= 1 ? recipe.servings : 1,
@@ -321,7 +326,7 @@ export async function publishRecipeCard(
 
   const { data: existing, error: existingError } = await admin
     .from('recipe_cards')
-    .select('id, extraction_status, image_url, image_generated, appliances, calories, nutrition, diets, contains, courses, hidden_at')
+    .select('id, extraction_status, image_url, image_generated, appliances, calories, nutrition, diets, contains, courses, ai_label, hidden_at')
     .eq('canonical_key', key)
     .maybeSingle();
 
@@ -388,6 +393,8 @@ export async function publishRecipeCard(
   const newNutrition = fitNutrition(row.nutrition);
   const shouldFillNutrition = existing.nutrition == null && newNutrition != null &&
     typeof existing.calories === 'number' && nutritionFitsCalories(newNutrition, existing.calories);
+  // A card from before PIN-227, or a post labelled since.
+  const shouldFillAiLabel = existing.ai_label == null && row.ai_label != null;
   const needsDiets = shouldReplace || existing.diets == null || existing.contains == null;
   const needsCourses = shouldReplace || existing.courses == null;
   const cardId = existing.id as string;
@@ -395,6 +402,7 @@ export async function publishRecipeCard(
     ...(shouldFillImage ? ['image'] : []),
     ...(shouldFillAppliances ? ['appliances'] : []),
     ...(shouldFillNutrition ? ['nutrition'] : []),
+    ...(shouldFillAiLabel ? ['ai_label'] : []),
   ];
   const decision: HubPublishDecision = shouldReplace
     ? { status: 'published', cardId, canonicalKey: key, needsDiets: true, needsCourses: true, replaced: true }
@@ -408,6 +416,7 @@ export async function publishRecipeCard(
   }
   if (shouldFillAppliances) fill.appliances = row.appliances;
   if (shouldFillNutrition) fill.nutrition = row.nutrition;
+  if (shouldFillAiLabel) fill.ai_label = row.ai_label;
 
   // New content means the old diet and course checks no longer apply.
   const { error } = await admin

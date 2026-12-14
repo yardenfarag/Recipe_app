@@ -1,3 +1,4 @@
+import { readAiLabel } from './aiLabel';
 import { readIngredientAmount } from './ingredientAmounts';
 import { RECIPE_LIMITS } from './recipeLimits';
 import { parseRecipeNutrition } from './recipeNutrition';
@@ -59,6 +60,8 @@ export function sanitizeStoredRecipe(value: unknown): Recipe | null {
   ) {
     recipe.platform = value.platform as Recipe['platform'];
   }
+  const aiLabel = readAiLabel(value.ai_label);
+  if (aiLabel) recipe.ai_label = aiLabel;
   if (['$', '$$', '$$$'].includes(String(value.cost_estimate))) {
     recipe.cost_estimate = value.cost_estimate as Recipe['cost_estimate'];
   }
