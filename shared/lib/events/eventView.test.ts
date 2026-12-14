@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { CookEvent } from '../../types/event';
 import type { TFunction } from 'i18next';
-import { changesMenu, countdownText, daysBetween, detailsOf, eventDateText, isDishGone, newEventDetails, splitEvents, suggestedDate } from './eventView';
-import type { MenuDish } from './menu';
+import { changesMenu, countdownText, daysBetween, detailsOf, dishesToList, eventDateText, isDishGone, newEventDetails, splitEvents, suggestedDate } from './eventView';
+import type { MenuDish, MenuView } from './menu';
+import type { ShoppingDish } from './shopping';
 
 const event = (id: string, date: string): CookEvent => ({
   id,
@@ -66,9 +67,24 @@ describe('changing an event', () => {
   });
 });
 
+describe('what still has to go on the shopping list', () => {
+  const on = (id: string, listedTimes: number | null) => ({ id, listedAt: listedTimes == null ? null : '2026-12-14', listedTimes });
+  const view = { dishes: [on('new', null), on('enough', 2), on('less', 3), on('more', 1.5)] } as unknown as MenuView;
+  const dishes = ['new', 'enough', 'less', 'more'].map((id) => ({ id, times: 2 }) as ShoppingDish);
+  const left = (everything?: boolean) => dishesToList(view, dishes, everything).map((dish) => [dish.id, dish.times]);
+
+  it('is the new dishes, and only the difference when more guests come', () => {
+    expect(left()).toEqual([['new', 2], ['more', 0.5]]);
+  });
+
+  it('is everything when asked', () => {
+    expect(left(true)).toEqual([['new', 2], ['enough', 2], ['less', 2], ['more', 2]]);
+  });
+});
+
 describe('a dish whose recipe is gone', () => {
   const dish = (id: string, candidate: unknown = null) => ({ id, candidate }) as MenuDish;
-  const row = (id: string, cardId: string | null) => ({ id, course: 'main' as const, position: 0, title: id, recipeId: null, cardId, addedByHost: false, listedAt: null });
+  const row = (id: string, cardId: string | null) => ({ id, course: 'main' as const, position: 0, title: id, recipeId: null, cardId, addedByHost: false, listedAt: null, listedTimes: null });
 
   it('is only called gone once the recipes were read', () => {
     const menu = { dishes: [row('a', 'card')] };

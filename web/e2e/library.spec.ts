@@ -384,6 +384,16 @@ test.describe("phone", () => {
     await page.getByRole("button", { name: /^Filter/ }).click();
     await expect(page.getByRole("dialog", { name: "Filter" })).toBeVisible();
     await page.keyboard.press("Escape");
+    // Left open when going elsewhere with the browser's own buttons, it isn't still there on the way back.
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: /^Filter/ }).click();
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await page.goForward();
+    await expect(cards(page)).toHaveCount(3);
+    await expect(page.getByRole("dialog", { name: "Filter" })).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

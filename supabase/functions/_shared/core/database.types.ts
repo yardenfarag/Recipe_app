@@ -278,6 +278,7 @@ export type Database = {
           event_id: string
           id: string
           listed_at: string | null
+          listed_times: number | null
           position: number
           recipe_id: string | null
           title: string
@@ -290,6 +291,7 @@ export type Database = {
           event_id: string
           id?: string
           listed_at?: string | null
+          listed_times?: number | null
           position?: number
           recipe_id?: string | null
           title: string
@@ -302,6 +304,7 @@ export type Database = {
           event_id?: string
           id?: string
           listed_at?: string | null
+          listed_times?: number | null
           position?: number
           recipe_id?: string | null
           title?: string

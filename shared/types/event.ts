@@ -38,6 +38,8 @@ export type EventDish = {
   addedByHost: boolean;
   /** When its ingredients went on the shopping list. */
   listedAt: string | null;
+  /** For how many times the recipe they went there. */
+  listedTimes: number | null;
 };
 
 export type EventShare = { token: string; includeRecipes: boolean };

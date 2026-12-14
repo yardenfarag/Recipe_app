@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { resetLibrary, resetTestUserLanguage } from "./admin";
-import { addEvent, DINNER_CARDS, readEvents, resetEvents } from "./eventsSeed";
+import { addEvent, changePeople, DINNER_CARDS, readEvents, resetEvents } from "./eventsSeed";
 import { signInWithPassword } from "./helpers";
 import { HUB_TITLE_PREFIX, resetHub, setKitchenDiets, type SeededCard } from "./hubSeed";
 import { readShoppingList, resetShoppingList } from "./listSeed";
@@ -88,6 +88,14 @@ test("plans a dinner: the menu keeps to the allergy, and the list follows the me
   expect(bought.length).toBeGreaterThan(3);
   await expect.poll(async () => (await readEvents())[0].event_dishes.every((dish) => dish.listed_at)).toBe(true);
 
+  // Twice the guests: only the difference is offered, not the whole list again.
+  await changePeople(event.id, 16);
+  await page.reload();
+  await expect(page.getByText("Only what’s missing. The rest is on your list.")).toBeVisible();
+  await add.click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Add/ }).click();
+  await expect(page.getByText("These dishes are on your list.")).toBeVisible();
+
   // A dish swapped later offers only what it needs itself.
   await page.getByRole("link", { name: "Friday dinner" }).click();
   const starter = page.getByRole("region", { name: "Starters" });
@@ -97,7 +105,7 @@ test("plans a dinner: the menu keeps to the allergy, and the list follows the me
   await expect(starter.locator("h3")).not.toHaveText(named("Walnut dip"));
   const after = (await starter.locator("h3").innerText()).trim();
   await page.getByRole("link", { name: "See the shopping list" }).click();
-  await expect(page.getByText("New dishes only. The others are on your list.")).toBeVisible();
+  await expect(page.getByText("Only what’s missing. The rest is on your list.")).toBeVisible();
   const groups = page.locator("#main").getByRole("checkbox");
   await expect(groups.first()).toBeVisible();
   for (const row of await groups.allInnerTexts()) expect(row).toContain(after);

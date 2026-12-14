@@ -19,6 +19,7 @@ import { mealFit } from '../mealPlan/mealKinds';
 import { checkKitchen } from '../ownedAppliances';
 import { foodWords } from '../pantry';
 import { recipeDisplayTitle } from '../recipeDisplayTitle';
+import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
 import { amountFor, onlyDishFor, portionsFor, TOO_MANY_BATCHES, usesOven, type DishAmount } from './amounts';
 import { fitsNeed, kosherKind, needId, suitedDiets, type Fit, type FoodLabels } from './needs';
 import type { KitchenDietKey } from '../kitchenProfile';
@@ -52,6 +53,7 @@ const named = (names: (string | null | undefined)[]) => names.filter((name): nam
 
 /** `contains`: from event_recipe_allergens, for a recipe still the same as its Hub card. */
 export function candidateFromLibrary(recipe: Recipe, language: string, contains: string[] | null): EventCandidate {
+  const translated = translatedIngredientNames(recipe, language);
   return {
     key: recipeKey(recipe.id),
     source: 'library',
@@ -60,7 +62,8 @@ export function candidateFromLibrary(recipe: Recipe, language: string, contains:
     imageUrl: recipe.image_url ?? null,
     diets: recipe.diets ?? null,
     contains,
-    names: named([...(recipe.ingredients ?? []).map((row) => row.name), ...(translatedIngredientNames(recipe, language) ?? [])]),
+    names: named([...(recipe.ingredients ?? []).map((row) => row.name), ...(translated ?? [])]),
+    namesInAppLanguage: translated != null || resolveRecipeSourceLanguage({ ...recipe, ingredients: recipe.ingredients ?? [], instructions: recipe.instructions ?? [] }) === language,
     courses: recipe.courses ?? null,
     appliances: recipe.appliances ?? null,
     minutes: recipe.estimated_time_minutes ?? null,
@@ -76,7 +79,10 @@ export type EventCard = Pick<
   RecipeCard,
   | 'id' | 'title' | 'display_title' | 'image_url' | 'ingredients' | 'tags' | 'courses' | 'diets' | 'contains' | 'appliances'
   | 'estimated_time_minutes' | 'servings' | 'save_count' | 'original_url' | 'canonical_url' | 'source_language'
->;
+> & {
+  /** Its ingredient names in the app language: none when they are written in it. Null or left out: not known. */
+  app_names?: string[] | null;
+};
 
 export function candidateFromHub(card: EventCard): EventCandidate {
   return {
@@ -87,7 +93,8 @@ export function candidateFromHub(card: EventCard): EventCandidate {
     imageUrl: card.image_url ?? null,
     diets: card.diets ?? null,
     contains: card.contains ?? null,
-    names: named((card.ingredients ?? []).map((row) => row.name)),
+    names: named([...(card.ingredients ?? []).map((row) => row.name), ...(card.app_names ?? [])]),
+    namesInAppLanguage: card.app_names != null,
     courses: card.courses ?? null,
     appliances: card.appliances ?? null,
     minutes: card.estimated_time_minutes ?? null,
@@ -335,6 +342,7 @@ export type MenuDish = {
   candidate: EventCandidate | null;
   addedByHost: boolean;
   listedAt: string | null;
+  listedTimes: number | null;
   portions: number;
   amount: DishAmount;
   /** Diets to name on the dish. */
@@ -406,6 +414,7 @@ export function viewMenu(event: Pick<CookEvent, 'people' | 'needs' | 'courses' |
       candidate,
       addedByHost: dish.addedByHost,
       listedAt: dish.listedAt,
+      listedTimes: dish.listedTimes,
       portions,
       amount,
       diets: candidate ? suitedDiets(candidate, event.needs) : [],

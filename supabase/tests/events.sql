@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 insert into auth.users (id, email, email_confirmed_at)
 values
@@ -84,6 +84,11 @@ select lives_ok(
 select throws_ok(
   $$update public.event_shares set token = 'guess-me-guess-me-guess-me'$$,
   '42501', null, 'the host can''t choose the token');
+
+-- Another menu goes in before the old one goes out: 24 dishes twice, next to the ones above.
+select lives_ok(
+  $$insert into public.event_dishes (event_id, course, title) select '44000000-0000-4000-8000-0000000000e1', 'side', 'Dish ' || n from generate_series(1, 48) n$$,
+  'a full menu can be replaced by another');
 
 -- ── Someone else ───────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub": "44000000-0000-4000-8000-0000000000a2", "role": "authenticated"}', true);

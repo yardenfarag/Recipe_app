@@ -145,6 +145,7 @@ export function useRecipes(pageSize = 40) {
     const requestKey = key;
     const asked = libraryClock();
     setLoadingMore(true);
+    setError(null);
     try {
       const rows = await decorate(await fetchRecipes());
       if (requestId.current !== id) return;

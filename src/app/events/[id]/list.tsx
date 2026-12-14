@@ -24,7 +24,7 @@ import { captureEventListMade } from '@/lib/analytics';
 import { askConfirm } from '@/lib/dialog';
 import { haptics } from '@/lib/haptics';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
-import { listText, shoppingDishes } from '@shared/lib/events/eventView';
+import { dishesToList, listText, shoppingDishes } from '@shared/lib/events/eventView';
 import { eventShopping, shoppingAmountText, type ShoppingLine } from '@shared/lib/events/shopping';
 import { SHOPPING_AISLE_ORDER } from '@shared/lib/shoppingAisles';
 import { fetchCardIngredients } from '@shared/lib/supabase/events';
@@ -34,7 +34,7 @@ import type { Ingredient } from '@shared/types/recipe';
 /**
  * Everything to buy for an event (PIN-223): one line per ingredient, at the amounts the guests need, by aisle. What is
  * at home is set apart and unticked, with how much the menu takes, to check there is enough. Dishes already sent to
- * the shopping list are left out, so nothing lands on it twice.
+ * the shopping list are left out, so nothing lands on it twice. When more guests come later, only the difference shows.
  */
 export default function EventListScreen() {
   const { t } = useTranslation();
@@ -65,12 +65,12 @@ export default function EventListScreen() {
   const [showAll, setShowAll] = useState(false);
   const listed = useMemo(() => new Set(view.dishes.filter((dish) => dish.listedAt).map((dish) => dish.id)), [view.dishes]);
   const ready = !reading && translated?.key === cardKey && (home.names != null || home.failed);
-  const { lines, missing } = useMemo(() => {
-    if (!ready) return { lines: [], missing: [] };
+  const { lines, missing, buying } = useMemo(() => {
+    if (!ready) return { lines: [], missing: [], buying: [] };
     const all = shoppingDishes(view, { recipes, cards, cardIngredients: translated?.rows ?? {}, language });
-    const wanted = showAll ? all.dishes : all.dishes.filter((dish) => !listed.has(dish.id));
-    return { lines: eventShopping(wanted, { homeNames: home.names ?? [], system, units }), missing: all.missing };
-  }, [cards, home.names, language, listed, ready, recipes, showAll, system, translated, units, view]);
+    const wanted = dishesToList(view, all.dishes, showAll);
+    return { buying: wanted, lines: eventShopping(wanted, { homeNames: home.names ?? [], system, units }), missing: all.missing };
+  }, [cards, home.names, language, ready, recipes, showAll, system, translated, units, view]);
 
   /** Lines the host changed: ticked off what's not needed, or ticked something at home there isn't enough of. */
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
@@ -101,7 +101,8 @@ export default function EventListScreen() {
     });
     if (!sure) return;
     const items = chosen.flatMap((line) => line.items);
-    const dishIds = view.dishes.filter((dish) => dish.candidate && (showAll || !listed.has(dish.id))).map((dish) => dish.id);
+    const going = new Set(buying.map((dish) => dish.id));
+    const times = Object.fromEntries(view.dishes.flatMap((dish) => (going.has(dish.id) ? [[dish.id, dish.amount.times]] : [])));
     setSaving(true);
     try {
       await addLines(items);
@@ -116,10 +117,10 @@ export default function EventListScreen() {
     setShowAll(false);
     setFlipped(new Set());
     // At worst the page offers these dishes again.
-    store.markListed(id, dishIds).catch(() => undefined);
+    store.markListed(id, times).catch(() => undefined);
   }
 
-  const allListed = !showAll && view.dishes.length > 0 && view.dishes.every((dish) => listed.has(dish.id) || !dish.candidate) && listed.size > 0;
+  const allListed = ready && !showAll && listed.size > 0 && buying.length === 0;
   const text = (line: ShoppingLine) => shoppingAmountText(line, resolveCulinaryLanguage(language, language));
   const toBuy = lines.filter((line) => !line.atHome);
   const atHome = lines.filter((line) => line.atHome);

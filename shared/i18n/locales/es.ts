@@ -2709,7 +2709,7 @@ export default {
       "confirmBody": "Se suman a lo que ya hay.",
       "confirmAgain": "Algunos de estos platos ya están en tu lista, así que sus cantidades se sumarán otra vez.",
       "onList": "Estos platos están en tu lista.",
-      "onlyNew": "Solo platos nuevos. Los demás ya están en tu lista.",
+      "onlyNew": "Solo lo que falta. Lo demás ya está en tu lista.",
       "showAll": "Mostrar todo",
       "open": "Abrir la lista",
       "done": "Añadido a tu lista",

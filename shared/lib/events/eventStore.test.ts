@@ -58,6 +58,7 @@ const dish = (id: string, more: Partial<EventDish> = {}): EventDish => ({
   cardId: null,
   addedByHost: false,
   listedAt: null,
+  listedTimes: null,
   ...more,
 });
 const event = (more: Partial<CookEvent> = {}): CookEvent => ({ ...details, id: 'e', dishes: [], share: null, ...more });
@@ -128,9 +129,89 @@ describe('fill', () => {
   });
 });
 
+const mine = (id: string, more: Partial<Recipe> = {}) =>
+  ({ id, title: `Mine ${id}`, ingredients: [{ name: 'salt', quantity: 1, unit: 'tsp' }], instructions: [], servings: 4, tags: [], courses: ['main'], diets: [], ...more }) as unknown as Recipe;
+const nuts = { kind: 'allergy' as const, key: 'tree_nuts' as const, guests: null };
+
+describe('what the host’s own recipes contain', () => {
+  it('is read again for every pick: they may have changed one', async () => {
+    server.fetchEventCards.mockResolvedValue([]);
+    server.fetchRecipeAllergens.mockResolvedValue({ pasta: [] });
+    const store = await open(event({ needs: [nuts] }));
+    const host = { recipes: [mine('pasta')], language: 'en' };
+    expect((await store.fill('e', host)).added).toBe(1);
+    // Edited: nobody has checked it any more.
+    server.fetchRecipeAllergens.mockResolvedValue({});
+    expect(await store.fill('e', host)).toEqual({ added: 0, missing: ['main'] });
+    expect(store.find('e')!.dishes).toEqual([]);
+  });
+
+  it('is read again when an event is looked at again', async () => {
+    const store = await open();
+    server.fetchRecipeAllergens.mockResolvedValue({ pasta: [] });
+    await store.readRecipes([], 'en');
+    server.fetchRecipeAllergens.mockResolvedValue({});
+    await store.readRecipes([], 'en');
+    expect(store.recipes.get().allergens).toEqual({});
+  });
+});
+
+describe('a Library that could not be read to the end', () => {
+  const menu = event({ courses: { starter: 0, main: 2, side: 0, dessert: 0 }, dishes: [dish('a', { recipeId: 'far' })] });
+
+  it('never costs the menu a dish', async () => {
+    const store = await open(menu);
+    await expect(store.fill('e', { ...kitchen, complete: false })).rejects.toThrow();
+    expect(store.find('e')!.dishes).toHaveLength(1);
+    expect(server.saveEventDishes).not.toHaveBeenCalled();
+  });
+
+  it('is not needed when every dish is known', async () => {
+    const store = await open(menu);
+    expect((await store.fill('e', { recipes: [mine('far')], language: 'en', complete: false })).added).toBe(1);
+  });
+});
+
+describe('the app language', () => {
+  it('changes the names of Hub dishes already read', async () => {
+    const store = await open();
+    server.fetchEventCardsById.mockImplementation(async (ids: string[], language: string) => ids.map((id) => card(id, 'main', { display_title: `${id} ${language}` })));
+    const dishes = [dish('a', { cardId: '1' })];
+    await store.readRecipes(dishes, 'en');
+    await store.readRecipes(dishes, 'he');
+    expect(store.recipes.get().cards['1'].display_title).toBe('1 he');
+    await store.readRecipes(dishes, 'he');
+    expect(server.fetchEventCardsById.mock.calls.at(-1)![0]).toEqual([]);
+  });
+
+  it('is read into the ingredients before a typed allergy is looked for', async () => {
+    server.inLanguage.mockImplementation(async (cards: EventCard[]) => cards.map((one) => ({ ...one, app_names: one.id === '2' ? ['מלח'] : one.id === '3' ? ['קיווי'] : null })));
+    const store = await open(event({ needs: [{ kind: 'other', key: 'קיווי', guests: null }], courses: { starter: 0, main: 3, side: 0, dessert: 0 } }));
+    expect(await store.fill('e', { ...kitchen, language: 'he' })).toEqual({ added: 1, missing: ['main', 'main'] });
+    expect(store.find('e')!.dishes[0].cardId).toBe('2');
+  });
+});
+
 describe('swap', () => {
+  it('never puts one recipe in two places when both are swapped at once', async () => {
+    server.fetchEventCards.mockResolvedValue(['1', '2', '3', '4'].map((id) => card(id, 'main', { save_count: Number(id) ** 6 })));
+    const store = await open(event({ dishes: [dish('a', { cardId: '1' }), dish('b', { cardId: '2', position: 1 })] }));
+    await store.readRecipes(store.find('e')!.dishes, 'en');
+    await Promise.all([store.swap('e', 'a', kitchen), store.swap('e', 'b', kitchen)]);
+    expect(new Set(store.find('e')!.dishes.map((one) => one.cardId)).size).toBe(2);
+  });
+
+  it('does not bring back a dish taken out while it was looking', async () => {
+    const store = await open(event({ dishes: [dish('d', { cardId: '1' })] }));
+    const swapping = store.swap('e', 'd', kitchen);
+    await store.removeDish('e', 'd');
+    await swapping;
+    expect(store.find('e')!.dishes).toEqual([]);
+    expect(server.saveEventDishes.mock.calls).toEqual([['e', [], ['d']]]);
+  });
+
   it('goes through the others before it comes back to one, in the same place', async () => {
-    const store = await open(event({ dishes: [dish('d', { cardId: '1', listedAt: '2026-12-01' })] }));
+    const store = await open(event({ dishes: [dish('d', { cardId: '1', listedAt: '2026-12-01', listedTimes: 2 })] }));
     const seen: (string | null)[] = [];
     for (let i = 0; i < 3; i += 1) {
       expect(await store.swap('e', 'd', kitchen)).toBe(true);
@@ -139,7 +220,7 @@ describe('swap', () => {
     expect([...seen.slice(0, 2)].sort()).toEqual(['2', '3']);
     expect(seen[2]).not.toBe(seen[1]);
     // A new recipe is not on the shopping list yet.
-    expect(store.find('e')!.dishes).toMatchObject([{ id: 'd', position: 0, listedAt: null }]);
+    expect(store.find('e')!.dishes).toMatchObject([{ id: 'd', position: 0, listedAt: null, listedTimes: null }]);
     // Asked the Hub once.
     expect(server.fetchEventCards).toHaveBeenCalledTimes(1);
   });
@@ -160,6 +241,23 @@ describe('swap', () => {
 });
 
 describe('the rest of the menu', () => {
+  it('saves an added dish before it takes the same one out', async () => {
+    const order: string[] = [];
+    let land = () => {};
+    server.saveEventDishes.mockImplementation((_: string, added: EventDish[]) => {
+      order.push(added.length > 0 ? 'add' : 'remove');
+      return added.length > 0 ? new Promise<void>((resolve) => (land = resolve)) : Promise.resolve();
+    });
+    const store = await open();
+    const adding = store.add('e', 'main', mine('r'), 'en');
+    const removing = store.removeDish('e', store.find('e')!.dishes[0].id);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(order).toEqual(['add']);
+    land();
+    await Promise.all([adding, removing]);
+    expect(order).toEqual(['add', 'remove']);
+  });
+
   it('asks for one dish fewer once one is taken out', async () => {
     const store = await open(event({ courses: { starter: 0, main: 2, side: 0, dessert: 1 }, dishes: [dish('a', { cardId: '1' }), dish('b', { cardId: '2', position: 1 })] }));
     await store.removeDish('e', 'a');
@@ -170,8 +268,10 @@ describe('the rest of the menu', () => {
 
   it('remembers what is on the shopping list, only for the dishes sent', async () => {
     const store = await open(event({ dishes: [dish('a'), dish('b')] }));
-    await store.markListed('e', ['a']);
+    await store.markListed('e', { a: 2.5 });
     expect(store.find('e')!.dishes.map((one) => Boolean(one.listedAt))).toEqual([true, false]);
+    expect(store.find('e')!.dishes[0].listedTimes).toBe(2.5);
+    expect(server.markDishesListed.mock.calls[0][0]).toEqual({ a: 2.5 });
   });
 
   it('keeps one link, and gives back its token', async () => {

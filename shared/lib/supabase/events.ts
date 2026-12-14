@@ -11,10 +11,9 @@ import { isAllergenKey } from '../avoidList';
 import type { EventCard } from '../events/menu';
 import { cleanNeeds } from '../events/needs';
 import { supabase } from './client';
-import { withCardTitles } from './cookingHub';
 import type { Json } from './dbTypes';
 import { SHARE_LINK_ORIGIN } from './recipeShare';
-import type { RecipeCard } from '../../types/recipeCard';
+import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
 
 type DishRow = {
   id: string;
@@ -25,6 +24,7 @@ type DishRow = {
   card_id: string | null;
   added_by_host: boolean;
   listed_at: string | null;
+  listed_times: number | null;
 };
 type ShareRow = { token: string; include_recipes: boolean };
 type EventRow = {
@@ -40,7 +40,7 @@ type EventRow = {
   event_shares: ShareRow | ShareRow[] | null;
 };
 
-const DISH_COLUMNS = 'id, course, position, title, recipe_id, card_id, added_by_host, listed_at';
+const DISH_COLUMNS = 'id, course, position, title, recipe_id, card_id, added_by_host, listed_at, listed_times';
 const COLUMNS = `id, name, event_date, people, needs, courses, missing_appliances, event_dishes(${DISH_COLUMNS}), event_shares(token, include_recipes)`;
 
 export function cleanCourses(value: unknown): Record<RecipeCourse, number> {
@@ -63,6 +63,7 @@ function toDish(row: DishRow): EventDish {
     cardId: row.card_id,
     addedByHost: row.added_by_host,
     listedAt: row.listed_at,
+    listedTimes: row.listed_times,
   };
 }
 
@@ -129,6 +130,7 @@ export async function saveEventDishes(eventId: string, dishes: EventDish[], remo
         card_id: dish.cardId,
         added_by_host: dish.addedByHost,
         listed_at: dish.listedAt,
+        listed_times: dish.listedTimes,
       })),
     );
     if (error) throw error;
@@ -139,9 +141,13 @@ export async function saveEventDishes(eventId: string, dishes: EventDish[], remo
   }
 }
 
-export async function markDishesListed(ids: string[], at: string): Promise<void> {
-  const { error } = await supabase.from('event_dishes').update({ listed_at: at }).in('id', ids);
-  if (error) throw error;
+/** `times`: for how many times the recipe each dish went on the list. */
+export async function markDishesListed(times: Record<string, number>, at: string): Promise<void> {
+  const byTimes = new Map<number, string[]>();
+  for (const [id, amount] of Object.entries(times)) byTimes.set(amount, [...(byTimes.get(amount) ?? []), id]);
+  // Updates, not an upsert: a dish taken out meanwhile stays out.
+  const answers = await Promise.all([...byTimes].map(([amount, ids]) => supabase.from('event_dishes').update({ listed_at: at, listed_times: amount }).in('id', ids)));
+  for (const { error } of answers) if (error) throw error;
 }
 
 // ── What there is to cook ───────────────────────────────────────────────────
@@ -191,10 +197,30 @@ export async function fetchEventCardsById(ids: string[], language: string): Prom
   return inLanguage((data ?? []) as unknown as EventCard[], language);
 }
 
+/** Ids go in the address, which has a limit. */
+const IDS_AT_ONCE = 100;
+
+/**
+ * Hub recipes with their titles and ingredient names in the app language, where there is a translation. Throws when
+ * the translations can't be read: without them a typed allergy isn't found, and nobody would know.
+ */
 export async function inLanguage(cards: EventCard[], language: string): Promise<EventCard[]> {
   // A card's own language is read from its words. The steps aren't fetched here, and it looks at them.
-  const titled = await withCardTitles(cards.map((card) => ({ ...card, instructions: [] }) as unknown as RecipeCard), language);
-  return cards.map((card, index) => ({ ...card, display_title: titled[index].display_title }));
+  const isOther = (card: EventCard) => resolveRecipeSourceLanguage({ ...card, ingredients: card.ingredients ?? [], instructions: [] }) !== language;
+  const ids = cards.filter(isOther).map((card) => card.id);
+  const parts = Array.from({ length: Math.ceil(ids.length / IDS_AT_ONCE) }, (_, index) => ids.slice(index * IDS_AT_ONCE, (index + 1) * IDS_AT_ONCE));
+  const answers = await Promise.all(
+    parts.map((part) => supabase.from('recipe_card_translations').select('card_id, title, ingredients').eq('language_code', language).in('card_id', part)),
+  );
+  for (const { error } of answers) if (error) throw error;
+  const translations = new Map(answers.flatMap(({ data }) => data ?? []).map((row) => [row.card_id, row]));
+  const others = new Set(ids);
+  return cards.map((card) => {
+    if (!others.has(card.id)) return { ...card, display_title: undefined, app_names: [] };
+    const row = translations.get(card.id);
+    const names = Array.isArray(row?.ingredients) ? (row.ingredients as unknown as Ingredient[]).flatMap((one) => one?.name?.trim() || []) : [];
+    return { ...card, display_title: row?.title?.trim() || undefined, app_names: names.length > 0 ? names : null };
+  });
 }
 
 /** What the host's own recipes contain, for those still the same as their Hub recipe. The others aren't checked. */

@@ -23,8 +23,8 @@ import {
 } from '../supabase/events';
 import { allCandidates, cardKey, candidateFromHub, candidateFromLibrary, dishKey, menuChanges, pickMenu, recipeKey, type EventCandidate, type EventCard } from './menu';
 
-/** What the host has: their recipes, and the language they read in. */
-export type HostKitchen = { recipes: Recipe[]; language: string };
+/** What the host has: their recipes, and the language they read in. `complete: false`: some recipes couldn't be read. */
+export type HostKitchen = { recipes: Recipe[]; language: string; complete?: boolean };
 
 /** What was read about recipes, shared by every event. Null allergens: not read yet. */
 export type EventRecipes = { cards: Record<string, EventCard>; allergens: Record<string, string[]> | null };
@@ -57,12 +57,38 @@ export function createEventStore(userId: string) {
   const pools = new Map<string, { rules: string; cards: EventCard[] }>();
   /** What was already suggested in a dish's place, so Swap goes on to something new. */
   const shownFor = new Map<string, Set<string>>();
+  /** The app language each known Hub recipe was read in. */
+  const readIn = new Map<string, string>();
+  const isKnown = (cardId: string, language: string) => !!recipes.cards[cardId] && readIn.get(cardId) === language;
+
+  /**
+   * Picks for one event wait for each other, so each sees what the one before put on the menu. Only until the change
+   * shows: `pick` gives back its save, which is waited for outside.
+   */
+  const picking = new Map<string, Promise<unknown>>();
+  async function inTurn<T>(id: string, pick: () => Promise<{ saving?: Promise<unknown>; result: T }>): Promise<T> {
+    const turn = (picking.get(id) ?? Promise.resolve()).then(pick);
+    const done = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    picking.set(id, done);
+    void done.then(() => {
+      if (picking.get(id) === done) picking.delete(id);
+    });
+    const { saving, result } = await turn;
+    await saving;
+    return result;
+  }
 
   const know = (next: Partial<EventRecipes>) => {
     recipes = { cards: { ...recipes.cards, ...next.cards }, allergens: next.allergens ?? recipes.allergens };
     for (const listener of [...listeners]) listener();
   };
-  const knowCards = (cards: EventCard[]) => know({ cards: Object.fromEntries(cards.map((card) => [card.id, card])) });
+  const cardsById = (cards: EventCard[], language: string) => {
+    for (const card of cards) readIn.set(card.id, language);
+    return Object.fromEntries(cards.map((card) => [card.id, card]));
+  };
 
   const refresh = () => store.read(fetchEvents);
   const find = (id: string) => store.get()?.find((event) => event.id === id) ?? null;
@@ -82,34 +108,41 @@ export function createEventStore(userId: string) {
     }
   }
 
-  /** Everything the menu can be made from. Read before any picking: never pick without knowing the allergens. */
+  /**
+   * Everything the menu can be made from. What the host's own recipes contain is read every time: they may have
+   * changed one since, and an old answer could put nuts on the table.
+   */
   async function pool(event: CookEvent, kitchen: HostKitchen): Promise<EventCandidate[]> {
     const courses = [...new Set([...(Object.keys(event.courses) as RecipeCourse[]).filter((course) => event.courses[course] > 0), ...event.dishes.map((dish) => dish.course)])];
-    const rules = JSON.stringify([event.needs, courses.sort()]);
+    const rules = JSON.stringify([event.needs, courses.sort(), kitchen.language]);
+    const typed = event.needs.some((need) => need.kind === 'other');
     const ready = pools.get(event.id);
     const [cards] = await Promise.all([
-      ready?.rules === rules ? ready.cards : fetchEventCards(courses, event.needs),
-      recipes.allergens && ready?.rules === rules ? null : fetchRecipeAllergens().then((allergens) => know({ allergens })),
+      ready?.rules === rules
+        ? ready.cards
+        : // A typed allergy is looked for in the words, so those have to be the host's.
+          fetchEventCards(courses, event.needs).then((found) => (typed ? inLanguage(found, kitchen.language) : found)),
+      fetchRecipeAllergens().then((allergens) => know({ allergens })),
     ]);
     pools.set(event.id, { rules, cards });
     return allCandidates(
       kitchen.recipes.map((recipe) => candidateFromLibrary(recipe, kitchen.language, recipes.allergens?.[recipe.id] ?? null)),
-      cards.map((card) => candidateFromHub(recipes.cards[card.id] ?? card)),
+      cards.map((card) => candidateFromHub(isKnown(card.id, kitchen.language) ? recipes.cards[card.id] : card)),
     );
   }
 
   /** The picked Hub recipes in the app language, and known to the screens before the dishes show. */
   async function takeCards(event: CookEvent, keys: string[], language: string): Promise<void> {
     const wanted = new Set(keys);
-    const cards = (pools.get(event.id)?.cards ?? []).filter((card) => wanted.has(cardKey(card.id)) && !recipes.cards[card.id]);
-    if (cards.length > 0) knowCards(await inLanguage(cards, language));
+    const cards = (pools.get(event.id)?.cards ?? []).filter((card) => wanted.has(cardKey(card.id)) && !isKnown(card.id, language));
+    if (cards.length > 0) know({ cards: cardsById(await inLanguage(cards, language), language) });
   }
 
-  /** Reads the recipes behind an event's dishes that aren't known yet, and what the host's own contain. */
+  /** Reads the recipes behind an event's dishes that aren't known in this language yet, and what the host's own contain. */
   async function readRecipes(dishes: EventDish[], language: string): Promise<void> {
-    const ids = [...new Set(dishes.flatMap((dish) => (dish.cardId && !recipes.cards[dish.cardId] ? [dish.cardId] : [])))];
-    const [cards, allergens] = await Promise.all([fetchEventCardsById(ids, language), recipes.allergens ?? fetchRecipeAllergens()]);
-    know({ cards: Object.fromEntries(cards.map((card) => [card.id, card])), allergens });
+    const ids = [...new Set(dishes.flatMap((dish) => (dish.cardId && !isKnown(dish.cardId, language) ? [dish.cardId] : [])))];
+    const [cards, allergens] = await Promise.all([fetchEventCardsById(ids, language), fetchRecipeAllergens()]);
+    know({ cards: cardsById(cards, language), allergens });
   }
 
   const newDish = (candidate: EventCandidate, course: RecipeCourse, position: number, patch: Partial<EventDish> = {}): EventDish => ({
@@ -121,6 +154,7 @@ export function createEventStore(userId: string) {
     cardId: candidate.source === 'hub' ? candidate.id : null,
     addedByHost: false,
     listedAt: null,
+    listedTimes: null,
     ...patch,
   });
   const endOf = (dishes: EventDish[], course: RecipeCourse) => Math.max(-1, ...dishes.filter((dish) => dish.course === course).map((dish) => dish.position)) + 1;
@@ -164,14 +198,19 @@ export function createEventStore(userId: string) {
      * Finds recipes for the courses that are short, after taking out dishes that no longer fit the event.
      * `again` starts over: every dish Pinch picked makes way for another.
      */
-    async fill(id: string, kitchen: HostKitchen, { again = false }: { again?: boolean } = {}): Promise<{ added: number; missing: RecipeCourse[] }> {
+    fill: (id: string, kitchen: HostKitchen, { again = false }: { again?: boolean } = {}) => inTurn<{ added: number; missing: RecipeCourse[] }>(id, async () => {
       const event = find(id);
-      if (!event) return { added: 0, missing: [] };
+      if (!event) return { result: { added: 0, missing: [] } };
       const candidates = await pool(event, kitchen);
       await readRecipes(event.dishes, kitchen.language);
       const known = new Map(candidates.map((candidate) => [candidate.key, candidate]));
       const finder = candidateFinder(kitchen, recipes);
       const lookup = (key: string) => known.get(key) ?? finder(key);
+
+      // A dish whose recipe couldn't be read looks the same as one whose recipe is gone, and would be thrown out.
+      if (!again && kitchen.complete === false && event.dishes.some((dish) => !dish.addedByHost && dish.recipeId && !lookup(recipeKey(dish.recipeId)))) {
+        throw new Error("The Library couldn't be read");
+      }
 
       const replaced = again ? event.dishes.filter((dish) => !dish.addedByHost) : [];
       const { drop, wanted } = menuChanges({ ...event, dishes: event.dishes.filter((dish) => !replaced.includes(dish)) }, lookup);
@@ -194,22 +233,26 @@ export function createEventStore(userId: string) {
 
       const added: EventDish[] = [];
       for (const { course, candidate } of picked) added.push(newDish(candidate, course, endOf([...kept, ...added], course)));
-      if (added.length > 0 || gone.size > 0) {
-        const ids = new Set(added.map((dish) => dish.id));
-        await change(
+      const outcome = { added: added.length, missing };
+      // Deleted while this was looking.
+      if (!find(id)) return { result: { added: 0, missing: [] } };
+      if (added.length === 0 && gone.size === 0) return { result: outcome };
+      const ids = new Set(added.map((dish) => dish.id));
+      return {
+        result: outcome,
+        saving: change(
           (events) => withDishes(events, id, (dishes) => [...dishes.filter((dish) => !gone.has(dish.id) && !ids.has(dish.id)), ...added]),
           () => saveEventDishes(id, added, [...gone]),
           id,
-        );
-      }
-      return { added: added.length, missing };
-    },
+        ),
+      };
+    }),
 
     /** Puts another recipe in a dish's place. False when nothing else fits. */
-    async swap(id: string, dishId: string, kitchen: HostKitchen): Promise<boolean> {
+    swap: (id: string, dishId: string, kitchen: HostKitchen) => inTurn<boolean>(id, async () => {
       const event = find(id);
       const dish = event?.dishes.find((one) => one.id === dishId);
-      if (!event || !dish) return false;
+      if (!event || !dish) return { result: false };
       const candidates = await pool(event, kitchen);
       const finder = candidateFinder(kitchen, recipes);
       const shown = shownFor.get(dishId) ?? new Set<string>();
@@ -224,21 +267,23 @@ export function createEventStore(userId: string) {
         if (current) shown.add(current);
         next = look(shown);
       }
-      if (!next) return false;
+      if (!next) return { result: false };
       shown.add(next.key);
       shownFor.set(dishId, shown);
       await takeCards(event, [next.key], kitchen.language);
+      // Taken out while this was looking: saving it would bring it back.
+      if (!find(id)?.dishes.some((one) => one.id === dishId)) return { result: true };
       const swapped = newDish(next, dish.course, dish.position, { id: dishId });
-      await change((events) => withDishes(events, id, (dishes) => dishes.map((one) => (one.id === dishId ? swapped : one))), () => saveEventDishes(id, [swapped], []), dishId);
-      return true;
-    },
+      const saving = change((events) => withDishes(events, id, (dishes) => dishes.map((one) => (one.id === dishId ? swapped : one))), () => saveEventDishes(id, [swapped], []), id);
+      return { result: true, saving };
+    }),
 
     /** Adds one of the host's own recipes to a course. */
     async add(id: string, course: RecipeCourse, recipe: Recipe, language: string): Promise<void> {
       const event = find(id);
       if (!event) return;
       const dish = newDish(candidateFromLibrary(recipe, language, null), course, endOf(event.dishes, course), { addedByHost: true });
-      await change((events) => withDishes(events, id, (dishes) => [...dishes.filter((one) => one.id !== dish.id), dish]), () => saveEventDishes(id, [dish], []), dish.id);
+      await change((events) => withDishes(events, id, (dishes) => [...dishes.filter((one) => one.id !== dish.id), dish]), () => saveEventDishes(id, [dish], []), id);
     },
 
     /**
@@ -261,11 +306,10 @@ export function createEventStore(userId: string) {
       );
     },
 
-    /** Remembers that these dishes' ingredients are on the shopping list. */
-    markListed(id: string, dishIds: string[]): Promise<void> {
+    /** Remembers that these dishes' ingredients are on the shopping list, each for so many times its recipe. */
+    markListed(id: string, times: Record<string, number>): Promise<void> {
       const at = new Date().toISOString();
-      const ids = new Set(dishIds);
-      return change((events) => withDishes(events, id, (dishes) => dishes.map((dish) => (ids.has(dish.id) ? { ...dish, listedAt: at } : dish))), () => markDishesListed(dishIds, at), id);
+      return change((events) => withDishes(events, id, (dishes) => dishes.map((dish) => (times[dish.id] ? { ...dish, listedAt: at, listedTimes: times[dish.id] } : dish))), () => markDishesListed(times, at), id);
     },
 
     /** Turns the link on, or changes what it shows. Gives back its token. */

@@ -46,8 +46,10 @@ create table public.event_dishes (
   card_id uuid references public.recipe_cards(id) on delete set null,
   -- The host chose it themselves, so it may not fit the guests. The menu says so and never swaps it on its own.
   added_by_host boolean not null default false,
-  -- When its ingredients went on the shopping list, so they aren't added twice.
+  -- When its ingredients went on the shopping list, so they aren't added twice, and for how many times the recipe:
+  -- with more guests later, the list offers only the difference.
   listed_at timestamptz,
+  listed_times numeric(5, 1) check (listed_times > 0),
   created_at timestamptz not null default now(),
   check (recipe_id is null or card_id is null)
 );
@@ -138,7 +140,9 @@ security definer
 set search_path = public
 as $$
 begin
-  if (select count(*) from public.event_dishes where event_id = new.event_id) >= 40 then
+  -- Another menu goes in before the old one goes out, and the form asks for up to 24 dishes: room for two of those
+  -- and the host's own.
+  if (select count(*) from public.event_dishes where event_id = new.event_id) >= 100 then
     raise exception 'event_menu_full' using errcode = 'check_violation';
   end if;
   return new;

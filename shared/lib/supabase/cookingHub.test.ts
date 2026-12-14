@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchHubCards, withCardTitles } from './cookingHub';
+import { fetchHubCards, fetchSavedHubCards, withCardTitles } from './cookingHub';
 
 const mocks = vi.hoisted(() => {
   const countQuery = {
@@ -178,4 +178,12 @@ describe('Hub card titles in the app language (PIN-77)', () => {
     expect(result.cards.length).toBeGreaterThan(0);
     expect(result.cards.every((c) => c.display_title === undefined)).toBe(true);
   });
+});
+
+it('asks about saved cards in parts of 200, the most the database looks at', async () => {
+  mocks.rpc.mockImplementation(async (_: string, { p_card_ids }: { p_card_ids: string[] }) => ({ data: p_card_ids.map((id) => ({ card_id: id, recipe_id: `r${id}` })), error: null }));
+  const ids = Array.from({ length: 450 }, (_, index) => String(index));
+  const found = await fetchSavedHubCards(ids);
+  expect(mocks.rpc.mock.calls.map(([, args]) => args.p_card_ids.length)).toEqual([200, 200, 50]);
+  expect(found['449']).toBe('r449');
 });

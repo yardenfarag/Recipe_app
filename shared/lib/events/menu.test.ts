@@ -4,7 +4,7 @@ import type { CookEvent, EventDish, EventNeed } from '../../types/event';
 import type { RecipeCourse } from '../../types/recipe';
 import type { RecipeAppliance } from '../appliances';
 import { amountFor, portionsFor } from './amounts';
-import { allCandidates, menuChanges, pickMenu, viewMenu, type EventCandidate } from './menu';
+import { allCandidates, candidateFromHub, candidateFromLibrary, menuChanges, pickMenu, viewMenu, type EventCandidate } from './menu';
 import { cleanNeeds, fitsNeed, suitedDiets } from './needs';
 
 const OVEN: RecipeAppliance[] = [{ key: 'oven', required: true, steps: [1], origin: 'source' }];
@@ -23,6 +23,7 @@ function dish(key: string, courses: RecipeCourse[], patch: Partial<EventCandidat
     diets: ['vegan', 'vegetarian', 'pescatarian', 'dairy_free', 'gluten_free', 'kosher', 'halal'],
     contains: [],
     names: [`${key} food`],
+    namesInAppLanguage: true,
     courses,
     appliances: [],
     minutes: 30,
@@ -64,6 +65,25 @@ describe('fitsNeed', () => {
     const kiwi: EventNeed = { kind: 'other', key: 'kiwi', guests: null };
     expect(fitsNeed(dish('c:4', ['dessert'], { names: ['kiwi'] }), kiwi)).toBe('no');
     expect(fitsNeed(dish('c:5', ['dessert']), kiwi)).toBe('yes');
+  });
+
+  it('never calls a recipe free of a typed allergy when its words are in another language', () => {
+    const kiwi: EventNeed = { kind: 'other', key: 'קיווי', guests: null };
+    const salad = {
+      id: '1', title: 'Fruit salad', image_url: undefined, ingredients: [{ name: 'kiwi', quantity: 2, unit: '' }], tags: [], courses: ['dessert' as const], diets: [], contains: [],
+      appliances: [], estimated_time_minutes: 10, servings: 4, save_count: 0, original_url: 'https://example.com/1', canonical_url: '', source_language: 'en',
+    } as unknown as Parameters<typeof candidateFromHub>[0];
+    // No translation, or none read yet.
+    expect(fitsNeed(candidateFromHub(salad), kiwi)).toBe('unknown');
+    expect(fitsNeed(candidateFromHub({ ...salad, app_names: null }), kiwi)).toBe('unknown');
+    expect(fitsNeed(candidateFromHub({ ...salad, app_names: ['קיווי'] }), kiwi)).toBe('no');
+    expect(fitsNeed(candidateFromHub({ ...salad, app_names: ['תות'] }), kiwi)).toBe('yes');
+    expect(keys(pick([candidateFromHub(salad)], ['dessert'], [kiwi]))).toEqual([]);
+
+    const own = { id: 'r', title: 'Fruit salad', ingredients: [{ name: 'kiwi', quantity: 2, unit: '' }], instructions: [], servings: 4 } as unknown as Parameters<typeof candidateFromLibrary>[0];
+    expect(fitsNeed(candidateFromLibrary(own, 'he', null), kiwi)).toBe('unknown');
+    expect(fitsNeed(candidateFromLibrary(own, 'en', null), { ...kiwi, key: 'kiwi' } as EventNeed)).toBe('no');
+    expect(fitsNeed(candidateFromLibrary(own, 'en', null), { ...kiwi, key: 'mango' } as EventNeed)).toBe('yes');
   });
 });
 
@@ -176,7 +196,7 @@ describe('amounts', () => {
 });
 
 const row = (id: string, course: RecipeCourse, key: string | null, patch: Partial<EventDish> = {}): EventDish => ({
-  id, course, position: 0, title: id, recipeId: key?.startsWith('r:') ? key.slice(2) : null, cardId: key?.startsWith('c:') ? key.slice(2) : null, addedByHost: false, listedAt: null, ...patch,
+  id, course, position: 0, title: id, recipeId: key?.startsWith('r:') ? key.slice(2) : null, cardId: key?.startsWith('c:') ? key.slice(2) : null, addedByHost: false, listedAt: null, listedTimes: null, ...patch,
 });
 const event = (dishes: EventDish[], needs: EventNeed[], courses: Partial<CookEvent['courses']>): Pick<CookEvent, 'people' | 'needs' | 'courses' | 'missingAppliances' | 'dishes'> => ({
   people: 12, needs, dishes, missingAppliances: [], courses: { starter: 0, main: 0, side: 0, dessert: 0, ...courses },

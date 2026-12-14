@@ -49,6 +49,7 @@ import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
 import { useRecipes } from "@/lib/library/useRecipes";
 import { useHomeNames } from "@/lib/pantry/useHomeNames";
+import { isPhoneLayout } from "@/lib/usePhoneLayout";
 
 const SORT_KEYS = RECIPE_SORT_OPTIONS.map((option) => option.key);
 
@@ -187,6 +188,8 @@ export function LibraryScreen() {
       // remembered place, and nothing of this page's is left open over it.
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
+      // On a wide screen Filter is part of the page, and stays as it was left.
+      if (isPhoneLayout()) setFiltersOpen(false);
       setCollectionDialog(null);
       setDeleteCollectionId(null);
       setCollectionRecipe(null);

@@ -179,10 +179,11 @@ export async function fetchHubPeek(): Promise<HubPeek> {
 
 /** Which of these cards are already in the cook's Library: card id → recipe id. */
 export async function fetchSavedHubCards(cardIds: string[]): Promise<Record<string, string>> {
-  if (cardIds.length === 0) return {};
-  const { data, error } = await supabase.rpc('library_recipes_for_cards', { p_card_ids: cardIds });
-  if (error) throw error;
-  return Object.fromEntries((data ?? []).map((row) => [row.card_id, row.recipe_id]));
+  // The function looks at the first 200 it is given.
+  const parts = Array.from({ length: Math.ceil(cardIds.length / 200) }, (_, index) => cardIds.slice(index * 200, (index + 1) * 200));
+  const answers = await Promise.all(parts.map((part) => supabase.rpc('library_recipes_for_cards', { p_card_ids: part })));
+  for (const { error } of answers) if (error) throw error;
+  return Object.fromEntries(answers.flatMap(({ data }) => data ?? []).map((row) => [row.card_id, row.recipe_id]));
 }
 
 export async function fetchHubTags(platform: HubPlatform | 'all' = 'all'): Promise<string[]> {

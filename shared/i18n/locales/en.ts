@@ -2643,7 +2643,7 @@ export default {
       "confirmBody": "They join what’s already on it.",
       "confirmAgain": "Some of these dishes are already on your list, so their amounts will be added again.",
       "onList": "These dishes are on your list.",
-      "onlyNew": "New dishes only. The others are on your list.",
+      "onlyNew": "Only what’s missing. The rest is on your list.",
       "showAll": "Show everything",
       "open": "Open the list",
       "done": "Added to your list",

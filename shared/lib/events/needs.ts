@@ -79,6 +79,8 @@ export type FoodLabels = {
   contains: string[] | null;
   /** Ingredient names, as written and in the app language. */
   names: string[];
+  /** Whether `names` has them in the app language. Without it a typed allergy can't be looked for. */
+  namesInAppLanguage: boolean;
 };
 
 export type Fit = 'yes' | 'no' | 'unknown';
@@ -87,7 +89,11 @@ const only = (list: Partial<AvoidList>): AvoidList => ({ allergies: [], otherAll
 const mentions = (names: string[], list: Partial<AvoidList>) => findAvoidMatches(names, only(list)).allergies.length > 0;
 
 export function fitsNeed(food: FoodLabels, need: EventNeed): Fit {
-  if (need.kind === 'other') return mentions(food.names, { otherAllergies: [need.key] }) ? 'no' : 'yes';
+  if (need.kind === 'other') {
+    if (mentions(food.names, { otherAllergies: [need.key] })) return 'no';
+    // "קיווי" isn't found in an English list: not finding it says nothing.
+    return food.namesInAppLanguage && food.names.length > 0 ? 'yes' : 'unknown';
+  }
 
   if (need.kind === 'allergy') {
     const diet = DIET_WITHOUT[need.key];

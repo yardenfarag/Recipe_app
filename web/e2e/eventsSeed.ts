@@ -26,13 +26,17 @@ export type SavedEvent = {
   event_date: string;
   people: number;
   needs: { kind: string; key: string; guests: number | null }[];
-  event_dishes: { title: string; course: string; listed_at: string | null; added_by_host: boolean }[];
+  event_dishes: { title: string; course: string; listed_at: string | null; listed_times: number | null; added_by_host: boolean }[];
   event_shares: { token: string; include_recipes: boolean } | { token: string; include_recipes: boolean }[] | null;
 };
 
 export async function readEvents(): Promise<SavedEvent[]> {
   const { rows } = await api("events?user_id=eq.$ME&select=*,event_dishes(*),event_shares(*)&order=event_date");
   return rows as SavedEvent[];
+}
+
+export async function changePeople(id: string, people: number): Promise<void> {
+  await api(`events?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ people }) });
 }
 
 /** An event with the Hub recipes given, as saved. */

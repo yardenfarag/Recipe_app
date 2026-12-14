@@ -47,7 +47,7 @@ const EMPTY_VIEW: MenuView = { courses: [], dishes: [], notes: [], warnings: [] 
 export function useEvent(id: string) {
   const { language } = useLanguagePreference();
   const { store, events, failed, retry } = useEvents();
-  const { recipes, loaded: libraryLoaded, whenLoaded } = useWholeLibrary();
+  const { recipes, loaded: libraryLoaded, whenLoaded, isComplete } = useWholeLibrary();
   const event = useMemo(() => events?.find((one) => one.id === id) ?? null, [events, id]);
   const known = useSyncExternalStore(store?.recipes.subscribe ?? never, store?.recipes.get ?? noRecipes);
 
@@ -55,6 +55,11 @@ export function useEvent(id: string) {
   const dishIds = dishes?.map((dish) => dish.cardId ?? dish.recipeId ?? '').join() ?? null;
   const [read, setRead] = useState<{ ids: string | null; failed: boolean }>({ ids: null, failed: false });
   const [attempt, setAttempt] = useState(0);
+  // The host may change one of their own recipes while this stays open: what it contains is then read again.
+  const ownFood = useMemo(() => {
+    const own = new Set(dishes?.map((dish) => dish.recipeId));
+    return JSON.stringify(recipes.filter((recipe) => own.has(recipe.id)).map((recipe) => [recipe.id, recipe.ingredients?.map((row) => row.name)]));
+  }, [dishes, recipes]);
   useEffect(() => {
     if (!store || dishIds == null) return;
     let cancelled = false;
@@ -65,7 +70,7 @@ export function useEvent(id: string) {
     return () => {
       cancelled = true;
     };
-  }, [attempt, dishIds, id, language, store]);
+  }, [attempt, dishIds, id, language, ownFood, store]);
 
   const finder = useMemo(() => candidateFinder({ recipes, language }, known), [known, language, recipes]);
   const view = useMemo(() => (event ? viewMenu(event, finder) : EMPTY_VIEW), [event, finder]);
@@ -75,7 +80,10 @@ export function useEvent(id: string) {
   const reading = !read.failed && (!checked || (!everyDishKnown && (read.ids !== dishIds || !libraryLoaded)));
 
   /** For finding recipes: waits until the whole Library is in. */
-  const host = useCallback(async (): Promise<HostKitchen> => ({ recipes: await whenLoaded(), language }), [language, whenLoaded]);
+  const host = useCallback(async (): Promise<HostKitchen> => {
+    const all = await whenLoaded();
+    return { recipes: all, language, complete: isComplete() };
+  }, [isComplete, language, whenLoaded]);
 
   return {
     store,

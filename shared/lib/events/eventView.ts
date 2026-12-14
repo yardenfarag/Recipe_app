@@ -204,6 +204,21 @@ export function shoppingDishes(
   return { dishes, missing };
 }
 
+/**
+ * What of those dishes still has to go on the shopping list: all of a dish that isn't on it, and of one that is, only
+ * what more guests (or fewer dishes) ask for since. `everything`: all of them, whatever is on the list.
+ */
+export function dishesToList(view: MenuView, dishes: ShoppingDish[], everything = false): ShoppingDish[] {
+  if (everything) return dishes;
+  const byId = new Map(view.dishes.map((dish) => [dish.id, dish]));
+  return dishes.flatMap((dish) => {
+    const on = byId.get(dish.id);
+    if (!on?.listedAt) return [dish];
+    const more = dish.times - (on.listedTimes ?? dish.times);
+    return more > 0 ? [{ ...dish, times: more }] : [];
+  });
+}
+
 /** Only what the host filled in, without the menu and the link. */
 export function detailsOf({ name, date, people, needs, courses, missingAppliances }: EventDetails): EventDetails {
   return { name, date, people, needs, courses, missingAppliances };
