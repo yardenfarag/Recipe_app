@@ -332,7 +332,7 @@ test("the very first cook is celebrated once, and can leave a note", async ({ pa
   await expect(first).toBeHidden();
 });
 
-test("cooking it again counts, on the recipe and in the Library", async ({ page }) => {
+test("cooking it again counts on the recipe", async ({ page }) => {
   await stubFunctions(page, {});
   await openRecipe(page, [{ ...PANCAKES, cookedDaysAgo: 3, cookCount: 3 }]);
   await expect(page.locator("#main header")).toContainText("Cooked 3 times · Last time,");
@@ -345,8 +345,6 @@ test("cooking it again counts, on the recipe and in the Library", async ({ page 
   await expect(page.locator("#main header")).toContainText("Cooked 4 times");
   await page.reload();
   await expect(page.locator("#main header")).toContainText("Cooked 4 times · Last time,");
-  await page.goto("/app");
-  await expect(page.locator("#main")).toContainText("Cooked 4 times");
 });
 
 test("I cooked this, with a note for next time", async ({ page }) => {

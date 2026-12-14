@@ -11,6 +11,9 @@ function subscribe(listener: () => void) {
   return () => query.removeEventListener("change", listener);
 }
 
+/** The same, asked once, outside drawing. */
+export const isPhoneLayout = () => window.matchMedia(QUERY).matches;
+
 /**
  * True at phone width. Layout itself is done in CSS (`max-md:`, `md:`); this is for the few things CSS can't
  * change, such as which placeholder text a field shows.

@@ -46,6 +46,12 @@ export type ThemePackColors = {
   mistOrbC: string;
   frosted: string;
   frostedBorder: string;
+  /** The glass recipe card (PIN-226): a tint over a blurred copy of its photo. This one sits behind the photo. */
+  glass: string;
+  /** The stronger tint behind the card's words and buttons: `text` reads at AA on it over any photo. */
+  glassStrong: string;
+  /** The card's thin bright edge. */
+  glassEdge: string;
 };
 
 export type ThemePack = {
@@ -83,6 +89,19 @@ const sharedDarkSuccess = {
   successSoft: '#1E3228',
 } as const;
 
+// The photo gives the glass its colour, so the tint is the same in every pack.
+const sharedLightGlass = {
+  glass: 'rgba(255,255,255,0.42)',
+  glassStrong: 'rgba(255,255,255,0.68)',
+  glassEdge: 'rgba(255,255,255,0.8)',
+} as const;
+
+const sharedDarkGlass = {
+  glass: 'rgba(16,14,20,0.42)',
+  glassStrong: 'rgba(16,14,20,0.72)',
+  glassEdge: 'rgba(255,255,255,0.18)',
+} as const;
+
 export const ThemePacks: Record<ThemePackId, ThemePack> = {
   mist: {
     id: 'mist',
@@ -107,6 +126,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#E2DCE8',
       ...sharedLightDanger,
       ...sharedLightSuccess,
+      ...sharedLightGlass,
       tabBar: 'rgba(255,255,255,0.88)',
       overlay: 'rgba(42, 38, 52, 0.45)',
       mistGradient: ['#F4F1F8', '#EBF0F5', '#F7F5FA'],
@@ -134,6 +154,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#3A3448',
       ...sharedDarkDanger,
       ...sharedDarkSuccess,
+      ...sharedDarkGlass,
       tabBar: 'rgba(26, 22, 36, 0.92)',
       overlay: 'rgba(0, 0, 0, 0.55)',
       mistGradient: ['#1A1624', '#12101A', '#101218'],
@@ -168,6 +189,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#EED8E4',
       ...sharedLightDanger,
       ...sharedLightSuccess,
+      ...sharedLightGlass,
       tabBar: 'rgba(255,252,254,0.9)',
       overlay: 'rgba(58, 36, 48, 0.45)',
       mistGradient: ['#FBF2F6', '#F8E8F0', '#FFF5F8'],
@@ -195,6 +217,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#4A3040',
       ...sharedDarkDanger,
       ...sharedDarkSuccess,
+      ...sharedDarkGlass,
       tabBar: 'rgba(32, 20, 28, 0.94)',
       overlay: 'rgba(0, 0, 0, 0.55)',
       mistGradient: ['#241018', '#1A1016', '#1C1218'],
@@ -229,6 +252,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#E4D8CE',
       ...sharedLightDanger,
       ...sharedLightSuccess,
+      ...sharedLightGlass,
       tabBar: 'rgba(255,252,250,0.9)',
       overlay: 'rgba(58, 50, 44, 0.45)',
       mistGradient: ['#F7F2EC', '#F0E8E0', '#FAF6F2'],
@@ -256,6 +280,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#3E342C',
       ...sharedDarkDanger,
       ...sharedDarkSuccess,
+      ...sharedDarkGlass,
       tabBar: 'rgba(28, 22, 18, 0.94)',
       overlay: 'rgba(0, 0, 0, 0.55)',
       mistGradient: ['#1C1612', '#161210', '#181412'],
@@ -290,6 +315,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#E0D0B4',
       ...sharedLightDanger,
       ...sharedLightSuccess,
+      ...sharedLightGlass,
       tabBar: 'rgba(255,248,236,0.92)',
       overlay: 'rgba(46, 36, 24, 0.45)',
       mistGradient: ['#F3E8D4', '#EDE0C8', '#F8F0E0'],
@@ -317,6 +343,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#3E2830',
       ...sharedDarkDanger,
       ...sharedDarkSuccess,
+      ...sharedDarkGlass,
       tabBar: 'rgba(24, 16, 20, 0.94)',
       overlay: 'rgba(0, 0, 0, 0.6)',
       mistGradient: ['#1C1014', '#140E10', '#181012'],
@@ -351,6 +378,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#E0D4E0',
       ...sharedLightDanger,
       ...sharedLightSuccess,
+      ...sharedLightGlass,
       tabBar: 'rgba(255,255,255,0.9)',
       overlay: 'rgba(42, 24, 48, 0.45)',
       mistGradient: ['#F4EEF4', '#ECE4F0', '#F8F2F6'],
@@ -378,6 +406,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#3A2840',
       ...sharedDarkDanger,
       ...sharedDarkSuccess,
+      ...sharedDarkGlass,
       tabBar: 'rgba(18, 12, 28, 0.95)',
       overlay: 'rgba(0, 0, 0, 0.65)',
       mistGradient: ['#160E1C', '#0E0A14', '#120C18'],
@@ -412,6 +441,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#ECDCC0',
       ...sharedLightDanger,
       ...sharedLightSuccess,
+      ...sharedLightGlass,
       tabBar: 'rgba(255,252,246,0.92)',
       overlay: 'rgba(58, 48, 32, 0.4)',
       mistGradient: ['#FBF4E8', '#F5ECD8', '#FFF8F0'],
@@ -439,6 +469,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#403828',
       ...sharedDarkDanger,
       ...sharedDarkSuccess,
+      ...sharedDarkGlass,
       tabBar: 'rgba(28, 22, 16, 0.94)',
       overlay: 'rgba(0, 0, 0, 0.55)',
       mistGradient: ['#1C1610', '#16120C', '#1A1410'],
@@ -473,6 +504,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#D4DCE8',
       ...sharedLightDanger,
       ...sharedLightSuccess,
+      ...sharedLightGlass,
       tabBar: 'rgba(255,255,255,0.9)',
       overlay: 'rgba(30, 40, 56, 0.45)',
       mistGradient: ['#EEF2F8', '#E4EAF4', '#F4F6FA'],
@@ -500,6 +532,7 @@ export const ThemePacks: Record<ThemePackId, ThemePack> = {
       border: '#283048',
       ...sharedDarkDanger,
       ...sharedDarkSuccess,
+      ...sharedDarkGlass,
       tabBar: 'rgba(16, 20, 36, 0.95)',
       overlay: 'rgba(0, 0, 0, 0.6)',
       mistGradient: ['#121828', '#0C101C', '#101420'],

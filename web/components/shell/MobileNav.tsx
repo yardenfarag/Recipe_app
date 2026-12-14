@@ -27,8 +27,8 @@ export function MobileTopBar() {
 }
 
 /**
- * Phones: the five sections at the bottom, within thumb reach. Snap, the main action, is a raised button in the
- * middle. The bar clears the phone's home indicator (safe area).
+ * Phones: the five sections at the bottom, within thumb reach. Snap, the main action, is a filled button in the
+ * middle, level with the others. The bar clears the phone's home indicator (safe area).
  */
 export function BottomNav() {
   const { t } = useTranslation();
@@ -47,18 +47,18 @@ export function BottomNav() {
           const label = t(item.labelKey);
           if (item.id === "snap") {
             return (
-              <li key={item.id} className="flex justify-center">
+              <li key={item.id} className="flex h-full items-center justify-center">
                 <Link
                   href={item.href}
                   data-track={`nav.tab.${item.id}`}
                   aria-label={t("snap.title")}
                   aria-current={pathname === item.href ? "page" : undefined}
                   className={cn(
-                    "-mt-6 grid h-15 w-15 place-items-center rounded-[22px] bg-primary text-on-primary shadow-lift ring-4 ring-bg transition-transform active:scale-95",
-                    isActive && "ring-primary-soft",
+                    "grid h-12 w-12 place-items-center rounded-2xl bg-primary text-on-primary transition-transform active:scale-95",
+                    isActive && "ring-4 ring-primary-soft",
                   )}
                 >
-                  <item.icon aria-hidden className="h-7 w-7" strokeWidth={2.4} />
+                  <item.icon aria-hidden className="h-6 w-6" strokeWidth={2.4} />
                 </Link>
               </li>
             );

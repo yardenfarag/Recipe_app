@@ -202,6 +202,57 @@ function RootNavigator() {
               ),
             }}
           />
+          {/* Cooking for guests (PIN-223): the events, one event's menu, its shopping list, and sharing it. */}
+          <Stack.Screen
+            name="events/index"
+            options={{
+              title: t('events.title'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/settings" />,
+            }}
+          />
+          <Stack.Screen
+            name="events/new"
+            options={{
+              title: t('events.plan'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/events" />,
+            }}
+          />
+          <Stack.Screen
+            name="events/[id]/index"
+            options={{
+              title: t('events.title'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/events" />,
+            }}
+          />
+          <Stack.Screen
+            name="events/[id]/edit"
+            options={{
+              title: t('events.setup.edit'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/events" />,
+            }}
+          />
+          <Stack.Screen
+            name="events/[id]/list"
+            options={{
+              title: t('events.list.title'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/events" />,
+            }}
+          />
+          <Stack.Screen
+            name="events/[id]/share"
+            options={{
+              title: t('events.share.title'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/events" />,
+            }}
+          />
+          {/* A menu someone was sent (https://pinch-app.io/m/<token>), signed in or not. */}
+          <Stack.Screen
+            name="m/[token]"
+            options={{
+              title: t('events.guest.title'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/" />,
+            }}
+          />
           {/* Households (docs/adr/034-households.md): who shares the list and pantry. */}
           <Stack.Screen
             name="settings/household"

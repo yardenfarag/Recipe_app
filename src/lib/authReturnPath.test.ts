@@ -52,6 +52,7 @@ describe('isPublicRecipePath', () => {
   it('matches only recipe detail pages', () => {
     expect(isPublicRecipePath('/s/token123')).toBe(true);
     expect(isPublicRecipePath('/hub/abc')).toBe(true);
+    expect(isPublicRecipePath('/m/token123')).toBe(true);
     expect(isPublicRecipePath('/hub')).toBe(false);
     expect(isPublicRecipePath('/settings')).toBe(false);
   });

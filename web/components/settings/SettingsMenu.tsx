@@ -29,6 +29,7 @@ const SECTION_TRACK_ID: Record<SettingsSectionId, string> = {
   recipe: "settings.recipe_preferences",
   household: "settings.household",
   pantry: "settings.pantry",
+  events: "settings.events",
   recipes: "settings.your_recipes",
   appearance: "settings.appearance",
   language: "settings.language",

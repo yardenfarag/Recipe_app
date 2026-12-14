@@ -30,14 +30,6 @@ export function cookCountAfter(recipe: Cooked, at: string): number {
   return cookCountOf(recipe) + (isNewCook(recipe.last_cooked_at, at) ? 1 : 0);
 }
 
-/** A Library tile's word on it: "Cooked Aug 12" after the first time, then "Cooked 4 times". Null if never cooked. */
-export function cookedTileLabel(recipe: Cooked, t: TFunction, language: string): string | null {
-  const count = cookCountOf(recipe);
-  if (count > 1) return t('recipe.cookedTimes', { count });
-  const date = recipe.last_cooked_at ? formatCookedDate(recipe.last_cooked_at, language) : '';
-  return date ? t('recipe.cookedShort', { date }) : null;
-}
-
 /** The recipe page's line: "Cooked 4 times · Last time, Aug 12 — less salt". Empty if never cooked. */
 export function cookedLine(recipe: Cooked & Pick<Recipe, 'cook_note'>, t: TFunction, language: string): string {
   const date = recipe.last_cooked_at ? formatCookedDate(recipe.last_cooked_at, language) : '';

@@ -27,10 +27,9 @@ function parse(raw: string | null): Cached | null {
 }
 
 /**
- * The last pantry read for this account, for screens that show what's at home without reading the pantry themselves
- * (Tonight's pick, PIN-195): the Library never asks for it, so a visit costs no extra request. Every place that reads
- * the pantry puts what it got here (the Pantry page, the shopping-list skips, "What can I cook?"), and a copy is kept
- * in this browser, so the first Library visit of the day already has it. Signing out forgets it.
+ * The last pantry read for this account, so the Library's "I have most of it at home" filter works at once while it is
+ * read again. Every place that reads the pantry puts what it got here, and a copy is kept in this browser. Signing out
+ * forgets it.
  */
 export function rememberPantry(userId: string, items: PantryItem[]): void {
   if (cached?.userId === userId && cached.items === items) return;

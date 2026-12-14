@@ -465,7 +465,7 @@ details>*:not(summary){margin-bottom:12px}
       <tr><td class="k">Recipes</td><td><code>useRecipes</code> fetches pages from the <code>recipes</code> table and refetches when the screen gets focus. There is no cache library yet (TanStack Query is planned, PIN-40).</td></tr>
       <tr><td class="k">Snap call</td><td>One blocking <code>functions.invoke</code>. The app sends a <code>request_id</code> (one per URL, kept in AsyncStorage) so a retry cannot be charged twice. The rotating status text while waiting is a 2.8 s timer, not progress from the server.</td></tr>
       <tr><td class="k">Share sheet</td><td>Another app shares a URL to Pinch. <code>+native-intent.ts</code> rewrites it to <code>/add</code>, the Snap screen reads it and starts automatically. Only works in a dev or production build.</td></tr>
-      <tr><td class="k">Analytics</td><td><code>src/lib/analytics.ts</code> inserts rows into <code>product_events</code>. Events: <code>recipe_extracted</code>, <code>recipe_saved</code>, <code>paywall_viewed</code>, <code>onboarding_completed</code>, <code>app_shared</code>. No third-party SDK.</td></tr>
+      <tr><td class="k">Analytics</td><td><code>src/lib/analytics.ts</code> inserts rows into <code>product_events</code>. Events: <code>recipe_extracted</code>, <code>recipe_saved</code>, <code>paywall_viewed</code>, <code>onboarding_completed</code>, <code>app_shared</code>, and for events <code>event_created</code>, <code>event_menu_made</code>, <code>event_list_made</code>, <code>event_shared</code>. No third-party SDK.</td></tr>
       <tr><td class="k">Purchases</td><td><code>src/lib/purchases.ts</code> wraps RevenueCat. Only configured when the flag is true and a platform key is set.</td></tr>
     </tbody>
   </table>
@@ -557,6 +557,7 @@ details>*:not(summary){margin-bottom:12px}
       <tr><td class="k">match-fridge</td><td>Fridge photo plus the user's recipe list (up to 80) → ranked "you can cook this".</td><td>Free, 8/day</td><td><code>matchFridge.ts</code></td></tr>
       <tr><td class="k">backfill-thumbnails</td><td>Replaces low-quality old YouTube thumbnails.</td><td>Free</td><td><code>backfillRecipeThumbnails.ts</code></td></tr>
       <tr><td class="k">recipe-share</td><td>Share links. Actions: <code>create</code> (token + snapshot), <code>get</code> (public read), <code>claim</code> (copy into your library).</td><td>Free</td><td><code>recipeShare.ts</code>, also the Cloudflare worker</td></tr>
+      <tr><td class="k">event-share</td><td>The menu behind an event's link, read as it is now. Never says who the guests are or what they can't eat.</td><td>Free</td><td><code>shared/lib/supabase/events.ts</code>, also the Cloudflare worker</td></tr>
       <tr><td class="k">delete-account</td><td>Revokes the Apple token, deletes avatars, deletes the auth user. Foreign keys cascade the rest.</td><td></td><td><code>auth.ts</code></td></tr>
       <tr><td class="k">revenuecat-webhook</td><td>Called by RevenueCat after a purchase. Checks a shared secret header, then grants credits once per event id.</td><td></td><td>Not called by the app</td></tr>
     </tbody>
@@ -674,6 +675,9 @@ curl -X POST 'https://ccobefeofhnncpgifxel.supabase.co/functions/v1/extract-reci
       <tr><td rowspan="3" class="k">Hub and sharing</td><td><code>recipe_cards</code></td><td>Public anonymous cards keyed by canonical URL, with save counts. Readable by everyone. Triggers publish eligible saves.</td></tr>
       <tr><td><code>recipe_shares</code></td><td>Opaque token plus a snapshot of the recipe.</td></tr>
       <tr><td><code>recipe_share_claims</code></td><td>Who claimed which share.</td></tr>
+      <tr><td rowspan="3" class="k">Events</td><td><code>events</code></td><td>"Cooking for guests" (ADR 038): name, date, people, allergies and diets, courses.</td></tr>
+      <tr><td><code>event_dishes</code></td><td>The dishes on a menu, from the Library or the Hub, and when each went on the shopping list.</td></tr>
+      <tr><td><code>event_shares</code></td><td>The one link of an event (<code>/m/&lt;token&gt;</code>) and whether it shows whole recipes.</td></tr>
       <tr><td rowspan="6" class="k">Billing and metering</td><td><code>extract_usage_monthly</code></td><td>Free credits used per user per month.</td></tr>
       <tr><td><code>credit_reservations</code></td><td>One row per reserve, with status and compensation fields.</td></tr>
       <tr><td><code>purchase_credit_grants</code></td><td>One row per RevenueCat event (idempotency).</td></tr>

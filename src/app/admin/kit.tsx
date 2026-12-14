@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { AdminOnly } from '@/components/admin/AdminOnly';
 import { CookieMark } from '@/components/CookieMark';
 import { RecipeCardsSkeleton, ShoppingListSkeleton, TilesSkeleton } from '@/components/PageSkeletons';
+import { RecipeCard } from '@/components/RecipeCard';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -19,9 +20,27 @@ import { FactTile, PhotoTile, StatTile, Tile, TileBadge, TileLabel } from '@/com
 import { CreditsPill, TopBar } from '@/components/ui/TopBar';
 import { usePhotoColors } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import type { Recipe } from '@shared/types/recipe';
 
 /** A photo to judge the photo tile by: a public recipe image would need the network, so the app icon stands in. */
 const PHOTO = require('@/assets/images/icon.png');
+
+const noop = () => {};
+
+const SAMPLES: Recipe[] = [
+  {
+    id: 'kit-1',
+    title: 'Crispy Greek chicken with lemon potatoes',
+    image_url: 'https://pinch-app.io/topics/chicken.webp',
+    is_favorite: true,
+    estimated_time_minutes: 85,
+    servings: 4,
+    ingredients: [],
+    instructions: [],
+    extraction_status: 'full',
+  },
+  { id: 'kit-2', title: 'Red lentil soup', estimated_time_minutes: 35, servings: 4, ingredients: [], instructions: [], extraction_status: 'full' },
+];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -41,7 +60,7 @@ export default function AdminKitScreen() {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const photo = usePhotoColors();
-  const [filter, setFilter] = useState<'all' | 'favorites' | 'tonight'>('all');
+  const [filter, setFilter] = useState<'all' | 'favorites' | 'under30'>('all');
   const [measure, setMeasure] = useState<'spoons' | 'grams'>('spoons');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [servings, setServings] = useState(4);
@@ -78,11 +97,11 @@ export default function AdminKitScreen() {
               <Text>{t('snap.subtitle')}</Text>
               <Text variant="bodySmall">{t('snap.subtitle')}</Text>
               <Text variant="caption" tone="muted">
-                {t('library.cookTonightRule')}
+                {t('home.filter.atHome')}
               </Text>
               <TileLabel>{t('recipe.servings')}</TileLabel>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-                <TileBadge>{t('library.cookTonight')}</TileBadge>
+                <TileBadge>{t('home.chip.under30')}</TileBadge>
                 <Text weight="bold" tone="primary">
                   {t('recipe.remix')}
                 </Text>
@@ -170,17 +189,33 @@ export default function AdminKitScreen() {
                 {t('library.favorites')}
               </Chip>
               <Chip
-                selected={filter === 'tonight'}
+                selected={filter === 'under30'}
                 kind="radio"
-                trackId="kit.chip.tonight"
-                onPress={() => setFilter('tonight')}
+                trackId="kit.chip.under30"
+                onPress={() => setFilter('under30')}
               >
-                {t('library.cookTonight')}
+                {t('home.chip.under30')}
               </Chip>
               <Chip size="sm" icon="funnel-outline" trackId="kit.chip.action">
-                {t('pantry.cook.button')}
+                {t('library.filter')}
               </Chip>
             </ScrollView>
+          </Section>
+
+          <Section title="Recipe cards">
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <RecipeCard variant="card" trackId="kit.recipe" recipe={SAMPLES[0]} onPress={noop} onMore={noop} onToggleFavorite={noop} />
+              <RecipeCard
+                variant="card"
+                trackId="kit.recipe"
+                recipe={SAMPLES[1]}
+                onPress={noop}
+                save={{ saved: false, onSave: noop }}
+                flag={{ kind: 'allergy', text: t('avoid.allergens.peanuts'), label: t('avoid.allergens.peanuts') }}
+              />
+            </View>
+            <RecipeCard trackId="kit.recipe" recipe={SAMPLES[0]} onPress={noop} onMore={noop} onToggleFavorite={noop} />
+            <RecipeCard trackId="kit.recipe" recipe={SAMPLES[1]} onPress={noop} save={{ saved: true, recipeId: null }} />
           </Section>
 
           <Section title="Segmented control and stepper">
@@ -240,11 +275,11 @@ export default function AdminKitScreen() {
               <Text tone="onPrimary">{t('snap.subtitle')}</Text>
             </Tile>
             <Tile size="md" padding={20} onPress={() => {}} trackId="kit.tile.press" style={{ gap: 6 }}>
-              <TileLabel>{t('library.cookTonight')}</TileLabel>
+              <TileLabel>{t('home.chip.under30')}</TileLabel>
               <Text variant="h3">{t('cookAlong.title')}</Text>
             </Tile>
             <Tile tone="element" size="sm" padding={16}>
-              <Text variant="bodySmall">{t('library.cookTonightRule')}</Text>
+              <Text variant="bodySmall">{t('home.filter.atHome')}</Text>
             </Tile>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <FactTile style={{ flex: 1 }} value="25m" label={t('recipeEditor.fields.time')} />
@@ -289,12 +324,12 @@ export default function AdminKitScreen() {
                 <IconButton variant="photo" icon="chevron-back" label={t('common.back')} trackId="kit.photo.back" />
                 <IconButton variant="photo" icon="heart-outline" label={t('library.favorites')} trackId="kit.photo.fav" />
               </View>
-              <TileBadge tone="photo">{t('library.cookTonight')}</TileBadge>
+              <TileBadge tone="photo">{t('home.chip.under30')}</TileBadge>
               <Text variant="h2" tone="onScrim">
                 {t('cookAlong.title')}
               </Text>
               <Text variant="caption" tone="onScrimMuted">
-                {t('library.cookTonightRule')}
+                {t('home.filter.atHome')}
               </Text>
             </PhotoTile>
             <View style={{ flexDirection: 'row', gap: 12 }}>

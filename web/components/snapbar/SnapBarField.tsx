@@ -38,6 +38,7 @@ export function SnapBarField({
   onDone,
   inputRef,
   size = "lg",
+  quiet = false,
   autoFocus = false,
   className,
 }: {
@@ -49,6 +50,8 @@ export function SnapBarField({
   onDone?: () => void;
   inputRef?: Ref<HTMLInputElement>;
   size?: "md" | "lg";
+  /** On the home page (PIN-226) it looks like a plain search field: the Snap button shows only once a link is in it. */
+  quiet?: boolean;
   autoFocus?: boolean;
   className?: string;
 }) {
@@ -88,6 +91,7 @@ export function SnapBarField({
     }
     const query = text.trim();
     if (!query) {
+      if (quiet) return;
       // Nothing typed: the button is the way into Snap.
       onDone?.();
       router.push("/add");
@@ -121,7 +125,7 @@ export function SnapBarField({
     }
   }
 
-  const Leading = link || !text.trim() ? Link2 : Search;
+  const Leading = link || (!quiet && !text.trim()) ? Link2 : Search;
 
   return (
     <form
@@ -137,7 +141,11 @@ export function SnapBarField({
       data-testid="snap-bar"
       className={cn(
         "flex min-w-0 items-center border bg-surface text-muted transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/15",
-        lg ? "min-h-15 gap-3 rounded-[20px] ps-5 pe-2" : "min-h-13 gap-1.5 rounded-2xl ps-3.5 pe-1",
+        quiet
+          ? "h-13 gap-2.5 rounded-[18px] ps-4 pe-1.5 md:h-14"
+          : lg
+            ? "min-h-15 gap-3 rounded-[20px] ps-5 pe-2"
+            : "min-h-13 gap-1.5 rounded-2xl ps-3.5 pe-1",
         dragging ? "border-primary ring-4 ring-primary/15" : "border-border",
         className,
       )}
@@ -156,7 +164,7 @@ export function SnapBarField({
             setText("");
           }
         }}
-        placeholder={t(lg ? "web.snapBar.placeholder" : "web.snapBar.placeholderShort")}
+        placeholder={t(quiet ? "home.search" : lg ? "web.snapBar.placeholder" : "web.snapBar.placeholderShort")}
         aria-label={t("web.snapBar.label")}
         aria-keyshortcuts="Control+K Meta+K /"
         autoComplete="off"
@@ -166,7 +174,7 @@ export function SnapBarField({
         autoFocus={autoFocus}
         className={cn(
           "h-11 min-w-0 flex-1 bg-transparent font-medium text-text placeholder:text-muted [&::-webkit-search-cancel-button]:hidden",
-          lg ? "text-base" : "text-[15px]",
+          lg || quiet ? "text-base" : "text-[15px]",
         )}
       />
       {text ? (
@@ -179,7 +187,7 @@ export function SnapBarField({
         >
           <X aria-hidden className="h-4 w-4" />
         </button>
-      ) : lg ? (
+      ) : lg && !quiet ? (
         // The compact bar (a phone) keeps its width for the words: the shortcut hint and the photo button are left
         // out there, and its Snap button leads to the Snap page, which takes photos.
         <>
@@ -218,13 +226,14 @@ export function SnapBarField({
       />
       <button
         type="submit"
+        hidden={quiet && !link}
         data-track={link ? "snap_bar.snap_link" : "snap_bar.submit"}
         className={cn(
           "shrink-0 bg-primary font-display font-bold text-on-primary transition-[filter] hover:brightness-105 active:brightness-95",
           lg ? "h-11 rounded-btn px-5 text-[15px]" : "h-11 rounded-xl px-3.5 text-sm",
         )}
       >
-        {lg ? t("web.snapBar.action") : t("tabs.snap")}
+        {lg && !quiet ? t("web.snapBar.action") : t("tabs.snap")}
       </button>
     </form>
   );

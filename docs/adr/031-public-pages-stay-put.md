@@ -9,7 +9,7 @@
 After PIN-147, `pinch-app.io` is served by three things:
 
 - GitHub Pages: the landing page, the guides, the legal pages, the sitemaps and `llms.txt`, in five languages (`landing/`, `content/guides/`, `scripts/build-web-site.mjs`).
-- The share Worker (`workers/share-page/`): private share pages at `/s/*`, public Hub recipe pages at `/r/*`, the recipe sitemap, IndexNow, and the app-link files.
+- The share Worker (`workers/share-page/`): private share pages at `/s/*`, the menus of events at `/m/*` (ADR 038), public Hub recipe pages at `/r/*`, the recipe sitemap, IndexNow, and the app-link files.
 - The new web app (`web/`, ADR 026 and 027): everything under `/app`.
 
 PIN-149 asked whether the first two should move into the Next.js app.

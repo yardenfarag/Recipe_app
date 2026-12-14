@@ -35,7 +35,7 @@ beforeEach(() => {
 describe("useHub", () => {
   it("asks for the first page with the same query as the mobile app, diets first", async () => {
     fetchHubCards.mockResolvedValue({ cards: page(0, 2), hasMore: false, total: 2 });
-    const { result } = renderHook(() => useHub({ search: "soup", tags: ["vegan"], sort: "newest", platform: "youtube" }));
+    const { result } = renderHook(() => useHub({ search: "soup", tags: ["vegan"], sort: "newest", platform: "youtube", quick: ["veggie"] }));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(fetchHubCards).toHaveBeenCalledTimes(1);
@@ -47,6 +47,7 @@ describe("useHub", () => {
       diets: ["gluten_free", "vegan"],
       avoid: { allergens: [], dislikes: [], allergyWords: [], dislikeWords: [] },
       language: "en",
+      fitsDiets: ["vegetarian", "vegan"],
       offset: 0,
       limit: 40,
       includeCount: true,

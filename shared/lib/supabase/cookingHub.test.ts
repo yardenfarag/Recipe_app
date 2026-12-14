@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchHubCards, withCardTitles } from './cookingHub';
+import { fetchHubCards, fetchSavedHubCards, withCardTitles } from './cookingHub';
 
 const mocks = vi.hoisted(() => {
   const countQuery = {
@@ -108,6 +108,19 @@ describe('fetchHubCards', () => {
     expect(mocks.countRpc).not.toHaveBeenCalled();
   });
 
+  it('sends the time and diet filters to the list and the count, only when asked for (PIN-226)', async () => {
+    await fetchHubCards({ maxMinutes: 30, fitsDiets: ['vegetarian', 'vegan'] });
+    const filters = { p_max_minutes: 30, p_fits_diets: ['vegetarian', 'vegan'] };
+    expect(mocks.rpc).toHaveBeenCalledWith('hub_cards_for_cook', expect.objectContaining(filters));
+    expect(mocks.countRpc).toHaveBeenCalledWith(expect.objectContaining(filters));
+  });
+
+  it('fails rather than show unfiltered recipes on a database without those filters', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'not found' } });
+    await expect(fetchHubCards({ maxMinutes: 30 })).rejects.toMatchObject({ code: 'PGRST202' });
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('sends the avoid list (PIN-180)', async () => {
     await fetchHubCards({
       avoid: { allergens: ['peanuts'], dislikes: ['onion', 'cilantro'], allergyWords: ['kiwi'], dislikeWords: [] },
@@ -165,4 +178,12 @@ describe('Hub card titles in the app language (PIN-77)', () => {
     expect(result.cards.length).toBeGreaterThan(0);
     expect(result.cards.every((c) => c.display_title === undefined)).toBe(true);
   });
+});
+
+it('asks about saved cards in parts of 200, the most the database looks at', async () => {
+  mocks.rpc.mockImplementation(async (_: string, { p_card_ids }: { p_card_ids: string[] }) => ({ data: p_card_ids.map((id) => ({ card_id: id, recipe_id: `r${id}` })), error: null }));
+  const ids = Array.from({ length: 450 }, (_, index) => String(index));
+  const found = await fetchSavedHubCards(ids);
+  expect(mocks.rpc.mock.calls.map(([, args]) => args.p_card_ids.length)).toEqual([200, 200, 50]);
+  expect(found['449']).toBe('r449');
 });

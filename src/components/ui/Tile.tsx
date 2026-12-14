@@ -112,7 +112,7 @@ export function TileLabel(props: Omit<TextProps, 'variant'>) {
  * The small caps as a filled badge, on a tile (soft: primarySoft with primaryText) or over a photo (photo: the
  * pack's dark primary): "TONIGHT'S PICK".
  *
- *   <TileBadge>{t('library.cookTonight')}</TileBadge>
+ *   <TileBadge>{t('home.chip.under30')}</TileBadge>
  */
 export function TileBadge({
   tone = 'soft',

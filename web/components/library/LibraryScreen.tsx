@@ -1,12 +1,12 @@
 "use client";
 
-import { ChefHat, Compass, Flame, Folder, Heart, Plus, SearchX } from "lucide-react";
+import { Compass, Folder, Heart, Plus, Refrigerator, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { rankCookTonight } from "@shared/lib/cookTonight";
+import { mostlyAtHome } from "@shared/lib/pantry";
 import { normalizeSocialUrl } from "@shared/lib/platformUrls";
 import {
   applyQuickFilters,
@@ -20,19 +20,17 @@ import {
 } from "@shared/lib/recipeListQuery";
 import { collectLibraryTags } from "@shared/lib/recipeTags";
 import { showToast } from "@shared/lib/toast";
-import { COOK_TONIGHT_LIMITS, pickHomeNames, pickPantry } from "@shared/lib/tonightsPick";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 import { isCollectionNameTaken, isRecipeNameTaken } from "@shared/lib/uniqueNames";
 import type { Recipe } from "@shared/types/recipe";
 
-import { useAuth } from "@/components/AuthProvider";
+import { EventsCard } from "@/components/events/EventsCard";
 import { AddRecipesDialog } from "@/components/library/AddRecipesDialog";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
-import { WhatCanICookDialog } from "@/components/library/WhatCanICookDialog";
 import { CookVerdictCard } from "@/components/library/CookVerdictCard";
-import { KitchenTiles, KitchenTilesSkeleton } from "@/components/library/KitchenTiles";
-import { LibraryTabs } from "@/components/library/LibraryTabs";
-import { LayoutToggle, LibraryToolbar } from "@/components/library/LibraryToolbar";
+import { FilterButton, FilterPanel } from "@/components/library/HomeFilter";
+import { CARDS, HomeTop, ROWS } from "@/components/library/HomeTop";
+import { LibraryChips, LibraryFilters } from "@/components/library/LibraryToolbar";
 import { NameDialog } from "@/components/library/NameDialog";
 import { FirstRecipeGuide } from "@/components/onboarding/FirstRecipeGuide";
 import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
@@ -46,18 +44,12 @@ import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
-import { useCreditBalance } from "@/lib/credits/balance";
-import { useHousehold } from "@/lib/household/HouseholdProvider";
-import { formatCount } from "@/lib/credits/format";
 import { useCollections } from "@/lib/library/useCollections";
 import { recipeChanges } from "@/lib/library/recipeChanges";
-import { useCookedThisWeek } from "@/lib/library/useCookedThisWeek";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
 import { useRecipes } from "@/lib/library/useRecipes";
-import { useTonightsPick } from "@/lib/library/useTonightsPick";
-import { useCachedPantry } from "@/lib/pantry/pantryCache";
-import { useTonightPlanned } from "@/lib/plan/useTonightPlanned";
-import { usePhoneLayout } from "@/lib/usePhoneLayout";
+import { useHomeNames } from "@/lib/pantry/useHomeNames";
+import { isPhoneLayout } from "@/lib/usePhoneLayout";
 
 const SORT_KEYS = RECIPE_SORT_OPTIONS.map((option) => option.key);
 
@@ -70,7 +62,6 @@ function filtersFromAddress(params: URLSearchParams) {
     tags: params.getAll("tag").flatMap((tag) => tag.split(",")).map((tag) => tag.trim().toLowerCase()).filter(Boolean),
     collectionId: params.get("collection"),
     favoritesOnly: params.get("favorites") === "1" || params.get("favorites") === "true",
-    cookTonight: params.get("tonight") === "1",
     quick: parseQuickFilters(params.get("quick")),
     saved: params.get("saved") === "1" || params.get("saved") === "true",
   };
@@ -78,7 +69,7 @@ function filtersFromAddress(params: URLSearchParams) {
 
 type LibraryFilters = ReturnType<typeof filtersFromAddress>;
 
-/** The address parameters that are the Library's. Others stay in the address as they are. */
+/** The address parameters that are the Library's (`tonight` was one, and is dropped). Others stay in the address as they are. */
 const LIBRARY_PARAMS = ["q", "sort", "tag", "collection", "favorites", "tonight", "quick", "saved"] as const;
 
 /** The filters as they are written in the address; `saved` is shown once, so it is never written back. */
@@ -89,7 +80,6 @@ function filtersQuery(filters: Omit<LibraryFilters, "saved">): URLSearchParams {
   if (filters.tags.length > 0) query.set("tag", filters.tags.join(","));
   if (filters.collectionId) query.set("collection", filters.collectionId);
   if (filters.favoritesOnly) query.set("favorites", "1");
-  if (filters.cookTonight) query.set("tonight", "1");
   if (filters.quick.length > 0) query.set("quick", filters.quick.join(","));
   return query;
 }
@@ -97,22 +87,16 @@ function filtersQuery(filters: Omit<LibraryFilters, "saved">): URLSearchParams {
 
 type CollectionDialog = { mode: "create" } | { mode: "rename"; id: string; name: string } | null;
 
-// The photo cards and the rows of the list.
-const GRID = "grid-cols-2 gap-x-3 gap-y-5 md:gap-x-[18px] md:gap-y-6 md:[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]";
-const ROWS = "gap-3 xl:grid-cols-2";
-
 /**
- * Library (PIN-161): it answers "what am I cooking tonight?" first, then lists every recipe. On top, the Snap bar
- * (a link or a photo starts an import, anything else searches the list) with the credit balance beside it; then
- * the tiles (tonight's pick, Snap, the shopping list, what was cooked this week); then "Your recipes" with its
- * filters. Search, the one-tap filters, favorites, "cook tonight", sort, tags and collections all narrow the list
- * with the same shared logic the mobile app uses, and the chosen filters live in the address.
+ * The home page (PIN-226): your recipes, and little else. The My Library / Hub switch, a search field that also takes
+ * a link, one row of chips (All, Favorites, the collections), then the recipes. Everything else that narrows or sorts
+ * them is behind Filter. It all uses the same shared logic as the mobile app, and what is chosen lives in the address.
  *
  * The signed-in layout keeps it mounted in the other sections (`KeptLibrary`, PIN-175), hidden, as the mobile app
  * keeps its tabs.
  */
 export function LibraryScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   usePageTitle(t("tabs.library"));
   // The router's address: during a navigation it is ahead of `window.location`, which Next updates after drawing.
   const params = useSearchParams();
@@ -135,10 +119,8 @@ export function LibraryScreen() {
   const [selectedTags, setSelectedTags] = useState<string[]>(initial.tags);
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(initial.collectionId);
   const [favoritesOnly, setFavoritesOnly] = useState(initial.favoritesOnly);
-  const [cookTonight, setCookTonight] = useState(initial.cookTonight);
-  const [filtersOpen, setFiltersOpen] = useState(initial.sort !== "newest" || initial.tags.length > 0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [savedBanner, setSavedBanner] = useState(initial.saved);
-  const [fridgeOpen, setFridgeOpen] = useState(false);
   const [collectionDialog, setCollectionDialog] = useState<CollectionDialog>(null);
   const [deleteCollectionId, setDeleteCollectionId] = useState<string | null>(null);
   const [collectionRecipe, setCollectionRecipe] = useState<Recipe | null>(null);
@@ -149,7 +131,7 @@ export function LibraryScreen() {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const deferredSearch = useDeferredValue(search);
 
-  const filters = { search, sort, tags: selectedTags, collectionId: selectedCollectionId, favoritesOnly, cookTonight, quick };
+  const filters = { search, sort, tags: selectedTags, collectionId: selectedCollectionId, favoritesOnly, quick };
   const query = filtersQuery(filters).toString();
 
   // Keep the address in step with the filters, without adding a history entry for every keystroke. This runs again
@@ -184,10 +166,8 @@ export function LibraryScreen() {
         setSelectedTags(askedFilters.tags);
         setSelectedCollectionId(askedFilters.collectionId);
         setFavoritesOnly(askedFilters.favoritesOnly);
-        setCookTonight(askedFilters.cookTonight);
         setQuick(askedFilters.quick);
         setSavedBanner(askedFilters.saved);
-        setFiltersOpen(askedFilters.sort !== "newest" || askedFilters.tags.length > 0);
         window.scrollTo(0, 0);
       } else {
         window.scrollTo(0, scrollY.current);
@@ -208,7 +188,8 @@ export function LibraryScreen() {
       // remembered place, and nothing of this page's is left open over it.
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
-      setFridgeOpen(false);
+      // On a wide screen Filter is part of the page, and stays as it was left.
+      if (isPhoneLayout()) setFiltersOpen(false);
       setCollectionDialog(null);
       setDeleteCollectionId(null);
       setCollectionRecipe(null);
@@ -250,17 +231,22 @@ export function LibraryScreen() {
     return new Set(collections.find((c) => c.id === selectedCollectionId)?.recipeIds ?? []);
   }, [collections, selectedCollectionId]);
 
+  // "I have most of it at home" needs the pantry, which is read only once it is wanted.
+  const atHomeOn = quick.includes("atHome");
+  const home = useHomeNames(atHomeOn || filtersOpen);
+  const isMostlyAtHome = useMemo(() => (home.names ? (mostlyAtHome(home.names) ?? (() => false)) : null), [home.names]);
+
   const displayed = useMemo(() => {
     const filtered = applyQuickFilters(
       filterAndSortRecipes(recipes, { searchQuery: deferredSearch, sort, selectedTags, recipeIdAllowlist: collectionAllowlist }),
       quick,
+      isMostlyAtHome,
     );
-    if (cookTonight) return rankCookTonight(filtered, { ...COOK_TONIGHT_LIMITS, favoritesOnly });
     return favoritesOnly ? filtered.filter((recipe) => recipe.is_favorite === true) : filtered;
-  }, [recipes, deferredSearch, sort, selectedTags, collectionAllowlist, favoritesOnly, cookTonight, quick]);
+  }, [recipes, deferredSearch, sort, selectedTags, collectionAllowlist, favoritesOnly, quick, isMostlyAtHome]);
 
   const filtered =
-    isRecipeLibraryFiltered(deferredSearch, sort, selectedTags, selectedCollectionId) || favoritesOnly || cookTonight || quick.length > 0;
+    isRecipeLibraryFiltered(deferredSearch, sort, selectedTags, selectedCollectionId) || favoritesOnly || quick.length > 0;
 
   // A search or filter must look at the whole library to be right, so load the rest.
   useEffect(() => {
@@ -282,25 +268,16 @@ export function LibraryScreen() {
     setSelectedTags([]);
     setSelectedCollectionId(null);
     setFavoritesOnly(false);
-    setCookTonight(false);
     setQuick([]);
   }, [setSearch]);
 
-  // What's at home (PIN-195), from the pantry another page already read in this tab: the Library never reads it
-  // itself, so a visit costs no extra request. Without it, tonight's pick is as before.
-  const { user } = useAuth();
-  const pantryItems = useCachedPantry(user?.id);
-  const staples = useHousehold().household?.staples;
-  const [pantryNow] = useState(() => new Date());
-  const pickHome = useMemo(() => pickPantry(pantryItems, staples ?? [], pantryNow), [pantryItems, staples, pantryNow]);
-  const homeNames = useMemo(() => pickHomeNames(pickHome), [pickHome]);
-  const { pick: suggested, another } = useTonightsPick(recipes, homeNames);
-  // A dinner planned for today wins over the suggestion (PIN-77).
-  const planned = useTonightPlanned(recipes);
-  const pick = planned ?? suggested;
-  const cooked = useCookedThisWeek(recipes, total);
-  const { quota } = useCreditBalance();
-  const phone = usePhoneLayout();
+  /** Filter's own "Clear all": the search and the chosen chip stay. */
+  const clearPanel = useCallback(() => {
+    setSort("newest");
+    setSelectedTags([]);
+    setQuick([]);
+  }, []);
+  const panelCount = quick.length + selectedTags.length + (sort !== "newest" ? 1 : 0);
 
   const handleFavorite = useCallback(
     (recipe: Recipe) => {
@@ -346,41 +323,26 @@ export function LibraryScreen() {
   function noResultsReason(): NoResultsKind {
     const query = deferredSearch.trim();
     // How many different things narrow the list: a message about one of them is only true when it is the only one.
-    const narrowing = [query.length > 0, selectedTags.length > 0, selectedCollectionId != null, favoritesOnly, cookTonight].filter(Boolean).length + quick.length;
+    const narrowing = [query.length > 0, selectedTags.length > 0, selectedCollectionId != null, favoritesOnly].filter(Boolean).length + quick.length;
+    if (atHomeOn && home.names?.length === 0) return { kind: "pantry" };
     if (query) return { kind: "search", query, otherFilters: narrowing > 1 };
     if (narrowing === 1) {
       const collection = collections.find((c) => c.id === selectedCollectionId);
       if (collection && collection.recipeIds.length === 0) return { kind: "collection", name: collection.name };
-      if (quick.includes("cooked")) return { kind: "cooked" };
       if (favoritesOnly) return { kind: "favorites" };
     }
-    return { kind: cookTonight ? "tonight" : "matches" };
+    return { kind: "matches" };
   }
 
   const searching = search.trim().length > 0;
-  const credits = quota?.totalCredits;
 
   return (
     <>
-      <LibraryTabs current="library" />
-      <div className="flex items-stretch gap-2.5 md:flex-wrap md:gap-3.5">
-        <SnapBarField value={barText} onChange={setBarText} liveSearch inputRef={searchRef} size={phone ? "md" : "lg"} className="min-w-0 flex-1 md:flex-[1_1_20rem]" />
-        {credits != null ? (
-          <Link
-            href="/settings/credits"
-            data-track="library.credits"
-            aria-label={t("settings.creditsTotal", { count: credits })}
-            className="flex min-h-13 shrink-0 items-center gap-2 rounded-2xl border border-border bg-surface px-3.5 font-semibold whitespace-nowrap text-text transition-colors hover:bg-element md:min-h-15 md:rounded-[20px] md:px-[18px]"
-          >
-            <span aria-hidden className="h-2 w-2 rounded-full bg-accent md:h-2.5 md:w-2.5" />
-            {/* Just the number on a phone, where the bar needs the width. */}
-            <span className="md:hidden">{formatCount(credits, i18n.language)}</span>
-            <span className="max-md:hidden">
-              {t("web.library.credits", { count: credits })}
-            </span>
-          </Link>
-        ) : null}
-      </div>
+      <h1 id="library-heading" className="sr-only">{t("plan.libraryTabs.mine")}</h1>
+      <HomeTop current="library" recipeCount={loading || error ? null : total || recipes.length}>
+        <SnapBarField value={barText} onChange={setBarText} liveSearch quiet inputRef={searchRef} className="min-w-0 flex-1" />
+        {libraryEmpty ? null : <FilterButton open={filtersOpen} count={panelCount} onOpenChange={setFiltersOpen} trackId="library.filter.open" />}
+      </HomeTop>
 
       {savedBanner ? (
         <div className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft px-4 py-3 text-sm font-medium text-success" role="status">
@@ -391,63 +353,57 @@ export function LibraryScreen() {
         </div>
       ) : null}
 
-      {libraryEmpty || error || searching || loading ? null : <CookVerdictCard recipes={recipes} />}
-
-      {/* The tiles step aside while searching, so what was typed and what it found sit together. */}
-      {libraryEmpty || error || searching ? null : (
-        <div className="mt-5 md:mt-7">{loading ? <KitchenTilesSkeleton /> : <KitchenTiles pick={pick} planned={planned != null} onAnother={planned ? null : another} cooked={cooked} pantry={pickHome} />}</div>
-      )}
-
-      <section aria-labelledby="library-heading" className="mt-6 flex flex-col gap-4 md:mt-7 md:gap-[18px]">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex items-baseline gap-2.5">
-            <h1 id="library-heading" className="text-[22px] leading-tight font-bold text-text md:text-[30px]">
-              {t("library.title")}
-            </h1>
-            {loading || libraryEmpty || error ? null : (
-              <span aria-hidden className="font-display text-[22px] leading-tight font-bold text-muted tabular-nums md:text-[30px]">
-                {count}
-              </span>
-            )}
-          </div>
-          {libraryEmpty ? null : <LayoutToggle layout={layout} onChange={setLayout} />}
-        </div>
-
-        {libraryEmpty ? null : (
-          <LibraryToolbar
-            quick={quick}
-            onToggleQuick={(filter) => setQuick((previous) => toggleQuickFilter(previous, filter))}
-            onShowAll={() => {
-              setQuick([]);
-              setFavoritesOnly(false);
-              setCookTonight(false);
-            }}
-            sort={sort}
-            onSortChange={setSort}
+      {libraryEmpty ? null : (
+        <div className="mt-3 md:mt-5">
+          <LibraryChips
             favoritesOnly={favoritesOnly}
-            onToggleFavorites={() => setFavoritesOnly((value) => !value)}
-            cookTonight={cookTonight}
-            onToggleCookTonight={() => setCookTonight((value) => !value)}
-            onFridgeMatch={() => void ensureAllLoaded().then(() => setFridgeOpen(true))}
-            availableTags={availableTags}
-            selectedTags={selectedTags}
-            onToggleTag={(tag) => setSelectedTags((previous) => (previous.includes(tag) ? previous.filter((item) => item !== tag) : [...previous, tag]))}
-            onClearTags={() => setSelectedTags([])}
+            onShowAll={() => {
+              setFavoritesOnly(false);
+              setSelectedCollectionId(null);
+            }}
+            onShowFavorites={() => {
+              setFavoritesOnly(true);
+              setSelectedCollectionId(null);
+            }}
             collections={collections}
             selectedCollectionId={selectedCollectionId}
-            onSelectCollection={setSelectedCollectionId}
+            onSelectCollection={(id) => {
+              setFavoritesOnly(false);
+              setSelectedCollectionId(id);
+            }}
             onCreateCollection={() => setCollectionDialog({ mode: "create" })}
             onRenameCollection={(id) => {
               const collection = collections.find((c) => c.id === id);
               if (collection) setCollectionDialog({ mode: "rename", id, name: collection.name });
             }}
             onDeleteCollection={setDeleteCollectionId}
-            filtersOpen={filtersOpen}
-            onFiltersOpenChange={setFiltersOpen}
           />
-        )}
+        </div>
+      )}
 
-        <div>
+      {libraryEmpty || error || searching || loading ? null : (
+        <>
+          <EventsCard />
+          <CookVerdictCard recipes={recipes} />
+        </>
+      )}
+
+      <div className="mt-4 flex items-start gap-6 md:mt-5">
+        <FilterPanel open={filtersOpen && !libraryEmpty} onOpenChange={setFiltersOpen} onClear={clearPanel} canClear={panelCount > 0} count={count} trackPrefix="library.filter">
+          <LibraryFilters
+            quick={quick}
+            onToggleQuick={(filter) => setQuick((previous) => toggleQuickFilter(previous, filter))}
+            sort={sort}
+            onSortChange={setSort}
+            layout={layout}
+            onLayoutChange={setLayout}
+            availableTags={availableTags}
+            selectedTags={selectedTags}
+            onToggleTag={(tag) => setSelectedTags((previous) => (previous.includes(tag) ? previous.filter((item) => item !== tag) : [...previous, tag]))}
+          />
+        </FilterPanel>
+
+        <section aria-label={t("library.title")} className="min-w-0 flex-1">
           {error && recipes.length > 0 ? (
             <div className="mb-4">
               <Notice>
@@ -459,8 +415,19 @@ export function LibraryScreen() {
             </div>
           ) : null}
 
-          {loading ? (
-            <RecipeCardsSkeleton layout={layout} label={t("library.title")} className={layout === "grid" ? GRID : ROWS} />
+          {atHomeOn && home.failed ? (
+            <div className="mb-4">
+              <Notice>
+                {t("home.filter.pantryFailed")}{" "}
+                <button type="button" data-track="library.pantry_error.retry" onClick={home.retry} className="font-semibold underline underline-offset-2">
+                  {t("common.retry")}
+                </button>
+              </Notice>
+            </div>
+          ) : null}
+
+          {loading || (atHomeOn && home.names == null && !home.failed) ? (
+            <RecipeCardsSkeleton layout={layout} label={t("library.title")} className={layout === "grid" ? CARDS : ROWS} />
           ) : error && recipes.length === 0 ? (
             <ErrorState title={t("library.loadFailedTitle")} trackId="library.load_error" onRetry={() => void refresh()} />
           ) : libraryEmpty ? (
@@ -468,14 +435,13 @@ export function LibraryScreen() {
             <FirstRecipeGuide />
           ) : (
             <>
-              {/* The number sits beside the heading; this says it in words, and again whenever a filter changes it. */}
+              {/* How many are showing, for a screen reader, and again whenever a filter changes it. */}
               <p aria-live="polite" className="sr-only">
                 {countText}
               </p>
               {displayed.length === 0 ? (
                 <NoResults
                   reason={noResultsReason()}
-                  pick={pick}
                   onClear={clearFilters}
                   onFillCollection={() => {
                     void ensureAllLoaded();
@@ -483,10 +449,10 @@ export function LibraryScreen() {
                   }}
                 />
               ) : (
-                <ul className={cn("grid list-none", layout === "grid" ? GRID : ROWS)}>
+                <ul className={cn("grid list-none", layout === "grid" ? CARDS : ROWS)}>
                   {displayed.map((recipe) => (
                     <li key={recipe.id} className="min-w-0">
-                      <RecipeCard recipe={recipe} variant={layout} onToggleFavorite={handleFavorite} actions={recipeActions} preferOwnPhoto={quick.includes("cooked")} />
+                      <RecipeCard recipe={recipe} variant={layout} onToggleFavorite={handleFavorite} actions={recipeActions} />
                     </li>
                   ))}
                 </ul>
@@ -499,10 +465,8 @@ export function LibraryScreen() {
               ) : null}
             </>
           )}
-        </div>
-      </section>
-
-      <WhatCanICookDialog open={fridgeOpen} onOpenChange={setFridgeOpen} recipes={recipes} />
+        </section>
+      </div>
 
       <AddToCollectionDialog
         recipe={collectionRecipe}
@@ -579,10 +543,10 @@ export function LibraryScreen() {
 type NoResultsKind =
   | { kind: "search"; query: string; otherFilters: boolean }
   | { kind: "collection"; name: string }
-  | { kind: "cooked" | "tonight" | "favorites" | "matches" };
+  | { kind: "pantry" | "favorites" | "matches" };
 
 /** A Library with recipes, and none to show. Each reason has its own way on (PIN-197). */
-function NoResults({ reason, pick, onClear, onFillCollection }: { reason: NoResultsKind; pick: Recipe | null; onClear: () => void; onFillCollection: () => void }) {
+function NoResults({ reason, onClear, onFillCollection }: { reason: NoResultsKind; onClear: () => void; onFillCollection: () => void }) {
   const { t } = useTranslation();
   const clear = (variant: "primary" | "ghost", label: string) => (
     <Button variant={variant} trackId="library.filters.clear" onClick={onClear}>
@@ -619,30 +583,18 @@ function NoResults({ reason, pick, onClear, onFillCollection }: { reason: NoResu
           }
         />
       );
-    case "cooked":
+    case "pantry":
       return (
         <EmptyState
-          icon={<ChefHat aria-hidden />}
-          title={t("states.cookedTitle")}
-          body={t("states.cookedBody")}
+          icon={<Refrigerator aria-hidden />}
+          title={t("home.filter.pantryTitle")}
+          body={t("home.filter.pantryBody")}
           action={
-            pick ? (
-              <Link href={`/recipe/${pick.id}?cook=1`} data-track="library.cooked_empty.cook_pick" className={buttonClasses({ variant: "primary" })}>
-                {t("states.cookedAction")}
-              </Link>
-            ) : (
-              clear("primary", t("states.showAll"))
-            )
+            <Link href="/settings/pantry" data-track="library.pantry_empty.open" className={buttonClasses({ variant: "primary" })}>
+              {t("states.openPantry")}
+            </Link>
           }
-        />
-      );
-    case "tonight":
-      return (
-        <EmptyState
-          icon={<Flame aria-hidden />}
-          title={t("library.noCookTonight")}
-          body={t("library.noCookTonightHint")}
-          action={clear("primary", t("states.showAll"))}
+          second={clear("ghost", t("library.clearFilters"))}
         />
       );
     case "favorites":

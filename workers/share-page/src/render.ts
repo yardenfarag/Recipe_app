@@ -113,7 +113,7 @@ export function formatIngredient(raw: unknown): string | null {
   return parts ? [parts.amount, parts.rest].filter(Boolean).join(' ') : null;
 }
 
-function ingredientList(recipe: SharedRecipe): IngredientParts[] {
+export function ingredientList(recipe: SharedRecipe): IngredientParts[] {
   if (!Array.isArray(recipe.ingredients)) return [];
   return recipe.ingredients.map(ingredientParts).filter((parts): parts is IngredientParts => parts !== null);
 }
@@ -126,12 +126,12 @@ function ingredientLines(recipe: SharedRecipe): string[] {
  * One ingredient row, as on the web app: tick box, amount, the rest. The amount is isolated left to right, so "1½"
  * stays "1½" inside a Hebrew or Arabic line.
  */
-function ingredientHtml(parts: IngredientParts): string {
+export function ingredientHtml(parts: IngredientParts): string {
   const amount = parts.amount ? `<bdi dir="ltr">${escapeHtml(parts.amount)}</bdi>` : '';
   return `<li><label><input type="checkbox" /><span class="amount">${amount}</span><span class="name" dir="auto">${escapeHtml(parts.rest)}</span></label></li>`;
 }
 
-function instructionSteps(recipe: SharedRecipe): string[] {
+export function instructionSteps(recipe: SharedRecipe): string[] {
   if (!Array.isArray(recipe.instructions)) return [];
   return (recipe.instructions as InstructionLike[])
     .filter((step) => step && typeof step.text === 'string' && step.text.trim())
@@ -188,7 +188,7 @@ function facts(recipe: SharedRecipe, s: PageStrings): string[] {
 }
 
 /** The facts as small tiles, value over label, like the web app's recipe header: "40 min / Total time". */
-function factTiles(recipe: SharedRecipe, s: PageStrings): string {
+export function factTiles(recipe: SharedRecipe, s: PageStrings): string {
   const tiles: [string, string][] = [];
   const time = minutes(recipe);
   if (time) tiles.push([formatRecipeDuration(time, s), s.factTime]);
@@ -545,7 +545,7 @@ function titleSizeClass(title: string): string {
   return title.length <= 16 ? 't-s' : title.length <= 34 ? 't-m' : '';
 }
 
-function logo(className = ''): string {
+export function logo(className = ''): string {
   return `<svg${className ? ` class="${className}"` : ''} viewBox="0 0 24 24" aria-hidden="true"><path d="${LOGO_PATH}"/></svg>`;
 }
 
@@ -686,10 +686,14 @@ export function page(options: {
   versions?: PageVersion[];
   /** Whether search engines are told about the other versions. False when only the menu should have them. */
   alternates?: boolean;
+  /** A guest's page (an event's menu): nothing on it offers the app or other recipes. */
+  quiet?: boolean;
+  /** CSS only this page needs. */
+  styles?: string;
   body: string;
 }): string {
   const { lang, title, description, canonical, image, imageAlt, appArgument, jsonLd, ogType = 'article', indexable, body } = options;
-  const { versions = [], alternates = true } = options;
+  const { versions = [], alternates = true, quiet = false, styles = '' } = options;
   const s = stringsFor(lang);
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${isRtl(lang) ? 'rtl' : 'ltr'}">
@@ -718,26 +722,26 @@ export function page(options: {
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
     <meta name="twitter:image" content="${escapeHtml(image)}" />
-    <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}${appArgument ? `, app-argument=${escapeHtml(appArgument)}` : ''}" />
+    ${quiet ? '' : `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}${appArgument ? `, app-argument=${escapeHtml(appArgument)}` : ''}" />`}
     ${jsonLd ? `<script type="application/ld+json">${jsonForScript(jsonLd)}</script>` : ''}
     <script>${SCHEME_BOOT}</script>
-    <style>${STYLES}</style>
+    <style>${STYLES}${styles}</style>
   </head>
   <body>
     <header class="top wrap">
       <a class="brand" href="${homePath(lang)}">${logo()}Pinch</a>
       <div class="top-actions">
-        <a class="top-link" href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a>
+        ${quiet ? '' : `<a class="top-link" href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a>`}
         ${languageMenu(versions, lang, s)}
         ${schemeButton(s)}
-        <a class="btn btn-outline btn-sm" href="#get">${escapeHtml(s.getApp)}</a>
+        ${quiet ? '' : `<a class="btn btn-outline btn-sm" href="#get">${escapeHtml(s.getApp)}</a>`}
       </div>
     </header>
     <script>${SCHEME_SCRIPT}</script>
 ${body}
     <footer>
       <a href="${homePath(lang)}">Pinch</a>
-      <a href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a>
+      ${quiet ? '' : `<a href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a>`}
       <a href="/privacy.html">${escapeHtml(s.privacy)}</a>
       <a href="/terms.html">${escapeHtml(s.terms)}</a>
       <span>© ${new Date().getFullYear()} Pinch</span>
@@ -763,6 +767,17 @@ function sourceName(recipe: SharedRecipe): string | undefined {
   return platformName(recipe) ?? (source ? new URL(source).hostname.replace(/^www\./, '') : undefined);
 }
 
+/** "Original recipe on TikTok ↗" */
+export function sourceLine(recipe: SharedRecipe, s: PageStrings): string {
+  const source = httpsUrl(recipe.original_url);
+  if (!source) return '';
+  const platform = platformName(recipe);
+  const text = platform
+    ? fill(s.originalOn, { platform })
+    : fill(s.originalAt, { site: new URL(source).hostname.replace(/^www\./, '') });
+  return `<p class="source"><a href="${escapeHtml(source)}" rel="nofollow noopener" target="_blank">${escapeHtml(text)} ↗</a></p>`;
+}
+
 /** Title, photo, facts, buttons, ingredients and steps: shared by share pages and Hub pages. */
 function recipeBody(
   recipe: SharedRecipe,
@@ -773,15 +788,7 @@ function recipeBody(
   const photo = httpsUrl(recipe.image_url);
   const ingredients = ingredientList(recipe);
   const steps = instructionSteps(recipe);
-  const source = httpsUrl(recipe.original_url);
-  const platform = platformName(recipe);
   const titleSize = titleSizeClass(recipe.title);
-
-  const sourceLine = source
-    ? `<p class="source"><a href="${escapeHtml(source)}" rel="nofollow noopener" target="_blank">${escapeHtml(
-        platform ? fill(s.originalOn, { platform }) : fill(s.originalAt, { site: new URL(source).hostname.replace(/^www\./, '') }),
-      )} ↗</a></p>`
-    : '';
 
   // No photo, no photo tile: the details take the whole row, as on the web app. A photo that fails to load removes
   // its tile the same way.
@@ -797,7 +804,7 @@ function recipeBody(
             <p class="eyebrow">${escapeHtml(eyebrow)}</p>
             <h1 dir="auto">${escapeHtml(recipe.title)}</h1>
             ${factTiles(recipe, s)}
-            ${sourceLine}
+            ${sourceLine(recipe, s)}
             <div class="actions">
               <a class="btn btn-primary mobile-only" data-open-app href="${appLink(route)}">${escapeHtml(s.openInApp)}</a>
               <a class="btn btn-primary desktop-only" href="${webAppLink(route)}">${escapeHtml(s.saveOnWeb)}</a>

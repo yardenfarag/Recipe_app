@@ -4,7 +4,6 @@
  * other languages, and the cook plans this week and next, never further.
  */
 import { MAIN_MEALS, PLAN_MEALS, type MainMeal, type MealPlanPrefs, type PlanMeal, type SnacksPerDay } from '../../types/mealPlan';
-import { pickDay } from '../tonightsPick';
 
 /** 0 = Sunday, 1 = Monday (as Date.getDay()). */
 export type WeekStart = 0 | 1;
@@ -27,7 +26,8 @@ export function weekendFor(locale: string): number[] {
 
 /** The calendar day of a moment, on the device's clock. */
 export function toPlanDate(date: Date): string {
-  return pickDay(date);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
 
 /** A plan day as a Date at local noon, so adding days never trips over a clock change. */

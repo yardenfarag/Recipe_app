@@ -1,154 +1,134 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 
 import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
-import { MIN_TOUCH, Radii } from '@/components/ui/tokens';
-import { useRtl } from '@/hooks/useRtl';
+import { HAIRLINE } from '@/components/ui/tokens';
+import { useAuth } from '@/hooks/useAuth';
+import { useHomeCounts } from '@/hooks/useHomeCounts';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
-
-type Side = 'library' | 'hub';
-
-const TRACK_PAD = 4;
-const PILL_TIMING = { duration: 260, easing: Easing.bezier(0.22, 1, 0.36, 1) } as const;
-
-const indexOf = (side: Side) => (side === 'hub' ? 1 : 0);
+import { recipeImageSource } from '@/lib/recipeImageSource';
+import { roundedHubCount } from '@shared/lib/hubFilters';
 
 /**
- * The side a tap on the switcher is heading to. Each side is its own screen with its own switcher, so the screen
- * that opens reads this to start its pill where the tap was and slide it over, instead of showing it already there.
- */
-let switchingTo: Side | null = null;
-
-/**
- * "My Library | Hub" (PIN-77): the Hub sits inside the Library instead of having its own tab in the bar. Each side
- * keeps its own screen and address (/ and /hub), so Hub links still open the Hub. Both screens put it right under
- * the TopBar at the top of the list, so it stays in place when you switch; the tab bar's slide (app-tabs.tsx)
- * moves the content, and the pill slides here.
+ * The My Library / Hub switch (PIN-226): two large buttons, the one you are in filled with the theme colour. My
+ * Library says how many recipes you have; the Hub how many there are to try, with photos of two of them.
  *
- * Looks like the kit's SegmentedControl (kind="tabs", fullWidth), with one thumb that slides instead of jumping.
+ * Each side keeps its own screen and address (/ and /hub), so Hub links still open the Hub. Both screens put it right
+ * under the TopBar at the top of the list, so it stays in place when you switch while the tab bar's slide
+ * (app-tabs.tsx) moves the content.
  */
-export function LibraryTabs({ current }: { current: Side }) {
+export function LibraryTabs({ current, recipeCount }: { current: 'library' | 'hub'; recipeCount: number | null }) {
   const { t } = useTranslation();
-  const { colors } = useThemePreference();
   const type = useTypography();
-  const { rtl } = useRtl();
-  const reduceMotion = useReducedMotion();
-  const [trackWidth, setTrackWidth] = useState(0);
-  // Which side looks chosen: follows a tap at once, then the screen's own side whenever it comes back into view.
-  const [shown, setShown] = useState<Side>(current);
-  const [startIndex] = useState(() => indexOf(switchingTo === current ? other(current) : current));
-  const progress = useSharedValue(startIndex);
+  const { colors } = useThemePreference();
+  const { recipes, hub } = useHomeCounts(useAuth().user?.id, recipeCount);
+  const rounded = hub && hub.count > 0 ? roundedHubCount(hub.count) : null;
+  const number = rounded ? new Intl.NumberFormat(type.language).format(rounded.number) : '';
 
-  useFocusEffect(
-    useCallback(() => {
-      const to = indexOf(current);
-      if (switchingTo === current) {
-        switchingTo = null;
-        progress.value = indexOf(other(current));
-        progress.value = reduceMotion ? to : withTiming(to, PILL_TIMING);
-      } else {
-        progress.value = to;
-      }
-      setShown(current);
-    }, [current, progress, reduceMotion]),
-  );
-
-  const segmentWidth = Math.max(0, (trackWidth - TRACK_PAD * 3) / 2);
-  const step = (segmentWidth + TRACK_PAD) * (rtl ? -1 : 1);
-  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: progress.value * step }] }));
-
-  function choose(value: Side) {
-    if (value === current) return;
-    switchingTo = value;
-    setShown(value);
-    progress.value = reduceMotion ? indexOf(value) : withTiming(indexOf(value), PILL_TIMING);
-    router.navigate(value === 'hub' ? '/hub' : '/');
-  }
-
-  const options = [
-    { value: 'library' as const, label: t('plan.libraryTabs.mine'), trackId: 'library.tab.mine' },
-    { value: 'hub' as const, label: t('tabs.hub'), trackId: 'library.tab.hub' },
+  const sides = [
+    {
+      value: 'library' as const,
+      title: t('plan.libraryTabs.mine'),
+      line: recipes == null ? null : t('library.recipeCount', { count: recipes }),
+      photos: [],
+      href: '/' as const,
+      trackId: 'library.tab.mine',
+    },
+    {
+      value: 'hub' as const,
+      title: t('tabs.hub'),
+      line: rounded ? t(rounded.more ? 'home.toTryMore' : 'home.toTry', { number }) : null,
+      photos: hub?.photos ?? [],
+      href: '/hub' as const,
+      trackId: 'library.tab.hub',
+    },
   ];
 
   return (
-    <View
-      accessibilityRole="tablist"
-      accessibilityLabel={t('plan.libraryTabs.label')}
-      onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-      style={{
-        flexDirection: 'row',
-        // Pin the track to the app language, as SnapIntentToggle does: `start` and the slide's sign then agree
-        // even before the RTL reload.
-        direction: rtl ? 'rtl' : 'ltr',
-        alignSelf: 'stretch',
-        gap: TRACK_PAD,
-        padding: TRACK_PAD,
-        borderRadius: Radii.control,
-        backgroundColor: colors.backgroundElement,
-      }}
-    >
-      {/* Needs the track's width, from the first layout pass (while the screen is still fading in). */}
-      {trackWidth > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              top: TRACK_PAD,
-              bottom: TRACK_PAD,
-              start: TRACK_PAD,
-              width: segmentWidth,
-              borderRadius: 10,
-              backgroundColor: colors.surface,
-            },
-            thumbStyle,
-          ]}
-        />
-      ) : null}
-      {options.map((option) => {
-        const on = option.value === shown;
+    <View accessibilityRole="tablist" accessibilityLabel={t('home.switchLabel')} style={{ flexDirection: 'row', gap: 10 }}>
+      {sides.map((side) => {
+        const on = side.value === current;
         return (
           <Pressable
-            key={option.value}
-            trackId={option.trackId}
-            onPress={() => choose(option.value)}
-            accessibilityRole="tab"
-            accessibilityLabel={option.label}
-            accessibilityState={{ selected: option.value === current }}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: MIN_TOUCH,
-              paddingHorizontal: 14,
-              borderRadius: 10,
+            key={side.value}
+            trackId={side.trackId}
+            onPress={() => {
+              if (!on) router.navigate(side.href);
             }}
+            accessibilityRole="tab"
+            accessibilityLabel={[side.title, side.line].filter(Boolean).join(', ')}
+            accessibilityState={{ selected: on }}
+            style={({ pressed }) => ({
+              flex: 1,
+              minWidth: 0,
+              minHeight: 72,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingStart: 16,
+              paddingEnd: 12,
+              paddingVertical: 10,
+              borderRadius: 22,
+              borderWidth: HAIRLINE,
+              borderColor: on ? colors.primary : colors.backgroundSelected,
+              backgroundColor: on ? colors.primary : pressed ? colors.backgroundElement : colors.surface,
+            })}
           >
-            <Text
-              numberOfLines={1}
-              color={on ? colors.text : colors.textSecondary}
-              style={{ ...type.font('body', 'semibold'), fontSize: 14, lineHeight: 18 }}
-            >
-              {option.label}
-            </Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                color={on ? colors.onPrimary : colors.text}
+                style={{
+                  ...type.font('display', 'bold'),
+                  fontSize: 18,
+                  lineHeight: type.rtl ? 26 : 23,
+                  letterSpacing: type.tracking(-0.02, 18),
+                }}
+              >
+                {side.title}
+              </Text>
+              {/* A space holds the line while the number is on its way, so the words don't jump. */}
+              <Text
+                numberOfLines={1}
+                color={on ? colors.onPrimary : colors.textSecondary}
+                style={{ ...type.font('body', 'medium'), fontSize: 13, lineHeight: 18, marginTop: 2, fontVariant: ['tabular-nums'] }}
+              >
+                {side.line ?? '\u00a0'}
+              </Text>
+            </View>
+            {side.photos.length > 0 ? (
+              <View
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={{ flexDirection: 'row', flexShrink: 0 }}
+              >
+                {side.photos.map((url, index) => (
+                  <Image
+                    key={url}
+                    source={recipeImageSource(url)}
+                    contentFit="cover"
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      borderWidth: 2,
+                      borderColor: on ? colors.primary : colors.surface,
+                      backgroundColor: colors.backgroundElement,
+                      marginStart: index > 0 ? -14 : 0,
+                    }}
+                  />
+                ))}
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
     </View>
   );
-}
-
-function other(side: Side): Side {
-  return side === 'hub' ? 'library' : 'hub';
 }

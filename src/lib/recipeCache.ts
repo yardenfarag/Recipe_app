@@ -385,6 +385,11 @@ export async function readRecipe(userId: string | null, id: string): Promise<Rec
   return savedRecipe(userId, id) ?? row;
 }
 
+/** A recipe was added on the server (saved from the Hub): reads the newest page into the copy, without waiting for a visit. */
+export async function refreshSavedLibrary(userId: string): Promise<void> {
+  await queryClient.refetchQueries({ queryKey: ['recipes', 'library', userId], type: 'all' });
+}
+
 /** After the session was renewed: reads again what failed while it couldn't be. */
 export function retryFailedReads(): void {
   void queryClient.refetchQueries({ type: 'active', predicate: (query) => query.state.status === 'error' });

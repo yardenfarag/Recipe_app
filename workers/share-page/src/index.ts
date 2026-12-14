@@ -1,7 +1,7 @@
-// Cloudflare Worker on pinch-app.io/s/*, /r/* and /recipes*, the last two also under each language
+// Cloudflare Worker on pinch-app.io/s/*, /m/*, /r/* and /recipes*, the last two also under each language
 // (/he/r/*, /he/recipes*), /sitemap-recipes* and /.well-known/* (PIN-9, PIN-110, PIN-124). GitHub
 // Pages can only answer these paths with 404.html, so this renders them with a 200: private share
-// pages (/s/, noindex), public Hub recipe pages (/r/, indexed), the collections that list them
+// pages (/s/, and /m/ for an event's menu, noindex), public Hub recipe pages (/r/, indexed), the collections that list them
 // (/recipes/) and the recipe sitemaps. It also serves the app-link verification files (appLinks.ts)
 // and, once a day, sends changed Hub pages to IndexNow. Every other path goes to Pages untouched.
 
@@ -20,6 +20,7 @@ import {
   submitChangedRecipes,
   type SupabaseEnv,
 } from './hub';
+import { menuLanguage, renderMenuNotice, renderMenuPage, type SharedMenu } from './menu';
 import {
   hubPageUrl,
   renderHubPage,
@@ -37,29 +38,43 @@ export type Env = SupabaseEnv;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 type ShareLookup = { status: 'ok'; recipe: SharedRecipe } | { status: 'not_found' } | { status: 'error' };
+type MenuLookup = { status: 'ok'; menu: SharedMenu } | { status: 'not_found' } | { status: 'error' };
 
-export async function fetchShare(env: Env, token: string): Promise<ShareLookup> {
+/** Asks one of our functions. Null for "not there", undefined when it didn't answer properly. */
+async function ask(env: Env, name: string, body: object): Promise<Record<string, unknown> | null | undefined> {
   const base = (env.SUPABASE_URL ?? '').replace(/\/$/, '');
-  if (!base || !env.SUPABASE_KEY) return { status: 'error' };
+  if (!base || !env.SUPABASE_KEY) return undefined;
 
   try {
-    const response = await fetch(`${base}/functions/v1/recipe-share`, {
+    const response = await fetch(`${base}/functions/v1/${name}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         apikey: env.SUPABASE_KEY,
         Authorization: `Bearer ${env.SUPABASE_KEY}`,
       },
-      body: JSON.stringify({ action: 'get', token }),
+      body: JSON.stringify(body),
     });
-    if (response.status === 404) return { status: 'not_found' };
-    if (!response.ok) return { status: 'error' };
-    const data = (await response.json()) as { recipe?: SharedRecipe };
-    if (!data.recipe || typeof data.recipe.title !== 'string') return { status: 'error' };
-    return { status: 'ok', recipe: data.recipe };
+    if (response.status === 404) return null;
+    if (!response.ok) return undefined;
+    return (await response.json()) as Record<string, unknown>;
   } catch {
-    return { status: 'error' };
+    return undefined;
   }
+}
+
+export async function fetchShare(env: Env, token: string): Promise<ShareLookup> {
+  const data = await ask(env, 'recipe-share', { action: 'get', token });
+  if (data === null) return { status: 'not_found' };
+  const recipe = data?.recipe as SharedRecipe | undefined;
+  return typeof recipe?.title === 'string' ? { status: 'ok', recipe } : { status: 'error' };
+}
+
+export async function fetchMenu(env: Env, token: string): Promise<MenuLookup> {
+  const data = await ask(env, 'event-share', { token });
+  if (data === null) return { status: 'not_found' };
+  const menu = data?.event as SharedMenu | undefined;
+  return typeof menu?.name === 'string' && Array.isArray(menu.dishes) ? { status: 'ok', menu } : { status: 'error' };
 }
 
 function html(body: string, status: number, cacheControl: string): Response {
@@ -230,6 +245,27 @@ export async function handleShareRequest(request: Request, env: Env): Promise<Re
   return html(renderSharePage(share.recipe, token, lang), 200, 'public, max-age=60');
 }
 
+/** /m/<token> is the menu of an event, for its guests (PIN-223). */
+export async function handleMenuRequest(request: Request, env: Env): Promise<Response | null> {
+  const match = /^\/m\/([^/]+)\/?$/.exec(new URL(request.url).pathname);
+  if (!match) return null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+
+  const acceptLanguage = request.headers.get('Accept-Language');
+  const lang = pickLanguage(acceptLanguage);
+  // Nothing in a token needs escaping, so one that is escaped isn't a token.
+  const lookup: MenuLookup = TOKEN_PATTERN.test(match[1]) ? await fetchMenu(env, match[1]) : { status: 'not_found' };
+  if (lookup.status === 'not_found') return html(renderMenuNotice('gone', lang), 404, 'public, max-age=60');
+  if (lookup.status === 'error') {
+    const response = html(renderMenuNotice('failed', lang), 503, 'no-store');
+    response.headers.set('Retry-After', '60');
+    return response;
+  }
+  // The host can still change the menu, and the page shows it as it is now: a minute in a cache at most.
+  const { menu } = lookup;
+  return html(renderMenuPage(menu, match[1], pickLanguage(acceptLanguage, menuLanguage(menu))), 200, 'public, max-age=60');
+}
+
 /** How far back the daily IndexNow run looks: a day plus slack for a late or failed run. */
 const INDEXNOW_WINDOW_MS = 26 * 60 * 60 * 1000;
 
@@ -238,6 +274,7 @@ export default {
     return (
       handleAppLinkRequest(request) ??
       (await handleShareRequest(request, env)) ??
+      (await handleMenuRequest(request, env)) ??
       (await handleHubRequest(request, env)) ??
       (await handleCollectionRequest(request, env)) ??
       (await handleSitemapRequest(request, env)) ??

@@ -23,8 +23,17 @@ export type SeedCard = {
   createdSecondsAgo?: number;
   /** Ingredient names, for avoid-list tests. Default: flour and water. */
   ingredients?: string[];
+  /** Default: 25. null = no estimate. */
+  minutes?: number | null;
+  image_url?: string;
   /** Allergen and one-tap dislike keys the card has (PIN-180). */
   contains?: string[];
+  /** Courses it can be served as (PIN-224), for events. */
+  courses?: ("starter" | "main" | "side" | "dessert")[];
+  /** Appliance keys it needs. Left out: nobody checked. */
+  appliances?: string[];
+  /** Default: 2. */
+  servings?: number;
 };
 
 export type SeededCard = { id: string; title: string; public_slug: string };
@@ -86,13 +95,16 @@ export async function resetHub(cards: SeedCard[]): Promise<SeededCard[]> {
         { step: 1, text: "Mix the flour and water." },
         { step: 2, text: "Bake until golden." },
       ],
-      servings: 2,
-      estimated_time_minutes: 25,
+      servings: card.servings ?? 2,
+      estimated_time_minutes: card.minutes === undefined ? 25 : card.minutes,
+      image_url: card.image_url ?? null,
       effort_level: "Easy",
       extraction_status: "full",
       tags: card.tags ?? [],
       diets: card.diets ?? null,
       contains: card.contains ?? null,
+      courses: card.courses ?? null,
+      appliances: card.appliances?.map((key) => ({ key, required: true, steps: [1], origin: "source" })) ?? null,
       source_language: "en",
       save_count: card.save_count ?? 0,
       created_at: new Date(now - (card.createdSecondsAgo ?? index) * 1000).toISOString(),

@@ -29,14 +29,6 @@ function linesOf(ingredients: RecipeIngredient[], recipeId?: string): ShoppingLi
 }
 
 /**
- * Adds a recipe's ingredients to a signed-in person's list from a screen that doesn't show the list (Tonight's pick,
- * PIN-195), so that screen doesn't read the list on every visit. Rejects if they couldn't be saved.
- */
-export function addRecipeIngredientsToList(userId: string, ingredients: RecipeIngredient[], recipeId: string): Promise<void> {
-  return listFor(userId).add(linesOf(ingredients, recipeId)).saved;
-}
-
-/**
  * The shopping list of a guest (on this phone) or a signed-in person (their household's, docs/adr/034-households.md).
  * Every change shows at once and is put back if saving fails (shared/lib/shoppingListStore.ts, PIN-199); the promise
  * then rejects, for the screen to say so. Adds always append (duplicates allowed); combining is opt-in. Read again
@@ -85,6 +77,8 @@ export function useShoppingList() {
     /** Several recipes: lines with the same name and unit are stacked onto the list's (unlike addFromRecipe). */
     addFromRecipes: (recipes: { id: string; ingredients: RecipeIngredient[] }[]) =>
       list.merge(recipes.flatMap((recipe) => linesOf(recipe.ingredients, recipe.id))),
+    /** Lines worked out already (an event's list), stacked the same way. */
+    addLines: (lines: ShoppingListIncomingItem[]) => list.merge(lines),
     combineDuplicates: list.combineDuplicates,
     toggleChecked: list.toggleChecked,
     updateItem: list.updateItem,

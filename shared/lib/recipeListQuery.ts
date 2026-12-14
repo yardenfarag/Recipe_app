@@ -2,13 +2,14 @@ import { resolveRecipeCalories } from './recipeCalories';
 import { matchesRecipeSearch, parseRecipeSearch } from './recipeSearch';
 import { CostEstimate, EffortLevel, Recipe } from '../types/recipe';
 
-export type RecipeSortKey = 'newest' | 'calories_asc' | 'cost_asc' | 'title_asc' | 'effort_asc';
+export type RecipeSortKey = 'newest' | 'time_asc' | 'calories_asc' | 'cost_asc' | 'title_asc' | 'effort_asc';
 
 export const RECIPE_SORT_OPTIONS: { key: RecipeSortKey; label: string; icon: string }[] = [
   { key: 'newest', label: 'Newest', icon: 'time-outline' },
+  { key: 'time_asc', label: 'Quickest', icon: 'timer-outline' },
+  { key: 'title_asc', label: 'A–Z', icon: 'text-outline' },
   { key: 'calories_asc', label: 'Lowest cal', icon: 'flame-outline' },
   { key: 'cost_asc', label: 'Cheapest', icon: 'pricetag-outline' },
-  { key: 'title_asc', label: 'A–Z', icon: 'text-outline' },
   { key: 'effort_asc', label: 'Easiest', icon: 'fitness-outline' },
 ];
 
@@ -19,6 +20,7 @@ interface RecipeSortValues {
   titleKey: string;
   searchHaystack: string;
   tagSet: Set<string>;
+  minutes: number | null;
   caloriesPerServing: number | null;
   costRank: number | null;
   effortRank: number | null;
@@ -43,6 +45,7 @@ function buildSortValues(recipe: Recipe): RecipeSortValues {
     titleKey: displayTitle.trim().toLocaleLowerCase(),
     searchHaystack,
     tagSet: new Set(tags),
+    minutes: recipe.estimated_time_minutes ?? null,
     caloriesPerServing:
       recipe.calories != null
         ? resolveRecipeCalories(recipe.calories, recipe.servings).perServing
@@ -62,6 +65,8 @@ function compareNullableAsc(a: number | null, b: number | null): number {
 
 function compareRecipes(a: RecipeSortValues, b: RecipeSortValues, sort: RecipeSortKey): number {
   switch (sort) {
+    case 'time_asc':
+      return compareNullableAsc(a.minutes, b.minutes);
     case 'calories_asc':
       return compareNullableAsc(a.caloriesPerServing, b.caloriesPerServing);
     case 'cost_asc':
@@ -151,42 +156,43 @@ export function getFavoriteRecipes(recipes: Recipe[]): Recipe[] {
   return recipes.filter((recipe) => recipe.is_favorite === true);
 }
 
-/** The Library's one-tap filters. Each is on or off; several on means a recipe must pass all of them. */
-export type RecipeQuickFilter = 'under30' | 'veggie' | 'tiktok' | 'cooked' | 'neverCooked';
+/** The Library's on-or-off filters (PIN-226). Several on means a recipe must pass all of them. */
+export type RecipeQuickFilter = 'under30' | 'veggie' | 'neverCooked' | 'atHome';
 
-export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = ['under30', 'veggie', 'tiktok', 'cooked', 'neverCooked'];
+export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = ['under30', 'veggie', 'neverCooked', 'atHome'];
 
 const VEGGIE_TAGS = new Set(['vegetarian', 'vegan', 'veggie']);
 
-export function matchesQuickFilter(recipe: Recipe, filter: RecipeQuickFilter): boolean {
+/** Whether most of a recipe is at home (`mostlyAtHome` in pantry.ts). */
+export type AtHomeTest = (recipe: Recipe) => boolean;
+
+/** `atHome` without its test (the pantry isn't read yet) lets every recipe through. */
+export function matchesQuickFilter(recipe: Recipe, filter: RecipeQuickFilter, isMostlyAtHome?: AtHomeTest | null): boolean {
   switch (filter) {
     case 'under30':
       // A recipe with no time estimate may take longer, so it isn't promised as quick.
       return recipe.estimated_time_minutes != null && recipe.estimated_time_minutes <= 30;
     case 'veggie':
+      // The diet check reads the ingredients, so it wins; the tags are for recipes it hasn't reached.
+      if (recipe.diets) return recipe.diets.some((diet) => VEGGIE_TAGS.has(diet));
       return (recipe.tags ?? []).some((tag) => VEGGIE_TAGS.has(tag.trim().toLowerCase()));
-    case 'tiktok':
-      return recipe.platform === 'tiktok' || (!recipe.platform && /(^|\.)tiktok\.com\//i.test(recipe.original_url ?? ''));
-    case 'cooked':
-      return Boolean(recipe.last_cooked_at);
     case 'neverCooked':
       return !recipe.last_cooked_at;
+    case 'atHome':
+      return isMostlyAtHome ? isMostlyAtHome(recipe) : true;
     default:
       return true;
   }
 }
 
-export function applyQuickFilters(recipes: Recipe[], filters: RecipeQuickFilter[]): Recipe[] {
+export function applyQuickFilters(recipes: Recipe[], filters: RecipeQuickFilter[], isMostlyAtHome?: AtHomeTest | null): Recipe[] {
   if (filters.length === 0) return recipes;
-  return recipes.filter((recipe) => filters.every((filter) => matchesQuickFilter(recipe, filter)));
+  return recipes.filter((recipe) => filters.every((filter) => matchesQuickFilter(recipe, filter, isMostlyAtHome)));
 }
 
-const OPPOSITE: Partial<Record<RecipeQuickFilter, RecipeQuickFilter>> = { cooked: 'neverCooked', neverCooked: 'cooked' };
-
-/** Turns a filter on or off. "Cooked" and "Never cooked" can't both be on: the last one tapped wins. */
+/** Turns a filter on or off. */
 export function toggleQuickFilter(filters: RecipeQuickFilter[], filter: RecipeQuickFilter): RecipeQuickFilter[] {
-  if (filters.includes(filter)) return filters.filter((item) => item !== filter);
-  return [...filters.filter((item) => item !== OPPOSITE[filter]), filter];
+  return filters.includes(filter) ? filters.filter((item) => item !== filter) : [...filters, filter];
 }
 
 /** Reads quick filters from text such as an address ("under30,veggie"), dropping anything unknown. */

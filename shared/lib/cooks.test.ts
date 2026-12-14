@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 
-import { cookCountAfter, cookCountOf, cookedLine, cookedTileLabel, isNewCook } from './cooks';
+import { cookCountAfter, cookCountOf, cookedLine, isNewCook } from './cooks';
 
 const t = ((key: string, values?: Record<string, unknown>) =>
   `${key}${values ? ` ${JSON.stringify(values)}` : ''}`) as unknown as TFunction;
@@ -33,12 +33,6 @@ describe('cook counts', () => {
 });
 
 describe('cooked labels', () => {
-  it('a tile says when after the first cook, then how many times', () => {
-    expect(cookedTileLabel({}, t, 'en')).toBeNull();
-    expect(cookedTileLabel({ last_cooked_at: FRIDAY, cook_count: 1 }, t, 'en')).toBe('recipe.cookedShort {"date":"Dec 4"}');
-    expect(cookedTileLabel({ last_cooked_at: FRIDAY, cook_count: 4 }, t, 'en')).toBe('recipe.cookedTimes {"count":4}');
-  });
-
   it('the recipe page says how many times, when, and the note', () => {
     expect(cookedLine({}, t, 'en')).toBe('');
     expect(cookedLine({ last_cooked_at: FRIDAY }, t, 'en')).toBe('recipe.cookedOn {"date":"Dec 4"}');

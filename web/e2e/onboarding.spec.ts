@@ -135,7 +135,7 @@ test.describe("desktop", () => {
     await signInWithPassword(page, email, PASSWORD);
 
     await expect(page).toHaveURL(/\/app\/?$/);
-    await expect(page.locator("#main h1:visible")).toHaveText("Your recipes");
+    await expect(page.locator("#main h1:visible")).toHaveText("My Library");
     await page.goto("/app/list");
     await expect(page).toHaveURL(/\/app\/list$/);
 
@@ -160,7 +160,7 @@ test.describe("desktop", () => {
     await page.getByRole("button", { name: "Skip for now" }).click();
     await expect(page).toHaveURL(/\/app\/list$/);
     await page.goto("/app");
-    await expect(page.locator("#main h1:visible")).toHaveText("Your recipes");
+    await expect(page.locator("#main h1:visible")).toHaveText("My Library");
     await expect.poll(async () => typeof (await readOnboardingAccount(email, PASSWORD)).metadata.onboarded_at).toBe("string");
   });
 

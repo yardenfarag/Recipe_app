@@ -1,6 +1,4 @@
-import type { TFunction } from 'i18next';
-
-import type { HubPlatform, RecipeCard } from '../types/recipeCard';
+import type { HubPlatform } from '../types/recipeCard';
 
 /** The Hub's source filter, in the order both apps show it. */
 export const HUB_PLATFORMS = ['all', 'youtube', 'instagram', 'tiktok', 'facebook', 'web'] as const;
@@ -20,11 +18,4 @@ export function platformLabelKey(platform: HubPlatform | 'all') {
     default:
       return 'hub.platformAll';
   }
-}
-
-/** The line under a Hub card's title: "YouTube · 3 saves". */
-export function hubCardDetail(card: RecipeCard, t: TFunction) {
-  const source = t(platformLabelKey(card.platform));
-  const saves = t('hub.saveCount', { count: card.save_count });
-  return `${source} · ${saves}`;
 }

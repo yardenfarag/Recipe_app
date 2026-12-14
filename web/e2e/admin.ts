@@ -61,6 +61,8 @@ export type SeedRecipe = {
   tags?: string[];
   image_url?: string;
   servings?: number;
+  /** Courses it can be served as (PIN-224). */
+  courses?: string[];
   calories?: number;
   /** PIN-80: grams for all servings. */
   nutrition?: { protein_g: number; carbs_g: number; fat_g: number };
@@ -127,6 +129,7 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
     ingredients: recipe.ingredients ?? [{ name: "salt", quantity: 1, unit: "pinch" }],
     instructions: recipe.instructions ?? [{ step: 1, text: "Cook it." }],
     servings: recipe.servings ?? 1,
+    courses: recipe.courses ?? null,
     calories: recipe.calories ?? null,
     nutrition: recipe.nutrition ?? null,
     source_language: recipe.source_language ?? "en",
@@ -164,4 +167,26 @@ export async function resetLibrary(recipes: SeedRecipe[]): Promise<string[]> {
     if (!added.ok) throw new Error(`Could not add translations (${added.status}): ${await added.text()}`);
   }
   return ids;
+}
+
+/** A collection in the test account's Library. `resetLibrary` clears it with the recipes. */
+export async function addCollection(name: string, recipeIds: string[] = []): Promise<string> {
+  const { url, anonKey } = localSupabase();
+  const signIn = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: anonKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: TEST_USER.email, password: TEST_USER.password }),
+  });
+  if (!signIn.ok) throw new Error(`Could not sign in the test user (${signIn.status}): ${await signIn.text()}`);
+  const { access_token: token, user } = await signIn.json();
+  const headers = { apikey: anonKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json", Prefer: "return=representation" };
+  const created = await fetch(`${url}/rest/v1/collections?select=id`, { method: "POST", headers, body: JSON.stringify({ user_id: user.id, name }) });
+  if (!created.ok) throw new Error(`Could not add a collection (${created.status}): ${await created.text()}`);
+  const [{ id }] = (await created.json()) as { id: string }[];
+  if (recipeIds.length > 0) {
+    const rows = recipeIds.map((recipe_id) => ({ collection_id: id, recipe_id }));
+    const added = await fetch(`${url}/rest/v1/collection_recipes`, { method: "POST", headers, body: JSON.stringify(rows) });
+    if (!added.ok) throw new Error(`Could not fill the collection (${added.status}): ${await added.text()}`);
+  }
+  return id;
 }

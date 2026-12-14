@@ -17,9 +17,9 @@ export function saveAfterSignInPath(kind: 's' | 'hub', id: string): string | nul
   return safeReturnPath(`/${kind}/${id.trim()}?save=1`);
 }
 
-/** True for the recipe pages a signed-out visitor may open without onboarding first. */
+/** True for the pages a signed-out visitor may open without onboarding first: a shared or Hub recipe, an event's menu. */
 export function isPublicRecipePath(pathname: string): boolean {
-  return pathname.startsWith('/s/') || pathname.startsWith('/hub/');
+  return pathname.startsWith('/s/') || pathname.startsWith('/hub/') || pathname.startsWith('/m/');
 }
 
 /**

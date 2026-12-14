@@ -34,6 +34,10 @@
   --color-tab-bar: var(--c-tab-bar);
   --color-overlay: var(--c-overlay);
   --color-frosted: var(--c-frosted);
+  /* The glass recipe card: tints over a blurred copy of its photo, and its bright edge (PIN-226). */
+  --color-glass: var(--c-glass);
+  --color-glass-strong: var(--c-glass-strong);
+  --color-glass-edge: var(--c-glass-edge);
   --color-frosted-border: var(--c-frosted-border);
   /* Over a photo: the same in light and dark (lib/theme.ts). */
   --color-scrim: var(--c-scrim);
@@ -59,6 +63,8 @@
   --radius-btn: 0.875rem;
 
   --shadow-soft: 0 1px 2px rgb(20 16 30 / 0.06), 0 4px 16px rgb(20 16 30 / 0.06);
+  /* The one shadow on the page: the glass recipe card. */
+  --shadow-glass: 0 0 0 1px rgb(20 16 30 / 0.07), 0 4px 14px rgb(20 16 30 / 0.13);
   --shadow-lift: 0 2px 4px rgb(20 16 30 / 0.08), 0 12px 32px rgb(20 16 30 / 0.12);
 
   --animate-fade-in: fade-in 160ms ease-out;

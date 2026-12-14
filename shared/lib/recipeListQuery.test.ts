@@ -168,31 +168,32 @@ describe('quick filters', () => {
     expect(ids(['veggie'])).toEqual(['quick-veg', 'slow-vegan']);
   });
 
-  it('from TikTok reads the platform, or the link when no platform is stored', () => {
-    expect(ids(['tiktok'])).toEqual(['slow-vegan', 'tiktok-link']);
+  it('veggie trusts the diet check over the tags', () => {
+    expect(matchesQuickFilter(mockRecipe({ id: 'a', title: 'A', diets: ['vegan'], tags: [] }), 'veggie')).toBe(true);
+    expect(matchesQuickFilter(mockRecipe({ id: 'b', title: 'B', diets: [], tags: ['vegetarian'] }), 'veggie')).toBe(false);
   });
 
   it('never cooked leaves out anything with a cook date', () => {
     expect(ids(['neverCooked'])).toEqual(['quick-veg', 'slow-vegan', 'untimed']);
   });
 
-  it('cooked keeps what has a cook date', () => {
-    expect(ids(['cooked'])).toEqual(['tiktok-link']);
+  it('most of it at home uses the pantry, and lets everything through until that is read', () => {
+    expect(applyQuickFilters(library, ['atHome'], (recipe) => recipe.id === 'untimed').map((r) => r.id)).toEqual(['untimed']);
+    expect(ids(['atHome'])).toHaveLength(4);
   });
 
-  it('cooked and never cooked take turns', () => {
-    expect(toggleQuickFilter(['veggie', 'neverCooked'], 'cooked')).toEqual(['veggie', 'cooked']);
-    expect(toggleQuickFilter(['cooked'], 'neverCooked')).toEqual(['neverCooked']);
-    expect(toggleQuickFilter(['cooked', 'veggie'], 'cooked')).toEqual(['veggie']);
+  it('turns on and off', () => {
+    expect(toggleQuickFilter(['veggie'], 'neverCooked')).toEqual(['veggie', 'neverCooked']);
+    expect(toggleQuickFilter(['veggie', 'neverCooked'], 'veggie')).toEqual(['neverCooked']);
   });
 
   it('several filters must all match', () => {
-    expect(ids(['veggie', 'tiktok'])).toEqual(['slow-vegan']);
+    expect(ids(['veggie', 'under30'])).toEqual(['quick-veg']);
     expect(matchesQuickFilter(library[0], 'under30')).toBe(true);
   });
 
   it('reads them from an address and drops what it does not know', () => {
-    expect(parseQuickFilters('veggie, under30,nope')).toEqual(['under30', 'veggie']);
+    expect(parseQuickFilters('veggie, under30,nope,tiktok')).toEqual(['under30', 'veggie']);
     expect(parseQuickFilters(null)).toEqual([]);
   });
 });

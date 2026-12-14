@@ -43,6 +43,13 @@ export async function fetchRecipesPage(
   return { recipes, total };
 }
 
+/** How many recipes are saved, without loading them. */
+export async function fetchRecipeCount(): Promise<number> {
+  const { count, error } = await supabase.from('recipes').select('id', { count: 'exact', head: true });
+  if (error) throw error;
+  return count ?? 0;
+}
+
 /** Finds a saved recipe matching a source URL without loading the full library. */
 export async function fetchRecipeByUrl(
   url: string,
@@ -361,19 +368,3 @@ export async function isFirstCookEver(recipeId: string): Promise<boolean> {
 }
 
 /** What a tile needs to show a cooked recipe: its name, picture and when. */
-export type CookedRecipe = Pick<Recipe, 'id' | 'title' | 'image_url' | 'cook_photo_url' | 'last_cooked_at'>;
-
-/**
- * The recipes marked as cooked since `sinceIso`, most recent first. A small query of its own, so the Library's
- * "Cooked this week" is right however many recipes it has loaded.
- */
-export async function fetchRecipesCookedSince(sinceIso: string): Promise<CookedRecipe[]> {
-  const { data, error } = await supabase
-    .from('recipes')
-    .select('id, title, image_url, cook_photo_url, last_cooked_at')
-    .gte('last_cooked_at', sinceIso)
-    .order('last_cooked_at', { ascending: false });
-
-  if (error) throw error;
-  return (data ?? []) as unknown as CookedRecipe[];
-}

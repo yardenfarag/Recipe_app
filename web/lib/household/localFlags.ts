@@ -7,6 +7,9 @@ export const HOUSEHOLD_SEEN_KEY = "pinch:household:seen";
 /** "Not now" on the list's "Shop together" card. */
 export const HOUSEHOLD_PROMO_DISMISSED_KEY = "pinch:household:promoDismissed";
 
+/** The X on the Library's "Cooking for guests?" card (PIN-223). */
+export const EVENTS_CARD_HIDDEN_KEY = "pinch:events:cardHidden";
+
 const EVENT = "pinch:local-flag";
 /** Flags set while this page is open, for when storage is blocked. */
 const memory = new Set<string>();

@@ -1,9 +1,7 @@
 import { test, type Browser, type Page } from "@playwright/test";
 
-import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
-import { localSupabase } from "./env.mjs";
+import { addCollection, resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
 import { signInWithPassword } from "./helpers";
-import { signInTestUser } from "./hubSeed";
 import { resetShoppingList } from "./listSeed";
 import { resetPantry } from "./pantrySeed";
 import { resetMealPlan } from "./planSeed";
@@ -76,18 +74,6 @@ async function shoot(
 
 const ONE: SeedRecipe[] = [{ title: "Lemon pasta", estimated_time_minutes: 25, effort_level: "Easy", tags: ["dinner"] }];
 
-async function addCollection(name: string): Promise<string> {
-  const { url, anonKey } = localSupabase();
-  const { id, token } = await signInTestUser();
-  const response = await fetch(`${url}/rest/v1/collections?select=id`, {
-    method: "POST",
-    headers: { apikey: anonKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify({ user_id: id, name }),
-  });
-  if (!response.ok) throw new Error(`Could not add a collection (${response.status}): ${await response.text()}`);
-  return (await response.json())[0].id;
-}
-
 const NOT_A_RECIPE = "00000000-0000-4000-8000-000000000000";
 
 test("nothing saved yet", async ({ browser }) => {
@@ -113,16 +99,10 @@ test("a Library with nothing that matches", async ({ browser }) => {
   const collection = await addCollection("Weeknights");
   await shoot(browser, "empty-search", "/app?q=ramen");
   await shoot(browser, "empty-collection", `/app?collection=${collection}`, { fullPage: true });
-  await shoot(browser, "empty-cooked", "/app?quick=cooked", { fullPage: true });
+  await resetPantry([]);
+  await shoot(browser, "empty-at-home", "/app?quick=atHome", { fullPage: true });
   await shoot(browser, "empty-favorites", "/app?favorites=1", { fullPage: true });
   await shoot(browser, "empty-cookbook", "/app/cookbook");
-  await resetPantry([{ name: "kiwi", place: "fridge" }]);
-  await shoot(browser, "empty-what-can-i-cook", "/app", {
-    then: async (page) => {
-      await page.locator("[data-track='library.what_can_i_cook']:visible").first().click();
-      await page.waitForTimeout(700);
-    },
-  });
 });
 
 test("while loading", async ({ browser }) => {

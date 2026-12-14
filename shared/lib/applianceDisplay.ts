@@ -22,18 +22,6 @@ export function groupAppliances(appliances: RecipeAppliance[]): ApplianceGroups 
   return { required, better: [...optional, ...tips] };
 }
 
-/**
- * Keys for a list card's "Needs: …" line: special, required, from the recipe. Never basics (an oven
- * is noise) and never tips (Yarden's guardrail). At most `max`, in the recipe's order.
- */
-export function cardApplianceKeys(appliances: RecipeAppliance[] | null, max = 2): ApplianceKey[] {
-  if (!appliances) return [];
-  return appliances
-    .filter((a) => a.required && a.origin === 'source' && isSpecialAppliance(a.key))
-    .map((a) => a.key)
-    .slice(0, max);
-}
-
 /** The steps an appliance is used in, with their text, for the "used in step …" sheet. */
 export function applianceSteps(
   appliance: RecipeAppliance,

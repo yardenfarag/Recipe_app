@@ -509,6 +509,15 @@ export default function SettingsScreen() {
               icon="basket-outline"
               onPress={() => router.push('/settings/pantry')}
             />
+            {user ? (
+              <SettingsRow
+                trackId="settings.events"
+                label={t('events.title')}
+                description={t('events.subtitle')}
+                icon="people-outline"
+                onPress={() => router.push('/events')}
+              />
+            ) : null}
             <SettingsRow
               trackId="settings.appearance"
               label={t('settings.appearance')}

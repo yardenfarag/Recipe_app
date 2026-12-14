@@ -2,6 +2,7 @@
 
 import type {
   AppShareOutcome,
+  EventShareKind,
   HeardAboutSource,
   PaywallTrigger,
   ProductEventName,
@@ -90,4 +91,23 @@ export function captureHeardAbout(properties: { source: HeardAboutSource }): voi
 
 export function captureAppShared(properties: { outcome: AppShareOutcome }): void {
   capture("app_shared", { ...properties, platform: ACTIVITY_PLATFORM });
+}
+
+/** Cooking for guests (PIN-223): someone set up an event. */
+export function captureEventCreated(properties: { people: number; dishes: number; needs: number }): void {
+  capture("event_created", { people: String(properties.people), dishes: String(properties.dishes), needs: String(properties.needs) });
+}
+
+/** Pinch suggested dishes for it. `missing`: how many it had no recipe for. */
+export function captureEventMenuMade(properties: { dishes: number; missing: number; again: boolean }): void {
+  capture("event_menu_made", { dishes: String(properties.dishes), missing: String(properties.missing), again: String(properties.again) });
+}
+
+/** Its ingredients went on the shopping list. */
+export function captureEventListMade(properties: { items: number }): void {
+  capture("event_list_made", { items: String(properties.items) });
+}
+
+export function captureEventShared(properties: { kind: EventShareKind }): void {
+  capture("event_shared", properties);
 }

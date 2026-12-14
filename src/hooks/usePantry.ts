@@ -14,7 +14,7 @@ export type PantryStatus = 'loading' | 'ready' | 'failed';
  */
 export const pantryFor = perUser((userId) => {
   const pantry = createPantryStore(userId);
-  // Kept on the phone for Tonight's pick (PIN-195); without it, the pick is as before.
+  // Kept on the phone, for "I have most of it at home" offline; without it the filter waits for a connection.
   pantry.subscribe(() => {
     if (pantry.isLoaded()) void savePantryCopy(userId, pantry.get()).catch(() => undefined);
   });
@@ -67,9 +67,9 @@ export function usePantry(active = true) {
 }
 
 /**
- * What's at home for Tonight's pick (PIN-195), without reading the pantry: what another screen read in this session,
- * or the copy kept on the phone from last time. `ready` turns true once that copy has been looked at, so the pick
- * isn't chosen (and kept for the day) before the pantry is known. `items` is null when there is none.
+ * What's at home, without reading the pantry: what another screen read in this session,
+ * or the copy kept on the phone from last time. `ready` turns true once that copy has been looked at, so nothing
+ * is shown before the pantry is known. `items` is null when there is none.
  */
 export function useSavedPantry(): { items: PantryItem[] | null; ready: boolean } {
   const { user } = useAuth();

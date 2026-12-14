@@ -29,18 +29,17 @@ async function openLibrary(page: Page, recipes: SeedRecipe[] = THREE, path = "/a
 const cards = (page: Page) => page.locator("#main article:visible");
 const card = (page: Page, title: string) => cards(page).filter({ hasText: title });
 
-test("shows every recipe, newest first, with time and effort", async ({ page }) => {
+test("shows every recipe, newest first, with the time", async ({ page }) => {
   await openLibrary(page);
-  await expect(page.locator("#main h1:visible")).toHaveText("Your recipes");
+  await expect(page.locator("#main h1:visible")).toHaveText("My Library");
   await expect(cards(page)).toHaveCount(3);
   await expect(cards(page).first()).toContainText("Lemon Pasta");
-  await expect(card(page, "Lemon Pasta")).toContainText("25 min · Easy");
-  await expect(page.getByText("3 recipes", { exact: true })).toBeVisible();
+  await expect(card(page, "Lemon Pasta")).toContainText("25 min");
+  await expect(page.getByRole("link", { name: "My Library 3 recipes" })).toBeVisible();
 });
 
 test("search narrows the list, '/' jumps to it, and opening a recipe goes to its page", async ({ page }) => {
   await openLibrary(page);
-  await page.locator("#main h1:visible").click();
   await page.keyboard.press("/");
   const search = page.getByRole("searchbox", { name: "Snap a recipe or search yours" });
   await expect(search).toBeFocused();
@@ -76,7 +75,7 @@ test("a search with no matches can be cleared, or carried on in the Hub", async 
 
 test("an empty collection is filled right where it is", async ({ page }) => {
   await openLibrary(page);
-  const group = page.getByRole("group", { name: "Collections" });
+  const group = page.getByRole("group", { name: "Favorites and collections" });
   await group.getByRole("button", { name: "New collection" }).click();
   const create = page.getByRole("dialog", { name: "New collection" });
   await create.getByLabel("Collection name").fill("Weeknight");
@@ -96,15 +95,6 @@ test("an empty collection is filled right where it is", async ({ page }) => {
   await expect(cards(page)).toHaveCount(2);
 });
 
-test("nothing cooked yet points at tonight's pick, and opens cook mode on it", async ({ page }) => {
-  await openLibrary(page);
-  await page.getByRole("button", { name: "Cooked", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Nothing cooked yet" })).toBeVisible();
-  await page.getByRole("link", { name: "Cook tonight’s pick" }).click();
-  await expect(page).toHaveURL(/\/app\/recipe\//);
-  await expect(page.getByRole("dialog")).toBeVisible();
-});
-
 test("favorites: the heart saves, and the Favorites filter shows only hearted recipes", async ({ page }) => {
   await openLibrary(page);
   await page.getByRole("button", { name: "Add Green Salad to favorites" }).click();
@@ -118,17 +108,10 @@ test("favorites: the heart saves, and the Favorites filter shows only hearted re
   await expect(card(page, "Chocolate Cake")).toHaveCount(0);
 });
 
-test("cook tonight keeps quick, easy recipes", async ({ page }) => {
-  await openLibrary(page);
-  await page.getByRole("button", { name: "Cook tonight" }).click();
-  await expect(cards(page)).toHaveCount(2);
-  await expect(card(page, "Chocolate Cake")).toHaveCount(0);
-});
-
 test("sort and tags live in the filter panel", async ({ page }) => {
   await openLibrary(page);
   await page.getByRole("button", { name: /^Filter/ }).click();
-  await page.getByRole("radio", { name: "A–Z" }).click();
+  await page.getByRole("button", { name: "A–Z" }).click();
   await expect(cards(page).first()).toContainText("Chocolate Cake");
   await page.getByRole("button", { name: /^salad$/i }).click();
   await expect(cards(page)).toHaveCount(1);
@@ -137,7 +120,7 @@ test("sort and tags live in the filter panel", async ({ page }) => {
 
 test("collections: create, add a recipe, filter by it, rename, delete", async ({ page }) => {
   await openLibrary(page);
-  const group = page.getByRole("group", { name: "Collections" });
+  const group = page.getByRole("group", { name: "Favorites and collections" });
 
   await group.getByRole("button", { name: "New collection" }).click();
   const create = page.getByRole("dialog", { name: "New collection" });
@@ -174,7 +157,7 @@ test("collections: create, add a recipe, filter by it, rename, delete", async ({
 
 test("a duplicate collection name is refused", async ({ page }) => {
   await openLibrary(page);
-  const group = page.getByRole("group", { name: "Collections" });
+  const group = page.getByRole("group", { name: "Favorites and collections" });
 
   await group.getByRole("button", { name: "New collection" }).click();
   let dialog = page.getByRole("dialog", { name: "New collection" });
@@ -205,15 +188,21 @@ test("rename and delete a recipe from its menu", async ({ page }) => {
   await expect(card(page, "Crunchy Salad")).toHaveCount(0);
 });
 
-test("the grid or list choice is remembered", async ({ page }) => {
+test("photos or rows is remembered", async ({ page }) => {
   await openLibrary(page);
-  await page.getByRole("radio", { name: "Show as list" }).click();
-  await expect(page.getByRole("radio", { name: "Show as list" })).toBeChecked();
+  const filter = page.getByRole("button", { name: /^Filter/ });
+  await filter.click();
+  await page.getByRole("button", { name: "Rows" }).click();
+  await expect(page.getByRole("button", { name: "Rows" })).toHaveAttribute("aria-pressed", "true");
   await page.reload();
-  await expect(page.getByRole("radio", { name: "Show as list" })).toBeChecked();
-  await page.getByRole("radio", { name: "Show as grid" }).click();
+  // How it looks isn't a filter: nothing to count on the button.
+  await expect(filter).toHaveText("Filter");
+  await filter.click();
+  await expect(page.getByRole("button", { name: "Rows" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Photos" }).click();
   await page.reload();
-  await expect(page.getByRole("radio", { name: "Show as grid" })).toBeChecked();
+  await filter.click();
+  await expect(page.getByRole("button", { name: "Photos" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("an empty library offers Snap", async ({ page }) => {
@@ -228,7 +217,7 @@ test("a library of hundreds loads as you scroll, and searching finds one past th
     createdSecondsAgo: index + 1,
   }));
   await openLibrary(page, many);
-  await expect(page.getByText("300 recipes", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "My Library 300 recipes" })).toBeVisible();
   await expect(cards(page)).toHaveCount(40);
 
   await page.mouse.wheel(0, 100_000);
@@ -273,7 +262,7 @@ test.describe("coming back (PIN-174)", () => {
     await expect(cards(page)).toHaveCount(3);
     const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
     // The Hub is a tab of the Library (PIN-77).
-    await page.getByRole("navigation", { name: "Library sections" }).getByRole("link", { name: "Hub" }).click();
+    await page.getByRole("navigation", { name: "My Library or the Hub" }).getByRole("link", { name: /Hub/ }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cooking Hub");
 
     // Renamed on another device while the Hub was open.
@@ -335,7 +324,7 @@ test.describe("kept alive between sections (PIN-175)", () => {
     await openLibrary(page);
     await page.locator("#library-heading").evaluate((heading) => heading.setAttribute("data-kept", "yes"));
     await nav(page).getByRole("link", { name: "List" }).click();
-    await expect(page.locator("#main h1:visible")).not.toHaveText("Your recipes");
+    await expect(page.locator("#main h1:visible")).not.toHaveText("My Library");
     await nav(page).getByRole("link", { name: "Library", exact: true }).click();
     await expect(page.locator("#library-heading")).toHaveAttribute("data-kept", "yes");
     await expect(page).toHaveTitle("Library · Pinch");
@@ -351,7 +340,7 @@ test.describe("kept alive between sections (PIN-175)", () => {
     expect(before).toBeGreaterThan(300);
 
     await nav(page).getByRole("link", { name: "List" }).click();
-    await expect(page.locator("#main h1:visible")).not.toHaveText("Your recipes");
+    await expect(page.locator("#main h1:visible")).not.toHaveText("My Library");
     await slowRecipeList(page);
     await nav(page).getByRole("link", { name: "Library", exact: true }).click();
 
@@ -388,8 +377,23 @@ test.describe("phone", () => {
 
   test("is photo cards two across, and every control fits the width", async ({ page }) => {
     await openLibrary(page);
-    await expect(page.getByRole("radio", { name: "Show as grid" })).toBeChecked();
     await expect(cards(page)).toHaveCount(3);
+    const [first, second] = await Promise.all([cards(page).nth(0).boundingBox(), cards(page).nth(1).boundingBox()]);
+    expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
+    // Filter opens from the bottom here.
+    await page.getByRole("button", { name: /^Filter/ }).click();
+    await expect(page.getByRole("dialog", { name: "Filter" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Left open when going elsewhere with the browser's own buttons, it isn't still there on the way back.
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: /^Filter/ }).click();
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await page.goForward();
+    await expect(cards(page)).toHaveCount(3);
+    await expect(page.getByRole("dialog", { name: "Filter" })).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

@@ -162,7 +162,7 @@ test("recipe notices, auto-saved strip, remove and repair dialogs, error toast",
 const plate = (hue: number) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="hsl(${hue} 45% 45%)"/><circle cx="200" cy="150" r="110" fill="#f4efe6"/><circle cx="200" cy="150" r="72" fill="hsl(${hue + 30} 65% 50%)"/></svg>`)}`;
 
-test("cooked: your own photo, the cover, the Cooked filter and how it turned out (PIN-193)", async ({ browser }) => {
+test("cooked: your own photo, the cover and how it turned out (PIN-193)", async ({ browser }) => {
   test.setTimeout(600_000);
   for (const [viewport, prefs] of COMBOS) {
     const [salad] = await resetLibrary([
@@ -174,9 +174,6 @@ test("cooked: your own photo, the cover, the Cooked filter and how it turned out
     await go(page, "/app");
     await page.getByTestId("cook-verdict").waitFor();
     await page.screenshot({ path: name("cook-verdict", viewport, prefs) });
-    await click(page, "library.quick.cooked");
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: name("cooked-filter", viewport, prefs), fullPage: true });
     await go(page, `/app/recipe/${salad}`);
     // In Hebrew the recipe asks for a translation, which fails here: let its message go first.
     await page.waitForTimeout(6000);

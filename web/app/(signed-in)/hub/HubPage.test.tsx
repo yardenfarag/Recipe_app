@@ -23,6 +23,8 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "en", setLanguage: vi.fn() }) }));
 vi.mock("@/lib/hub/useHub", () => ({ useHub: () => hub }));
+vi.mock("@/lib/hub/useSavedHubCards", () => ({ useSavedHubCards: () => () => ({ saved: false, onSave: vi.fn() }) }));
+vi.mock("@/components/library/LibraryTabs", () => ({ LibraryTabs: () => null }));
 vi.mock("@/lib/library/useLibraryLayout", () => ({ useLibraryLayout: () => ({ layout: "grid", setLayout: vi.fn() }) }));
 
 const base = (): Hub => ({
@@ -43,7 +45,10 @@ const base = (): Hub => ({
   setSearch: vi.fn(),
   selectedTags: [],
   toggleTag: vi.fn(),
-  clearTags: vi.fn(),
+  quick: [],
+  toggleQuick: vi.fn(),
+  pickChip: vi.fn(),
+  clearPanel: vi.fn(),
   sort: "popular",
   setSort: vi.fn(),
   platform: "all",
@@ -66,6 +71,7 @@ const renderPage = () =>
 beforeEach(() => {
   hub = base();
   // jsdom has no IntersectionObserver.
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -99,11 +105,11 @@ describe("Hub page", () => {
     expect(hub.clearFilters).toHaveBeenCalled();
   });
 
-  it("shows each card linking to its Hub page, with its source and saves", () => {
+  it("shows each card linking to its Hub page, with a save button", () => {
     hub = { ...base(), cards: [card], total: 1 };
     renderPage();
     expect(screen.getByRole("link", { name: "Hub Soup" }).getAttribute("href")).toBe("/hub/c1");
-    expect(screen.getByText("YouTube · 2 saves")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Save Hub Soup to your Library" })).toBeDefined();
     expect(screen.getByText("1 recipe")).toBeDefined();
   });
 
@@ -121,8 +127,8 @@ describe("Hub page", () => {
     renderPage();
     expect(screen.getByText("Has ingredients from your allergies: Peanuts")).toBeDefined();
     expect(screen.getByText("Has foods you don’t like: Onion")).toBeDefined();
-    expect(screen.getByText("Recipes with your allergies come last.")).toBeDefined();
-    expect(screen.getByText("Recipes with foods you don’t like come later.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByText("Recipes with your allergies come last. Recipes with foods you don’t like come later.")).toBeDefined();
   });
 
   it("when the first load fails, says so and tries again", () => {

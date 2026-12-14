@@ -90,6 +90,7 @@
     "preview:site": "node scripts/preview-site.mjs",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
+    "picture:script": "node scripts/build-picture-script.mjs",
     "db:types": "supabase gen types typescript --local --schema public > supabase/functions/_shared/core/database.types.ts",
     "release:bump": "node scripts/release.mjs bump",
     "test": "vitest run",

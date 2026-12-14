@@ -3,6 +3,7 @@ import {
   CircleHelp,
   Coins,
   House,
+  PartyPopper,
   Languages,
   Mail,
   Palette,
@@ -19,6 +20,7 @@ export type SettingsSectionId =
   | "recipe"
   | "household"
   | "pantry"
+  | "events"
   | "recipes"
   | "appearance"
   | "language"
@@ -58,6 +60,8 @@ export const SETTINGS_GROUPS: { titleKey: string; sections: SettingsSection[] }[
       { id: "household", href: "/settings/household", labelKey: "household.title", hintKey: "household.settingsHint", icon: House },
       // What's at home, from photos of the fridge and cupboards (PIN-181). The mobile app's page has the same path.
       { id: "pantry", href: "/settings/pantry", labelKey: "pantry.title", hintKey: "pantry.settingsHint", icon: Refrigerator },
+      // Events and their menus (PIN-223). Not a settings page: the row leads to a page of its own.
+      { id: "events", href: "/events", labelKey: "events.title", hintKey: "events.subtitle", icon: PartyPopper },
       { id: "recipes", href: "/settings/recipes", labelKey: "settings.yourRecipes", hintKey: "settings.yourRecipesHint", icon: Archive },
       { id: "appearance", href: "/settings/appearance", labelKey: "settings.appearance", hintKey: "settings.appearanceHint", icon: Palette },
       { id: "language", href: "/settings/language", labelKey: "settings.languageAndRegion", hintKey: "web.settings.languageHint", icon: Languages },
