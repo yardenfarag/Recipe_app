@@ -522,11 +522,14 @@ export function ingredientListOnPage(recipeLd: Record<string, unknown>, text: st
   return null;
 }
 
-/** Where an ingredient's first words are in the text, whatever spaces or marks the page puts between them. */
+/**
+ * Where an ingredient's first words are in the text, whatever spaces or marks the page puts between them. Numbers are
+ * left out: pages write "1/4" where JSON-LD has "¼" or "0.25".
+ */
 function placesOf(ingredient: string, text: string): { start: number; end: number }[] {
-  const words = decodeHtmlEntities(ingredient).match(/[\p{L}\p{N}]+/gu)?.slice(0, 4) ?? [];
+  const words = decodeHtmlEntities(ingredient).match(/\p{L}+/gu)?.slice(0, 4) ?? [];
   if (words.length === 0 || words.join('').length < 4) return [];
-  const pattern = new RegExp(words.join('[^\\p{L}\\p{N}]{0,12}'), 'giu');
+  const pattern = new RegExp(words.join('[^\\p{L}]{1,16}'), 'giu');
   return [...text.matchAll(pattern)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
 }
 

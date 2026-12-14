@@ -60,3 +60,20 @@ Deno.test('a partial written text (ADR 032) saves as written, with no link', () 
     null,
   );
 });
+
+Deno.test("an ingredient's heading: cleaned, empty for none, missing from an app without headings", () => {
+  const item = { name: 'oil', quantity: 1, unit: 'tbsp' };
+  const request = parseSaveRecipeEditRequest({
+    mode: 'write',
+    app_language: 'en',
+    locked_fields: [],
+    content: {
+      title: 'Soup',
+      servings: 2,
+      ingredients: [{ ...item, part: ' For the soup: ' }, { ...item, part: '' }, item, { ...item, part: 5 }],
+      instructions: [],
+    },
+  });
+  const parts = request && request.mode !== 'retry' ? request.content.ingredients.map((i) => i.part) : null;
+  assertEquals(parts, ['For the soup', '', undefined, undefined]);
+});

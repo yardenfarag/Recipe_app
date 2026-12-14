@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(27);
 
 -- PIN-77 (migration 20261127140000_recipe_translations_on_save): an extraction's translations reach the cook's
 -- copy whichever comes first, a Hub card's translations come along when the card has the same text, and nothing
@@ -33,6 +33,16 @@ select isnt(
   public.recipe_content_key('Lentil soup', '[{"name":"lentils","quantity":2,"unit":"cup"}]', '[{"step":1,"text":"Simmer"}]'),
   public.recipe_content_key('Lentil soup', '[{"name":"lentils","quantity":1,"unit":"cup"}]', '[{"step":1,"text":"Simmer"}]'),
   'other amounts are another text'
+);
+select isnt(
+  public.recipe_content_key('Lentil soup', '[{"name":"lentils","quantity":1,"unit":"cup","part":"For the soup"}]', '[{"step":1,"text":"Simmer"}]'),
+  public.recipe_content_key('Lentil soup', '[{"name":"lentils","quantity":1,"unit":"cup"}]', '[{"step":1,"text":"Simmer"}]'),
+  'a heading is part of the text'
+);
+select is(
+  public.recipe_content_key('Lentil soup', '[{"name":"lentils","quantity":1,"unit":"cup","part":" "}]', '[{"step":1,"text":"Simmer"}]'),
+  public.recipe_content_key('Lentil soup', '[{"name":"lentils","quantity":1,"unit":"cup"}]', '[{"step":1,"text":"Simmer"}]'),
+  'an empty heading is no heading'
 );
 select ok(
   public.recipe_content_key('', '[{"name":"lentils"}]', '[]') is null

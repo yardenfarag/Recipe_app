@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(59);
 
 -- PIN-79 (ADR 018): hand-edited and written recipes. The CHECK constraints are the backstop for
 -- writes that skip the save-recipe-edit Edge Function, so every case runs as a signed-in user.
@@ -135,6 +135,32 @@ select throws_ok(
            '[{"step":1,"text":"Mix"}]'$$,
   '23514', 'new row for relation "recipes" violates check constraint "recipes_ingredients_limits"',
   'a 101-character ingredient name is rejected'
+);
+
+select lives_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions)
+    select '10000000-0000-4000-8000-000000000791', 'Headings',
+           jsonb_build_array(jsonb_build_object('name', 'oil', 'quantity', 1, 'unit', 'tbsp', 'part', repeat('p', 60))),
+           '[{"step":1,"text":"Mix"}]'$$,
+  'a 60-character heading is accepted'
+);
+
+select throws_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions)
+    select '10000000-0000-4000-8000-000000000791', 'Long heading',
+           jsonb_build_array(jsonb_build_object('name', 'oil', 'quantity', 1, 'unit', 'tbsp', 'part', repeat('p', 61))),
+           '[{"step":1,"text":"Mix"}]'$$,
+  '23514', 'new row for relation "recipes" violates check constraint "recipes_ingredients_limits"',
+  'a 61-character heading is rejected'
+);
+
+select throws_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions)
+    select '10000000-0000-4000-8000-000000000791', 'Number heading',
+           jsonb_build_array(jsonb_build_object('name', 'oil', 'quantity', 1, 'unit', 'tbsp', 'part', 7)),
+           '[{"step":1,"text":"Mix"}]'$$,
+  '23514', 'new row for relation "recipes" violates check constraint "recipes_ingredients_limits"',
+  'a heading that is not text is rejected'
 );
 
 select throws_ok(
