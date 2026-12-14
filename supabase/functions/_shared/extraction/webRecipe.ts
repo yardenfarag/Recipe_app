@@ -14,7 +14,13 @@ const FETCH_TIMEOUT_MS = 18_000;
 /** How much of a page is downloaded. Recipe pages are well under this; nothing past it is read. */
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
 const MAX_HTML_CHARS = 600_000;
-const MAX_DESCRIPTION_CHARS = 12_000;
+/**
+ * The most text a page hands on. A page without recipe data needs it: its recipe card comes after the whole story.
+ * recipeExtraction.ts allows a description the same length, so nothing is cut a second time.
+ */
+export const MAX_PAGE_CHARS = 30_000;
+/** With the recipe data in hand, the page's own text only fills up to this. */
+const MAX_PAGE_CHARS_WITH_DATA = 10_000;
 
 const BROWSER_UA =
   'Mozilla/5.0 (compatible; PinchBot/1.0; +https://pinch-app.io) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -260,16 +266,64 @@ function buildPageDescription(input: {
 
   if (input.recipeLd) {
     parts.push('--- STRUCTURED RECIPE (schema.org JSON-LD) ---');
-    parts.push(JSON.stringify(input.recipeLd).slice(0, 8_000));
+    parts.push(recipeDataText(input.recipeLd));
   }
 
-  const visible = truncate(text, MAX_DESCRIPTION_CHARS);
-  if (visible) {
-    parts.push('--- PAGE TEXT ---');
-    parts.push(visible);
-  }
+  const recipe = parts.join('\n\n');
+  const room = (input.recipeLd ? MAX_PAGE_CHARS_WITH_DATA : MAX_PAGE_CHARS) - recipe.length;
+  const page = text && room > 0 ? `\n\n--- PAGE TEXT ---\n\n${truncate(text, room)}` : '';
+  return truncate(recipe + page, MAX_PAGE_CHARS);
+}
 
-  return truncate(parts.join('\n\n'), MAX_DESCRIPTION_CHARS);
+/** The recipe data worth reading, in the order it matters if a huge one is still cut. */
+const RECIPE_FIELDS = [
+  'name',
+  'recipeYield',
+  'prepTime',
+  'cookTime',
+  'totalTime',
+  'recipeIngredient',
+  'ingredients',
+  'recipeInstructions',
+  'nutrition',
+  'recipeCategory',
+  'recipeCuisine',
+  'keywords',
+  'suitableForDiet',
+  'inLanguage',
+  'description',
+];
+
+/**
+ * A page's recipe data without what isn't the recipe. Recipe plugins write every step twice (`name` and `text`) with a
+ * link and a photo, and add reviews, so the whole of it is often over 15,000 characters. Until Dec 2026 it was cut at
+ * 8,000, and long recipes were saved without their last steps (PIN-231).
+ */
+export function recipeDataText(recipeLd: Record<string, unknown>): string {
+  const kept: Record<string, unknown> = {};
+  for (const field of RECIPE_FIELDS) {
+    const value = recipeLd[field];
+    if (value == null || value === '') continue;
+    kept[field] = field === 'recipeInstructions' ? plainInstructions(value) : value;
+  }
+  return JSON.stringify(kept);
+}
+
+/** Steps as plain texts, and sections ("For the sauce") with their heading. Any other shape is kept as it is. */
+function plainInstructions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(plainInstructions);
+  if (!value || typeof value !== 'object') return value;
+  const node = value as Record<string, unknown>;
+  const name = typeof node.name === 'string' ? node.name.trim() : '';
+  if (node.itemListElement) {
+    const steps = plainInstructions(node.itemListElement);
+    return name ? { section: name, steps } : steps;
+  }
+  const text = typeof node.text === 'string' ? node.text.trim() : '';
+  if (!text) return name || value;
+  // A step's name is mostly its text again, whole or cut short. A real one ("Make the dough") stays.
+  const start = name.replace(/(\.{3}|…)$/, '').trim();
+  return start && !text.startsWith(start) ? `${name}: ${text}` : text;
 }
 
 function extractJsonLdBlocks(html: string): unknown[] {
