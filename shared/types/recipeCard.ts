@@ -1,5 +1,6 @@
 import type { RecipeAppliance } from '../lib/appliances';
 import type {
+  AiLabel,
   CostEstimate,
   EffortLevel,
   ExtractionSource,
@@ -24,6 +25,8 @@ export interface RecipeCard {
   /** image_url is a picture Pinch drew, not a photo of the dish. */
   image_generated?: boolean | null;
   source_video_url?: string | null;
+  /** The platform that labels the original post as made with AI (PIN-227). null = no label found. */
+  ai_label?: AiLabel | null;
   ingredients: Ingredient[];
   instructions: Instruction[];
   servings: number;

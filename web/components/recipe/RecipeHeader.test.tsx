@@ -289,6 +289,20 @@ describe("with recipe actions (a saved recipe's page)", () => {
   });
 });
 
+describe("the Made with AI tag (PIN-227)", () => {
+  it("shows next to the source tag, and says who labelled the post", () => {
+    wrap(<RecipeHeader display={displayOf({ ai_label: "tiktok" })} servings={2} />);
+    fireEvent.click(screen.getByRole("button", { name: "Made with AI" }));
+    expect(screen.getByRole("dialog", { name: "TikTok labels this post as made with AI" }).textContent).toContain("could turn out differently");
+  });
+
+  it("shows nothing when no label was found", () => {
+    wrap(<RecipeHeader display={displayOf({ ai_label: null })} servings={2} />);
+    expect(screen.queryByTestId("ai-label")).toBeNull();
+    expect(screen.queryByText(/AI/)).toBeNull();
+  });
+});
+
 const check_notes = [
   { kind: "missing_heat", message: "La receta no dice a qué temperatura va el horno.", translations: { en: "The recipe doesn't say how hot the oven should be." } },
   { kind: "amount", message: "9 cucharadas de sal parecen mucho." },

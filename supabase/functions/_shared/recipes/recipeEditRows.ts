@@ -29,6 +29,7 @@ export function importColumns(source: RecipeImportSource): Row {
     platform: source.platform,
     image_url: source.image_url,
     source_video_url: source.source_video_url,
+    ai_label: source.ai_label,
   };
 }
 

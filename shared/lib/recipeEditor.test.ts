@@ -793,6 +793,7 @@ describe('finishing a partial import (ADR 019)', () => {
       extraction_source: 'description',
       source_language: 'en',
       source_video_url: undefined,
+      ai_label: 'youtube',
     });
     return draft;
   }
@@ -830,6 +831,7 @@ describe('finishing a partial import (ADR 019)', () => {
       extraction_source: 'description',
       image_url: 'https://example.com/soup.jpg',
       source_video_url: null,
+      ai_label: 'youtube',
       source_language: 'en',
     });
     expect(request.content.instructions).toEqual([{ step: 1, text: 'Simmer for 20 minutes.' }]);

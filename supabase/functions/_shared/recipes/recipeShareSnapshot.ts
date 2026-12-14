@@ -1,5 +1,6 @@
 /** recipe-share's copy of a recipe (the `snapshot` column of recipe_shares), and what is made from it. */
 import { toJson } from '../core/supabaseAdmin.ts';
+import { type AiLabel, readAiLabel } from '../extraction/platformMeta.ts';
 import { recipeAppliancesOf } from './enrich/appliances.ts';
 import { fitNutrition } from './recipeLimits.ts';
 
@@ -11,6 +12,8 @@ export interface RecipeSnapshot {
   platform?: string | null;
   image_url?: string | null;
   source_video_url?: string | null;
+  /** PIN-227. Absent in shares created before it. */
+  ai_label?: AiLabel | null;
   ingredients: unknown;
   instructions: unknown;
   servings: number;
@@ -49,6 +52,7 @@ export function snapshotFromRecipe(row: Record<string, unknown>): RecipeSnapshot
     platform: typeof row.platform === 'string' ? row.platform : null,
     image_url: typeof row.image_url === 'string' ? row.image_url : null,
     source_video_url: typeof row.source_video_url === 'string' ? row.source_video_url : null,
+    ai_label: readAiLabel(row.ai_label),
     ingredients: row.ingredients ?? [],
     instructions: row.instructions ?? [],
     servings: typeof row.servings === 'number' && row.servings >= 1 ? row.servings : 1,
@@ -78,6 +82,7 @@ export function publicSnapshot(snapshot: RecipeSnapshot) {
     platform: snapshot.platform ?? undefined,
     image_url: snapshot.image_url ?? undefined,
     source_video_url: snapshot.source_video_url ?? undefined,
+    ai_label: readAiLabel(snapshot.ai_label) ?? undefined,
     ingredients: snapshot.ingredients,
     instructions: snapshot.instructions,
     servings: snapshot.servings,
@@ -114,6 +119,7 @@ export function insertRowFromSnapshot(userId: string, snapshot: RecipeSnapshot) 
     platform: snapshot.platform ?? null,
     image_url: snapshot.image_url ?? null,
     source_video_url: snapshot.source_video_url ?? null,
+    ai_label: readAiLabel(snapshot.ai_label),
     ingredients: toJson(snapshot.ingredients ?? []),
     instructions: toJson(snapshot.instructions ?? []),
     servings: snapshot.servings,

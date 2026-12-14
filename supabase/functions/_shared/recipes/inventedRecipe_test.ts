@@ -21,6 +21,7 @@ const OPTS = {
   platform: 'photo' as const,
   imageUrl: 'https://cdn.example/photo.jpg',
   sourceVideoUrl: null,
+  aiLabel: null,
   status: 'partial' as const,
   missingFields: ['ingredients'],
   appliances: null,

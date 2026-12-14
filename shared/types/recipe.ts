@@ -13,6 +13,8 @@ export type Platform =
   | 'web'
   | 'photo'
   | 'unknown';
+/** A platform that labels posts made with AI, and lets Pinch read the label (PIN-227). */
+export type AiLabel = 'youtube' | 'instagram' | 'tiktok';
 export type ExtractionStatus = 'full' | 'partial';
 /** Which content-ladder rung yielded the recipe (ADR 004). 'manual' = a written recipe (ADR 018). */
 export type ExtractionSource =
@@ -116,6 +118,11 @@ export interface Recipe {
    * (e.g. a YouTube embed found on the recipe page).
    */
   source_video_url?: string;
+  /**
+   * The platform that labels the original post as made with AI (PIN-227). null or absent = no label found, which
+   * doesn't mean the post is real: never show that as "not AI".
+   */
+  ai_label?: AiLabel | null;
   ingredients: Ingredient[];
   instructions: Instruction[];
   servings: number;

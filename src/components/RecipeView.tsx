@@ -41,6 +41,7 @@ import { RevealBox, RevealGroup, useSnapReveal } from '@/components/recipe/SnapR
 import { RecipeMoreMenu, type RecipeMenuItem } from '@/components/recipe/RecipeMoreMenu';
 import { RecipeNotice } from '@/components/recipe/RecipeNotice';
 import { RecipeStepList } from '@/components/recipe/RecipeStepList';
+import { AiLabelTag } from '@/components/recipe/AiLabelTag';
 import { SourceBadge } from '@/components/recipe/SourceBadge';
 import { YourPhoto } from '@/components/recipe/YourPhoto';
 import { Button } from '@/components/ui/Button';
@@ -72,6 +73,7 @@ import { toastSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
 import { captureRecipeCooked, type RecipeCookedFrom } from '@/lib/analytics';
+import { aiLabelPlatform } from '@shared/lib/aiLabel';
 import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
 import { isFirstGuestCookEver } from '@/lib/guestRecipes';
@@ -1218,6 +1220,7 @@ export function RecipeView({
   const source = recipeSource(recipe);
   const originalUrl = originalLink(source, recipe.original_url);
   const origin = recipeOriginChip(recipe);
+  const aiLabelledBy = aiLabelPlatform(recipe);
   const badge = source
     ? source.platform === 'photo'
       ? t('web.recipe.savedFromPhoto')
@@ -1596,10 +1599,15 @@ export function RecipeView({
 
               <Tile padding={20} style={{ gap: 14 }}>
                 <RevealGroup progress={revealProgress} at={SNAP_REVEAL.title} style={{ gap: 14 }}>
-                  {badge && source && originalUrl ? (
-                    <SourceBadge label={badge} url={originalUrl} platform={source.platform} />
-                  ) : badge ? (
-                    <TileBadge>{badge}</TileBadge>
+                  {badge || aiLabelledBy ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {badge && source && originalUrl ? (
+                        <SourceBadge label={badge} url={originalUrl} platform={source.platform} />
+                      ) : badge ? (
+                        <TileBadge>{badge}</TileBadge>
+                      ) : null}
+                      {aiLabelledBy ? <AiLabelTag platform={aiLabelledBy} /> : null}
+                    </View>
                   ) : null}
                   <Text variant="h1" style={titleStyle}>
                     {title}

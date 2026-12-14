@@ -32,6 +32,10 @@ _Avoid_: Modified, custom recipe
 A line on a recipe saying what looks wrong in it ("The recipe doesn't say how hot the oven should be"), found while it was imported. "Got it" puts it away (ADR 040). Not the **cook note**, which the cook writes.
 _Avoid_: Error, warning, verified
 
+**AI label**:
+A platform's own mark that a post was made with AI. Pinch shows "Made with AI" on the recipe and says which platform labelled it (ADR 041). Not the **AI image** mark, which is on a picture Pinch drew.
+_Avoid_: Fake, not real, AI recipe
+
 **Write a recipe**:
 Typing a recipe in from scratch, with no URL, photo or AI guess. The result is a **written recipe**: it has no source and never appears in the Hub. Free, like Edit recipe.
 _Avoid_: Add recipe, manual import, create

@@ -1554,6 +1554,7 @@ export type Database = {
       }
       recipe_cards: {
         Row: {
+          ai_label: string | null
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -1590,6 +1591,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ai_label?: string | null
           appliances?: Json | null
           calories?: number | null
           canonical_key: string
@@ -1626,6 +1628,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_label?: string | null
           appliances?: Json | null
           calories?: number | null
           canonical_key?: string
@@ -1944,6 +1947,7 @@ export type Database = {
       }
       recipes: {
         Row: {
+          ai_label: string | null
           appliances: Json | null
           calories: number | null
           calories_reasoning: string | null
@@ -1988,6 +1992,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          ai_label?: string | null
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
@@ -2032,6 +2037,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          ai_label?: string | null
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
@@ -2606,6 +2612,7 @@ export type Database = {
           p_tags?: string[]
         }
         Returns: {
+          ai_label: string | null
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -2675,6 +2682,7 @@ export type Database = {
           p_tags?: string[]
         }
         Returns: {
+          ai_label: string | null
           appliances: Json | null
           calories: number | null
           canonical_key: string

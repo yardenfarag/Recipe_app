@@ -43,6 +43,12 @@ Deno.test('a partial import keeps its link, and only a photo or a written text h
   assertEquals(importSourceOf({ original_url: null, platform: 'photo', extraction_source: 'photo' })?.platform, 'photo');
 });
 
+Deno.test('a partial import keeps a known AI label and drops anything else (PIN-227)', () => {
+  const link = { original_url: 'https://www.tiktok.com/@a/video/1', platform: 'tiktok', extraction_source: 'captions' };
+  assertEquals(importSourceOf({ ...link, ai_label: 'tiktok' })?.ai_label, 'tiktok');
+  for (const ai_label of ['facebook', '', true, undefined]) assertEquals(importSourceOf({ ...link, ai_label })?.ai_label, null);
+});
+
 Deno.test('a partial written text (ADR 032) saves as written, with no link', () => {
   assertEquals(importSourceOf({ original_url: null, platform: 'unknown', extraction_source: 'manual' }), {
     original_url: null,
@@ -50,6 +56,7 @@ Deno.test('a partial written text (ADR 032) saves as written, with no link', () 
     extraction_source: 'manual',
     image_url: null,
     source_video_url: null,
+    ai_label: null,
     source_language: 'en',
   });
   // `manual` and `unknown` only come together, and never with a link.

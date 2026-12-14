@@ -4,6 +4,14 @@ export interface PostComment {
   isCreator: boolean;
 }
 
+/** A platform that labels posts made with AI, and lets us read the label. */
+export type AiLabel = 'youtube' | 'instagram' | 'tiktok';
+
+/** A stored or posted value as an AI label, or null. */
+export function readAiLabel(value: unknown): AiLabel | null {
+  return value === 'youtube' || value === 'instagram' || value === 'tiktok' ? value : null;
+}
+
 export interface PlatformMeta {
   description?: string;
   /** Page or video title when the platform provides one. */
@@ -27,6 +35,11 @@ export interface PlatformMeta {
   durationSeconds?: number;
   /** Platform-native content id when resolved (e.g. TikTok numeric id from short links). */
   contentId?: string;
+  /**
+   * The platform labels this post as made with AI (PIN-227, ADR 041). Unset means no label was found, which doesn't
+   * make the post real.
+   */
+  aiLabel?: AiLabel;
   /** The post's stable URL when the fetch resolved one (a Facebook share link becomes its reel or post). */
   canonicalUrl?: string;
   /**

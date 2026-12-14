@@ -25,6 +25,8 @@ interface TikTokCommentsResponse {
 export interface TikTokAwemeDetail {
   aweme_id?: string;
   desc?: string;
+  /** The "AI-generated" label: 0 none, 1 set by the creator, 2 set by TikTok. Often missing. */
+  aigc_info?: { aigc_label_type?: number; created_by_ai?: boolean };
   /** A photo post (TikTok photo mode): its slides. Its `video` is the music only. */
   image_post_info?: { images?: { display_image?: { url_list?: string[] } }[] };
   author?: { unique_id?: string; nickname?: string; uid?: string };
@@ -62,7 +64,8 @@ export async function fetchTikTokMeta(url: string): Promise<PlatformMeta> {
   const [videoResponse, commentsResponse] = await Promise.all([
     scrapeCreatorsGet<TikTokVideoResponse>(
       '/v2/tiktok/video',
-      { url, get_transcript: 'true', trim: 'true' },
+      // Not trimmed: `trim` drops the AI label (aigc_info). Same price (checked 2026-12-14).
+      { url, get_transcript: 'true' },
       { timeoutMs: TRANSCRIPT_TIMEOUT_MS },
     ),
     scrapeCreatorsGet<TikTokCommentsResponse>('/v1/tiktok/video/comments', {
@@ -103,7 +106,14 @@ export async function fetchTikTokMeta(url: string): Promise<PlatformMeta> {
     ...(slideUrls.length > 0 ? { slideUrls } : {}),
     contentId: videoId,
     durationSeconds,
+    ...(hasTikTokAiLabel(detail) ? { aiLabel: 'tiktok' as const } : {}),
   };
+}
+
+/** Whether TikTok shows its "AI-generated" label on the post, whoever set it. */
+export function hasTikTokAiLabel(detail: TikTokAwemeDetail): boolean {
+  const type = detail.aigc_info?.aigc_label_type;
+  return typeof type === 'number' && type > 0;
 }
 
 function mapTikTokComments(

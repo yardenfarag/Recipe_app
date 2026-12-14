@@ -28,6 +28,7 @@ Deno.test('a bare row gets the same defaults as before', () => {
     platform: null,
     image_url: null,
     source_video_url: null,
+    ai_label: null,
     ingredients: [],
     instructions: [],
     servings: 1,
@@ -91,6 +92,12 @@ Deno.test('an old snapshot (no nutrition, no appliances) still reads', () => {
   assertEquals([out.calories, out.nutrition, out.appliances, out.source_language], [300, null, null, undefined]);
 });
 
+Deno.test('the AI label goes with a shared recipe and the copy made from it (PIN-227)', () => {
+  const snapshot = snapshotFromRecipe({ title: 'Soup', servings: 2, ai_label: 'instagram' });
+  assertEquals(publicSnapshot(snapshot).ai_label, 'instagram');
+  assertEquals(insertRowFromSnapshot('user-1', snapshot).ai_label, 'instagram');
+});
+
 Deno.test('a claimed copy belongs to the claimer, with stored defaults', () => {
   const row = insertRowFromSnapshot('user-1', { title: 'Soup', servings: 2, extraction_status: '' } as RecipeSnapshot);
   assertEquals(row, {
@@ -100,6 +107,7 @@ Deno.test('a claimed copy belongs to the claimer, with stored defaults', () => {
     platform: null,
     image_url: null,
     source_video_url: null,
+    ai_label: null,
     ingredients: [],
     instructions: [],
     servings: 2,

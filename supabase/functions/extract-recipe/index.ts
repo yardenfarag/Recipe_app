@@ -1055,6 +1055,7 @@ async function extractRecipe(
       // The apps save the recipe as it comes back, so a drawn cover keeps its "AI image" mark.
       ...(imageGenerated ? { image_generated: true } : {}),
       source_video_url: sourceVideoUrl,
+      ai_label: meta?.aiLabel ?? null,
       ingredients: withHeadings.ingredients,
       instructions: llmRecipe.instructions,
       servings: llmRecipe.servings > 0 ? llmRecipe.servings : 1,
@@ -1235,6 +1236,7 @@ async function extractRecipe(
         ...extractRouteMetadata(extractGate, extractRoute, requestId),
         ...dishVideoMetadata(gateKind, forceExtract),
         ...videoMetadata(durationSeconds, usedInstagramVideoDownload),
+        ...(meta?.aiLabel ? { ai_label: meta.aiLabel } : {}),
         ...pdfMetadata(pdf, pdfText, pdfRoute),
         ...textMetadata(recipeText),
         ...applianceMetadata,
