@@ -38,8 +38,6 @@ export interface UsageEventInput {
     | 'nutrition_backfill'
     /** fill-recipe-estimates: missing calories, time, cost and effort on full cards and recipes. */
     | 'estimates_sweep'
-    /** fill-ingredient-parts: headings for recipes and cards saved before recipes had parts. */
-    | 'ingredient_parts_sweep'
     /** Does an imported recipe make sense: ok, noted (it has notes for the cook) or failed (PIN-231). */
     | 'recipe_check'
     /** The admin redo of cached translations made before TRANSLATION_VERSION (PIN-53). */

@@ -905,24 +905,6 @@ export type Database = {
           },
         ]
       }
-      ingredient_parts_queue: {
-        Row: {
-          failed_tries: number
-          row_id: string
-          source: string
-        }
-        Insert: {
-          failed_tries?: number
-          row_id: string
-          source: string
-        }
-        Update: {
-          failed_tries?: number
-          row_id?: string
-          source?: string
-        }
-        Relationships: []
-      }
       ingredient_translation_bank: {
         Row: {
           amount_form: string
@@ -2454,17 +2436,6 @@ export type Database = {
         Returns: Json
       }
       app_version_parts: { Args: { v: string }; Returns: number[] }
-      apply_ingredient_parts: {
-        Args: {
-          p_before: Json
-          p_id: string
-          p_order: number[]
-          p_parts: string[]
-          p_source: string
-          p_translations: Json
-        }
-        Returns: boolean
-      }
       backfill_recipe_cards: { Args: never; Returns: number }
       call_edge_function: {
         Args: {
@@ -2780,28 +2751,6 @@ export type Database = {
         Returns: string
       }
       ingredient_bank_name: { Args: { p_name: string }; Returns: string }
-      ingredient_parts_failed: {
-        Args: { p_id: string; p_source: string }
-        Returns: undefined
-      }
-      ingredient_parts_queue_rows: {
-        Args: { p_limit: number }
-        Returns: {
-          id: string
-          ingredients: Json
-          instructions: Json
-          source: string
-          title: string
-        }[]
-      }
-      ingredients_need_parts: {
-        Args: { p_ingredients: Json }
-        Returns: boolean
-      }
-      ingredients_with_parts: {
-        Args: { p_ingredients: Json; p_order: number[]; p_parts: string[] }
-        Returns: Json
-      }
       is_current_user_admin: { Args: never; Returns: boolean }
       is_new_cook: {
         Args: { p_after: string; p_before: string }
