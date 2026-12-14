@@ -29,3 +29,4 @@ Pinch is a recipe library: recipes come from anywhere and are fitted to the pers
 - An app version from before this change that saves kitchen settings drops the learned `tweaks`.
 - A migration that corrects saved ingredients or steps would mark those recipes "Your version". It must turn the trigger `recipes_mark_own_version` off while it runs.
 - A new automatic change to what a recipe shows gets its own item in `madeYours.ts`.
+- The home page shows the same thing on a sample pasta (`landing/try-it.mjs`). It repeats the rules of `shared/lib/sampleRecipe.ts`, because the static site can't import TypeScript; `scripts/try-it.test.mjs` fails when the two differ.

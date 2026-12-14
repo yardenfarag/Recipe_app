@@ -10,6 +10,7 @@
 //   /app             isn't here: the pinch-web Worker (web/) answers it (ADR 027)
 //   /*.html          legal pages
 //   /support.js      the Contact support form every page opens
+//   /try-it.js       the landing page's recipe that changes as you tap (landing/try-it.mjs)
 //   /404.html        "Page not found", which first sends the app's old root links (/auth-callback…) to /app/…
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,7 +44,8 @@ copy('public/robots.txt');
 copy('assets/images/favicon.png');
 copy('assets/images/icon.png');
 copy('landing/site.css');
-copy('landing/hero-recipe.webp');
+// The landing page's recipe that changes as you tap. The page build imports the same file.
+copy('landing/try-it.mjs', 'try-it.js');
 copy('landing/og-image.jpg');
 copy('landing/manifest.json');
 copy('landing/icon-192.png');

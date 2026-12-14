@@ -60,6 +60,16 @@
       </div>
     </header>
 
+    <!-- The page's sections. Stays in view, and marks the section on screen (script at the end). -->
+    <nav class="sections" aria-label="{{t:nav.label}}">
+      <span class="sections-mark" aria-hidden="true"></span>
+      <a href="#try">{{t:nav.try}}</a>
+      <a href="#how">{{t:footer.how}}</a>
+      <a href="#features">{{t:footer.features}}</a>
+      <a href="#guides">{{t:footer.guides}}</a>
+      <a href="#faq">{{t:footer.faq}}</a>
+    </nav>
+
     <main class="wrap">
       <div class="hero">
         <div class="hero-text">
@@ -84,15 +94,232 @@
             <li>{{t:hero.trust.2}}</li>
           </ul>
         </div>
-        <img
-          class="hero-shot reveal"
-          src="/hero-recipe.webp"
-          width="470"
-          height="936"
-          fetchpriority="high"
-          alt="{{t:hero.shotAlt}}"
-        />
+        <!-- A recipe in the app, drawn here so it speaks the page's language. -->
+        <div class="hero-phone reveal" role="img" aria-label="{{t:hero.shotAlt}}">
+          <div class="hero-screen" aria-hidden="true">
+            <div class="hero-photo">
+              <img src="/topics/chicken.webp" width="560" height="420" fetchpriority="high" alt="" />
+              <span>{{t:hero.phone.source}}</span>
+            </div>
+            <div class="hero-recipe">
+              <b class="hero-title">{{t:hero.phone.title}}</b>
+              <div class="made-yours">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6a2 2 0 0 0 1.3 1.3L21 12l-5.8 2.1a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.6a2 2 0 0 0-1.3-1.3L3 12l5.8-2.1a2 2 0 0 0 1.3-1.3z" /></svg>
+                <div>
+                  <b>{{t:try.mine}}</b>
+                  <span class="made-yours-line">{{t:hero.phone.line}}</span>
+                </div>
+              </div>
+              <ul>
+                <li><span>{{t:hero.phone.items.0.name}}</span><span>{{t:hero.phone.items.0.amount}}</span></li>
+                <li class="is-home"><span>{{t:hero.phone.items.1.name}}</span><span>{{t:hero.phone.items.1.amount}}</span></li>
+                <li class="is-home"><span>{{t:hero.phone.items.2.name}}</span><span>{{t:hero.phone.items.2.amount}}</span></li>
+                <li class="is-home"><span>{{t:hero.phone.items.3.name}}</span><span>{{t:hero.phone.items.3.amount}}</span></li>
+                <li><span>{{t:hero.phone.items.4.name}}</span><span>{{t:hero.phone.items.4.amount}}</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
+
+      <!-- One pasta, changed by how the visitor cooks. /try-it.js (landing/try-it.mjs) runs it; the build writes its
+           first state here. -->
+      <section aria-labelledby="try">
+        <h2 id="try" class="reveal">{{t:try.title}}</h2>
+        <p class="sub reveal">{{t:try.sub}}</p>
+        <div class="try card reveal" id="try-it">
+          <form class="try-choices">
+            {{TRY_CHOICES}}
+          </form>
+          <div class="try-recipe">
+            <div class="try-head">
+              <h3>{{t:try.dish}}</h3>
+              <button type="button" class="try-toggle" data-track="try_original"><span>{{t:try.showOriginal}}</span></button>
+            </div>
+            <div class="made-yours">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6a2 2 0 0 0 1.3 1.3L21 12l-5.8 2.1a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.6a2 2 0 0 0-1.3-1.3L3 12l5.8-2.1a2 2 0 0 0 1.3-1.3z" /></svg>
+              <div>
+                <b>{{t:try.mine}}</b>
+                <span class="made-yours-line" aria-live="polite">{{TRY_LINE}}</span>
+              </div>
+            </div>
+            <ul class="try-rows">
+              {{TRY_ROWS}}
+            </ul>
+            <a class="btn btn-web" data-track="try_cta" href="/app/">{{t:try.cta}}</a>
+          </div>
+          <p class="try-note">{{t:try.note}}</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="how">
+        <h2 id="how" class="reveal">{{t:how.title}}</h2>
+        <p class="sub reveal">{{t:how.sub}}</p>
+        <ol class="steps">
+          <li class="card reveal">
+            <div class="mock" aria-hidden="true">
+              <div class="mock-video">
+                <span class="mock-play">▶</span>
+                <span class="mock-share">{{t:how.mock.share}}</span>
+              </div>
+              <div class="mock-sheet">
+                <span>{{t:how.mock.copyLink}}</span>
+                <span class="mock-pick">Pinch</span>
+                <span>{{t:how.mock.messages}}</span>
+              </div>
+            </div>
+            <h3>{{t:how.steps.0.title}}</h3>
+            <p>{{t:how.steps.0.text}}</p>
+          </li>
+          <li class="card reveal">
+            <div class="mock mock-swaps" aria-hidden="true">
+              <span><span class="strike">{{t:try.foods.cream}}</span> <b>{{t:try.foods.coconutMilk}}</b></span>
+              <span><span class="strike">{{t:how.mock.four}}</span> <b>{{t:how.mock.two}}</b></span>
+              <span><span class="strike">{{t:how.mock.cup}}</span> <b>{{t:how.mock.ml}}</b></span>
+            </div>
+            <h3>{{t:how.steps.1.title}}</h3>
+            <p>{{t:how.steps.1.text}}</p>
+          </li>
+          <li class="card reveal">
+            <div class="mock" aria-hidden="true">
+              <span class="mock-label">{{t:how.mock.produce}}</span>
+              <span class="mock-check is-done">{{t:how.mock.garlic}}</span>
+              <span class="mock-check">{{t:how.mock.onion}}</span>
+              <span class="mock-label">{{t:how.mock.pastaGrains}}</span>
+              <span class="mock-check">{{t:how.mock.rigatoni}}</span>
+            </div>
+            <h3>{{t:how.steps.2.title}}</h3>
+            <p>{{t:how.steps.2.text}}</p>
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="features">
+        <h2 id="features" class="reveal">{{t:features.title}}</h2>
+        <p class="sub reveal">{{t:features.sub}}</p>
+        <div class="features">
+          <div class="card reveal">
+            <p class="group-title" id="features-save">{{t:features.groups.0}}</p>
+            <ul aria-labelledby="features-save">
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">✦</div>
+                <div>
+                  <h3>{{t:features.items.0.title}}</h3>
+                  <p>{{t:features.items.0.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">▤</div>
+                <div>
+                  <h3>{{t:features.items.1.title}}</h3>
+                  <p>{{t:features.items.1.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">◉</div>
+                <div>
+                  <h3>{{t:features.items.2.title}}</h3>
+                  <p>{{t:features.items.2.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">▣</div>
+                <div>
+                  <h3>{{t:features.items.3.title}}</h3>
+                  <p>{{t:features.items.3.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">❝</div>
+                <div>
+                  <h3>{{t:features.items.4.title}}</h3>
+                  <p>{{t:features.items.4.text}}</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="card reveal">
+            <p class="group-title" id="features-yours">{{t:features.groups.1}}</p>
+            <ul aria-labelledby="features-yours">
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">✿</div>
+                <div>
+                  <h3>{{t:features.items.5.title}}</h3>
+                  <p>{{t:features.items.5.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">½</div>
+                <div>
+                  <h3>{{t:features.items.6.title}}</h3>
+                  <p>{{t:features.items.6.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">⊘</div>
+                <div>
+                  <h3>{{t:features.items.7.title}}</h3>
+                  <p>{{t:features.items.7.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">↺</div>
+                <div>
+                  <h3>{{t:features.items.8.title}}</h3>
+                  <p>{{t:features.items.8.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">❏</div>
+                <div>
+                  <h3>{{t:features.items.9.title}}</h3>
+                  <p>{{t:features.items.9.text}}</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="card reveal">
+            <p class="group-title" id="features-cook">{{t:features.groups.2}}</p>
+            <ul aria-labelledby="features-cook">
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">▦</div>
+                <div>
+                  <h3>{{t:features.items.10.title}}</h3>
+                  <p>{{t:features.items.10.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">✓</div>
+                <div>
+                  <h3>{{t:features.items.11.title}}</h3>
+                  <p>{{t:features.items.11.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">⌂</div>
+                <div>
+                  <h3>{{t:features.items.12.title}}</h3>
+                  <p>{{t:features.items.12.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">❄</div>
+                <div>
+                  <h3>{{t:features.items.13.title}}</h3>
+                  <p>{{t:features.items.13.text}}</p>
+                </div>
+              </li>
+              <li class="reveal">
+                <div class="icon" aria-hidden="true">▶</div>
+                <div>
+                  <h3>{{t:features.items.14.title}}</h3>
+                  <p>{{t:features.items.14.text}}</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <section aria-labelledby="recipes">
         <h2 id="recipes" class="reveal">{{t:recipes.title}}</h2>
@@ -136,118 +363,6 @@
           </li>
         </ul>
         <p class="topics-all reveal"><a class="btn" href="{{RECIPES}}">{{t:recipes.all}}</a></p>
-      </section>
-
-      <section aria-labelledby="features">
-        <h2 id="features" class="reveal">{{t:features.title}}</h2>
-        <p class="sub reveal">{{t:features.sub}}</p>
-        <ul class="features">
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">✦</div>
-            <h3>{{t:features.items.0.title}}</h3>
-            <p>{{t:features.items.0.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">▤</div>
-            <h3>{{t:features.items.1.title}}</h3>
-            <p>{{t:features.items.1.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">◉</div>
-            <h3>{{t:features.items.2.title}}</h3>
-            <p>{{t:features.items.2.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">▣</div>
-            <h3>{{t:features.items.3.title}}</h3>
-            <p>{{t:features.items.3.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">❝</div>
-            <h3>{{t:features.items.4.title}}</h3>
-            <p>{{t:features.items.4.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">▦</div>
-            <h3>{{t:features.items.5.title}}</h3>
-            <p>{{t:features.items.5.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">✓</div>
-            <h3>{{t:features.items.6.title}}</h3>
-            <p>{{t:features.items.6.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">⌂</div>
-            <h3>{{t:features.items.7.title}}</h3>
-            <p>{{t:features.items.7.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">❄</div>
-            <h3>{{t:features.items.8.title}}</h3>
-            <p>{{t:features.items.8.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">▶</div>
-            <h3>{{t:features.items.9.title}}</h3>
-            <p>{{t:features.items.9.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">↻</div>
-            <h3>{{t:features.items.10.title}}</h3>
-            <p>{{t:features.items.10.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="icon" aria-hidden="true">❏</div>
-            <h3>{{t:features.items.11.title}}</h3>
-            <p>{{t:features.items.11.text}}</p>
-          </li>
-        </ul>
-      </section>
-
-      <section aria-labelledby="how">
-        <h2 id="how" class="reveal">{{t:how.title}}</h2>
-        <p class="sub reveal">{{t:how.sub}}</p>
-        <ol class="steps">
-          <li class="card reveal">
-            <div class="mock" aria-hidden="true">
-              <div class="mock-video">
-                <span class="mock-play">▶</span>
-                <span class="mock-share">{{t:how.mock.share}}</span>
-              </div>
-              <div class="mock-sheet">
-                <span>{{t:how.mock.copyLink}}</span>
-                <span class="mock-pick">Pinch</span>
-                <span>{{t:how.mock.messages}}</span>
-              </div>
-            </div>
-            <h3>{{t:how.steps.0.title}}</h3>
-            <p>{{t:how.steps.0.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="mock" aria-hidden="true">
-              <b class="mock-title">{{t:how.mock.recipeTitle}}</b>
-              <span class="mock-label">{{t:how.mock.ingredients}}</span>
-              <span class="mock-line">{{t:how.mock.rigatoni}}</span>
-              <span class="mock-line">{{t:how.mock.garlic}}</span>
-              <span class="mock-label">{{t:how.mock.steps}}</span>
-              <span class="mock-line">{{t:how.mock.firstStep}}</span>
-            </div>
-            <h3>{{t:how.steps.1.title}}</h3>
-            <p>{{t:how.steps.1.text}}</p>
-          </li>
-          <li class="card reveal">
-            <div class="mock" aria-hidden="true">
-              <span class="mock-label">{{t:how.mock.produce}}</span>
-              <span class="mock-check is-done">{{t:how.mock.garlic}}</span>
-              <span class="mock-check">{{t:how.mock.onion}}</span>
-              <span class="mock-label">{{t:how.mock.pastaGrains}}</span>
-              <span class="mock-check">{{t:how.mock.rigatoni}}</span>
-            </div>
-            <h3>{{t:how.steps.2.title}}</h3>
-            <p>{{t:how.steps.2.text}}</p>
-          </li>
-        </ol>
       </section>
 
       <section aria-labelledby="guides">
@@ -310,6 +425,8 @@
     </footer>
 
     <script type="application/json" id="support-text">{{SUPPORT_TEXT}}</script>
+    <script type="application/json" id="try-text">{{TRY_TEXT}}</script>
+    <script type="module" src="/try-it.js"></script>
     <script src="/support.js" defer></script>
     <script src="/track.js" defer></script>
 
@@ -342,6 +459,79 @@
             el.classList.add('is-visible');
           });
         }
+
+        // The section links: the mark slides to the section on screen. The scrolling itself is CSS (scroll-behavior).
+        (function () {
+          var nav = document.querySelector('.sections');
+          var mark = nav.querySelector('.sections-mark');
+          var links = [].slice.call(nav.querySelectorAll('a'));
+          var targets = links.map(function (link) {
+            return document.getElementById(link.hash.slice(1));
+          });
+          var current = null;
+          var goingTo = null;
+          var waiting = false;
+          var timer;
+
+          function place(link) {
+            if (!link) return nav.classList.remove('has-mark');
+            mark.style.width = link.offsetWidth + 'px';
+            mark.style.transform = 'translateX(' + link.offsetLeft + 'px)';
+            nav.classList.add('has-mark');
+          }
+          function select(link) {
+            if (link === current) return;
+            if (current) current.removeAttribute('aria-current');
+            if (link) link.setAttribute('aria-current', 'true');
+            current = link;
+            place(link);
+            // On a phone the row is wider than the screen: bring the link into it.
+            if (link && nav.scrollWidth > nav.clientWidth) {
+              nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, behavior: 'smooth' });
+            }
+          }
+          // The last section whose heading passed the upper part of the screen.
+          function update() {
+            waiting = false;
+            if (goingTo) return;
+            var found = null;
+            targets.forEach(function (target, index) {
+              if (target.getBoundingClientRect().top < window.innerHeight * 0.4) found = links[index];
+            });
+            select(found);
+          }
+          function arrived() {
+            clearTimeout(timer);
+            goingTo = null;
+            update();
+          }
+          links.forEach(function (link) {
+            link.addEventListener('click', function () {
+              // Straight to the picked one, without stopping at the sections on the way.
+              goingTo = link;
+              select(link);
+              clearTimeout(timer);
+              timer = setTimeout(arrived, 1500);
+            });
+          });
+          window.addEventListener(
+            'scroll',
+            function () {
+              if (waiting) return;
+              waiting = true;
+              requestAnimationFrame(update);
+            },
+            { passive: true },
+          );
+          window.addEventListener('scrollend', function () {
+            if (goingTo) arrived();
+          });
+          window.addEventListener('resize', function () {
+            place(current);
+          });
+          if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+          update();
+        })();
 
         // Old links to a guide (/#save-tiktok-recipes) go to its own page (/guides/save-tiktok-recipes/).
         function followGuideHash() {

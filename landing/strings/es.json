@@ -23,14 +23,127 @@
     "googlePlay": "Disponible en Google Play",
     "web": "Continuar en la web"
   },
+  "nav": {
+    "label": "En esta página",
+    "try": "Pruébalo"
+  },
   "hero": {
-    "tagline": "Míralo. Guárdalo. Cocínalo.",
+    "tagline": "Recetas de cualquier sitio. A tu medida.",
     "title": "Guarda recetas de <span>TikTok, Instagram y YouTube</span>",
     "lede": "Comparte un video de cocina y obtén los ingredientes, los pasos y la lista de la compra.",
-    "ledeMore": "Sin pausar, sin rebobinar, sin suscripción.",
+    "ledeMore": "Después, Pinch ajusta la receta a tu dieta, tus porciones y lo que tienes en la cocina.",
     "trustLabel": "Por qué Pinch",
     "trust": ["10 créditos de recetas gratis cada mes", "Sin suscripción", "iPhone, Android y cualquier navegador"],
-    "shotAlt": "Una receta guardada en Pinch: pasta con limón y ajo, con su video de origen, las porciones y los ingredientes."
+    "shotAlt": "Una receta en Pinch, a tu medida: pollo asado al limón para 2, en gramos, con los ingredientes que ya tienes marcados.",
+    "phone": {
+      "source": "Guardada de Instagram",
+      "title": "Pollo asado al limón",
+      "line": "Para 2 · en gramos · tienes 6 de 9",
+      "items": [
+        {
+          "name": "Muslos de pollo",
+          "amount": "500 g"
+        },
+        {
+          "name": "Papas pequeñas",
+          "amount": "400 g"
+        },
+        {
+          "name": "Limón",
+          "amount": "1"
+        },
+        {
+          "name": "Aceite de oliva",
+          "amount": "30 ml"
+        },
+        {
+          "name": "Tomillo fresco",
+          "amount": "5 g"
+        }
+      ]
+    }
+  },
+  "try": {
+    "title": "Mira cómo una receta se hace tuya",
+    "sub": "Toca cómo cocinas y la pasta cambia. La original siempre está a un toque.",
+    "eat": "¿Cómo comes?",
+    "avoid": "¿Hay algo que no te guste?",
+    "cookFor": "¿Para cuántos cocinas?",
+    "measure": "¿Cómo mides?",
+    "note": "Pinch adapta las recetas a lo que le cuentas. Si tienes alguna alergia, revisa siempre las etiquetas.",
+    "dish": "Pasta cremosa con pollo",
+    "mine": "A tu medida",
+    "original": "La original",
+    "showOriginal": "Ver la original",
+    "showMine": "Volver a tu versión",
+    "cta": "Haz tuya cada receta",
+    "servings": "para {n}",
+    "inGrams": "en gramos",
+    "inCups": "en tazas y cucharas",
+    "without": "sin {food}",
+    "leftOut": "Fuera",
+    "becauseDiet": "Porque elegiste: {diet}",
+    "becauseAvoid": "Porque no te gusta: {food}",
+    "swaps": {
+      "part": "{n} cambio",
+      "one": "{n} cambio",
+      "two": "{n} cambios",
+      "few": "{n} cambios",
+      "many": "{n} cambios",
+      "other": "{n} cambios"
+    },
+    "metric": "Gramos",
+    "cups": "Tazas y cucharas",
+    "diets": {
+      "vegan": "Vegana",
+      "vegetarian": "Vegetariana",
+      "dairy_free": "Sin lácteos",
+      "gluten_free": "Sin gluten",
+      "low_carb": "Baja en carbos",
+      "kosher": "Kosher"
+    },
+    "foods": {
+      "penne": "Penne",
+      "glutenFreePenne": "Penne sin gluten",
+      "zucchini": "Cintas de calabacín",
+      "chicken": "Pechuga de pollo",
+      "tofu": "Tofu",
+      "cream": "Nata para cocinar",
+      "coconutMilk": "Leche de coco",
+      "parmesan": "Parmesano",
+      "nutritionalYeast": "Levadura nutricional",
+      "mushrooms": "Champiñones",
+      "garlic": "Ajo",
+      "onion": "Cebolla"
+    },
+    "amounts": {
+      "g": "g",
+      "ml": "ml",
+      "cup": {
+        "part": "taza",
+        "one": "taza",
+        "two": "tazas",
+        "few": "tazas",
+        "many": "tazas",
+        "other": "tazas"
+      },
+      "tbsp": {
+        "part": "cda.",
+        "one": "cda.",
+        "two": "cdas.",
+        "few": "cdas.",
+        "many": "cdas.",
+        "other": "cdas."
+      },
+      "clove": {
+        "part": "diente",
+        "one": "diente",
+        "two": "dientes",
+        "few": "dientes",
+        "many": "dientes",
+        "other": "dientes"
+      }
+    }
   },
   "recipes": {
     "title": "Encuentra qué cocinar hoy",
@@ -48,6 +161,7 @@
   "features": {
     "title": "Un organizador de recetas para los videos con los que cocinas",
     "sub": "Guarda la receta, planifica la semana y compra con una sola lista.",
+    "groups": ["Guarda", "Hazla tuya", "Planifica, compra, cocina"],
     "items": [
       {
         "title": "Guarda recetas de TikTok e Instagram",
@@ -70,6 +184,26 @@
         "text": "Trae de una vez los enlaces, las recetas escritas y las fotos que tu familia compartió en un chat de grupo."
       },
       {
+        "title": "Se ajusta a tu dieta",
+        "text": "Vegana, sin gluten, sin lácteos, baja en carbohidratos, kosher, halal y más. Haz un remix de cualquier receta y Pinch cambia lo que no encaja."
+      },
+      {
+        "title": "Tus porciones, tus medidas",
+        "text": "Cocina para dos, en gramos o en tazas. Cambian las cantidades y la receta sigue siendo la misma."
+      },
+      {
+        "title": "Sin lo que no te gusta",
+        "text": "Dile a Pinch una sola vez que no comes champiñones y te los señala en cada receta."
+      },
+      {
+        "title": "La original se queda",
+        "text": "Cambia un ingrediente, haz un remix o tradúcela. La receta tal como se publicó está a un toque."
+      },
+      {
+        "title": "Tu biblioteca de recetas",
+        "text": "Ten todas tus recetas guardadas en un solo lugar, agrúpalas en colecciones o conviértelas en un libro de cocina en PDF."
+      },
+      {
         "title": "Planifica tu semana",
         "text": "Pinch completa el desayuno, la comida y la cena según tu dieta y lo que tienes en casa. Gratis, y con un toque lo envías a tu lista."
       },
@@ -88,14 +222,6 @@
       {
         "title": "Cocina siguiendo el video",
         "text": "Ten el video original al lado de los pasos, o cocina paso a paso con temporizadores y los pasos leídos en voz alta."
-      },
-      {
-        "title": "Hazla tuya",
-        "text": "Haz un remix de cualquier receta (más sana, vegetariana, sin gluten y más), cambia un ingrediente, ajusta las porciones o tradúcela."
-      },
-      {
-        "title": "Tu biblioteca de recetas",
-        "text": "Ten todas tus recetas guardadas en un solo lugar, agrúpalas en colecciones o conviértelas en un libro de cocina en PDF."
       }
     ]
   },
@@ -105,11 +231,11 @@
     "steps": [
       {
         "title": "Comparte el video",
-        "text": "Toca Compartir en un TikTok, un Reel de Instagram o un video de YouTube y elige Pinch. O copia el enlace y pégalo."
+        "text": "Toca Compartir en un TikTok, un Reel de Instagram o un video de YouTube y elige Pinch, o pega el enlace. Pinch escribe los ingredientes y los pasos."
       },
       {
-        "title": "Recibe la receta",
-        "text": "La IA de Pinch escribe los ingredientes y los pasos, incluso los que solo se dicen en voz alta o se muestran en pantalla."
+        "title": "Hazla tuya",
+        "text": "Tu dieta, tus porciones, tu forma de medir. Pinch nunca cambia un ingrediente si tú no quieres."
       },
       {
         "title": "Compra con la lista",
@@ -120,15 +246,15 @@
       "share": "Compartir",
       "copyLink": "Copiar enlace",
       "messages": "Mensajes",
-      "recipeTitle": "Pasta cremosa de tomate",
-      "ingredients": "Ingredientes",
-      "steps": "Pasos",
-      "firstStep": "1. Hierve la pasta…",
       "rigatoni": "200 g de rigatoni",
       "garlic": "2 dientes de ajo",
       "onion": "1 cebolla",
       "produce": "Fruta y verdura",
-      "pastaGrains": "Pasta y cereales"
+      "pastaGrains": "Pasta y cereales",
+      "four": "Para 4",
+      "two": "Para 2",
+      "cup": "1 taza",
+      "ml": "120 ml"
     }
   },
   "guides": {
@@ -146,6 +272,10 @@
       {
         "q": "¿Qué hace Pinch?",
         "a": "Pinch convierte un video de cocina de TikTok, Instagram o YouTube en una receta escrita: ingredientes, pasos y una lista de la compra que puedes ir marcando en el supermercado. También planifica tu semana según tu dieta y lleva la cuenta de lo que ya tienes en la despensa."
+      },
+      {
+        "q": "¿Pinch puede adaptar una receta a mi dieta?",
+        "a": "Sí. Cuéntale a Pinch cuál es tu dieta, qué evitas y qué no te gusta. Te ofrece adaptar cada receta, o adapta todas las nuevas si así lo eliges. La original sigue a un toque. Pinch puede pasar por alto un ingrediente, así que, si tienes alguna alergia, revisa siempre tú los ingredientes y las etiquetas de los productos."
       },
       {
         "q": "¿Es la misma app que otras que se llaman Pinch?",
