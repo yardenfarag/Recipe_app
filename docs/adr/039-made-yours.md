@@ -15,7 +15,7 @@ Pinch is a recipe library: recipes come from anywhere and are fitted to the pers
 - **Changing ingredients needs a yes.** Adapting every new recipe stays off until the cook chooses it. Onboarding asks, after showing a sample recipe changed by their answers. "Make every recipe mine" is marked Recommended, nothing is chosen in advance, and skipping means "ask me". Otherwise a recipe that doesn't fit their diet offers "Make it mine".
 - **The wording is "adapted for", never "safe for"**, and a cook with allergies is told to check the labels.
 - **Pinch learns from notes only after asking.** The same wish ("less garlic") in the notes of two recipes makes it ask once. Notes are read on the device with word lists, in five languages, with no AI. A yes is kept in the kitchen profile (`tweaks`), listed in Settings → Recipe, and sent with every later adaptation. A no is remembered on the device.
-- **`recipes.own_version` marks a recipe whose words changed since it was saved.** A database trigger sets it, so every way of saving is covered, old app versions too. Changing units, photos or tags doesn't set it. Going back to the original clears it, in a separate update after the text is saved.
+- **`recipes.own_version` marks a recipe whose words changed since it was saved.** A database trigger sets it, so every way of saving is covered, old app versions too. Changing units, photos, tags, headings or the order of the ingredients doesn't set it. Going back to the original clears it, in a separate update after the text is saved.
 
 ## Alternatives
 

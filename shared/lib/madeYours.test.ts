@@ -46,6 +46,14 @@ describe('pairSwaps, in a recipe made of parts', () => {
     expect(pairSwaps(before, after, profile())).toEqual([{ from: 'Butter', to: 'Olive oil', because: null }]);
   });
 
+  it('lists nothing when headings added later moved the rows, rather than pair the wrong ones', () => {
+    const before = list('Butter', 'Apples', 'Flour', 'Cream');
+    const after = [...part('For the crust', 'Olive oil', 'Flour'), ...part('For the filling', 'Apples', 'Coconut milk')];
+    expect(pairSwaps(before, after, vegan)).toEqual([]);
+    const inOrder = [...part('For the crust', 'Olive oil', 'Apples'), ...part('For the filling', 'Flour', 'Coconut milk')];
+    expect(pairSwaps(before, inOrder, vegan)).toHaveLength(2);
+  });
+
   it('does not call an ingredient that went to another part left out', () => {
     const before = [...part('For the dough', 'Flour', 'Salt'), ...part('For the sauce', 'Garlic')];
     const after = [...part('For the dough', 'Flour'), ...part('For the sauce', 'Garlic', 'Salt')];

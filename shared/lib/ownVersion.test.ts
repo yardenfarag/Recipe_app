@@ -21,6 +21,14 @@ describe('ownVersionAfter', () => {
     expect(ownVersionAfter(saved, { ...saved, title: 'Mine', servings: 4, ingredients: grams })).toBe(false);
   });
 
+  it('ignores headings and the order of the rows, which the server adds to old recipes', () => {
+    const [cream] = saved.ingredients;
+    const before = { ...saved, ingredients: [cream, coconut[0]] };
+    const after = [{ ...coconut[0], part: 'For the sauce' }, { ...cream, part: 'To serve' }];
+    expect(ownVersionAfter(before, { ...before, ingredients: after })).toBe(false);
+    expect(ownVersionAfter(before, { ...before, ingredients: after.slice(1) })).toBe(true);
+  });
+
   it('follows an adaptation and the way back', () => {
     const adapted: Recipe = { ...saved, ingredients: coconut, kitchen_adapted_summary: 'Dairy-free', kitchen_original: { ...saved } };
     expect(ownVersionAfter(saved, adapted)).toBe(true);

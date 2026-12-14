@@ -247,6 +247,18 @@ describe('Night Market look (ADR 031)', () => {
     expect(renderSharePage(recipe, TOKEN)).not.toMatch(/<li class="part"|<span class="also"/);
   });
 
+  it('lists a repeat once in a recipe without parts, with the further amount under it', () => {
+    const plain = [
+      { name: 'soy sauce, divided', quantity: 1, unit: 'cup' },
+      { name: 'beef', quantity: 500, unit: 'g' },
+      { name: 'soy sauce (for <marinade>)', quantity: 0.5, unit: 'cup' },
+    ];
+    const html = renderSharePage({ ...recipe, ingredients: plain }, TOKEN);
+    expect(html).toContain('cup soy sauce, divided</span><span class="more" dir="auto">½ cup for &lt;marinade&gt;</span></span></label></li>');
+    expect(html.match(/<input type="checkbox"/g)).toHaveLength(2);
+    expect(html).toContain('"recipeIngredient":["1 cup soy sauce, divided","500 g beef","½ cup soy sauce (for <marinade>)"]'.replace('<', '\\u003c'));
+  });
+
   it('leaves out the photo tile when there is no photo', () => {
     expect(renderSharePage(recipe, TOKEN)).toContain('<figure class="photo">');
     expect(renderSharePage({ ...recipe, image_url: undefined }, TOKEN)).not.toContain('class="photo"');

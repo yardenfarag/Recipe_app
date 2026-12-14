@@ -89,6 +89,8 @@ export function pairSwaps(before: Ingredient[], after: Ingredient[], profile: Ki
     oldParts.length > 1 &&
     oldParts.length === newParts.length &&
     oldParts.every(({ heading }, index) => ingredientKey(heading ?? '') === ingredientKey(newParts[index].heading ?? ''));
+  // Put under headings since: pairing goes by place, so it only holds when the rows kept their order.
+  if (!sameParts && oldParts.length !== newParts.length && !keptOrder(before, after)) return [];
   if (!sameParts) return pairInOrder(before, after, (name) => after.some((other) => sameIngredient(other.name, name)), profile);
 
   const count = (list: Ingredient[], name: string) => list.filter((other) => sameIngredient(other.name, name)).length;
@@ -98,6 +100,15 @@ export function pairSwaps(before: Ingredient[], after: Ingredient[], profile: Ki
   );
   const same = (a: string | null, b: string | null) => a === b || (a !== null && b !== null && sameIngredient(a, b));
   return all.filter((swap, index) => !all.slice(0, index).some((other) => same(other.from, swap.from) && same(other.to, swap.to)));
+}
+
+/** Whether the ingredients both lists have come in the same order. */
+function keptOrder(before: Ingredient[], after: Ingredient[]): boolean {
+  const kept = (list: Ingredient[], other: Ingredient[]) =>
+    list.filter(({ name }) => other.some((ingredient) => sameIngredient(ingredient.name, name)));
+  const old = kept(before, after);
+  const now = kept(after, before);
+  return old.length === now.length && old.every(({ name }, index) => sameIngredient(name, now[index].name));
 }
 
 function pairInOrder(before: Ingredient[], after: Ingredient[], moved: (name: string) => boolean, profile: KitchenProfile): Swap[] {

@@ -16,7 +16,8 @@ comment on column public.recipes.own_version is
 -- Before the trigger exists, so it changes nothing else.
 update public.recipes set own_version = true where kitchen_adapted_summary is not null and not own_version;
 
--- What a cook reads in an ingredient list. Grams and spoons are worked out in the background, so they don't count.
+-- What a cook reads in an ingredient list. Grams and spoons are worked out in the background, so they don't count. Nor
+-- do headings and the order of the rows: fill-ingredient-parts puts old recipes under headings on its own.
 create or replace function public.recipe_words(p_ingredients jsonb, p_instructions jsonb)
 returns jsonb
 language sql
@@ -24,8 +25,9 @@ immutable
 set search_path = ''
 as $$
   select jsonb_build_array(
-    (select jsonb_agg(jsonb_build_array(btrim(i.value ->> 'name'), i.value -> 'quantity', btrim(coalesce(i.value ->> 'unit', ''))) order by i.ordinality)
-       from jsonb_array_elements(case when jsonb_typeof(p_ingredients) = 'array' then p_ingredients else '[]'::jsonb end) with ordinality i),
+    (select jsonb_agg(jsonb_build_array(btrim(i.value ->> 'name'), i.value -> 'quantity', btrim(coalesce(i.value ->> 'unit', '')))
+                      order by btrim(i.value ->> 'name'), i.value -> 'quantity', btrim(coalesce(i.value ->> 'unit', '')))
+       from jsonb_array_elements(case when jsonb_typeof(p_ingredients) = 'array' then p_ingredients else '[]'::jsonb end) i),
     (select jsonb_agg(btrim(s.value ->> 'text') order by s.ordinality)
        from jsonb_array_elements(case when jsonb_typeof(p_instructions) = 'array' then p_instructions else '[]'::jsonb end) with ordinality s)
   );

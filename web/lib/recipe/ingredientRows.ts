@@ -4,11 +4,11 @@ import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
 import { displayedAmountIsPinch, displayIngredientAmount, recipeHasUnknownAmounts } from "@shared/lib/displayIngredientAmount";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
-import { alsoUsedIn, ingredientHeadings } from "@shared/lib/ingredientParts";
+import { alsoUsedIn, ingredientHeadings, repeatsInPlainList, type Repeat } from "@shared/lib/ingredientParts";
 import { isRtlRecipeLanguage } from "@shared/lib/recipeLanguages";
 import type { Ingredient } from "@shared/types/recipe";
 
-export type IngredientRow = {
+export type IngredientRow = Repeat & {
   key: string;
   name: string;
   /** The amount as the mobile app shows it ("1½ cups", "200 g", "a pinch"). Empty when the source never said. */
@@ -46,6 +46,7 @@ export function ingredientRows({ ingredients, recipeServings, servings, system, 
   const scaled = scaleIngredients(ingredients, recipeServings, servings);
   const headings = ingredientHeadings(ingredients);
   const alsoIn = alsoUsedIn(ingredients);
+  const repeats = repeatsInPlainList(ingredients);
   const rows = scaled.map((ingredient, index) => ({
     key: `${index}-${ingredient.name}`,
     name: ingredient.name,
@@ -54,6 +55,7 @@ export function ingredientRows({ ingredients, recipeServings, servings, system, 
     avoid: avoid?.byIngredient[index] ?? null,
     heading: headings[index],
     alsoIn: alsoIn[index],
+    ...repeats[index],
   }));
   return { rows, hasUnknownAmounts: recipeHasUnknownAmounts(scaled, system) };
 }

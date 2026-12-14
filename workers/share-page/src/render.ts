@@ -8,7 +8,7 @@
 import { DEFAULT_THEME_PACK, ThemePacks, type ThemePackColors } from '../../../shared/constants/themes';
 
 import { formatRecipeDuration } from '../../../shared/lib/formatRecipeDuration';
-import { alsoUsedIn, alsoUsedInLabel, ingredientHeadings } from '../../../shared/lib/ingredientParts';
+import { alsoUsedIn, alsoUsedInLabel, ingredientHeadings, repeatAmount, repeatsInPlainList } from '../../../shared/lib/ingredientParts';
 import { collectionPath, collectionsFor, textOf } from './collections';
 import { asPageLanguage, fill, isRtl, LANGUAGE_NAMES, type PageLanguage, type PageStrings, stringsFor } from './strings';
 import { homePath, originalLanguage, originalPath, type PageVersion, recipesPath, recipeVersions, translatedPath } from './versions';
@@ -97,10 +97,15 @@ interface IngredientParts {
   rest: string;
 }
 
-/** A row of the list: the ingredient, the heading over it and the later parts that use it too. */
+/**
+ * A row of the list: the ingredient, the heading over it and the later parts that use it too. Without headings, an
+ * ingredient listed twice shows once: its first row has the other amounts in `more`, and those rows are `listedAbove`.
+ */
 export interface IngredientRow extends IngredientParts {
   heading: string | null;
   alsoIn: string[];
+  more: string[];
+  listedAbove: boolean;
 }
 
 function ingredientParts(raw: unknown): IngredientParts | null {
@@ -125,12 +130,24 @@ export function ingredientList(recipe: SharedRecipe): IngredientRow[] {
   const rows = recipe.ingredients.flatMap((raw) => {
     const parts = ingredientParts(raw);
     if (!parts) return [];
-    const { name, part } = raw as { name: string; part?: unknown };
-    return [{ parts, name, part: typeof part === 'string' ? part : undefined }];
+    const { name, unit, part } = raw as { name: string; unit?: unknown; part?: unknown };
+    const amount = [parts.amount, typeof unit === 'string' ? unit.trim() : ''].filter(Boolean).join(' ');
+    return [{ parts, amount, name, part: typeof part === 'string' ? part : undefined }];
   });
   const headings = ingredientHeadings(rows);
   const alsoIn = alsoUsedIn(rows);
-  return rows.map(({ parts }, index) => ({ ...parts, heading: headings[index], alsoIn: alsoIn[index] }));
+  const repeats = repeatsInPlainList(rows);
+  return rows.map(({ parts }, index) => ({
+    ...parts,
+    heading: headings[index],
+    alsoIn: alsoIn[index],
+    more: rows.flatMap((row, at) => {
+      const { repeatOf, note } = repeats[at];
+      const text = [repeatAmount(row.amount, note), note].filter(Boolean).join(' ');
+      return repeatOf === index && text ? [text] : [];
+    }),
+    listedAbove: repeats[index].repeatOf !== null,
+  }));
 }
 
 function ingredientLines(recipe: SharedRecipe): string[] {
@@ -142,12 +159,17 @@ function ingredientLines(recipe: SharedRecipe): string[] {
  * stays "1½" inside a Hebrew or Arabic line. The first row of each part has its heading above it.
  */
 export function ingredientHtml(parts: IngredientRow, s: PageStrings): string {
+  if (parts.listedAbove) return '';
   const heading = parts.heading ? `<li class="part" dir="auto">${escapeHtml(parts.heading)}</li>` : '';
   const label = alsoUsedInLabel((key, { part }) => fill(key === 'recipe.alsoForPart' ? s.alsoForPart : s.alsoInPart, { part }), parts.alsoIn);
   const name = `<span class="name" dir="auto">${escapeHtml(parts.rest)}</span>`;
   const amount = parts.amount ? `<bdi dir="ltr">${escapeHtml(parts.amount)}</bdi>` : '';
+  const under = [
+    ...(label ? [`<span class="also">${escapeHtml(label)}</span>`] : []),
+    ...parts.more.map((more) => `<span class="more" dir="auto">${escapeHtml(more)}</span>`),
+  ].join('');
   return `${heading}<li><label><input type="checkbox" /><span class="amount">${amount}</span>${
-    label ? `<span class="cell">${name}<span class="also">${escapeHtml(label)}</span></span>` : name
+    under ? `<span class="cell">${name}${under}</span>` : name
   }</label></li>`;
 }
 
@@ -214,7 +236,7 @@ export function factTiles(recipe: SharedRecipe, s: PageStrings): string {
   if (time) tiles.push([formatRecipeDuration(time, s), s.factTime]);
   const serves = servings(recipe);
   if (serves) tiles.push([String(serves), s.factServings]);
-  const count = ingredientList(recipe).length;
+  const count = ingredientList(recipe).filter((row) => !row.listedAbove).length;
   if (count) tiles.push([String(count), s.ingredients]);
   const calories = caloriesPerServing(recipe);
   if (calories) tiles.push([`~${calories}`, s.factCalories]);
@@ -417,6 +439,7 @@ h2{margin:0;font-size:22px;line-height:1.2}
 .ingredients li.part:first-child{padding-top:0}
 .ingredients .cell{min-width:0}
 .ingredients .also{display:block;width:fit-content;margin-top:4px;padding:2px 8px;border-radius:999px;background:var(--element);color:var(--muted);font-size:12px;font-weight:600}
+.ingredients .more{display:block;margin-top:4px;color:var(--muted);font-size:14px}
 .ingredients label{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:46px;padding:8px 0;cursor:pointer}
 .ingredients input{width:20px;height:20px;margin:0;accent-color:var(--primary);cursor:pointer}
 .ingredients .amount{color:var(--primary-text);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}

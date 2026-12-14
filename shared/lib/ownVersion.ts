@@ -8,10 +8,13 @@ import type { Recipe } from '../types/recipe';
 
 type Content = Pick<Recipe, 'ingredients' | 'instructions'>;
 
-/** What a cook reads. Grams and spoons are worked out in the background, so they don't count. */
+/**
+ * What a cook reads. Grams and spoons are worked out in the background, so they don't count. Nor do headings and the
+ * order of the rows: the server puts old recipes under headings on its own.
+ */
 function words({ ingredients, instructions }: Content): string {
   return JSON.stringify([
-    ingredients.map(({ name, quantity, unit }) => [name.trim(), quantity, (unit ?? '').trim()]),
+    ingredients.map(({ name, quantity, unit }) => JSON.stringify([name.trim(), quantity, (unit ?? '').trim()])).sort(),
     instructions.map(({ text }) => text.trim()),
   ]);
 }

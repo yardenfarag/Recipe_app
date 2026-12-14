@@ -75,7 +75,7 @@ A single recipe component with a name, quantity, and unit. Stored as JSONB in Su
 _Avoid_: Item, component
 
 **Part**:
-A section of a recipe with its own ingredients, such as "For the sauce". Each ingredient carries its part's heading, and every part lists all it needs, so the same ingredient can appear in two parts. A recipe with one plain list has no parts. In the apps a part is shown as a heading.
+A section of a recipe with its own ingredients, such as "For the sauce". Each ingredient carries its part's heading, and every part lists all it needs, so the same ingredient can appear in two parts. A recipe with one plain list has no parts. In the apps a part is shown as a heading. When the source lists an ingredient twice without headings, Pinch works the parts out from the recipe; where there are none, the repeat is shown under the first amount, never added up.
 _Avoid_: Group, section, component
 
 **Serving scale**:

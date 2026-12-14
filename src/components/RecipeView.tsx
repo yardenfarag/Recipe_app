@@ -83,7 +83,7 @@ import { savedLibraryRecipes } from '@/lib/recipeCache';
 import { startingServings } from '@shared/lib/startingServings';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { pickIngredientAmount, scaleIngredient, scaleIngredients } from '@shared/lib/ingredientAmounts';
-import { alsoUsedIn, ingredientHeadings } from '@shared/lib/ingredientParts';
+import { alsoUsedIn, ingredientHeadings, repeatsInPlainList } from '@shared/lib/ingredientParts';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
 import { askConfirm, showNotice } from '@/lib/dialog';
 import { clearExtractionRequestId } from '@/lib/extractionRequestId';
@@ -489,6 +489,7 @@ export function RecipeView({
   const scaledIngredients = scaleIngredients(baseIngredients, baseServings, servings);
   const partHeadings = ingredientHeadings(baseIngredients);
   const partsAlsoIn = alsoUsedIn(baseIngredients);
+  const repeats = repeatsInPlainList(baseIngredients);
   const swapTarget = swapIndex != null ? scaledIngredients[swapIndex] : null;
   const calorieDisplay = getCalorieDisplay(calories, baseServings, servings);
   // PIN-80: macros are a split of Pinch's calories, so none next to calories set by hand.
@@ -1415,7 +1416,7 @@ export function RecipeView({
         <SectionHeading
           title={t('recipe.ingredients')}
           count={t('recipe.itemCount', {
-            count: scaledIngredients.length,
+            count: repeats.filter((row) => row.repeatOf === null).length,
           })}
         />
       ) : null}
@@ -1469,12 +1470,14 @@ export function RecipeView({
           name: ing.name,
           amount:
             displayIngredientAmount(ing, { system: measurementSystem, language: unitLanguage, units }) ||
-            t('recipe.amountUnknown'),
+            // A repeat without an amount adds nothing to the row above it.
+            (repeats[index].repeatOf === null ? t('recipe.amountUnknown') : ''),
           isPinch: displayedAmountIsPinch(ing, { system: measurementSystem }),
           avoid: avoidMatches.byIngredient[index] ?? null,
           updating: isUpdating('ingredient_amounts') && !ing.metric && !ing.spoons,
           heading: partHeadings[index],
           alsoIn: partsAlsoIn[index],
+          ...repeats[index],
         }))}
         direction={textDirection}
         rowDirection={recipeRowDirection}
