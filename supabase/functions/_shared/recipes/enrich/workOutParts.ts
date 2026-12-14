@@ -3,14 +3,13 @@
  * oil" again) gets the headings a cookbook would give it, worked out from its own rows and steps. The rows and their
  * amounts never change; they only get a `part`, and each part's rows are put together.
  *
- * extract-recipe runs it on a new import, fill-ingredient-parts on recipes saved before headings existed. A recipe that
- * really is one thing (salt added twice to one pot) gets none, and the apps then list its repeat under the first.
+ * extract-recipe runs it on a new import. A recipe that really is one thing (salt added twice to one pot) gets none,
+ * and the apps then list its repeat under the first.
  */
 
 import { generateLlmJson } from '../../llm/llmClient.ts';
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
 import { cleanPart } from '../ingredientAmounts.ts';
-import { APP_LANGUAGES, type AppLanguage } from '../translationTargets.ts';
 
 export interface PartsSource {
   title: string;
@@ -23,11 +22,8 @@ export interface WorkedOutParts {
   order: number[];
   /** The heading of each row, in the new order and the recipe's own language. */
   parts: string[];
-  /** The same in the app languages, when asked for. */
-  translations: Partial<Record<AppLanguage, string[]>>;
 }
 
-const LANGUAGE_NAMES: Record<AppLanguage, string> = { en: 'English', he: 'Hebrew', ar: 'Arabic', ru: 'Russian', es: 'Spanish' };
 const MAX_PARTS = 6;
 
 const PARTS_PROMPT = `You group a recipe's ingredient rows under the parts of the dish they are for, the way a cookbook does ("For the chicken", "For the glaze"). The recipe's rows and amounts stay as they are.
@@ -40,30 +36,23 @@ Rules:
 - Return an empty list of parts when the recipe is really one thing: the same ingredient is added twice to one pot or dough, or divided within one part. One unclear row is no reason for an empty list. Never invent a part to explain a repeat.
 - Return ONLY data matching the schema.`;
 
-const TRANSLATIONS_RULE = `\n- ${APP_LANGUAGES.map((code) => `heading_${code}`).join(', ')}: the same heading in ${
-  APP_LANGUAGES.map((code) => LANGUAGE_NAMES[code]).join(', ')
-}, the way a cookbook in that language writes it.`;
-
-function partsSchema(translate: boolean): Record<string, unknown> {
-  const headings = ['heading', ...(translate ? APP_LANGUAGES.map((code) => `heading_${code}`) : [])];
-  return {
-    type: 'object',
-    properties: {
-      parts: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            ...Object.fromEntries(headings.map((key) => [key, { type: 'string' }])),
-            rows: { type: 'array', items: { type: 'integer' } },
-          },
-          required: [...headings, 'rows'],
+const PARTS_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    parts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          heading: { type: 'string' },
+          rows: { type: 'array', items: { type: 'integer' } },
         },
+        required: ['heading', 'rows'],
       },
     },
-    required: ['parts'],
-  };
-}
+  },
+  required: ['parts'],
+};
 
 type Row = { name?: unknown; quantity?: unknown; unit?: unknown; part?: unknown };
 
@@ -78,7 +67,7 @@ function ingredientKey(row: Row): string {
   return key(nameOf(row).split(/[,،(]/)[0]) || key(nameOf(row));
 }
 
-/** A plain list that names the same ingredient in more than one row. Mirrored by ingredients_need_parts in SQL. */
+/** A plain list that names the same ingredient in more than one row. */
 export function needsParts(ingredients: unknown): boolean {
   const rows = rowsOf(ingredients);
   if (rows.some((row) => cleanPart(row.part))) return false;
@@ -102,11 +91,11 @@ export function buildPartsUserText(recipe: PartsSource): string {
  * The model's answer as an order and a heading per row, or null when it gave none or one we can't trust. Every row
  * stays: one named twice keeps its first part, and one left out goes with the row before it.
  */
-export function readParts(answer: unknown, rowCount: number, translate: boolean): WorkedOutParts | null {
+export function readParts(answer: unknown, rowCount: number): WorkedOutParts | null {
   const list = (answer as { parts?: unknown } | null)?.parts;
   if (!Array.isArray(list)) return null;
 
-  type Part = { heading: string; translations: Partial<Record<AppLanguage, string>>; rows: number[] };
+  type Part = { heading: string; rows: number[] };
   const parts: Part[] = [];
   const partOf = new Map<number, Part>();
   for (const item of list as Record<string, unknown>[]) {
@@ -114,11 +103,7 @@ export function readParts(answer: unknown, rowCount: number, translate: boolean)
     if (!heading || !Array.isArray(item.rows)) return null;
     let part = parts.find((p) => p.heading.toLowerCase() === heading.toLowerCase());
     if (!part) {
-      part = { heading, translations: {}, rows: [] };
-      for (const code of translate ? APP_LANGUAGES : []) {
-        const translated = cleanPart(item[`heading_${code}`]);
-        if (translated) part.translations[code] = translated;
-      }
+      part = { heading, rows: [] };
       parts.push(part);
     }
     for (const row of item.rows) {
@@ -137,35 +122,31 @@ export function readParts(answer: unknown, rowCount: number, translate: boolean)
   const used = parts.filter((part) => part.rows.length > 0);
   if (used.length < 2 || used.length > MAX_PARTS) return null;
 
-  const perRow = <T>(of: (part: Part) => T) => used.flatMap((part) => part.rows.map(() => of(part)));
-  const translations: WorkedOutParts['translations'] = {};
-  for (const code of translate ? APP_LANGUAGES : []) {
-    // A language with a heading missing shows the recipe's own headings instead of half of them.
-    if (used.every((part) => part.translations[code])) translations[code] = perRow((part) => part.translations[code]!);
-  }
-  return { order: used.flatMap((part) => part.rows), parts: perRow((part) => part.heading), translations };
+  return {
+    order: used.flatMap((part) => part.rows),
+    parts: used.flatMap((part) => part.rows.map(() => part.heading)),
+  };
 }
 
 /** The rows in their new order, each with its heading. */
-export function withParts<T extends object>(ingredients: T[], worked: Pick<WorkedOutParts, 'order' | 'parts'>): (T & { part: string })[] {
+export function withParts<T extends object>(ingredients: T[], worked: WorkedOutParts): (T & { part: string })[] {
   return worked.order.map((index, i) => ({ ...ingredients[index], part: worked.parts[i] }));
 }
 
 /** Throws when the call fails. `parts` is null when the recipe needs no headings. */
 export async function workOutParts(
   recipe: PartsSource,
-  options: { translate?: boolean; timeoutMs?: number } = {},
+  options: { timeoutMs?: number } = {},
 ): Promise<{ parts: WorkedOutParts | null; usage: LlmUsageSnapshot | null }> {
   if (!needsParts(recipe.ingredients)) return { parts: null, usage: null };
-  const translate = options.translate === true;
   const { data, usage } = await generateLlmJson<unknown>({
     kind: 'ingredient_parts',
-    systemPrompt: translate ? PARTS_PROMPT.replace('\n- Return ONLY', `${TRANSLATIONS_RULE}\n- Return ONLY`) : PARTS_PROMPT,
+    systemPrompt: PARTS_PROMPT,
     parts: [{ text: buildPartsUserText(recipe) }],
-    responseSchema: partsSchema(translate),
+    responseSchema: PARTS_SCHEMA,
     timeoutMs: options.timeoutMs ?? 25_000,
     maxOutputTokens: 3_000,
     context: 'workOutParts.ts: workOutParts',
   });
-  return { parts: readParts(data, rowsOf(recipe.ingredients).length, translate), usage };
+  return { parts: readParts(data, rowsOf(recipe.ingredients).length), usage };
 }

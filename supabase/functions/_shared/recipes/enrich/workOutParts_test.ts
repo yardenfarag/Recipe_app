@@ -29,12 +29,10 @@ Deno.test("each part's rows are put together, in the order of the parts", () => 
   const worked = readParts(
     { parts: [{ heading: 'For the chicken:', rows: [1, 3] }, { heading: 'For the glaze', rows: [2, 4] }] },
     4,
-    false,
   );
   assertEquals(worked, {
     order: [0, 2, 1, 3],
     parts: ['For the chicken', 'For the chicken', 'For the glaze', 'For the glaze'],
-    translations: {},
   });
   assertEquals(withParts(named('a', 'b', 'c', 'd'), worked!).map((row) => `${row.part}/${row.name}`), [
     'For the chicken/a',
@@ -47,7 +45,7 @@ Deno.test("each part's rows are put together, in the order of the parts", () => 
 Deno.test('no row is lost or doubled, whatever the model answers', () => {
   // Row 2 in both parts, row 12 in none, row 99 doesn't exist.
   const rows = [1, 2, 3, 4, 5, 6];
-  const worked = readParts({ parts: [{ heading: 'A', rows }, { heading: 'B', rows: [2, 7, 8, 9, 10, 11, 99] }] }, 12, false)!;
+  const worked = readParts({ parts: [{ heading: 'A', rows }, { heading: 'B', rows: [2, 7, 8, 9, 10, 11, 99] }] }, 12)!;
   assertEquals([...worked.order].sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => i));
   assertEquals(worked.parts.filter((part) => part === 'A').length, 6);
   // The row left out goes with the one before it.
@@ -55,21 +53,10 @@ Deno.test('no row is lost or doubled, whatever the model answers', () => {
 });
 
 Deno.test('an answer without usable parts leaves the list plain', () => {
-  assertEquals(readParts({ parts: [] }, 3, false), null);
-  assertEquals(readParts({ parts: [{ heading: 'Ingredients', rows: [1, 2, 3] }] }, 3, false), null);
-  assertEquals(readParts({ parts: [{ heading: '', rows: [1] }, { heading: 'B', rows: [2, 3] }] }, 3, false), null);
-  assertEquals(readParts({ parts: [{ heading: 'A', rows: [1] }, { heading: 'B', rows: [2] }] }, 9, false), null);
-  assertEquals(readParts({}, 3, false), null);
-  assertEquals(readParts(null, 3, false), null);
-});
-
-Deno.test('a language with a heading missing is left out', () => {
-  const heading = (en: string, he: string) => ({ heading: en, heading_en: en, heading_he: he, heading_ar: en, heading_ru: en, heading_es: en });
-  const worked = readParts(
-    { parts: [{ ...heading('Sauce', 'לרוטב'), heading_ru: ' ', rows: [1] }, { ...heading('Dough', 'לבצק'), rows: [2, 3] }] },
-    3,
-    true,
-  )!;
-  assertEquals(worked.translations.he, ['לרוטב', 'לבצק', 'לבצק']);
-  assertEquals('ru' in worked.translations, false);
+  assertEquals(readParts({ parts: [] }, 3), null);
+  assertEquals(readParts({ parts: [{ heading: 'Ingredients', rows: [1, 2, 3] }] }, 3), null);
+  assertEquals(readParts({ parts: [{ heading: '', rows: [1] }, { heading: 'B', rows: [2, 3] }] }, 3), null);
+  assertEquals(readParts({ parts: [{ heading: 'A', rows: [1] }, { heading: 'B', rows: [2] }] }, 9), null);
+  assertEquals(readParts({}, 3), null);
+  assertEquals(readParts(null, 3), null);
 });
