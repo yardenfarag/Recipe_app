@@ -8,7 +8,15 @@ import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import { FetchError } from '../core/errors.ts';
 import { fetchErrorInfo } from './fetchErrorMessage.ts';
 import type { PageRead, PageReader, PageReadEvent } from './pageReader.ts';
-import { fetchHtml, fetchHtmlOrRead, googleDocExportUrl, ingredientListOnPage, pageImageCandidates } from './webRecipe.ts';
+import {
+  fetchHtml,
+  fetchHtmlOrRead,
+  fetchWebRecipeMeta,
+  googleDocExportUrl,
+  ingredientListOnPage,
+  pageImageCandidates,
+  recipeDataText,
+} from './webRecipe.ts';
 
 // An address literal, so safeFetch needs no DNS lookup.
 const PAGE = 'http://93.184.216.34/recipe';
@@ -313,4 +321,67 @@ Deno.test('a page without its ingredient list gives none', () => {
   assertEquals(ingredientListOnPage({}, 'flour'), null);
   // The first and last ingredient far apart are two mentions in the story, not a list.
   assertEquals(ingredientListOnPage(carrotCake, `all-purpose flour ${'x '.repeat(20_000)} powdered sugar`), null);
+});
+
+/** A step as WordPress recipe plugins write it: the text twice, a link and a photo. */
+const pluginStep = (text: string, i: number) => ({
+  '@type': 'HowToStep',
+  text,
+  name: text,
+  url: `https://example.com/long-recipe/#wprm-recipe-1-step-0-${i}`,
+  image: 'https://example.com/photo.jpg',
+});
+
+Deno.test('a long recipe reaches the model with its last step (PIN-231)', async () => {
+  const steps = Array.from({ length: 20 }, (_, i) => `Step ${i + 1}: ${'stir the pot slowly and keep tasting. '.repeat(8)}`.trim());
+  const recipeLd = {
+    '@type': 'Recipe',
+    name: 'Long stew',
+    review: [{ '@type': 'Review', reviewBody: 'So good! '.repeat(400) }],
+    recipeIngredient: ['1 kg beef', '2 onions'],
+    recipeInstructions: [{ '@type': 'HowToSection', name: 'For the stew', itemListElement: steps.map(pluginStep) }],
+  };
+  assert(JSON.stringify(recipeLd).length > 15_000);
+  const restore = stubFetch(() =>
+    new Response(
+      `<html><body><script type="application/ld+json">${JSON.stringify(recipeLd)}</script>${'<p>My story.</p>'.repeat(5_000)}</body></html>`,
+      { headers: { 'content-type': 'text/html' } },
+    )
+  );
+  try {
+    const { description = '' } = await fetchWebRecipeMeta(PAGE);
+    for (const step of steps) assertEquals(description.split(step).length, 2, 'each step is there once');
+    assert(description.includes('For the stew'));
+    assert(!description.includes('So good!'));
+    assert(description.length <= 10_100, `${description.length} characters`);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test('a page without recipe data is read down to its recipe card', async () => {
+  const restore = stubFetch(() =>
+    new Response(`<html><body>${'<p>A long story about beans.</p>'.repeat(500)}<li>1 can tomatoes</li><p>Bake the beans.</p></body></html>`, {
+      headers: { 'content-type': 'text/html' },
+    })
+  );
+  try {
+    const { description = '' } = await fetchWebRecipeMeta(PAGE);
+    assert(description.includes('1 can tomatoes'));
+    assert(description.includes('Bake the beans.'));
+  } finally {
+    restore();
+  }
+});
+
+Deno.test('recipe data keeps every way of writing steps', () => {
+  const stepsOf = (recipeInstructions: unknown) => JSON.parse(recipeDataText({ recipeInstructions })).recipeInstructions;
+  assertEquals(stepsOf('Mix. Bake.'), 'Mix. Bake.');
+  assertEquals(stepsOf(['Mix.', 'Bake.']), ['Mix.', 'Bake.']);
+  assertEquals(stepsOf([{ text: 'Mix the flour and water.', name: 'Mix the flour...' }]), ['Mix the flour and water.']);
+  assertEquals(stepsOf([{ text: 'Mix for 5 minutes.', name: 'Make the dough' }]), ['Make the dough: Mix for 5 minutes.']);
+  assertEquals(stepsOf([{ name: 'Bake.' }]), ['Bake.']);
+  // A step whose sentences are split into a list.
+  assertEquals(stepsOf([{ '@type': 'HowToStep', itemListElement: [{ '@type': 'HowToDirection', text: 'Fry.' }] }]), [['Fry.']]);
+  assertEquals(stepsOf({ '@type': 'ItemList', itemListElement: [{ text: 'Serve.' }] }), ['Serve.']);
 });

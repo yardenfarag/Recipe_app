@@ -17,6 +17,7 @@ import type { LlmUsageSnapshot } from '../llm/pricing.ts';
 import { fetchSlides, slideReferer } from './slides.ts';
 import { prefetchVideo, type ResolvedVideoPart, resolveVideoPart, type VideoPrefetch } from './videoInput.ts';
 import { formatMaxVideoDurationLabel, isVideoTooLong } from './videoLimits.ts';
+import { MAX_PAGE_CHARS } from './webRecipe.ts';
 
 export type { LlmUsageSnapshot } from '../llm/pricing.ts';
 
@@ -49,7 +50,8 @@ function stepTimeout(capMs: number, deadlineAt: number | undefined): number {
 }
 export const TEXT_MAX_OUTPUT_TOKENS = 6_144;
 const VIDEO_MAX_OUTPUT_TOKENS = 6_144;
-const MAX_DESCRIPTION_CHARS = 10_000;
+/** The longest description is a webpage's text, already cut to fit by webRecipe.ts. */
+const MAX_DESCRIPTION_CHARS = MAX_PAGE_CHARS;
 /** About 30 minutes of speech, so a long video whose recipe is only spoken is read to the end (PIN-151). */
 const MAX_CAPTIONS_CHARS = 30_000;
 const MAX_COMMENTS = 12;
