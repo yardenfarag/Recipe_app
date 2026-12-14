@@ -1,6 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
-import { type DualIngredient, mapDualIngredients } from './ingredientAmounts.ts';
+import { type DualIngredient, type IngredientAmount, mapDualIngredients } from './ingredientAmounts.ts';
 
 const row = (name: string, quantity: number, unit = ''): DualIngredient => ({ name, quantity, unit });
 const shown = (rows: DualIngredient[]) => mapDualIngredients(rows).map((r) => `${r.quantity} ${r.unit} ${r.name}`);
@@ -40,18 +40,77 @@ Deno.test('the rest of a range is taken out of the unit', () => {
     [1, '1–1 1/2 teaspoons', 'teaspoons'],
     [10, '-12 Slices', 'Slices'],
     [120, '-150ml', 'ml'],
-    [1, 'to 3 tablespoons', 'tablespoons'],
-    [2, 'to 2 ½ tablespoons', 'tablespoons'],
-    [0.5, 'to ¾ teaspoon', 'teaspoon'],
+    [0.333, '- ½ cup', 'cup'],
+    [0.25, '-½ teaspoon', 'teaspoon'],
     [1, 'to 1½ pounds', 'pounds'],
-    [1, 'or 2 cans', 'cans'],
+    [2, 'to 3 cloves', 'cloves'],
     [1, 'or 2', ''],
+    [2, 'или 3 стакана', 'стакана'],
+    [2, 'to 2 ½ tablespoons', 'tablespoons'],
     [12, 'à 15 olives', 'olives'],
     [2, 'עד 3 כפות', 'כפות'],
     [4, 'to 6 oz.', 'oz.'],
   ];
   for (const [quantity, unit, expected] of cases) {
     assertEquals(mapDualIngredients([row('x', quantity, unit)])[0].unit, expected, unit);
+  }
+});
+
+Deno.test('the rest of a range is taken out of the converted amounts too', () => {
+  const [pounds] = mapDualIngredients([
+    { ...row('beef', 1, 'to 1 1/2 pounds'), metric: { quantity: 0.5, unit: 'kg' }, spoons: { quantity: 1, unit: 'to 1 1/2 pounds' } },
+  ]);
+  assertEquals(pounds.spoons, { quantity: 1, unit: 'lb' });
+});
+
+// PIN-229: how recipes were saved until December 2026, with the amount each one meant.
+Deno.test('a fraction split between the quantity and the unit is put back together', () => {
+  const cases: [number, string, IngredientAmount | null, IngredientAmount, number, string][] = [
+    [3, '3/4 cup', { quantity: 0.75, unit: 'cup' }, { quantity: 60, unit: 'g' }, 0.75, 'cup'],
+    [3, '3/4 כוס (150 גרם)', { quantity: 0.75, unit: 'cup' }, { quantity: 150, unit: 'g' }, 0.75, 'כוס (150 גרם)'],
+    [1, '1/3 стакана', { quantity: 0.33, unit: 'cup' }, { quantity: 80, unit: 'ml' }, 0.333, 'стакана'],
+    [1, '1/2 taza', { quantity: 0.5, unit: 'cup' }, { quantity: 120, unit: 'g' }, 0.5, 'taza'],
+    [3, '3/4 de taza', { quantity: 0.75, unit: 'cup' }, { quantity: 107, unit: 'g' }, 0.75, 'taza'],
+    [1, '¼ ملعقة صغيرة', { quantity: 0.25, unit: 'tsp' }, { quantity: 1, unit: 'g' }, 0.25, 'ملعقة صغيرة'],
+    // Written in another measure: ⅓ cup of butter is 5⅓ tablespoons.
+    [1, '1/3 cup', { quantity: 5.33, unit: 'tbsp' }, { quantity: 76, unit: 'g' }, 0.333, 'cup'],
+    // The slash went missing, or went alone into the unit.
+    [3, '4 cup', { quantity: 0.75, unit: 'cup' }, { quantity: 150, unit: 'g' }, 0.75, 'cup'],
+    [1, '4 teaspoon', { quantity: 0.25, unit: 'tsp' }, { quantity: 1.5, unit: 'g' }, 0.25, 'teaspoon'],
+    [2, '/3 cups', { quantity: 0.67, unit: 'cup' }, { quantity: 160, unit: 'ml' }, 0.667, 'cups'],
+    // The whole amount in the unit, or the start of a range before it.
+    [1, '4 Tbsp (or 1/4-1/3 cup)', { quantity: 4, unit: 'tbsp' }, { quantity: 60, unit: 'ml' }, 4, 'Tbsp (or 1/4-1/3 cup)'],
+    [2, '4 tbsp', { quantity: 2, unit: 'tbsp' }, { quantity: 30, unit: 'ml' }, 2, 'tbsp'],
+    // A real mixed number, split the other way.
+    [1, '1/2 cups', { quantity: 1.5, unit: 'cup' }, { quantity: 180, unit: 'g' }, 1.5, 'cups'],
+    // Only grams next to a cup: nothing to check against, and the top number is repeated.
+    [3, '3/4 cup', null, { quantity: 90, unit: 'g' }, 0.75, 'cup'],
+  ];
+  for (const [quantity, unit, spoons, metric, expected, expectedUnit] of cases) {
+    const [fixed] = mapDualIngredients([{ ...row('x', quantity, unit), metric, ...(spoons ? { spoons } : {}) }]);
+    assertEquals([fixed.quantity, fixed.unit], [expected, expectedUnit], `${quantity} ${unit}`);
+    if (spoons) assertEquals(fixed.spoons, spoons);
+  }
+});
+
+Deno.test('a conversion that only copied the split amount is fixed with it', () => {
+  const copied = { quantity: 1, unit: '1 lb' };
+  const [carrots] = mapDualIngredients([{ ...row('carrots', 1, '1 lb'), metric: { quantity: 454, unit: 'g' }, spoons: copied }]);
+  assertEquals([carrots.quantity, carrots.unit, carrots.spoons], [1, 'lb', { quantity: 1, unit: 'lb' }]);
+});
+
+Deno.test('a pack size in the unit stays, and so does an amount its conversions disagree with', () => {
+  const cases: [number, string, IngredientAmount, IngredientAmount][] = [
+    [1, '15-oz can', { quantity: 1, unit: 'can' }, { quantity: 1, unit: 'can' }],
+    [2, '14 ounce cans', { quantity: 2, unit: 'can' }, { quantity: 2, unit: 'can' }],
+    [1, '12 ounce bag', { quantity: 2, unit: 'cup' }, { quantity: 1, unit: 'package' }],
+    [2, '14 g packets', { quantity: 2, unit: 'package' }, { quantity: 28, unit: 'g' }],
+    [4, '8 oz', { quantity: 4, unit: '8 oz' }, { quantity: 907, unit: 'g' }],
+    [3, '3/4 cup', { quantity: 3.75, unit: 'tbsp' }, { quantity: 450, unit: 'g' }],
+  ];
+  for (const [quantity, unit, spoons, metric] of cases) {
+    const [kept] = mapDualIngredients([{ ...row('x', quantity, unit), metric, spoons }]);
+    assertEquals([kept.quantity, kept.unit], [quantity, unit]);
   }
 });
 
