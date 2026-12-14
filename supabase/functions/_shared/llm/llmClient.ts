@@ -57,6 +57,7 @@ export type LlmTaskKind =
   | 'courses'
   | 'hub_moderation'
   | 'recipe_estimates'
+  | 'ingredient_parts'
   | 'pantry_scan';
 
 export interface TaskModelConfig {
@@ -121,6 +122,10 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // a hand edit (PIN-79), and the PIN-80 macros backfill. Not in the PIN-44 eval; these fields came
   // from the text extract on Luna, so it follows text.
   recipe_estimates: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // Part headings for a recipe that lists an ingredient twice without any. Tried on all 214 such Hub cards of
+  // 14 Dec 2026: Terra gave 208 of them sensible headings with every row placed, at $0.002 and 3.7 s a recipe. Luna
+  // put a row in two parts or left one out.
+  ingredient_parts: { model: TERRA, fallbacks: [SONNET], reasoning: 'low' },
   photo: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
   repair: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
   // Reasoning sweep of 7 Dec 2026 (eval/results/reasoning-2026-12-07.md): Sonnet at high won 27 of 28 blind
