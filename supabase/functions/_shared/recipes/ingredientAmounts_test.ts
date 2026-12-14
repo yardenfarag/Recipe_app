@@ -40,6 +40,15 @@ Deno.test('the rest of a range is taken out of the unit', () => {
     [1, '1–1 1/2 teaspoons', 'teaspoons'],
     [10, '-12 Slices', 'Slices'],
     [120, '-150ml', 'ml'],
+    [1, 'to 3 tablespoons', 'tablespoons'],
+    [2, 'to 2 ½ tablespoons', 'tablespoons'],
+    [0.5, 'to ¾ teaspoon', 'teaspoon'],
+    [1, 'to 1½ pounds', 'pounds'],
+    [1, 'or 2 cans', 'cans'],
+    [1, 'or 2', ''],
+    [12, 'à 15 olives', 'olives'],
+    [2, 'עד 3 כפות', 'כפות'],
+    [4, 'to 6 oz.', 'oz.'],
   ];
   for (const [quantity, unit, expected] of cases) {
     assertEquals(mapDualIngredients([row('x', quantity, unit)])[0].unit, expected, unit);
@@ -47,7 +56,7 @@ Deno.test('the rest of a range is taken out of the unit', () => {
 });
 
 Deno.test('a size in the unit that is not a range of the amount stays', () => {
-  for (const unit of ['14-16 oz can', 'lb (10–20 lb)', 'cup, plus 1–2 tablespoons', '28-oz can', 'tbsp']) {
+  for (const unit of ['14-16 oz can', 'lb (10–20 lb)', 'cup, plus 1–2 tablespoons', '28-oz can', 'tbsp', 'to taste', 'or more', 'a handful', 'a 400 g can']) {
     assertEquals(mapDualIngredients([row('x', 1, unit)])[0].unit, unit);
   }
 });

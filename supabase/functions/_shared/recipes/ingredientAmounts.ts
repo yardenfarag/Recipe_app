@@ -170,12 +170,15 @@ export function mapDualIngredients(ingredients: DualIngredient[] | undefined): D
   return joinSplitRanges((ingredients ?? []).map((ingredient) => normalizeDualIngredient(withoutRangeInUnit(ingredient))));
 }
 
-const NUMBER = String.raw`(?:\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)`;
-/** "-3 cloves" (the quantity is the range's start), or "2-3 cloves" (the whole range). */
-const RANGE_AT_START = new RegExp(`^\\s*(${NUMBER})?\\s*[-–—]\\s*(${NUMBER})(?![\\d/.,])\\s*`);
+const NUMBER = String.raw`(?:\d*\s*[½¼¾⅓⅔⅛]|\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)`;
+/** What joins a range's two ends, in the languages recipes come in: "2-3", "2 to 3", "1 or 2", "12 à 15", "2 עד 3". */
+const RANGE_JOIN = '([-–—]|(?:to|or|a|o|à|ou|bis|oder|до|или|עד|או|إلى|أو|hasta|حتى)\\s)';
+/** "-3 cloves" or "to 3 cloves" (the quantity is the range's start), or "2-3 cloves" (the whole range). */
+const RANGE_AT_START = new RegExp(`^\\s*(${NUMBER})?\\s*${RANGE_JOIN}\\s*(${NUMBER})(?![\\d/.,])\\s*`, 'i');
 
 function readNumber(text: string): number {
   return text
+    .replace(/[½¼¾⅓⅔⅛]/g, (fraction) => ` ${fraction.normalize('NFKD').replace('⁄', '/')}`)
     .trim()
     .replace(',', '.')
     .replace(/\s*\/\s*/g, '/')
@@ -197,7 +200,10 @@ function withoutRangeInUnit(ingredient: DualIngredient): DualIngredient {
   const match = RANGE_AT_START.exec(unit);
   if (!match || !(quantity > 0)) return ingredient;
   const start = match[1] === undefined ? quantity : readNumber(match[1]);
-  if (Math.abs(start - quantity) > 0.01 || readNumber(match[2]) <= quantity) return ingredient;
+  const end = readNumber(match[3]);
+  // A word can join other things: "1" + "a 400 g can".
+  const tooFar = /\p{L}/u.test(match[2]) && end > quantity * 4;
+  if (Math.abs(start - quantity) > 0.01 || end <= quantity || tooFar) return ingredient;
   return { ...ingredient, unit: unit.slice(match[0].length) };
 }
 
