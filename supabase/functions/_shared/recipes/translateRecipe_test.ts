@@ -8,6 +8,7 @@ import {
   resolveTranslatedUnit,
   translateRecipeWithLlm,
   translateTimeouts,
+  translateTimeoutsAfterAnswer,
 } from './translateRecipe.ts';
 import { glossaryFor } from './translationGlossary.ts';
 
@@ -149,6 +150,15 @@ Deno.test('a stalled background translation leaves its fallback time to translat
   assert(background.timeoutMs <= 45_000);
   // A cook waiting keeps one limit for the whole call.
   assertEquals(translateTimeouts('translate').attemptTimeoutMs, undefined);
+});
+
+Deno.test('PIN-231: a long recipe gets the time its import left over, inside the 150 s an Edge Function has', () => {
+  // A quick import: both models get time for 30 ingredients and 15 steps (terra took up to 31 s, its fallback 40 s).
+  assertEquals(translateTimeoutsAfterAnswer(0, 30_000), { timeoutMs: 100_000, attemptTimeoutMs: 50_000 });
+  // A slower one: what is left.
+  assertEquals(translateTimeoutsAfterAnswer(0, 80_000), { timeoutMs: 65_000, attemptTimeoutMs: 32_500 });
+  // One that used nearly all of it: the 45 s it always had.
+  assertEquals(translateTimeoutsAfterAnswer(0, 138_000), { timeoutMs: 45_000, attemptTimeoutMs: 22_500 });
 });
 
 Deno.test('the app expects the same translation version the function writes', async () => {

@@ -26,7 +26,7 @@ Some recipes can't be cooked as written: an oven with no temperature, steps that
 
 ## Consequences
 
-- Recipes imported before this have no notes. Checking the Hub's older cards is a separate step.
+- Recipes imported before this have no notes. The admin function `backfill-checks` checks the Hub's older cards; recipes people saved before aren't checked.
 - A recipe adapted to the cook's kitchen during the import starts without notes, as its words are no longer the ones checked.
 - A migration that corrects the words of saved recipes clears their notes.
 - The public recipe pages (`/recipes/…`) don't show the notes; the Hub in the apps does.

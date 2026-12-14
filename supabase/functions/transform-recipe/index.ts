@@ -166,6 +166,7 @@ handler(
           admin,
           { title, ingredients: first.ingredients, instructions: first.instructions, source_language: input.sourceLanguage },
           { userId: user.id, appLanguage: input.translateTo },
+          startedAt,
         );
         if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(translating);
       }

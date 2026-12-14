@@ -182,6 +182,17 @@ Recipes from before PIN-224, and any whose check failed, are filled by the admin
 
 A recipe without named ingredients can't be checked and stays `null`.
 
+## Notes on recipes that look wrong
+
+`recipe_cards.check_notes` and `recipes.check_notes` hold what a cook should know before they start (PIN-231, ADR 040).
+`null` means not checked; an empty list means checked, and nothing to say. New imports are checked on their way in. Hub
+cards from before that, and any whose check failed or whose words a migration changed, are checked by the admin-only
+`backfill-checks` function, 20 at a time. It costs about $0.001 a card.
+
+1. `POST /functions/v1/backfill-checks {"dry_run": true}` → `{"pending": N}`, with no model calls.
+2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`. `noted` in each answer lists
+   the cards that got notes: read them.
+
 ## Limits on free writes
 
 Migration `20261122101000`. Limits for visitors count per address (a keyed hash of it, kept one
