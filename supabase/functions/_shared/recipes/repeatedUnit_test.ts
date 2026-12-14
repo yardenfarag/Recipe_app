@@ -36,9 +36,38 @@ Deno.test('the juice of a fruit still says so', () => {
   assertEquals(shown(1, 'lemon', 'lemon juice'), '1 lemon, juice');
   assertEquals(shown(1, 'lime', 'lime zest and juice (dressing)'), '1 lime, zest and juice (dressing)');
   assertEquals(shown(1, 'lemon', 'lemon, juiced'), '1 lemon, juiced');
-  assertEquals(shown(0.5, 'citron vert', 'jus de citron vert'), '0.5 citron vert jus de citron vert');
+  assertEquals(shown(0.5, 'citron vert', 'jus de citron vert'), '0.5 citron vert, jus');
+  assertEquals(shown(1, 'juice of 1 lime', 'lime juice'), '1 lime, juice');
+  assertEquals(shown(1, 'zest of one lime', 'lime zest'), '1 lime, zest');
+  assertEquals(shown(1, 'lemon, juiced', 'Lemon juice (for chicken)'), '1 lemon, juiced (for chicken)');
+  assertEquals(shown(2, 'lemons', 'finely grated lemon zest'), '2 lemons, finely grated zest');
+  assertEquals(shown(0.5, 'לימון', 'מיץ מחצי לימון'), '0.5 לימון, מיץ');
+  assertEquals(shown(0.5, 'לימון', 'גרידת לימון'), '0.5 לימון, גרידה');
+  assertEquals(shown(1, 'tbsp (juice of 1/2 lime)', 'lime juice'), '1 tbsp lime juice (from 1/2 lime)');
+  // The juice of 2 limes isn't 1 lime.
+  assertEquals(shown(1, 'juice of 2 limes', 'lime juice'), '1 juice of 2 limes lime juice');
   const measured = { quantity: 1, unit: 'lemon', name: 'lemon juice', spoons: { quantity: 3, unit: 'tbsp' } };
   assertEquals(withoutRepeatedUnit(measured), measured);
+});
+
+Deno.test('a longer unit that says the name again', () => {
+  assertEquals(shown(1, 'medium onion', 'onion, chopped'), '1 medium onion, chopped');
+  assertEquals(shown(1, 'medium onion', 'onion, medium, finely chopped'), '1 onion, medium, finely chopped');
+  assertEquals(shown(2, 'chicken breasts (140g each)', 'chicken breasts'), '2 chicken breasts (140g each)');
+  assertEquals(shown(2, 'breasts (1 lb)', 'boneless, skinless chicken breasts'), '2 boneless, skinless chicken breasts (1 lb)');
+  assertEquals(shown(6, 'whole olives', 'pitted Kalamata olives'), '6 whole pitted Kalamata olives');
+  assertEquals(shown(2, '320g sheets', 'Shortcrust pastry sheets'), '2 Shortcrust pastry sheets (320g)');
+  assertEquals(shown(3, 'cloves', 'large cloves of garlic, minced'), '3 large cloves of garlic, minced');
+  assertEquals(shown(3, 'cloves (or 4)', 'garlic cloves, minced'), '3 cloves (or 4) garlic, minced');
+  assertEquals(shown(2, 'שיני שום', 'שום כתוש לקציצות'), '2 שיני שום כתוש לקציצות');
+  assertEquals(
+    shown(1, 'leek (or 4 green onions)', 'leek, sliced (or green onions)'),
+    '1 leek (or 4 green onions), sliced',
+  );
+  assertEquals(
+    shown(1, 'tablespoon olive oil or 1/4 cup water/broth', 'olive oil or water/broth'),
+    '1 tablespoon olive oil or 1/4 cup water/broth',
+  );
 });
 
 Deno.test('the converted amounts lose the repeated word too, and keep a measure', () => {
@@ -63,6 +92,11 @@ Deno.test('a unit that repeats nothing is left alone', () => {
     [2, 'cloves', 'garlic'],
     [3, '', 'eggs'],
     [1, 'ham', 'hamburger bun'],
+    [2, 'حبة صغيرة', 'جزر مقشر ومقطع إلى مكعبات صغيرة'],
+    [6, 'شرائح', 'خبز مقطع إلى شرائح سميكة'],
+    [2, 'луковицы', 'мелкого лука-шалота (или 1/2 красной луковицы)'],
+    [2, 'pounds', 'ground pork (or 1 pound ground beef)'],
+    [1, 'head (about 3 cups)', 'cauliflower'],
   ] as const) {
     const row = { quantity, unit, name };
     assertEquals(withoutRepeatedUnit(row), row, name);
@@ -70,7 +104,7 @@ Deno.test('a unit that repeats nothing is left alone', () => {
 });
 
 Deno.test('cleaning twice changes nothing more', () => {
-  for (const [unit, name] of [['cloves', 'garlic cloves'], ['lemon', 'lemon juice'], ['eggs', 'large eggs']]) {
+  for (const [unit, name] of [['cloves', 'garlic cloves'], ['lemon', 'lemon juice'], ['eggs', 'large eggs'], ['medium onion', 'onion, chopped'], ['breasts (1 lb)', 'chicken breasts']]) {
     const once = withoutRepeatedUnit({ quantity: 2, unit, name });
     assertEquals(withoutRepeatedUnit(once), once);
   }
