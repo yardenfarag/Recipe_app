@@ -2,6 +2,7 @@
 // does not have to guess densities (cups of flour → grams, not milliliters).
 
 import { canonicalUnitKey, isCountUnit, isKnownCulinaryUnit } from './culinaryUnits.ts';
+import { withoutRepeatedUnit } from './repeatedUnit.ts';
 import { sanitizeLlmText } from '../llm/llmClient.ts';
 import { RECIPE_LIMITS, truncateChars } from './recipeLimits.ts';
 
@@ -57,6 +58,7 @@ export const MEASUREMENT_RULES = `- Every ingredient MUST include quantity+unit 
 - A range is ONE row. For "2-3 onions" or "400–450 g flour", write one row with the LOWER number as quantity, metric and spoons, and keep the range as written in the step that uses it. Never write one row for each end of a range, and never an average.
 - unit holds only the unit word. Never put a number or the rest of a range in it ("cloves", not "-3 cloves" or "2-3 cloves").
 - A fraction goes into quantity as a decimal, never into unit: "3/4 cup" or "¾ כוס" is quantity 0.75 with unit "cup" or "כוס" (not 3 and "3/4 cup"), and "1 1/2 cups" is 1.5 and "cups".
+- Never repeat the ingredient in unit. Things you count have unit "" and keep their size in name: "2 large eggs" is quantity 2, unit "", name "large eggs", and "1 onion, diced" is 1, "", "onion, diced". With a unit, name leaves it out: "4 garlic cloves" is 4, "cloves", "garlic". The juice or zest of a fruit is 1, "", "lemon, juice".
 - metric and spoons units MUST be canonical English: g, kg, ml, liter, cup, tbsp, tsp, pinch, clove, slice, can, package, stick, or "" for countable pieces (eggs).
 - metric — how a cook using a scale / measuring jug would measure this:
   - Solids, powders, pastes, butter, cheese, chocolate, meat, pasta, nuts, cocoa, spices, salt, baking powder/soda, honey, syrup → g or kg. NEVER milliliters.
@@ -97,6 +99,7 @@ export const TAKE_INGREDIENT_SCHEMA = {
 
 export const TAKE_MEASUREMENT_RULES = `- quantity + unit: the amount in the recipe's own units and language, as the original writes its amounts.
 - quantity is the whole number to show, fractions as decimals, and unit holds only the unit word: 0.75 and "cup", never 3 and "3/4 cup".
+- Never repeat the ingredient in unit: "2 eggs" is 2, "", "eggs", and "4 garlic cloves" is 4, "cloves", "garlic".
 - If an ingredient has no amount (the original gave none), set quantity to 0 and unit to "" (or "to taste" only when the original says to taste), with no metric or spoons.
 - Each ingredient with an amount gets at most ONE conversion, into the other measuring system. metric and spoons units MUST be canonical English: g, kg, ml, liter, cup, tbsp, tsp, pinch, clove, slice, can, package, stick, or "" for countable pieces.
   - Amount in cups, spoons, oz, lb or another non-metric unit → add metric: how a cook with a scale or measuring jug measures it. Solids, powders, pastes, butter, cheese, chocolate, meat, pasta, nuts, cocoa, spices, salt, baking powder/soda, honey, syrup → g or kg, NEVER ml. True liquids only (water, milk, stock, oil, vinegar, wine, juice, extracts, soy sauce) → ml or liter.
@@ -185,11 +188,11 @@ export function normalizeDualIngredient(raw: DualIngredient): DualIngredient {
     if (!spoons) spoons = copied;
   }
 
-  return {
+  return withoutRepeatedUnit({
     ...source,
     ...(metric ? { metric } : {}),
     ...(spoons ? { spoons } : {}),
-  };
+  });
 }
 
 export function mapDualIngredients(ingredients: DualIngredient[] | undefined): DualIngredient[] {
