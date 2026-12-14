@@ -4,7 +4,7 @@ import { type PartsSweepDb, type PartsSweepRow, runPartsSweep } from '../_shared
 import { workOutParts } from '../_shared/recipes/enrich/workOutParts.ts';
 
 /**
- * POST from the cron job (migration 20261214200000_fill_ingredient_parts: every 10 minutes while the queue has rows,
+ * POST from the cron job (migration 20261214220000_fill_ingredient_parts: every 10 minutes while the queue has rows,
  * x-email-cron-secret) -> { status: 'ok', ...counts }
  *
  * Works out the part headings of recipes and Hub cards saved before headings existed (partsSweep.ts), Hub cards
