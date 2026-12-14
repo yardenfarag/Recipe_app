@@ -186,8 +186,8 @@ const GLYPHS: Record<string, string> = {
 };
 /** "3/4", "¾", "1 1/2", "1½", "0,5" or "12". */
 const NUMBER = String.raw`(?:\d+\s*[½¼¾⅓⅔⅛⅜⅝⅞]|[½¼¾⅓⅔⅛⅜⅝⅞]|\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)`;
-/** Between the two ends of a range, in the source's language: "2-3", "2 to 3", "2 или 3". */
-const RANGE_WORD = String.raw`(?:[-–—]|(?:to|or|a|o|до|или|עד|או|إلى|أو)(?=[\s\d]))`;
+/** Between the two ends of a range, in the source's language: "2-3", "2 to 3", "12 à 15", "2 или 3". */
+const RANGE_WORD = String.raw`(?:[-–—]|(?:to|or|a|o|hasta|à|ou|bis|oder|до|или|עד|או|إلى|أو|حتى)(?=[\s\d]))`;
 /** "-3 cloves" (the quantity is the range's start), or "2-3 cloves" (the whole range). */
 const RANGE_AT_START = new RegExp(`^\\s*(${NUMBER})?\\s*${RANGE_WORD}\\s*(${NUMBER})(?![\\d/.,])\\s*`, 'i');
 
@@ -215,7 +215,10 @@ function withoutRangeInUnit<T extends IngredientAmount>(ingredient: T): T {
   const match = RANGE_AT_START.exec(unit);
   if (!match || !(quantity > 0)) return ingredient;
   const start = match[1] === undefined ? quantity : readNumber(match[1]);
-  if (Math.abs(start - quantity) > 0.01 || readNumber(match[2]) <= quantity) return ingredient;
+  const end = readNumber(match[2]);
+  // A word can join other things: "1" + "a 400 g can".
+  const tooFar = end > quantity * 4 && !/^\s*[\d\s½¼¾⅓⅔⅛⅜⅝⅞/.,]*[-–—]/.test(unit);
+  if (Math.abs(start - quantity) > 0.01 || end <= quantity || tooFar) return ingredient;
   return { ...ingredient, unit: unit.slice(match[0].length) };
 }
 

@@ -46,6 +46,10 @@ Deno.test('the rest of a range is taken out of the unit', () => {
     [2, 'to 3 cloves', 'cloves'],
     [1, 'or 2', ''],
     [2, 'или 3 стакана', 'стакана'],
+    [2, 'to 2 ½ tablespoons', 'tablespoons'],
+    [12, 'à 15 olives', 'olives'],
+    [2, 'עד 3 כפות', 'כפות'],
+    [4, 'to 6 oz.', 'oz.'],
   ];
   for (const [quantity, unit, expected] of cases) {
     assertEquals(mapDualIngredients([row('x', quantity, unit)])[0].unit, expected, unit);
@@ -111,7 +115,7 @@ Deno.test('a pack size in the unit stays, and so does an amount its conversions 
 });
 
 Deno.test('a size in the unit that is not a range of the amount stays', () => {
-  for (const unit of ['14-16 oz can', 'lb (10–20 lb)', 'cup, plus 1–2 tablespoons', '28-oz can', 'tbsp']) {
+  for (const unit of ['14-16 oz can', 'lb (10–20 lb)', 'cup, plus 1–2 tablespoons', '28-oz can', 'tbsp', 'to taste', 'or more', 'a handful', 'a 400 g can']) {
     assertEquals(mapDualIngredients([row('x', 1, unit)])[0].unit, unit);
   }
 });
