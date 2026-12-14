@@ -7,6 +7,7 @@ export const RECIPE_LIMITS = {
   titleChars: 120,
   ingredients: 60,
   ingredientNameChars: 100,
+  ingredientPartChars: 60,
   quantityMax: 10_000,
   steps: 40,
   stepChars: 800,

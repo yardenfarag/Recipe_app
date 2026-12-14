@@ -64,6 +64,8 @@ export interface IngredientAmount {
 }
 
 export interface Ingredient {
+  /** The heading it is listed under ("For the sauce"). Missing in a recipe with one plain list. */
+  part?: string;
   name: string;
   quantity: number;
   unit: string;

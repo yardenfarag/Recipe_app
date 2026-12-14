@@ -50,14 +50,15 @@ export function pickIngredientAmount(
 }
 
 /**
- * Fills missing grams/spoons on translated ingredients from the source recipe.
+ * Fills missing grams/spoons on translated ingredients from the source recipe, and its heading when the translation
+ * has none (better in the recipe's language than a list with no parts).
  * Translations saved before dual amounts existed lack them, so the toggle fell
  * back to unit conversion and showed solids in ml. Dual amounts use canonical
  * English units, so they carry over across languages unchanged.
  */
 export function withSourceAmounts<T extends Ingredient>(
   translated: T[],
-  source: Pick<Ingredient, 'quantity' | 'metric' | 'spoons'>[],
+  source: Pick<Ingredient, 'quantity' | 'metric' | 'spoons' | 'part'>[],
 ): T[] {
   if (translated.length !== source.length) return translated;
   return translated.map((ingredient, index) => {
@@ -66,9 +67,11 @@ export function withSourceAmounts<T extends Ingredient>(
     if (original.quantity !== ingredient.quantity) return ingredient;
     const metric = isValidIngredientAmount(ingredient.metric) ? ingredient.metric : original.metric;
     const spoons = isValidIngredientAmount(ingredient.spoons) ? ingredient.spoons : original.spoons;
-    if (metric === ingredient.metric && spoons === ingredient.spoons) return ingredient;
+    const part = ingredient.part ?? original.part;
+    if (metric === ingredient.metric && spoons === ingredient.spoons && part === ingredient.part) return ingredient;
     return {
       ...ingredient,
+      ...(part ? { part } : {}),
       ...(isValidIngredientAmount(metric) ? { metric } : {}),
       ...(isValidIngredientAmount(spoons) ? { spoons } : {}),
     };

@@ -30,3 +30,17 @@ describe('diffIngredients', () => {
     expect(diffIngredients([ing('חמאה')], [ing('חמאה')])[0].kind).toBe('same');
   });
 });
+
+describe('diffIngredients with headings', () => {
+  it('compares an ingredient listed twice with the one under the same heading', () => {
+    const oil = (part: string, quantity: number) => ({ ...ing('olive oil', quantity, 'tbsp'), part });
+    const before = [oil('For the cabbage', 5), oil('For the chicken', 1)];
+    // The take dropped the cabbage's oil: the chicken's is unchanged, not "5 → 1".
+    expect(diffIngredients(before, [oil('For the chicken', 1)])).toEqual([
+      { kind: 'same', ingredient: oil('For the chicken', 1) },
+      { kind: 'removed', ingredient: before[0] },
+    ]);
+    // A take without headings still matches by name.
+    expect(diffIngredients(before, [ing('olive oil', 5, 'tbsp')]).map((change) => change.kind)).toEqual(['same', 'removed']);
+  });
+});

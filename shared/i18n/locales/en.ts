@@ -570,6 +570,8 @@ export default {
     "shareSignInToSave": "Sign up to save this recipe",
     "shareSaveHint": "You’ll get an exact copy in your Library — edits stay yours.",
     "swapAction": "Swap",
+    "alsoForPart": "also {{part}}",
+    "alsoInPart": "also in {{part}}",
     "swapTitle": "Swap ingredient",
     "swapInsteadOf": "Instead of",
     "swapFinding": "Finding swaps that work…",
@@ -1476,6 +1478,7 @@ export default {
     }
   },
   "recipeEditor": {
+    "addHeading": "Add a heading",
     "titleEdit": "Edit recipe",
     "titleWrite": "Write a recipe",
     "titleImport": "Finish the recipe",
@@ -1495,6 +1498,7 @@ export default {
       "photo": "Photo",
       "servings": "Servings",
       "ingredientName": "Ingredient",
+      "heading": "Heading",
       "quantity": "Amount",
       "unit": "Unit",
       "step": "Step {{n}}",
@@ -1512,6 +1516,7 @@ export default {
       "quantity": "1",
       "title": "Recipe name",
       "ingredientName": "e.g. carrot",
+      "heading": "e.g. For the sauce",
       "unit": "g",
       "step": "Describe this step",
       "tag": "Add a tag",

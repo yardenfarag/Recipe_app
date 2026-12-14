@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowLeft, Columns2 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { displayIngredientAmount } from "@shared/lib/displayIngredientAmount";
+import { ingredientHeadings } from "@shared/lib/ingredientParts";
 import { diffIngredients, type IngredientChange } from "@shared/lib/remixDiff";
 import type { RemixTake } from "@shared/lib/supabase/transformRecipe";
 import type { Ingredient, Instruction } from "@shared/types/recipe";
@@ -171,12 +172,16 @@ function useAmount(display: RecipeDisplay, system: MeasurementSystem) {
 
 function OriginalIngredients({ ingredients, display, system }: { ingredients: Ingredient[]; display: RecipeDisplay; system: MeasurementSystem }) {
   const amount = useAmount(display, system);
+  const headings = ingredientHeadings(ingredients);
   return (
     <ul dir={display.direction} lang={display.contentLanguage ?? undefined} className="flex flex-col divide-y divide-border">
       {ingredients.map((ingredient, index) => (
-        <li key={`${index}-${ingredient.name}`} className="py-2 text-[15px] leading-snug text-text">
-          <IngredientText amount={amount(ingredient)} name={ingredient.name} />
-        </li>
+        <Fragment key={`${index}-${ingredient.name}`}>
+          <PartHeading text={headings[index]} />
+          <li className="py-2 text-[15px] leading-snug text-text">
+            <IngredientText amount={amount(ingredient)} name={ingredient.name} />
+          </li>
+        </Fragment>
       ))}
     </ul>
   );
@@ -192,14 +197,17 @@ const BADGE: Record<Exclude<IngredientChange["kind"], "same">, { key: string; cl
 function TakeIngredients({ changes, display, system }: { changes: IngredientChange[]; display: RecipeDisplay; system: MeasurementSystem }) {
   const { t } = useTranslation();
   const amount = useAmount(display, system);
+  // The ones it drops come last, after every part, so they have no heading.
+  const headings = ingredientHeadings(changes.filter((change) => change.kind !== "removed").map((change) => change.ingredient));
   return (
     <ul dir={display.direction} lang={display.contentLanguage ?? undefined} className="flex flex-col divide-y divide-border">
       {changes.map((change, index) => {
         const badge = change.kind === "same" ? null : BADGE[change.kind];
         const removed = change.kind === "removed";
         return (
+          <Fragment key={`${index}-${change.kind}-${change.ingredient.name}`}>
+          <PartHeading text={headings[index]} />
           <li
-            key={`${index}-${change.kind}-${change.ingredient.name}`}
             data-change={change.kind}
             className="flex items-start justify-between gap-3 py-2 text-[15px] leading-snug"
           >
@@ -211,10 +219,20 @@ function TakeIngredients({ changes, display, system }: { changes: IngredientChan
               <TileBadge className={cn("shrink-0 px-2 py-1 text-[11px]", badge.className)}>{t(badge.key)}</TileBadge>
             ) : null}
           </li>
+          </Fragment>
         );
       })}
     </ul>
   );
+}
+
+/** The heading of a part of the recipe ("For the sauce"), above its first ingredient. */
+function PartHeading({ text }: { text: string | null | undefined }) {
+  return text ? (
+    <li className="pt-4 pb-2 text-sm font-bold text-text first:pt-1">
+      <bdi>{text}</bdi>
+    </li>
+  ) : null;
 }
 
 function IngredientText({ amount, name }: { amount: string; name: string }) {

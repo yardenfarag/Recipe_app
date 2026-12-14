@@ -2,6 +2,7 @@ import { displayIngredientAmount } from '../displayIngredientAmount';
 import { displayStepText } from '../displayStepText';
 import { defaultUnitSystem, type UnitSystem } from '../unitSystem';
 import { withSourceAmounts } from '../ingredientAmounts';
+import { ingredientHeadings } from '../ingredientParts';
 import { formatRecipeDuration } from '../formatRecipeDuration';
 import { resolveCulinaryLanguage } from '../culinaryUnits';
 import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
@@ -30,7 +31,8 @@ export type CookbookHtmlRecipe = {
   timeLabel: string;
   /** "Per serving: ~450 cal · 30 g protein · …" (PIN-80). Absent or empty = no line. */
   nutritionLabel?: string;
-  ingredients: { amount: string; name: string }[];
+  /** `heading` is above the first ingredient of each part of the recipe ("For the sauce"). */
+  ingredients: { amount: string; name: string; heading?: string }[];
   instructions: { step: number; text: string }[];
 };
 
@@ -124,6 +126,7 @@ export function toCookbookHtmlRecipe(
     : recipe.ingredients;
   const instructions =
     translation?.instructions?.length ? translation.instructions : recipe.instructions;
+  const headings = ingredientHeadings(ingredients);
   const culinary = resolveCulinaryLanguage(options.language);
   const units = options.units ?? defaultUnitSystem(options.language);
   // Untranslated text stays in the language it was saved in, and that decides which way the page reads.
@@ -142,7 +145,8 @@ export function toCookbookHtmlRecipe(
       minutes: options.durationMin,
       hours: options.durationHr,
     }),
-    ingredients: ingredients.map((ingredient) => ({
+    ingredients: ingredients.map((ingredient, index) => ({
+      ...(headings[index] ? { heading: headings[index] } : {}),
       amount: displayIngredientAmount(ingredient, {
         system: options.measurementSystem,
         language: culinary,
@@ -300,6 +304,16 @@ export function buildCookbookHtml(options: CookbookBook): string {
     margin: 0 0 10px;
   }
   ul, ol { margin: 0; padding: 0; list-style: none; }
+  /* A heading stays with the ingredient under it. */
+  .part {
+    page-break-after: avoid;
+    break-after: avoid;
+    padding: 10px 0 2px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .part:first-child { padding-top: 0; }
   .row {
     page-break-inside: avoid;
     break-inside: avoid;
@@ -368,7 +382,8 @@ function renderRecipePage(
       const amount = item.amount.trim()
         ? `<span class="amount">${escapeHtml(item.amount)}</span>`
         : '';
-      return `<li class="row">${amount}${escapeHtml(item.name)}</li>`;
+      const heading = item.heading?.trim() ? `<li class="part">${escapeHtml(item.heading.trim())}</li>` : '';
+      return `${heading}<li class="row">${amount}${escapeHtml(item.name)}</li>`;
     })
     .join('');
   const steps = recipe.instructions

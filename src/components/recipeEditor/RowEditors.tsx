@@ -74,6 +74,37 @@ export function IngredientRowEditor({ row, handle, errors, format, onChange, onD
   );
 }
 
+type HeadingRowEditorProps = Pick<IngredientRowEditorProps, 'row' | 'handle' | 'errors' | 'format' | 'onDelete'> & {
+  onChange: (name: string) => void;
+};
+
+/** Grip · the heading ("For the sauce") · delete. It goes over the ingredients under it. */
+export function HeadingRowEditor({ row, handle, errors, format, onChange, onDelete }: HeadingRowEditorProps) {
+  const { t } = useTranslation();
+  const { colors } = useThemePreference();
+  const type = useTypography();
+  return (
+    <View style={{ paddingTop: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+        {handle}
+        <EditorInput
+          size="sm"
+          value={row.name}
+          onChangeText={onChange}
+          placeholder={t('recipeEditor.placeholders.heading')}
+          accessibilityLabel={t('recipeEditor.fields.heading')}
+          invalid={Boolean(errors?.name)}
+          style={{ flex: 1, minWidth: 0, ...type.font('display', 'bold') }}
+        />
+        <IconButton icon="trash-outline" label={t('recipeEditor.deleteRow')} onPress={onDelete} color={colors.danger} />
+      </View>
+      <View style={{ marginStart: HANDLE_INDENT }}>
+        <FieldError message={format(errors?.name)} />
+      </View>
+    </View>
+  );
+}
+
 type StepRowEditorProps = {
   row: StepRow;
   position: number;

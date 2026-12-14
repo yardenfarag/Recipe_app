@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -20,6 +20,7 @@ import { announce, CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
 import { haptics } from '@/lib/haptics';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
+import { ingredientHeadings } from '@shared/lib/ingredientParts';
 import { makeAtHome } from '@/lib/pantryHelpers';
 import { pantryHomeNames } from '@shared/lib/pantry';
 import { RecipeLanguageCode } from '@shared/lib/recipeLanguages';
@@ -78,6 +79,7 @@ export function AddToShoppingListModal({
     setError(null);
   }, [visible, ingredients, atHome]);
 
+  const headings = useMemo(() => ingredientHeadings(ingredients), [ingredients]);
   const selectedCount = selected.size;
   const allSelected = useMemo(
     () => ingredients.length > 0 && selectedCount === ingredients.length,
@@ -181,85 +183,96 @@ export function AddToShoppingListModal({
                 units,
               }) || t('recipe.amountUnknown');
             return (
-              <View
-                key={`${ing.name}-${index}`}
-                className={`flex-row items-center gap-2 py-3.5 ${
-                  index < ingredients.length - 1 ? 'border-b' : ''
-                }`}
-                style={
-                  index < ingredients.length - 1
-                    ? { borderColor: colors.primarySoft }
-                    : undefined
-                }
-              >
-                <Pressable
-                  trackId="add_to_list.item.toggle"
-                  className="min-w-0 flex-1 flex-row items-center gap-3 active:opacity-80"
-                  onPress={() => {
-                    haptics.tick();
-                    toggleIndex(index);
-                  }}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: isOn }}
-                  accessibilityLabel={[ing.name, amount, inPantry ? t('addToList.inPantry') : null]
-                    .filter(Boolean)
-                    .join(', ')}
-                >
+              <Fragment key={`${ing.name}-${index}`}>
+                {headings[index] ? (
                   <View
-                    className="h-6 w-6 items-center justify-center rounded-md border-2"
-                    style={{
-                      borderColor: isOn ? colors.primary : colors.textSecondary,
-                      backgroundColor: isOn ? colors.primary : 'transparent',
-                    }}
+                    className="border-b pb-2"
+                    style={{ paddingTop: index > 0 ? 20 : 14, borderColor: colors.primarySoft }}
                   >
-                    {isOn ? <Ionicons name="checkmark" size={14} color={colors.onPrimary} /> : null}
-                  </View>
-                  <View className="min-w-0 flex-1">
-                    <Text
-                      className="text-base font-medium"
-                      style={{ color: colors.text, paddingEnd: 8 }}
-                    >
-                      {ing.name}
+                    <Text className="text-sm font-bold" style={{ color: colors.text }} accessibilityRole="header">
+                      {headings[index]}
                     </Text>
-                    {inPantry ? (
-                      <Text className="mt-0.5 text-[11px]" style={{ color: colors.textSecondary }}>
-                        {t('addToList.inPantry')}
-                      </Text>
-                    ) : null}
                   </View>
-                  <Text
-                    className="flex-shrink text-sm tabular-nums"
-                    style={{ color: colors.textSecondary, maxWidth: '45%' }}
-                  >
-                    {amount}
-                  </Text>
-                </Pressable>
-                {!inPantry ? (
-                <Pressable
-                  trackId="add_to_list.item.keep_staple"
-                  onPress={() => {
-                    keepStaple(ing.name);
-                    setSelected((prev) => {
-                      const next = new Set(prev);
-                      next.delete(index);
-                      return next;
-                    });
-                  }}
-                  hitSlop={8}
-                  className="min-h-[44px] justify-center px-1 active:opacity-70"
-                  accessibilityRole="button"
-                  accessibilityLabel={t('addToList.keepThisLabel', { name: ing.name })}
-                >
-                  <Text
-                    className="text-[11px] font-semibold"
-                    style={{ color: colors.accent }}
-                    maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
-                  >
-                    {t('addToList.keepThis')}
-                  </Text>
-                </Pressable>
                 ) : null}
-              </View>
+                <View
+                  className={`flex-row items-center gap-2 py-3.5 ${
+                    index < ingredients.length - 1 ? 'border-b' : ''
+                  }`}
+                  style={
+                    index < ingredients.length - 1
+                      ? { borderColor: colors.primarySoft }
+                      : undefined
+                  }
+                >
+                  <Pressable
+                    trackId="add_to_list.item.toggle"
+                    className="min-w-0 flex-1 flex-row items-center gap-3 active:opacity-80"
+                    onPress={() => {
+                      haptics.tick();
+                      toggleIndex(index);
+                    }}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: isOn }}
+                    accessibilityLabel={[ing.name, amount, inPantry ? t('addToList.inPantry') : null]
+                      .filter(Boolean)
+                      .join(', ')}
+                  >
+                    <View
+                      className="h-6 w-6 items-center justify-center rounded-md border-2"
+                      style={{
+                        borderColor: isOn ? colors.primary : colors.textSecondary,
+                        backgroundColor: isOn ? colors.primary : 'transparent',
+                      }}
+                    >
+                      {isOn ? <Ionicons name="checkmark" size={14} color={colors.onPrimary} /> : null}
+                    </View>
+                    <View className="min-w-0 flex-1">
+                      <Text
+                        className="text-base font-medium"
+                        style={{ color: colors.text, paddingEnd: 8 }}
+                      >
+                        {ing.name}
+                      </Text>
+                      {inPantry ? (
+                        <Text className="mt-0.5 text-[11px]" style={{ color: colors.textSecondary }}>
+                          {t('addToList.inPantry')}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text
+                      className="flex-shrink text-sm tabular-nums"
+                      style={{ color: colors.textSecondary, maxWidth: '45%' }}
+                    >
+                      {amount}
+                    </Text>
+                  </Pressable>
+                  {!inPantry ? (
+                  <Pressable
+                    trackId="add_to_list.item.keep_staple"
+                    onPress={() => {
+                      keepStaple(ing.name);
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        next.delete(index);
+                        return next;
+                      });
+                    }}
+                    hitSlop={8}
+                    className="min-h-[44px] justify-center px-1 active:opacity-70"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('addToList.keepThisLabel', { name: ing.name })}
+                  >
+                    <Text
+                      className="text-[11px] font-semibold"
+                      style={{ color: colors.accent }}
+                      maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+                    >
+                      {t('addToList.keepThis')}
+                    </Text>
+                  </Pressable>
+                  ) : null}
+                </View>
+              </Fragment>
             );
           })}
         </View>

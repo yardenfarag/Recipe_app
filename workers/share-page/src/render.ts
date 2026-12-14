@@ -8,6 +8,7 @@
 import { DEFAULT_THEME_PACK, ThemePacks, type ThemePackColors } from '../../../shared/constants/themes';
 
 import { formatRecipeDuration } from '../../../shared/lib/formatRecipeDuration';
+import { alsoUsedIn, alsoUsedInLabel, ingredientHeadings } from '../../../shared/lib/ingredientParts';
 import { collectionPath, collectionsFor, textOf } from './collections';
 import { asPageLanguage, fill, isRtl, LANGUAGE_NAMES, type PageLanguage, type PageStrings, stringsFor } from './strings';
 import { homePath, originalLanguage, originalPath, type PageVersion, recipesPath, recipeVersions, translatedPath } from './versions';
@@ -96,6 +97,12 @@ interface IngredientParts {
   rest: string;
 }
 
+/** A row of the list: the ingredient, the heading over it and the later parts that use it too. */
+export interface IngredientRow extends IngredientParts {
+  heading: string | null;
+  alsoIn: string[];
+}
+
 function ingredientParts(raw: unknown): IngredientParts | null {
   if (!raw || typeof raw !== 'object') return null;
   const { name, quantity, unit } = raw as IngredientLike;
@@ -113,9 +120,17 @@ export function formatIngredient(raw: unknown): string | null {
   return parts ? [parts.amount, parts.rest].filter(Boolean).join(' ') : null;
 }
 
-export function ingredientList(recipe: SharedRecipe): IngredientParts[] {
+export function ingredientList(recipe: SharedRecipe): IngredientRow[] {
   if (!Array.isArray(recipe.ingredients)) return [];
-  return recipe.ingredients.map(ingredientParts).filter((parts): parts is IngredientParts => parts !== null);
+  const rows = recipe.ingredients.flatMap((raw) => {
+    const parts = ingredientParts(raw);
+    if (!parts) return [];
+    const { name, part } = raw as { name: string; part?: unknown };
+    return [{ parts, name, part: typeof part === 'string' ? part : undefined }];
+  });
+  const headings = ingredientHeadings(rows);
+  const alsoIn = alsoUsedIn(rows);
+  return rows.map(({ parts }, index) => ({ ...parts, heading: headings[index], alsoIn: alsoIn[index] }));
 }
 
 function ingredientLines(recipe: SharedRecipe): string[] {
@@ -124,11 +139,16 @@ function ingredientLines(recipe: SharedRecipe): string[] {
 
 /**
  * One ingredient row, as on the web app: tick box, amount, the rest. The amount is isolated left to right, so "1½"
- * stays "1½" inside a Hebrew or Arabic line.
+ * stays "1½" inside a Hebrew or Arabic line. The first row of each part has its heading above it.
  */
-export function ingredientHtml(parts: IngredientParts): string {
+export function ingredientHtml(parts: IngredientRow, s: PageStrings): string {
+  const heading = parts.heading ? `<li class="part" dir="auto">${escapeHtml(parts.heading)}</li>` : '';
+  const label = alsoUsedInLabel((key, { part }) => fill(key === 'recipe.alsoForPart' ? s.alsoForPart : s.alsoInPart, { part }), parts.alsoIn);
+  const name = `<span class="name" dir="auto">${escapeHtml(parts.rest)}</span>`;
   const amount = parts.amount ? `<bdi dir="ltr">${escapeHtml(parts.amount)}</bdi>` : '';
-  return `<li><label><input type="checkbox" /><span class="amount">${amount}</span><span class="name" dir="auto">${escapeHtml(parts.rest)}</span></label></li>`;
+  return `${heading}<li><label><input type="checkbox" /><span class="amount">${amount}</span>${
+    label ? `<span class="cell">${name}<span class="also">${escapeHtml(label)}</span></span>` : name
+  }</label></li>`;
 }
 
 export function instructionSteps(recipe: SharedRecipe): string[] {
@@ -393,12 +413,16 @@ h2{margin:0;font-size:22px;line-height:1.2}
 .ingredients ul{display:grid;grid-template-columns:auto fit-content(9rem) minmax(0,1fr);column-gap:12px;list-style:none;margin:0;padding:0}
 .ingredients li{grid-column:1/-1;display:grid;grid-template-columns:subgrid;border-bottom:1px solid var(--border)}
 .ingredients li:last-child{border-bottom:0}
+.ingredients li.part{display:block;padding:20px 0 8px;font:700 16px/1.3 var(--display)}
+.ingredients li.part:first-child{padding-top:0}
+.ingredients .cell{min-width:0}
+.ingredients .also{display:block;width:fit-content;margin-top:4px;padding:2px 8px;border-radius:999px;background:var(--element);color:var(--muted);font-size:12px;font-weight:600}
 .ingredients label{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:46px;padding:8px 0;cursor:pointer}
 .ingredients input{width:20px;height:20px;margin:0;accent-color:var(--primary);cursor:pointer}
 .ingredients .amount{color:var(--primary-text);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 .ingredients .name{font-size:15px;overflow-wrap:anywhere}
 .ingredients input:checked~.amount{opacity:.6}
-.ingredients input:checked~.name{color:var(--muted);text-decoration:line-through}
+.ingredients input:checked~.name,.ingredients input:checked~.cell .name{color:var(--muted);text-decoration:line-through}
 .steps{min-width:0}
 .steps ol{display:flex;flex-direction:column;gap:12px;list-style:none;margin:12px 0 0;padding:0;counter-reset:step}
 .steps li{counter-increment:step;display:flex;align-items:flex-start;gap:14px;padding:16px;border:1px solid var(--border);border-radius:24px;background:var(--surface)}
@@ -817,7 +841,7 @@ function recipeBody(
             ingredients.length
               ? `<section class="tile ingredients">
             <h2>${escapeHtml(s.ingredients)}</h2>
-            <ul>${ingredients.map(ingredientHtml).join('')}</ul>
+            <ul>${ingredients.map((row) => ingredientHtml(row, s)).join('')}</ul>
           </section>`
               : ''
           }

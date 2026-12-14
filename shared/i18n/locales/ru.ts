@@ -588,6 +588,8 @@ export default {
     "shareSignInToSave": "Зарегистрируйтесь, чтобы сохранить рецепт",
     "shareSaveHint": "У вас будет такая же копия. Правки останутся только у вас.",
     "swapAction": "Заменить",
+    "alsoForPart": "также {{part}}",
+    "alsoInPart": "также: {{part}}",
     "swapTitle": "Заменить продукт",
     "swapInsteadOf": "Вместо",
     "swapFinding": "Ищем замены, которые подойдут…",
@@ -1536,6 +1538,7 @@ export default {
     }
   },
   "recipeEditor": {
+    "addHeading": "Добавить заголовок",
     "titleEdit": "Изменить рецепт",
     "titleWrite": "Записать рецепт",
     "titleImport": "Допишите рецепт",
@@ -1555,6 +1558,7 @@ export default {
       "photo": "Фото",
       "servings": "Порции",
       "ingredientName": "Продукт",
+      "heading": "Заголовок",
       "quantity": "Количество",
       "unit": "Единица",
       "step": "Шаг {{n}}",
@@ -1572,6 +1576,7 @@ export default {
       "quantity": "1",
       "title": "Название рецепта",
       "ingredientName": "например, морковь",
+      "heading": "например, Для соуса",
       "unit": "г",
       "step": "Опишите этот шаг",
       "tag": "Добавьте тег",

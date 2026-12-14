@@ -2,6 +2,7 @@ import type { UnitSystem } from "@shared/lib/unitSystem";
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
 import { displayIngredientAmount } from "@shared/lib/displayIngredientAmount";
+import { ingredientHeadings } from "@shared/lib/ingredientParts";
 import { isPantryStaple } from "@shared/lib/pantryStaples";
 import type { ShoppingListIncomingItem } from "@shared/types/shoppingList";
 import type { Ingredient } from "@shared/types/recipe";
@@ -14,6 +15,8 @@ export type IngredientChoice = {
   name: string;
   /** As the recipe shows it ("1½ cups"). Empty when the source never said. */
   amount: string;
+  /** The heading to show above it ("For the sauce"), on the first one of each part. */
+  heading: string | null;
   item: ShoppingListIncomingItem;
 };
 
@@ -32,14 +35,15 @@ export function ingredientChoices(
     units?: UnitSystem;
   },
 ): IngredientChoice[] {
-  return ingredients
-    .filter((ingredient) => ingredient.name?.trim())
-    .map((ingredient, index) => ({
-      key: `${options.keyPrefix ?? options.recipeId ?? "r"}:${index}`,
-      name: ingredient.name,
-      amount: displayIngredientAmount(ingredient, { system: options.system, language: options.unitLanguage, units: options.units }),
-      item: ingredientToListItem(ingredient, options.system, options.recipeId, options.units),
-    }));
+  const named = ingredients.filter((ingredient) => ingredient.name?.trim());
+  const headings = ingredientHeadings(named);
+  return named.map((ingredient, index) => ({
+    key: `${options.keyPrefix ?? options.recipeId ?? "r"}:${index}`,
+    name: ingredient.name,
+    heading: headings[index],
+    amount: displayIngredientAmount(ingredient, { system: options.system, language: options.unitLanguage, units: options.units }),
+    item: ingredientToListItem(ingredient, options.system, options.recipeId, options.units),
+  }));
 }
 
 /** Everything ticked except what the person keeps at home, as on mobile. */
