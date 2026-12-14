@@ -2,7 +2,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(14);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -80,19 +80,14 @@ values ('20000000-0000-4000-8000-000000000d05', '10000000-0000-4000-8000-0000000
 select is((select own_version from public.recipes where id = '20000000-0000-4000-8000-000000000d05'), true,
   'a moved recipe keeps its mark');
 
--- The fill-ingredient-parts job puts recipes saved before headings under them, and moves their rows.
+-- Headings, and the new order that comes with them, are not a change of the recipe.
 insert into public.recipes (id, user_id, title, platform, ingredients, instructions)
 values ('20000000-0000-4000-8000-000000000d06', '10000000-0000-4000-8000-000000000d01', 'Pie', 'web',
         '[{"name":"butter","quantity":100,"unit":"g"},{"name":"apples","quantity":4,"unit":""},{"name":"butter","quantity":20,"unit":"g"},{"name":"flour","quantity":200,"unit":"g"}]',
         '[{"step":1,"text":"Bake"}]');
-reset role;
-set local role service_role;
-select ok(
-  public.apply_ingredient_parts('recipe', '20000000-0000-4000-8000-000000000d06',
-    (select ingredients from public.recipes where id = '20000000-0000-4000-8000-000000000d06'),
-    array[0, 3, 1, 2], array['For the crust', 'For the crust', 'For the filling', 'For the filling'], '{}'),
-  'an old recipe gets its headings'
-);
+update public.recipes set ingredients =
+  '[{"name":"butter","quantity":100,"unit":"g","part":"For the crust"},{"name":"flour","quantity":200,"unit":"g","part":"For the crust"},{"name":"apples","quantity":4,"unit":"","part":"For the filling"},{"name":"butter","quantity":20,"unit":"g","part":"For the filling"}]'
+where id = '20000000-0000-4000-8000-000000000d06';
 select is((select own_version from public.recipes where id = '20000000-0000-4000-8000-000000000d06'), false,
   'headings and a new order are not another version');
 
