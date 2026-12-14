@@ -149,8 +149,11 @@ export const MAX_MISSING_TRANSLATION_BATCH = 5;
 export const DEFAULT_MISSING_TRANSLATION_BATCH = 3;
 /** Rows read per batch to find the ones still missing a language (most are done after a first pass). */
 export const MISSING_TRANSLATION_SCAN = 100;
-/** No new item starts after this long, so the call answers before the Edge Function's limit. */
-export const MISSING_TRANSLATION_BUDGET_MS = 90_000;
+/**
+ * No new item starts after this long, so the call answers before the Edge Function's limit of 150 s: an item can take
+ * the whole of BACKFILL_TRANSLATE_TIMEOUTS.
+ */
+export const MISSING_TRANSLATION_BUDGET_MS = 40_000;
 
 export interface MissingTranslationItem {
   id: string;

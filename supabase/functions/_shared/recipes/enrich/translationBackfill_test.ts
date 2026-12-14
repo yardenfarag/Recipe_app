@@ -1,7 +1,7 @@
-import { assertEquals } from 'jsr:@std/assert@1';
+import { assert, assertEquals } from 'jsr:@std/assert@1';
 
 import { FetchError } from '../../core/errors.ts';
-import { isTranslateLanguageCode, type TranslatedRecipe } from '../translateRecipe.ts';
+import { BACKFILL_TRANSLATE_TIMEOUTS, isTranslateLanguageCode, type TranslatedRecipe } from '../translateRecipe.ts';
 import {
   clampMissingTranslationBatchSize,
   clampTranslationBatchSize,
@@ -13,6 +13,7 @@ import {
   runTranslationBackfillBatch,
   type StaleTranslationRow,
   type TranslationBackfillDb,
+  MISSING_TRANSLATION_BUDGET_MS,
 } from './translationBackfill.ts';
 
 function row(recipeId: string, languageCode: string): StaleTranslationRow {
@@ -185,6 +186,15 @@ Deno.test('missing: no new item after the time budget', async () => {
   }, { ...missingOptions, budgetMs: 90_000, now: () => clock });
   assertEquals(result.items, 1);
   assertEquals(result.nextCursor, 'a');
+});
+
+Deno.test('missing: a long recipe gets time from both models, inside the 150 s an Edge Function has (14 Dec 2026)', () => {
+  const { timeoutMs, attemptTimeoutMs } = BACKFILL_TRANSLATE_TIMEOUTS;
+  // Terra took up to 31 s and Qwen 41 s on 29 ingredients and 15 steps.
+  assert(attemptTimeoutMs >= 45_000);
+  assert(timeoutMs - attemptTimeoutMs >= 45_000);
+  // An item that starts just before the budget ends still answers in time.
+  assert(MISSING_TRANSLATION_BUDGET_MS + timeoutMs <= 145_000);
 });
 
 Deno.test('missing: Library recipes take a matching card\'s translations first, for free', async () => {

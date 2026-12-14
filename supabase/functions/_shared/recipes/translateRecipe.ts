@@ -20,6 +20,11 @@ const REQUEST_TIMEOUT_MS = 45_000;
  * total stays 45 s: this runs after extract-recipe has answered, inside the same 150 s worker.
  */
 export const BACKGROUND_ATTEMPT_TIMEOUT_MS = 22_000;
+/**
+ * For filling gaps (backfill-translations), where one slow answer is better than none. A recipe of about 30 ingredients
+ * and 15 steps took terra 23-31 s and its fallback 40 s on 14 Dec 2026, so it failed every time with the limits above.
+ */
+export const BACKFILL_TRANSLATE_TIMEOUTS = { timeoutMs: 100_000, attemptTimeoutMs: 50_000 };
 const MAX_OUTPUT_TOKENS = 8_192;
 
 export const TRANSLATE_LANGUAGE_CODES = ['en', 'es', 'he', 'ru', 'ar', 'de', 'fr'] as const;
@@ -224,6 +229,8 @@ export async function translateRecipeWithLlm(
     kind?: TranslateTaskKind;
     /** From the ingredient bank (ingredientBank.ts): the usual translated name, by the ingredient's index. */
     usualNames?: ReadonlyMap<number, string>;
+    /** Default: the task kind's own (translateTimeouts). */
+    timeouts?: { timeoutMs: number; attemptTimeoutMs?: number };
   } = {},
 ): Promise<TranslatedRecipe> {
   const targetName = LANGUAGE_NAMES[input.targetLanguage];
@@ -233,7 +240,7 @@ export async function translateRecipeWithLlm(
     systemPrompt: SYSTEM_PROMPT,
     parts: [{ text }],
     responseSchema: partsOf(input).length > 0 ? TRANSLATE_WITH_PARTS_SCHEMA : TRANSLATE_SCHEMA,
-    ...translateTimeouts(options.kind ?? 'translate'),
+    ...(options.timeouts ?? translateTimeouts(options.kind ?? 'translate')),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     kind: options.kind ?? 'translate',
     context: 'translateRecipe.ts: translateRecipeWithLlm',
