@@ -36,6 +36,8 @@ export const DUAL_INGREDIENT_SCHEMA = {
 export const MEASUREMENT_RULES = `- Every ingredient MUST include quantity+unit (as written) AND metric AND spoons when the source states an amount.
 - If the source does not state an amount, set quantity to 0 and unit to "" (or "to taste" only when the source says to taste). Do not guess grams, cups, or spoons. Leave metric and spoons at quantity 0 as well — do not invent conversions for unknown amounts.
 - quantity + unit: copy the source as written, in the source language. Do not convert this pair.
+- A range is ONE row. For "2-3 onions" or "400–450 g flour", write one row with the LOWER number as quantity, metric and spoons, and keep the range as written in the step that uses it. Never write one row for each end of a range, and never an average.
+- unit holds only the unit word. Never put a number or the rest of a range in it ("cloves", not "-3 cloves" or "2-3 cloves").
 - metric and spoons units MUST be canonical English: g, kg, ml, liter, cup, tbsp, tsp, pinch, clove, slice, can, package, stick, or "" for countable pieces (eggs).
 - metric — how a cook using a scale / measuring jug would measure this:
   - Solids, powders, pastes, butter, cheese, chocolate, meat, pasta, nuts, cocoa, spices, salt, baking powder/soda, honey, syrup → g or kg. NEVER milliliters.
@@ -165,7 +167,54 @@ export function normalizeDualIngredient(ingredient: DualIngredient): DualIngredi
 }
 
 export function mapDualIngredients(ingredients: DualIngredient[] | undefined): DualIngredient[] {
-  return (ingredients ?? []).map((ingredient) => normalizeDualIngredient(ingredient));
+  return joinSplitRanges((ingredients ?? []).map((ingredient) => normalizeDualIngredient(withoutRangeInUnit(ingredient))));
+}
+
+const NUMBER = String.raw`(?:\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)`;
+/** "-3 cloves" (the quantity is the range's start), or "2-3 cloves" (the whole range). */
+const RANGE_AT_START = new RegExp(`^\\s*(${NUMBER})?\\s*[-–—]\\s*(${NUMBER})(?![\\d/.,])\\s*`);
+
+function readNumber(text: string): number {
+  return text
+    .trim()
+    .replace(',', '.')
+    .replace(/\s*\/\s*/g, '/')
+    .split(/\s+/)
+    .reduce((sum, part) => {
+      const [top, bottom] = part.split('/').map(Number);
+      return sum + (bottom ? top / bottom : top);
+    }, 0);
+}
+
+/**
+ * The model sometimes leaves the rest of a range in the unit: 2 + "-3 cloves" for "2-3 cloves". It reads fine until
+ * the recipe is scaled ("4 -3 cloves"), so only the unit word is kept. A size that isn't this amount's range stays
+ * ("1" + "14-16 oz can").
+ */
+function withoutRangeInUnit(ingredient: DualIngredient): DualIngredient {
+  const unit = typeof ingredient.unit === 'string' ? ingredient.unit : '';
+  const quantity = Number(ingredient.quantity);
+  const match = RANGE_AT_START.exec(unit);
+  if (!match || !(quantity > 0)) return ingredient;
+  const start = match[1] === undefined ? quantity : readNumber(match[1]);
+  if (Math.abs(start - quantity) > 0.01 || readNumber(match[2]) <= quantity) return ingredient;
+  return { ...ingredient, unit: unit.slice(match[0].length) };
+}
+
+/**
+ * "2-3 onions" written as two rows, 2 onions and 3 onions (Dec 2026): the second row goes, or the shopping list adds
+ * them up to 5. Only for neighbours with the same name and unit, where the second amount is larger but at most double:
+ * the same ingredient in another part of the recipe sits further down, or has its own unrelated amount.
+ */
+function joinSplitRanges(ingredients: DualIngredient[]): DualIngredient[] {
+  const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return ingredients.filter((row, index) => {
+    const before = ingredients[index - 1];
+    if (!before || !(before.quantity > 0)) return true;
+    const sameRow =
+      sameText(before.name, row.name) && sameText(canonicalizeUnit(before.unit), canonicalizeUnit(row.unit));
+    return !(sameRow && row.quantity > before.quantity && row.quantity <= before.quantity * 2);
+  });
 }
 
 const METRIC_KEYS = new Set(['g', 'kg', 'ml', 'liter']);
