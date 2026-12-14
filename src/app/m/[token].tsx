@@ -21,7 +21,7 @@ import { openOriginal, originalLink } from '@/lib/openOriginal';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayedAmountIsPinch, displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
-import { alsoUsedIn, ingredientHeadings } from '@shared/lib/ingredientParts';
+import { alsoUsedIn, ingredientHeadings, repeatsInPlainList } from '@shared/lib/ingredientParts';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { courseName, eventDateText } from '@shared/lib/events/eventView';
 import { toPlanDate } from '@shared/lib/mealPlan/week';
@@ -163,6 +163,7 @@ function GuestRecipe({ recipe }: { recipe: NonNullable<GuestDish['recipe']> }) {
   const original = originalLink(source, recipe.original_url);
   const headings = ingredientHeadings(recipe.ingredients);
   const alsoIn = alsoUsedIn(recipe.ingredients);
+  const repeats = repeatsInPlainList(recipe.ingredients);
   return (
     <View style={{ gap: 12 }}>
       <Text variant="h3">{t('recipe.ingredients')}</Text>
@@ -170,12 +171,15 @@ function GuestRecipe({ recipe }: { recipe: NonNullable<GuestDish['recipe']> }) {
         rows={recipe.ingredients.map((row, index) => ({
           key: `${row.name}-${index}`,
           name: row.name,
-          amount: displayIngredientAmount(row, { system, language: unitLanguage, units }) || t('recipe.amountUnknown'),
+          amount:
+            displayIngredientAmount(row, { system, language: unitLanguage, units }) ||
+            (repeats[index].repeatOf === null ? t('recipe.amountUnknown') : ''),
           isPinch: displayedAmountIsPinch(row, { system }),
           avoid: null,
           updating: false,
           heading: headings[index],
           alsoIn: alsoIn[index],
+          ...repeats[index],
         }))}
         direction={direction}
         rowDirection={rowDirection}

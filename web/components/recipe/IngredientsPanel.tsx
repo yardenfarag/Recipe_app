@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
-import { alsoUsedInLabel, groupByHeading } from "@shared/lib/ingredientParts";
+import { alsoUsedInLabel, groupByHeading, repeatAmount } from "@shared/lib/ingredientParts";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
@@ -79,7 +79,7 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
       }),
     [display.ingredients, display.unitLanguage, recipe.servings, choices.servings, choices.system, avoid, units],
   );
-  const count = rows.length;
+  const count = rows.filter((row) => row.repeatOf === null).length;
   const amountsUpdating = isUpdating(actions, "ingredient_amounts");
 
   const swap = actions
@@ -219,10 +219,11 @@ function IngredientList({
   ticked: ReadonlySet<number>;
   onTick: (index: number, have: boolean) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const reveal = useIngredientReveal();
   const groupId = useId();
   const groups = groupByHeading(rows, rows.map((row) => row.heading));
+  const repeatsOf = (index: number) => rows.flatMap((row, at) => (row.repeatOf === index ? [{ row, index: at }] : []));
 
   return (
     <div
@@ -237,7 +238,8 @@ function IngredientList({
             </h3>
           ) : null}
           <ul dir={direction} aria-labelledby={group.heading ? `${groupId}-${groupIndex}` : undefined} className="col-span-full grid grid-cols-subgrid">
-            {group.rows.map(({ row, index }) => {
+            {group.rows.filter(({ row }) => row.repeatOf === null).map(({ row, index }) => {
+              const repeats = repeatsOf(index);
               const amount = row.amount || t("recipe.amountUnknown");
               const have = ticked.has(index);
               return (
@@ -249,7 +251,7 @@ function IngredientList({
                       checked={have}
                       data-track="recipe.ingredient.have"
                       aria-label={t("web.recipe.haveIt", { name: row.name })}
-                      onChange={(event) => onTick(index, event.target.checked)}
+                      onChange={(event) => [index, ...repeats.map((repeat) => repeat.index)].forEach((at) => onTick(at, event.target.checked))}
                       className="h-5 w-5"
                     />
                   </label>
@@ -269,20 +271,24 @@ function IngredientList({
                     {row.alsoIn.length > 0 ? <AlsoIn parts={row.alsoIn} /> : null}
                     {row.avoid ? <AvoidFlag kind={row.avoid} /> : null}
                   </span>
-                  {onSwap ? (
-                    <button
-                      type="button"
-                      data-track="recipe.ingredient.swap"
-                      dir={i18n.dir()}
-                      aria-haspopup="dialog"
-                      aria-label={t("a11y.swapIngredient", { name: row.name })}
-                      title={t("recipe.swapAction")}
-                      onClick={() => onSwap(index)}
-                      className="-my-1 grid h-9 w-9 place-items-center self-center rounded-[10px] text-muted transition-colors hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"
-                    >
-                      <ArrowLeftRight aria-hidden className="h-4 w-4" />
-                    </button>
-                  ) : null}
+                  {onSwap ? <SwapButton name={row.name} onClick={() => onSwap(index)} /> : null}
+                  {/* The same ingredient again in a recipe without headings: "+ 1 tbsp" under the first amount. */}
+                  {repeats.map(({ row: repeat, index: at }) =>
+                    repeat.amount || repeat.note ? (
+                      <Fragment key={repeat.key}>
+                        <span
+                          data-testid="ingredient-repeat"
+                          className={cn("col-start-2 pt-1 text-start text-[15px] font-bold tabular-nums text-primary-text md:text-base", have && "opacity-60")}
+                        >
+                          <bdi dir={amountDirection(repeat.amount, unitLanguage)}>{repeatAmount(repeat.amount, repeat.note)}</bdi>
+                        </span>
+                        <span className="min-w-0 pt-1 text-start text-sm text-muted">
+                          <bdi className={cn("[overflow-wrap:anywhere]", have && "line-through")}>{repeat.note}</bdi>
+                        </span>
+                        {onSwap ? <SwapButton name={repeat.name} onClick={() => onSwap(at)} /> : null}
+                      </Fragment>
+                    ) : null,
+                  )}
                 </li>
               );
             })}
@@ -290,6 +296,24 @@ function IngredientList({
         </Fragment>
       ))}
     </div>
+  );
+}
+
+function SwapButton({ name, onClick }: { name: string; onClick: () => void }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <button
+      type="button"
+      data-track="recipe.ingredient.swap"
+      dir={i18n.dir()}
+      aria-haspopup="dialog"
+      aria-label={t("a11y.swapIngredient", { name })}
+      title={t("recipe.swapAction")}
+      onClick={onClick}
+      className="-my-1 grid h-9 w-9 place-items-center self-center rounded-[10px] text-muted transition-colors hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"
+    >
+      <ArrowLeftRight aria-hidden className="h-4 w-4" />
+    </button>
   );
 }
 

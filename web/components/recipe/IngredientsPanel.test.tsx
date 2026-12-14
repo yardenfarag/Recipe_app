@@ -187,6 +187,34 @@ describe("IngredientsPanel", () => {
     expect(screen.getAllByRole("checkbox").map((box) => (box as HTMLInputElement).checked)).toEqual([false, false, true]);
   });
 
+  it("lists a repeat once when the recipe has no parts, with the further amount under it and no sum", () => {
+    const plain = [ing("soy sauce, divided", 1, "cup"), ing("beef", 500, "g"), ing("Soy sauce (for marinade)", 0.5, "cup"), ing("salt", 0, ""), ing("salt", 0, ""), ing("gochujang", 1.5, "tbsp"), ing("gochujang", 0.5, "tbsp")];
+    const display = makeDisplay({ ingredients: plain });
+    const actions = fakeActions(display);
+    const choices: ReadingChoices = { servings: 4, onServingsChange: vi.fn(), system: "original", onSystemChange: vi.fn() };
+    render(
+      <I18nextProvider i18n={i18n}>
+        <RecipeActionsContext value={actions}>
+          <IngredientsPanel display={display} choices={choices} avoid={null} />
+        </RecipeActionsContext>
+      </I18nextProvider>,
+    );
+    const rows = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(rows).toHaveLength(4);
+    expect(screen.getByText("4 items")).toBeDefined();
+    expect(rows[0].textContent).toBe("1 cupsoy sauce, divided½ cupfor marinade");
+    expect(rows[3].textContent).toBe("1½ tbspgochujang+ ½ tbsp");
+    // A repeat with no amount and no note adds nothing.
+    expect(screen.getAllByTestId("ingredient-repeat")).toHaveLength(2);
+
+    // One tick covers both, and each amount can still be swapped on its own.
+    fireEvent.click(within(rows[0]).getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /shopping list|add/i }));
+    expect(actions.open).toHaveBeenLastCalledWith({ kind: "list", servings: 4, have: [0, 2] });
+    fireEvent.click(within(rows[0]).getAllByRole("button")[1]);
+    expect(actions.open).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "swap", target: expect.objectContaining({ index: 2 }) }));
+  });
+
   it("flags allergies and dislikes on their rows", () => {
     renderPanel({ avoid: { allergies: [], dislikes: [], byIngredient: ["allergy", null, "dislike", null] } });
     const rows = within(screen.getByRole("list")).getAllByRole("listitem");

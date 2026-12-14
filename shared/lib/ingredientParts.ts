@@ -4,7 +4,8 @@ import type { Ingredient } from '../types/recipe';
 /**
  * A recipe made of parts ("For the dough", "For the sauce") lists its ingredients under headings. Each row carries
  * its heading as `part`; a recipe with one plain list has none. Every part stays complete, so the same ingredient can
- * be listed twice, and its first row says where else it is used.
+ * be listed twice, and its first row says where else it is used. In a plain list the repeat is shown under the first
+ * row instead, as "+ 1 tbsp" (repeatsInPlainList, repeatAmount).
  */
 
 type PartRow = Pick<Ingredient, 'name' | 'part'>;
@@ -50,6 +51,50 @@ export function alsoUsedIn(ingredients: readonly PartRow[]): string[][] {
     else if (part && part !== parts[first] && !also[first].includes(part)) also[first].push(part);
   });
   return also;
+}
+
+export type Repeat = {
+  /** The earlier row that names the same ingredient: this one is shown under it. Null for a row of its own. */
+  repeatOf: number | null;
+  /** What this row's name adds to that one's: "for marinade" in "soy sauce (for marinade)". */
+  note: string | null;
+};
+
+/**
+ * In a recipe without headings nothing says why an ingredient is listed twice, so the list shows it once, with each
+ * further amount under the first. The amounts are never added up: "soy sauce, divided" may already count the "soy
+ * sauce (for marinade)" below it. A recipe with headings keeps every row where its part needs it.
+ */
+export function repeatsInPlainList(ingredients: readonly PartRow[]): Repeat[] {
+  const plain = partOfEachRow(ingredients).every((part) => part === null);
+  const firstRow = new Map<string, number>();
+  return ingredients.map((ingredient, index) => {
+    const name = ingredient.name ?? '';
+    const key = sharedKey(name);
+    const first = plain && key ? firstRow.get(key) : undefined;
+    if (first === undefined) {
+      if (key) firstRow.set(key, index);
+      return { repeatOf: null, note: null };
+    }
+    const note = noteOf(name);
+    return { repeatOf: first, note: note === noteOf(ingredients[first].name ?? '') ? null : note };
+  });
+}
+
+/**
+ * The amount of a repeat as shown under the first: "+ 1 tbsp". One with a note ("½ cup", "for marinade") has no plus,
+ * because it can be a share of the amount above it.
+ */
+export function repeatAmount(amount: string, note: string | null): string {
+  return amount && !note ? `+ ${amount}` : amount;
+}
+
+/** The words after the ingredient itself: "minced" in "garlic, minced", "for frying" in "oil (for frying)". */
+function noteOf(name: string): string | null {
+  const start = name.search(/[,،(]/);
+  if (start < 0) return null;
+  const rest = name.slice(start + 1).trim();
+  return (name[start] === '(' ? rest.replace(/\)$/, '') : rest).trim() || null;
 }
 
 /** "For the chicken", "Para el pollo", "Для курицы": reads on from "also". */
