@@ -103,6 +103,7 @@ import {
   patchedFields,
   withoutPlaceholderCalories,
 } from '../_shared/recipes/enrich/missingEstimates.ts';
+import { needsParts, withParts, workOutParts } from '../_shared/recipes/enrich/workOutParts.ts';
 import { estimateRecipeFields } from '../_shared/recipes/recipeEstimates.ts';
 import {
   createAuthedSupabase,
@@ -998,7 +999,27 @@ async function extractRecipe(
             metadata: { estimates_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
           };
         });
-    const [{ appliances, metadata: applianceMetadata }, estimates] = await timer.time('enrich_ms', () =>
+    // An ingredient listed twice without headings ("olive oil" again further down) gets the headings the source left
+    // out. Out of time or a failed call, and the apps list the repeat under the first.
+    const workingOutParts: Promise<{ ingredients: typeof llmRecipe.ingredients; metadata: Record<string, unknown> }> =
+      isPartial || appliancesMs < MIN_APPLIANCES_MS || !needsParts(llmRecipe.ingredients)
+        ? Promise.resolve({ ingredients: llmRecipe.ingredients, metadata: {} })
+        : workOutParts(llmRecipe, { timeoutMs: Math.min(15_000, appliancesMs) })
+          .then(({ parts, usage }) => {
+            if (usage) usages.push(usage);
+            return {
+              ingredients: parts ? withParts(llmRecipe.ingredients, parts) : llmRecipe.ingredients,
+              metadata: { parts_worked_out: parts !== null },
+            };
+          })
+          .catch((error) => {
+            console.warn('[extract-recipe] ingredient parts failed', error);
+            return {
+              ingredients: llmRecipe.ingredients,
+              metadata: { parts_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
+            };
+          });
+    const [{ appliances, metadata: applianceMetadata }, estimates, withHeadings] = await timer.time('enrich_ms', () =>
       Promise.all([
         isPartial
           ? { appliances: null, metadata: {} }
@@ -1008,6 +1029,7 @@ async function extractRecipe(
               timeoutMs: Math.min(15_000, Math.floor(appliancesMs / 2)),
             }),
         estimating,
+        workingOutParts,
       ]));
     const estimatedFields: string[] = patchedFields(estimates.patch);
 
@@ -1029,7 +1051,7 @@ async function extractRecipe(
       // The apps save the recipe as it comes back, so a drawn cover keeps its "AI image" mark.
       ...(imageGenerated ? { image_generated: true } : {}),
       source_video_url: sourceVideoUrl,
-      ingredients: llmRecipe.ingredients,
+      ingredients: withHeadings.ingredients,
       instructions: llmRecipe.instructions,
       servings: llmRecipe.servings > 0 ? llmRecipe.servings : 1,
       calories: normalizeStoredCalories(
@@ -1211,6 +1233,7 @@ async function extractRecipe(
         ...textMetadata(recipeText),
         ...applianceMetadata,
         ...estimates.metadata,
+        ...withHeadings.metadata,
         ...coverMetadata,
         ...readMetadata,
         ...timer.metadata(),
