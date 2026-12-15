@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import type { CardSave } from "@shared/lib/hubSaves";
 import { isOwnVersion } from "@shared/lib/ownVersion";
+import { photoZoom } from "@shared/lib/photoZoom";
 import { recipeCover } from "@shared/lib/recipeCover";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -19,7 +20,7 @@ import { cn } from "@/lib/cn";
 
 export type RecipeCardProps = {
   recipe: Recipe;
-  /** `grid`: a glass photo card. `list`: a compact row with a thumbnail. */
+  /** `grid`: a tall photo with the name on it. `list`: a compact row with a thumbnail. */
   variant?: "grid" | "list";
   /** The heart, when the card may be favorited. */
   onToggleFavorite?: (recipe: Recipe) => void;
@@ -38,38 +39,48 @@ export type RecipeCardProps = {
   flag?: { kind: "allergy" | "dislike"; text: string; label: string };
 };
 
-// A 44 px target around a 34 px glass circle, at the top end of the photo.
-const onPhoto = "group/round absolute end-px top-px z-10 grid h-11 w-11 place-items-center rounded-full";
-const round =
-  "grid h-[34px] w-[34px] place-items-center rounded-full border border-glass-edge bg-glass-strong text-text transition-transform group-active/round:scale-90";
+// A 44 px target at the top end of the photo: around the bare heart, or a 34 px dark circle (the Hub's save button).
+const onPhoto = "group/round absolute end-0.5 top-0.5 z-10 grid h-11 w-11 place-items-center rounded-full text-on-scrim";
+const round = "grid h-[34px] w-[34px] place-items-center rounded-full transition-transform group-active/round:scale-90";
 const inRow = "relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-btn transition-colors active:scale-95";
 
+/** The card's width divided by its height, and how much of the height the photo takes. */
+const CARD = { ratio: 0.7, photo: 0.88 } as const;
+
 /**
- * The colour of the glass: one blurred copy of the photo behind the photo itself, and one turned upside down from its
- * bottom edge on, so the colours carry on under the words. One filter over both, and the same small file the card
- * already shows, so it costs no extra download.
+ * The shade under the words. `tint` is the pack's scrim over a blurred copy of the photo; `underWords` is how strong
+ * the shade is where the words start. RecipeCard.test.tsx checks that words read on it over any photo.
  */
-function GlassBack({ url }: { url: string | null }) {
-  if (!url) return <span aria-hidden className="absolute inset-0 -z-10 bg-linear-to-br from-[var(--c-orb-a)] via-[var(--c-orb-c)] to-[var(--c-orb-b)]" />;
+export const SHADE = { tint: 0.84, underWords: 0.86 } as const;
+
+/** In pixels from the top of the fade, which is 88 px, so the words read however many lines they take. */
+const FADE = `linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.1) 26px, rgb(0 0 0 / 0.36) 49px, rgb(0 0 0 / 0.66) 70px, rgb(0 0 0 / ${SHADE.underWords}) 88px, #000 112px)`;
+
+/**
+ * What the photo fades into: a dark shade of its own colours, from a blurred copy of the same small file, so it costs
+ * no extra download. The phone works out one colour for it instead (src/lib/photoShade.ts).
+ */
+function PhotoShade({ url }: { url: string | null }) {
   return (
-    <span aria-hidden className="pointer-events-none absolute -inset-6 -z-10 block overflow-hidden blur-[16px] saturate-[1.35]">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" loading="lazy" decoding="async" className="block aspect-[1.36] w-full object-cover" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" loading="lazy" decoding="async" className="-mt-3.5 block aspect-[1.36] w-full -scale-y-100 object-cover" />
+    <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 block overflow-hidden" style={{ maskImage: FADE, WebkitMaskImage: FADE }}>
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" loading="lazy" decoding="async" className="absolute -inset-10 h-[calc(100%+5rem)] w-[calc(100%+5rem)] max-w-none object-cover blur-[24px] saturate-150" />
+      ) : null}
+      <span className="absolute inset-0 bg-scrim" style={{ opacity: url ? SHADE.tint : 1 }} />
     </span>
   );
 }
 
 /**
- * One recipe, as a glass card or a row (PIN-226): the photo, the name, the time, and the heart and "…" (or, in the
- * Hub, a save button). The whole card is one link to the recipe, so it opens in a new tab with a middle-click and is
- * one stop for a screen reader; the buttons sit above that link. Shared by the Library and the Hub.
+ * One recipe, as a photo card or a row: the photo, the name, the time, and the heart and "…" (or, in the Hub, a save
+ * button). The whole card is one link to the recipe, so it opens in a new tab with a middle-click and is one stop for
+ * a screen reader; the buttons sit above that link. Shared by the Library and the Hub.
  *
- * Every card is the same size: the name always takes two lines' room. The words sit on `glass-strong`, which reads at
- * AA over any photo in every theme pack (themes.test.ts). One or two small marks may sit on the photo: "AI image", so a
- * drawn picture is never taken for a real one; foods the cook avoids (the Hub); and "Your version", on a saved recipe
- * that was adapted, remixed or edited.
+ * The card is a tall photo, since most covers are tall video frames. It fades at the bottom into a dark shade of its
+ * own colours, the same in light and dark, and the words sit there. Small marks may sit at the top of the photo: "AI
+ * image", so a drawn picture is never taken for a real one; foods the cook avoids (the Hub); and "Your version", on a
+ * saved recipe that was adapted, remixed or edited.
  */
 function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, save, href, trackId = "library.recipe", flag }: RecipeCardProps) {
   const { t } = useTranslation();
@@ -86,9 +97,10 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
 
   const hasPicture = Boolean(cover.url) && cover.url !== failedPicture;
   const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(hasPicture ? cover.url : null);
-  const aiMark = hasPicture && cover.generated ? <AiImageMark size={list ? "sm" : "md"} className={list ? undefined : "top-2 bottom-auto md:top-2 md:bottom-auto"} /> : null;
+  const aiMark = hasPicture && cover.generated ? <AiImageMark size={list ? "sm" : "md"} className={list ? undefined : "start-2.5 top-2.5 bottom-auto md:start-2.5 md:bottom-auto"} /> : null;
+  const zoom = hasPicture && cover.url && !cover.own && !cover.generated ? photoZoom(cover.url, list ? 1 : CARD.ratio / CARD.photo) : 1;
   const picture = hasPicture ? (
-    <>
+    <span className="block h-full w-full" style={zoom === 1 ? undefined : { transform: `scale(${zoom})` }}>
       {photoLoaded ? null : <span aria-hidden className="absolute inset-0 bg-element motion-safe:animate-pulse" />}
       {/* Our own copies, sized at import (PIN-176); resizing per screen would need a paid image service (ADR 027). */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -105,10 +117,10 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
           photoLoaded ? "opacity-100" : "opacity-0",
         )}
       />
-    </>
+    </span>
   ) : (
-    <span className={cn("grid h-full w-full place-items-center text-primary-text", list ? "bg-element" : "bg-surface/60")}>
-      <CookieMark size={list ? 28 : 44} />
+    <span className={cn("grid h-full w-full place-items-center", list ? "bg-element text-primary-text" : "pb-12 text-scrim-primary")}>
+      <CookieMark size={list ? 28 : 52} />
     </span>
   );
 
@@ -122,7 +134,10 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
       className={list ? cn(inRow, "hover:bg-element") : onPhoto}
     >
       <span className={list ? undefined : round}>
-        <Heart aria-hidden className={cn("h-5 w-5", isFavorite && "fill-current", list && (isFavorite ? "text-primary-text" : "text-muted"))} />
+        <Heart
+          aria-hidden
+          className={cn(isFavorite && "fill-current", list ? cn("h-5 w-5", isFavorite ? "text-primary-text" : "text-muted") : "h-[23px] w-[23px] drop-shadow-sm")}
+        />
       </span>
     </button>
   ) : null;
@@ -133,7 +148,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
       <span
         className={cn(
           list ? "grid h-11 w-11 place-items-center rounded-btn" : round,
-          saved ? "bg-primary text-on-primary" : list && "bg-element text-primary-text",
+          saved ? "bg-primary text-on-primary" : list ? "bg-element text-primary-text" : "bg-scrim/70",
         )}
       >
         <Icon aria-hidden className="h-5 w-5" strokeWidth={saved ? 2.8 : 2.4} />
@@ -165,7 +180,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
           type="button"
           data-track={`${trackId}.more`}
           aria-label={t("a11y.recipeActionsFor", { name: title })}
-          className={cn(inRow, list ? "text-muted hover:bg-element hover:text-text data-[state=open]:bg-element" : "text-text hover:bg-glass data-[state=open]:bg-glass")}
+          className={cn(inRow, list ? "text-muted hover:bg-element hover:text-text data-[state=open]:bg-element" : "text-on-scrim hover:bg-on-scrim/15 data-[state=open]:bg-on-scrim/15")}
         >
           <MoreVertical aria-hidden className="h-5 w-5" />
         </button>
@@ -177,7 +192,11 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
     <Link
       href={href ?? `/recipe/${recipe.id}`}
       data-track={`${trackId}.open`}
-      className="rounded-md outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-[''] focus-visible:after:ring-3 focus-visible:after:ring-primary focus-visible:after:ring-inset"
+      className={cn(
+        "rounded-md outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']",
+        // In the grid the card draws the focus ring, around itself: on the photo no one colour would show.
+        list && "focus-visible:after:ring-3 focus-visible:after:ring-primary focus-visible:after:ring-inset",
+      )}
     >
       {title}
     </Link>
@@ -204,7 +223,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
       data-testid="own-version"
       className={cn(
         "w-fit max-w-full truncate text-xs leading-tight font-semibold",
-        list ? "text-primary-text" : "rounded-full border border-glass-edge bg-glass-strong px-2 py-1 text-text",
+        list ? "text-primary-text" : "rounded-full bg-scrim/70 px-2 py-1 text-on-scrim",
       )}
     >
       {t("madeYours.yourVersion")}
@@ -241,29 +260,39 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
     );
   }
 
+  const corner = heart ?? saveButton;
+  const marks = flagMark ?? ownMark;
   return (
-    <article className="group relative isolate overflow-hidden rounded-[23px] bg-element shadow-glass [content-visibility:auto] [contain-intrinsic-size:auto_260px]">
-      <GlassBack url={hasPicture && photoLoaded ? (cover.url ?? null) : null} />
-      <div className="bg-glass p-1.5 pb-0">
-        <div className="relative aspect-[1.36] overflow-hidden rounded-[17px]">
-          {picture}
-          {aiMark}
-          {flagMark || ownMark ? <div className="pointer-events-none absolute inset-x-2 bottom-2">{flagMark ?? ownMark}</div> : null}
-          {heart}
-          {saveButton}
-        </div>
+    <article
+      style={{ aspectRatio: CARD.ratio }}
+      className={cn(
+        "group relative isolate flex flex-col justify-end overflow-hidden rounded-[26px] bg-scrim text-on-scrim",
+        "outline-primary has-[h3_a:focus-visible]:outline-3 has-[h3_a:focus-visible]:outline-offset-2",
+        "[content-visibility:auto] [contain-intrinsic-size:auto_260px]",
+      )}
+    >
+      <div className="absolute inset-x-0 top-0 -z-20 overflow-hidden" style={{ height: `${CARD.photo * 100}%` }}>
+        {picture}
       </div>
-      {/* The tint is at full strength before the first letter, so the name reads over any photo. */}
-      <div className="bg-linear-to-b from-glass to-glass-strong to-[10px] ps-4 pe-1 pt-3 pb-1">
-        <h3 title={title} className="line-clamp-2 h-11 pe-2 text-base leading-[22px] font-medium text-text [overflow-wrap:anywhere] md:text-[17px]">
+      {/* Behind the heart and the marks, so they show on a pale photo. */}
+      {hasPicture ? <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-19 bg-linear-to-b from-scrim/50 via-scrim/20 to-transparent" /> : null}
+      {aiMark}
+      {marks ? (
+        <div className={cn("pointer-events-none absolute top-3", aiMark ? "start-11" : "start-3", corner ? "end-12" : "end-3")}>{marks}</div>
+      ) : null}
+      {corner}
+      <div className="relative px-3.5 pt-22 pb-1">
+        <PhotoShade url={hasPicture && photoLoaded ? (cover.url ?? null) : null} />
+        <h3 title={title} className="line-clamp-2 text-base leading-5 font-semibold [overflow-wrap:anywhere] rtl:leading-[22px] md:text-[17px] md:leading-[22px]">
           {link}
         </h3>
-        <div className="flex h-10 items-center justify-between">
-          <span className="truncate text-sm text-text">{time}</span>
-          {more ? <span className="-my-0.5">{more}</span> : null}
-        </div>
+        <p className="flex h-9 items-center pe-8 text-[13px] font-medium text-on-scrim-muted">
+          <span className="truncate">{time}</span>
+        </p>
       </div>
-      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[23px] border-[1.5px] border-glass-edge" />
+      {more ? <div className="absolute end-0 bottom-0">{more}</div> : null}
+      {/* Keeps a dark card apart from a dark page. */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[26px] border border-on-scrim/10" />
     </article>
   );
 }

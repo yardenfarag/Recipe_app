@@ -7,6 +7,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { usePhotoColors, withAlpha } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { recipeImageSource } from '@/lib/recipeImageSource';
+import { photoZoom } from '@shared/lib/photoZoom';
 
 type RecipeImageProps = {
   uri: string;
@@ -33,18 +34,6 @@ const VARIANT_DEFAULT_RADIUS = {
   compact: 16,
   hero: 0,
 } as const;
-
-const VIDEO_RATIO = 9 / 16;
-
-/**
- * How far to zoom a picture. Only YouTube's covers have bars: a Short sits in a wide picture with dimmed sides, and an
- * old cover has black above and below. The zoom is just enough for the part between the bars to fill the frame. Every
- * other picture is shown as it is: TikTok, Instagram and Facebook covers are tall frames with no bars.
- */
-export function photoZoom(uri: string, ratio: number): number {
-  if (!/^https?:\/\/[^/]*\bytimg\.com\//i.test(uri)) return 1;
-  return Math.min(2, Math.max(4 / 3, ratio / VIDEO_RATIO));
-}
 
 /** A recipe's picture, cropped to its frame. */
 export function RecipeImage({

@@ -134,7 +134,7 @@ test("sign-in page", async ({ browser }) => {
   }
 });
 
-/** Real food photos from the website, so the glass cards are judged on the kind of picture they get. */
+/** Real food photos from the website, so the cards are judged on the kind of picture they get. */
 const FOOD = ["breakfast", "chicken", "desserts", "salads", "soups", "vegan"].map(
   (name) => `data:image/webp;base64,${readFileSync(path.join(__dirname, `../../landing/topics/${name}.webp`)).toString("base64")}`,
 );
@@ -412,9 +412,9 @@ test("snap, list, hub and settings", async ({ browser }) => {
     { name: "olive oil", checked: true },
   ]);
   await resetHub([
-    { name: "Crispy smashed potatoes", platform: "tiktok", save_count: 41, tags: ["dinner"] },
-    { name: "Miso ramen", platform: "youtube", save_count: 22, tags: ["soup"] },
-    { name: "Lemon olive oil cake", platform: "instagram", save_count: 9, tags: ["dessert"] },
+    { name: "Crispy smashed potatoes", platform: "tiktok", save_count: 41, tags: ["dinner"], image_url: picture(1) },
+    { name: "Miso ramen", platform: "youtube", save_count: 22, tags: ["soup"], image_url: picture(4) },
+    { name: "Lemon olive oil cake", platform: "instagram", save_count: 9, tags: ["dessert"], image_url: picture(2) },
     { name: "One-pan gnocchi", platform: "web", save_count: 5, tags: ["dinner"] },
   ]);
   for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
@@ -901,9 +901,9 @@ test("every theme pack on the main screens", async ({ browser }) => {
   const [pasta] = await resetLibrary([{ ...RECIPE, createdSecondsAgo: 1 }, ...LIBRARY.map((recipe, index) => ({ ...recipe, createdSecondsAgo: index + 2 }))]);
   await resetShoppingList([{ name: "eggs", checked: true }, { name: "crushed tomatoes" }, { name: "feta" }, { name: "parsley" }, { name: "pita" }]);
   await resetHub([
-    { name: "Crispy smashed potatoes", platform: "tiktok", save_count: 41, tags: ["dinner"] },
-    { name: "Miso ramen", platform: "youtube", save_count: 22, tags: ["soup"] },
-    { name: "Lemon olive oil cake", platform: "instagram", save_count: 9, tags: ["dessert"] },
+    { name: "Crispy smashed potatoes", platform: "tiktok", save_count: 41, tags: ["dinner"], image_url: picture(1) },
+    { name: "Miso ramen", platform: "youtube", save_count: 22, tags: ["soup"], image_url: picture(4) },
+    { name: "Lemon olive oil cake", platform: "instagram", save_count: 9, tags: ["dessert"], image_url: picture(2) },
   ]);
   const screens = [
     ["library", "/app"],
