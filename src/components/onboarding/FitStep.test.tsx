@@ -20,7 +20,7 @@ vi.mock('@/hooks/useMeasurementPreference', () => ({ useMeasurementPreference: (
 vi.mock('@/hooks/useUnitSystemPreference', () => ({ useUnitSystemPreference: () => ({ units: 'us' }) }));
 vi.mock('@/components/RecipeImage', () => ({ RecipeImage: () => null }));
 vi.mock('@/components/CookieMark', () => ({ CookieMark: () => null }));
-vi.mock('@/lib/recipeImageSource', () => ({ recipeImageSource: () => null }));
+vi.mock('@/lib/photoShade', () => ({ usePhotoShade: () => null }));
 // The animation isn't under test: it ends on the swap's plain words.
 vi.mock('@/components/recipe/SwapMoment', async () => {
   const { Text } = await import('react-native');
@@ -41,7 +41,15 @@ vi.mock('react-native-reanimated', async () => {
   const { View } = await import('react-native');
   const entering: Record<string, () => unknown> = {};
   for (const step of ['duration', 'delay', 'springify', 'damping', 'stiffness']) entering[step] = () => entering;
-  return { default: { View }, FadeInDown: entering, useReducedMotion: () => true };
+  return {
+    default: { View },
+    Easing: { out: () => undefined, cubic: undefined },
+    FadeInDown: entering,
+    useAnimatedStyle: () => ({}),
+    useReducedMotion: () => true,
+    useSharedValue: (value: number) => ({ value }),
+    withTiming: (value: number) => value,
+  };
 });
 vi.mock('expo-image', async () => {
   const { View } = await import('react-native');

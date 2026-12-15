@@ -7,7 +7,7 @@ import { HERO_OVERLAP, HERO_TOP_ROW_OFFSET } from '@/components/recipe/RecipeHer
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { Tile } from '@/components/ui/Tile';
 import { CARD, ROW } from '@/components/RecipeCard';
-import { HAIRLINE, Radii } from '@/components/ui/tokens';
+import { Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 
 /**
@@ -29,7 +29,6 @@ export function RecipeCardsSkeleton({
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
-  const { colors } = useThemePreference();
   return (
     <SkeletonGroup label={label ?? t('a11y.loadingRecipes')} style={style}>
       {columns > 1 ? (
@@ -37,24 +36,7 @@ export function RecipeCardsSkeleton({
           {times(3, (row) => (
             <View key={row} style={{ flexDirection: 'row', gap: 12 }}>
               {times(columns, (column) => (
-                <View
-                  key={column}
-                  style={{
-                    flex: 1,
-                    borderRadius: CARD.radius,
-                    borderWidth: HAIRLINE,
-                    borderColor: colors.border,
-                    backgroundColor: colors.surface,
-                    padding: CARD.frame,
-                  }}
-                >
-                  <Skeleton radius={CARD.photoRadius} style={{ aspectRatio: CARD.photoRatio }} />
-                  <View style={{ height: 88, gap: 8, paddingTop: 14, paddingHorizontal: 8 }}>
-                    <Skeleton height={14} width="85%" />
-                    <Skeleton height={14} width="50%" />
-                    <Skeleton height={12} width="30%" style={{ marginTop: 10 }} />
-                  </View>
-                </View>
+                <Skeleton key={column} radius={CARD.radius} style={{ flex: 1, aspectRatio: CARD.ratio }} />
               ))}
             </View>
           ))}

@@ -51,11 +51,22 @@ describe('RecipeImage', () => {
     expect(screen.getByLabelText('Leek soup, AI image')).toBeTruthy();
   });
 
-  it('leaves a photo unmarked, decorative and zoomed past video bars', async () => {
+  it('leaves a photo unmarked, decorative and whole', async () => {
     await render(<RecipeImage uri="https://example.com/soup.jpg" />);
     expect(screen.queryByTestId('ai-image-mark', { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByLabelText('AI image')).toBeNull();
-    expect(scaleOf()).toBe(2);
+    expect(scaleOf()).toBe(1);
+  });
+
+  it.each([
+    // A Short is 9:16 in the middle of a 16:9 cover, so the zoom fills the frame with it.
+    ['a tall card', 0.8, 0.8 / (9 / 16)],
+    // At least enough for the black above and below an old 4:3 cover.
+    ['a very tall frame', 0.5, 4 / 3],
+    ['a wide frame', 16 / 9, 2],
+  ])('zooms a YouTube cover past its bars in %s', async (_frame, ratio, zoom) => {
+    await render(<RecipeImage uri="https://i.ytimg.com/vi/abc/maxresdefault.jpg" ratio={ratio} />);
+    expect(scaleOf()).toBeCloseTo(zoom);
   });
 
   it('shows the cook’s own photo whole', async () => {
