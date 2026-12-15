@@ -77,6 +77,25 @@ test("the filters narrow the list, the button counts them, and the address keeps
   await expect(cards(page).first()).toContainText("Miso Soup");
 });
 
+test("the filter for your versions keeps the marked cards, and says how to get one when there is none", async ({ page }) => {
+  await openLibrary(page, [
+    ...KITCHEN,
+    { title: "Oat Pancakes", adapted: { summary: "Dairy-free", ingredients: [{ name: "milk", quantity: 1, unit: "cup" }] }, createdSecondsAgo: 6 },
+  ]);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page.getByRole("checkbox", { name: "Your versions" }).check();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page).first()).toContainText("Oat Pancakes");
+  await expect(cards(page).first()).toContainText("Your version");
+  await expect(page).toHaveURL(/\?quick=ownVersion$/);
+
+  await resetLibrary(KITCHEN);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Make a recipe yours" })).toBeVisible();
+  await page.locator("#main").getByRole("button", { name: "Show all recipes" }).click();
+  await expect(cards(page)).toHaveCount(5);
+});
+
 test("a card has the name and the time, and not where it came from or what it costs", async ({ page }) => {
   await openLibrary(page);
   const soup = cards(page).filter({ hasText: "Miso Soup" });

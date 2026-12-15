@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { isOwnVersion } from './ownVersion';
 import {
   applyQuickFilters,
   filterAndSortRecipes,
@@ -180,6 +181,37 @@ describe('quick filters', () => {
   it('most of it at home uses the pantry, and lets everything through until that is read', () => {
     expect(applyQuickFilters(library, ['atHome'], (recipe) => recipe.id === 'untimed').map((r) => r.id)).toEqual(['untimed']);
     expect(ids(['atHome'])).toHaveLength(4);
+  });
+
+  it('your versions are exactly the recipes whose card carries the mark', () => {
+    const yesNo = [true, false, undefined];
+    const all = yesNo.flatMap((own_version) =>
+      // A recipe adapted before the `own_version` column existed has only the summary.
+      ['Dairy-free', undefined].flatMap((kitchen_adapted_summary) =>
+        (['web', 'manual', undefined] as const).map((extraction_source) =>
+          mockRecipe({
+            id: [own_version, kitchen_adapted_summary, extraction_source].join('/'),
+            title: 'Pasta',
+            own_version,
+            kitchen_adapted_summary,
+            extraction_source,
+          }),
+        ),
+      ),
+    );
+    const shown = applyQuickFilters(all, ['ownVersion']).map((r) => r.id);
+    expect(shown).toEqual(all.filter(isOwnVersion).map((r) => r.id));
+    expect(shown).toContain('/Dairy-free/web');
+    expect(shown).toContain('true//');
+    expect(shown.filter((id) => id.includes('manual') || id === '//web')).toEqual([]);
+  });
+
+  it('your versions work together with search and the other filters', () => {
+    const mine = library.map((recipe) => ({ ...recipe, own_version: recipe.id !== 'slow-vegan' }));
+    const found = filterAndSortRecipes(mine, { searchQuery: 'veg' });
+    expect(applyQuickFilters(found, ['ownVersion']).map((r) => r.id)).toEqual(['quick-veg']);
+    expect(applyQuickFilters(mine, ['ownVersion', 'neverCooked']).map((r) => r.id)).toEqual(['quick-veg', 'untimed']);
+    expect(parseQuickFilters('ownVersion,veggie')).toEqual(['veggie', 'ownVersion']);
   });
 
   it('turns on and off', () => {

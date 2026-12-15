@@ -13,10 +13,11 @@ import {
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
-import { FieldInput } from '@/components/text-input';
+import { FieldInput, TextField } from '@/components/text-input';
 import { RecipeImage } from '@/components/RecipeImage';
 import { Screen } from '@/components/Screen';
 import { SelectRecipesList } from '@/components/SelectRecipesList';
+import { SettingsSwitchRow } from '@/components/SettingsSwitchRow';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { EmptyState, ErrorState } from '@/components/ui/States';
@@ -24,28 +25,42 @@ import { Text } from '@/components/ui/Text';
 import { Tile, TileLabel } from '@/components/ui/Tile';
 import { HAIRLINE } from '@/components/ui/tokens';
 import { FormContentWidth } from '@/constants/theme';
+import { useAuth } from '@/hooks/useAuth';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCollections } from '@/hooks/useCollections';
+import { useHousehold } from '@/hooks/useHousehold';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useMeasurementPreference } from '@/hooks/useMeasurementPreference';
 import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { useRecipes } from '@/hooks/useRecipes';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
-import { isRtlAppLanguage } from '@shared/lib/appLanguages';
+import { cookbookPageSizeForLocale } from '@shared/lib/cookbook/buildCookbookHtml';
 import {
-  buildCookbookHtml,
-  cookbookPageSizeForLocale,
-  toCookbookHtmlRecipe,
-} from '@shared/lib/cookbook/buildCookbookHtml';
-import { cookbookNutritionLabel } from '@shared/lib/cookbook/cookbookDocument';
+  buildCookbookDocument,
+  COOKBOOK_NAME_MAX,
+  hasCookNotes,
+  suggestCookName,
+} from '@shared/lib/cookbook/cookbookDocument';
 import { embedRecipeImages } from '@/lib/cookbook/embedRecipeImages';
 import { exportCookbookPdf } from '@/lib/cookbook/exportCookbookPdf';
 import { recipeCover } from '@shared/lib/recipeCover';
 import { translateAppError } from '@shared/lib/translateAppError';
-import type { Platform as RecipePlatform } from '@shared/types/recipe';
 
 const STEPS = 3;
+
+/** The name Pinch already has for the cook, to suggest for the cover. Empty until it is known, and without one. */
+function useSuggestedCookName(): string {
+  const { user } = useAuth();
+  const { household, status } = useHousehold();
+  // Waits for the household, so the name doesn't change under the reader.
+  if (!user || status === 'loading') return '';
+  const meta = (user.user_metadata ?? {}) as { full_name?: unknown; name?: unknown };
+  return suggestCookName({
+    householdName: household?.members.find((member) => member.isMe)?.displayName,
+    accountName: meta.full_name ?? meta.name,
+  });
+}
 
 export default function CookbookScreen() {
   const { t } = useTranslation();
@@ -59,6 +74,11 @@ export default function CookbookScreen() {
 
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState(t('cookbook.defaultTitle'));
+  /** Null until the cook types one: the name Pinch has for them shows. */
+  const [cookName, setCookName] = useState<string | null>(null);
+  const suggestedName = useSuggestedCookName();
+  const shownName = cookName ?? suggestedName;
+  const [includeNotes, setIncludeNotes] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -73,19 +93,6 @@ export default function CookbookScreen() {
         .map((id) => recipes.find((recipe) => recipe.id === id))
         .filter((recipe): recipe is NonNullable<typeof recipe> => Boolean(recipe)),
     [recipes, selectedIds],
-  );
-
-  const platformLabels = useMemo(
-    (): Partial<Record<RecipePlatform, string>> => ({
-      youtube: t('cookbook.platformYoutube'),
-      instagram: t('cookbook.platformInstagram'),
-      tiktok: t('cookbook.platformTiktok'),
-      facebook: t('cookbook.platformFacebook'),
-      pinterest: t('cookbook.platformPinterest'),
-      web: t('cookbook.platformWeb'),
-      photo: t('cookbook.platformPhoto'),
-    }),
-    [t],
   );
 
   function moveSelected(index: number, direction: -1 | 1) {
@@ -133,34 +140,18 @@ export default function CookbookScreen() {
         (done, total) => setProgress({ done, total }),
       );
       const pageSize = cookbookPageSizeForLocale(Localization.getLocales()[0]?.languageTag);
-      const htmlRecipes = selectedRecipes.map((recipe, index) =>
-        toCookbookHtmlRecipe(recipe, {
+      await exportCookbookPdf({
+        html: buildCookbookDocument({
+          title,
+          cookName: shownName,
+          recipes: selectedRecipes,
+          images,
           language,
           measurementSystem,
           units,
-          imageDataUri: images[index],
-          servingsLabel:
-            recipe.servings > 0 ? t('cookbook.servings', { count: recipe.servings }) : '',
-          nutritionLabel: cookbookNutritionLabel(recipe, t),
-          durationMin: t('recipe.durationMin'),
-          durationHr: t('recipe.durationHr'),
-          platformLabels,
-        }),
-      );
-
-      await exportCookbookPdf({
-        html: buildCookbookHtml({
-          title: title.trim(),
-          recipes: htmlRecipes,
-          language,
-          rtl: isRtlAppLanguage(language),
           pageSize,
-          copy: {
-            brand: t('cookbook.madeWith'),
-            recipeCount: t('cookbook.recipeCount', { count: selectedRecipes.length }),
-            ingredientsHeading: t('cookbook.ingredients'),
-            stepsHeading: t('cookbook.steps'),
-          },
+          includeNotes,
+          t,
         }),
         title: title.trim(),
         pageSize,
@@ -278,7 +269,7 @@ export default function CookbookScreen() {
           </View>
 
           {step === 0 ? (
-            <View style={{ flex: 1 }}>
+            <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
               <Tile padding={16} style={{ gap: 10 }}>
                 <FieldInput
                   value={title}
@@ -294,7 +285,19 @@ export default function CookbookScreen() {
                   leading={<Ionicons name="book-outline" size={18} color={colors.textSecondary} />}
                 />
               </Tile>
-            </View>
+              <Tile padding={16}>
+                <TextField
+                  label={t('cookbook.nameLabel')}
+                  hint={t('cookbook.nameHint')}
+                  value={shownName}
+                  onChangeText={setCookName}
+                  autoCapitalize="words"
+                  autoComplete="off"
+                  maxLength={COOKBOOK_NAME_MAX}
+                  leading={<Ionicons name="person-outline" size={18} color={colors.textSecondary} />}
+                />
+              </Tile>
+            </ScrollView>
           ) : null}
 
           {step === 1 ? (
@@ -311,6 +314,17 @@ export default function CookbookScreen() {
 
           {step === 2 ? (
             <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+              {hasCookNotes(selectedRecipes) ? (
+                <Tile style={{ paddingVertical: 6 }}>
+                  <SettingsSwitchRow
+                    label={t('cookbook.notes')}
+                    hint={t('cookbook.notesHint')}
+                    value={includeNotes}
+                    onToggle={() => setIncludeNotes((on) => !on)}
+                    trackId="cookbook.include_notes.toggle"
+                  />
+                </Tile>
+              ) : null}
               <Tile style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
                 {selectedRecipes.map((recipe, index) => {
                   const name = recipe.display_title?.trim() || recipe.title;

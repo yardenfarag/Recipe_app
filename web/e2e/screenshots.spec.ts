@@ -737,11 +737,13 @@ test("welcome and onboarding", async ({ browser }) => {
 
 test("cookbook and first recipe", async ({ browser }) => {
   test.setTimeout(300_000);
-  await resetLibrary(LIBRARY.map((recipe, index) => ({ ...recipe, createdSecondsAgo: index + 1 })));
+  // A note on every recipe, so the switch for notes shows (PIN-240).
+  await resetLibrary(LIBRARY.map((recipe, index) => ({ ...recipe, cookedDaysAgo: 3, cookNote: "Less salt next time", createdSecondsAgo: index + 1 })));
   for (const viewport of ["desktop", "phone"] as const) {
     for (const [language, scheme] of [["en", "light"], ["he", "dark"]] as const) {
       const { page, context } = await open(browser, viewport, { language, scheme }, "/app/cookbook");
       await page.waitForTimeout(600);
+      await page.locator("#main input[autocomplete=off][dir=auto]").fill(language === "he" ? "דנה כהן" : "Dana Cohen");
       // Pick the first three recipes so the book panel has contents.
       const options = page.locator("#main").getByRole("checkbox");
       for (let i = 0; i < 3 && i < (await options.count()); i += 1) await options.nth(i).click();

@@ -1,3 +1,4 @@
+import { isOwnVersion } from './ownVersion';
 import { resolveRecipeCalories } from './recipeCalories';
 import { matchesRecipeSearch, parseRecipeSearch } from './recipeSearch';
 import { CostEstimate, EffortLevel, Recipe } from '../types/recipe';
@@ -157,9 +158,9 @@ export function getFavoriteRecipes(recipes: Recipe[]): Recipe[] {
 }
 
 /** The Library's on-or-off filters (PIN-226). Several on means a recipe must pass all of them. */
-export type RecipeQuickFilter = 'under30' | 'veggie' | 'neverCooked' | 'atHome';
+export type RecipeQuickFilter = 'under30' | 'veggie' | 'neverCooked' | 'atHome' | 'ownVersion';
 
-export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = ['under30', 'veggie', 'neverCooked', 'atHome'];
+export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = ['under30', 'veggie', 'neverCooked', 'atHome', 'ownVersion'];
 
 const VEGGIE_TAGS = new Set(['vegetarian', 'vegan', 'veggie']);
 
@@ -180,6 +181,9 @@ export function matchesQuickFilter(recipe: Recipe, filter: RecipeQuickFilter, is
       return !recipe.last_cooked_at;
     case 'atHome':
       return isMostlyAtHome ? isMostlyAtHome(recipe) : true;
+    case 'ownVersion':
+      // The rule of the card's mark, so the list is exactly the marked cards.
+      return isOwnVersion(recipe);
     default:
       return true;
   }
