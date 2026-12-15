@@ -71,7 +71,7 @@ This is the biggest step and needs an ADR first.
 
 ## Step 6: Keep it going
 
-- [ ] 🙋 Once a month, re-run the Step 1 questions and compare with the baseline.
+- [ ] 🙋 Once a month, re-run the Step 1 questions and compare with the baseline. Last run: 2026-12-15, see [ai-baseline/SUMMARY-2026-12.md](ai-baseline/SUMMARY-2026-12.md).
 - [ ] 🤖 Bump `lastmod` in the sitemap whenever a page changes, and refresh comparison pages when competitors change pricing.
 
 ## Don'ts

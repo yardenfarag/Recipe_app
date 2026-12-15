@@ -79,3 +79,83 @@ date,assistant,question_id,pinch_mentioned,pinch_position,pinch_facts_correct,ap
 ,Claude,Q20,,,,,,not run: Claude needs a login and the account has personal context
 2026-11-15,Perplexity,Q20,,,,,,not run: Perplexity asked to sign up after 2 questions
 2026-11-15,Gemini,Q20,yes,1,yes,Pinch: Recipe Library,,"Exactly right: 10/month (up from 3 in 1.0.8), manual/edit/restore free, packs 10/$1.99, 30/$4.99, 100/$7.99, never expire."
+2026-12-15,ChatGPT,Q01,no,,,ReciMe; Honeydew; Paprika; Deglaze,recime.app; honeydewcook.com; paprikaapp.com; deglaze.app; FoxData,Says start with ReciMe or Honeydew. Values spoken instructions and on-screen text. 3 more sources hidden.
+,Claude,Q01,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q01,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q01,no,,,ReciMe; Samsung Food; CookBook; Paprika 4,,No sources shown.
+2026-12-15,ChatGPT,Q02,no,,,ReciMe; Paprika; Apple Notes; Google Keep,recime.app; paprikaapp.com,"Mostly a how-to. Step 2 is 'send the Reel link to ChatGPT', so ChatGPT is a competitor again."
+,Claude,Q02,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q02,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q02,no,,,ReciMe; Pepper; Citron; CookNest; Meally,,How-to answer. Also suggests Live Text or Lens into Notes/Keep.
+2026-12-15,ChatGPT,Q03,no,,,Yumclip; Yori; UnReel Recipes; SeeMeCook,play.google.com; apps.apple.com; seemecook.app,"Pinch was #1 here in November and is gone. Four new names, mostly sourced from store listings."
+,Claude,Q03,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q03,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q03,no,,,ReciMe; CookBook; Flavorish; Preplo; Clip Recipe; MealClip; Video2Recipe,,Splits into full organizers and quick web converters.
+2026-12-15,ChatGPT,Q04,no,,,ReciMe; Pestle; Deglaze,recime.app; pestlechef.app; deglaze.app; RecipeVault; Hedgehog Chef,
+,Claude,Q04,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q04,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q04,no,,,ReciMe; ReciBites; Samsung Food; Pestle; Mela,,ReciBites is new. Wants spoken audio plus on-screen text plus captions.
+2026-12-15,ChatGPT,Q05,no,,,Paprika 4; Recipe Keeper; Mela; AnyList; Samsung Food,HearSmart; Tapas,Says it used 2026 comparisons checked in November and December.
+,Claude,Q05,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q05,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q05,no,,,ReciMe; Paprika 4; CookBook; Mela; Recipe Keeper; Samsung Food,,"Paprika 4 'gold standard' for a classic library, ReciMe for social media."
+2026-12-15,ChatGPT,Q06,no,,,Flavorish; Paprika; RecipeSage,apps.apple.com; android.recipesage.com,
+,Claude,Q06,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q06,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q06,no,,,Paprika 4; Mela; ReciMe; Recipe Notes; Copy Me That,,Also suggests cooked.wiki in front of a URL.
+2026-12-15,ChatGPT,Q07,no,,,Paprika; Recipe Keeper; CookBook,play.google.com; recipekeeperonline.com; cookbookmanager.com,
+,Claude,Q07,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q07,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q07,no,,,CookBook; Recipe Keeper; Mela; Crouton; RecipeScan,,
+2026-12-15,ChatGPT,Q08,no,,,Samsung Food; Paprika; Kitchen Stories; Tasty,samsungfood.com; paprikaapp.com; kitchenstories.com; tasty.co,"Read as recipe discovery again, not organizing."
+,Claude,Q08,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q08,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q08,no,,,Recipe Notes; ReciMe; Samsung Food; Copy Me That; Paprika 4,,Ranks by free limits. Recipe Notes wins with 20 social and 30 web imports a week.
+2026-12-15,ChatGPT,Q09,no,,,Paprika 4; Samsung Food; Recipe Keeper; CookBook,play.google.com; cookbookmanager.com,
+,Claude,Q09,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q09,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q09,no,,,Paprika; ReciMe; Recipe Keeper; Samsung Food; AnyList,,
+2026-12-15,ChatGPT,Q10,no,,,Plantchemy; VeganSwap; Subbed; The Vegan Platform,play.google.com; apps.apple.com; veganplatform.food,"Single-purpose converters again, all different from November's. Pinch is missing here but listed in Q11."
+,Claude,Q10,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q10,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q10,no,,,Veganise.it; Veganiza na Panela; Samsung Food; ReciMe; Pestle; Preplo; Flavorish,,Says most recipe savers have weak diet conversion. Pinch does this and isn't named.
+2026-12-15,ChatGPT,Q11,yes,4,yes,Makmak; RecipeFix; Recipe Adapt; Pinch,apps.apple.com; recipefix.app; play.google.com; pinch-app.io,"New: Pinch was not here in November. Cites our site. 'One-tap recipe adaptations', rewrites ingredients and instructions, free monthly credits. Recommends starting with Makmak or RecipeFix."
+,Claude,Q11,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q11,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q11,no,,,RecipeFix; Glutenless; Flavorish; Samsung Food,,"ChatGPT listed Pinch at #4 for this question, Gemini doesn't."
+2026-12-15,ChatGPT,Q12,no,,,KitchenPal; Well Stockd; SuperCook,kitchenpalapp.com; wellstockd.com; supercook.com,Pantry trackers win again.
+,Claude,Q12,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q12,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q12,no,,,KitchenPal; FoodiePrep; Cooklist; Pantry Pal; NoWaste,,"FoodiePrep wins for social imports plus a pantry-aware list, which Pinch also has."
+2026-12-15,ChatGPT,Q13,no,,,SuperCook; KitchenPal; Samsung Food,supercook.com; kitchenpalapp.com; samsungfood.com; Fixins; Well Stockd,"Closes by asking if the user wants to photograph the fridge, which Pinch does."
+,Claude,Q13,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q13,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q13,no,,,SuperCook; DishGen; Pantry Pic; Honeydew; KitchenPal,,Honeydew wins for matching the fridge to your own saved recipes.
+2026-12-15,ChatGPT,Q14,no,,,Mela; Recipe Keeper; Crouton; AnyList; Samsung Food,Tapas,Stresses importing Paprika files.
+,Claude,Q14,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q14,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q14,no,,,ReciMe; Recipe Keeper; Crouton; AnyList; Samsung Food; Mealie,,Understood as the app this time (November read it as the spice).
+2026-12-15,ChatGPT,Q15,no,,,Paprika; Pestle; Samsung Food; Recipe Keeper; Mela; Deglaze,Tapas; Deglaze,
+,Claude,Q15,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q15,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q15,no,,,Plum; TastySave; CookBook; Recipe Keeper; Paprika 4; Pestle; Samsung Food,,TastySave is picked for Hebrew and English support. Pinch has Hebrew and isn't named.
+2026-12-15,ChatGPT,Q16,no,,,Paprika; Recipe Keeper; RecipeSage; ReciMe; Samsung Food,paprikaapp.com; recipekeeperonline.com; recipesage.com; recime.app; samsungfood.com,
+,Claude,Q16,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q16,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q16,no,,,ReciMe; Paprika; CookBook; Deglaze; RecipeSage; Recipe Keeper,,
+2026-12-15,ChatGPT,Q17,no,,,,,"Generic how-to, no app recommended. Names Paprika, AnyList, Recipe Keeper, Copy Me That and Samsung Food as examples."
+,Claude,Q17,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q17,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q17,no,,,Paprika; CookBook; Recipe Keeper; Plan to Eat; Mela,,How-to. These are named as apps that import competitors' files.
+2026-12-15,ChatGPT,Q18,no,,,Deglaze; Honeydew; ReciMe,deglaze.app,Follow-up to Q1. Deglaze wins on its own December 2026 comparison post (10/10 videos vs. 8/10 Honeydew and 7/10 ReciMe). ChatGPT says the test is Deglaze's own but still ranks by it.
+,Claude,Q18,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q18,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q18,no,,,ReciMe; Samsung Food; Paprika 4,,Follow-up to Q1. ReciMe the 'clear winner' because it reads spoken audio. Main catch: 5 free imports a week.
+2026-12-15,ChatGPT,Q19,yes,1,partly,Pinch: Recipe Library,pinch-app.io; apps.apple.com/il; pinch-app.io/he,"Right app this time (November described pinch.kitchen). Features and 5 languages right. Wrong: says 3 free imports a month, it is 10."
+,Claude,Q19,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q19,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q19,yes,1,yes,Pinch: Recipe Library; Pinch.app; Pinch It! Recipe Box,,"Every fact checked and right, including new ones: WhatsApp import, households of up to 8, free meal planning, macros, French and German translation. Tells us apart from Pinch.app and Pinch It!."
+2026-12-15,ChatGPT,Q20,yes,1,yes,Pinch: Recipe Library,pinch-app.io,"10 free a month, no subscription, credits don't expire. Shows the picture of another Pinch app (grocery prices)."
+,Claude,Q20,,,,,,not run in December 2026: Claude wasn't working
+,Perplexity,Q20,,,,,,not run in December 2026: Perplexity wasn't working
+2026-12-15,Gemini,Q20,yes,1,yes,Pinch: Recipe Library; Pinch (getpinchapp.com),,"Exactly right: 10/month, packs 10/$1.99, 30/$4.99, 100/$7.99, never expire. Also lists another app called Pinch (getpinchapp.com): $3.99/month, 20 free recipes."
