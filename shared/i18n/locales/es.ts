@@ -2640,6 +2640,7 @@ export default {
       "veggie": "Vegetarianas",
       "neverCooked": "Aún sin cocinar",
       "atHome": "Tengo casi todo en casa",
+      "ownVersion": "Tus versiones",
       "showAs": "Ver como",
       "photos": "Fotos",
       "rows": "Filas",
@@ -2647,6 +2648,8 @@ export default {
       "pantryTitle": "Tu despensa está vacía",
       "pantryBody": "Añade lo que tienes en casa y aquí verás las recetas que casi puedes cocinar.",
       "pantryFailed": "No se pudo leer tu despensa. Inténtalo de nuevo.",
+      "ownVersionTitle": "Haz tuya una receta",
+      "ownVersionBody": "Cambia un ingrediente, haz un remix o edita una receta: llevará la marca «Tu versión» y aparecerá aquí.",
       "show": "Ver {{recipes}}"
     },
     "save": "Guardar {{name}} en tus recetas",

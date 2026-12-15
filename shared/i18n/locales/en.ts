@@ -2583,6 +2583,7 @@ export default {
       "veggie": "Vegetarian",
       "neverCooked": "Not cooked yet",
       "atHome": "I have most of it at home",
+      "ownVersion": "Your versions",
       "showAs": "Show as",
       "photos": "Photos",
       "rows": "Rows",
@@ -2590,6 +2591,8 @@ export default {
       "pantryTitle": "Your pantry is empty",
       "pantryBody": "Add what you have at home, and this shows the recipes you can almost cook.",
       "pantryFailed": "Couldn’t read your pantry. Try again.",
+      "ownVersionTitle": "Make a recipe yours",
+      "ownVersionBody": "Swap an ingredient, remix a recipe or edit it, and it’s marked “Your version” and shows up here.",
       "show": "Show {{recipes}}"
     },
     "save": "Save {{name}} to your Library",
