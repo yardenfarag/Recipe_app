@@ -26,6 +26,7 @@ import {
 } from '@shared/lib/avoidList';
 import { logTap } from '@/lib/interactionLog';
 import type { KitchenProfile } from '@/lib/kitchenProfile';
+import { withoutRefusedTweaks } from '@shared/lib/noteTweaks';
 
 type AvoidListEditorProps = {
   profile: KitchenProfile;
@@ -46,8 +47,10 @@ function sameItem(a: string, b: string): boolean {
  * Allergies and dislikes (PIN-105), shared by onboarding and Settings. The first allergy asks the
  * cook to confirm a short notice; after that the reminder stays under the list.
  */
-export function AvoidListEditor({ profile, onChange, trackPrefix }: AvoidListEditorProps) {
+export function AvoidListEditor({ profile, onChange: save, trackPrefix }: AvoidListEditorProps) {
   const { t } = useTranslation();
+  // "More garlic" goes when garlic is put on this list.
+  const onChange = (next: KitchenProfile) => save(withoutRefusedTweaks(next));
   const { colors } = useThemePreference();
   const [allergyDraft, setAllergyDraft] = useState('');
   const [dislikeDraft, setDislikeDraft] = useState('');

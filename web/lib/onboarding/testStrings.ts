@@ -10,7 +10,7 @@ export const ONBOARDING_STRINGS_EN = {
       tabTitle: "Welcome",
       eyebrow: "Free to start. No card needed.",
       title: "Save any recipe in seconds. Cook it tonight.",
-      body: "Paste a link from TikTok, Instagram, YouTube or any recipe site, or snap a cookbook page. Pinch writes out the ingredients and steps, so you stop pausing videos and start cooking.",
+      body: "Paste a link from TikTok, Instagram, YouTube or any recipe site, or snap a cookbook page. Pinch writes out the recipe in your amounts and measures, so you stop pausing videos and start cooking.",
       getStarted: "Get started free",
       haveAccount: "I already have an account",
       signupReason: "Create your free account. Then a few quick questions, so every recipe fits your kitchen.",
