@@ -102,180 +102,183 @@ export function BookPanel(props: BookPanelProps) {
   const count = recipes.length;
 
   return (
-    <Tile className="flex min-h-0 flex-col p-5 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto">
-      <h2 id="cookbook-book-heading" className="text-xl font-bold text-text">
-        {t("web.cookbook.yourBook")}
-      </h2>
+    <Tile className="flex min-h-0 flex-col p-5 lg:max-h-[calc(100dvh-3.5rem)]">
+      {/* Everything but the button scrolls, so "Create PDF" is always in sight beside the list of recipes. */}
+      <div className="-mx-5 flex min-h-0 flex-1 flex-col px-5 lg:overflow-y-auto">
+        <h2 id="cookbook-book-heading" className="text-xl font-bold text-text">
+          {t("web.cookbook.yourBook")}
+        </h2>
 
-      <div className="mt-4 flex items-start gap-4">
-        <CoverPreview title={props.title} cookName={props.cookName} count={count} pageSize={props.pageSize} className="w-[84px]" />
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div id={COOKBOOK_TITLE_FIELD}>
+        <div className="mt-4 flex items-start gap-4">
+          <CoverPreview title={props.title} cookName={props.cookName} count={count} pageSize={props.pageSize} className="w-[84px]" />
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <div id={COOKBOOK_TITLE_FIELD}>
+              <TextField
+                label={t("cookbook.titlePlaceholder")}
+                hint={t("cookbook.titleStepHint")}
+                error={props.titleError ?? undefined}
+                value={props.title}
+                maxLength={80}
+                autoComplete="off"
+                onChange={(event) => props.onTitleChange(event.target.value)}
+              />
+            </div>
             <TextField
-              label={t("cookbook.titlePlaceholder")}
-              hint={t("cookbook.titleStepHint")}
-              error={props.titleError ?? undefined}
-              value={props.title}
-              maxLength={80}
+              label={t("cookbook.nameLabel")}
+              hint={t("cookbook.nameHint")}
+              value={props.cookName}
+              maxLength={COOKBOOK_NAME_MAX}
+              dir="auto"
               autoComplete="off"
-              onChange={(event) => props.onTitleChange(event.target.value)}
+              onChange={(event) => props.onCookNameChange(event.target.value)}
             />
           </div>
-          <TextField
-            label={t("cookbook.nameLabel")}
-            hint={t("cookbook.nameHint")}
-            value={props.cookName}
-            maxLength={COOKBOOK_NAME_MAX}
-            dir="auto"
-            autoComplete="off"
-            onChange={(event) => props.onCookNameChange(event.target.value)}
-          />
         </div>
-      </div>
 
-      {/* One under the other beside the list: side by side there, "Carta (EE. UU.)" would not fit its half. */}
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-        <fieldset className="min-w-0">
-          <legend className="text-sm font-semibold text-text">{t("web.cookbook.paperSize")}</legend>
-          <SegmentedControl
-            label={t("web.cookbook.paperSize")}
-            value={props.pageSize}
-            onChange={props.onPageSizeChange}
-            className="mt-2"
-            options={[
-              { value: "a4", label: t("web.cookbook.paperA4"), trackId: "cookbook.paper_size.a4" },
-              { value: "letter", label: t("web.cookbook.paperLetter"), trackId: "cookbook.paper_size.letter" },
-            ]}
-          />
-        </fieldset>
-        <BookSwitch
-          name="photos"
-          label={t("web.cookbook.photos")}
-          hint={t("web.cookbook.photosHint")}
-          trackId="cookbook.include_photos.toggle"
-          on={props.includePhotos}
-          onChange={props.onIncludePhotosChange}
-        />
-        {hasCookNotes(recipes) ? (
+        {/* One under the other beside the list: side by side there, "Carta (EE. UU.)" would not fit its half. */}
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <fieldset className="min-w-0">
+            <legend className="text-sm font-semibold text-text">{t("web.cookbook.paperSize")}</legend>
+            <SegmentedControl
+              label={t("web.cookbook.paperSize")}
+              value={props.pageSize}
+              onChange={props.onPageSizeChange}
+              className="mt-2"
+              options={[
+                { value: "a4", label: t("web.cookbook.paperA4"), trackId: "cookbook.paper_size.a4" },
+                { value: "letter", label: t("web.cookbook.paperLetter"), trackId: "cookbook.paper_size.letter" },
+              ]}
+            />
+          </fieldset>
           <BookSwitch
-            name="notes"
-            label={t("cookbook.notes")}
-            hint={t("cookbook.notesHint")}
-            trackId="cookbook.include_notes.toggle"
-            on={props.includeNotes}
-            onChange={props.onIncludeNotesChange}
+            name="photos"
+            label={t("web.cookbook.photos")}
+            hint={t("web.cookbook.photosHint")}
+            trackId="cookbook.include_photos.toggle"
+            on={props.includePhotos}
+            onChange={props.onIncludePhotosChange}
           />
-        ) : null}
-      </div>
-
-      <div className="mt-6 flex min-h-10 items-center justify-between gap-3 border-t border-border pt-4">
-        <h3 ref={heading} tabIndex={-1} className="text-lg font-bold text-text outline-none">
-          {t("web.cookbook.contents")}{" "}
-          <span className="font-semibold text-muted tabular-nums">({count})</span>
-        </h3>
-        {count > 0 ? (
-          <Button variant="ghost" size="sm" trackId="cookbook.book.clear" aria-label={t("a11y.clearSelectedRecipes")} onClick={props.onClear}>
-            {t("list.clearSelection")}
-          </Button>
-        ) : null}
-      </div>
-      {count > 0 ? <p className="mt-1 text-[13px] text-muted">{t("cookbook.reviewStepHint")}</p> : null}
-
-      {count === 0 ? (
-        <div className="mt-3 flex flex-col items-center gap-4 rounded-2xl bg-element px-4 py-6 text-center">
-          <p className="text-sm leading-relaxed text-muted">{t("web.cookbook.emptyBook")}</p>
-          <Button variant="outline" size="sm" trackId="cookbook.book.choose_recipes" onClick={props.onChooseRecipes}>
-            {t("states.chooseRecipes")}
-          </Button>
+          {hasCookNotes(recipes) ? (
+            <BookSwitch
+              name="notes"
+              label={t("cookbook.notes")}
+              hint={t("cookbook.notesHint")}
+              trackId="cookbook.include_notes.toggle"
+              on={props.includeNotes}
+              onChange={props.onIncludeNotesChange}
+            />
+          ) : null}
         </div>
-      ) : (
-        <ol ref={list} className={cn("-mx-2 mt-3 flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-1", count > 3 ? "min-h-44" : "shrink-0")} aria-labelledby="cookbook-book-heading">
-          {recipes.map((recipe, index) => {
-            const name = recipeTitle(recipe);
-            return (
-              <li
-                key={recipe.id}
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", recipe.id);
-                  setDragFrom(index);
-                }}
-                onDragOver={(event) => {
-                  if (dragFrom == null) return;
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "move";
-                  if (dragOver !== index) setDragOver(index);
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  if (dragFrom != null) move(dragFrom, index);
-                  setDragFrom(null);
-                  setDragOver(null);
-                }}
-                onDragEnd={() => {
-                  setDragFrom(null);
-                  setDragOver(null);
-                }}
-                className={cn(
-                  "group flex min-h-14 items-center gap-2 rounded-2xl border border-transparent py-1.5 ps-1 pe-1 transition-colors hover:bg-element",
-                  dragFrom === index && "opacity-50",
-                  dragOver === index && dragFrom !== index && "border-primary bg-element",
-                )}
-              >
-                <span title={t("web.cookbook.dragToReorder")} className="hidden cursor-grab text-muted active:cursor-grabbing [@media(hover:hover)]:block">
-                  <GripVertical aria-hidden className="h-4 w-4" />
-                </span>
-                <span aria-hidden className="w-5 shrink-0 text-center text-xs font-bold text-muted tabular-nums">
-                  {index + 1}
-                </span>
-                <RecipeThumb src={recipeCover(recipe).url} className="h-10 w-10" />
-                <span className="min-w-0 flex-1 text-sm leading-snug font-semibold text-text">
-                  <span className="sr-only">{index + 1}. </span>
-                  <span className="line-clamp-2">{name}</span>
-                </span>
-                <span className="flex shrink-0 items-center transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
-                  <IconButton
-                    data-focus-key={`${recipe.id}:up`}
-                    trackId="cookbook.book.move_up"
-                    label={t("a11y.moveRecipeUp", { name })}
-                    tooltip={false}
-                    icon={<ChevronUp aria-hidden className="h-4 w-4" />}
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1, "up")}
-                    className={rowButton}
-                  />
-                  <IconButton
-                    data-focus-key={`${recipe.id}:down`}
-                    trackId="cookbook.book.move_down"
-                    label={t("a11y.moveRecipeDown", { name })}
-                    tooltip={false}
-                    icon={<ChevronDown aria-hidden className="h-4 w-4" />}
-                    disabled={index === count - 1}
-                    onClick={() => move(index, index + 1, "down")}
-                    className={rowButton}
-                  />
-                  <IconButton
-                    data-focus-key={`${recipe.id}:remove`}
-                    trackId="cookbook.book.remove"
-                    label={t("a11y.removeItem", { item: name })}
-                    tooltip={false}
-                    icon={<X aria-hidden className="h-4 w-4" />}
-                    onClick={() => remove(index)}
-                    className={cn(rowButton, "hover:text-danger")}
-                  />
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
 
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
+        <div className="mt-6 flex min-h-10 items-center justify-between gap-3 border-t border-border pt-4">
+          <h3 ref={heading} tabIndex={-1} className="text-lg font-bold text-text outline-none">
+            {t("web.cookbook.contents")}{" "}
+            <span className="font-semibold text-muted tabular-nums">({count})</span>
+          </h3>
+          {count > 0 ? (
+            <Button variant="ghost" size="sm" trackId="cookbook.book.clear" aria-label={t("a11y.clearSelectedRecipes")} onClick={props.onClear}>
+              {t("list.clearSelection")}
+            </Button>
+          ) : null}
+        </div>
+        {count > 0 ? <p className="mt-1 text-[13px] text-muted">{t("cookbook.reviewStepHint")}</p> : null}
 
-      <div className="mt-4 border-t border-border pt-4">
+        {count === 0 ? (
+          <div className="mt-3 flex flex-col items-center gap-4 rounded-2xl bg-element px-4 py-6 text-center">
+            <p className="text-sm leading-relaxed text-muted">{t("web.cookbook.emptyBook")}</p>
+            <Button variant="outline" size="sm" trackId="cookbook.book.choose_recipes" onClick={props.onChooseRecipes}>
+              {t("states.chooseRecipes")}
+            </Button>
+          </div>
+        ) : (
+          <ol ref={list} className="-mx-2 mt-3 flex flex-col gap-1 px-2 py-1" aria-labelledby="cookbook-book-heading">
+            {recipes.map((recipe, index) => {
+              const name = recipeTitle(recipe);
+              return (
+                <li
+                  key={recipe.id}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", recipe.id);
+                    setDragFrom(index);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragFrom == null) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    if (dragOver !== index) setDragOver(index);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (dragFrom != null) move(dragFrom, index);
+                    setDragFrom(null);
+                    setDragOver(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragFrom(null);
+                    setDragOver(null);
+                  }}
+                  className={cn(
+                    "group flex min-h-14 items-center gap-2 rounded-2xl border border-transparent py-1.5 ps-1 pe-1 transition-colors hover:bg-element",
+                    dragFrom === index && "opacity-50",
+                    dragOver === index && dragFrom !== index && "border-primary bg-element",
+                  )}
+                >
+                  <span title={t("web.cookbook.dragToReorder")} className="hidden cursor-grab text-muted active:cursor-grabbing [@media(hover:hover)]:block">
+                    <GripVertical aria-hidden className="h-4 w-4" />
+                  </span>
+                  <span aria-hidden className="w-5 shrink-0 text-center text-xs font-bold text-muted tabular-nums">
+                    {index + 1}
+                  </span>
+                  <RecipeThumb src={recipeCover(recipe).url} className="h-10 w-10" />
+                  <span className="min-w-0 flex-1 text-sm leading-snug font-semibold text-text">
+                    <span className="sr-only">{index + 1}. </span>
+                    <span className="line-clamp-2">{name}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
+                    <IconButton
+                      data-focus-key={`${recipe.id}:up`}
+                      trackId="cookbook.book.move_up"
+                      label={t("a11y.moveRecipeUp", { name })}
+                      tooltip={false}
+                      icon={<ChevronUp aria-hidden className="h-4 w-4" />}
+                      disabled={index === 0}
+                      onClick={() => move(index, index - 1, "up")}
+                      className={rowButton}
+                    />
+                    <IconButton
+                      data-focus-key={`${recipe.id}:down`}
+                      trackId="cookbook.book.move_down"
+                      label={t("a11y.moveRecipeDown", { name })}
+                      tooltip={false}
+                      icon={<ChevronDown aria-hidden className="h-4 w-4" />}
+                      disabled={index === count - 1}
+                      onClick={() => move(index, index + 1, "down")}
+                      className={rowButton}
+                    />
+                    <IconButton
+                      data-focus-key={`${recipe.id}:remove`}
+                      trackId="cookbook.book.remove"
+                      label={t("a11y.removeItem", { item: name })}
+                      tooltip={false}
+                      icon={<X aria-hidden className="h-4 w-4" />}
+                      onClick={() => remove(index)}
+                      className={cn(rowButton, "hover:text-danger")}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <p aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
+      </div>
+
+      <div className="mt-4 shrink-0 border-t border-border pt-4">
         {props.createError ? (
           <p role="alert" className="mb-3 text-sm font-medium text-danger">
             {props.createError}
