@@ -13,6 +13,7 @@ import { Text } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import { captureShareLinkOpened, captureShareSaveTapped } from '@/lib/analytics';
 import { saveAfterSignInPath } from '@/lib/authReturnPath';
 import { serverErrorText, SHARE_ERROR_KEYS } from '@shared/lib/serverErrors';
 import type { SharedVersion } from '@shared/lib/shareVersion';
@@ -43,6 +44,8 @@ export default function SharedRecipeScreen() {
   // Set when Save sent a guest to sign up, so the recipe saves once they come back signed in.
   // `?save=1` carries the same intent across a page load (web Google sign-in leaves the page).
   const saveAfterAuth = useRef(save === '1');
+  // They came with Save already tapped, on the web page or here before signing in: it counted them (PIN-219).
+  const counted = useRef(save === '1');
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +68,10 @@ export default function SharedRecipeScreen() {
       setRecipe(result.recipe);
       setVersion(result.version);
       setLoading(false);
+      if (!counted.current) {
+        counted.current = true;
+        captureShareLinkOpened();
+      }
     }
     void load();
     return () => {
@@ -185,6 +192,7 @@ export default function SharedRecipeScreen() {
             <Button
               trackId="shared_recipe.save"
               onPress={() => {
+                if (save !== '1') captureShareSaveTapped();
                 void saveToLibrary();
               }}
               busy={claiming}

@@ -1,5 +1,5 @@
 /**
- * Turns shared/lib/picture/menuPicture.ts, which draws a menu on a canvas, into plain JavaScript the phone runs inside
+ * Turns shared/lib/picture/drawPicture.ts, which draws pictures on a canvas, into plain JavaScript the phone runs inside
  * a WebView: src/lib/picture/pictureScript.generated.ts. Run `npm run picture:script` after changing the drawing;
  * build-picture-script.test.mjs fails when the generated file is behind.
  */
@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 import ts from 'typescript';
 
-export const SOURCE = 'shared/lib/picture/menuPicture.ts';
+export const SOURCE = 'shared/lib/picture/drawPicture.ts';
 export const GENERATED = 'src/lib/picture/pictureScript.generated.ts';
 
 /** The generated file's text. */
@@ -19,7 +19,7 @@ export function pictureScriptFile(source) {
   if (/\brequire\(/.test(outputText)) throw new Error(`${SOURCE} must not import values: it runs on its own in a WebView.`);
   // "</script" inside the code would end the page's script early.
   if (/<\/script/i.test(outputText)) throw new Error(`${SOURCE} must not contain "</script".`);
-  const script = `var drawMenuPicture = (function () {\nvar exports = {};\n${outputText.trim()}\nreturn exports.drawMenuPicture;\n})();`;
+  const script = `var pinchPicture = (function () {\nvar exports = {};\n${outputText.trim()}\nreturn exports;\n})();`;
   return `// Generated from ${SOURCE} by \`npm run picture:script\`. Don't edit it here.\nexport const PICTURE_SCRIPT = ${JSON.stringify(script)};\n`;
 }
 

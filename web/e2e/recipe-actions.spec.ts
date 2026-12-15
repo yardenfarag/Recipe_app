@@ -415,6 +415,36 @@ test("after cooking, a photo of the dish can be added from the note or the toast
   await expect(page.getByTestId("your-photo")).toBeVisible();
 });
 
+test("a photo of what you cooked becomes a picture to send, and the link goes on its own (PIN-219)", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await stubFunctions(page, {
+    "cook-photo": () => ({ body: { status: "ok", cook_photo_url: pictured("mine"), cook_photo_is_cover: false } }),
+    "recipe-share": () => ({ body: { status: "ok", token: "abc123" } }),
+  });
+  await openRecipe(page, [{ ...PANCAKES, cookedDaysAgo: 1 }]);
+  const picker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add a photo of yours" }).click();
+  await (await picker).setFiles(dish);
+  // Offered right after the photo was saved, and beside it later.
+  await page.getByRole("status").filter({ hasText: "Your photo is on the recipe." }).getByRole("button", { name: "Share" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share what you cooked" });
+  const picture = dialog.getByTestId("dish-picture");
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([1080, 1920]);
+
+  const saved = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download the picture" }).click();
+  expect((await saved).suggestedFilename()).toMatch(/\.png$/);
+  await dialog.getByRole("button", { name: "Copy the recipe link" }).click();
+  await expect(page.getByText("Link copied to clipboard")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://pinch-app.io/s/abc123");
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByTestId("your-photo").getByRole("button", { name: "Share" }).click();
+  await expect(dialog).toBeVisible();
+});
+
 test("a photo that can't be saved says so and leaves the recipe as it was", async ({ page }) => {
   await stubFunctions(page, { "cook-photo": () => ({ status: 500, body: { status: "failed", code: "server_error", message: "no" } }) });
   await openRecipe(page, [{ ...PANCAKES, cookedDaysAgo: 1 }]);

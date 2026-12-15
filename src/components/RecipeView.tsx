@@ -25,6 +25,7 @@ import { TokenPurchaseSheet } from '@/components/TokenPurchaseSheet';
 import { CookHistory } from '@/components/recipe/CookHistory';
 import { FirstCookSheet } from '@/components/recipe/FirstCookSheet';
 import { MadeYoursSheet } from '@/components/recipe/MadeYoursSheet';
+import { ShareDishSheet } from '@/components/recipe/ShareDishSheet';
 import { ShareVersionSheet } from '@/components/recipe/ShareVersionSheet';
 import { MadeYoursStrip } from '@/components/recipe/MadeYoursStrip';
 import { RecipeCookBar } from '@/components/recipe/RecipeCookBar';
@@ -75,7 +76,7 @@ import { toastSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
 import { logTap } from '@/lib/interactionLog';
-import { captureRecipeCooked, type RecipeCookedFrom } from '@/lib/analytics';
+import { captureRecipeCooked, captureRecipeShared, captureRecipeShareStarted, type RecipeCookedFrom } from '@/lib/analytics';
 import { aiLabelPlatform } from '@shared/lib/aiLabel';
 import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
@@ -443,6 +444,7 @@ export function RecipeView({
       shareBusy ||
       shareVersionOpen ||
       shareSheetOpen ||
+      cookPhoto?.sharing === true ||
       shoppingListModalOpen ||
       editTagsOpen ||
       collectionModalOpen ||
@@ -1093,10 +1095,10 @@ export function RecipeView({
     void recordCookForReviewPrompt();
   }
 
-  async function sendShareLink(url: string) {
+  async function sendShareLink(url: string, kind: 'link' | 'source') {
     setShareSheetOpen(true);
     try {
-      await shareRecipe({ title, url });
+      if ((await shareRecipe({ title, url })) === 'shared') captureRecipeShared({ kind, outcome: 'shared' });
     } catch {
       void showNotice({ title: t('recipe.shareFailedTitle'), message: t('common.tryAgain') });
     } finally {
@@ -1109,8 +1111,9 @@ export function RecipeView({
   // "stop sharing" in the app (PIN-110).
   async function handleShare() {
     if (shareBusy) return;
+    captureRecipeShareStarted(pinchShareRecipeId ? 'link' : 'source');
     if (!pinchShareRecipeId) {
-      if (sourceShareUrl) await sendShareLink(sourceShareUrl);
+      if (sourceShareUrl) await sendShareLink(sourceShareUrl, 'source');
       return;
     }
     if (isOwnVersion(recipe)) {
@@ -1125,9 +1128,9 @@ export function RecipeView({
     const result = await createRecipeShare(savedId);
     setShareBusy(false);
     if (result.status === 'ok') {
-      await sendShareLink(result.url);
+      await sendShareLink(result.url, 'link');
     } else if (sourceShareUrl) {
-      await sendShareLink(sourceShareUrl);
+      await sendShareLink(sourceShareUrl, 'source');
     } else {
       void showNotice({
         title: t('recipe.shareFailedTitle'),
@@ -2485,9 +2488,13 @@ export function RecipeView({
           visible={shareVersionOpen}
           recipeId={pinchShareRecipeId}
           onClose={() => setShareVersionOpen(false)}
-          onSend={(url) => void sendShareLink(url)}
+          onSend={(url) => void sendShareLink(url, 'link')}
           onNothingToShow={() => void shareNow(pinchShareRecipeId)}
         />
+      ) : null}
+
+      {cookPhoto?.url && recipeId ? (
+        <ShareDishSheet visible={cookPhoto.sharing} onClose={cookPhoto.stopSharing} recipeId={recipeId} dish={title} photo={cookPhoto.url} />
       ) : null}
 
       <SubstitutionModal
@@ -2579,7 +2586,7 @@ export function RecipeView({
         <PantryUsedUpOffer
           trigger={cookedTimes}
           ingredients={[...(recipe.ingredients ?? []), ...scaledIngredients]}
-          blocked={cookedNote !== null || askingTweak || cookModeOpen || firstCook !== null || addingPhoto}
+          blocked={cookedNote !== null || askingTweak || cookModeOpen || firstCook !== null || addingPhoto || cookPhoto?.sharing === true}
           userId={pantryUserId}
           onAsking={setUsedUpOpen}
         />

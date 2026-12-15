@@ -18,6 +18,7 @@ import type { CookPhoto } from '@/hooks/useCookPhoto';
 
 import { createRecipeShare } from '@shared/lib/supabase/recipeShare';
 
+import { captureRecipeShared, captureRecipeShareStarted } from '@/lib/analytics';
 import { shareRecipe } from '@/lib/shareRecipe';
 
 import { RecipeView } from './RecipeView';
@@ -92,6 +93,7 @@ vi.mock('@/components/recipe/YourPhoto', () => ({ YourPhoto: h.standIn('YourPhot
 vi.mock('@/components/recipe/FirstCookSheet', () => ({ FirstCookSheet: h.standIn('FirstCookSheet') }));
 vi.mock('@/components/recipe/CookHistory', () => ({ CookHistory: h.standIn('CookHistory') }));
 vi.mock('@/components/recipe/MadeYoursSheet', () => ({ MadeYoursSheet: h.standIn('MadeYoursSheet') }));
+vi.mock('@/components/recipe/ShareDishSheet', () => ({ ShareDishSheet: h.standIn('ShareDishSheet') }));
 vi.mock('@/components/recipe/ShareVersionSheet', () => ({ ShareVersionSheet: h.standIn('ShareVersionSheet') }));
 vi.mock('@/components/recipe/MadeYoursStrip', () => ({ MadeYoursStrip: h.standIn('MadeYoursStrip') }));
 vi.mock('@/components/recipe/RecipeCookBar', () => ({ RecipeCookBar: h.standIn('RecipeCookBar') }));
@@ -179,7 +181,7 @@ vi.mock('@/hooks/useTypography', () => ({
 }));
 
 vi.mock('@/lib/a11y', () => ({ announce: vi.fn() }));
-vi.mock('@/lib/analytics', () => ({ captureRecipeCooked: vi.fn() }));
+vi.mock('@/lib/analytics', () => ({ captureRecipeCooked: vi.fn(), captureRecipeShareStarted: vi.fn(), captureRecipeShared: vi.fn() }));
 vi.mock('@/lib/dialog', () => ({ askConfirm: h.askConfirm, showNotice: vi.fn() }));
 vi.mock('@/lib/extractionRequestId', () => ({ clearExtractionRequestId: vi.fn() }));
 vi.mock('@/lib/goBackOrHome', () => ({ goBackOrHome: vi.fn() }));
@@ -661,6 +663,18 @@ describe('Share (PIN-238)', () => {
     expect(h.seen.ShareVersionSheet.visible).toBe(false);
     expect(createRecipeShare).toHaveBeenCalledWith('r1');
     expect(shareRecipe).toHaveBeenCalledWith({ title: english.title, url: link.url });
+    expect(captureRecipeShareStarted).toHaveBeenCalledWith('link');
+    expect(captureRecipeShared).toHaveBeenCalledWith({ kind: 'link', outcome: 'shared' });
+  });
+
+  it('counts a share sheet that was put away as a tap only (PIN-219)', async () => {
+    vi.mocked(captureRecipeShareStarted).mockClear();
+    vi.mocked(captureRecipeShared).mockClear();
+    vi.mocked(shareRecipe).mockResolvedValue('dismissed');
+    await open({ translated: false });
+    await tapShare();
+    expect(captureRecipeShareStarted).toHaveBeenCalledOnce();
+    expect(captureRecipeShared).not.toHaveBeenCalled();
   });
 
   it('first shows what the link says about the cook’s own version', async () => {
@@ -948,6 +962,9 @@ describe('marking a recipe cooked (PIN-193)', () => {
       pick: vi.fn(() => new Promise<void>((resolve) => (closePicker = resolve))),
       toggleCover: vi.fn(),
       remove: vi.fn(),
+      sharing: false,
+      share: vi.fn(),
+      stopSharing: vi.fn(),
       ...change,
     });
     const cookWithPhoto = async (cookPhoto: CookPhoto, recipe: Partial<Recipe> = {}) => {
@@ -1009,6 +1026,18 @@ describe('marking a recipe cooked (PIN-193)', () => {
       expect(action.label).toBe('recipeEditor.photo.add');
       await doing(() => action.onPress());
       expect(cookPhoto.pick).toHaveBeenCalledOnce();
+    });
+
+    it('can be sent as a picture, named as on screen, while the recipe stays as it is (PIN-219)', async () => {
+      const recipe = { ...english, cook_photo_url: 'https://x/mine.jpg', last_cooked_at: '2026-11-01T18:00:00Z' } as Recipe;
+      const view = (sharing: boolean) => (
+        <RecipeView recipe={recipe} recipeId="r1" onCookedChange={onCookedChange} cookPhoto={photo({ url: 'https://x/mine.jpg', sharing })} />
+      );
+      const { rerender } = await render(view(false));
+      expect(h.seen.ShareDishSheet).toMatchObject({ visible: false, recipeId: 'r1', dish: english.title, photo: 'https://x/mine.jpg' });
+      await rerender(view(true));
+      expect(h.seen.ShareDishSheet.visible).toBe(true);
+      expect(h.hold).toHaveBeenLastCalledWith('r1', true);
     });
 
     it('is not offered when the note is opened on another day', async () => {

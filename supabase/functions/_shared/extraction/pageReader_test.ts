@@ -5,7 +5,7 @@
 import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
 
 import { FetchError } from '../core/errors.ts';
-import { configuredPageReader, firecrawlReader, looksLikeBlockPage } from './pageReader.ts';
+import { configuredPageReader, firecrawlReader, landedOnBotWall, looksLikeBlockPage } from './pageReader.ts';
 
 // An address literal, so the public-address check needs no DNS lookup.
 const PAGE = 'http://93.184.216.34/recipe';
@@ -110,6 +110,30 @@ Deno.test('a bot check that comes back as a normal page counts as blocked', () =
   assert(looksLikeBlockPage('<html><script src="/cdn-cgi/challenge-platform/h/b/orchestrate"></script></html>'));
   assertEquals(looksLikeBlockPage(RECIPE_PAGE), false);
   assertEquals(looksLikeBlockPage('<html><head><title>Thai red curry</title></head></html>'), false);
+});
+
+Deno.test('Radware (mako.co.il) and Imperva block pages count as blocked (PIN-230)', () => {
+  assert(looksLikeBlockPage('<html><head><title>Radware Block Page</title></head><body>Incident ID: 1</body></html>'));
+  assert(looksLikeBlockPage('<html><head><title>Pardon Our Interruption</title></head><body>Sorry</body></html>'));
+  assert(looksLikeBlockPage('<html><body><iframe src="/_Incapsula_Resource?x=1">Request unsuccessful. Incapsula incident ID: 1</iframe></body></html>'));
+});
+
+Deno.test('a real page is not a block page because of a script it loads or a word in its title', () => {
+  const story = `<p>${'My grandmother made this soup every Friday. '.repeat(80)}</p>`;
+  const script =
+    '<script src="/cdn-cgi/challenge-platform/h/b/scripts/jsd/main.js"></script><script src="/_Incapsula_Resource?SWJIYLWA=1"></script>';
+  assertEquals(looksLikeBlockPage(`<html><head><title>Friday soup</title>${script}</head><body>${story}</body></html>`), false);
+  assertEquals(looksLikeBlockPage(`<html><head><title>Just a moment of soup</title></head><body>${story}</body></html>`), false);
+  assertEquals(looksLikeBlockPage(`<html><head><title>Friday soup</title>${script}</head><body>2 eggs, 1 onion</body></html>`), false);
+  // mako's good pages name the bot check's address too.
+  assertEquals(looksLikeBlockPage('<html><script>var h="perfdrive.com, ssc"</script><body>עוגת תפוחים</body></html>'), false);
+});
+
+Deno.test('knows when a request ended at a bot check on another address', () => {
+  assert(landedOnBotWall('https://validate.perfdrive.com/abc/block?ssa=1'));
+  assertEquals(landedOnBotWall('https://www.mako.co.il/food/Recipe-1.htm'), false);
+  assertEquals(landedOnBotWall('https://perfdrive.com.example.org/'), false);
+  assertEquals(landedOnBotWall(''), false);
 });
 
 Deno.test('the fallback is on only when the Firecrawl key is set', () => {

@@ -102,17 +102,47 @@ export function firecrawlReader(apiKey: string): PageReader {
   };
 }
 
+/** Where a bot check sends the request, so the page is theirs and not the site's. Radware, for mako.co.il (PIN-230). */
+const BOT_WALL_HOSTS = ['perfdrive.com', 'captcha-delivery.com'];
+
+/** True when a request for a recipe page ended at a bot check on another address. */
+export function landedOnBotWall(finalUrl: string): boolean {
+  try {
+    const host = new URL(finalUrl).hostname.toLowerCase();
+    return BOT_WALL_HOSTS.some((wall) => host === wall || host.endsWith(`.${wall}`));
+  } catch {
+    return false;
+  }
+}
+
+/** A block page says a sentence or two. A longer page is a real one, whatever scripts it loads. */
+const MAX_BLOCK_PAGE_TEXT = 2_500;
+
+const BLOCK_TITLES =
+  /just a moment|attention required|access (?:to this page has been )?denied|^forbidden|are you a robot|robot or human|verify you are (?:a )?human|human verification|security check|block page|you have been blocked|pardon our interruption|^(?:error )?403\b/;
+
+/** Only on the check itself. Cloudflare and Imperva add other scripts of theirs to the good pages they protect. */
+const BLOCK_MARKERS =
+  /cf-browser-verification|_cf_chl_opt|challenge-platform\/h\/\w+\/orchestrate|captcha-delivery\.com|incapsula incident id|px-captcha/i;
+
 /**
- * A bot check or "access denied" page that came back as a normal page. Only judged on pages without
- * a recipe in them, so a recipe that mentions "access denied" isn't thrown away.
+ * A bot check or "access denied" page that came back as a normal page. Only judged on pages with no recipe data and
+ * little text, so a recipe that mentions "access denied", or a site that only loads a bot check's script, isn't
+ * thrown away.
  */
 export function looksLikeBlockPage(html: string): boolean {
   if (/"@type"\s*:\s*(?:\[[^\]]*)?"Recipe"/i.test(html)) return false;
   const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim().toLowerCase() ?? '';
-  return (
-    /just a moment|attention required|access denied|forbidden|are you a robot|verify you are human|403/.test(title) ||
-    /cf-browser-verification|challenge-platform|captcha-delivery\.com/i.test(html.slice(0, 20_000))
-  );
+  if (!BLOCK_TITLES.test(title) && !BLOCK_MARKERS.test(html.slice(0, 20_000))) return false;
+  return visibleTextLength(html) <= MAX_BLOCK_PAGE_TEXT;
+}
+
+function visibleTextLength(html: string): number {
+  return html
+    .replace(/<(script|style|noscript|head)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim().length;
 }
 
 /** Logs each fallback read in one user's request as a `page_read` row. The callback never throws. */

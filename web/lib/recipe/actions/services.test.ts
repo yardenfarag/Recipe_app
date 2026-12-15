@@ -19,6 +19,7 @@ const calls = vi.hoisted(() => ({
   transformRecipe: vi.fn(),
   createRecipeShare: vi.fn(),
   logTap: vi.fn(),
+  shared: vi.fn(),
 }));
 
 vi.mock("@shared/lib/supabase/recipes", async (original) => ({
@@ -41,11 +42,12 @@ vi.mock("@shared/lib/supabase/transformRecipe", async (original) => ({
   transformRecipe: calls.transformRecipe,
 }));
 vi.mock("@shared/lib/supabase/recipeShare", () => ({ createRecipeShare: calls.createRecipeShare }));
+vi.mock("@/lib/analytics", () => ({ captureRecipeShared: calls.shared }));
 vi.mock("@/lib/activity/activityLog", () => ({ logTap: calls.logTap }));
 
 import { remixFailureMessage, remixFailureOf, remixKind, requestRemix, startRemix } from "@/lib/recipe/actions/remix";
 import { saveRecipeContent } from "@/lib/recipe/actions/saveContent";
-import { shareRecipeLink } from "@/lib/recipe/actions/share";
+import { copyRecipeLink, shareRecipeLink } from "@/lib/recipe/actions/share";
 import { stepsAfterSwap } from "@/lib/recipe/actions/swap";
 import { translateRecipeTo } from "@/lib/recipe/actions/translate";
 
@@ -272,6 +274,7 @@ describe("shareRecipeLink", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     expect(await shareRecipeLink(recipe, "Pancakes")).toBe("copied");
     expect(writeText).toHaveBeenCalledWith("https://pinch-app.io/s/abc");
+    expect(calls.shared).toHaveBeenLastCalledWith({ kind: "link", outcome: "copied" });
   });
 
   it("falls back to the source link, and fails without either", async () => {
@@ -291,5 +294,31 @@ describe("shareRecipeLink", () => {
     expect(await shareRecipeLink(recipe, "Pancakes", choice)).toBe("failed");
     expect(calls.createRecipeShare).toHaveBeenLastCalledWith("r1", choice);
     expect(writeText).not.toHaveBeenCalled();
+  });
+});
+
+describe("copyRecipeLink", () => {
+  const writeText = vi.fn();
+  beforeEach(() => {
+    calls.shared.mockReset();
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  });
+
+  it("copies the Pinch link, with nothing said about what the cook changed", async () => {
+    calls.createRecipeShare.mockResolvedValue({ status: "ok", url: "https://pinch-app.io/s/abc" });
+    expect(await copyRecipeLink("r1")).toBe(true);
+    expect(calls.createRecipeShare).toHaveBeenLastCalledWith("r1");
+    expect(writeText).toHaveBeenCalledWith("https://pinch-app.io/s/abc");
+    expect(calls.shared).toHaveBeenCalledWith({ kind: "link", outcome: "copied" });
+  });
+
+  it("says so when there is no link, or the clipboard is closed", async () => {
+    calls.createRecipeShare.mockResolvedValue({ status: "failed", message: "no" });
+    expect(await copyRecipeLink("r1")).toBe(false);
+    calls.createRecipeShare.mockResolvedValue({ status: "ok", url: "https://pinch-app.io/s/abc" });
+    writeText.mockRejectedValue(new Error("denied"));
+    expect(await copyRecipeLink("r1")).toBe(false);
+    expect(calls.shared).not.toHaveBeenCalled();
   });
 });

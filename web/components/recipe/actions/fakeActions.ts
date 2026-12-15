@@ -21,7 +21,7 @@ export function fakeActions(display: RecipeDisplay, patch: Partial<RecipeActions
     open: vi.fn(),
     share: vi.fn(),
     markCooked: vi.fn(),
-    cookPhoto: { url: null, isCover: false, saving: false, pick: vi.fn(), toggleCover: vi.fn(), remove: vi.fn() },
+    cookPhoto: { url: null, isCover: false, saving: false, pick: vi.fn(), toggleCover: vi.fn(), remove: vi.fn(), sharing: false, share: vi.fn(), stopSharing: vi.fn() },
     revert: vi.fn(),
     dismissNotes: vi.fn(),
     showOriginalLanguage: vi.fn(),

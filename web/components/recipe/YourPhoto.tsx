@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Trash2 } from "lucide-react";
+import { Camera, Share, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,8 +11,8 @@ import { Spinner } from "@/components/ui/Spinner";
 import type { CookPhoto } from "@/lib/recipe/actions/useCookPhoto";
 
 /**
- * "Your photo" on a recipe the cook has cooked (PIN-193): their picture of the dish with "Use as cover", or the way
- * to add one for whoever skipped it after cooking.
+ * "Your photo" on a recipe the cook has cooked (PIN-193): their picture of the dish with "Share" (PIN-219) and "Use as
+ * cover", or the way to add one for whoever skipped it after cooking.
  */
 export function YourPhoto({ photo }: { photo: CookPhoto }) {
   const { t } = useTranslation();
@@ -39,6 +39,7 @@ export function YourPhoto({ photo }: { photo: CookPhoto }) {
       <div className="md:self-end">
         <h2 className="text-base leading-snug font-bold text-text">{t("recipe.cookPhoto.yours")}</h2>
         <p className="text-[13px] text-muted">{t("recipe.cookPhoto.onlyYou")}</p>
+        {photo.saving ? null : <ShareButton photo={photo} trackId="recipe.cook_photo.share" className="mt-2 pointer-coarse:h-11" />}
       </div>
       {/* Beside the photo on a wide screen; under it on a phone, where the three buttons then fit on one line. */}
       <div className="max-md:col-span-2 md:self-start">
@@ -67,6 +68,16 @@ export function YourPhoto({ photo }: { photo: CookPhoto }) {
   );
 }
 
+function ShareButton({ photo, trackId, className }: { photo: CookPhoto; trackId: string; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <Button variant="outline" size="sm" className={className} trackId={trackId} aria-haspopup="dialog" onClick={photo.share}>
+      <Share aria-hidden className="h-4 w-4" />
+      {t("recipe.share")}
+    </Button>
+  );
+}
+
 /** "Add a photo of yours" in the dialog that opens after cooking. `done`: one was added since. */
 export function CookPhotoOffer({ photo, done }: { photo: CookPhoto; done: boolean }) {
   const { t } = useTranslation();
@@ -76,9 +87,10 @@ export function CookPhotoOffer({ photo, done }: { photo: CookPhoto; done: boolea
       <div className="flex items-center gap-3 rounded-2xl bg-element p-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={photo.url} alt="" className="h-14 w-14 rounded-xl object-cover" />
-        <p role="status" className="text-[15px] font-semibold text-text">
+        <p role="status" className="min-w-0 flex-1 text-[15px] font-semibold text-text">
           {t("recipe.cookPhoto.saved")}
         </p>
+        <ShareButton photo={photo} trackId="cooked_note.share_photo" className="pointer-coarse:h-11" />
       </div>
     );
   }

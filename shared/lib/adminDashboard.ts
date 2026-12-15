@@ -670,3 +670,18 @@ export function summarizeWebsiteVisitors(data: Pick<Dashboard, 'traffic' | 'web_
     ),
   };
 }
+
+/** How far shared recipe links got, from admin_share_steps (PIN-219). The first four count taps, the rest people. */
+export interface ShareSteps {
+  started: number;
+  started_photo: number;
+  shared: number;
+  shared_photo: number;
+  opened: number;
+  opened_people: number;
+  save_tapped_people: number;
+  saved: number;
+  saved_people: number;
+  /** Their account was made in the day before they saved. */
+  new_people: number;
+}

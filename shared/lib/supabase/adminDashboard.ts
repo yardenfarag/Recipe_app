@@ -1,4 +1,4 @@
-import type { Dashboard, UserDetail } from '../adminDashboard';
+import type { Dashboard, ShareSteps, UserDetail } from '../adminDashboard';
 import type { DashboardInsights } from '../adminHints';
 import type { UserFlowPage } from '../userFlow';
 import { supabase } from './client';
@@ -31,6 +31,17 @@ export async function fetchAdminDashboardInsights(days: number, includeAdmins: b
   });
   if (error) throw error;
   return data as DashboardInsights;
+}
+
+/** Shares, link visits and saves, to see where shared recipes lose people (PIN-219). */
+export async function fetchAdminShareSteps(days: number, includeAdmins: boolean): Promise<ShareSteps> {
+  const { data, error } = await supabase.rpc('admin_share_steps', {
+    p_days: days,
+    p_tz: browserTimeZone(),
+    p_include_admins: includeAdmins,
+  });
+  if (error) throw error;
+  return data as unknown as ShareSteps;
 }
 
 export async function fetchAdminUserDetail(userId: string): Promise<UserDetail> {

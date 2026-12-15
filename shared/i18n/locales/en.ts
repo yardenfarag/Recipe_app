@@ -678,7 +678,14 @@ export default {
       "coverFailed": "Couldn’t change the cover. Try again.",
       "removeTitle": "Remove your photo?",
       "removeBody": "It will be deleted.",
-      "removeFailed": "Couldn’t remove your photo. Try again."
+      "removeFailed": "Couldn’t remove your photo. Try again.",
+      "shareTitle": "Share what you cooked",
+      "shareHint": "On the picture: your photo, the name of the dish and Pinch. Your name and notes aren’t on it.",
+      "sendPicture": "Send the picture",
+      "linkHint": "A picture can’t hold a link. Send it too, so friends can open the recipe.",
+      "sendLink": "Send the recipe link",
+      "copyLink": "Copy the recipe link",
+      "pictureOf": "A picture of {{dish}}"
     },
     "cookVerdict": {
       "title": "How did it turn out?",

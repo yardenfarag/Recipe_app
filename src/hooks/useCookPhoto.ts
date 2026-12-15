@@ -19,6 +19,10 @@ export type CookPhoto = {
   toggleCover: () => void;
   /** Deletes the photo. Ask first. */
   remove: () => void;
+  /** The sheet with the picture to send (PIN-219) is open. */
+  sharing: boolean;
+  share: () => void;
+  stopSharing: () => void;
 };
 
 /**
@@ -33,6 +37,7 @@ export function useCookPhoto(
 ): CookPhoto {
   const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
+  const [sharing, setSharing] = useState(false);
   // The toast's "Add photo" button holds on to an older render, so it reads the recipe and the state from here.
   const busy = useRef(false);
   const latest = useRef(recipe);
@@ -53,7 +58,10 @@ export function useCookPhoto(
     setSaving(true);
     try {
       patch(recipeId, await enqueue(() => addCookPhoto(recipeId, base64)));
-      showToast(t('recipe.cookPhoto.saved'));
+      showToast(t('recipe.cookPhoto.saved'), 'success', {
+        // Not on another recipe's page, if they moved on while it was being saved.
+        action: { label: t('recipe.share'), onPress: () => latest.current?.id === recipeId && setSharing(true) },
+      });
     } catch (err) {
       showToast(saveFailedText(err, t, t('recipe.cookPhoto.saveFailed')), 'error');
     } finally {
@@ -115,6 +123,9 @@ export function useCookPhoto(
         (err: unknown) => showToast(saveFailedText(err, t, t('recipe.cookPhoto.removeFailed')), 'error'),
       );
     },
+    sharing: sharing && Boolean(recipe?.cook_photo_url),
+    share: () => setSharing(true),
+    stopSharing: () => setSharing(false),
   };
 }
 

@@ -15,12 +15,14 @@ import {
   relativeTime,
   summarizeTraffic,
   type Dashboard,
+  type ShareSteps,
 } from "@shared/lib/adminDashboard";
 import { countryCounts, platformName } from "@shared/lib/adminDashboardView";
 import type { DashboardInsights, HintTab } from "@shared/lib/adminHints";
 
 import { DailyBars, Funnel, RankBars, type DayMetric } from "@/components/admin/charts";
 import { HintsCard } from "@/components/admin/dashboard/HintsCard";
+import { ShareStepsCard } from "@/components/admin/dashboard/ShareStepsCard";
 import { Card, EmptyLine, MiniRow, PersonCell, Segmented, StatTile, SubHeading, Thumb } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
@@ -39,12 +41,16 @@ export function OverviewTab({
   data,
   insights,
   insightsError,
+  shareSteps,
+  shareStepsError,
   onOpenPerson,
   onShowTab,
 }: {
   data: Dashboard;
   insights: DashboardInsights | null;
   insightsError: string | null;
+  shareSteps: ShareSteps | null;
+  shareStepsError: string | null;
   onOpenPerson: (id: string) => void;
   onShowTab: (tab: HintTab | "recipes") => void;
 }) {
@@ -225,6 +231,8 @@ export function OverviewTab({
           </div>
         </Card>
       </div>
+
+      <ShareStepsCard steps={shareSteps} error={shareStepsError} />
 
       <Card
         title="Where website visitors come from"

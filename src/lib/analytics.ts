@@ -13,6 +13,9 @@ import type {
   RecipeEntryMode,
   RecipeEntrySource,
   RecipeSaveMode,
+  RecipeShareKind,
+  RecipeShareOutcome,
+  SharedRecipePlace,
 } from '@shared/lib/productEvents';
 
 export {
@@ -127,4 +130,22 @@ export function captureEventListMade(properties: { items: number }): void {
 
 export function captureEventShared(properties: { kind: EventShareKind }): void {
   capture('event_shared', properties);
+}
+
+/** Someone tapped Share on a recipe, or opened the picture of what they cooked (PIN-219). */
+export function captureRecipeShareStarted(kind: RecipeShareKind): void {
+  capture('recipe_share_started', { kind });
+}
+
+export function captureRecipeShared(properties: { kind: RecipeShareKind; outcome: RecipeShareOutcome }): void {
+  capture('recipe_shared', properties);
+}
+
+/** A recipe someone shared was opened here, straight from its link. */
+export function captureShareLinkOpened(): void {
+  capture('share_link_opened', { at: 'app' satisfies SharedRecipePlace });
+}
+
+export function captureShareSaveTapped(): void {
+  capture('share_save_tapped', { at: 'app' satisfies SharedRecipePlace });
 }

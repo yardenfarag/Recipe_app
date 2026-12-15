@@ -14,7 +14,11 @@ export type ProductEventName =
   | 'event_created'
   | 'event_menu_made'
   | 'event_list_made'
-  | 'event_shared';
+  | 'event_shared'
+  | 'recipe_share_started'
+  | 'recipe_shared'
+  | 'share_link_opened'
+  | 'share_save_tapped';
 
 /** Where "cooked" was marked: the button at the end of cook mode, or the one on the recipe. */
 export type RecipeCookedFrom = 'cook_mode' | 'recipe';
@@ -34,6 +38,18 @@ export function recipePlatformProperty(platform: string | null | undefined): str
 }
 /** How an event's menu left the app (PIN-223). `link_full`: the link shows the whole recipes. */
 export type EventShareKind = 'picture' | 'link' | 'link_full';
+/**
+ * How a recipe was shared (PIN-219). `link`: a Pinch link. `photo`: a picture of what they cooked. `source`: the
+ * original page, when a Pinch link couldn't be made.
+ */
+export type RecipeShareKind = 'link' | 'photo' | 'source';
+/** What became of it. Phones don't say whether something was sent on Android, so `shared` there can be a closed sheet. */
+export type RecipeShareOutcome = 'shared' | 'copied' | 'downloaded';
+/**
+ * Where a shared recipe was opened or saved. The web page (`page`) counts its own visits and "Make it yours" taps
+ * (landing/track.js) and passes `?save=1` on, so the apps don't count the same person again.
+ */
+export type SharedRecipePlace = 'app' | 'web';
 /** Why the credit purchase sheet opened. */
 export type PaywallTrigger = 'out_of_credits' | 'settings';
 /** What happened after "Share Pinch". */

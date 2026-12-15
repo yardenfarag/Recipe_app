@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ShareSteps } from "@shared/lib/adminDashboard";
 import type { DashboardInsights } from "@shared/lib/adminHints";
 
 import { TooltipProvider } from "@/components/ui/Tooltip";
@@ -12,12 +13,14 @@ import { dashboardOf } from "../testFixtures";
 const mocks = vi.hoisted(() => ({
   dashboard: vi.fn(),
   insights: vi.fn(),
+  shares: vi.fn(),
   detail: vi.fn(),
   flow: vi.fn().mockResolvedValue({ sessions: [], has_more: false }),
 }));
 vi.mock("@shared/lib/supabase/adminDashboard", () => ({
   fetchAdminDashboard: mocks.dashboard,
   fetchAdminDashboardInsights: mocks.insights,
+  fetchAdminShareSteps: mocks.shares,
   fetchAdminUserDetail: mocks.detail,
   fetchAdminUserFlow: mocks.flow,
 }));
@@ -51,6 +54,19 @@ function insightsOf(): DashboardInsights {
   };
 }
 
+const STEPS: ShareSteps = {
+  started: 40,
+  started_photo: 12,
+  shared: 30,
+  shared_photo: 9,
+  opened: 25,
+  opened_people: 20,
+  save_tapped_people: 8,
+  saved: 6,
+  saved_people: 5,
+  new_people: 3,
+};
+
 import { Dashboard } from "./Dashboard";
 
 function renderDashboard() {
@@ -70,6 +86,7 @@ beforeEach(() => {
   mocks.insights.mockReset();
   mocks.dashboard.mockResolvedValue(dashboardOf());
   mocks.insights.mockResolvedValue(insightsOf());
+  mocks.shares.mockReset().mockResolvedValue(STEPS);
 });
 
 describe("Dashboard", () => {
@@ -168,6 +185,21 @@ describe("Dashboard", () => {
     expect(await screen.findByText(/Some hints are missing/)).toBeDefined();
     fireEvent.click(screen.getByRole("tab", { name: /Failures/ }));
     expect(screen.queryByText("Failure rate by platform")).toBeNull();
+  });
+
+  it("shows how far shared recipes got (PIN-219)", async () => {
+    renderDashboard();
+    const card = (await screen.findByText("Shared recipes: how far they got")).closest("section") as HTMLElement;
+    expect(await within(card).findByText(/9 of them a picture/)).toBeDefined();
+    expect(within(card).getByText(/25 visits, 6 recipes saved/)).toBeDefined();
+    expect(within(card).getByText("With a new account")).toBeDefined();
+  });
+
+  it("still shows the rest when the shares can't be read", async () => {
+    mocks.shares.mockRejectedValue(new Error("forbidden"));
+    renderDashboard();
+    expect(await screen.findByText("What happened in the last 30 days")).toBeDefined();
+    expect(await screen.findByText(/forbidden/)).toBeDefined();
   });
 
   it("says what went wrong when the database refuses", async () => {

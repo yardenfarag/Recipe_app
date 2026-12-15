@@ -3,6 +3,8 @@ import { shareAppInBrowser, type ShareAppResult } from "@shared/lib/shareApp";
 import { createRecipeShare } from "@shared/lib/supabase/recipeShare";
 import type { Recipe } from "@shared/types/recipe";
 
+import { captureRecipeShared } from "@/lib/analytics";
+
 export type ShareOutcome = ShareAppResult | "failed";
 
 /**
@@ -17,8 +19,36 @@ export async function shareRecipeLink(recipe: Recipe, title: string, choice?: Sh
   const url = created?.status === "ok" ? created.url : (!choice && recipe.original_url?.trim()) || null;
   if (!url) return "failed";
   try {
-    return await shareAppInBrowser({ title: title.trim() || "Recipe", message: "", url });
+    const outcome = await shareAppInBrowser({ title: title.trim() || "Recipe", message: "", url });
+    if (outcome !== "dismissed") captureRecipeShared({ kind: created?.status === "ok" ? "link" : "source", outcome });
+    return outcome;
   } catch {
     return "failed";
+  }
+}
+
+/**
+ * Puts the Pinch link to a saved recipe on the clipboard, without the share sheet. The cook's own version is marked as
+ * one, without saying what changed: they weren't asked here (ADR 042). False when it couldn't.
+ */
+export async function copyRecipeLink(recipeId: string): Promise<boolean> {
+  const link = createRecipeShare(recipeId).then((created) => {
+    if (created.status !== "ok") throw new Error(created.message);
+    return created.url;
+  });
+  try {
+    if (typeof ClipboardItem === "function") {
+      // Given the promise, Safari still counts this as the tap's own copy after the link was made.
+      const text = link.then((url) => new Blob([url], { type: "text/plain" }));
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+    } else {
+      await navigator.clipboard.writeText(await link);
+    }
+    captureRecipeShared({ kind: "link", outcome: "copied" });
+    return true;
+  } catch {
+    // Handled here, so a link that failed after the clipboard did isn't reported as an unhandled error.
+    link.catch(() => undefined);
+    return false;
   }
 }

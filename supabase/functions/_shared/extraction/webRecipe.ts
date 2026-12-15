@@ -8,7 +8,14 @@ import { EMPTY_PLATFORM_META, type PlatformMeta } from './platformMeta.ts';
 import { type ImageCandidate, rankImageCandidates, readDimension } from './imageSize.ts';
 import { extractYouTubeId } from './platform.ts';
 import { safeFetch } from '../core/safeFetch.ts';
-import { configuredPageReader, type PageRead, type PageReader, type PageReadEvent } from './pageReader.ts';
+import {
+  configuredPageReader,
+  landedOnBotWall,
+  looksLikeBlockPage,
+  type PageRead,
+  type PageReader,
+  type PageReadEvent,
+} from './pageReader.ts';
 
 const FETCH_TIMEOUT_MS = 18_000;
 /** How much of a page is downloaded. Recipe pages are well under this; nothing past it is read. */
@@ -125,6 +132,9 @@ const REFUSED_STATUSES = new Set([403, 429]);
  * The page's HTML. When the site refuses our servers, the page-reading service fetches it
  * once from its own addresses (PIN-152). Every other failure, and a page the service can't get
  * either, throws the normal fetch's error, so the user sees the same message as before.
+ *
+ * A block page that comes with status 200 is not read through the service: the site refused us on purpose, so the
+ * cook is only told to take a screenshot (PIN-230).
  */
 export async function fetchHtmlOrRead(url: string, options: WebFetchOptions = {}): Promise<string> {
   try {
@@ -204,6 +214,11 @@ export async function fetchHtml(url: string, timeoutMs: number = FETCH_TIMEOUT_M
       throw new FetchError('webRecipe.ts: googleDoc', 'This document is not publicly accessible', { url });
     }
 
+    if (landedOnBotWall(res.url)) {
+      await res.body?.cancel();
+      throw blockPageError(url, res);
+    }
+
     const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
     if (
       contentType &&
@@ -221,6 +236,7 @@ export async function fetchHtml(url: string, timeoutMs: number = FETCH_TIMEOUT_M
     }
 
     const text = await readTextCapped(res, MAX_HTML_BYTES);
+    if (looksLikeBlockPage(text)) throw blockPageError(url, res);
     return text.length > MAX_HTML_CHARS ? text.slice(0, MAX_HTML_CHARS) : text;
   } catch (err) {
     if (err instanceof FetchError) throw err;
@@ -233,6 +249,16 @@ export async function fetchHtml(url: string, timeoutMs: number = FETCH_TIMEOUT_M
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/** The site answered with a "you are blocked" page instead of an error. `landedOn` says whose check it was. */
+function blockPageError(url: string, res: Response): FetchError {
+  return new FetchError('webRecipe.ts: fetchHtml', 'The site sent a block page instead of the recipe', {
+    url,
+    blockPage: true,
+    status: res.status,
+    landedOn: hostOf(res.url) ?? hostOf(url),
+  });
 }
 
 /** Decodes at most `maxBytes` of the body as UTF-8 and stops the download there. */

@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-import { drawMenuPicture, type MenuPicture } from "@shared/lib/picture/menuPicture";
+import { drawPicture, pictureFonts, type Picture as PictureSpec } from "@shared/lib/picture/drawPicture";
 
 type Picture = { key: string; blob: Blob; url: string };
 
 /** The page's own fonts, loaded before drawing: a canvas would silently use another one. */
-export function pageFonts(): MenuPicture["fonts"] {
+export function pageFonts(): PictureSpec["fonts"] {
   const root = getComputedStyle(document.documentElement);
   const family = (name: string) => root.getPropertyValue(name).trim() || "sans-serif";
   // The variables point at other variables, which a canvas can't follow: ask an element that uses them.
@@ -19,19 +19,15 @@ export function pageFonts(): MenuPicture["fonts"] {
   return { display, body: getComputedStyle(document.body).fontFamily };
 }
 
-async function draw(spec: MenuPicture): Promise<Blob> {
-  const sample = [spec.title, spec.date, ...spec.courses.flatMap((course) => [course.name, ...course.dishes])].join(" ");
-  await Promise.all([
-    document.fonts.load(`700 42px ${spec.fonts.display}`, sample),
-    document.fonts.load(`500 25px ${spec.fonts.body}`, sample),
-    document.fonts.load(`600 16px ${spec.fonts.body}`, sample),
-  ]).catch(() => undefined);
-  const canvas = await drawMenuPicture(spec);
+async function draw(spec: PictureSpec): Promise<Blob> {
+  const { fonts, text } = pictureFonts(spec);
+  await Promise.all(fonts.map((font) => document.fonts.load(font, text))).catch(() => undefined);
+  const canvas = await drawPicture(spec);
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no picture"))), "image/png"));
 }
 
-/** Draws the menu when `spec` is there, and again when it changes. Null while there is nothing to draw yet. */
-export function usePictureOfMenu(spec: MenuPicture | null): { picture: Picture | null; failed: boolean; retry: () => void } {
+/** Draws the picture when `spec` is there, and again when it changes. Null while there is nothing to draw yet. */
+export function usePicture(spec: PictureSpec | null): { picture: Picture | null; failed: boolean; retry: () => void } {
   const [picture, setPicture] = useState<Picture | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -41,7 +37,7 @@ export function usePictureOfMenu(spec: MenuPicture | null): { picture: Picture |
     if (!key) return;
     let cancelled = false;
     let url: string | null = null;
-    draw(JSON.parse(key) as MenuPicture).then(
+    draw(JSON.parse(key) as PictureSpec).then(
       (blob) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
@@ -64,4 +60,30 @@ export function usePictureOfMenu(spec: MenuPicture | null): { picture: Picture |
       setAttempt((n) => n + 1);
     },
   };
+}
+
+/** A browser that can hand a picture to another app (a phone's). */
+export function canSendPicture(): boolean {
+  try {
+    return window.matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: [new File([""], "picture.png", { type: "image/png" })] });
+  } catch {
+    return false;
+  }
+}
+
+/** True when the picture went to the clipboard. */
+export async function copyPicture(blob: Blob): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function downloadPicture(url: string, name: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
 }

@@ -21,6 +21,10 @@ export type CookPhoto = {
   toggleCover: () => void;
   /** Deletes the photo. Ask first. Says so itself when it fails. */
   remove: () => Promise<void>;
+  /** The dialog with the picture to send (PIN-219) is open. */
+  sharing: boolean;
+  share: () => void;
+  stopSharing: () => void;
 };
 
 /**
@@ -33,6 +37,7 @@ export function useCookPhoto(recipe: Recipe, queue: SaveQueue, patch: (change: P
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -51,7 +56,8 @@ export function useCookPhoto(recipe: Recipe, queue: SaveQueue, patch: (change: P
         return;
       }
       patch(await queue.run(() => addCookPhoto(recipe.id, image.base64)));
-      showToast(t("recipe.cookPhoto.saved"));
+      // Left the page meanwhile: there is nothing to open Share on.
+      showToast(t("recipe.cookPhoto.saved"), "success", here.current ? { action: { label: t("recipe.share"), onPress: () => here.current && setSharing(true) } } : undefined);
     } catch {
       showToast(t("recipe.cookPhoto.saveFailed"), "error");
     } finally {
@@ -83,6 +89,9 @@ export function useCookPhoto(recipe: Recipe, queue: SaveQueue, patch: (change: P
         showToast(t("recipe.cookPhoto.removeFailed"), "error");
       }
     },
+    sharing: sharing && Boolean(recipe.cook_photo_url),
+    share: () => setSharing(true),
+    stopSharing: () => setSharing(false),
   };
 
   return {

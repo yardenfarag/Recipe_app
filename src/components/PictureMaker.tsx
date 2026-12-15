@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { PICTURE_ORIGIN, pictureHtml, readPictureMessage } from '@/lib/picture/pictureHtml';
-import type { MenuPicture } from '@shared/lib/picture/menuPicture';
+import type { Picture } from '@shared/lib/picture/drawPicture';
 
 export type PictureFile = { uri: string; width: number; height: number };
 
@@ -12,11 +12,11 @@ export type PictureFile = { uri: string; width: number; height: number };
 const GIVE_UP_MS = 45_000;
 
 /**
- * Draws a menu out of sight and hands over the picture as a file (PIN-223). The drawing is a canvas page
- * (shared/lib/picture/menuPicture.ts), so the phone's picture is the web's. Mount it while a picture is wanted, with a
+ * Draws a picture to send, out of sight, and hands it over as a file (PIN-223). The drawing is a canvas page
+ * (shared/lib/picture/drawPicture.ts), so the phone's picture is the web's. Mount it while a picture is wanted, with a
  * new `key` for another one.
  */
-export function PictureMaker({ spec, fileName, onDone }: { spec: MenuPicture; fileName: string; onDone: (picture: PictureFile | null) => void }) {
+export function PictureMaker({ spec, fileName, onDone }: { spec: Picture; fileName: string; onDone: (picture: PictureFile | null) => void }) {
   const html = useMemo(() => pictureHtml(spec), [spec]);
   const answered = useRef(false);
 

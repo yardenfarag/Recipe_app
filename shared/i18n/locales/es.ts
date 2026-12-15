@@ -690,7 +690,14 @@ export default {
       "coverFailed": "No se pudo cambiar la portada. Inténtalo de nuevo.",
       "removeTitle": "¿Quitar tu foto?",
       "removeBody": "Se borrará.",
-      "removeFailed": "No se pudo quitar tu foto. Inténtalo de nuevo."
+      "removeFailed": "No se pudo quitar tu foto. Inténtalo de nuevo.",
+      "shareTitle": "Comparte lo que cocinaste",
+      "shareHint": "En la imagen: tu foto, el nombre del plato y Pinch. Tu nombre y tus notas no aparecen.",
+      "sendPicture": "Enviar la imagen",
+      "linkHint": "Una imagen no puede llevar un enlace. Envíalo también para que tus amigos abran la receta.",
+      "sendLink": "Enviar el enlace de la receta",
+      "copyLink": "Copiar el enlace de la receta",
+      "pictureOf": "Una imagen de {{dish}}"
     },
     "cookVerdict": {
       "title": "¿Qué tal salió?",

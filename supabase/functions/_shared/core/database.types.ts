@@ -2448,6 +2448,10 @@ export type Database = {
         Args: { p_card: string; p_hidden?: boolean; p_reason?: string }
         Returns: string
       }
+      admin_share_steps: {
+        Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }
+        Returns: Json
+      }
       admin_user_detail: { Args: { p_user_id: string }; Returns: Json }
       admin_user_flow: {
         Args: { p_before?: string; p_sessions?: number; p_user_id: string }

@@ -13,6 +13,7 @@ import SharedRecipePage from "./page";
 
 const push = vi.fn();
 const replace = vi.fn();
+const counts = vi.hoisted(() => ({ opened: vi.fn(), saveTapped: vi.fn() }));
 let state: SharedRecipeState = { status: "loading" };
 let search = "";
 let user: { id: string } | null = { id: "u1" };
@@ -24,6 +25,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search),
 }));
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user, session: null, loading: false }) }));
+vi.mock("@/lib/analytics", () => ({ captureShareLinkOpened: counts.opened, captureShareSaveTapped: counts.saveTapped }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -64,6 +66,8 @@ const renderPage = () =>
 beforeEach(() => {
   push.mockReset();
   replace.mockReset();
+  counts.opened.mockReset();
+  counts.saveTapped.mockReset();
   search = "";
   user = { id: "u1" };
 });
@@ -90,6 +94,9 @@ describe("Shared recipe page for a guest", () => {
     // save=1 leaves the address through history, not a router navigation that could race the move on.
     expect(dropSave).toHaveBeenCalledOnce();
     expect(String(dropSave.mock.calls[0][2])).not.toContain("save=1");
+    // Whoever sent them here with Save tapped has counted them (PIN-219).
+    expect(counts.opened).not.toHaveBeenCalled();
+    expect(counts.saveTapped).not.toHaveBeenCalled();
   });
 });
 
@@ -101,6 +108,8 @@ describe("Shared recipe page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Make it yours" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/recipe/recipe-9?fromShare=1"));
     expect(push).not.toHaveBeenCalled();
+    expect(counts.opened).toHaveBeenCalledOnce();
+    expect(counts.saveTapped).toHaveBeenCalledOnce();
   });
 
   it("a copy they already had opens as it is, without the offer for a new one", async () => {

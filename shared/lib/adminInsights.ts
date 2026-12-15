@@ -114,6 +114,9 @@ function detailFor(event: InsightEvent): string {
     return typeof source === 'string' && source.trim() ? `visit · ${source}` : 'visit';
   }
   if (event.name === 'web_intro_clicked') return prop(properties, 'action');
+  if (event.name === 'recipe_share_started') return prop(properties, 'kind');
+  if (event.name === 'recipe_shared') return `${prop(properties, 'kind')} · ${prop(properties, 'outcome')}`;
+  if (event.name === 'share_link_opened' || event.name === 'share_save_tapped') return prop(properties, 'at');
   return '';
 }
 
