@@ -3,6 +3,7 @@ import { NUTRITION_RULES } from './nutrition.ts';
 import {
   RECIPE_SCHEMA,
   llmFoundRecipe,
+  commentLines,
   isFullLlmRecipe,
   normalizeLlmRecipe,
   type ExtractInput,
@@ -28,8 +29,6 @@ const MAX_OUTPUT_TOKENS = 6_144;
 const MAX_DESCRIPTION_CHARS = 10_000;
 /** About 30 minutes of speech, so a long video whose recipe is only spoken is read to the end (PIN-151). */
 const MAX_CAPTIONS_CHARS = 30_000;
-const MAX_COMMENTS = 12;
-const MAX_COMMENT_CHARS = 500;
 
 const CALORIE_RULES = `- calories_reasoning: one short phrase naming the main caloric ingredients and confirming calories is TOTAL for all servings.
 - calories: combined kcal for ALL portions at the stated servings (not per-portion).
@@ -276,15 +275,7 @@ function buildInventContext(input: ExtractInput): string {
     parts.push(`\n--- DESCRIPTION / PAGE ---\n${truncate(input.description, MAX_DESCRIPTION_CHARS)}`);
   }
   if (input.topComments.length > 0) {
-    const ranked = [...input.topComments].sort((a, b) => Number(b.isCreator) - Number(a.isCreator));
-    const comments = ranked
-      .slice(0, MAX_COMMENTS)
-      .map(
-        (c, i) =>
-          `${i + 1}. ${c.isCreator ? "(from the video's creator) " : ''}${truncate(c.text, MAX_COMMENT_CHARS)}`,
-      )
-      .join('\n');
-    parts.push(`\n--- TOP COMMENTS ---\n${comments}`);
+    parts.push(`\n--- TOP COMMENTS ---\n${commentLines(input.topComments)}`);
   }
   if (input.captions?.trim()) {
     parts.push(`\n--- CAPTIONS ---\n${truncate(input.captions, MAX_CAPTIONS_CHARS)}`);
