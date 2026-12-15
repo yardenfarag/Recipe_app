@@ -57,6 +57,7 @@ const h = vi.hoisted(() => {
     tag: vi.fn(async () => undefined),
     addFromRecipe: vi.fn(() => ({ alreadyOnList: [] as string[], saved: Promise.resolve() })),
     showToast: vi.fn(),
+    hold: vi.fn(),
     remixReady: vi.fn(),
     cooked: vi.fn(),
     isFirstCookEver: vi.fn(async (_id: string) => false),
@@ -153,6 +154,7 @@ vi.mock('@/hooks/useCollections', () => ({
     collectionsForRecipe: () => [],
   }),
 }));
+vi.mock('@/hooks/useHubFit', () => ({ useHoldHubFit: (id: string, on: boolean) => h.hold(id, on) }));
 vi.mock('@/hooks/useHomeNames', () => ({ useHomeNames: () => ({ names: null, failed: false, retry: vi.fn() }) }));
 vi.mock('@/hooks/useKitchenProfile', () => ({
   useKitchenProfile: () => ({ profile: h.kitchen, known: true, persist: h.saveKitchen, reload: vi.fn() }),
@@ -667,6 +669,10 @@ describe('Share (PIN-238)', () => {
     expect(h.seen.ShareVersionSheet).toMatchObject({ visible: true, recipeId: 'r1' });
     expect(createRecipeShare).not.toHaveBeenCalled();
     // The sheet made the link and has gone.
+    // A Hub recipe being fitted stays as it is under it (PIN-233).
+    expect(h.hold).toHaveBeenLastCalledWith('r1', true);
+    await doing(() => h.seen.ShareVersionSheet.onClose());
+    expect(h.hold).toHaveBeenLastCalledWith('r1', false);
     await doing(() => h.seen.ShareVersionSheet.onSend(link.url));
     expect(shareRecipe).toHaveBeenCalledWith({ title: english.title, url: link.url });
   });
@@ -1054,5 +1060,55 @@ describe('marking a recipe cooked (PIN-193)', () => {
     await cook({ id: 'guest-1' });
     expect(h.isFirstCookEver).not.toHaveBeenCalled();
     expect(h.seen.FirstCookSheet.visible).toBe(true);
+  });
+});
+
+describe('RecipeView: a recipe saved from the Hub is made theirs while it is open (PIN-233)', () => {
+  const posted = { ...english, diets: ['vegetarian'] } as unknown as Recipe;
+  const adapted = {
+    ...posted,
+    ingredients: [posted.ingredients[0], { name: 'coconut cream', quantity: 100, unit: 'ml' }],
+    instructions: [posted.instructions[0], { step: 2, text: 'Stir in the coconut cream and heat through.' }],
+    own_version: true,
+    kitchen_adapted_summary: 'Coconut cream instead of cream.',
+    kitchen_original: { ...english, language: 'en' },
+  } as unknown as Recipe;
+  const strip = () => h.seen.MadeYoursStrip;
+
+  it('says so, then shows the swaps with the way back, and saves nothing itself', async () => {
+    h.kitchen.diets = ['vegan'];
+    const onContentChange = vi.fn();
+    const view = await render(<RecipeView recipe={posted} recipeId="r1" onContentChange={onContentChange} fitting="checking" />);
+    await act(async () => {});
+    expect(strip()).toMatchObject({ working: false, offer: null });
+    await view.rerender(<RecipeView recipe={posted} recipeId="r1" onContentChange={onContentChange} fitting="working" />);
+    expect(strip()).toMatchObject({ working: true, offer: null });
+
+    onContentChange.mockClear();
+    await view.rerender(<RecipeView recipe={adapted} recipeId="r1" onContentChange={onContentChange} fitted />);
+    await act(async () => {});
+    expect(shownIngredients()).toEqual(['pasta', 'coconut cream']);
+    expect(strip()).toMatchObject({ working: false, offer: null });
+    expect(strip().swaps).toHaveLength(1);
+    expect(strip().onRevert).toBeTypeOf('function');
+    expect(onContentChange.mock.calls.every(([content]) => content.kitchen_original === undefined)).toBe(true);
+
+    await doing(() => strip().onRevert());
+    expect(shownIngredients()).toEqual(['pasta', 'cream']);
+    expect(onContentChange).toHaveBeenCalledWith(expect.objectContaining({ kitchen_adapted_summary: null, kitchen_original: null }));
+  });
+
+  it('offers "Make it mine" again when it did not work', async () => {
+    h.kitchen.diets = ['vegan'];
+    const view = await render(<RecipeView recipe={posted} recipeId="r1" fitting="working" />);
+    await view.rerender(<RecipeView recipe={posted} recipeId="r1" fitting={null} />);
+    expect(strip().offer).toMatchObject({ trackId: 'recipe.make_it_mine' });
+  });
+
+  it('holds the recipe as it is while a sheet is open', async () => {
+    await open({ recipe: posted, translated: false });
+    expect(h.hold).toHaveBeenLastCalledWith('r1', false);
+    await doing(() => h.seen.RecipeIngredientList.onSwap(1));
+    expect(h.hold).toHaveBeenLastCalledWith('r1', true);
   });
 });

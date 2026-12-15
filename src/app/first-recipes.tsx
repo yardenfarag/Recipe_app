@@ -90,9 +90,9 @@ export default function FirstRecipesScreen() {
   }
 
   async function save() {
-    if (saving || picked.length < FIRST_RECIPES_MIN) return;
+    if (saving || picked.length < FIRST_RECIPES_MIN || !user) return;
     setSaving(true);
-    const { saved } = await saveFirstRecipes(picked);
+    const { saved, fitting } = await saveFirstRecipes(user.id, picked);
     if (saved === 0) {
       setSaving(false);
       showToast(saveFailedText(null, t, t('firstRecipes.saveFailed')), 'error');
@@ -102,6 +102,8 @@ export default function FirstRecipesScreen() {
     showToast(t('firstRecipes.saved', { count: saved }));
     // The tab walkthrough shows next; the reminders are offered when it ends (app-tabs.tsx).
     router.replace('/');
+    // One is being made theirs: open it over the Library, to see it happen. The walkthrough waits for the Library.
+    if (fitting) router.push(`/recipe/${fitting}`);
   }
 
   const columns = width >= 700 ? 3 : 2;

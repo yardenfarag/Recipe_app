@@ -1,6 +1,7 @@
 import { homeCounts } from './homeCounts';
+import { saveFromHub } from './hubFit';
 import { perUser } from './perUser';
-import { claimHubCard, fetchSavedHubCards } from './supabase/cookingHub';
+import { fetchSavedHubCards } from './supabase/cookingHub';
 
 /** A Hub card's save button: free to take, or already in the Library as `recipeId` (null while it is being saved). */
 export type CardSave = { saved: false; onSave: () => void } | { saved: true; recipeId: string | null };
@@ -11,9 +12,9 @@ export type HubSaves = Readonly<Record<string, string | null>>;
 /**
  * Which Hub cards are already in the cook's Library, and saving one from its card (PIN-226). A save shows at once and
  * is put back if it fails (ADR 037). Until the check has answered, a card offers to be saved: saving one that is
- * already there gives back the recipe they have.
+ * already there gives back the recipe they have. With "Make every recipe mine" on, it is then fitted to them (hubFit.ts).
  */
-export function createHubSaves() {
+export function createHubSaves(userId: string) {
   let saves: HubSaves = {};
   const asked = new Set<string>();
   const listeners = new Set<() => void>();
@@ -58,7 +59,7 @@ export function createHubSaves() {
       set({ ...saves, [cardId]: null });
       homeCounts.bump(1);
       try {
-        const recipeId = await claimHubCard(cardId);
+        const recipeId = await saveFromHub(userId, cardId);
         set({ ...saves, [cardId]: recipeId });
         return recipeId;
       } catch (err) {
@@ -72,4 +73,4 @@ export function createHubSaves() {
   };
 }
 
-export const hubSavesFor = perUser(() => createHubSaves());
+export const hubSavesFor = perUser((userId) => createHubSaves(userId));

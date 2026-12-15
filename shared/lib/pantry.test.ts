@@ -7,6 +7,7 @@ import {
   foodWords,
   groupByPlaceAndAisle,
   homeCovers,
+  isFormOf,
   lastScannedByPlace,
   mergeScanPhotos,
   notSeenInScan,
@@ -160,6 +161,15 @@ describe('homeCovers', () => {
   it('ignores accents and punctuation', () => {
     expect(covers("za'atar", 'Zaatar')).toBe(true);
     expect(covers('jalapeño', 'jalapeno peppers')).toBe(true);
+  });
+});
+
+describe('isFormOf', () => {
+  it('finds the food itself and its forms, not another food with its name in it', () => {
+    expect(isFormOf('butter', 'melted butter')).toBe(true);
+    expect(isFormOf('butter', 'butter')).toBe(true);
+    expect(isFormOf('butter', 'peanut butter')).toBe(false);
+    expect(isFormOf('butter', 'flour')).toBe(false);
   });
 });
 

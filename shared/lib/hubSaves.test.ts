@@ -21,7 +21,7 @@ describe('saving Hub cards', () => {
   it('shows a save at once, with the number on the switch, then the recipe it made', async () => {
     let done!: (id: string) => void;
     claim.mockReturnValue(new Promise((resolve) => (done = resolve)));
-    const saves = createHubSaves();
+    const saves = createHubSaves('');
     const saving = saves.save('card');
     expect(saves.get()).toEqual({ card: null });
     expect(homeCounts.get().recipes).toBe(4);
@@ -32,7 +32,7 @@ describe('saving Hub cards', () => {
 
   it('puts a failed save back and says so', async () => {
     claim.mockRejectedValue(new Error('offline'));
-    const saves = createHubSaves();
+    const saves = createHubSaves('');
     await expect(saves.save('card')).rejects.toThrow('offline');
     expect(saves.get()).toEqual({});
     expect(homeCounts.get().recipes).toBe(3);
@@ -40,7 +40,7 @@ describe('saving Hub cards', () => {
 
   it('looks a card up once, and again when asked to', async () => {
     lookUp.mockResolvedValue({ a: 'recipe-a' });
-    const saves = createHubSaves();
+    const saves = createHubSaves('');
     await saves.check(['a', 'b']);
     await saves.check(['a', 'b']);
     expect(lookUp).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ describe('saving Hub cards', () => {
 
   it('asks again after a failed look-up', async () => {
     lookUp.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ a: 'recipe-a' });
-    const saves = createHubSaves();
+    const saves = createHubSaves('');
     await saves.check(['a']);
     await saves.check(['a']);
     expect(saves.get()).toEqual({ a: 'recipe-a' });

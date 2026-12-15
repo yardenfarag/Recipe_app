@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { resetLibrary, type SeedRecipe } from "./admin";
 import { signInWithPassword } from "./helpers";
+import { resetHub } from "./hubSeed";
 import { resetPantry } from "./pantrySeed";
 import { remixHandler, stubFunctions } from "./recipeActionsSeed";
 import { readProfileSettings, resetTestUserSettings, writeProfileSettings } from "./settingsSeed";
@@ -103,6 +104,50 @@ test("Make it mine: one press adapts it, the swap shows, it can be always on, an
   await page.goto("/app");
   await expect(page.getByRole("link", { name: "Creamy Mushrooms" })).toBeVisible();
   await expect(page.getByTestId("own-version")).toHaveCount(0);
+});
+
+test("with every recipe made theirs, one saved from the Hub is adapted when it doesn't fit", async ({ page }) => {
+  await writeProfileSettings({ kitchen: { diets: ["dairy_free"], autoApplyOnExtract: true } });
+  await resetLibrary([]);
+  const [creamy, fits] = await resetHub([
+    { name: "Creamy Leeks", diets: ["vegetarian"], ingredients: ["leeks", "heavy cream"] },
+    { name: "Leek Salad", diets: ["vegetarian", "dairy_free"], ingredients: ["leeks", "lemon"] },
+  ]);
+  const calls = await stubFunctions(page, {
+    "transform-recipe": remixHandler({
+      servings: 2,
+      summary: "Coconut milk instead of cream.",
+      ingredients: [
+        { name: "leeks", quantity: 1, unit: "cup" },
+        { name: "coconut milk", quantity: 1, unit: "cup" },
+      ],
+      instructions: [{ step: 1, text: "Simmer the leeks in the coconut milk." }],
+    }),
+  });
+  const adaptations = () => calls.filter((call) => call.fn === "transform-recipe");
+  await signIn(page);
+
+  await page.goto(`/app/hub/${creamy.id}`);
+  await page.getByRole("button", { name: "Add to Library" }).click();
+  await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("swap-moment")).toContainText("Because you chose dairy-free");
+  await expect(ingredients(page)).toContainText("coconut milk");
+  await expect(strip(page).getByRole("button", { name: "Revert to original" })).toBeVisible();
+  expect(adaptations()).toHaveLength(1);
+  expect(adaptations()[0].body).toMatchObject({ kitchen_auto_apply: true });
+
+  // It is saved, and not adapted again.
+  await page.reload();
+  await expect(ingredients(page)).toContainText("coconut milk");
+
+  // One that fits is left as posted.
+  await page.goto(`/app/hub/${fits.id}`);
+  await page.getByRole("button", { name: "Add to Library" }).click();
+  await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}$/);
+  await expect(ingredients(page)).toContainText("lemon");
+  await expect(strip(page).getByRole("button", { name: "Revert to original" })).toHaveCount(0);
+  expect(adaptations()).toHaveLength(1);
+  await resetHub([]);
 });
 
 test("a plain remix marks the recipe as theirs, and undoing it takes the mark off", async ({ page }) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isOwnVersion, ownVersionAfter } from './ownVersion';
+import { isOwnVersion, ownVersionAfter, untouchedSince } from './ownVersion';
 import type { Recipe } from '../types/recipe';
 
 const saved: Recipe = {
@@ -50,5 +50,19 @@ describe('isOwnVersion', () => {
   it('works before the database has the mark', () => {
     expect(isOwnVersion({ kitchen_adapted_summary: 'Vegan' })).toBe(true);
     expect(isOwnVersion({})).toBe(false);
+  });
+});
+
+describe('untouchedSince', () => {
+  it('ignores what the server fills in, a heart and a new name', () => {
+    expect(untouchedSince(saved, { ...saved, title: 'Mine', is_favorite: true, diets: ['vegetarian'] as never })).toBe(true);
+  });
+
+  it('sees an edit, a swap, an adaptation, another serving count and calories set by hand', () => {
+    expect(untouchedSince(saved, { ...saved, ingredients: coconut })).toBe(false);
+    expect(untouchedSince(saved, { ...saved, own_version: true })).toBe(false);
+    expect(untouchedSince(saved, { ...saved, kitchen_original: { ...saved } })).toBe(false);
+    expect(untouchedSince(saved, { ...saved, servings: 4 })).toBe(false);
+    expect(untouchedSince(saved, { ...saved, locked_fields: ['calories'] })).toBe(false);
   });
 });

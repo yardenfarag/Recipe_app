@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { EMPTY_KITCHEN_PROFILE, type KitchenProfile } from './kitchenProfile';
-import { madeYours, offersMakeItMine, pairSwaps, swapsSinceOriginal, type MadeYoursInput } from './madeYours';
+import { madeYours, needsFitting, offersMakeItMine, pairSwaps, swapsSinceOriginal, type MadeYoursInput } from './madeYours';
 import type { Ingredient } from '../types/recipe';
 
 const list = (...names: string[]): Ingredient[] => names.map((name) => ({ name, quantity: 1, unit: 'cup' }));
@@ -144,5 +144,49 @@ describe('offersMakeItMine', () => {
     expect(offersMakeItMine({ profile: vegan, recipe: { ...recipe, extraction_source: 'invented' }, justSaved: true })).toBe(false);
     // "Make it without these" is already there for it.
     expect(offersMakeItMine({ profile: { ...vegan, dislikes: ['penne'] }, recipe, justSaved: true })).toBe(false);
+  });
+});
+
+describe('needsFitting: a recipe saved from the Hub, with every recipe to be made theirs (PIN-233)', () => {
+  const pasta = (names: string[], diets: string[] | null = ['vegetarian']) => ({
+    ingredients: names.map((name) => ({ name, quantity: 1, unit: 'cup' })),
+    diets: diets as never,
+    extraction_status: 'full' as const,
+  });
+  const cook = (more: Partial<KitchenProfile> = {}): KitchenProfile => ({ ...EMPTY_KITCHEN_PROFILE, autoApplyOnExtract: true, ...more });
+
+  it('when it was checked and misses a diet', () => {
+    expect(needsFitting(cook({ diets: ['vegan'] }), pasta(['penne']))).toBe(true);
+    expect(needsFitting(cook({ diets: ['vegetarian'] }), pasta(['penne']))).toBe(false);
+    expect(needsFitting(cook({ diets: ['vegan'] }), pasta(['penne'], null))).toBe(false);
+    expect(needsFitting(cook({ diets: ['healthier'] }), pasta(['penne']))).toBe(false);
+  });
+
+  it('when it has an allergy or a dislike of theirs, in either language', () => {
+    expect(needsFitting(cook({ allergies: ['peanuts'] }), pasta(['peanut butter']))).toBe(true);
+    expect(needsFitting(cook({ dislikes: ['cilantro'] }), pasta(['fresh cilantro']))).toBe(true);
+    expect(needsFitting(cook({ dislikes: ['גזר'] }), pasta(['carrot']))).toBe(false);
+    expect(needsFitting(cook({ dislikes: ['גזר'] }), pasta(['carrot']), ['גזר'])).toBe(true);
+  });
+
+  it('when it has a food they always swap, and not what they swap it for', () => {
+    const swaps = cook({ alwaysSwap: [{ from: 'butter', to: 'vegan butter' }, { from: 'oil', to: 'olive oil' }] });
+    expect(needsFitting(swaps, pasta(['melted butter']))).toBe(true);
+    expect(needsFitting(swaps, pasta(['vegan butter', 'olive oil']))).toBe(false);
+    expect(needsFitting(swaps, pasta(['peanut butter']))).toBe(false);
+  });
+
+  it('not for servings or a nudge alone, nor for a recipe that can’t be adapted', () => {
+    expect(needsFitting(cook({ defaultServings: 6, tweaks: [{ kind: 'less', food: 'penne' }] } as never), pasta(['penne']))).toBe(false);
+    const vegan = cook({ diets: ['vegan'] });
+    expect(needsFitting(vegan, { ...pasta(['penne']), kitchen_adapted_summary: 'x' })).toBe(false);
+    expect(needsFitting(vegan, { ...pasta(['penne']), extraction_status: 'partial' })).toBe(false);
+    expect(needsFitting(vegan, pasta([]))).toBe(false);
+  });
+
+  it('keeps the offer when fitting a swap did not work', () => {
+    const swaps = cook({ alwaysSwap: [{ from: 'butter', to: 'olive oil' }] });
+    expect(offersMakeItMine({ profile: swaps, recipe: pasta(['butter']), justSaved: false })).toBe(true);
+    expect(offersMakeItMine({ profile: { ...swaps, autoApplyOnExtract: false }, recipe: pasta(['butter']), justSaved: false })).toBe(false);
   });
 });

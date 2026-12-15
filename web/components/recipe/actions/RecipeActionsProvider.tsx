@@ -14,6 +14,7 @@ import {
 } from "@shared/lib/avoidList";
 import { recipeAppliancesOf } from "@shared/lib/appliances";
 import { cookCountAfter } from "@shared/lib/cooks";
+import { asPosted } from "@shared/lib/hubFit";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { kitchenInstruction } from "@shared/lib/kitchenProfile";
 import { tweakToAsk, type NoteTweak } from "@shared/lib/noteTweaks";
@@ -60,6 +61,7 @@ import { TweakDialog } from "@/components/recipe/actions/TweakDialog";
 import { useRemixDoneNotice } from "@/components/recipe/remix/useRemixDoneNotice";
 import { captureRecipeCooked } from "@/lib/analytics";
 import { useRecipeRecalc } from "@/lib/editor/useRecipeRecalc";
+import { useHoldHubFit, useHubFitted } from "@/lib/hub/useHubFit";
 import { cachedRecipes, patchLibrary } from "@/lib/library/libraryCache";
 import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useCollections } from "@/lib/library/useCollections";
@@ -135,6 +137,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const [opened, setOpened] = useState(recipe);
   if (opened.id !== recipe.id) setOpened(recipe);
   const usedUpAfterNote = useRef<PantryItem[] | null>(null);
+  const autoTranslated = useRef<string | null>(null);
   // Whether the note or the first-cook celebration is still open (or about to be): the pantry may answer after it closes, and then asks straight away.
   const noteOpen = useRef(false);
 
@@ -155,20 +158,35 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
 
   const close = () => setDialog(null);
 
+  // Saved from the Hub with "Make every recipe mine" on (PIN-233): it may be adapted while this page is open. Not under
+  // an open dialog or question, which works on the text it opened with.
+  useHoldHubFit(recipe.id, dialog !== null || noteOffer !== null);
+  const { fits, fitting, fitted } = useHubFitted(recipe.id, true, (watched) => {
+    // Its new text is on the page already (hubFitApp.ts); a translation of the old one goes.
+    autoTranslated.current = null;
+    replaceRecipe((current) => current, { textChanged: true });
+    if (watched) showToast(t("madeYours.madeToast"));
+  });
+
   // A remix keeps working when the cook closes its sheet (PIN-204); say when it is done.
   useRemixDoneNotice(remixKey(display), dialog?.kind === "remix" || dialog?.kind === "fix" || dialog?.kind === "mine" || dialog?.kind === "fromNote", setCreditsNeeded, () =>
     setDialog({ kind: "remix" }),
   );
 
   /** Saves a change to the text and puts the saved row on the page. Throws, leaving the page as it was. */
-  const saveChange = (change: ContentChange) =>
-    queue.run(async () => {
-      const { saved, textChanged } = await saveRecipeContent(recipe, change, opened);
+  const saveChange = (change: ContentChange) => {
+    // Theirs is the one to keep, over anything Pinch was still adapting.
+    const stopped = fits?.stop(recipe.id);
+    return queue.run(async () => {
+      const underneath = (await stopped) === true;
+      const ours = underneath ? { ...change, update: { ...asPosted(recipe), ...change.update } } : change;
+      const { saved, textChanged } = await saveRecipeContent(recipe, ours, opened);
       replaceRecipe(saved, { textChanged });
       // The Library's card shows "Your version" (or no longer does) without waiting for its next read.
       patchLibrary(recipe.id, { own_version: saved.own_version === true, kitchen_adapted_summary: saved.kitchen_adapted_summary }).saved();
       return saved;
     });
+  };
 
   async function applySwap(target: SwapTarget, alternative: SubstitutionAlternative, instructions: Instruction[]) {
     await saveChange(swapChange(display, target.index, alternative, target.servingsShown, instructions));
@@ -401,7 +419,6 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   // Opening a recipe written in another language shows it in the app's, as on mobile: a saved translation, else
   // one made now (free, within a daily limit) and saved for next time. Tried once per recipe and language; if it
   // fails, the notice keeps its Translate button to try again.
-  const autoTranslated = useRef<string | null>(null);
   const translateToAppLanguageLatest = useRef(translateToAppLanguage);
   useEffect(() => {
     translateToAppLanguageLatest.current = translateToAppLanguage;
@@ -426,7 +443,8 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     updatingFields,
     collections,
     adaptation,
-    madeMine: session?.mine === true,
+    fitting,
+    madeMine: session?.mine === true || fitted,
     canRevert: Boolean(session?.original ?? recipe.kitchen_original),
     canRepair: recipe.extraction_status === "partial" && recipeHasSource(recipe),
     canFix,

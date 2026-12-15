@@ -15,10 +15,11 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { saveAfterSignInPath } from '@/lib/authReturnPath';
 import { alertSaveFailed } from '@/lib/failureText';
 import { cachedTranslationContent } from '@shared/lib/cachedTranslation';
+import { saveFromHub } from '@shared/lib/hubFit';
 import { recipeCardToExtracted } from '@shared/lib/recipeCardMap';
 import { isRecipeLanguageCode } from '@shared/lib/recipeLanguages';
 import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
-import { claimHubCard, fetchHubCard, fetchLibraryRecipeForCard } from '@shared/lib/supabase/cookingHub';
+import { fetchHubCard, fetchLibraryRecipeForCard } from '@shared/lib/supabase/cookingHub';
 import { fetchRecipeCardTranslation } from '@shared/lib/supabase/recipeCardTranslations';
 import { translateAppError } from '@shared/lib/translateAppError';
 import type { RecipeTranslationContent } from '@shared/types/recipe';
@@ -126,7 +127,7 @@ export default function HubRecipeScreen() {
 
     setClaiming(true);
     try {
-      const recipeId = await claimHubCard(card.id);
+      const recipeId = await saveFromHub(session.user.id, card.id);
       router.replace(`/recipe/${recipeId}`);
     } catch (err) {
       alertSaveFailed(err, t, t('hub.addFailedTitle'), translateAppError(err, t));

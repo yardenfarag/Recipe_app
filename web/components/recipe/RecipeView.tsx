@@ -30,6 +30,7 @@ import { cn } from "@/lib/cn";
 import { cookAlongVideoFor } from "@/lib/cook/cookAlongVideo";
 import { useCookAlong } from "@/lib/cook/useCookAlong";
 import { useCookTimers } from "@/lib/cook/useCookTimers";
+import { useHoldHubFit } from "@/lib/hub/useHubFit";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
@@ -137,6 +138,8 @@ export function RecipeView({
   );
   const [cookModeOpen, setCookModeOpen] = useState(false);
   const [cookIndex, setCookIndex] = useState(0);
+  // Saved from the Hub and still being made theirs: the steps don't change under someone cooking.
+  useHoldHubFit(display.recipe.id, cookModeOpen);
   const cookModeOpenRef = useRef(cookModeOpen);
   useEffect(() => {
     cookModeOpenRef.current = cookModeOpen;

@@ -7,10 +7,11 @@ import {
   extractTikTokId,
   recipeUrlsMatch,
 } from '../platformUrls';
+import { untouchedSince } from '../ownVersion';
 import { recipeContentEquals } from '../recipeContentEquals';
 import { extractYouTubeId, recipeUrlsMatch as youtubeUrlsMatch } from '../youtube';
 import { recipeMatchesUrlOrigin, type RecipeUrlOrigin } from '../recipeOrigin';
-import { LockedField, Recipe, type RecipeCheckNote } from '../../types/recipe';
+import { type ExtractedRecipe, LockedField, Recipe, type RecipeCheckNote } from '../../types/recipe';
 
 /** Recipe fields owned by the client on insert — server generates id/created_at. */
 export type NewRecipe = Omit<Recipe, 'id' | 'created_at' | 'user_id'>;
@@ -301,16 +302,62 @@ export async function updateRecipeContent(id: string, content: RecipeContentUpda
 
   if (error) throw error;
 
+  const saved = data as unknown as Recipe;
+  await afterContentSaved(existing, saved, textChanged);
+  return saved;
+}
+
+/** Drops what was made from the old words, and asks for a new diet check. */
+async function afterContentSaved(existing: Recipe | null, saved: Recipe, textChanged: boolean): Promise<void> {
   // Only drop overlays when canonical text or its language actually changed (remix / swap / edit).
   if (textChanged) {
-    await supabase.from('recipe_translations').delete().eq('recipe_id', id);
+    await supabase.from('recipe_translations').delete().eq('recipe_id', saved.id);
   }
-
-  const saved = data as unknown as Recipe;
   // New ingredient names clear the diets the meal plan reads (PIN-77): ask for a new check, in the background.
   if (saved.diets == null && ingredientNamesChanged(existing?.ingredients, saved.ingredients)) {
-    void supabase.functions.invoke('label-recipe-diets', { body: { recipe_id: id } }).catch(() => undefined);
+    void supabase.functions.invoke('label-recipe-diets', { body: { recipe_id: saved.id } }).catch(() => undefined);
   }
+}
+
+/**
+ * Saves a recipe adapted in the background (PIN-233), and gives the saved row. Null, with nothing written, when the cook
+ * edited, swapped, remixed, adapted or deleted it since `before` was read: what they did stays. A new name stays too.
+ */
+export async function saveAdaptedRecipe(before: Recipe, adapted: ExtractedRecipe): Promise<Recipe | null> {
+  const now = await fetchRecipeById(before.id);
+  if (!now || !untouchedSince(before, now)) return null;
+  const original = adapted.kitchen_original ?? null;
+  const renamed = now.title !== before.title;
+  const content: RecipeContentUpdate = {
+    title: renamed ? now.title : adapted.title,
+    servings: adapted.servings,
+    ingredients: adapted.ingredients,
+    instructions: adapted.instructions,
+    calories: adapted.calories,
+    nutrition: adapted.nutrition ?? null,
+    kitchen_adapted_summary: adapted.kitchen_adapted_summary,
+    kitchen_original: original && renamed ? { ...original, title: now.title } : original,
+    ...(adapted.appliances !== before.appliances ? { appliances: adapted.appliances } : {}),
+    source_language: adapted.source_language,
+  };
+  // The same question again, in the update itself, for a change made since the read above.
+  const { data, error } = await supabase
+    .from('recipes')
+    .update(untypedUpdate<'recipes'>(recipeContentUpdateRow(content)))
+    .eq('id', now.id)
+    .eq('title', now.title)
+    .eq('servings', now.servings)
+    .eq('own_version', false)
+    .is('kitchen_adapted_summary', null)
+    .is('kitchen_original', null)
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+
+  const saved = data as unknown as Recipe;
+  // It is saved: a translation that couldn't be dropped doesn't change that.
+  await afterContentSaved(now, saved, true).catch(() => undefined);
   return saved;
 }
 

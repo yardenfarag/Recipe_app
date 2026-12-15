@@ -59,6 +59,7 @@ import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCollections } from '@/hooks/useCollections';
 import type { CookPhoto } from '@/hooks/useCookPhoto';
 import { useHomeNames } from '@/hooks/useHomeNames';
+import { useHoldHubFit } from '@/hooks/useHubFit';
 import { useKitchenProfile } from '@/hooks/useKitchenProfile';
 import { useOwnedAppliances } from '@/hooks/useOwnedAppliances';
 import { useRemixJob } from '@/hooks/useRemixJob';
@@ -259,6 +260,10 @@ interface RecipeViewProps {
   reveal?: boolean;
   /** The reveal has finished, or was skipped. */
   onRevealed?: () => void;
+  /** Saved from the Hub a moment ago and being made theirs (PIN-233): `checking` whether it has to be, or `working` on it. */
+  fitting?: 'checking' | 'working' | null;
+  /** It was, on this visit: the swaps play. */
+  fitted?: boolean;
 }
 
 /** Stack header height — used so the side cook-along can fill the rest of a wide screen. */
@@ -306,6 +311,8 @@ export function RecipeView({
   fromShare = false,
   reveal = false,
   onRevealed,
+  fitting = null,
+  fitted = false,
 }: RecipeViewProps) {
   const { t, i18n } = useTranslation();
   const checkNotes = recipeNotesIn(recipe, i18n.language);
@@ -364,6 +371,7 @@ export function RecipeView({
 
   const [title, setTitle] = useState(localizedContent?.title ?? recipe.title);
   const [shareBusy, setShareBusy] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [shareVersionOpen, setShareVersionOpen] = useState(false);
   const [baseServings, setBaseServings] = useState(recipe.servings);
   const [baseIngredients, setBaseIngredients] = useState<Ingredient[]>(
@@ -411,6 +419,8 @@ export function RecipeView({
   const [cookedNote, setCookedNote] = useState<{ afterCook: boolean } | null>(null);
   /** From "Add a photo of yours" until the camera or the library has closed. */
   const [addingPhoto, setAddingPhoto] = useState(false);
+  /** The pantry is asking what was used up. */
+  const [usedUpOpen, setUsedUpOpen] = useState(false);
   /** Settles when the photo picker has closed: a question asked over it would be lost. */
   const photoPicked = useRef<Promise<void> | null>(null);
   /** Counts "I cooked this" taps, so the pantry can offer to take out what ran out (PIN-181). */
@@ -424,6 +434,32 @@ export function RecipeView({
     localizedLanguage,
   );
   const videoPanelRef = useRef<RecipeVideoPanelHandle>(null);
+
+  // A recipe still being made theirs (PIN-233) doesn't change under an open sheet, or under someone cooking from it.
+  useHoldHubFit(
+    recipeId,
+    moreOpen ||
+      planOpen ||
+      shareBusy ||
+      shareVersionOpen ||
+      shareSheetOpen ||
+      shoppingListModalOpen ||
+      editTagsOpen ||
+      collectionModalOpen ||
+      madeYoursOpen ||
+      swapIndex !== null ||
+      variantModalOpen ||
+      translateModalOpen ||
+      creditsOpen ||
+      cookModeOpen ||
+      cookAlongOpen ||
+      firstCook !== null ||
+      cookedNote !== null ||
+      addingPhoto ||
+      askingTweak ||
+      usedUpOpen ||
+      repairing,
+  );
 
   // The avoid list (PIN-105). Matched against the ingredients on screen, so a swap, a remix or a
   // translation is always reflected.
@@ -607,6 +643,16 @@ export function RecipeView({
           setVariantSummary(null);
         }
         return false;
+      });
+    } else if (recipe.kitchen_adapted_summary) {
+      // Adapted somewhere else than on this page: after a save from the Hub (PIN-233), or on another device.
+      const summary = recipe.kitchen_adapted_summary;
+      setKitchenAdapted((wasAdapted) => {
+        if (!wasAdapted) {
+          setActiveVariant('custom');
+          setVariantSummary(summary);
+        }
+        return true;
       });
     }
     setLastCookedAt(recipe.last_cooked_at);
@@ -1048,10 +1094,13 @@ export function RecipeView({
   }
 
   async function sendShareLink(url: string) {
+    setShareSheetOpen(true);
     try {
       await shareRecipe({ title, url });
     } catch {
       void showNotice({ title: t('recipe.shareFailedTitle'), message: t('common.tryAgain') });
+    } finally {
+      setShareSheetOpen(false);
     }
   }
 
@@ -1126,6 +1175,7 @@ export function RecipeView({
   });
   const offerMakeItMine =
     allowAdaptations &&
+    fitting === null &&
     activeVariant == null &&
     offersMakeItMine({
       profile: kitchen,
@@ -1273,6 +1323,9 @@ export function RecipeView({
   useEffect(() => {
     if (translating) announce(t('recipe.translating'));
   }, [translating, t]);
+  useEffect(() => {
+    if (fitting === 'working') announce(t('madeYours.fitting'));
+  }, [fitting, t]);
 
   // Sent here to start at once (the Library's "Start cooking" and play buttons): open it once, never again on a
   // re-render after the cook closes it. The screen forgets the request through onAutoStarted.
@@ -1730,9 +1783,10 @@ export function RecipeView({
                 <RevealGroup progress={revealProgress} at={SNAP_REVEAL.rest} style={{ gap: 14 }}>
                 <MadeYoursStrip
                   items={madeYoursItems}
-                  swaps={reveal || justAdapted ? swaps : NO_SWAPS}
+                  swaps={reveal || justAdapted || fitted ? swaps : NO_SWAPS}
                   playSwaps
-                  swapDelay={justAdapted ? 350 : SNAP_REVEAL.total + 150}
+                  swapDelay={justAdapted || fitted ? 350 : SNAP_REVEAL.total + 150}
+                  working={fitting === 'working' && !kitchenAdapted}
                   onOpen={() => setMadeYoursOpen(true)}
                   onRevert={kitchenAdapted ? handleRevertVariant : undefined}
                   note={kitchenAdapted && cookHasAllergies ? t('avoid.checkLabels') : undefined}
@@ -2527,6 +2581,7 @@ export function RecipeView({
           ingredients={[...(recipe.ingredients ?? []), ...scaledIngredients]}
           blocked={cookedNote !== null || askingTweak || cookModeOpen || firstCook !== null || addingPhoto}
           userId={pantryUserId}
+          onAsking={setUsedUpOpen}
         />
       ) : null}
 

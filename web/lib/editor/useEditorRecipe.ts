@@ -6,6 +6,7 @@ import { createEditorState, createImportEditorState, type RecipeEditorState } fr
 import { fetchRecipeById } from "@shared/lib/supabase/recipes";
 
 import { getImportDraft } from "@/lib/editor/importDraft";
+import { useHoldHubFit, useHubFit } from "@/lib/hub/useHubFit";
 
 export type EditorLoad =
   | { status: "loading" }
@@ -27,6 +28,9 @@ export function useEditorRecipe(id: string | null, fromImport = false): EditorLo
   // Read after the first render: the draft is in this browser's storage, which the server render can't see.
   const [imported, setImported] = useState<RecipeEditorState | "missing" | null>(null);
   const importing = !id && fromImport;
+  // Saved from the Hub and still being made theirs: not while it is being edited.
+  useHoldHubFit(id, true);
+  const { fits } = useHubFit(id ?? "");
 
   useEffect(() => {
     if (!importing) return;
@@ -40,7 +44,8 @@ export function useEditorRecipe(id: string | null, fromImport = false): EditorLo
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    fetchRecipeById(id)
+    Promise.resolve(fits?.settled(id))
+      .then(() => fetchRecipeById(id))
       .then((recipe) => (recipe ? createEditorState(recipe) : ("missing" as const)))
       .catch(() => "error" as const)
       .then((result) => {
@@ -49,7 +54,7 @@ export function useEditorRecipe(id: string | null, fromImport = false): EditorLo
     return () => {
       cancelled = true;
     };
-  }, [id, attempt]);
+  }, [id, attempt, fits]);
 
   if (importing) {
     if (imported === null) return { status: "loading" };

@@ -45,7 +45,9 @@ export type RecipeActions = {
   updatingFields: readonly RecalcField[];
   collections: RecipeCollection[];
   adaptation: Adaptation | null;
-  /** "Make it mine" was used on this visit: the page shows what became what, one swap after another. */
+  /** Saved from the Hub a moment ago and being made theirs (PIN-233): `checking` whether it has to be, or `working` on it. */
+  fitting: "checking" | "working" | null;
+  /** Made theirs on this visit: the page shows what became what, one swap after another. */
   madeMine: boolean;
   canRevert: boolean;
   /** A partial import with a source to look at again (ADR 019). */

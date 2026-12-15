@@ -27,13 +27,15 @@ type PantryUsedUpOfferProps = {
   /** Another sheet is open (cook mode, the cooked note): wait for it. */
   blocked: boolean;
   userId: string;
+  /** It has something to ask about, until it has been answered. */
+  onAsking?: (asking: boolean) => void;
 };
 
 /**
  * After "I cooked this" (PIN-181): when the recipe probably used things from the pantry, a small sheet lists them,
  * none ticked, to take out the ones that ran out. Says nothing when the pantry has none of them (or can't be read).
  */
-export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId }: PantryUsedUpOfferProps) {
+export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId, onAsking }: PantryUsedUpOfferProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const [items, setItems] = useState<PantryItem[] | null>(null);
@@ -42,6 +44,11 @@ export function PantryUsedUpOffer({ trigger, ingredients, blocked, userId }: Pan
   const sheetGone = useAfterSheetDismiss();
   const ingredientsRef = useRef(ingredients);
   ingredientsRef.current = ingredients;
+
+  const asking = items !== null;
+  useEffect(() => {
+    onAsking?.(asking);
+  }, [asking, onAsking]);
 
   useEffect(() => {
     if (trigger === 0) return;
