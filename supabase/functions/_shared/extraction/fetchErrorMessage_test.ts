@@ -21,13 +21,15 @@ Deno.test('a site that blocks us suggests a screenshot instead of a retry', () =
   }
 });
 
+Deno.test('a site that limits us suggests a screenshot, not a wait', () => {
+  const info = fetchErrorInfo(webError(429), 'web');
+  assertEquals(info.code, 'site_blocked');
+  assertStringIncludes(info.message, 'screenshot');
+});
+
 Deno.test('web statuses each get their own message', () => {
   assertEquals(fetchErrorMessage(webError(404), 'web'), "That page doesn't exist anymore — check the link.");
   assertEquals(fetchErrorMessage(webError(410), 'web'), "That page doesn't exist anymore — check the link.");
-  assertEquals(
-    fetchErrorMessage(webError(429), 'web'),
-    'That site is busy right now — try again in a few minutes.',
-  );
   assertEquals(
     fetchErrorMessage(webError(503), 'web'),
     'That site is having trouble right now — try again later.',

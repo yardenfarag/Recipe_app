@@ -116,7 +116,13 @@ function isGoogleSignIn(finalUrl: string): boolean {
 }
 
 /**
- * The page's HTML. When the site refuses our servers (403), the page-reading service fetches it
+ * How a site refuses our servers. 429 counts: we ask for a page once, so a site that says "too many
+ * requests" is limiting the shared address we call from, and trying again doesn't help (Blogspot, Dec 2026).
+ */
+const REFUSED_STATUSES = new Set([403, 429]);
+
+/**
+ * The page's HTML. When the site refuses our servers, the page-reading service fetches it
  * once from its own addresses (PIN-152). Every other failure, and a page the service can't get
  * either, throws the normal fetch's error, so the user sees the same message as before.
  */
@@ -124,7 +130,7 @@ export async function fetchHtmlOrRead(url: string, options: WebFetchOptions = {}
   try {
     return await fetchHtml(url);
   } catch (err) {
-    if (!(err instanceof FetchError) || err.details?.status !== 403) throw err;
+    if (!(err instanceof FetchError) || !REFUSED_STATUSES.has(Number(err.details?.status))) throw err;
     const reader = options.pageReader === undefined ? configuredPageReader() : options.pageReader;
     if (!reader) throw err;
 
