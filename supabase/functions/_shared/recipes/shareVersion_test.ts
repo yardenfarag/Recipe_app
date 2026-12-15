@@ -24,6 +24,8 @@ const adapted = {
     ingredients: rows('Pasta', 'Heavy cream', 'Peanuts', 'Salt'),
     instructions: [{ step: 1, text: 'SECRET old step.' }],
     language: 'en',
+    // The cook's note, word for word, on a recipe updated from it (PIN-237).
+    from_note: 'SECRET less salt, for my blood pressure',
   },
 };
 const swaps = [{ from: 'Heavy cream', to: 'Coconut milk' }, { from: 'Peanuts', to: null }];
@@ -121,7 +123,7 @@ Deno.test('nothing private is in the stored copy, in the answer, or in a friend\
 
   for (const [what, json] of Object.entries({ snapshot, answer, friendsCopy })) {
     const text = JSON.stringify(json);
-    for (const secret of ['SECRET', 'because', 'dairy_free', 'kitchen_', 'cook_note', 'sender']) {
+    for (const secret of ['SECRET', 'because', 'dairy_free', 'kitchen_', 'cook_note', 'from_note', 'blood pressure', 'sender']) {
       assertEquals(text.includes(secret), false, `${what} holds ${secret}`);
     }
   }

@@ -270,6 +270,16 @@ describe('the sender’s own version (PIN-238)', () => {
     expect(block(html)!.match(/<li>/g)).toHaveLength(1);
   });
 
+  it('draws nothing private, even if the answer held it', async () => {
+    const kept = { title: 'SECRET title', ingredients: [{ name: 'SECRET peanuts' }], from_note: 'SECRET note: less salt for my blood pressure' };
+    const secrets = { kitchen_original: kept, kitchen_adapted_summary: 'SECRET why', cook_note: 'SECRET note', diets: ['dairy_free'] };
+    mockSupabase(200, { status: 'ok', token: TOKEN, recipe: { ...recipe, ...secrets }, version: { ...version, ...secrets }, ...secrets });
+    const response = await handleShareRequest(new Request(`https://pinch-app.io/s/${TOKEN}`), env);
+    const html = await response!.text();
+    expect(html).toContain('<bdi>Dana</bdi>’s version');
+    expect(html).not.toMatch(/SECRET|from_note|blood pressure|kitchen_|cook_note|dairy_free/);
+  });
+
   it.each(Object.entries({ en, es, he, ru, ar }))('uses the app’s words in %s', (lang, locale) => {
     const s = stringsFor(lang as PageLanguage);
     const ours = (text: string) => text.replace(/\{\{(\w+)\}\}/g, '{$1}');

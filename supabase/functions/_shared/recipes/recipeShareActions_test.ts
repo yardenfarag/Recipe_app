@@ -131,7 +131,7 @@ const ownRecipe = {
   ingredients: [{ name: 'Coconut milk', quantity: 1, unit: 'cup' }],
   own_version: true,
   kitchen_adapted_summary: 'why it changed',
-  kitchen_original: { title: 'Soup', ingredients: [{ name: 'Cream', quantity: 1, unit: 'cup' }], instructions: [] },
+  kitchen_original: { title: 'Soup', ingredients: [{ name: 'Cream', quantity: 1, unit: 'cup' }], instructions: [], from_note: 'my private note' },
 };
 const ownSwaps = [{ from: 'Cream', to: 'Coconut milk' }];
 
@@ -148,6 +148,16 @@ Deno.test('create: what the cook chose is stored with the link, and an unchanged
   assertEquals(await storedVersion([{ data: ownRecipe }, { data: null }, {}], choice), { swaps: ownSwaps, name: 'Dana', listed: true });
   assertEquals(await storedVersion([{ data: ownRecipe }, { data: null }, {}]), { swaps: [] });
   assertEquals(await storedVersion([{ data: recipe }, { data: null }, {}], choice), undefined);
+});
+
+Deno.test('create and status: the summary, the kept original and the note it was updated from stay on the server', async () => {
+  const created = scriptedDb([{ data: ownRecipe }, { data: null }, {}]);
+  await createShare(created.db, created.db, 'u1', 'r1', { swaps: true, name: 'Dana' });
+  const status = scriptedDb([{ data: null }, { data: ownRecipe }]);
+  const answer = await shareStatus(status.db, status.db, 'u1', 'r1');
+  for (const text of [created.queries[2].calls[0], JSON.stringify(answer)]) {
+    for (const secret of ['why it changed', 'kitchen_', 'from_note', 'private note']) assertEquals(text.includes(secret), false, secret);
+  }
 });
 
 Deno.test('create: sharing again takes the new choice, or keeps the old one for an app that sends none', async () => {
