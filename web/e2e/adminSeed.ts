@@ -101,6 +101,39 @@ export async function seedMemberFlow(member: SeedUser): Promise<void> {
   }
 }
 
+/** AI runs for the member, as the Edge Functions log them, so the Logs page has something to show. */
+export async function seedMemberActions(member: SeedUser): Promise<void> {
+  const { url } = localSupabase();
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const run = (minutesAgo: number, row: Record<string, unknown>) => ({
+    user_id: member.id,
+    platform: null,
+    extraction_source: null,
+    total_cost_usd: 0,
+    tokens_charged: 0,
+    duration_ms: 1200,
+    error_message: null,
+    metadata: {},
+    created_at: at(minutesAgo),
+    ...row,
+  });
+  await ok(
+    await fetch(`${url}/rest/v1/ai_usage_events`, {
+      method: "POST",
+      headers: { ...serviceHeaders(), Prefer: "return=minimal" },
+      body: JSON.stringify([
+        run(3, { action: "remix", status: "ok", total_cost_usd: 0.0123, duration_ms: 18_400, metadata: { variant: "vegan" } }),
+        run(8, { action: "translate", status: "ok", total_cost_usd: 0.004, metadata: { targetLanguage: "he" } }),
+        run(14, { action: "hub_publish", status: "published", platform: "tiktok" }),
+        run(15, { action: "extract", status: "full", platform: "tiktok", extraction_source: "video", total_cost_usd: 0.0312, tokens_charged: 1, duration_ms: 64_000 }),
+        run(22, { action: "extract", status: "failed", platform: "instagram", error_message: "extract_gate: no_recipe" }),
+        run(30, { action: "substitution", status: "ok", total_cost_usd: 0.001 }),
+      ]),
+    }),
+    "Seeding the member's actions",
+  );
+}
+
 /** Deletes both accounts (and with them the admin flag), so admins don't pile up in local Supabase. */
 export async function deleteAdminPagesUsers(users: AdminPagesUsers | undefined): Promise<void> {
   if (!users) return;
@@ -169,6 +202,7 @@ export function adminCalls(otherUserId: string): { name: string; args: Record<st
     { name: "admin_credit_health", args: {} },
     { name: "admin_grant_recipe_credits", args: { p_user_id: otherUserId, p_amount: 5, p_reason: "support_adjustment" } },
     { name: "admin_delete_user", args: { p_user_id: otherUserId } },
+    { name: "admin_action_log", args: { p_limit: 100 } },
     { name: "admin_interaction_sessions", args: { p_since: since, p_search: null, p_limit: 100 } },
     { name: "admin_interaction_top", args: { p_since: since, p_limit: 40 } },
     { name: "admin_interaction_session_events", args: { p_session_id: crypto.randomUUID() } },
