@@ -1,14 +1,16 @@
 /**
  * The first-recipes picker after onboarding: popular Hub recipes that fit what the cook told us (diets first, nothing
  * on their allergy or dislike list), to save at least one. Many new accounts never had a link at hand and left with
- * an empty Library (Nov 2026); this gets a recipe into it on day one, with no AI call and no credit. Both apps show it
+ * an empty Library (Nov 2026); this gets a recipe into it on day one, with no credit. There is an AI call only for a pick
+ * that doesn't fit a cook who asked for every recipe to be made theirs (hubFit.ts, PIN-233). Both apps show it
  * (src/app/first-recipes.tsx, web/components/onboarding/FirstRecipesPicker.tsx).
  */
 import { findAvoidMatches, type AvoidList } from './avoidList';
 import { hubAvoidOf } from './hubAvoid';
+import { saveAllFromHub } from './hubFit';
 import type { KitchenProfile } from './kitchenProfile';
 import { supabase } from './supabase/client';
-import { claimHubCard, fetchHubCards } from './supabase/cookingHub';
+import { fetchHubCards } from './supabase/cookingHub';
 import type { RecipeCard } from '../types/recipeCard';
 
 /** How many recipes the picker offers. */
@@ -82,12 +84,24 @@ export async function fetchFirstRecipeChoices(kitchen: KitchenProfile): Promise<
   return chooseFirstRecipes(cards, kitchen);
 }
 
+/** How long the picker waits to learn whether a pick is being made theirs, before it just opens the Library. */
+const FITTING_LIMIT_MS = 2_500;
+
 /**
  * Saves the picked cards to the Library. One that fails doesn't stop the rest; the count saved comes back (0 means
- * none went in, and the picker says so).
+ * none went in, and the picker says so). `fitting`: the first pick that is being adapted to this cook, to open now so
+ * they see it become theirs; null when they all fit, or the cook wants to be asked.
  */
-export async function saveFirstRecipes(cardIds: readonly string[]): Promise<{ saved: number; failed: number }> {
-  const results = await Promise.allSettled(cardIds.map((id) => claimHubCard(id)));
+export async function saveFirstRecipes(
+  userId: string,
+  cardIds: readonly string[],
+): Promise<{ saved: number; failed: number; fitting: string | null }> {
+  const { results, fitting } = await saveAllFromHub(userId, cardIds);
   const saved = results.filter((result) => result.status === 'fulfilled').length;
-  return { saved, failed: results.length - saved };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLate = new Promise<string[]>((resolve) => {
+    timer = setTimeout(() => resolve([]), FITTING_LIMIT_MS);
+  });
+  const [first] = await Promise.race([fitting.catch(() => []), tooLate]).finally(() => clearTimeout(timer));
+  return { saved, failed: results.length - saved, fitting: first ?? null };
 }

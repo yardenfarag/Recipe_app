@@ -176,6 +176,16 @@ export function homeCovers(home: string[], ingredient: string[]): boolean {
   return rtl ? home[0] === ingredient[0] : home[home.length - 1] === ingredient[ingredient.length - 1];
 }
 
+/**
+ * True when an ingredient is this food or a form of it: "butter" is in "melted butter", not in "peanut butter" or
+ * "vegan butter". Unlike `homeCovers`, a kind doesn't stand for the whole: "brown sugar" isn't "sugar".
+ */
+export function isFormOf(food: string, ingredient: string): boolean {
+  const name = foodWords(food);
+  const words = foodWords(ingredient);
+  return containsRun(words, name) && homeCovers(name, words);
+}
+
 /** Where `needle` first appears as a run of words in `haystack`, or -1. */
 function runStart(haystack: string[], needle: string[]): number {
   outer: for (let i = 0; i <= haystack.length - needle.length; i += 1) {

@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { chooseFirstRecipes, fitsAllDiets } from './firstRecipes';
+import { chooseFirstRecipes, fitsAllDiets, saveFirstRecipes } from './firstRecipes';
+import { saveAllFromHub } from './hubFit';
 import { EMPTY_KITCHEN_PROFILE, type KitchenProfile } from './kitchenProfile';
 import type { RecipeCard } from '../types/recipeCard';
+
+vi.mock('./hubFit', () => ({ saveAllFromHub: vi.fn() }));
 
 function card(id: string, overrides: Partial<RecipeCard> = {}): RecipeCard {
   return {
@@ -65,5 +68,27 @@ describe('fitsAllDiets', () => {
     expect(fitsAllDiets(card('a', { diets: ['vegan'] }), EMPTY_KITCHEN_PROFILE)).toBe(false);
     expect(fitsAllDiets(card('a', { diets: ['vegan'] }), kitchen({ diets: ['vegan'] }))).toBe(true);
     expect(fitsAllDiets(card('a', { diets: ['vegan'] }), kitchen({ diets: ['vegan', 'keto'] }))).toBe(false);
+  });
+});
+
+describe('saveFirstRecipes', () => {
+  const save = vi.mocked(saveAllFromHub);
+  const ok = (value: string) => ({ status: 'fulfilled' as const, value });
+  beforeEach(() => save.mockReset());
+
+  it('gives the first pick that is being made theirs, to open it', async () => {
+    save.mockResolvedValue({ results: [ok('a'), ok('b'), { status: 'rejected', reason: new Error() }], fitting: Promise.resolve(['b']) });
+    await expect(saveFirstRecipes('me', ['1', '2', '3'])).resolves.toEqual({ saved: 2, failed: 1, fitting: 'b' });
+  });
+
+  it('gives none when they all fit, or when it takes too long to say', async () => {
+    save.mockResolvedValue({ results: [ok('a')], fitting: Promise.resolve([]) });
+    await expect(saveFirstRecipes('me', ['1'])).resolves.toMatchObject({ saved: 1, fitting: null });
+    vi.useFakeTimers();
+    save.mockResolvedValue({ results: [ok('a')], fitting: new Promise(() => undefined) });
+    const waiting = saveFirstRecipes('me', ['1']);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(waiting).resolves.toMatchObject({ saved: 1, fitting: null });
+    vi.useRealTimers();
   });
 });

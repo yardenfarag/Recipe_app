@@ -864,7 +864,7 @@ export default {
     "ingredientAllergy": "from your allergies",
     "ingredientDislike": "a food you don’t like",
     "autoApplyTitle": "Always adapt new recipes for me",
-    "autoApplyHint": "When you snap a recipe, Pinch adjusts it to your choices before you see it. You can always go back to the original.",
+    "autoApplyHint": "Recipes you snap or save from the Hub are adjusted to your choices. You can always go back to the original.",
     "allergens": {
       "milk": "Milk",
       "eggs": "Eggs",
@@ -959,6 +959,8 @@ export default {
     "editKitchen": "Change how I cook",
     "makeMine": "Make it mine",
     "offerBody": "Pinch can fit this recipe to your diet, your swaps and what you don’t like. The original stays one tap away.",
+    "fitting": "Making it yours…",
+    "fittingHint": "Pinch is fitting it to the way you cook. It’s already in your Library.",
     "madeToast": "This one is yours now.",
     "always": "Do this every time",
     "alwaysOn": "New recipes will now arrive already made yours.",

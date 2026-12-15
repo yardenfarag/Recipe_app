@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isFirstCookEver, recipeContentUpdateRow, saveRecipe, setRecipeTags, updateRecipeContent } from './recipes';
+import { isFirstCookEver, recipeContentUpdateRow, saveAdaptedRecipe, saveRecipe, setRecipeTags, updateRecipeContent } from './recipes';
 import type { Recipe } from '../../types/recipe';
 
 const mocks = vi.hoisted(() => {
@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => {
   const results: Record<string, { data: unknown; error: unknown }> = {};
   function chain(table: string) {
     const node: Record<string, unknown> = {};
-    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'or']) {
+    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'or', 'is']) {
       node[method] = (...args: unknown[]) => {
         calls.push({ table, method, args });
         return node;
@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
       if (Array.isArray(result)) return Promise.resolve(result.shift() ?? { data: null, error: null });
       return Promise.resolve(result ?? { data: null, error: null });
     };
+    node.maybeSingle = node.single;
     node.limit = () => {
       const result = results[table];
       return result instanceof Promise ? result : Promise.resolve(result ?? { data: [], error: null });
@@ -203,5 +204,50 @@ describe('isFirstCookEver', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('saveAdaptedRecipe (PIN-233)', () => {
+  const before: Recipe = { ...base, id: 'r1', extraction_status: 'full', source_language: 'en' };
+  const adapted = {
+    ...before,
+    ingredients: [{ name: 'rice flour', quantity: 200, unit: 'g' }],
+    kitchen_adapted_summary: 'Gluten-free.',
+    kitchen_original: { ...base, language: 'en' },
+  };
+  const answers = (...rows: unknown[]) => {
+    mocks.results.recipes = rows.map((data) => ({ data, error: null })) as never;
+  };
+
+  it('saves it over the recipe as it was, only while nothing was adapted or changed', async () => {
+    answers(before, { ...adapted, own_version: true });
+    await expect(saveAdaptedRecipe(before, adapted)).resolves.toMatchObject({ own_version: true });
+    expect(updatePayload()).toMatchObject({ kitchen_adapted_summary: 'Gluten-free.', kitchen_original: { title: 'Cake', language: 'en' } });
+    const conditions = mocks.calls.filter((call) => call.table === 'recipes' && (call.method === 'is' || call.method === 'eq'));
+    expect(conditions.map((call) => call.args)).toEqual(
+      expect.arrayContaining([['own_version', false], ['kitchen_adapted_summary', null], ['kitchen_original', null]]),
+    );
+    expect(mocks.calls.some((call) => call.table === 'recipe_translations' && call.method === 'delete')).toBe(true);
+  });
+
+  it.each([
+    ['edited', { ...before, ingredients: [{ name: 'spelt flour', quantity: 200, unit: 'g' }], own_version: true }],
+    ['deleted', null],
+  ])('writes nothing over a recipe the cook %s', async (_what, now) => {
+    answers(now);
+    await expect(saveAdaptedRecipe(before, adapted)).resolves.toBeNull();
+    expect(updatePayload()).toBeUndefined();
+  });
+
+  it('gives null when it changed between the read and the write', async () => {
+    answers(before, null);
+    await expect(saveAdaptedRecipe(before, adapted)).resolves.toBeNull();
+  });
+
+  it('keeps a new name', async () => {
+    const renamed = { ...before, title: 'Birthday cake' };
+    answers(renamed, { ...adapted, title: 'Birthday cake' });
+    await saveAdaptedRecipe(before, adapted);
+    expect(updatePayload()).toMatchObject({ title: 'Birthday cake', kitchen_original: { title: 'Birthday cake' } });
   });
 });

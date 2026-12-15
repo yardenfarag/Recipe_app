@@ -14,7 +14,7 @@ import { keptOriginalLanguage } from './keptOriginal';
 import type { MeasurementSystem } from './convertMeasurement';
 import type { KitchenDietKey, KitchenProfile, KitchenTweak } from './kitchenProfile';
 import { tweaksFor } from './noteTweaks';
-import { foodWords, pantryMatcher } from './pantry';
+import { foodWords, isFormOf, pantryMatcher } from './pantry';
 import { ingredientKey } from './remixDiff';
 import type { Ingredient, Recipe } from '../types/recipe';
 
@@ -181,28 +181,60 @@ export function madeYours(input: MadeYoursInput): MadeYoursItem[] {
   return items;
 }
 
-type Offer = {
-  profile: KitchenProfile;
-  recipe: Pick<Recipe, 'ingredients' | 'diets' | 'kitchen_adapted_summary' | 'extraction_source' | 'extraction_status'>;
-  justSaved: boolean;
-};
+type Adaptable = Pick<Recipe, 'ingredients' | 'diets' | 'kitchen_adapted_summary' | 'extraction_source' | 'extraction_status'>;
+
+type Offer = { profile: KitchenProfile; recipe: Adaptable; justSaved: boolean };
+
+/** Not one adapted already, a guessed recipe, which is already Pinch's own, or one that still misses parts. */
+function canBeAdapted(recipe: Adaptable): boolean {
+  if (recipe.kitchen_adapted_summary || recipe.extraction_source === 'invented') return false;
+  return recipe.extraction_status !== 'partial' && recipe.ingredients.length > 0;
+}
+
+/** "Healthier" is a wish, not something a recipe is checked against. */
+const checkedDiets = (profile: KitchenProfile) => profile.diets.filter((diet) => diet !== 'healthier');
+
+/** It was checked, and doesn't fit one of the cook's diets. */
+function missesDiet(profile: KitchenProfile, recipe: Adaptable): boolean {
+  return recipe.diets != null && checkedDiets(profile).some((diet) => !recipe.diets?.includes(diet));
+}
+
+function hasAvoided(profile: KitchenProfile, names: string[]): boolean {
+  const { allergies, dislikes } = findAvoidMatches(names, profile);
+  return allergies.length > 0 || dislikes.length > 0;
+}
+
+/** It has a food the cook always swaps. One that already is what they swap it for doesn't count: "oil" → "olive oil". */
+function hasSwappedFood(profile: KitchenProfile, names: string[]): boolean {
+  return profile.alwaysSwap.some(({ from, to }) => names.some((name) => isFormOf(from, name) && !isFormOf(to, name)));
+}
+
+/**
+ * Whether "Make every recipe mine" has something to do on a recipe saved from the Hub (PIN-233): it was checked and
+ * misses one of the cook's diets, or has a food they avoid or always swap. One that fits is left as posted, with no AI
+ * call. Servings, units and "less garlic" alone don't call for one: the first two need no AI, the last is a nudge.
+ *
+ * `alsoNamed`: the ingredients in the cook's own language, for a food they typed themselves.
+ */
+export function needsFitting(profile: KitchenProfile, recipe: Adaptable, alsoNamed: string[] = []): boolean {
+  if (!canBeAdapted(recipe)) return false;
+  const names = [...recipe.ingredients.map((ingredient) => ingredient.name), ...alsoNamed];
+  return missesDiet(profile, recipe) || hasAvoided(profile, names) || hasSwappedFood(profile, names);
+}
 
 /**
  * Whether to offer "Make it mine": the recipe isn't adapted, and one of the cook's diets may call for it.
  * - It was checked and doesn't fit one of them, or
- * - it was just saved, so the check hasn't run yet.
- * Not when it has a food from their avoid list: that notice has its own button, "Make it without these". Never for a
- * guessed recipe, which is already Pinch's own, or one that still misses parts.
+ * - it was just saved, so the check hasn't run yet, or
+ * - every recipe should be theirs, it has a food they always swap, and fitting it didn't work (PIN-233).
+ * Not when it has a food from their avoid list: that notice has its own button, "Make it without these".
  */
 export function offersMakeItMine({ profile, recipe, justSaved }: Offer): boolean {
-  if (recipe.kitchen_adapted_summary || recipe.extraction_source === 'invented') return false;
-  if (recipe.extraction_status === 'partial' || recipe.ingredients.length === 0) return false;
-  const { allergies, dislikes } = findAvoidMatches(recipe.ingredients.map((ingredient) => ingredient.name), profile);
-  if (allergies.length > 0 || dislikes.length > 0) return false;
-  // "Healthier" is a wish, not something a recipe is checked against.
-  const diets = profile.diets.filter((diet) => diet !== 'healthier');
-  if (diets.length === 0) return false;
-  return recipe.diets ? diets.some((diet) => !recipe.diets?.includes(diet)) : justSaved;
+  const names = recipe.ingredients.map((ingredient) => ingredient.name);
+  if (!canBeAdapted(recipe) || hasAvoided(profile, names)) return false;
+  if (profile.autoApplyOnExtract && hasSwappedFood(profile, names)) return true;
+  if (checkedDiets(profile).length === 0) return false;
+  return recipe.diets ? missesDiet(profile, recipe) : justSaved;
 }
 
 // ── Words ────────────────────────────────────────────────────────────────────

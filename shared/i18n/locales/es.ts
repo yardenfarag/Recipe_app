@@ -879,7 +879,7 @@ export default {
     "ingredientAllergy": "de tus alergias",
     "ingredientDislike": "un alimento que no te gusta",
     "autoApplyTitle": "Adaptar siempre las recetas nuevas",
-    "autoApplyHint": "Cuando sacas una receta, Pinch la ajusta a lo que elegiste antes de que la veas. Siempre puedes volver a la original.",
+    "autoApplyHint": "Las recetas que sacas o guardas del Hub se ajustan a lo que elegiste. Siempre puedes volver a la original.",
     "allergens": {
       "milk": "Leche",
       "eggs": "Huevo",
@@ -975,6 +975,8 @@ export default {
     "editKitchen": "Cambiar cómo cocino",
     "makeMine": "Hazla mía",
     "offerBody": "Pinch puede ajustar esta receta a tu dieta, tus cambios y lo que no te gusta. La original sigue a un toque.",
+    "fitting": "Haciéndola tuya…",
+    "fittingHint": "Pinch la está ajustando a tu forma de cocinar. Ya está en tus recetas.",
     "madeToast": "Esta ya es tuya.",
     "always": "Hacerlo siempre",
     "alwaysOn": "Las recetas nuevas llegarán ya a tu medida.",
