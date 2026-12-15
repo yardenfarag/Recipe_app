@@ -20,6 +20,12 @@ type RecipeImageProps = {
   aiGenerated?: boolean;
   /** The cook's own photo (recipeCover's `own`): not a video frame, so there are no bars to zoom past. */
   whole?: boolean;
+  /** The frame's width divided by its height, to know how far to zoom past bars. Default: 1, or 16:9 for a hero. */
+  ratio?: number;
+  /** Where the sparkle mark goes. Default: the bottom corner at the reading end. */
+  markCorner?: 'bottom-end' | 'top-start';
+  /** The picture is on the screen. */
+  onLoad?: () => void;
 };
 
 const VARIANT_DEFAULT_RADIUS = {
@@ -28,11 +34,19 @@ const VARIANT_DEFAULT_RADIUS = {
   hero: 0,
 } as const;
 
+const VIDEO_RATIO = 9 / 16;
+
 /**
- * Social/YouTube thumbs often bake in dark pillarbox bars on the left/right.
- * At list/detail sizes we clip lightly; compact variants need almost no crop
- * now that we prefer 16:9 CDN/API thumbnails.
+ * How far to zoom a picture. Only YouTube's covers have bars: a Short sits in a wide picture with dimmed sides, and an
+ * old cover has black above and below. The zoom is just enough for the part between the bars to fill the frame. Every
+ * other picture is shown as it is: TikTok, Instagram and Facebook covers are tall frames with no bars.
  */
+export function photoZoom(uri: string, ratio: number): number {
+  if (!/^https?:\/\/[^/]*\bytimg\.com\//i.test(uri)) return 1;
+  return Math.min(2, Math.max(4 / 3, ratio / VIDEO_RATIO));
+}
+
+/** A recipe's picture, cropped to its frame. */
 export function RecipeImage({
   uri,
   variant = 'thumb',
@@ -41,13 +55,15 @@ export function RecipeImage({
   accessibilityLabel,
   aiGenerated = false,
   whole = false,
+  ratio = variant === 'hero' ? 16 / 9 : 1,
+  markCorner = 'bottom-end',
+  onLoad,
 }: RecipeImageProps) {
   const { colors } = useThemePreference();
   const photo = usePhotoColors();
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
-  // Zoom past baked-in pillarbox bars. A drawn picture has no bars, and zooming would crop the dish.
-  const scale = aiGenerated || whole ? 1 : 2;
+  const scale = aiGenerated || whole ? 1 : photoZoom(uri, ratio);
   // The mark is the only thing that says the picture was drawn, so a screen reader hears it even
   // where the picture itself is decorative.
   const label = aiGenerated
@@ -105,12 +121,19 @@ export function RecipeImage({
         contentPosition="center"
         transition={200}
         recyclingKey={uri}
+        onLoad={onLoad}
         onError={() => setFailed(true)}
       />
       {aiGenerated ? (
         <View
           testID="ai-image-mark"
-          className={small ? 'absolute bottom-1 end-1 h-5 w-5' : 'absolute bottom-2.5 end-2.5 h-7 w-7'}
+          className={
+            markCorner === 'top-start'
+              ? 'absolute top-3 start-3 h-5 w-5'
+              : small
+                ? 'absolute bottom-1 end-1 h-5 w-5'
+                : 'absolute bottom-2.5 end-2.5 h-7 w-7'
+          }
           style={[styles.aiMark, { backgroundColor: withAlpha(photo.scrim, 0.7) }]}
         >
           <Ionicons name="sparkles" size={small ? 11 : 14} color={photo.onScrim} />

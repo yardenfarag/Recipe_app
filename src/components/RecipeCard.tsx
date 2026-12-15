@@ -1,9 +1,8 @@
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AvoidFlagChip, type AvoidFlag } from '@/components/AvoidFlagChip';
 import { CookieMark } from '@/components/CookieMark';
@@ -11,10 +10,11 @@ import { RecipeImage } from '@/components/RecipeImage';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
-import { HAIRLINE, KitIcon, MIN_TOUCH, type IconName } from '@/components/ui/tokens';
+import { HAIRLINE, KitIcon, MIN_TOUCH, usePhotoColors, withAlpha, type IconName } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
-import { recipeImageSource } from '@/lib/recipeImageSource';
+import { CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
+import { usePhotoShade } from '@/lib/photoShade';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import type { CardSave } from '@shared/lib/hubSaves';
 import { recipeCover } from '@shared/lib/recipeCover';
@@ -34,7 +34,7 @@ export type RecipeCardProps = {
   onOpenSaved?: (recipeId: string) => void;
   /** Stagger entrance delay index (list position). */
   index?: number;
-  /** `card`: a glass photo card, for a grid. `row`: a thumbnail beside the name. */
+  /** `card`: a tall photo with the name on it, for a grid. `row`: a thumbnail beside the name. */
   variant?: 'row' | 'card';
   animateEnter?: boolean;
   /** Foods from the cook's avoid list, on a Hub card (PIN-180). */
@@ -46,41 +46,26 @@ export type RecipeCardProps = {
   trackId?: string;
 };
 
-/** The card's sizes, for its loading outline (PageSkeletons.tsx). The photo's shape is the same on the web. */
-export const CARD = { radius: 23, photoRadius: 17, photoRatio: 1.36, frame: 6 } as const;
+/** The card's shape, for its loading outline (PageSkeletons.tsx). `photo` is how much of its height the photo takes. */
+export const CARD = { radius: 26, ratio: 0.7, photo: 0.88 } as const;
 export const ROW = { radius: 22, photo: 72 } as const;
 
-/** The photo behind the glass is drawn this small, blurred, then scaled up: a blur costs by the pixel. */
-const BACK_SIZE = 0.2;
-const BACK_SCALE = 1.25 / BACK_SIZE;
-/** In the small picture's pixels. Android blurs a quarter-size copy of it, so it needs less. */
-const BACK_BLUR = Platform.OS === 'android' ? 4 : 18;
-
-/** The photo again, blurred over the whole card, so its colours carry on under the words. */
-function GlassBack({ uri }: { uri: string }) {
-  return (
-    <Image
-      source={recipeImageSource(uri)}
-      style={styles.back}
-      contentFit="cover"
-      blurRadius={BACK_BLUR}
-      enforceEarlyResizing
-      recyclingKey={uri}
-      transition={200}
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-    />
-  );
-}
+/**
+ * How strong the shade is where the words start. Above them it fades out over FADE points; below, it is solid before
+ * the photo ends. Sized in points from the words up, so they read however many lines and however large the text.
+ */
+export const SHADE_UNDER_WORDS = 0.86;
+const FADE = 88;
 
 /**
- * One recipe, as a glass card or a row (PIN-226, the web's RecipeCard): the photo, the name, the time, and the heart
- * and "…" (or, in the Hub, a save button). Shared by the Library and the Hub.
+ * One recipe, as a photo card or a row: the photo, the name, the time, and the heart and "…" (or, in the Hub, a save
+ * button). Shared by the Library and the Hub.
  *
- * Every card is the same size: the name always takes two lines' room. The words sit on `glassStrong`, which reads at
- * AA over any photo in every theme pack (themes.test.ts). Two small marks may sit on the photo: the sparkle on a
- * picture Pinch drew, so it is never taken for a real one, and foods the cook avoids. A recipe the cook made their own
- * says "Your version", in words only: the sparkle means a picture Pinch drew.
+ * The card is a tall photo, since most covers are tall video frames. It fades at the bottom into a dark shade of its
+ * own colour (usePhotoShade), the same in light and dark, and the words sit there. Until the shade is known it is the
+ * pack's scrim. Small marks may sit at the top of the photo: the sparkle on a picture Pinch drew, so it is never taken
+ * for a real one, and foods the cook avoids. A recipe the cook made their own says "Your version", in words only: the
+ * sparkle means a picture Pinch drew.
  */
 export const RecipeCard = memo(function RecipeCard({
   recipe,
@@ -98,6 +83,7 @@ export const RecipeCard = memo(function RecipeCard({
 }: RecipeCardProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
+  const photo = usePhotoColors();
   const type = useTypography();
   const isFavorite = recipe.is_favorite === true;
   const card = variant === 'card';
@@ -113,39 +99,46 @@ export const RecipeCard = memo(function RecipeCard({
   const own = isOwnVersion(recipe) ? t('madeYours.yourVersion') : null;
 
   const cover = recipeCover(recipe);
+  // Remembered by address, so a changed photo waits for its own load.
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const shade = usePhotoShade(card ? cover.url : undefined, loadedUrl === cover.url) ?? photo.scrim;
   const picture = cover.url ? (
     <RecipeImage
       uri={cover.url}
       whole={cover.own}
       variant={card ? 'compact' : 'thumb'}
+      ratio={card ? CARD.ratio / CARD.photo : 1}
+      markCorner={card ? 'top-start' : undefined}
       aiGenerated={cover.generated}
-      borderRadius={card ? CARD.photoRadius : 16}
-      style={card ? styles.fill : { width: ROW.photo, height: ROW.photo }}
+      borderRadius={card ? 0 : 16}
+      onLoad={card ? () => setLoadedUrl(cover.url ?? null) : undefined}
+      style={card ? styles.photo : { width: ROW.photo, height: ROW.photo }}
     />
   ) : (
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
       style={[
-        card ? styles.fill : { width: ROW.photo, height: ROW.photo },
+        card ? styles.photo : { width: ROW.photo, height: ROW.photo },
         styles.center,
-        { borderRadius: card ? CARD.photoRadius : 16, backgroundColor: card ? colors.surface : colors.backgroundElement },
+        card ? { paddingBottom: 48 } : { borderRadius: 16, backgroundColor: colors.backgroundElement },
       ]}
     >
-      <CookieMark size={card ? 44 : 28} color={colors.primaryText} />
+      <CookieMark size={card ? 52 : 28} color={card ? photo.scrimPrimary : colors.primaryText} holeColor={card ? shade : undefined} />
     </View>
   );
 
   const name = (
     <Text
       numberOfLines={2}
+      tone={card ? 'onScrim' : undefined}
+      // The card can't grow with its words.
+      maxFontSizeMultiplier={card ? CHROME_MAX_FONT_SCALE : undefined}
       style={{
-        ...type.font('display', card ? 'medium' : 'bold'),
-        fontSize: card ? 15 : 16,
+        ...type.font('display', card ? 'semibold' : 'bold'),
+        fontSize: 16,
         lineHeight: type.rtl ? 22 : 20,
         letterSpacing: type.tracking(-0.01, 16),
-        // Two lines' room, so every card is the same height.
-        minHeight: card ? (type.rtl ? 44 : 40) : undefined,
       }}
     >
       {title}
@@ -158,6 +151,7 @@ export const RecipeCard = memo(function RecipeCard({
         icon={isFavorite ? 'heart' : 'heart-outline'}
         label={t(isFavorite ? 'a11y.removeRecipeFromFavorites' : 'a11y.addRecipeToFavorites', { name: title })}
         selected={isFavorite}
+        bare
         trackId={`${trackId}.favorite`}
         onPress={onToggleFavorite}
       />
@@ -192,7 +186,7 @@ export const RecipeCard = memo(function RecipeCard({
     <IconButton
       icon="ellipsis-vertical"
       iconSize={18}
-      color={card ? colors.text : undefined}
+      color={card ? photo.onScrim : undefined}
       label={t('a11y.recipeActionsFor', { name: title })}
       trackId={`${trackId}.more`}
       onPress={onMore}
@@ -214,43 +208,60 @@ export const RecipeCard = memo(function RecipeCard({
   const entering = animateEnter ? FadeInDown.delay(Math.min(index * 60, 360)).springify() : undefined;
 
   if (card) {
+    const marks = flag ? <AvoidFlagChip flag={flag} /> : own ? <OwnMark label={own} /> : null;
+    const corner = heart ?? saveButton;
     return (
-      <Animated.View entering={entering} style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-        <View style={styles.clip}>
-          {cover.url ? <GlassBack uri={cover.url} /> : null}
-          <Pressable {...openProps} style={({ pressed }) => (pressed ? { opacity: 0.85 } : null)}>
-            <View style={{ backgroundColor: colors.glass, padding: CARD.frame, paddingBottom: 0 }}>
-              <View style={{ aspectRatio: CARD.photoRatio }}>
+      <Animated.View entering={entering} style={styles.card}>
+        <PressScale>
+          {(pressProps) => (
+            <View style={[styles.clip, { backgroundColor: shade }]}>
+              <Pressable {...openProps} {...pressProps} style={StyleSheet.absoluteFill}>
                 {picture}
-                {flag ? (
-                  // Room at the end for the sparkle mark.
-                  <View style={{ position: 'absolute', bottom: 8, start: 8, end: 30 }}>
-                    <AvoidFlagChip flag={flag} />
-                  </View>
-                ) : own ? (
-                  <View style={{ position: 'absolute', bottom: 8, start: 8, end: 30 }}>
-                    <OwnMark label={own} />
-                  </View>
+                {cover.url ? (
+                  // Behind the heart and the marks, so they show on a pale photo.
+                  <LinearGradient
+                    colors={[withAlpha(photo.scrim, 0.5), withAlpha(photo.scrim, 0.2), withAlpha(photo.scrim, 0)]}
+                    style={styles.top}
+                  />
                 ) : null}
-              </View>
-            </View>
-            {/* The tint is at full strength before the first letter, so the name reads over any photo. */}
-            <LinearGradient colors={[colors.glass, colors.glassStrong]} style={{ height: 10 }} />
-            <View style={{ backgroundColor: colors.glassStrong, paddingStart: 14, paddingEnd: 10 }}>
-              {name}
-              <View style={{ height: MIN_TOUCH, justifyContent: 'center', paddingEnd: 36 }}>
-                {time ? (
-                  <Text numberOfLines={1} style={{ ...type.font('body', 'regular'), fontSize: 13, lineHeight: 18 }}>
-                    {time}
-                  </Text>
+                <View style={styles.bottom}>
+                  <LinearGradient
+                    colors={[0, 0.1, 0.36, 0.66, SHADE_UNDER_WORDS].map((alpha) => withAlpha(shade, alpha)) as Stops}
+                    locations={[0, 0.3, 0.56, 0.8, 1]}
+                    style={{ height: FADE }}
+                  />
+                  <View style={styles.words}>
+                    <LinearGradient
+                      colors={[withAlpha(shade, SHADE_UNDER_WORDS), shade, shade]}
+                      locations={[0, 0.45, 1]}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    {name}
+                    <View style={styles.time}>
+                      {time ? (
+                        <Text
+                          numberOfLines={1}
+                          tone="onScrimMuted"
+                          maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+                          style={{ ...type.font('body', 'medium'), fontSize: 13, lineHeight: 18 }}
+                        >
+                          {time}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+                {marks ? (
+                  // After the sparkle, which is drawn with the photo, and clear of the button.
+                  <View style={[styles.marks, { start: cover.generated ? 38 : 12, end: corner ? MIN_TOUCH + 2 : 12 }]}>{marks}</View>
                 ) : null}
-              </View>
+              </Pressable>
+              {corner ? <View style={styles.corner}>{corner}</View> : null}
+              {more ? <View style={styles.more}>{more}</View> : null}
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.edge, { borderColor: withAlpha(photo.onScrim, 0.1) }]} />
             </View>
-          </Pressable>
-          {heart ?? saveButton ? <View style={{ position: 'absolute', top: 7, end: 7 }}>{heart ?? saveButton}</View> : null}
-          {more ? <View style={{ position: 'absolute', bottom: 0, end: 2 }}>{more}</View> : null}
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.edge, { borderColor: colors.glassEdge }]} />
-        </View>
+          )}
+        </PressScale>
       </Animated.View>
     );
   }
@@ -289,9 +300,25 @@ export const RecipeCard = memo(function RecipeCard({
   );
 });
 
+/** Behind words on the bare photo: `onScrim` reads at AA on it over any photo. */
+export const SCRIM_UNDER_MARK = 0.66;
+
+type Stops = [string, string, ...string[]];
+
+/** Sinks a little while its content is pressed. Still when the phone asks for reduced motion. */
+function PressScale({ children }: { children: (pressProps: { onPressIn: () => void; onPressOut: () => void }) => ReactNode }) {
+  const still = useReducedMotion();
+  const scale = useSharedValue(1);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const to = (value: number, duration: number) => () => {
+    if (!still) scale.value = withTiming(value, { duration, easing: Easing.out(Easing.cubic) });
+  };
+  return <Animated.View style={style}>{children({ onPressIn: to(0.97, 120), onPressOut: to(1, 260) })}</Animated.View>;
+}
+
 /** "Your version" on the photo: adapted, remixed or edited since it was saved. The card's label reads it out. */
 function OwnMark({ label }: { label: string }) {
-  const { colors } = useThemePreference();
+  const photo = usePhotoColors();
   const type = useTypography();
   return (
     <View
@@ -301,21 +328,19 @@ function OwnMark({ label }: { label: string }) {
         alignSelf: 'flex-start',
         maxWidth: '100%',
         borderRadius: 999,
-        borderWidth: HAIRLINE,
-        borderColor: colors.glassEdge,
         paddingHorizontal: 8,
-        paddingVertical: 3,
-        backgroundColor: colors.glassStrong,
+        paddingVertical: 2,
+        backgroundColor: withAlpha(photo.scrim, SCRIM_UNDER_MARK),
       }}
     >
-      <Text numberOfLines={1} style={{ ...type.font('body', 'semibold'), fontSize: 12, lineHeight: 16 }}>
+      <Text numberOfLines={1} tone="onScrim" style={{ ...type.font('body', 'semibold'), fontSize: 12, lineHeight: 16 }}>
         {label}
       </Text>
     </View>
   );
 }
 
-/** A 44 pt target around a small round button: glass on a photo, or filled in the brand colour when `filled`. */
+/** A 44 pt target around an icon on a photo: `bare`, in a dark circle, or filled in the brand colour when `filled`. */
 function PhotoButton({
   icon,
   label,
@@ -323,6 +348,7 @@ function PhotoButton({
   onPress,
   selected,
   filled = false,
+  bare = false,
   big = false,
 }: {
   icon: IconName;
@@ -331,10 +357,12 @@ function PhotoButton({
   onPress?: () => void;
   selected?: boolean;
   filled?: boolean;
+  bare?: boolean;
   /** In a row, beside the words: the whole 44 pt is the button. */
   big?: boolean;
 }) {
   const { colors } = useThemePreference();
+  const photo = usePhotoColors();
   const size = big ? MIN_TOUCH : 34;
   return (
     <Pressable
@@ -353,36 +381,35 @@ function PhotoButton({
             width: size,
             height: size,
             borderRadius: big ? 14 : size / 2,
-            borderWidth: big ? 0 : HAIRLINE,
-            borderColor: colors.glassEdge,
-            backgroundColor: filled ? colors.primary : big ? colors.backgroundElement : colors.glassStrong,
+            backgroundColor: filled
+              ? colors.primary
+              : big
+                ? colors.backgroundElement
+                : bare
+                  ? undefined
+                  : withAlpha(photo.scrim, SCRIM_UNDER_MARK),
           },
         ]}
       >
-        <KitIcon icon={icon} size={20} color={filled ? colors.onPrimary : big ? colors.primaryText : colors.text} />
+        <KitIcon icon={icon} size={bare ? 23 : 20} color={filled ? colors.onPrimary : big ? colors.primaryText : photo.onScrim} />
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  // The shadow is on the outside view: one that clips its corners can't have one.
-  card: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: CARD.radius,
-    boxShadow: '0 0 0 1px rgba(20,16,30,0.07), 0 4px 14px rgba(20,16,30,0.13)',
-  },
-  clip: { borderRadius: CARD.radius, overflow: 'hidden' },
-  edge: { borderRadius: CARD.radius, borderWidth: 1.5 },
-  back: {
-    position: 'absolute',
-    top: `${(1 - BACK_SIZE) * 50}%`,
-    start: `${(1 - BACK_SIZE) * 50}%`,
-    width: `${BACK_SIZE * 100}%`,
-    height: `${BACK_SIZE * 100}%`,
-    transform: [{ scale: BACK_SCALE }],
-  },
+  card: { flex: 1, minWidth: 0 },
+  clip: { aspectRatio: CARD.ratio, borderRadius: CARD.radius, borderCurve: 'continuous', overflow: 'hidden' },
+  edge: { borderRadius: CARD.radius, borderCurve: 'continuous', borderWidth: HAIRLINE },
+  photo: { width: '100%', height: `${CARD.photo * 100}%` },
+  top: { position: 'absolute', top: 0, start: 0, end: 0, height: 76 },
+  bottom: { position: 'absolute', bottom: 0, start: 0, end: 0 },
+  words: { paddingHorizontal: 14, paddingBottom: 5 },
+  // In line with the "…" button, which is as tall as a touch target.
+  time: { height: 32, justifyContent: 'center', paddingEnd: 28 },
+  marks: { position: 'absolute', top: 12 },
+  corner: { position: 'absolute', top: 1, end: 1 },
+  more: { position: 'absolute', bottom: -1, end: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -393,7 +420,6 @@ const styles = StyleSheet.create({
     padding: 10,
     paddingEnd: 4,
   },
-  fill: { width: '100%', height: '100%' },
   center: { alignItems: 'center', justifyContent: 'center' },
   touch: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
 });
