@@ -669,6 +669,10 @@ describe('Share (PIN-238)', () => {
     expect(h.seen.ShareVersionSheet).toMatchObject({ visible: true, recipeId: 'r1' });
     expect(createRecipeShare).not.toHaveBeenCalled();
     // The sheet made the link and has gone.
+    // A Hub recipe being fitted stays as it is under it (PIN-233).
+    expect(h.hold).toHaveBeenLastCalledWith('r1', true);
+    await doing(() => h.seen.ShareVersionSheet.onClose());
+    expect(h.hold).toHaveBeenLastCalledWith('r1', false);
     await doing(() => h.seen.ShareVersionSheet.onSend(link.url));
     expect(shareRecipe).toHaveBeenCalledWith({ title: english.title, url: link.url });
   });
