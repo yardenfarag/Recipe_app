@@ -2,9 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 
+import { ThemePacks } from "@shared/constants/themes";
 import type { Recipe } from "@shared/types/recipe";
 
-import { RecipeCard } from "@/components/recipes/RecipeCard";
+import { RecipeCard, SHADE } from "@/components/recipes/RecipeCard";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import i18n from "@/lib/i18n";
 
@@ -106,5 +107,25 @@ describe("RecipeCard", () => {
     wrap(<RecipeCard recipe={{ ...recipe, display_title: "Pasta al limone" }} />);
     expect(screen.getByRole("link", { name: "Pasta al limone" })).toBeDefined();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mix = (over: number[], under: number[], alpha: number) => over.map((v, i) => v * alpha + under[i] * (1 - alpha));
+
+function luminance(rgb: number[]) {
+  const [r, g, b] = rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const contrast = (words: number[], under: number[]) => (luminance(words) + 0.05) / (luminance(under) + 0.05);
+
+// A white photo is the worst one for pale words.
+describe("words on the card", () => {
+  it.each(Object.values(ThemePacks).map((pack) => [pack.id, pack.dark] as const))("%s reads at AA on any photo", (_id, dark) => {
+    const white = [255, 255, 255];
+    const shade = mix(channels(dark.background), white, SHADE.tint);
+    expect(contrast(channels(dark.text), mix(shade, white, SHADE.underWords))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(channels(dark.textSecondary), shade)).toBeGreaterThanOrEqual(4.5);
   });
 });

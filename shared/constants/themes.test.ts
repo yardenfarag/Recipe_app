@@ -75,26 +75,3 @@ describe('theme colour contrast', () => {
     expect(failures).toEqual([]);
   });
 });
-
-/** An `rgba()` tint laid over an opaque colour. */
-function over(tint: string, base: string): string {
-  const [r, g, b, alpha] = tint.match(/[\d.]+/g)!.map(Number);
-  const channels = [r, g, b].map((v, i) => {
-    const under = parseInt(base.slice(1 + i * 2, 3 + i * 2), 16);
-    return Math.round(v * alpha + under * (1 - alpha));
-  });
-  return `#${channels.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-}
-
-// The glass card's colour comes from a photo, so its words must read over the darkest and the brightest one.
-describe('words on a glass card', () => {
-  const cases = Object.values(ThemePacks).flatMap((pack) =>
-    (['light', 'dark'] as const).map((mode) => [`${pack.id} ${mode}`, pack[mode]] as const),
-  );
-
-  it.each(cases)('%s reads over any photo', (_name, colors) => {
-    for (const photo of ['#000000', '#FFFFFF', '#FF0000', '#00FF00', '#0000FF', '#FFFF00']) {
-      expect(contrast(colors.text, over(colors.glassStrong, photo)), photo).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-});

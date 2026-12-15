@@ -22,14 +22,7 @@ export function RecipeCardsSkeleton({ layout, label, className }: { layout: "gri
     <SkeletonGroup label={label} className={cn("grid", className)}>
       {times(layout === "grid" ? 8 : 6).map((index) =>
         layout === "grid" ? (
-          <div key={index} className="rounded-[23px] border border-border bg-surface p-1.5 pb-0">
-            <Skeleton className="aspect-[1.36] w-full rounded-[17px]" />
-            <div className="flex h-25 flex-col gap-2 px-2.5 pt-3.5">
-              <Skeleton className="h-4 w-4/5 rounded-lg" />
-              <Skeleton className="h-4 w-1/2 rounded-lg" />
-              <Skeleton className="mt-2 h-3.5 w-1/4 rounded-lg" />
-            </div>
-          </div>
+          <Skeleton key={index} className="aspect-[0.7] w-full rounded-[26px]" />
         ) : (
           <div key={index} className="flex items-center gap-4 rounded-[22px] border border-border bg-surface p-2.5">
             <Skeleton className="h-18 w-18 shrink-0" />

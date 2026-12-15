@@ -147,7 +147,7 @@ describe("Skeleton", () => {
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status").textContent).toBe("Library");
     const shapes = [...container.querySelectorAll("[data-skeleton]")];
-    expect(shapes.length).toBeGreaterThan(8);
+    expect(shapes.length).toBe(8);
     for (const shape of shapes) expect(shape.className).toMatch(/(^| )motion-safe:animate-pulse( |$)/);
     expect(container.querySelector(".animate-pulse")).toBeNull();
   });

@@ -76,7 +76,7 @@ type LibraryLine = { key: string; recipes: Recipe[] };
 /**
  * The home page (PIN-226; the web's LibraryScreen): your recipes, and little else. The logo, the My Library / Hub
  * switch, a search field that also takes a link, one row of chips (All, Favorites, the collections), then the recipes
- * as glass cards. Everything else that narrows or sorts them is behind Filter.
+ * as photo cards. Everything else that narrows or sorts them is behind Filter.
  */
 export default function HomeScreen() {
   const { t } = useTranslation();
