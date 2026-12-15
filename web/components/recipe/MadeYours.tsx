@@ -91,8 +91,8 @@ function Strip({
   const items = profile || adapted ? steadyItems(fitted, choices, opensAt !== ownServings) : [];
   const line = items.length > 0 ? madeYoursLine(items, t) : "";
 
-  const offered = Boolean(actions && known && profile && !actions.adaptation && offersMakeItMine({ profile, recipe, justSaved }));
-  const invited = Boolean(actions && known && homeKnown && profile && kitchenProfileIsEmpty(profile)) && !dismissed && !line && !offered;
+  const offered = Boolean(actions && known && profile && !actions.adaptation && !actions.fitting && offersMakeItMine({ profile, recipe, justSaved }));
+  const invited = Boolean(actions && known && homeKnown && profile && kitchenProfileIsEmpty(profile)) && !dismissed && !line && !offered && !actions?.fitting;
   const revert = adapted && actions?.canRevert ? { busy: actions.busy.revert, onRevert: actions.revert } : null;
 
   return (
@@ -102,6 +102,7 @@ function Strip({
         onOpen={() => setOpen(true)}
         swaps={justSaved || actions?.madeMine ? swaps : []}
         direction={display.direction}
+        working={actions?.fitting === "working" && !adapted}
         labelsNote={adapted !== null && hasAllergies(kitchen)}
         revert={revert}
         offer={offered ? () => actions?.open({ kind: "mine" }) : null}

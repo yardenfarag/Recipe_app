@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ErrorState } from "@/components/ui/States";
 import { captureFirstRecipesPicked } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
+import "@/lib/hub/hubFitApp";
 import { afterOnboardingPath } from "@/lib/onboarding/paths";
 
 type LoadState = { kind: "loading" } | { kind: "ready"; cards: RecipeCard[]; kitchen: KitchenProfile } | { kind: "error" };
@@ -80,9 +81,9 @@ export function FirstRecipesPicker() {
   }
 
   async function save() {
-    if (saving || picked.length < FIRST_RECIPES_MIN || state.kind !== "ready") return;
+    if (saving || picked.length < FIRST_RECIPES_MIN || state.kind !== "ready" || !userId) return;
     setSaving(true);
-    const { saved } = await saveFirstRecipes(picked);
+    const { saved, fitting } = await saveFirstRecipes(userId, picked);
     if (saved === 0) {
       setSaving(false);
       showToast(t("firstRecipes.saveFailed"), "error");
@@ -90,7 +91,8 @@ export function FirstRecipesPicker() {
     }
     captureFirstRecipesPicked({ count: saved, diets: state.kitchen.diets.length });
     showToast(t("firstRecipes.saved", { count: saved }));
-    router.replace(next);
+    // One is being made theirs: open it, to see it happen. Someone who was on their way to a page goes there.
+    router.replace(fitting && next === "/" ? `/recipe/${fitting}` : next);
   }
 
   const hasDiets = state.kind === "ready" && state.kitchen.diets.length > 0;

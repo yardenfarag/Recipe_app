@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { saveFromHub } from "@shared/lib/hubFit";
 import { recipeCardToListRecipe } from "@shared/lib/recipeCardMap";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
-import { claimHubCard, fetchHubCard, fetchLibraryRecipeForCard } from "@shared/lib/supabase/cookingHub";
+import { fetchHubCard, fetchLibraryRecipeForCard } from "@shared/lib/supabase/cookingHub";
 import { fetchRecipeCardTranslation } from "@shared/lib/supabase/recipeCardTranslations";
 import type { RecipeTranslationContent } from "@shared/types/recipe";
 import type { RecipeCard } from "@shared/types/recipeCard";
@@ -12,6 +13,7 @@ import type { RecipeCard } from "@shared/types/recipeCard";
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { RecipeDisplay } from "@/components/recipe/types";
+import "@/lib/hub/hubFitApp";
 import { buildRecipeDisplay } from "@/lib/recipe/recipeDisplay";
 
 export type HubRecipeState =
@@ -121,10 +123,10 @@ export function useHubRecipe(idOrSlug: string): HubRecipeState {
 
   const addToLibrary = useCallback(async () => {
     if (!card) throw new Error("card_not_found");
-    const recipeId = await claimHubCard(card.id);
+    const recipeId = await saveFromHub(userId ?? "", card.id);
     setLoaded((previous) => (previous?.kind === "ready" && previous.card.id === card.id ? { ...previous, libraryRecipeId: recipeId } : previous));
     return recipeId;
-  }, [card]);
+  }, [card, userId]);
 
   if (!current) return { status: "loading" };
   if (current.kind === "missing") return { status: "missing" };

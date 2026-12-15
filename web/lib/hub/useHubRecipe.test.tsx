@@ -5,6 +5,9 @@ import type { RecipeCard } from "@shared/types/recipeCard";
 
 import { useHubRecipe } from "@/lib/hub/useHubRecipe";
 
+const saveFromHub = vi.hoisted(() => vi.fn());
+vi.mock("@shared/lib/hubFit", () => ({ saveFromHub, setHubFitApp: vi.fn() }));
+
 const fetchHubCard = vi.fn();
 const fetchLibraryRecipeForCard = vi.fn();
 const fetchRecipeCardTranslation = vi.fn();
@@ -13,7 +16,6 @@ const translateRecipe = vi.fn();
 vi.mock("@shared/lib/supabase/cookingHub", () => ({
   fetchHubCard: (...args: unknown[]) => fetchHubCard(...args),
   fetchLibraryRecipeForCard: (...args: unknown[]) => fetchLibraryRecipeForCard(...args),
-  claimHubCard: vi.fn(),
 }));
 vi.mock("@shared/lib/supabase/recipeCardTranslations", () => ({
   fetchRecipeCardTranslation: (...args: unknown[]) => fetchRecipeCardTranslation(...args),
@@ -96,5 +98,19 @@ describe("useHubRecipe in the cook's language (PIN-77)", () => {
     const second = renderHook(() => useHubRecipe("card-1"));
     await waitFor(() => expect(second.result.current.status).toBe("ready"));
     expect(second.result.current).toMatchObject({ display: { title: "Lentil soup" } });
+  });
+});
+
+describe("adding it to the Library", () => {
+  it("saves it for this cook, so it can be fitted to them, and knows the recipe it became", async () => {
+    saveFromHub.mockResolvedValue("recipe-1");
+    const { result } = renderHook(() => useHubRecipe("card-1"));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const ready = () => result.current as Extract<typeof result.current, { status: "ready" }>;
+    await act(async () => {
+      await expect(ready().addToLibrary()).resolves.toBe("recipe-1");
+    });
+    expect(saveFromHub).toHaveBeenCalledWith("u1", "card-1");
+    expect(ready().libraryRecipeId).toBe("recipe-1");
   });
 });

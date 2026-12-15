@@ -6,6 +6,7 @@ import { hubSavesFor, type CardSave, type HubSaves } from "@shared/lib/hubSaves"
 import type { RecipeCard } from "@shared/types/recipeCard";
 
 import { useAuth } from "@/components/AuthProvider";
+import "@/lib/hub/hubFitApp";
 
 const NONE: HubSaves = {};
 

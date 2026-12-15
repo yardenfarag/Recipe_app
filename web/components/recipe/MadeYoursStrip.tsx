@@ -9,18 +9,21 @@ import type { Swap } from "@shared/lib/madeYours";
 import { SwapMoment } from "@/components/recipe/SwapMoment";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
 
 /**
  * "Made yours" under the recipe's title: what fits this recipe to this cook, in one line ("For 2 · in grams · you have
  * 6 of 9"). It opens the sheet where each can be changed. An adapted recipe has its way back here, and one that could
- * be adapted offers it ("Make it mine"). With nothing to say it isn't there.
+ * be adapted offers it ("Make it mine"). One saved from the Hub may be adapted while the page is open; it says so. With
+ * nothing to say it isn't there.
  */
 export function MadeYoursStrip({
   line,
   onOpen,
   swaps,
   direction,
+  working,
   labelsNote,
   revert,
   offer,
@@ -32,6 +35,8 @@ export function MadeYoursStrip({
   /** Shown one by one right after the recipe was adapted. Empty: the line counts them. */
   swaps: Swap[];
   direction: "ltr" | "rtl";
+  /** Being adapted right now. */
+  working: boolean;
   /** "Check the labels", on an adapted recipe, for a cook with allergies. */
   labelsNote: boolean;
   /** Adapted: back to the original. */
@@ -42,7 +47,7 @@ export function MadeYoursStrip({
   invite: { onDismiss: () => void } | null;
 }) {
   const { t } = useTranslation();
-  if (!line && !offer && !invite) return null;
+  if (!line && !working && !offer && !invite) return null;
 
   return (
     <div data-testid="made-yours" className="overflow-hidden rounded-2xl bg-primary-soft text-text">
@@ -65,6 +70,17 @@ export function MadeYoursStrip({
           </span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted rtl:rotate-180" />
         </button>
+      ) : null}
+
+      {working ? (
+        <div role="status" className={cn("flex items-start gap-3 px-4", line ? "pt-1 pb-4" : "py-4")}>
+          <span aria-hidden className="shrink-0">
+            <Spinner />
+          </span>
+          <p className="min-w-0 flex-1 text-sm leading-relaxed text-pretty">
+            <span className="block font-bold text-primary-text">{t("madeYours.fitting")}</span> {t("madeYours.fittingHint")}
+          </p>
+        </div>
       ) : null}
 
       {swaps.length > 0 ? <SwapMoment swaps={swaps} direction={direction} play className="px-4 pt-1 pb-3 ps-12" /> : null}

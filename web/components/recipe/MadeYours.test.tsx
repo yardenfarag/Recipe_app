@@ -173,6 +173,22 @@ describe("the Made yours strip", () => {
     expect(screen.queryByRole("button", { name: "Make it mine" })).toBeNull();
   });
 
+  it("says it is being made theirs after a save from the Hub, without offering the same thing", () => {
+    const misses = { ...recipe, diets: ["vegetarian"] } as Recipe;
+    const checking = show({ display: displayOf(misses), profile: dairyFree, actions: { fitting: "checking" } });
+    expect(screen.queryByRole("button", { name: "Make it mine" })).toBeNull();
+    expect(screen.queryByText("Making it yours…")).toBeNull();
+    checking.unmount();
+    const working = show({ display: displayOf(misses), profile: dairyFree, actions: { fitting: "working" } });
+    expect(screen.getByRole("status").textContent).toContain("Making it yours…");
+    expect(screen.getByRole("status").textContent).toContain("already in your Library");
+    expect(screen.queryByRole("button", { name: "Make it mine" })).toBeNull();
+    working.unmount();
+    // It didn't work: as posted, with the offer.
+    show({ display: displayOf(misses), profile: dairyFree, actions: { fitting: null } });
+    expect(screen.getByRole("button", { name: "Make it mine" })).toBeTruthy();
+  });
+
   it("invites a cook it knows nothing about, until they put it away", () => {
     const first = show();
     expect(screen.getByRole("link", { name: "Set it up" }).getAttribute("href")).toBe("/settings/recipe");

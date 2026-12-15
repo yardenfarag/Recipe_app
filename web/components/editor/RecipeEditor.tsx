@@ -34,6 +34,7 @@ import { parseIngredientPaste, parseStepPaste } from "@/lib/editor/pasteRows";
 import { insertHeading, insertIngredientAfter, insertStepAfter, pasteIngredients, pasteSteps } from "@/lib/editor/rows";
 import { useLeaveGuard } from "@/lib/editor/useLeaveGuard";
 import { firstErrorFieldId, visibleErrors } from "@/lib/editor/visibleErrors";
+import { useHubFit } from "@/lib/hub/useHubFit";
 
 type Banner = { tone: "error" | "info"; text: string };
 
@@ -263,6 +264,8 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
     pendingFocus.current = firstErrorFieldId(next, state);
   }
 
+  const { fits: hubFits } = useHubFit(state.recipeId ?? "");
+
   async function save() {
     if (busy) return;
     setAttempted(true);
@@ -280,6 +283,8 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
       return;
     }
     setSaving(true);
+    // Saved from the Hub and still being made theirs: what they wrote stays.
+    if (state.recipeId) void hubFits?.stop(state.recipeId);
     const result = await saveRecipeEdit(built.request);
     setSaving(false);
 
