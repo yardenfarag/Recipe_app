@@ -75,6 +75,12 @@ describe('OnboardingPager', () => {
     expect(screen.getByText('Any allergies, or foods you don’t like?')).toBeTruthy();
   });
 
+  it('offers a few things they always change on the avoid step', async () => {
+    await open(EMPTY_KITCHEN_PROFILE);
+    await fireEvent.press(await screen.findByText('Less salt'));
+    expect(state.persist).toHaveBeenCalledWith(expect.objectContaining({ tweaks: [{ kind: 'less', food: 'salt' }] }));
+  });
+
   it('asks a cook with a diet', async () => {
     await open({ ...EMPTY_KITCHEN_PROFILE, diets: ['vegan'] });
     await fireEvent.press(await screen.findByText('No allergies or dislikes'));

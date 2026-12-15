@@ -13,6 +13,7 @@ import { OnboardingProgress } from '@/components/onboarding/OnboardingProgress';
 import { OnboardingVision } from '@/components/onboarding/OnboardingVision';
 import { ThemePackPicker } from '@/components/ThemePackPicker';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { TweaksEditor } from '@/components/TweaksEditor';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
@@ -353,6 +354,15 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
               onChange={(next) => void persist(next)}
               trackPrefix="onboarding.avoid"
             />
+            <View style={{ marginTop: 28 }}>
+              <TweaksEditor
+                profile={profile}
+                onChange={(next) => void persist(next)}
+                title={t('avoid.tweaksTitle')}
+                hint={t('avoid.tweaksHint')}
+                trackPrefix="onboarding.avoid"
+              />
+            </View>
           </>
         ) : null}
 
@@ -444,7 +454,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
           >
             {isVision
               ? t('onboarding.visionCta')
-              : isAvoid && avoidListIsEmpty(profile)
+              : isAvoid && avoidListIsEmpty(profile) && !profile.tweaks?.length
                 ? t('avoid.nothing')
                 : isCook || isAvoid || isFit
                   ? t('onboarding.continue')

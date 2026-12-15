@@ -14,6 +14,7 @@ import { StepFooter } from "@/components/onboarding/OnboardingFrame";
 import { AvoidListEditor } from "@/components/settings/AvoidListEditor";
 import { ChoiceGroup, choiceChipClass, SaveStatusLine, SubHeading } from "@/components/settings/controls";
 import { MeasurementChoice, UnitsChoice } from "@/components/settings/RecipeSettings";
+import { TweaksEditor } from "@/components/settings/TweaksEditor";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tile } from "@/components/ui/Tile";
@@ -233,10 +234,10 @@ function MeasureChoices() {
   );
 }
 
-/** Allergies and dislikes: the same editor as Settings, so the rules (and the allergy notice) are the same. */
+/** Allergies and dislikes, and what they always change: the same editors as Settings, so the rules are the same. */
 export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; onBack: () => void; onNext: () => void }) {
   const { t } = useTranslation();
-  const empty = !kitchen.profile || avoidListIsEmpty(kitchen.profile);
+  const empty = !kitchen.profile || (avoidListIsEmpty(kitchen.profile) && !kitchen.profile.tweaks?.length);
 
   return (
     <>
@@ -245,6 +246,14 @@ export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; 
         {(profile) => (
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <AvoidListEditor profile={profile} onChange={kitchen.save} trackPrefix="onboarding.avoid" />
+            <TweaksEditor
+              profile={profile}
+              onChange={kitchen.save}
+              title={t("avoid.tweaksTitle")}
+              hint={t("avoid.tweaksHint")}
+              trackPrefix="onboarding.avoid"
+              className="xl:col-span-2"
+            />
           </div>
         )}
       </KitchenBody>

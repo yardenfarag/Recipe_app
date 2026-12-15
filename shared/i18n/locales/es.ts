@@ -867,6 +867,8 @@ export default {
     "dislikesTitle": "Alimentos que no me gustan",
     "dislikesHint": "Pinch te avisa cuando una receta lleva alguno y puede cambiarlo.",
     "dislikePlaceholder": "Otra cosa…",
+    "tweaksTitle": "¿Hay algo que siempre cambias?",
+    "tweaksHint": "Opcional. Pinch te lo recuerda en las recetas que lo llevan y lo aplica cuando hace tuya una receta.",
     "add": "Añadir",
     "limit": "Puedes añadir hasta {{count}}.",
     "checkLabels": "Pinch puede pasar por alto ingredientes. Revisa siempre tú los ingredientes y las etiquetas de los productos.",
@@ -902,6 +904,12 @@ export default {
       "chili": "Picante",
       "coconut": "Coco",
       "pork": "Cerdo"
+    },
+    "tweakFoods": {
+      "garlic": "ajo",
+      "salt": "sal",
+      "sugar": "azúcar",
+      "chili": "picante"
     }
   },
   "onboarding": {
@@ -973,7 +981,7 @@ export default {
     "homeTitle": "En casa",
     "homeHave": "Tienes {{have}} de {{total}} ingredientes.",
     "homeMissing": "Te falta: {{items}}",
-    "notesTitle": "De tus notas",
+    "notesTitle": "Lo que siempre cambias",
     "editKitchen": "Cambiar cómo cocino",
     "makeMine": "Hazla mía",
     "offerBody": "Pinch puede ajustar esta receta a tu dieta, tus cambios y lo que no te gusta. La original sigue a un toque.",
@@ -994,7 +1002,7 @@ export default {
     "rememberFailed": "No pudimos guardarlo. Inténtalo de nuevo.",
     "yourVersion": "Tu versión",
     "stepsScaled": "Cantidades ajustadas de {{n}} a {{shown}} raciones. Los tiempos de cocción pueden cambiar un poco.",
-    "settingsHint": "Lo que Pinch aprendió de las notas que dejas después de cocinar.",
+    "settingsHint": "Pinch te lo recuerda en las recetas que lo llevan y lo aplica cuando hace tuya una receta. También puede aprenderlo de las notas que dejas después de cocinar.",
     "forget": "Olvidar “{{name}}”"
   },
   "sampleRecipe": {

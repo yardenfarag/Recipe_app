@@ -221,7 +221,8 @@ export function fitSampleRecipe(
     servings,
     adapted: swaps.length > 0,
     swaps,
-    profile,
+    // The sample doesn't show "less garlic", so it doesn't say it either.
+    profile: { ...profile, tweaks: undefined },
     system,
     homeNames: [],
   });

@@ -16,6 +16,7 @@ Pinch is a recipe library: recipes come from anywhere and are fitted to the pers
 - **Every new cook sees the sample, also with nothing to adapt** (PIN-234). It shows the amounts for their servings and in their measures. The sample was "posted" in the measures they don't use, so there is always a real change to show, and the line claims only what changed.
 - **The wording is "adapted for", never "safe for"**, and a cook with allergies is told to check the labels.
 - **Pinch learns from notes only after asking.** The same wish ("less garlic") in the notes of two recipes makes it ask once. Notes are read on the device with word lists, in five languages, with no AI. A yes is kept in the kitchen profile (`tweaks`), listed in Settings → Recipe, and sent with every later adaptation. A no is remembered on the device.
+- **A cook can also say it up front** (PIN-235). A few chips ("more garlic", "less salt") sit under the avoid list in onboarding, and in Settings → Recipe, and save to the same `tweaks`. They are only for foods with a word list, so one picked in Hebrew is found in a Spanish recipe after the cook changes language. Any other learned food is found only by its own name.
 - **`recipes.own_version` marks a recipe whose words changed since it was saved.** A database trigger sets it, so every way of saving is covered, old app versions too. Changing units, photos, tags, headings or the order of the ingredients doesn't set it. Going back to the original clears it, in a separate update after the text is saved.
 
 ## Alternatives

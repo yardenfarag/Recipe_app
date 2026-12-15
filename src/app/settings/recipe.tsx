@@ -13,6 +13,7 @@ import { UnitSystemToggle } from '@/components/UnitSystemToggle';
 import { SettingsDetailScreen } from '@/components/SettingsDetailScreen';
 import { SettingsRow } from '@/components/SettingsMenu';
 import { SettingsSwitchRow } from '@/components/SettingsSwitchRow';
+import { TweaksEditor } from '@/components/TweaksEditor';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
@@ -294,35 +295,15 @@ export default function RecipeSettingsScreen() {
         </Button>
       </Section>
 
-      {profile.tweaks?.length ? (
-        <Section title={t('madeYours.notesTitle')} hint={t('madeYours.settingsHint')}>
-          <View>
-            {profile.tweaks.map((tweak, index) => {
-              const name = t(`madeYours.${tweak.kind}`, { food: tweak.food });
-              return (
-                <View
-                  key={tweak.food}
-                  style={[
-                    { flexDirection: 'row', alignItems: 'center', gap: 8 },
-                    index > 0 ? { borderTopWidth: HAIRLINE, borderColor: colors.border } : null,
-                  ]}
-                >
-                  <Text variant="bodySmall" style={{ flex: 1 }}>
-                    {name}
-                  </Text>
-                  <IconButton
-                    trackId="settings.kitchen.tweak.remove"
-                    icon="close"
-                    iconSize={18}
-                    label={t('madeYours.forget', { name })}
-                    onPress={() => void persist({ ...profile, tweaks: profile.tweaks?.filter((other) => other !== tweak) })}
-                  />
-                </View>
-              );
-            })}
-          </View>
-        </Section>
-      ) : null}
+      <Tile padding={20}>
+        <TweaksEditor
+          profile={profile}
+          onChange={(next) => void persist(next)}
+          title={t('madeYours.notesTitle')}
+          hint={t('madeYours.settingsHint')}
+          trackPrefix="settings.kitchen"
+        />
+      </Tile>
 
       {/* The staples are edited on the Pantry page now (PIN-181), under "Always have". */}
       <Tile padding={12}>

@@ -87,6 +87,11 @@ describe('fitSampleRecipe', () => {
     expect(fit({ defaultServings: 4 }).mine).toEqual([{ kind: 'units', system: 'original' }]);
   });
 
+  it('says nothing about "less garlic", which the sample doesn’t show', () => {
+    const tweaks = [{ kind: 'less' as const, food: 'garlic' }];
+    expect(fit({ tweaks, defaultServings: 2 }).mine.map((item) => item.kind)).toEqual(['servings', 'units']);
+  });
+
   it('gives a swapped food its own amount, and none to one left out', () => {
     const fitted = fit({ diets: ['dairy_free'], dislikes: ['Cilantro'], defaultServings: 2 });
     expect(amounts(fitted)).toMatchObject({

@@ -852,6 +852,8 @@ export default {
     "dislikesTitle": "Foods I don’t like",
     "dislikesHint": "Pinch tells you when a recipe has one, and can swap it out.",
     "dislikePlaceholder": "Something else…",
+    "tweaksTitle": "Anything you always change?",
+    "tweaksHint": "Optional. Pinch reminds you on recipes that have it, and does it when it makes a recipe yours.",
     "add": "Add",
     "limit": "You can add up to {{count}}.",
     "checkLabels": "Pinch can miss ingredients. Always check the ingredients and product labels yourself.",
@@ -887,6 +889,12 @@ export default {
       "chili": "Chili",
       "coconut": "Coconut",
       "pork": "Pork"
+    },
+    "tweakFoods": {
+      "garlic": "garlic",
+      "salt": "salt",
+      "sugar": "sugar",
+      "chili": "chili"
     }
   },
   "onboarding": {
@@ -957,7 +965,7 @@ export default {
     "homeTitle": "At home",
     "homeHave": "You have {{have}} of {{total}} ingredients.",
     "homeMissing": "Still needed: {{items}}",
-    "notesTitle": "From your notes",
+    "notesTitle": "What you always change",
     "editKitchen": "Change how I cook",
     "makeMine": "Make it mine",
     "offerBody": "Pinch can fit this recipe to your diet, your swaps and what you don’t like. The original stays one tap away.",
@@ -978,7 +986,7 @@ export default {
     "rememberFailed": "Couldn’t save that. Try again.",
     "yourVersion": "Your version",
     "stepsScaled": "Amounts are adjusted from {{n}} to {{shown}} servings. Cooking times may need a small change.",
-    "settingsHint": "What Pinch learned from the notes you leave after cooking.",
+    "settingsHint": "Pinch reminds you on recipes that have these, and does it when it makes a recipe yours. It can also learn them from the notes you leave after cooking.",
     "forget": "Forget “{{name}}”"
   },
   "sampleRecipe": {

@@ -124,6 +124,29 @@ describe("OnboardingFlow", () => {
     expect(nav.push).toHaveBeenCalledWith("/onboarding?step=fit");
   });
 
+  it("offers a few things they always change, on the same step", async () => {
+    const { unmount } = renderFlow("step=avoid");
+    const group = await screen.findByRole("group", { name: "Anything you always change?" });
+    fireEvent.click(within(group).getByRole("button", { name: "more garlic" }));
+    expect(kitchen.state.save).toHaveBeenCalledWith(expect.objectContaining({ tweaks: [{ kind: "more", food: "garlic" }] }));
+    unmount();
+
+    // "No allergies or dislikes" would be the wrong thing to press now.
+    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, tweaks: [{ kind: "more", food: "garlic" }] } };
+    renderFlow("step=avoid");
+    expect(await screen.findByRole("button", { name: /^Continue/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: "more garlic" }).getAttribute("aria-pressed")).toBe("true");
+    // Changing an amount isn't a diet: the sample still asks nothing.
+    expect(screen.queryByRole("button", { name: "No allergies or dislikes" })).toBeNull();
+  });
+
+  it("putting garlic on the avoid list takes \"more garlic\" away", async () => {
+    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, tweaks: [{ kind: "more", food: "garlic" }] } };
+    renderFlow("step=avoid");
+    fireEvent.click(await screen.findByRole("button", { name: "Garlic" }));
+    expect(kitchen.state.save).toHaveBeenCalledWith(expect.objectContaining({ dislikes: ["Garlic"], tweaks: [] }));
+  });
+
   it("with no diet and nothing to avoid, shows the sample for their table and asks nothing", async () => {
     kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, defaultServings: 2 } };
     renderFlow("step=fit");
