@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { recipeUrlOrigin } from "@shared/lib/recipeOrigin";
 import { claimRecipeShare, getRecipeShare, type RecipeSharePreview } from "@shared/lib/supabase/recipeShare";
+import type { SharedVersion } from "@shared/lib/shareVersion";
 import { fetchRecipeByUrl } from "@shared/lib/supabase/recipes";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -37,6 +38,8 @@ export type SharedRecipeState =
   | {
       status: "ready";
       display: RecipeDisplay;
+      /** What the sender changed, when it is their own version (PIN-238). */
+      version: SharedVersion | null;
       /** The recipe in the cook's library that this one already is, if any (same source link). */
       libraryRecipeId: string | null;
       /** Copies the shared recipe into the library, or gives the copy already there. */
@@ -44,7 +47,7 @@ export type SharedRecipeState =
     };
 
 type Loaded =
-  | { key: string; kind: "ready"; recipe: RecipeSharePreview; libraryRecipeId: string | null }
+  | { key: string; kind: "ready"; recipe: RecipeSharePreview; version: SharedVersion | null; libraryRecipeId: string | null }
   | { key: string; kind: "missing" }
   | { key: string; kind: "error" };
 
@@ -84,7 +87,7 @@ export function useSharedRecipe(token: string): SharedRecipeState {
             const existing = await fetchRecipeByUrl(url, recipeUrlOrigin(result.recipe.extraction_source)).catch(() => null);
             libraryRecipeId = existing?.id ?? null;
           }
-          next = { key, kind: "ready", recipe: result.recipe, libraryRecipeId };
+          next = { key, kind: "ready", recipe: result.recipe, version: result.version, libraryRecipeId };
         }
       } catch {
         next = { key, kind: "error" };
@@ -120,5 +123,5 @@ export function useSharedRecipe(token: string): SharedRecipeState {
   if (!current) return { status: "loading" };
   if (current.kind === "missing") return { status: "missing" };
   if (current.kind === "error" || !display) return { status: "error", reload: retry };
-  return { status: "ready", display, libraryRecipeId, save };
+  return { status: "ready", display, version: current.version, libraryRecipeId, save };
 }

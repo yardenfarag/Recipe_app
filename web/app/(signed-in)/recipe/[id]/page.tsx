@@ -68,7 +68,10 @@ function SavedRecipeView({ display, onToggleFavorite }: { display: RecipeDisplay
   const router = useRouter();
   const actions = useRecipeActions();
   const [deleting, setDeleting] = useState(false);
-  const justSaved = useSearchParams().get("justSaved") === "1";
+  const params = useSearchParams();
+  const justSaved = params.get("justSaved") === "1";
+  // Saved from a friend's link a moment ago (PIN-238): no reveal, but "Make it mine" doesn't wait for the diet check.
+  const fromShare = params.get("fromShare") === "1";
   const { phase, skip, land } = useSnapRevealPhase(justSaved);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   // The cover, or the title tile when there is no picture: where the card takes off from.
@@ -103,7 +106,7 @@ function SavedRecipeView({ display, onToggleFavorite }: { display: RecipeDisplay
             onCooked={actions ? () => actions.markCooked("cook_mode") : undefined}
             onDelete={() => setDeleting(true)}
             immersive
-            justSaved={justSaved}
+            justSaved={justSaved || fromShare}
           />
         </SnapRevealProvider>
       </div>
