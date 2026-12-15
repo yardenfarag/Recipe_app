@@ -99,7 +99,7 @@ export function PeopleTab({ data, onOpenPerson }: { data: Dashboard; onOpenPerso
       <SignupSourcesCard data={data} since={since} />
       <Card
         title="People"
-        subtitle="Click anyone to see their recipes, AI use and purchases. Numbers are all-time unless noted."
+        subtitle="Click anyone to see their recipes, AI use and purchases. Last active is the latest time they used the app at all. Numbers are all-time unless noted."
         actions={<SearchBox label="Search people by email" placeholder="Search by email" value={query} onChange={setQuery} />}
       >
         <Segmented

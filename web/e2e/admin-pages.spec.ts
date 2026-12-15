@@ -8,6 +8,7 @@ import {
   deleteAdminPagesUsers,
   purchasedCredits,
   rpcAs,
+  seedMemberActions,
   selectAs,
   type AdminPagesUsers,
   type SeedUser,
@@ -45,7 +46,7 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-const ADMIN_PATHS = ["dashboard", "insights", "users", "usage", "activity", "messages"];
+const ADMIN_PATHS = ["dashboard", "insights", "users", "usage", "logs", "activity", "messages"];
 
 test.describe("an admin", () => {
   test("finds the admin pages in the account menu, and the dashboard shows the database's numbers", async ({ page }) => {
@@ -168,6 +169,30 @@ test.describe("an admin", () => {
     await expect(main(page).getByRole("heading", { name })).toHaveCount(0);
   });
 
+  test("the Logs page lists what people did, filters it and opens the person", async ({ page }) => {
+    await seedMemberActions(users.member);
+    await signIn(page, users.admin);
+    await page.goto("/app/admin/logs");
+    await main(page).getByRole("searchbox", { name: "Search email, user id or install id" }).fill(users.member.email);
+    const rows = main(page).locator("tbody tr");
+    // Newest first (the account was made a moment ago), without the Hub publishing the server did by itself.
+    await expect(rows).toHaveCount(6);
+    await expect(rows.nth(0)).toContainText("Signed up");
+    await expect(rows.nth(1)).toContainText("Remix");
+    await expect(rows.nth(2)).toContainText("to Hebrew");
+    await expect(rows.nth(3)).toContainText("TikTok · from video · 1 credit");
+    await expect(rows.nth(4)).toContainText("extract_gate: no_recipe");
+    await expectNoSidewaysScroll(page);
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/admin-logs.png`, fullPage: true });
+
+    await main(page).getByRole("checkbox", { name: "Show background steps" }).check();
+    await expect(rows).toHaveCount(7);
+    await main(page).getByRole("button", { name: "Extractions" }).click();
+    await expect(rows).toHaveCount(2);
+    await rows.nth(0).getByRole("button", { name: users.member.email }).click();
+    await expect(page.getByRole("dialog")).toContainText(users.member.email);
+  });
+
   test("every admin page opens and fits a laptop screen", async ({ page }) => {
     await signIn(page, users.admin);
     const headings: Record<string, string> = {
@@ -175,6 +200,7 @@ test.describe("an admin", () => {
       insights: "Insights",
       users: "People",
       usage: "Usage & support",
+      logs: "Logs",
       activity: "Activity",
       messages: "Messages",
     };

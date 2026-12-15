@@ -2329,6 +2329,18 @@ export type Database = {
         Returns: Json
       }
       activate_subscription: { Args: { p_user_id?: string }; Returns: string }
+      admin_action_log: {
+        Args: {
+          p_actions?: string[]
+          p_background?: boolean
+          p_before?: string
+          p_before_key?: string
+          p_include_admins?: boolean
+          p_limit?: number
+          p_search?: string
+        }
+        Returns: Json
+      }
       admin_credit_health: { Args: never; Returns: Json }
       admin_dashboard: {
         Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }

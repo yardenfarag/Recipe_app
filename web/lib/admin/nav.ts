@@ -4,6 +4,7 @@ export const ADMIN_PAGES = [
   { id: "insights", href: "/admin/insights", label: "Insights" },
   { id: "users", href: "/admin/users", label: "People" },
   { id: "usage", href: "/admin/usage", label: "Cost & support" },
+  { id: "logs", href: "/admin/logs", label: "Logs" },
   { id: "activity", href: "/admin/activity", label: "Activity log" },
   { id: "messages", href: "/admin/messages", label: "Messages" },
   { id: "kit", href: "/admin/kit", label: "Kit" },
