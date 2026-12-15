@@ -146,7 +146,7 @@ Deno.test('a private Google Doc, which lands on the sign-in page, is reported as
   }
 });
 
-// --- A page our servers are refused (403) is read once through the page-reading service (PIN-152).
+// --- A page our servers are refused (403 or 429) is read once through the page-reading service (PIN-152).
 
 function siteAnswers(status: number): () => void {
   return stubFetch(() => new Response('Forbidden', { status, headers: { 'content-type': 'text/html' } }));
@@ -166,26 +166,28 @@ function fakeReader(result: PageRead | Error): PageReader & { calls: string[] } 
 
 const READ_OK: PageRead = { html: '<html><body>Socca: chickpea flour</body></html>', siteStatus: 200, units: 1, costUsd: 0.005 };
 
-Deno.test('a 403 page is read once through the service, and the read is logged with its cost', async () => {
-  const restore = siteAnswers(403);
-  const reader = fakeReader(READ_OK);
-  const events: PageReadEvent[] = [];
-  try {
-    const html = await fetchHtmlOrRead(PAGE, { pageReader: reader, onPageRead: (e) => void events.push(e) });
-    assertEquals(html, READ_OK.html);
-    assertEquals(reader.calls, [PAGE]);
-    assertEquals(events.length, 1);
-    assertEquals(events[0].status, 'ok');
-    assertEquals(events[0].provider, 'firecrawl');
-    assertEquals(events[0].costUsd, 0.005);
-    assertEquals(events[0].host, '93.184.216.34');
-  } finally {
-    restore();
+Deno.test('a refused page is read once through the service, and the read is logged with its cost', async () => {
+  for (const status of [403, 429]) {
+    const restore = siteAnswers(status);
+    const reader = fakeReader(READ_OK);
+    const events: PageReadEvent[] = [];
+    try {
+      const html = await fetchHtmlOrRead(PAGE, { pageReader: reader, onPageRead: (e) => void events.push(e) });
+      assertEquals(html, READ_OK.html);
+      assertEquals(reader.calls, [PAGE], `status ${status}`);
+      assertEquals(events.length, 1);
+      assertEquals(events[0].status, 'ok');
+      assertEquals(events[0].provider, 'firecrawl');
+      assertEquals(events[0].costUsd, 0.005);
+      assertEquals(events[0].host, '93.184.216.34');
+    } finally {
+      restore();
+    }
   }
 });
 
 Deno.test('other errors never call the service', async () => {
-  for (const status of [401, 404, 429, 500]) {
+  for (const status of [401, 404, 500]) {
     const restore = siteAnswers(status);
     const reader = fakeReader(READ_OK);
     try {
@@ -220,6 +222,18 @@ Deno.test('when the site refuses the service too, the user sees the usual blocke
     );
     assertEquals(fetchErrorInfo(err, 'web').code, 'site_blocked');
     assertEquals(events.map((e) => [e.status, e.siteStatus, e.costUsd]), [['blocked', 403, 0.005]]);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test('when a site limits us and the service too, the user is told to take a screenshot', async () => {
+  const restore = siteAnswers(429);
+  const reader = fakeReader({ html: null, siteStatus: 429, units: 1, costUsd: 0.005 });
+  try {
+    const err = await assertRejects(() => fetchHtmlOrRead(PAGE, { pageReader: reader }), FetchError);
+    assertEquals(err.details?.status, 429);
+    assertEquals(fetchErrorInfo(err, 'web').code, 'site_blocked');
   } finally {
     restore();
   }
