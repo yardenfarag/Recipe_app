@@ -102,6 +102,13 @@ describe('madeYours', () => {
     expect(items.map((item) => item.kind)).toEqual(['servings', 'units', 'swaps', 'tweak', 'pantry']);
     expect(items[4]).toEqual({ kind: 'pantry', have: 2, total: 3, missing: ['Coconut milk'] });
   });
+
+  it('says when the change came from their own note, unless there are swaps to name (PIN-237)', () => {
+    const kinds = (patch: Partial<MadeYoursInput>) => madeYours({ ...input, adapted: true, fromNote: true, ...patch }).map((item) => item.kind);
+    expect(kinds({})).toContain('note');
+    expect(kinds({ fromNote: false })).toContain('adapted');
+    expect(kinds({ swaps: [{ from: 'Cream', to: 'Coconut milk', because: null }] })).not.toContain('note');
+  });
 });
 
 describe('what is at home', () => {

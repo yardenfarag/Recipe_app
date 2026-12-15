@@ -16,6 +16,7 @@ describe('parseNoteTweaks', () => {
     ['Way too much salt!', [{ kind: 'less', food: 'salt' }]],
     ['needs more salt, no cilantro', [{ kind: 'more', food: 'salt' }, { kind: 'without', food: 'cilantro' }]],
     ['Great. Go easy on the garlic', [{ kind: 'less', food: 'garlic' }]],
+    ['half the garlic, double the salt', [{ kind: 'less', food: 'garlic', times: 0.5 }, { kind: 'more', food: 'salt', times: 2 }]],
   ])('reads "%s"', (note, expected) => {
     expect(parseNoteTweaks(note, english)).toEqual(expected);
   });
@@ -27,6 +28,8 @@ describe('parseNoteTweaks', () => {
     ['más sal', 'Sal', 'more'],
     ['меньше чеснока', 'Чеснок', 'less'],
     ['بدون كزبرة', 'كزبرة طازجة', 'without'],
+    ['ثوم أقل', 'ثوم', 'less'],
+    ['el doble de ajo', 'Ajo', 'more'],
   ])('reads "%s"', (note, ingredient, kind) => {
     expect(parseNoteTweaks(note, [ingredient]).map((tweak) => tweak.kind)).toEqual([kind]);
   });
@@ -35,6 +38,19 @@ describe('parseNoteTweaks', () => {
     for (const note of ['less time in the oven', 'no changes, perfect', 'more of this please', 'less sugar', '']) {
       expect(parseNoteTweaks(note, english)).toEqual([]);
     }
+  });
+});
+
+describe('a wish turned around', () => {
+  it.each([
+    ['no more salt please', 'Salt'],
+    ["doesn't need more salt", 'Salt'],
+    ['לא צריך עוד מלח', 'מלח'],
+    ['no hace falta más sal', 'Sal'],
+    ['не нужно больше соли', 'Соль'],
+    ['لا تحتاج مزيد من الملح', 'ملح'],
+  ])('"%s" asks for nothing', (note, ingredient) => {
+    expect(parseNoteTweaks(note, [ingredient])).toEqual([]);
   });
 });
 
