@@ -197,6 +197,7 @@ export function adminCalls(otherUserId: string): { name: string; args: Record<st
   return [
     { name: "admin_dashboard", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
     { name: "admin_dashboard_insights", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
+    { name: "admin_share_steps", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
     { name: "admin_user_detail", args: { p_user_id: otherUserId } },
     { name: "admin_user_flow", args: { p_user_id: otherUserId } },
     { name: "admin_credit_health", args: {} },

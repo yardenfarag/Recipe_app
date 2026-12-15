@@ -201,9 +201,10 @@ export function RankBars({
 }
 
 /** How far a group got, step by step, as a share of the first step. */
-export function Funnel({ steps }: { steps: { label: string; count: number }[] }) {
-  const base = steps[0]?.count ?? 0;
-  if (!base) return <EmptyLine>No new sign-ups in this period.</EmptyLine>;
+export function Funnel({ steps, empty = "No new sign-ups in this period." }: { steps: { label: string; count: number }[]; empty?: string }) {
+  // Usually the first step. A later one can be bigger when the first was counted from a later date.
+  const base = Math.max(0, ...steps.map((step) => step.count));
+  if (!base) return <EmptyLine>{empty}</EmptyLine>;
   return (
     <ul className="flex flex-col gap-3">
       {steps.map((step) => (

@@ -913,8 +913,8 @@ function recipeBody(
             ${sourceLine(recipe, s)}
             ${note}
             <div class="actions">
-              <a class="btn btn-primary mobile-only" data-open-app href="${appLink(route)}">${escapeHtml(action ?? s.openInApp)}</a>
-              <a class="btn btn-primary desktop-only" href="${webAppLink(route)}">${escapeHtml(action ?? s.saveOnWeb)}</a>
+              <a class="btn btn-primary mobile-only" data-open-app data-save-shared href="${appLink(route)}">${escapeHtml(action ?? s.openInApp)}</a>
+              <a class="btn btn-primary desktop-only" data-save-shared href="${webAppLink(route)}">${escapeHtml(action ?? s.saveOnWeb)}</a>
               <a class="btn btn-outline" href="#get">${escapeHtml(s.getApp)}</a>
             </div>
           </div>
@@ -947,7 +947,7 @@ function recipeBody(
 ${more}${promo(s)}
     </main>
     <div class="sticky">
-      <a class="btn btn-primary" data-open-app href="${appLink(route)}">${escapeHtml(action ?? s.openInApp)}</a>
+      <a class="btn btn-primary" data-open-app data-save-shared href="${appLink(route)}">${escapeHtml(action ?? s.openInApp)}</a>
       <a class="btn btn-outline" href="#get">${escapeHtml(s.getApp)}</a>
     </div>
     ${openAppScript(route)}`;
@@ -971,12 +971,14 @@ export function renderSharePage(recipe: SharedRecipe, token: string, lang: PageL
     imageAlt: recipe.title,
     appArgument: pageUrl,
     jsonLd: recipeJsonLd(recipe, pageUrl),
-    body: recipeBody(recipe, s, {
+    // track.js (landing/) counts the visit and the taps on "Make it yours", with the site's public key (PIN-219).
+    body: `${recipeBody(recipe, s, {
       route: saveRoute(token),
       eyebrow: s.sharedWithYou,
       action: s.makeItYours,
       note: version ? versionBlock(version, s) : '',
-    }),
+    })}
+    <script src="/track.js" defer></script>`,
   });
 }
 

@@ -2,8 +2,8 @@
 
 import { BookOpenCheck, Link2Off, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { serverErrorText, SHARE_ERROR_KEYS } from "@shared/lib/serverErrors";
@@ -19,6 +19,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
+import { captureShareLinkOpened, captureShareSaveTapped } from "@/lib/analytics";
 import { ShareSaveError, useSharedRecipe } from "@/lib/share/useSharedRecipe";
 import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
 
@@ -48,6 +49,16 @@ export default function SharedRecipePage() {
   usePageTitle(state.status === "ready" ? state.display.title : t("nav.sharedRecipe"));
 
   const ready = state.status === "ready";
+  // They came with Save already tapped, on the public page or here before signing in: it counted them (PIN-219).
+  const params = useSearchParams();
+  const [alreadyCounted] = useState(params.get("save") === "1");
+  const counted = useRef(alreadyCounted);
+  useEffect(() => {
+    if (!ready || counted.current) return;
+    counted.current = true;
+    captureShareLinkOpened();
+  }, [ready]);
+
   const saveShared = ready ? state.save : null;
   const save = useCallback(async () => {
     if (!saveShared) return;
@@ -113,7 +124,11 @@ export default function SharedRecipePage() {
             className={PHONE_FULL_WIDTH}
             trackId="shared_recipe.save"
             busy={saving || savingAfterSignIn}
-            onClick={() => (user ? void save() : router.push(`${signInHere("signup", "save=1")}&reason=shared_recipe`))}
+            onClick={() => {
+              if (!alreadyCounted) captureShareSaveTapped();
+              if (user) void save();
+              else router.push(`${signInHere("signup", "save=1")}&reason=shared_recipe`);
+            }}
           >
             {saving ? null : <Sparkles aria-hidden className="h-5 w-5" />}
             {t("recipe.shareSave")}

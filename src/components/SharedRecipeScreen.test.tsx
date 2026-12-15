@@ -15,10 +15,13 @@ const h = vi.hoisted(() => ({
   params: { token: 'tok-1' } as Record<string, string>,
   user: { id: 'u1' } as { id: string } | null,
   recipeView: {} as Record<string, unknown>,
+  opened: vi.fn(),
+  saveTapped: vi.fn(),
 }));
 vi.mock('expo-router', () => ({ router: h.router, useLocalSearchParams: () => h.params }));
 vi.mock('@shared/lib/supabase/recipeShare', () => ({ claimRecipeShare: vi.fn(), getRecipeShare: vi.fn() }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ session: h.user ? { user: h.user } : null, loading: false }) }));
+vi.mock('@/lib/analytics', () => ({ captureShareLinkOpened: h.opened, captureShareSaveTapped: h.saveTapped }));
 vi.mock('@/hooks/useLanguagePreference', () => ({ useLanguagePreference: () => ({ language: 'en' }) }));
 vi.mock('@/hooks/useThemePreference', () => ({
   useThemePreference: () => ({ colors: getThemePackColors('mist', 'light'), packId: 'mist', scheme: 'light' }),
@@ -59,6 +62,8 @@ beforeAll(() => {
 beforeEach(() => {
   h.router.push.mockReset();
   h.router.replace.mockReset();
+  h.opened.mockReset();
+  h.saveTapped.mockReset();
   h.params = { token: 'tok-1' };
   h.user = { id: 'u1' };
   vi.mocked(getRecipeShare).mockReset().mockResolvedValue({ status: 'ok', token: 'tok-1', recipe, version: null });
@@ -71,6 +76,8 @@ describe('a shared recipe on the phone', () => {
     await act(async () => void fireEvent.press(button()));
     expect(claimRecipeShare).toHaveBeenCalledWith('tok-1');
     expect(h.router.replace).toHaveBeenCalledWith('/recipe/r9?fromShare=1');
+    expect(h.opened).toHaveBeenCalledOnce();
+    expect(h.saveTapped).toHaveBeenCalledOnce();
   });
 
   it('a copy they already had opens as it is', async () => {
@@ -96,6 +103,9 @@ describe('a shared recipe on the phone', () => {
     h.params = { token: 'tok-1', save: '1' };
     await open();
     expect(h.router.replace).toHaveBeenCalledWith('/recipe/r9?fromShare=1');
+    // The page they came from counted them.
+    expect(h.opened).not.toHaveBeenCalled();
+    expect(h.saveTapped).not.toHaveBeenCalled();
   });
 
   it('says whose version it is, beside the recipe and not in it', async () => {

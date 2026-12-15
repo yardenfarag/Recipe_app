@@ -135,6 +135,14 @@ describe('render', () => {
     expect(renderSharePage(recipe, TOKEN)).toContain('<meta name="robots" content="noindex" />');
   });
 
+  it('loads the counter and marks every "Make it yours" for it (PIN-219)', () => {
+    const html = renderSharePage(recipe, TOKEN);
+    expect(html).toContain('<script src="/track.js" defer></script>');
+    const links = html.match(/<a class="btn[^>]*>/g)!.filter((link) => link.includes('save=1'));
+    expect(links).toHaveLength(3);
+    for (const link of links) expect(link).toContain('data-save-shared');
+  });
+
   it('never jumps to the app on its own', () => {
     expect(renderSharePage(recipe, TOKEN)).not.toMatch(/setTimeout\(function \(\) \{ window\.location\.href = 'pinch:/);
   });

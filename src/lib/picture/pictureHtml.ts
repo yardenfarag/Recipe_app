@@ -1,4 +1,4 @@
-import type { MenuPicture } from '@shared/lib/picture/menuPicture';
+import type { Picture } from '@shared/lib/picture/drawPicture';
 
 import { PICTURE_SCRIPT } from './pictureScript.generated';
 
@@ -25,21 +25,26 @@ const FACES = [
  * The same stacks as the web app's. The Hebrew faces hold Hebrew letters only, so they come first; Arabic falls to
  * the phone's own font.
  */
-export const PICTURE_FONTS: MenuPicture['fonts'] = {
+export const PICTURE_FONTS: Picture['fonts'] = {
   display: 'Rubik, "Space Grotesk", Inter, system-ui, sans-serif',
   body: 'Heebo, Inter, system-ui, sans-serif',
 };
 
-/** How long to wait for the fonts: without a connection the phone's own font draws the menu. */
+/** How long to wait for the fonts: without a connection the phone's own font is used. */
 const FONT_WAIT_MS = 6000;
+
+/** A dish is mostly photo, so as a JPEG it is a tenth of the size. A menu is mostly text. */
+export function pictureType(picture: Picture): 'image/jpeg' | 'image/png' {
+  return 'dish' in picture ? 'image/jpeg' : 'image/png';
+}
 
 /** What the page sends back. */
 export type PictureMessage = { ok: true; base64: string; width: number; height: number } | { ok: false };
 
-/** A page that draws one menu and sends the picture back (see src/components/events/PictureMaker.tsx). */
-export function pictureHtml(menu: MenuPicture): string {
+/** A page that draws one picture and sends it back (see src/components/PictureMaker.tsx). */
+export function pictureHtml(picture: Picture): string {
   // "<" can only mean something in the page's HTML, so it is written as an escape in the data.
-  const data = JSON.stringify(menu).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
+  const data = JSON.stringify(picture).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
   const faces = FACES.map(
     ([family, file, range]) =>
       `@font-face{font-family:"${family}";font-weight:300 700;src:url(/fonts/${file}-wght-normal.woff2) format("woff2");unicode-range:${range}}`,
@@ -47,17 +52,17 @@ export function pictureHtml(menu: MenuPicture): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${faces}</style></head><body><script>
 ${PICTURE_SCRIPT}
 (function () {
-  var menu = ${data};
+  var spec = ${data};
   function send(message) { window.ReactNativeWebView.postMessage(JSON.stringify(message)); }
-  var text = [menu.title, menu.date, 'Pinch'].concat(menu.courses.map(function (course) { return course.name + ' ' + course.dishes.join(' '); })).join(' ');
-  var fonts = Promise.all(['700 42px ' + menu.fonts.display, '500 25px ' + menu.fonts.body, '600 16px ' + menu.fonts.body].map(function (font) {
-    return document.fonts.load(font, text).catch(function () {});
+  var needed = pinchPicture.pictureFonts(spec);
+  var fonts = Promise.all(needed.fonts.map(function (font) {
+    return document.fonts.load(font, needed.text).catch(function () {});
   }));
   var waited = new Promise(function (done) { setTimeout(done, ${FONT_WAIT_MS}); });
   Promise.race([fonts, waited])
-    .then(function () { return drawMenuPicture(menu); })
+    .then(function () { return pinchPicture.drawPicture(spec); })
     .then(function (canvas) {
-      var picture = canvas.toDataURL('image/png');
+      var picture = canvas.toDataURL('${pictureType(picture)}', 0.9);
       send({ ok: true, base64: picture.slice(picture.indexOf(',') + 1), width: canvas.width, height: canvas.height });
     })
     .catch(function () { send({ ok: false }); });

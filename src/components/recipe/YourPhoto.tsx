@@ -11,8 +11,8 @@ import { useThemePreference } from '@/hooks/useThemePreference';
 import { askConfirm } from '@/lib/dialog';
 
 /**
- * "Your photo" on a recipe the cook has cooked (PIN-193): their picture of the dish with "Use as cover", or the way
- * to add one for whoever skipped it after cooking. `onPick` opens the camera or the library.
+ * "Your photo" on a recipe the cook has cooked (PIN-193): their picture of the dish with "Share" (PIN-219) and "Use as
+ * cover", or the way to add one for whoever skipped it after cooking. `onPick` opens the camera or the library.
  */
 export function YourPhoto({ photo, onPick }: { photo: CookPhoto; onPick: () => void }) {
   const { t } = useTranslation();
@@ -66,6 +66,18 @@ export function YourPhoto({ photo, onPick }: { photo: CookPhoto; onPick: () => v
           <Text variant="caption" tone="muted">
             {t('recipe.cookPhoto.onlyYou')}
           </Text>
+          {photo.saving ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              icon="share-outline"
+              trackId="recipe.cook_photo.share"
+              onPress={photo.share}
+              style={{ alignSelf: 'flex-start', marginTop: 6 }}
+            >
+              {t('recipe.share')}
+            </Button>
+          )}
         </View>
       </View>
       {photo.saving ? (

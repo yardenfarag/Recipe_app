@@ -25,20 +25,11 @@ import { ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { captureEventShared } from "@/lib/analytics";
 import { useEvent } from "@/lib/events/useEvents";
-import { pageFonts, usePictureOfMenu } from "@/lib/events/usePictureOfMenu";
+import { canSendPicture, copyPicture, downloadPicture, pageFonts, usePicture } from "@/lib/usePicture";
 
 type How = "picture" | "link";
 
 const never = () => () => undefined;
-/** A browser that can hand a picture to another app (a phone's). */
-const canSendFiles = () => {
-  try {
-    return window.matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: [new File([""], "menu.png", { type: "image/png" })] });
-  } catch {
-    return false;
-  }
-};
-
 /**
  * The menu for the guests (PIN-223): a picture, which is all most of them need, or a link to a page with the dishes
  * and, if the host wants, the whole recipes. Neither shows who the guests are or what they can't eat.
@@ -107,26 +98,22 @@ function AsPicture({ event, view, ready, language }: { event: CookEvent; view: M
     () => (ready && typeof window !== "undefined" ? menuPictureSpec(event, view, { language, today: toPlanDate(new Date()), fonts: pageFonts(), t }) : null),
     [event, language, ready, t, view],
   );
-  const { picture, failed, retry } = usePictureOfMenu(spec);
-  const canSend = useSyncExternalStore(never, canSendFiles, () => false);
+  const { picture, failed, retry } = usePicture(spec);
+  const canSend = useSyncExternalStore(never, canSendPicture, () => false);
   const name = pictureFileName(event.name);
 
   function download() {
     if (!picture) return;
-    const link = document.createElement("a");
-    link.href = picture.url;
-    link.download = name;
-    link.click();
+    downloadPicture(picture.url, name);
     captureEventShared({ kind: "picture" });
   }
 
   async function copy() {
     if (!picture) return;
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": picture.blob })]);
+    if (await copyPicture(picture.blob)) {
       showToast(t("events.share.pictureCopied"));
       captureEventShared({ kind: "picture" });
-    } catch {
+    } else {
       showToast(t("events.share.copyFailed"), "error");
     }
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MenuPicture } from '@shared/lib/picture/menuPicture';
+import type { MenuPicture } from '@shared/lib/picture/drawPicture';
 
 import { PICTURE_FONTS, pictureHtml, readPictureMessage } from './pictureHtml';
 

@@ -160,7 +160,7 @@ test("recipe notices, auto-saved strip, remove and repair dialogs, error toast",
 
 /** A plain plate on a coloured table, standing in for a photo. */
 const plate = (hue: number) =>
-  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="hsl(${hue} 45% 45%)"/><circle cx="200" cy="150" r="110" fill="#f4efe6"/><circle cx="200" cy="150" r="72" fill="hsl(${hue + 30} 65% 50%)"/></svg>`)}`;
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="hsl(${hue} 45% 45%)"/><circle cx="200" cy="150" r="110" fill="#f4efe6"/><circle cx="200" cy="150" r="72" fill="hsl(${hue + 30} 65% 50%)"/></svg>`)}`;
 
 test("cooked: your own photo, the cover and how it turned out (PIN-193)", async ({ browser }) => {
   test.setTimeout(600_000);
@@ -179,6 +179,12 @@ test("cooked: your own photo, the cover and how it turned out (PIN-193)", async 
     await page.waitForTimeout(6000);
     await page.getByTestId("your-photo").evaluate((tile) => tile.scrollIntoView({ block: "center" }));
     await page.screenshot({ path: name("your-photo", viewport, prefs) });
+    await click(page, "recipe.cook_photo.share");
+    await page.getByTestId("dish-picture").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: name("share-dish", viewport, prefs) });
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     await click(page, "recipe.cook_photo.use_as_cover");
     await page.waitForTimeout(500);
     await page.screenshot({ path: name("your-photo-cover", viewport, prefs) });

@@ -69,7 +69,16 @@ describe('useCookPhoto', () => {
     await act(async () => cookSaved());
     expect(h.add).toHaveBeenCalledWith('r1', 'abc');
     expect(result.current.photo).toMatchObject({ url: 'https://x/mine.jpg', saving: false });
-    expect(h.showToast).toHaveBeenCalledWith('recipe.cookPhoto.saved');
+    expect(h.showToast).toHaveBeenCalledWith('recipe.cookPhoto.saved', 'success', expect.anything());
+
+    // The message offers to send it to friends (PIN-219).
+    const { action } = h.showToast.mock.calls[0][2];
+    expect(action.label).toBe('recipe.share');
+    expect(result.current.photo.sharing).toBe(false);
+    await act(async () => action.onPress());
+    expect(result.current.photo.sharing).toBe(true);
+    await act(async () => result.current.photo.stopSharing());
+    expect(result.current.photo.sharing).toBe(false);
   });
 
   it('does nothing when they change their mind, and can be asked again', async () => {

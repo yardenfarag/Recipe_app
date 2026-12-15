@@ -7,7 +7,7 @@ import type { CookEvent } from '../../types/event';
 import { isAppLanguageCode, isRtlAppLanguage } from '../appLanguages';
 import { courseName, eventDateText } from '../events/eventView';
 import type { MenuView } from '../events/menu';
-import type { MenuPicture } from './menuPicture';
+import type { MenuPicture } from './drawPicture';
 
 /** Best photos first: the mains, then one from each other course, then the rest. */
 function photosOf(view: MenuView): string[] {
@@ -34,7 +34,7 @@ export function menuPictureSpec(
 }
 
 /** "pinch-friday-dinner.png": letters of any language stay, the rest becomes a dash. */
-export function pictureFileName(name: string): string {
+export function pictureFileName(name: string, fallback = 'menu', type: 'png' | 'jpg' = 'png'): string {
   const slug = name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-  return `pinch-${slug || 'menu'}.png`;
+  return `pinch-${slug || fallback}.${type}`;
 }

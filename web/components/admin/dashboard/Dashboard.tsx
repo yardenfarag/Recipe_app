@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { DASHBOARD_RANGES, formatDate, num, relativeTime, type Dashboard as DashboardData } from "@shared/lib/adminDashboard";
-import { fetchAdminDashboard, fetchAdminDashboardInsights } from "@shared/lib/supabase/adminDashboard";
+import { fetchAdminDashboard, fetchAdminDashboardInsights, fetchAdminShareSteps } from "@shared/lib/supabase/adminDashboard";
 
 import { CostsTab } from "@/components/admin/dashboard/CostsTab";
 import { FailuresTab } from "@/components/admin/dashboard/FailuresTab";
@@ -81,9 +81,12 @@ function DashboardBody({
   // The extra numbers behind the hints (PIN-49) come from a second call; if it fails, everything else still shows.
   const readInsights = useCallback(() => loadInsights(days, includeAdmins), [loadInsights, days, includeAdmins]);
   const insights = useAdminData(`${days}:${includeAdmins}`, readInsights, "Could not load the hints.");
+  const readShares = useCallback(() => fetchAdminShareSteps(days, includeAdmins), [days, includeAdmins]);
+  const shares = useAdminData(`${days}:${includeAdmins}`, readShares, "Could not load the shared recipes.");
   const refresh = () => {
     reload();
     insights.reload();
+    shares.reload();
   };
 
   const failures = data ? num(data.kpis.current.extraction_failures) : 0;
@@ -178,6 +181,8 @@ function DashboardBody({
               data={data}
               insights={insights.data}
               insightsError={insights.error}
+              shareSteps={shares.data}
+              shareStepsError={shares.error}
               onOpenPerson={setPersonId}
               onShowTab={setTab}
             />

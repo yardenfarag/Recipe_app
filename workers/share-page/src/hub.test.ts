@@ -122,6 +122,10 @@ describe('hub rules', () => {
 });
 
 describe('renderHubPage', () => {
+  it('is not counted as a shared recipe (PIN-219)', () => {
+    expect(renderHubPage(card, 'en', true)).not.toContain('/track.js');
+  });
+
   it('renders an indexable page that credits the creator and opens the Hub card', () => {
     const html = renderHubPage(card, 'en', true);
     expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');

@@ -54,12 +54,13 @@ import { RecipeActionsContext, type Adaptation, type RecipeActions, type RecipeD
 import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
 import { CookPhotoOffer } from "@/components/recipe/YourPhoto";
 import { RepairDialog } from "@/components/recipe/actions/RepairDialog";
+import { ShareDishDialog } from "@/components/recipe/actions/ShareDishDialog";
 import { ShareVersionDialog } from "@/components/recipe/actions/ShareVersionDialog";
 import { SwapDialog } from "@/components/recipe/actions/SwapDialog";
 import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
 import { TweakDialog } from "@/components/recipe/actions/TweakDialog";
 import { useRemixDoneNotice } from "@/components/recipe/remix/useRemixDoneNotice";
-import { captureRecipeCooked } from "@/lib/analytics";
+import { captureRecipeCooked, captureRecipeShareStarted } from "@/lib/analytics";
 import { useRecipeRecalc } from "@/lib/editor/useRecipeRecalc";
 import { useHoldHubFit, useHubFitted } from "@/lib/hub/useHubFit";
 import { cachedRecipes, patchLibrary } from "@/lib/library/libraryCache";
@@ -160,7 +161,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
 
   // Saved from the Hub with "Make every recipe mine" on (PIN-233): it may be adapted while this page is open. Not under
   // an open dialog or question, which works on the text it opened with.
-  useHoldHubFit(recipe.id, dialog !== null || noteOffer !== null);
+  useHoldHubFit(recipe.id, dialog !== null || noteOffer !== null || cookPhoto.photo.sharing);
   const { fits, fitting, fitted } = useHubFitted(recipe.id, true, (watched) => {
     // Its new text is on the page already (hubFitApp.ts); a translation of the old one goes.
     autoTranslated.current = null;
@@ -288,6 +289,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
 
   /** One click, as ever. Only the cook's own version first asks what the link may say about it (PIN-238). */
   function share() {
+    captureRecipeShareStarted("link");
     if (isOwnVersion(recipe)) setDialog({ kind: "share" });
     else shareNow();
   }
@@ -524,7 +526,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       {userId ? (
         <TweakDialog tweak={tweak} open={tweak !== null && dialog === null && !askingNote} userId={userId} onClose={() => setTweak(null)} />
       ) : null}
-      <UsedUpDialog items={tweak || askingNote ? null : usedUp} onClose={() => setUsedUp(null)} />
+      <UsedUpDialog items={tweak || askingNote || cookPhoto.photo.sharing ? null : usedUp} onClose={() => setUsedUp(null)} />
       <RepairDialog
         open={kind === "repair"}
         recipe={recipe}
@@ -570,6 +572,10 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
           shareNow();
         }}
       />
+      {/* Over the note or the celebration when it is opened from there, so nothing typed is lost. */}
+      {recipe.cook_photo_url ? (
+        <ShareDishDialog open={cookPhoto.photo.sharing} onClose={cookPhoto.photo.stopSharing} recipeId={recipe.id} dish={display.title} photo={recipe.cook_photo_url} />
+      ) : null}
       <AddToPlanDialog open={kind === "plan"} recipe={recipe} title={display.title} onClose={close} />
       <OutOfCreditsDialog
         open={creditsNeeded !== null}

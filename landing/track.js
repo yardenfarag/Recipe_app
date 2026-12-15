@@ -1,5 +1,6 @@
 // Page-view and store-button tracking for the static site (home page and guides).
 // Writes product_events rows that the admin dashboard reads (web_intro_viewed / web_intro_clicked).
+// Also on the page of a shared recipe (workers/share-page): share_link_opened / share_save_tapped (PIN-219).
 (function () {
   // The build fills these in; left as placeholders, tracking is off.
   var SUPABASE_URL = '__SUPABASE_URL__';
@@ -77,6 +78,33 @@
       }
     } catch (e) {}
     return properties;
+  }
+
+  // A shared recipe. The address holds the link's secret, so nothing from it is sent.
+  if (/^\/s\//.test(location.pathname)) {
+    trackSharedRecipe();
+    return;
+  }
+  function trackSharedRecipe() {
+    // Chat apps open a link to draw its preview, some of them in a real browser that runs this.
+    if (/bot|crawl|spider|preview|facebookexternalhit/i.test(navigator.userAgent || '')) return;
+    var counted = false;
+    var opened = function () {
+      if (counted || document.visibilityState !== 'visible') return;
+      counted = true;
+      capture('share_link_opened', { at: 'page' });
+    };
+    opened();
+    document.addEventListener('visibilitychange', opened);
+    var saved = false;
+    var buttons = document.querySelectorAll('[data-save-shared]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () {
+        if (saved) return;
+        saved = true;
+        capture('share_save_tapped', { at: 'page' });
+      });
+    }
   }
 
   capture('web_intro_viewed', visitProperties());
