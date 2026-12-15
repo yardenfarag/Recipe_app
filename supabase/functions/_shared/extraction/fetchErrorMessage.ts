@@ -70,6 +70,8 @@ export function fetchErrorInfo(err: FetchError, platform: string): FetchErrorInf
   }
 
   if (fromWebPage) {
+    // A block page can come with any status, 200 too (PIN-230).
+    if (err.details?.blockPage === true) return webStatusInfo(403);
     const status = typeof err.details?.status === 'number' ? err.details.status : undefined;
     if (status !== undefined) return webStatusInfo(status);
     if (lower.includes("doesn't look like a recipe webpage")) {

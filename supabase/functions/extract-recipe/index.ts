@@ -1328,6 +1328,7 @@ async function extractRecipe(
     }
 
     const errorMessage = err instanceof Error ? err.message : String(err);
+    const fetchFailure = err instanceof FetchError ? fetchErrorInfo(err, platform) : null;
     await logUsageEvent(admin, {
       userId,
       guestInstallId: userId ? null : guestInstallId,
@@ -1339,6 +1340,8 @@ async function extractRecipe(
       errorMessage: errorMessage.slice(0, 500),
       scrapecreatorsCredits: estimateScrapeCredits(platform, false),
       metadata: {
+        // site_blocked, source_timeout…: what the person was told, so refusals can be counted by site (PIN-230).
+        ...(fetchFailure ? { failure_code: fetchFailure.code } : {}),
         ...compensationMetadata(creditReservation, guestReservation, compensationPending),
         ...pdfMetadata(pdf, pdfText, pdfRoute),
         ...textMetadata(recipeText),
@@ -1349,9 +1352,9 @@ async function extractRecipe(
     if (compensationPending) {
       return compensationPendingResponse(platform, guestRemaining, creditReservation);
     }
-    if (err instanceof FetchError) {
+    if (fetchFailure) {
       // The app translates by `code`; `message` is for builds that don't know the code yet.
-      const { code, message } = fetchErrorInfo(err, platform);
+      const { code, message } = fetchFailure;
       return jsonResponse(
         {
           status: 'failed' as ExtractionStatus,
@@ -1360,7 +1363,7 @@ async function extractRecipe(
           message,
           guest_extracts_remaining: guestRemaining,
         },
-        err.message.includes('Too many requests') ? 429 : 502,
+        errorMessage.includes('Too many requests') ? 429 : 502,
       );
     }
 

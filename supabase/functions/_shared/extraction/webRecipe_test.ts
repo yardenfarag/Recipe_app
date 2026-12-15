@@ -211,6 +211,30 @@ Deno.test('a page that loads normally never calls the service', async () => {
   }
 });
 
+Deno.test('a block page with status 200 says the site blocked us, and the service is not asked (PIN-230)', async () => {
+  const page = (html: string, finalUrl?: string) => () => {
+    const res = new Response(html, { headers: { 'content-type': 'text/html' } });
+    if (finalUrl) Object.defineProperty(res, 'url', { value: finalUrl });
+    return res;
+  };
+  for (const answer of [
+    // Sent to the bot check's own address, whatever the page there says.
+    page('<html><body>hi</body></html>', 'https://validate.perfdrive.com/x/block?ssa=1'),
+    // Or the block page at the recipe's address.
+    page('<html><head><title>Radware Block Page</title></head><body>Incident ID</body></html>'),
+  ]) {
+    const restore = stubFetch(answer);
+    const reader = fakeReader(READ_OK);
+    try {
+      const err = await assertRejects(() => fetchHtmlOrRead(PAGE, { pageReader: reader }), FetchError, 'block page');
+      assertEquals(fetchErrorInfo(err, 'web').code, 'site_blocked');
+      assertEquals(reader.calls.length, 0);
+    } finally {
+      restore();
+    }
+  }
+});
+
 Deno.test('when the site refuses the service too, the user sees the usual blocked message and the charge is logged', async () => {
   const restore = siteAnswers(403);
   const reader = fakeReader({ html: null, siteStatus: 403, units: 1, costUsd: 0.005 });
