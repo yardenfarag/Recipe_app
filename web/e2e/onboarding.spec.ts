@@ -74,10 +74,11 @@ test.describe("desktop", () => {
     await expect(page.locator("#main h1:visible")).toHaveText("Any allergies, or foods you don’t like?");
     await page.getByRole("button", { name: "Continue" }).click();
 
-    // Question 3, only for someone with something to fit: what Pinch would do, and whether to always do it.
+    // Question 3: the sample, fitted to their answers. With something to fit, also whether to always do it.
     await expect(page).toHaveURL(/\/app\/onboarding\?step=fit$/);
     await expect(page.locator("#main h1:visible")).toHaveText("Make every recipe yours?");
     await expect(page.getByTestId("sample-recipe")).toContainText("Because you chose vegetarian");
+    await expect(page.getByTestId("sample-recipe")).toContainText(/For 2\s· in cups and spoons/);
     await expect(page.getByRole("radio", { name: /^Ask me each time/ })).toHaveAttribute("aria-checked", "false");
     const always = page.getByRole("radio", { name: /^Make every recipe mine/ });
     await expect(always).toHaveAttribute("aria-checked", "false");
@@ -158,6 +159,29 @@ test.describe("desktop", () => {
     await expect(page).toHaveURL(/\/app\/auth\?mode=signin$/);
   });
 
+  test("someone who eats everything still sees a recipe become theirs, and isn't asked to choose", async ({ page }) => {
+    const email = uniqueEmail("e2e-eats-everything");
+    await page.goto("/app/welcome");
+    await page.getByRole("link", { name: "Get started free" }).click();
+    await signUp(page, email);
+    await expect(page.locator("#main h1:visible")).toHaveText("How do you usually cook?");
+    await page.getByRole("button", { name: "I cook everything" }).click();
+    await page.getByRole("button", { name: "No allergies or dislikes" }).click();
+
+    // Nothing answered: only the measures changed, and that is all it says.
+    await expect(page).toHaveURL(/\/app\/onboarding\?step=fit$/);
+    await expect(page.locator("#main h1:visible")).toHaveText("See a recipe become yours");
+    const sample = page.getByTestId("sample-recipe");
+    await expect(sample.getByText("In cups and spoons", { exact: true })).toBeVisible();
+    await expect(sample).not.toContainText("For 4");
+    await expect(page.getByRole("radio")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator("#main h1:visible")).toHaveText("How did you hear about Pinch?");
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.locator("#main h1:visible")).toHaveText("See a recipe become yours");
+  });
+
   test("leaving the questions halfway brings a new account back to finish them", async ({ page }) => {
     const email = uniqueEmail("e2e-halfway");
     await page.goto("/app/welcome");
@@ -208,7 +232,7 @@ test.describe("phone, in Hebrew", () => {
     // A phone gets a progress bar instead of the list beside the question, and the way on stays in reach.
     await expect(page).toHaveURL(/\/app\/onboarding$/);
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.getByText("שלב 1 מתוך 3")).toBeVisible();
+    await expect(page.getByText("שלב 1 מתוך 4")).toBeVisible();
     await expect(page.locator("aside")).toBeHidden();
     await page.getByRole("button", { name: "דלגו בינתיים" }).click();
     await page.getByRole("button", { name: "אחר כך" }).click();

@@ -926,7 +926,9 @@ export default {
     "servingsVaries": "Depende",
     "fitTitle": "¿Hacer tuya cada receta?",
     "fitSubtitle": "Esto haría Pinch con tus respuestas:",
-    "fitNothing": "En esta no hay nada que cambiar. Puede que en la próxima sí.",
+    "fitSampleTitle": "Así una receta se hace tuya",
+    "fitSampleSubtitle": "Las recetas que guardes se abrirán a tu manera:",
+    "fitNothing": "En esta no hay ingredientes que cambiar. Puede que en la próxima sí.",
     "fitAlways": "Hacer mía cada receta",
     "fitAlwaysHint": "Las recetas nuevas llegan ya a tu medida. La original siempre está a un toque.",
     "recommended": "Recomendado",
@@ -997,6 +999,8 @@ export default {
   },
   "sampleRecipe": {
     "title": "Pasta cremosa con pollo",
+    "posted": "Original: {{line}}",
+    "amountWas": "{{food}}: {{amount}} (original: {{posted}})",
     "foods": {
       "penne": "Penne",
       "chicken": "Pechuga de pollo",

@@ -971,7 +971,9 @@ export default {
     "servingsVaries": "يختلف",
     "fitTitle": "نعدّل كل وصفة على ذوقك؟",
     "fitSubtitle": "هذا ما سيفعله Pinch بإجاباتك:",
-    "fitNothing": "لا شيء يتغيّر في هذه الوصفة. ربما في التالية.",
+    "fitSampleTitle": "هكذا تصير الوصفة على ذوقك",
+    "fitSampleSubtitle": "الوصفات التي تحفظها تُفتح على طريقتك في الطبخ:",
+    "fitNothing": "لا مكوّن يحتاج إلى تبديل في هذه الوصفة. ربما في التالية.",
     "fitAlways": "عدّل كل وصفة على ذوقي",
     "fitAlwaysHint": "تصلك الوصفات الجديدة جاهزة على ذوقك. والأصل دائمًا على بُعد ضغطة.",
     "recommended": "ننصح به",
@@ -1045,6 +1047,8 @@ export default {
   },
   "sampleRecipe": {
     "title": "باستا بالدجاج والكريمة",
+    "posted": "الأصل: {{line}}",
+    "amountWas": "{{food}}: {{amount}} (الأصل: {{posted}})",
     "foods": {
       "penne": "بيني",
       "chicken": "صدر دجاج",

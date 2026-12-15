@@ -926,7 +926,9 @@ export default {
     "servingsVaries": "משתנה",
     "fitTitle": "להתאים לכם כל מתכון?",
     "fitSubtitle": "זה מה ש־Pinch יעשה עם התשובות שלכם:",
-    "fitNothing": "במתכון הזה אין מה לשנות. במתכון הבא אולי כן.",
+    "fitSampleTitle": "כך מתכון הופך לשלכם",
+    "fitSampleSubtitle": "מתכונים שתשמרו ייפתחו כמו שאתם מבשלים:",
+    "fitNothing": "במתכון הזה אין מצרך להחליף. במתכון הבא אולי כן.",
     "fitAlways": "להתאים לי כל מתכון",
     "fitAlwaysHint": "מתכונים חדשים מגיעים כבר מותאמים לכם. המקור תמיד במרחק לחיצה.",
     "recommended": "מומלץ",
@@ -997,6 +999,8 @@ export default {
   },
   "sampleRecipe": {
     "title": "פסטה עם עוף ושמנת",
+    "posted": "במקור: {{line}}",
+    "amountWas": "{{food}}: {{amount}} (במקור: {{posted}})",
     "foods": {
       "penne": "פנה",
       "chicken": "חזה עוף",

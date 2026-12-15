@@ -7,6 +7,7 @@ import {
   MAX_DISLIKES,
   MAX_OTHER_ALLERGIES,
   allergyInstruction,
+  avoidListIsEmpty,
   cleanAvoidItem,
   cleanAvoidItems,
   dislikeInstruction,
@@ -175,6 +176,14 @@ export function assertKitchenProfileSize(profile: KitchenProfile): void {
   if (bytes > MAX_KITCHEN_JSON_BYTES) {
     throw new Error('kitchen_too_large');
   }
+}
+
+/**
+ * Whether there is a diet or an avoid list to change ingredients for. Onboarding asks "Make every recipe yours?" only
+ * then; everyone else just sees the sample.
+ */
+export function hasSomethingToFit(profile: KitchenProfile): boolean {
+  return profile.diets.length > 0 || !avoidListIsEmpty(profile);
 }
 
 export function kitchenProfileIsEmpty(profile: KitchenProfile): boolean {

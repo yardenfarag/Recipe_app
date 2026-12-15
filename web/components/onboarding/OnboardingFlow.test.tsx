@@ -114,14 +114,46 @@ describe("OnboardingFlow", () => {
     expect(kitchen.state.save).toHaveBeenCalledWith(expect.objectContaining({ defaultServings: 2 }));
   });
 
-  it("asks about allergies and dislikes with the Settings editor, then goes straight on when there are none", async () => {
+  it("asks about allergies and dislikes with the Settings editor, then shows the sample when there are none", async () => {
     renderFlow("step=avoid");
     await screen.findByRole("heading", { level: 1, name: "Any allergies, or foods you don’t like?" });
     expect(screen.getByRole("heading", { level: 2, name: "Allergies" })).toBeDefined();
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByText("Step 2 of 3")).toBeDefined();
+    expect(screen.getByText("Step 2 of 4")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: i18n.t("avoid.nothing") }));
+    expect(nav.push).toHaveBeenCalledWith("/onboarding?step=fit");
+  });
+
+  it("with no diet and nothing to avoid, shows the sample for their table and asks nothing", async () => {
+    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, defaultServings: 2 } };
+    renderFlow("step=fit");
+    await screen.findByRole("heading", { level: 1, name: "See a recipe become yours" });
+    expect(screen.getByText("Step 3 of 4")).toBeDefined();
+    const sample = within(screen.getByTestId("sample-recipe"));
+    expect(sample.getByText(/^As posted: for 4\s· in grams$/)).toBeDefined();
+    expect(sample.getByText(/^For 2\s· in cups and spoons$/)).toBeDefined();
+    expect(sample.getByText("Penne: 2 cups (was 400 g)")).toBeDefined();
+    expect(sample.queryByText(/No ingredient to swap/)).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
     expect(nav.push).toHaveBeenCalledWith("/onboarding?step=heard");
+    expect(kitchen.state.save).not.toHaveBeenCalled();
+  });
+
+  it("with every default kept, claims only the change of measures", async () => {
+    renderFlow("step=fit");
+    const sample = within(await screen.findByTestId("sample-recipe"));
+    expect(sample.getByText("In cups and spoons")).toBeDefined();
+    expect(sample.getByText("Heavy cream: 1 cup (was 240 ml)")).toBeDefined();
+    // The same in both: shown once, with nothing crossed out.
+    expect(sample.getAllByText("4 cloves")).toHaveLength(1);
+  });
+
+  it("says so when their answers change no ingredient of the sample", async () => {
+    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, allergies: ["sesame"] } };
+    renderFlow("step=fit");
+    expect(await screen.findByText(/^No ingredient to swap in this one/)).toBeDefined();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
   });
 
   it("with something to fit, shows it on a sample recipe and asks whether to always do it", async () => {
@@ -136,6 +168,7 @@ describe("OnboardingFlow", () => {
     await screen.findByRole("heading", { level: 1, name: "Make every recipe yours?" });
     expect(screen.getByText("Step 3 of 4")).toBeDefined();
     expect(screen.getByText("Heavy cream becomes coconut milk. Because you chose dairy-free")).toBeDefined();
+    expect(screen.getByText("2 swaps\u00A0· in cups and spoons", { normalizer: (text) => text })).toBeDefined();
     // Nothing is picked for them.
     const choices = screen.getAllByRole("radio");
     expect(choices.map((choice) => choice.getAttribute("aria-checked"))).toEqual(["false", "false"]);

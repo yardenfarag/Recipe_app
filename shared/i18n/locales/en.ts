@@ -911,7 +911,9 @@ export default {
     "servingsVaries": "It varies",
     "fitTitle": "Make every recipe yours?",
     "fitSubtitle": "This is what Pinch would do with your answers:",
-    "fitNothing": "Nothing to change in this one. The next recipe may be different.",
+    "fitSampleTitle": "See a recipe become yours",
+    "fitSampleSubtitle": "Recipes you save open the way you cook:",
+    "fitNothing": "No ingredient to swap in this one. The next recipe may be different.",
     "fitAlways": "Make every recipe mine",
     "fitAlwaysHint": "New recipes arrive already fitted to you. The original is always one tap away.",
     "recommended": "Recommended",
@@ -981,6 +983,8 @@ export default {
   },
   "sampleRecipe": {
     "title": "Creamy chicken pasta",
+    "posted": "As posted: {{line}}",
+    "amountWas": "{{food}}: {{amount}} (was {{posted}})",
     "foods": {
       "penne": "Penne",
       "chicken": "Chicken breast",
