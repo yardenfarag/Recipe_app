@@ -113,7 +113,8 @@ export function WelcomeScreen() {
             <h1 className="mt-6 font-display text-4xl leading-[1.1] font-semibold tracking-tight text-balance wrap-break-word text-text rtl:leading-[1.25] rtl:tracking-normal sm:text-5xl lg:text-[3.375rem]">
               {t("web.welcome.title")}
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-pretty text-muted sm:text-lg">{t("web.welcome.body")}</p>
+            <p className="mt-5 font-display text-lg leading-snug font-bold text-balance text-primary-text sm:text-xl">{t("onboarding.welcomeTitle")}</p>
+            <p className="mt-2 max-w-lg text-base leading-relaxed text-pretty text-muted sm:text-lg">{t("web.welcome.body")}</p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link

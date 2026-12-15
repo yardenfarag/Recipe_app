@@ -30,7 +30,9 @@ export type RecipeDialog =
   /** The celebration of the account's very first cook (PIN-193). */
   | { kind: "firstCook" }
   /** Put the recipe on a day and meal of the plan (PIN-77). */
-  | { kind: "plan" };
+  | { kind: "plan" }
+  /** Before sharing your own version: what the link will say about it (PIN-238). */
+  | { kind: "share" };
 
 /** What "Revert to original" would undo: a remix made on this visit, or a saved kitchen adaptation. */
 export type Adaptation = { kind: "remix"; variant: RecipeVariantKey; summary: string } | { kind: "kitchen"; summary: string | null };

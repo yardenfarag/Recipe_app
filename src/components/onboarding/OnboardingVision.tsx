@@ -19,7 +19,7 @@ import { FontFamily } from '@/constants/typography';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 
-/** Opening moment: the mark, the line, and why Pinch exists. */
+/** Opening moment: the mark, the website's line ("Saved from anywhere. Made yours."), and what that saves the cook. */
 export function OnboardingVision() {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
@@ -110,7 +110,7 @@ export function OnboardingVision() {
         <Text
           variant="h1"
           align="center"
-          style={{ marginTop: 12, fontSize: 38, lineHeight: type.rtl ? 48 : 42, letterSpacing: type.tracking(-0.025, 38) }}
+          style={{ marginTop: 12, fontSize: 34, lineHeight: type.rtl ? 44 : 38, letterSpacing: type.tracking(-0.025, 34) }}
         >
           {t('onboarding.welcomeTitle')}
         </Text>

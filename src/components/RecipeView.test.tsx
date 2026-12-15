@@ -16,6 +16,10 @@ import type { Recipe, RecipeTranslationContent } from '@shared/types/recipe';
 
 import type { CookPhoto } from '@/hooks/useCookPhoto';
 
+import { createRecipeShare } from '@shared/lib/supabase/recipeShare';
+
+import { shareRecipe } from '@/lib/shareRecipe';
+
 import { RecipeView } from './RecipeView';
 
 type Props = Record<string, any>;
@@ -85,6 +89,7 @@ vi.mock('@/components/recipe/YourPhoto', () => ({ YourPhoto: h.standIn('YourPhot
 vi.mock('@/components/recipe/FirstCookSheet', () => ({ FirstCookSheet: h.standIn('FirstCookSheet') }));
 vi.mock('@/components/recipe/CookHistory', () => ({ CookHistory: h.standIn('CookHistory') }));
 vi.mock('@/components/recipe/MadeYoursSheet', () => ({ MadeYoursSheet: h.standIn('MadeYoursSheet') }));
+vi.mock('@/components/recipe/ShareVersionSheet', () => ({ ShareVersionSheet: h.standIn('ShareVersionSheet') }));
 vi.mock('@/components/recipe/MadeYoursStrip', () => ({ MadeYoursStrip: h.standIn('MadeYoursStrip') }));
 vi.mock('@/components/recipe/RecipeCookBar', () => ({ RecipeCookBar: h.standIn('RecipeCookBar') }));
 vi.mock('@/components/recipe/RecipeFact', () => ({
@@ -624,6 +629,46 @@ describe('the "Made with AI" tag (PIN-227)', () => {
   });
 });
 
+describe('Share (PIN-238)', () => {
+  const link = { status: 'ok' as const, token: 't', url: 'https://pinch-app.io/s/t', reused: false };
+  /** The share button, among the ones the photo draws. */
+  const tapShare = () =>
+    doing(() => {
+      const buttons = h.seen.RecipeHero.actions('tile').props.children as ({ props: Props } | null)[];
+      buttons.find((button) => button?.props.trackId === 'recipe.share')!.props.onPress();
+    });
+  beforeEach(() => {
+    vi.mocked(createRecipeShare).mockReset().mockResolvedValue(link);
+    vi.mocked(shareRecipe).mockReset().mockResolvedValue('shared');
+  });
+
+  it('is one tap to the share sheet for a recipe that was not changed', async () => {
+    await open({ translated: false });
+    await tapShare();
+    expect(h.seen.ShareVersionSheet.visible).toBe(false);
+    expect(createRecipeShare).toHaveBeenCalledWith('r1');
+    expect(shareRecipe).toHaveBeenCalledWith({ title: english.title, url: link.url });
+  });
+
+  it('first shows what the link says about the cook’s own version', async () => {
+    await open({ recipe: { ...english, own_version: true } as Recipe, translated: false });
+    await tapShare();
+    expect(h.seen.ShareVersionSheet).toMatchObject({ visible: true, recipeId: 'r1' });
+    expect(createRecipeShare).not.toHaveBeenCalled();
+    // The sheet made the link and has gone.
+    await doing(() => h.seen.ShareVersionSheet.onSend(link.url));
+    expect(shareRecipe).toHaveBeenCalledWith({ title: english.title, url: link.url });
+  });
+
+  it('shares at once when the server has nothing to show', async () => {
+    await open({ recipe: { ...english, own_version: true } as Recipe, translated: false });
+    await tapShare();
+    await doing(() => h.seen.ShareVersionSheet.onNothingToShow());
+    expect(createRecipeShare).toHaveBeenCalledWith('r1');
+    expect(shareRecipe).toHaveBeenCalledOnce();
+  });
+});
+
 describe('Made yours', () => {
   const amounts = () => (h.seen.RecipeIngredientList.rows as Props[]).map((row) => row.amount);
 
@@ -660,6 +705,15 @@ describe('Made yours', () => {
     const toast = h.showToast.mock.calls.find((call) => call[2]?.action?.label === 'madeYours.always');
     await doing(() => toast![2].action.onPress());
     expect(h.saveKitchen).toHaveBeenCalledWith(expect.objectContaining({ autoApplyOnExtract: true }));
+  });
+
+  it('offers it at once on a recipe saved from a friend’s link, before its diets are checked (PIN-238)', async () => {
+    h.kitchen.diets = ['vegan'] as KitchenProfile['diets'];
+    const { rerender } = await render(<RecipeView recipe={english} recipeId="r1" fromShare />);
+    await act(async () => {});
+    expect(h.seen.MadeYoursStrip.offer).toMatchObject({ trackId: 'recipe.make_it_mine' });
+    await rerender(<RecipeView recipe={english} recipeId="r1" />);
+    expect(h.seen.MadeYoursStrip.offer).toBeNull();
   });
 
   it('invites a cook with nothing set up, until they close it', async () => {

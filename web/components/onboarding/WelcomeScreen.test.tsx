@@ -39,6 +39,7 @@ describe("WelcomeScreen", () => {
   it("leads with what Pinch saves, and two clear ways on", () => {
     renderWelcome();
     expect(screen.getByRole("heading", { level: 1, name: "Save any recipe in seconds. Cook it tonight." })).toBeDefined();
+    expect(screen.getByText("Saved from anywhere. Made yours.")).toBeDefined();
     expect(screen.getByRole("link", { name: /Get started free/ }).getAttribute("href")).toBe(
       "/auth?mode=signup&reason=welcome&next=%2Fonboarding",
     );

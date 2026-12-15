@@ -33,6 +33,18 @@ export interface PageStrings {
   steps: string;
   openInApp: string;
   saveOnWeb: string;
+  /** A share page's button, in the apps' words (recipe.shareSave): save it, then Pinch fits it to the cook. */
+  makeItYours: string;
+  /**
+   * The sender's own version (PIN-238), in the apps' words (recipe.shareVersion, madeYours.swap, madeYours.without).
+   * {name} stands by itself, so no language has to inflect it.
+   */
+  versionNamed: string;
+  versionOwn: string;
+  versionChanged: string;
+  versionUnlisted: string;
+  swap: string;
+  without: string;
   getApp: string;
   originalOn: string;
   originalAt: string;
@@ -88,6 +100,13 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     steps: 'Steps',
     openInApp: 'Open in Pinch',
     saveOnWeb: 'Save it on the web',
+    makeItYours: 'Make it yours',
+    versionNamed: '{name}’s version',
+    versionOwn: 'A cook’s own version',
+    versionChanged: 'Changed from the original:',
+    versionUnlisted: 'This recipe was changed from the original.',
+    swap: '{to} instead of {from}',
+    without: 'no {from}',
     getApp: 'Get the app',
     originalOn: 'Original recipe on {platform}',
     originalAt: 'Original recipe at {site}',
@@ -135,6 +154,13 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     steps: 'Pasos',
     openInApp: 'Abrir en Pinch',
     saveOnWeb: 'Guardarla en la web',
+    makeItYours: 'Hazla tuya',
+    versionNamed: 'La versión de {name}',
+    versionOwn: 'Una versión propia',
+    versionChanged: 'Cambios respecto a la original:',
+    versionUnlisted: 'Esta receta tiene cambios respecto a la original.',
+    swap: '{to} en lugar de {from}',
+    without: 'sin {from}',
     getApp: 'Descargar la app',
     originalOn: 'Receta original en {platform}',
     originalAt: 'Receta original en {site}',
@@ -182,6 +208,13 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     steps: 'שלבים',
     openInApp: 'פתיחה ב־Pinch',
     saveOnWeb: 'שמירה בדפדפן',
+    makeItYours: 'להפוך לשלכם',
+    versionNamed: 'הגרסה של {name}',
+    versionOwn: 'גרסה אישית',
+    versionChanged: 'מה השתנה מהמקור:',
+    versionUnlisted: 'המתכון הזה שונה מהמקור.',
+    swap: '{to} במקום {from}',
+    without: 'בלי {from}',
     getApp: 'להורדת האפליקציה',
     originalOn: 'המתכון המקורי ב־{platform}',
     originalAt: 'המתכון המקורי ב־{site}',
@@ -229,6 +262,13 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     steps: 'Шаги',
     openInApp: 'Открыть в Pinch',
     saveOnWeb: 'Сохранить в браузере',
+    makeItYours: 'Сделать своим',
+    versionNamed: 'Автор версии: {name}',
+    versionOwn: 'Личная версия',
+    versionChanged: 'Что изменено в оригинале:',
+    versionUnlisted: 'Этот рецепт отличается от оригинала.',
+    swap: '{to} (было: {from})',
+    without: 'без: {from}',
     getApp: 'Скачать приложение',
     originalOn: 'Оригинальный рецепт в {platform}',
     originalAt: 'Оригинальный рецепт: {site}',
@@ -276,6 +316,13 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     steps: 'الخطوات',
     openInApp: 'افتح في Pinch',
     saveOnWeb: 'احفظها على الويب',
+    makeItYours: 'اجعلها على طريقتك',
+    versionNamed: 'نسخة {name}',
+    versionOwn: 'نسخة خاصة',
+    versionChanged: 'ما تغيّر عن الأصل:',
+    versionUnlisted: 'هذه الوصفة معدّلة عن الأصل.',
+    swap: '{to} بدل {from}',
+    without: 'بدون {from}',
     getApp: 'حمّل التطبيق',
     originalOn: 'الوصفة الأصلية على {platform}',
     originalAt: 'الوصفة الأصلية على {site}',

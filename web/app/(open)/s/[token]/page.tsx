@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkPlus, BookOpenCheck, Link2Off } from "lucide-react";
+import { BookOpenCheck, Link2Off, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -12,6 +12,7 @@ import { showToast } from "@shared/lib/toast";
 import { useAuth } from "@/components/AuthProvider";
 import { RecipeSkeleton } from "@/components/PageSkeletons";
 import { RecipeView } from "@/components/recipe/RecipeView";
+import { SharedVersionNote } from "@/components/recipe/SharedVersionNote";
 import { useSignInHere } from "@/components/shell/OpenShell";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -25,11 +26,14 @@ import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
 const PHONE_FULL_WIDTH = "max-sm:h-auto max-sm:min-h-14 max-sm:w-full max-sm:whitespace-normal max-sm:py-2.5";
 
 /**
- * A recipe someone shared with a link, read-only, with "Save to my kitchen". The address is /s/<token>, as in the
- * mobile app, so the public page at pinch-app.io/s/<token> ("Save it on the web") and links already sent land here.
+ * A recipe someone shared with a link, read-only, with "Make it yours", which saves it. The address is /s/<token>, as in
+ * the mobile app, so the public page at pinch-app.io/s/<token> (the same button) and links already sent land here. When
+ * the sender changed the recipe, it says so and lists what (PIN-238).
  *
  * Open to guests: they can read the recipe, and Save sends them to create an account (or sign in), then back here
  * with `?save=1`, where it is saved on its own. A recipe already in the library opens the saved copy instead.
+ *
+ * The saved copy opens with `?fromShare=1`, so a cook with a diet is offered "Make it mine" there at once.
  */
 export default function SharedRecipePage() {
   const { t, i18n } = useTranslation();
@@ -53,7 +57,7 @@ export default function SharedRecipePage() {
       const { recipeId, alreadySaved } = await saveShared();
       showToast(alreadySaved ? t("web.share.alreadySaved") : t("web.share.saved"));
       // As on mobile, the saved copy replaces this page: Back doesn't return to the link.
-      router.replace(`/recipe/${recipeId}`);
+      router.replace(`/recipe/${recipeId}${alreadySaved ? "" : "?fromShare=1"}`);
     } catch (caught) {
       // The server's code in the app's words (PIN-158); anything that isn't the server's answer gets the general one.
       const reason =
@@ -91,6 +95,7 @@ export default function SharedRecipePage() {
   // One tile: what saving means, and the button that does it.
   const actions = (
     <Tile className="flex basis-full flex-col gap-4 p-5">
+      {state.version ? <SharedVersionNote version={state.version} /> : null}
       {saveError ? <ErrorAlert>{saveError}</ErrorAlert> : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <p className="max-w-2xl min-w-0 text-sm leading-relaxed text-pretty text-muted">
@@ -110,7 +115,7 @@ export default function SharedRecipePage() {
             busy={saving || savingAfterSignIn}
             onClick={() => (user ? void save() : router.push(`${signInHere("signup", "save=1")}&reason=shared_recipe`))}
           >
-            {saving ? null : <BookmarkPlus aria-hidden className="h-5 w-5" />}
+            {saving ? null : <Sparkles aria-hidden className="h-5 w-5" />}
             {t("recipe.shareSave")}
           </Button>
         )}

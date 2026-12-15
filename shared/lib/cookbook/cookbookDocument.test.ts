@@ -1,9 +1,20 @@
 import { createInstance } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
+import ar from '../../i18n/locales/ar';
 import en from '../../i18n/locales/en';
+import es from '../../i18n/locales/es';
+import he from '../../i18n/locales/he';
+import ru from '../../i18n/locales/ru';
 import type { Recipe } from '../../types/recipe';
-import { buildCookbookDocument, cookbookCopy, cookbookNutritionLabel } from './cookbookDocument';
+import {
+  buildCookbookDocument,
+  cookbookByline,
+  cookbookCopy,
+  cookbookNutritionLabel,
+  suggestCookName,
+  type CookbookDocumentOptions,
+} from './cookbookDocument';
 import { isRtlLanguage } from './buildCookbookHtml';
 
 const i18n = createInstance();
@@ -153,5 +164,60 @@ describe('cookbookNutritionLabel (PIN-80)', () => {
       t,
     });
     expect(html).toContain('<p class="meta nutrition">Per serving: ~450 cal · 30 g protein · 40 g carbs · 18 g fat</p>');
+  });
+});
+
+describe("the cook's own touches (PIN-240)", () => {
+  const build = (one: Recipe, more: Partial<CookbookDocumentOptions> = {}) =>
+    buildCookbookDocument({ title: 'Book', recipes: [one], language: 'en', measurementSystem: 'original', pageSize: 'a4', t, ...more });
+  const heroHeight = (html: string) => Number(html.match(/data-cookbook-fallback="image" style="height: (\d+)px"/)?.[1]);
+
+  it('puts the name on the cover inside its own direction, escaped', () => {
+    const html = build(recipe({}), { cookName: '  דנה   <b>כהן</b> ' });
+    expect(html).toContain('<p class="cover-byline">From the kitchen of <bdi dir="auto">דנה &lt;b&gt;כהן&lt;/b&gt;</bdi></p>');
+    expect(build(recipe({}), { cookName: '   ' })).toBe(build(recipe({})));
+  });
+
+  it('has a phrase with room for the name in every language', () => {
+    for (const locale of [en, he, es, ru, ar]) {
+      const local = createInstance();
+      void local.init({ lng: 'x', resources: { x: { translation: locale } }, initAsync: false, interpolation: { escapeValue: false } });
+      const byline = cookbookByline(local.t.bind(local), 'Dana');
+      expect(byline?.name).toBe('Dana');
+      expect(`${byline?.before}${byline?.after}`.trim().length).toBeGreaterThan(3);
+      expect(`${byline?.before}${byline?.after}`).not.toMatch(/[{}\u0001]/);
+    }
+  });
+
+  it('suggests the name in the household, else the account, and never an email address', () => {
+    expect(suggestCookName({ householdName: ' Dana ', accountName: 'Dana Cohen' })).toBe('Dana');
+    expect(suggestCookName({ householdName: '', accountName: 'Dana  Cohen' })).toBe('Dana Cohen');
+    expect(suggestCookName({ householdName: 'dana@example.com', accountName: 'dana@example.com' })).toBe('');
+    expect(suggestCookName({ accountName: 7 })).toBe('');
+    expect(suggestCookName({ accountName: 'x'.repeat(200) })).toHaveLength(60);
+  });
+
+  it('prints the note as the cook wrote it, in its own direction, unless it is left out', () => {
+    const noted = recipe({ cook_note: ' פחות מלח & <i>לימון</i> ' });
+    expect(build(noted)).toContain('<bdi class="note" dir="auto">“פחות מלח &amp; &lt;i&gt;לימון&lt;/i&gt;”</bdi>');
+    expect(build(noted, { includeNotes: false })).toBe(build(recipe({})));
+  });
+
+  it('marks a recipe the cook changed, with or without notes, and never says what changed', () => {
+    const changed = recipe({ kitchen_adapted_summary: 'Adapted for your nut allergy', cook_note: 'good' });
+    for (const includeNotes of [true, false]) {
+      const html = build(changed, { includeNotes });
+      expect(html).toContain('<p class="meta">2 servings · The cook’s own version</p>');
+      expect(html).not.toContain('allergy');
+    }
+    expect(build(recipe({ own_version: true, extraction_source: 'manual' }))).toBe(build(recipe({})));
+  });
+
+  it('takes the room for a note from the photo, more for a longer one', () => {
+    const short = heroHeight(build(recipe({ cook_note: 'less salt' })));
+    const long = heroHeight(build(recipe({ cook_note: 'less salt '.repeat(16).trim() })));
+    expect(short).toBeLessThan(160);
+    expect(long).toBeLessThan(short);
+    expect(long).toBeGreaterThanOrEqual(80);
   });
 });

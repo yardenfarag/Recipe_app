@@ -3,6 +3,7 @@ import { toJson } from '../core/supabaseAdmin.ts';
 import { type AiLabel, readAiLabel } from '../extraction/platformMeta.ts';
 import { recipeAppliancesOf } from './enrich/appliances.ts';
 import { fitNutrition } from './recipeLimits.ts';
+import type { StoredVersion } from './shareVersion.ts';
 
 const TOKEN_BYTES = 18;
 
@@ -32,6 +33,11 @@ export interface RecipeSnapshot {
   time_reasoning?: string | null;
   /** ADR 017. Absent in shares created before PIN-26, which read as "not analysed". */
   appliances?: unknown;
+  /**
+   * PIN-238: the sender's own version. Only `createShare` sets it and only `publicVersion` reads it out. The two
+   * functions below leave it out, because event menus use them too, and a friend's copy is not the sender's version.
+   */
+  version?: StoredVersion;
 }
 
 export function generateToken(): string {

@@ -14,6 +14,9 @@ import { signInTestUser } from "./hubSeed";
 
 const TOKEN_PREFIX = "e2e-share-";
 
+/** What the function answers beside the recipe when the sender changed it (PIN-238). */
+export type SeededVersion = { swaps: { from: string; to: string | null }[]; name?: string };
+
 export type SeededShare = { token: string; title: string; original_url: string };
 
 function serviceHeaders() {
@@ -50,7 +53,7 @@ function snapshot(title: string, originalUrl: string) {
 }
 
 /** Removes every share an earlier run seeded (their claims go with them), then adds one per title, shared by the test account. */
-export async function resetShares(titles: string[], options: { revoked?: boolean } = {}): Promise<SeededShare[]> {
+export async function resetShares(titles: string[], options: { revoked?: boolean; version?: SeededVersion } = {}): Promise<SeededShare[]> {
   const { url } = localSupabase();
   await ok(
     await fetch(`${url}/rest/v1/recipe_shares?token=like.${encodeURIComponent(`${TOKEN_PREFIX}*`)}`, {
@@ -78,7 +81,7 @@ export async function resetShares(titles: string[], options: { revoked?: boolean
         shares.map((share) => ({
           token: share.token,
           created_by: sharer,
-          snapshot: snapshot(share.title, share.original_url),
+          snapshot: { ...snapshot(share.title, share.original_url), ...(options.version ? { version: { ...options.version, listed: true } } : {}) },
           revoked_at: options.revoked ? new Date().toISOString() : null,
         })),
       ),
@@ -123,11 +126,14 @@ async function claim(token: string, authorization: string): Promise<{ recipe_id:
   const [previous] = (await prior.json()) as { recipe_id: string }[];
   if (previous) return { recipe_id: previous.recipe_id, already_claimed: true };
 
+  // As the function does: what the sender changed stays out of the friend's recipe.
+  const recipe = { ...share.snapshot };
+  delete recipe.version;
   const inserted = await ok(
     await fetch(`${url}/rest/v1/recipes?select=id`, {
       method: "POST",
       headers: { ...serviceHeaders(), Prefer: "return=representation" },
-      body: JSON.stringify({ ...share.snapshot, user_id: userId, is_favorite: false, migrated_from_guest: false }),
+      body: JSON.stringify({ ...recipe, user_id: userId, is_favorite: false, migrated_from_guest: false }),
     }),
     "Saving the shared recipe",
   );
@@ -157,7 +163,9 @@ export async function stubRecipeShare(page: Page) {
 
     if (action === "get") {
       const share = await shareRow(token ?? "");
-      return share ? reply(200, { status: "ok", token: share.token, recipe: share.snapshot }) : reply(404, notFound);
+      if (!share) return reply(404, notFound);
+      const { version, ...recipe } = share.snapshot as { version?: SeededVersion };
+      return reply(200, { status: "ok", token: share.token, recipe, version: version && { swaps: version.swaps, name: version.name } });
     }
     if (action === "claim") {
       const authorization = request.headers()["authorization"];

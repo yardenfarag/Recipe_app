@@ -57,9 +57,11 @@ import { Recipe } from '@shared/types/recipe';
 
 export default function RecipeDetailScreen() {
   const { t } = useTranslation();
-  const { id, justSaved, cook, video } = useLocalSearchParams<{
+  const { id, justSaved, fromShare, cook, video } = useLocalSearchParams<{
     id: string;
     justSaved?: string;
+    /** '1': saved from a friend's link a moment ago (PIN-238). */
+    fromShare?: string;
     cook?: string;
     video?: string;
   }>();
@@ -527,6 +529,7 @@ export default function RecipeDetailScreen() {
         immersive
         autoStart={autoStart}
         onAutoStarted={forgetAutoStart}
+        fromShare={fromShare === '1'}
         reveal={justSaved === '1'}
         onRevealed={handleRevealed}
         topNotice={

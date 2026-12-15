@@ -662,7 +662,9 @@ test("editor, credits, recipe actions and cook mode", async ({ browser }) => {
 });
 
 test("shared recipe, as a guest", async ({ browser }) => {
-  const [share] = await resetShares(["Shared lentil soup"]);
+  // The sender's own version, with their name (PIN-238).
+  const version = { name: "Dana", swaps: [{ from: "Heavy cream", to: "Coconut milk" }, { from: "Mushrooms", to: null }] };
+  const [share] = await resetShares(["Shared lentil soup"], { version });
   for (const viewport of ["desktop", "phone"] as const) {
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: VIEWPORTS[viewport], deviceScaleFactor: viewport === "desktop" ? 1 : 2 });
     const page = await context.newPage();
@@ -717,15 +719,21 @@ test("welcome and onboarding", async ({ browser }) => {
       await page.locator("h1:visible").first().waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/onboarding-${viewport}-${language}.png`, fullPage: true });
+      // The sample for someone with nothing to fit: only the amounts change.
+      await writeProfileSettings({ kitchen: { defaultServings: 2 } }, email, TEST_USER.password);
+      await page.goto("/app/onboarding?step=fit");
+      await page.getByTestId("sample-recipe").waitFor();
+      await page.waitForTimeout(3500);
+      await page.screenshot({ path: `${OUT}/onboarding-sample-${viewport}-${language}.png`, fullPage: true });
       // Whether to fit every recipe, with a diet and a dislike to fit the sample to.
-      await writeProfileSettings({ kitchen: { diets: ["dairy_free"], dislikes: ["Cilantro"] } }, email, TEST_USER.password);
+      await writeProfileSettings({ kitchen: { diets: ["dairy_free"], dislikes: ["Cilantro"], defaultServings: 2 } }, email, TEST_USER.password);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         await writeAccountPrefs({ prefs: { scheme } }, email, TEST_USER.password);
         await page.evaluate((value) => localStorage.setItem("pinch.themePreference", value), scheme);
         await page.goto("/app/onboarding?step=fit");
         await page.getByTestId("sample-recipe").waitFor();
-        await page.waitForTimeout(2500);
+        await page.waitForTimeout(3500);
         await page.screenshot({ path: `${OUT}/onboarding-fit-${viewport}-${language}-${scheme}.png`, fullPage: true });
       }
       await context.close();
@@ -735,11 +743,13 @@ test("welcome and onboarding", async ({ browser }) => {
 
 test("cookbook and first recipe", async ({ browser }) => {
   test.setTimeout(300_000);
-  await resetLibrary(LIBRARY.map((recipe, index) => ({ ...recipe, createdSecondsAgo: index + 1 })));
+  // A note on every recipe, so the switch for notes shows (PIN-240).
+  await resetLibrary(LIBRARY.map((recipe, index) => ({ ...recipe, cookedDaysAgo: 3, cookNote: "Less salt next time", createdSecondsAgo: index + 1 })));
   for (const viewport of ["desktop", "phone"] as const) {
     for (const [language, scheme] of [["en", "light"], ["he", "dark"]] as const) {
       const { page, context } = await open(browser, viewport, { language, scheme }, "/app/cookbook");
       await page.waitForTimeout(600);
+      await page.locator("#main input[autocomplete=off][dir=auto]").fill(language === "he" ? "דנה כהן" : "Dana Cohen");
       // Pick the first three recipes so the book panel has contents.
       const options = page.locator("#main").getByRole("checkbox");
       for (let i = 0; i < 3 && i < (await options.count()); i += 1) await options.nth(i).click();

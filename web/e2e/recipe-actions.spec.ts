@@ -311,6 +311,28 @@ test("share copies the recipe's Pinch link", async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://pinch-app.io/s/abc123");
 });
 
+test("sharing your own version first shows what the link will say, with the name off", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
+  const created: unknown[] = [];
+  await stubFunctions(page, {
+    "recipe-share": (body) => {
+      if (body.action === "status") return { body: { status: "ok", shared: false, version: { swaps: [{ from: "Milk", to: "Oat milk" }], choice: null } } };
+      created.push(body.version);
+      return { body: { status: "ok", token: "abc123" } };
+    },
+  });
+  await openRecipe(page, [{ ...PANCAKES, adapted: { summary: "Swapped the milk.", ingredients: PANCAKES.ingredients } }]);
+  await page.getByRole("button", { name: "Share" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share your version" });
+  await expect(dialog.getByRole("listitem")).toContainText("oat milk");
+  await expect(dialog.getByRole("switch", { name: "Add my first name" })).toHaveAttribute("aria-checked", "false");
+  await dialog.getByRole("button", { name: "Share" }).click();
+  await expect(page.getByText("Link copied to clipboard")).toBeVisible();
+  await expect(dialog).toBeHidden();
+  expect(created).toEqual([{ swaps: true, name: null }]);
+});
+
 test("the very first cook is celebrated once, and can leave a note", async ({ page }) => {
   await stubFunctions(page, {});
   const ids = await openRecipe(page, [PANCAKES, { title: "Plain Rice" }]);

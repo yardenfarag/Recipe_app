@@ -37,7 +37,7 @@ describe("useCookbookBuild", () => {
     const saveFile = vi.fn();
     const { result } = renderHook(() => useCookbookBuild({ requestPdf, saveFile, getAccessToken: token }), { wrapper });
     await act(async () => {
-      await result.current.build({ title: "ספר שלי", recipes: fiftyWithPhotos, pageSize: "a4", includePhotos: true });
+      await result.current.build({ title: "ספר שלי", recipes: fiftyWithPhotos, pageSize: "a4", includePhotos: true, cookName: "", includeNotes: true });
     });
 
     const [book, options] = requestPdf.mock.calls[0] as unknown as [CookbookBook, { accessToken: string }];
@@ -71,7 +71,7 @@ describe("useCookbookBuild", () => {
       { wrapper },
     );
     await act(async () => {
-      await result.current.build({ title: "Book", recipes: fiftyWithPhotos.slice(0, 3), pageSize: "a4", includePhotos: true });
+      await result.current.build({ title: "Book", recipes: fiftyWithPhotos.slice(0, 3), pageSize: "a4", includePhotos: true, cookName: "", includeNotes: true });
     });
     await act(async () => {
       await result.current.print();
@@ -114,7 +114,7 @@ describe("useCookbookBuild", () => {
       { wrapper },
     );
     await act(async () => {
-      await result.current.build({ title: "ספר", recipes: fiftyWithPhotos, pageSize: "a4", includePhotos: true });
+      await result.current.build({ title: "ספר", recipes: fiftyWithPhotos, pageSize: "a4", includePhotos: true, cookName: "", includeNotes: true });
     });
     expect(result.current.state).toEqual({ step: "failed", message: i18n.t("web.cookbook.pdfFailed"), canPrint: true });
 
@@ -136,7 +136,7 @@ describe("useCookbookBuild", () => {
         { wrapper },
       );
       await act(async () => {
-        await result.current.build({ title: "Book", recipes: fiftyWithPhotos.slice(0, 1), pageSize: "a4", includePhotos: true });
+        await result.current.build({ title: "Book", recipes: fiftyWithPhotos.slice(0, 1), pageSize: "a4", includePhotos: true, cookName: "", includeNotes: true });
       });
       states.push(result.current.state);
     }
@@ -163,7 +163,7 @@ describe("useCookbookBuild", () => {
 
     let pending: Promise<void> | undefined;
     act(() => {
-      pending = result.current.build({ title: "Book", recipes: [recipe("a", "https://cdn/a.jpg")], pageSize: "a4", includePhotos: true });
+      pending = result.current.build({ title: "Book", recipes: [recipe("a", "https://cdn/a.jpg")], pageSize: "a4", includePhotos: true, cookName: "", includeNotes: true });
     });
     await vi.waitFor(() => expect(release).toBeDefined());
     expect(result.current.state.step).toBe("making");
@@ -180,7 +180,7 @@ describe("useCookbookBuild", () => {
     const requestPdf = vi.fn(async () => ({ file: pdf, missingPhotos: [] }));
     const { result } = renderHook(() => useCookbookBuild({ requestPdf, saveFile: vi.fn(), getAccessToken: token }), { wrapper });
     await act(async () => {
-      await result.current.build({ title: "Book", recipes: fiftyWithPhotos.slice(0, 3), pageSize: "letter", includePhotos: false });
+      await result.current.build({ title: "Book", recipes: fiftyWithPhotos.slice(0, 3), pageSize: "letter", includePhotos: false, cookName: "", includeNotes: true });
     });
     const [book] = requestPdf.mock.calls[0] as unknown as [CookbookBook];
     expect(book).toMatchObject({ hideImages: true, pageSize: "letter" });

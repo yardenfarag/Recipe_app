@@ -31,7 +31,7 @@ const snapshot = (fields: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   user = { id: "u1" };
-  getRecipeShare.mockReset().mockResolvedValue({ status: "ok", token: "tok-1", recipe: snapshot() });
+  getRecipeShare.mockReset().mockResolvedValue({ status: "ok", token: "tok-1", recipe: snapshot(), version: null });
   claimRecipeShare.mockReset().mockResolvedValue({ status: "ok", recipeId: "recipe-9", alreadyClaimed: false });
   fetchRecipeByUrl.mockReset().mockResolvedValue(null);
 });
@@ -46,6 +46,16 @@ describe("useSharedRecipe", () => {
     expect(ready.display.title).toBe("Shared Soup");
     expect(ready.display.recipe.id).toBe("share-tok-1");
     expect(ready.libraryRecipeId).toBeNull();
+  });
+
+  it("gives the page the sender's version, kept apart from the recipe", async () => {
+    const version = { name: "Dana", swaps: [{ from: "cream", to: "coconut milk" }] };
+    getRecipeShare.mockResolvedValue({ status: "ok", token: "tok-1", recipe: snapshot(), version });
+    const { result } = renderHook(() => useSharedRecipe("tok-1"));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const ready = result.current as Extract<typeof result.current, { status: "ready" }>;
+    expect(ready.version).toEqual(version);
+    expect(JSON.stringify(ready.display)).not.toContain("Dana");
   });
 
   it("finds the copy already in the library by its source link, matched the way saving matches it", async () => {

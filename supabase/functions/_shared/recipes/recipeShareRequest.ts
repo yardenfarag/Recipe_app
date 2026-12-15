@@ -9,6 +9,8 @@ export interface ShareRequest {
   action: ShareAction;
   recipe_id?: string;
   token?: string;
+  /** `create`, for the cook's own version: what the page may show. Read with `readShareChoice`. */
+  version?: unknown;
 }
 
 const invalidJson = HttpError.legacy(400, 'Invalid JSON body');

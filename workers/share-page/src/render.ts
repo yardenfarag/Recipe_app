@@ -8,6 +8,8 @@
 import { DEFAULT_THEME_PACK, ThemePacks, type ThemePackColors } from '../../../shared/constants/themes';
 
 import { formatRecipeDuration } from '../../../shared/lib/formatRecipeDuration';
+import { inPhrase } from '../../../shared/lib/ingredientSwaps';
+import { cleanShareName } from '../../../shared/lib/shareName';
 import { alsoUsedIn, alsoUsedInLabel, ingredientHeadings, repeatAmount, repeatsInPlainList } from '../../../shared/lib/ingredientParts';
 import { collectionPath, collectionsFor, textOf } from './collections';
 import { asPageLanguage, fill, isRtl, LANGUAGE_NAMES, type PageLanguage, type PageStrings, stringsFor } from './strings';
@@ -47,6 +49,12 @@ interface IngredientLike {
 interface InstructionLike {
   step?: unknown;
   text?: unknown;
+}
+
+/** `version` in the `recipe-share` "get" response: the sender's own version of the recipe (PIN-238, ADR 042). */
+export interface SharedVersion {
+  swaps?: unknown;
+  name?: unknown;
 }
 
 const PLATFORM_NAMES: Record<string, string> = {
@@ -429,6 +437,10 @@ h1{margin:0;font-size:28px;line-height:.95;letter-spacing:-.035em;text-wrap:bala
 .source{margin:0;font-size:14px}
 .source a{color:var(--primary-text);font-weight:600;text-decoration:none;text-underline-offset:4px}
 .source a:hover{text-decoration:underline}
+.version{padding:14px 16px;border-radius:16px;background:var(--element);overflow-wrap:anywhere}
+.version h2{margin:0;font-size:18px;line-height:1.25}
+.version p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.version ul{margin:6px 0 0;padding-inline-start:20px;font-size:15px}
 .content{display:grid;align-items:start;gap:16px;margin-top:20px}
 h2{margin:0;font-size:22px;line-height:1.2}
 .ingredients{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px}
@@ -604,6 +616,11 @@ function storeButtons(s: PageStrings): string {
 /** App route for a share token: `s/<token>`. Hub cards use `hub/<id>`. */
 function shareRoute(token: string): string {
   return `s/${encodeURIComponent(token)}`;
+}
+
+/** The same, for "Make it yours": a signed-in cook gets the recipe saved without a second tap. */
+function saveRoute(token: string): string {
+  return `${shareRoute(token)}?save=1`;
 }
 
 /** Custom-scheme link: opens the app if installed. The script below adds store fallbacks. */
@@ -825,13 +842,55 @@ export function sourceLine(recipe: SharedRecipe, s: PageStrings): string {
   return `<p class="source"><a href="${escapeHtml(source)}" rel="nofollow noopener" target="_blank">${escapeHtml(text)} ↗</a></p>`;
 }
 
+/** "Dana’s version", or "A cook’s own version" when the sender didn't add a name. Plain text: escape it. */
+function versionTitle(version: SharedVersion, s: PageStrings): string {
+  const name = cleanShareName(version.name);
+  return name ? fill(s.versionNamed, { name }) : s.versionOwn;
+}
+
+/** A template with the cook's words in it, each escaped and in its own text direction. */
+function fillHtml(template: string, values: Record<string, string>): string {
+  const safe = Object.entries(values).map(([key, value]) => [key, `<bdi>${escapeHtml(value)}</bdi>`]);
+  return fill(escapeHtml(template), Object.fromEntries(safe));
+}
+
+/**
+ * What the sender changed. It says what, never why: "no peanuts" has no reason beside it, because anyone with the link
+ * can read this page.
+ */
+function versionBlock(version: SharedVersion, s: PageStrings): string {
+  const name = cleanShareName(version.name);
+  const swaps = (Array.isArray(version.swaps) ? version.swaps : []).flatMap((swap: { from?: unknown; to?: unknown } | null) => {
+    if (typeof swap?.from !== 'string' || !swap.from.trim()) return [];
+    const from = inPhrase(swap.from);
+    return typeof swap.to === 'string' && swap.to.trim()
+      ? [fillHtml(s.swap, { from, to: inPhrase(swap.to) })]
+      : [fillHtml(s.without, { from })];
+  });
+  return `<section class="version">
+              <h2>${name ? fillHtml(s.versionNamed, { name }) : escapeHtml(s.versionOwn)}</h2>
+              <p>${escapeHtml(swaps.length ? s.versionChanged : s.versionUnlisted)}</p>
+              ${swaps.length ? `<ul>${swaps.map((swap) => `<li>${swap}</li>`).join('')}</ul>` : ''}
+            </section>`;
+}
+
 /** Title, photo, facts, buttons, ingredients and steps: shared by share pages and Hub pages. */
 function recipeBody(
   recipe: SharedRecipe,
   s: PageStrings,
-  options: { route: string; eyebrow: string; creditNote?: string; translatedFrom?: string; more?: string },
+  options: {
+    route: string;
+    eyebrow: string;
+    creditNote?: string;
+    translatedFrom?: string;
+    more?: string;
+    /** What the main button says, when it isn't "Open in Pinch" (phones) and "Save it on the web" (computers). */
+    action?: string;
+    /** HTML under the facts. */
+    note?: string;
+  },
 ): string {
-  const { route, eyebrow, creditNote, translatedFrom, more = '' } = options;
+  const { route, eyebrow, creditNote, translatedFrom, more = '', action, note = '' } = options;
   const photo = httpsUrl(recipe.image_url);
   const ingredients = ingredientList(recipe);
   const steps = instructionSteps(recipe);
@@ -852,9 +911,10 @@ function recipeBody(
             <h1 dir="auto">${escapeHtml(recipe.title)}</h1>
             ${factTiles(recipe, s)}
             ${sourceLine(recipe, s)}
+            ${note}
             <div class="actions">
-              <a class="btn btn-primary mobile-only" data-open-app href="${appLink(route)}">${escapeHtml(s.openInApp)}</a>
-              <a class="btn btn-primary desktop-only" href="${webAppLink(route)}">${escapeHtml(s.saveOnWeb)}</a>
+              <a class="btn btn-primary mobile-only" data-open-app href="${appLink(route)}">${escapeHtml(action ?? s.openInApp)}</a>
+              <a class="btn btn-primary desktop-only" href="${webAppLink(route)}">${escapeHtml(action ?? s.saveOnWeb)}</a>
               <a class="btn btn-outline" href="#get">${escapeHtml(s.getApp)}</a>
             </div>
           </div>
@@ -887,26 +947,36 @@ function recipeBody(
 ${more}${promo(s)}
     </main>
     <div class="sticky">
-      <a class="btn btn-primary" data-open-app href="${appLink(route)}">${escapeHtml(s.openInApp)}</a>
+      <a class="btn btn-primary" data-open-app href="${appLink(route)}">${escapeHtml(action ?? s.openInApp)}</a>
       <a class="btn btn-outline" href="#get">${escapeHtml(s.getApp)}</a>
     </div>
     ${openAppScript(route)}`;
 }
 
-export function renderSharePage(recipe: SharedRecipe, token: string, lang: PageLanguage = 'en'): string {
+/**
+ * With a `version`, the page says the recipe is the sender's own and lists what changed. A name the sender turned on is
+ * in the title too, so the chat preview shows it. The swaps are only on the page, not in the preview or the schema.
+ */
+export function renderSharePage(recipe: SharedRecipe, token: string, lang: PageLanguage = 'en', version?: SharedVersion): string {
   const s = stringsFor(lang);
+  const named = version && cleanShareName(version.name) ? versionTitle(version, s) : null;
   const pageUrl = `${SITE_URL}/s/${encodeURIComponent(token)}`;
   const photo = httpsUrl(recipe.image_url);
   return page({
     lang,
-    title: `${recipe.title} · Pinch`,
-    description: shareDescription(recipe, lang),
+    title: [recipe.title, named, 'Pinch'].filter(Boolean).join(' · '),
+    description: version ? `${versionTitle(version, s)} · ${shareDescription(recipe, lang)}` : shareDescription(recipe, lang),
     canonical: pageUrl,
     image: photo ?? FALLBACK_IMAGE,
     imageAlt: recipe.title,
     appArgument: pageUrl,
     jsonLd: recipeJsonLd(recipe, pageUrl),
-    body: recipeBody(recipe, s, { route: shareRoute(token), eyebrow: s.sharedWithYou }),
+    body: recipeBody(recipe, s, {
+      route: saveRoute(token),
+      eyebrow: s.sharedWithYou,
+      action: s.makeItYours,
+      note: version ? versionBlock(version, s) : '',
+    }),
   });
 }
 

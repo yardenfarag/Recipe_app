@@ -20,6 +20,7 @@ import { kitchenInstruction } from "@shared/lib/kitchenProfile";
 import { tweakToAsk, type NoteTweak } from "@shared/lib/noteTweaks";
 import { isRecipeLanguageCode, type RecipeLanguageCode } from "@shared/lib/recipeLanguages";
 import { watchForLateNotes } from "@shared/lib/recipeNotes";
+import { isOwnVersion } from "@shared/lib/ownVersion";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 import { applianceWorkaroundInstruction, checkKitchen } from "@shared/lib/ownedAppliances";
@@ -51,6 +52,7 @@ import { RecipeActionsContext, type Adaptation, type RecipeActions, type RecipeD
 import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
 import { CookPhotoOffer } from "@/components/recipe/YourPhoto";
 import { RepairDialog } from "@/components/recipe/actions/RepairDialog";
+import { ShareVersionDialog } from "@/components/recipe/actions/ShareVersionDialog";
 import { SwapDialog } from "@/components/recipe/actions/SwapDialog";
 import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
 import { TweakDialog } from "@/components/recipe/actions/TweakDialog";
@@ -75,7 +77,7 @@ import {
 import { remixKey, type RemixRequest } from "@/lib/recipe/actions/remix";
 import { saveRecipeContent } from "@/lib/recipe/actions/saveContent";
 import { createSaveQueue } from "@/lib/recipe/actions/saveQueue";
-import { shareRecipeLink } from "@/lib/recipe/actions/share";
+import { shareRecipeLink, type ShareOutcome } from "@/lib/recipe/actions/share";
 import type { SwapTarget } from "@/lib/recipe/actions/swap";
 import { useCookPhoto } from "@/lib/recipe/actions/useCookPhoto";
 import { translateFailure, translateRecipeTo, type TranslateOutcome } from "@/lib/recipe/actions/translate";
@@ -233,15 +235,23 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       .finally(() => setBusy((b) => ({ ...b, revert: false })));
   }
 
-  function share() {
+  function sayShared(outcome: ShareOutcome) {
+    if (outcome === "copied") showToast(t("recipe.linkCopied"));
+    else if (outcome === "failed") showToast(joinErrorSentences(t("recipe.shareFailedTitle"), t("common.tryAgain")), "error");
+  }
+
+  function shareNow() {
     if (busy.share) return;
     setBusy((b) => ({ ...b, share: true }));
     shareRecipeLink(recipe, display.title)
-      .then((outcome) => {
-        if (outcome === "copied") showToast(t("recipe.linkCopied"));
-        else if (outcome === "failed") showToast(joinErrorSentences(t("recipe.shareFailedTitle"), t("common.tryAgain")), "error");
-      })
+      .then(sayShared)
       .finally(() => setBusy((b) => ({ ...b, share: false })));
+  }
+
+  /** One click, as ever. Only the cook's own version first asks what the link may say about it (PIN-238). */
+  function share() {
+    if (isOwnVersion(recipe)) setDialog({ kind: "share" });
+    else shareNow();
   }
 
   /** After the celebration or the note: what the pantry found meanwhile, if anything. */
@@ -473,6 +483,23 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         ingredients={dialog?.kind === "list" ? missingFor(display, dialog.servings, dialog.have) : []}
         system={system}
         unitLanguage={display.unitLanguage}
+      />
+      <ShareVersionDialog
+        open={kind === "share"}
+        recipeId={recipe.id}
+        onClose={close}
+        onShare={async (choice) => {
+          const outcome = await shareRecipeLink(recipe, display.title, choice);
+          if (outcome === "failed") return false;
+          sayShared(outcome);
+          // Put away without sending: the choices stay open.
+          if (outcome !== "dismissed") close();
+          return true;
+        }}
+        onNothingToShow={() => {
+          close();
+          shareNow();
+        }}
       />
       <AddToPlanDialog open={kind === "plan"} recipe={recipe} title={display.title} onClose={close} />
       <OutOfCreditsDialog

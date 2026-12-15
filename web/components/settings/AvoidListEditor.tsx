@@ -18,6 +18,7 @@ import {
   type DislikeSuggestionKey,
 } from "@shared/lib/avoidList";
 import type { KitchenProfile } from "@shared/lib/kitchenProfile";
+import { withoutRefusedTweaks } from "@shared/lib/noteTweaks";
 
 import { AddItemField, RemovableChip, SettingsCard, ToggleChip } from "@/components/settings/controls";
 import { ConfirmDialog } from "@/components/ui/Dialog";
@@ -31,7 +32,7 @@ const sameItem = (a: string, b: string) => normalizeFoodText(a) === normalizeFoo
  */
 export function AvoidListEditor({
   profile,
-  onChange,
+  onChange: save,
   trackPrefix = "settings.kitchen",
 }: {
   profile: KitchenProfile;
@@ -40,6 +41,8 @@ export function AvoidListEditor({
   trackPrefix?: string;
 }) {
   const { t } = useTranslation();
+  // "More garlic" goes when garlic is put on this list.
+  const onChange = (next: KitchenProfile) => save(withoutRefusedTweaks(next));
   const [allergyDraft, setAllergyDraft] = useState("");
   const [dislikeDraft, setDislikeDraft] = useState("");
   /** The allergy waiting for the cook to confirm the notice. */
