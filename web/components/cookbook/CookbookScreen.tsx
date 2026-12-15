@@ -21,11 +21,12 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { addAllToBook, moveInBook, readDraft, removeFromBook, writeDraft } from "@/lib/cookbook/bookSelection";
 import { useCookbookBuild } from "@/lib/cookbook/useCookbookBuild";
+import { useSuggestedCookName } from "@/lib/cookbook/useCookName";
 import { useCollections } from "@/lib/library/useCollections";
 import { useRecipes } from "@/lib/library/useRecipes";
 
 /**
- * PDF cookbook: pick saved recipes (by hand, or a whole collection at once), set the cover title, paper and photos,
+ * PDF cookbook: pick saved recipes (by hand, or a whole collection at once), set the cover title and name, paper and photos,
  * put them in order, and download the book as a PDF (made on the web app's server), or print it. The same book the
  * mobile app makes from the same recipes.
  *
@@ -42,9 +43,13 @@ export function CookbookScreen() {
   const { state, build, print, retry, close, downloadAgain, openInTab } = useCookbookBuild();
 
   const [title, setTitle] = useState<string | null>(null);
+  /** Null until the cook types one: the name Pinch has for them shows. */
+  const [cookName, setCookName] = useState<string | null>(null);
+  const suggestedName = useSuggestedCookName();
   const [ids, setIds] = useState<string[]>([]);
   const [pageSize, setPageSize] = useState<CookbookPageSize>("a4");
   const [includePhotos, setIncludePhotos] = useState(true);
+  const [includeNotes, setIncludeNotes] = useState(true);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
@@ -85,6 +90,8 @@ export function CookbookScreen() {
     setTitle(nextTitle);
     setPageSize(draft?.pageSize ?? cookbookPageSizeForLocale(navigator.language));
     setIncludePhotos(draft?.includePhotos ?? true);
+    setCookName(draft?.cookName ?? null);
+    setIncludeNotes(draft?.includeNotes ?? true);
     setStartCollectionId(collection?.id ?? null);
     setStarted(true);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -93,12 +100,13 @@ export function CookbookScreen() {
   }, [collections, libraryReady, params, recipes, router, started]);
 
   useEffect(() => {
-    if (started) writeDraft({ title, ids, pageSize, includePhotos });
-  }, [ids, includePhotos, pageSize, started, title]);
+    if (started) writeDraft({ title, cookName, ids, pageSize, includePhotos, includeNotes });
+  }, [cookName, ids, includeNotes, includePhotos, pageSize, started, title]);
 
   const byId = useMemo(() => new Map(recipes.map((recipe) => [recipe.id, recipe])), [recipes]);
   const book = useMemo(() => ids.map((id) => byId.get(id)).filter((recipe): recipe is Recipe => Boolean(recipe)), [byId, ids]);
   const shownTitle = title ?? t("cookbook.defaultTitle");
+  const shownName = cookName ?? suggestedName;
 
   const changeIds = useCallback((next: string[]) => {
     setIds(next);
@@ -116,7 +124,7 @@ export function CookbookScreen() {
       setCreateError(t("cookbook.pickRecipes"));
       return;
     }
-    void build({ title: bookTitle, recipes: book, pageSize, includePhotos });
+    void build({ title: bookTitle, cookName: shownName, recipes: book, pageSize, includePhotos, includeNotes });
   }
 
   const busy = state.step === "making" || state.step === "photos" || state.step === "pages";
@@ -190,10 +198,14 @@ export function CookbookScreen() {
               if (next.trim()) setTitleError(null);
             }}
             titleError={titleError}
+            cookName={shownName}
+            onCookNameChange={setCookName}
             pageSize={pageSize}
             onPageSizeChange={setPageSize}
             includePhotos={includePhotos}
             onIncludePhotosChange={setIncludePhotos}
+            includeNotes={includeNotes}
+            onIncludeNotesChange={setIncludeNotes}
             recipes={book}
             onMove={(from, to) => setIds(moveInBook(book.map((recipe) => recipe.id), from, to))}
             onRemove={(id) => setIds((previous) => removeFromBook(previous, [id]))}

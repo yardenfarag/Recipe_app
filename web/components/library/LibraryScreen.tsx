@@ -1,11 +1,12 @@
 "use client";
 
-import { Compass, Folder, Heart, Plus, Refrigerator, SearchX } from "lucide-react";
+import { Compass, Folder, Heart, PencilLine, Plus, Refrigerator, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isOwnVersion } from "@shared/lib/ownVersion";
 import { mostlyAtHome } from "@shared/lib/pantry";
 import { normalizeSocialUrl } from "@shared/lib/platformUrls";
 import {
@@ -325,6 +326,8 @@ export function LibraryScreen() {
     // How many different things narrow the list: a message about one of them is only true when it is the only one.
     const narrowing = [query.length > 0, selectedTags.length > 0, selectedCollectionId != null, favoritesOnly].filter(Boolean).length + quick.length;
     if (atHomeOn && home.names?.length === 0) return { kind: "pantry" };
+    // Nothing else to blame: no recipe carries the mark yet, whatever the other filters are.
+    if (quick.includes("ownVersion") && !recipes.some(isOwnVersion)) return { kind: "ownVersion" };
     if (query) return { kind: "search", query, otherFilters: narrowing > 1 };
     if (narrowing === 1) {
       const collection = collections.find((c) => c.id === selectedCollectionId);
@@ -439,7 +442,10 @@ export function LibraryScreen() {
               <p aria-live="polite" className="sr-only">
                 {countText}
               </p>
-              {displayed.length === 0 ? (
+              {displayed.length === 0 && loadingMore ? (
+                // The rest of the Library is still on its way, and may have it.
+                <RecipeCardsSkeleton layout={layout} label={t("library.title")} className={layout === "grid" ? CARDS : ROWS} />
+              ) : displayed.length === 0 ? (
                 <NoResults
                   reason={noResultsReason()}
                   onClear={clearFilters}
@@ -458,7 +464,7 @@ export function LibraryScreen() {
                 </ul>
               )}
               <div ref={sentinelRef} aria-hidden className="h-px" />
-              {loadingMore ? (
+              {loadingMore && displayed.length > 0 ? (
                 <div className="flex justify-center py-8">
                   <Spinner label={t("a11y.loadingMoreRecipes")} />
                 </div>
@@ -543,7 +549,7 @@ export function LibraryScreen() {
 type NoResultsKind =
   | { kind: "search"; query: string; otherFilters: boolean }
   | { kind: "collection"; name: string }
-  | { kind: "pantry" | "favorites" | "matches" };
+  | { kind: "pantry" | "ownVersion" | "favorites" | "matches" };
 
 /** A Library with recipes, and none to show. Each reason has its own way on (PIN-197). */
 function NoResults({ reason, onClear, onFillCollection }: { reason: NoResultsKind; onClear: () => void; onFillCollection: () => void }) {
@@ -595,6 +601,15 @@ function NoResults({ reason, onClear, onFillCollection }: { reason: NoResultsKin
             </Link>
           }
           second={clear("ghost", t("library.clearFilters"))}
+        />
+      );
+    case "ownVersion":
+      return (
+        <EmptyState
+          icon={<PencilLine aria-hidden />}
+          title={t("home.filter.ownVersionTitle")}
+          body={t("home.filter.ownVersionBody")}
+          action={clear("primary", t("states.showAll"))}
         />
       );
     case "favorites":

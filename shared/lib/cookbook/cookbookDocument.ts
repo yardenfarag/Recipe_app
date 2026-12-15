@@ -10,6 +10,7 @@ import {
   buildCookbookHtml,
   toCookbookHtmlRecipe,
   type CookbookBook,
+  type CookbookByline,
   type CookbookHtmlCopy,
   type CookbookPageSize,
 } from './buildCookbookHtml';
@@ -54,8 +55,38 @@ export function cookbookCopy(t: TFunction, recipeCount: number): CookbookHtmlCop
   };
 }
 
+export const COOKBOOK_NAME_MAX = 60;
+
+/** "From the kitchen of Dana", around the name, or null without one. A phrase, so no language has to inflect a name. */
+export function cookbookByline(t: TFunction, cookName: string | null | undefined): CookbookByline | null {
+  const name = cookName?.trim().replace(/\s+/g, ' ');
+  if (!name) return null;
+  // A stand-in for the name shows where it goes in this language.
+  const [before = '', after = ''] = t('cookbook.byline', { name: '\u0001' }).split('\u0001');
+  return { before, name, after };
+}
+
+/**
+ * The name to suggest for the cover: what the cook is called in their household, which they chose, else the name on
+ * their account. Never an email address, or a name made out of one.
+ */
+export function suggestCookName(input: { householdName?: string | null; accountName?: unknown }): string {
+  for (const value of [input.householdName, input.accountName]) {
+    const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+    if (name && !name.includes('@')) return Array.from(name).slice(0, COOKBOOK_NAME_MAX).join('').trim();
+  }
+  return '';
+}
+
+/** Whether any of these recipes has a note to print, which is when the apps offer to leave notes out. */
+export function hasCookNotes(recipes: Pick<Recipe, 'cook_note'>[]): boolean {
+  return recipes.some((recipe) => Boolean(recipe.cook_note?.trim()));
+}
+
 export type CookbookDocumentOptions = {
   title: string;
+  /** The cook's name for the cover (PIN-240). Empty or absent: the cover has no such line. */
+  cookName?: string | null;
   recipes: Recipe[];
   images?: (string | null | undefined)[];
   language: AppLanguageCode;
@@ -65,6 +96,8 @@ export type CookbookDocumentOptions = {
   pageSize: CookbookPageSize;
   /** False leaves the photos out of the book. */
   includePhotos?: boolean;
+  /** False leaves the cook's notes out, for a book that is a gift. The mark on changed recipes stays. */
+  includeNotes?: boolean;
   t: TFunction;
 };
 
@@ -77,6 +110,7 @@ export type CookbookDocumentOptions = {
 export function buildCookbookBook(options: CookbookDocumentOptions): CookbookBook {
   const { t, language } = options;
   const platformLabels = cookbookPlatformLabels(t);
+  const byline = cookbookByline(t, options.cookName);
   const recipes = options.recipes.map((recipe, index) =>
     toCookbookHtmlRecipe(recipe, {
       language,
@@ -85,6 +119,8 @@ export function buildCookbookBook(options: CookbookDocumentOptions): CookbookBoo
       imageDataUri: options.images?.[index] ?? null,
       servingsLabel: recipe.servings > 0 ? t('cookbook.servings', { count: recipe.servings }) : '',
       nutritionLabel: cookbookNutritionLabel(recipe, t),
+      ownVersionLabel: t('cookbook.ownVersion'),
+      includeNote: options.includeNotes !== false,
       durationMin: t('recipe.durationMin'),
       durationHr: t('recipe.durationHr'),
       platformLabels,
@@ -92,6 +128,7 @@ export function buildCookbookBook(options: CookbookDocumentOptions): CookbookBoo
   );
   return {
     title: options.title.trim(),
+    ...(byline ? { byline } : {}),
     recipes,
     language,
     rtl: isRtlAppLanguage(language),

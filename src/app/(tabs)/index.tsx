@@ -44,6 +44,7 @@ import { useOffline } from '@/lib/network';
 import { openRecipeEditor } from '@/lib/openRecipeEditor';
 import { recipeChangesFor } from '@/lib/recipeChanges';
 import { logLibraryFirstShown } from '@/lib/startTiming';
+import { isOwnVersion } from '@shared/lib/ownVersion';
 import { mostlyAtHome } from '@shared/lib/pantry';
 import {
   applyQuickFilters,
@@ -626,6 +627,17 @@ export default function HomeScreen() {
               {t('states.showAll')}
             </Button>
           }
+        />
+      );
+    }
+    // Nothing else to blame: no recipe carries the mark yet, whatever the other filters are.
+    if (quick.includes('ownVersion') && !recipes.some(isOwnVersion)) {
+      return (
+        <EmptyState
+          icon="create-outline"
+          title={t('home.filter.ownVersionTitle')}
+          body={t('home.filter.ownVersionBody')}
+          action={showAll}
         />
       );
     }

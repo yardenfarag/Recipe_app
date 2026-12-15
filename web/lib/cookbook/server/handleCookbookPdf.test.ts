@@ -66,6 +66,27 @@ describe("handleCookbookPdf", () => {
     expect(render.mock.calls[0]![0]).toEqual(book());
   });
 
+  it("takes the cook's name, their notes and the mark on a recipe of theirs, and nothing that isn't text (PIN-240)", async () => {
+    const [first, second] = book().recipes;
+    const personal = book({
+      byline: { before: "מהמטבח של ", name: "Dana <b>", after: "" },
+      recipes: [{ ...first!, note: "less salt", ownVersionLabel: "גרסה אישית" }, second!],
+    });
+    const render = vi.fn(deps().render!);
+    expect((await handleCookbookPdf(post({ book: personal }), deps({ render }))).status).toBe(200);
+    expect(render.mock.calls[0]![0]).toEqual(personal);
+
+    const bad = [
+      { ...book(), byline: "Dana" },
+      { ...book(), byline: { before: "", name: "x".repeat(301), after: "" } },
+      { ...book(), recipes: [{ ...first!, note: "x".repeat(301) }] },
+      { ...book(), recipes: [{ ...first!, note: { html: "<b>" } }] },
+      { ...book(), recipes: [{ ...first!, ownVersionLabel: true }] },
+    ];
+    const statuses = await Promise.all(bad.map(async (entry) => (await handleCookbookPdf(post({ book: entry }), deps())).status));
+    expect(statuses).toEqual(bad.map(() => 400));
+  });
+
   it("turns away a missing or wrong sign-in before reading the book", async () => {
     const render = vi.fn();
     expect((await handleCookbookPdf(post({ book: book() }, {}), deps({ render }))).status).toBe(401);

@@ -101,6 +101,7 @@ test("a Library with nothing that matches", async ({ browser }) => {
   await shoot(browser, "empty-collection", `/app?collection=${collection}`, { fullPage: true });
   await resetPantry([]);
   await shoot(browser, "empty-at-home", "/app?quick=atHome", { fullPage: true });
+  await shoot(browser, "empty-your-versions", "/app?quick=ownVersion", { fullPage: true });
   await shoot(browser, "empty-favorites", "/app?favorites=1", { fullPage: true });
   await shoot(browser, "empty-cookbook", "/app/cookbook");
 });
