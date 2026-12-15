@@ -3,26 +3,30 @@
 import { useTranslation } from "react-i18next";
 
 import type { CookbookPageSize } from "@shared/lib/cookbook/buildCookbookHtml";
+import { cookbookByline } from "@shared/lib/cookbook/cookbookDocument";
 
 import { CookieMark } from "@/components/CookieMark";
 import { cn } from "@/lib/cn";
 
 /**
- * A small picture of the book's cover, as it will print: the cookie, "Made with Pinch", the title and how many
- * recipes. Its shape follows the paper size. Only a picture: screen readers get the same from the fields beside it.
+ * A small picture of the book's cover, as it will print: the cookie, "Made with Pinch", the title, the
+ * cook's name and how many recipes. Its shape follows the paper size. Only a picture: screen readers get the same from the fields beside it.
  */
 export function CoverPreview({
   title,
+  cookName,
   count,
   pageSize,
   className,
 }: {
   title: string;
+  cookName: string;
   count: number;
   pageSize: CookbookPageSize;
   className?: string;
 }) {
   const { t } = useTranslation();
+  const byline = cookbookByline(t, cookName);
   return (
     <div
       aria-hidden
@@ -40,6 +44,13 @@ export function CoverPreview({
       <span className="mt-1 line-clamp-3 text-[11px] leading-tight font-bold break-words text-text">
         {title.trim() || t("cookbook.defaultTitle")}
       </span>
+      {byline ? (
+        <span className="mt-1 line-clamp-2 text-[7px] leading-tight font-medium break-words text-text">
+          {byline.before}
+          <bdi dir="auto">{byline.name}</bdi>
+          {byline.after}
+        </span>
+      ) : null}
       <span className="mt-1 text-[7px] text-muted">
         {t("cookbook.recipeCount", { count })}
       </span>

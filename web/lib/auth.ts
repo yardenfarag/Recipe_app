@@ -6,6 +6,7 @@ import { forgetPerUser } from "@shared/lib/perUser";
 import { friendlyAuthError, requestPasswordReset as requestSharedPasswordReset } from "@shared/lib/supabase/auth";
 
 import { flushActivity, logAuth } from "@/lib/activity/activityLog";
+import { clearDraft } from "@/lib/cookbook/bookSelection";
 import { forgetLibrary } from "@/lib/library/libraryCache";
 import { forgetPantry } from "@/lib/pantry/pantryCache";
 import { rememberNextPath } from "@/lib/nextPath";
@@ -42,4 +43,6 @@ export async function signOut(): Promise<void> {
   forgetPerUser();
   // Nor does the copy of the pantry the Library's filter reads (PIN-195).
   forgetPantry();
+  // Nor the cookbook being put together, which can have the cook's name on it (PIN-240).
+  clearDraft();
 }

@@ -3,6 +3,7 @@ import { displayStepText } from '../displayStepText';
 import { defaultUnitSystem, type UnitSystem } from '../unitSystem';
 import { withSourceAmounts } from '../ingredientAmounts';
 import { ingredientHeadings } from '../ingredientParts';
+import { isOwnVersion } from '../ownVersion';
 import { formatRecipeDuration } from '../formatRecipeDuration';
 import { resolveCulinaryLanguage } from '../culinaryUnits';
 import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
@@ -31,10 +32,17 @@ export type CookbookHtmlRecipe = {
   timeLabel: string;
   /** "Per serving: ~450 cal · 30 g protein · …" (PIN-80). Absent or empty = no line. */
   nutritionLabel?: string;
+  /** "The cook's own version", on a recipe the cook changed (PIN-240). It never says what changed or why. */
+  ownVersionLabel?: string;
+  /** The note the cook left after cooking (`cook_note`), in their own words. */
+  note?: string;
   /** `heading` is above the first ingredient of each part of the recipe ("For the sauce"). */
   ingredients: { amount: string; name: string; heading?: string }[];
   instructions: { step: number; text: string }[];
 };
+
+/** The line with the cook's name on the cover, in three parts so the name can keep its own direction. */
+export type CookbookByline = { before: string; name: string; after: string };
 
 export type CookbookHtmlCopy = {
   brand: string;
@@ -113,6 +121,10 @@ export function toCookbookHtmlRecipe(
     imageDataUri?: string | null;
     servingsLabel: string;
     nutritionLabel?: string;
+    /** Printed on the recipes the cook changed. */
+    ownVersionLabel?: string;
+    /** Print the cook's note. */
+    includeNote?: boolean;
     durationMin: string;
     durationHr: string;
     platformLabels: Partial<Record<Platform, string>>;
@@ -131,6 +143,7 @@ export function toCookbookHtmlRecipe(
   const units = options.units ?? defaultUnitSystem(options.language);
   // Untranslated text stays in the language it was saved in, and that decides which way the page reads.
   const translated = Boolean(translation?.ingredients?.length || translation?.instructions?.length);
+  const note = options.includeNote ? recipe.cook_note?.trim() : '';
   const contentLanguage = translated ? options.language : resolveRecipeSourceLanguage(recipe);
 
   return {
@@ -141,6 +154,8 @@ export function toCookbookHtmlRecipe(
     source: cookbookSourceLabel(recipe.original_url, recipe.platform, options.platformLabels),
     servingsLabel: options.servingsLabel,
     ...(options.nutritionLabel ? { nutritionLabel: options.nutritionLabel } : {}),
+    ...(options.ownVersionLabel && isOwnVersion(recipe) ? { ownVersionLabel: options.ownVersionLabel } : {}),
+    ...(note ? { note } : {}),
     timeLabel: formatRecipeDuration(recipe.estimated_time_minutes ?? 0, {
       minutes: options.durationMin,
       hours: options.durationHr,
@@ -164,6 +179,8 @@ export function toCookbookHtmlRecipe(
 /** Everything a book is made of, already in the reader's words: what `buildCookbookHtml` lays out. */
 export type CookbookBook = {
   title: string;
+  /** The cook's name on the cover. Absent = the cover has none. */
+  byline?: CookbookByline;
   recipes: CookbookHtmlRecipe[];
   language: string;
   rtl: boolean;
@@ -172,6 +189,43 @@ export type CookbookBook = {
   /** Leave the photos out (saves ink): no photo and no placeholder, the title starts the page. */
   hideImages?: boolean;
 };
+
+/** Extra styles for what the cook added. Left out of a book without any, so it prints as it always did. */
+const BYLINE_CSS = `
+  .cover-byline {
+    margin: 0 0 14px;
+    font-size: 18px;
+    line-height: 1.4;
+    font-weight: 500;
+    color: #4E4760;
+  }
+  .cover-title, .cover-byline { overflow-wrap: anywhere; }`;
+
+const NOTE_LINE = 18;
+const NOTE_GAP = 18;
+const NOTE_CSS = `
+  .note {
+    display: block;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin: 0 0 ${NOTE_GAP}px;
+    border-inline-start: 2px solid #C9BEDD;
+    padding-inline-start: 10px;
+    font-size: 13px;
+    line-height: ${NOTE_LINE}px;
+    color: #4E4760;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .meta:has(+ .note) { margin-bottom: 10px; }
+  /* No photo to give way to the note: the rows sit a little closer, so the note doesn't start another page. */
+  .no-photo .row { padding: 3px 0; line-height: 1.4; }`;
+
+/** About how many lines a note takes. Counts on the high side: full-width characters and emoji take two. */
+function noteLines(note: string): number {
+  const width = Array.from(note).reduce((sum, char) => sum + ((char.codePointAt(0) ?? 0) > 0x2e7f ? 2 : 1), 2);
+  return Math.ceil(width / 66);
+}
 
 export function buildCookbookHtml(options: CookbookBook): string {
   const dir = options.rtl ? 'rtl' : 'ltr';
@@ -185,6 +239,8 @@ export function buildCookbookHtml(options: CookbookBook): string {
       }),
     )
     .join('');
+  const byline = options.byline?.name.trim() ? options.byline : null;
+  const ownCss = (byline ? BYLINE_CSS : '') + (options.recipes.some((recipe) => recipe.note?.trim()) ? NOTE_CSS : '');
 
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(options.language)}" dir="${dir}">
@@ -330,7 +386,7 @@ export function buildCookbookHtml(options: CookbookBook): string {
     color: #7B6B9A;
     font-weight: 700;
     margin-inline-end: 8px;
-  }
+  }${ownCss}
   @media print {
     .cover, .recipe { min-height: 100vh; }
   }
@@ -344,7 +400,7 @@ export function buildCookbookHtml(options: CookbookBook): string {
     <div class="cover-inner">
       ${COOKIE_SVG}
       <p class="brand">${escapeHtml(options.copy.brand)}</p>
-      <h1 class="cover-title">${escapeHtml(options.title)}</h1>
+      <h1 class="cover-title">${escapeHtml(options.title)}</h1>${byline ? renderByline(byline) : ''}
       <p class="cover-count">${escapeHtml(options.copy.recipeCount)}</p>
     </div>
   </section>
@@ -353,17 +409,29 @@ export function buildCookbookHtml(options: CookbookBook): string {
 </html>`;
 }
 
+/** `bdi`: a Hebrew name in an English book, or the other way round, reads right without moving the words around it. */
+function renderByline({ before, name, after }: CookbookByline): string {
+  return `
+      <p class="cover-byline">${escapeHtml(before)}<bdi dir="auto">${escapeHtml(name.trim())}</bdi>${escapeHtml(after)}</p>`;
+}
+
+/** The photo's height. It gives up as much as the note takes, so a note never pushes a recipe onto another page. */
+const PHOTO_PX = { photo: 220, placeholder: 160 } as const;
+
 function renderRecipePage(
   recipe: CookbookHtmlRecipe,
   index: number,
   copy: CookbookHtmlCopy,
   book: { hideImages: boolean; bookLanguage: string; bookDir: 'ltr' | 'rtl' },
 ): string {
+  const noteText = recipe.note?.trim() ?? '';
+  const noteHeight = noteText ? noteLines(noteText) * NOTE_LINE + NOTE_GAP : 0;
+  const height = (full: number) => (noteHeight ? ` style="height: ${Math.max(full - noteHeight, 80)}px"` : '');
   const image = book.hideImages
     ? ''
     : recipe.imageDataUri
-      ? `<img class="hero" src="${escapeHtml(recipe.imageDataUri)}" alt="" />`
-      : `<div class="hero-fallback" data-cookbook-fallback="image">${PLACEHOLDER_SVG}</div>`;
+      ? `<img class="hero" src="${escapeHtml(recipe.imageDataUri)}" alt=""${height(PHOTO_PX.photo)} />`
+      : `<div class="hero-fallback" data-cookbook-fallback="image"${height(PHOTO_PX.placeholder)}>${PLACEHOLDER_SVG}</div>`;
   // Only said when it differs from the book, so a book in one language reads exactly as before.
   const lang =
     recipe.lang && recipe.lang !== book.bookLanguage ? ` lang="${escapeHtml(recipe.lang)}"` : '';
@@ -371,12 +439,14 @@ function renderRecipePage(
   const source = recipe.source
     ? `<p class="source">${escapeHtml(recipe.source)}</p>`
     : '';
-  const metaBits = [recipe.servingsLabel, recipe.timeLabel].filter(Boolean);
+  const metaBits = [recipe.servingsLabel, recipe.timeLabel, recipe.ownVersionLabel].filter(Boolean);
   const nutrition = recipe.nutritionLabel?.trim()
     ? `<p class="meta nutrition">${escapeHtml(recipe.nutritionLabel.trim())}</p>`
     : '';
   const meta =
     (metaBits.length ? `<p class="meta">${escapeHtml(metaBits.join(' · '))}</p>` : '') + nutrition;
+  // In its own direction, whatever the recipe's is.
+  const note = noteText ? `\n    <bdi class="note" dir="auto">“${escapeHtml(noteText)}”</bdi>` : '';
   const ingredients = recipe.ingredients
     .map((item) => {
       const amount = item.amount.trim()
@@ -393,11 +463,11 @@ function renderRecipePage(
     )
     .join('');
 
-  return `<section class="recipe" data-cookbook-page="recipe" data-recipe-index="${index}"${lang}${dir}>
+  return `<section class="recipe${noteText && book.hideImages ? ' no-photo' : ''}" data-cookbook-page="recipe" data-recipe-index="${index}"${lang}${dir}>
     ${image}
     <h1 class="recipe-title">${escapeHtml(recipe.title)}</h1>
     ${source}
-    ${meta}
+    ${meta}${note}
     <div class="columns">
       <div class="col-ingredients">
         <h2>${escapeHtml(copy.ingredientsHeading)}</h2>

@@ -2,6 +2,7 @@
 import { persistQueryClientRestore, persistQueryClientSave } from '@tanstack/react-query-persist-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { applyQuickFilters } from '@shared/lib/recipeListQuery';
 import type { Recipe } from '@shared/types/recipe';
 
 import {
@@ -252,6 +253,14 @@ describe('the file', () => {
     await persistQueryClientRestore(options);
     expect(ids(library())).toEqual(['a']);
     expect(savedRecipe(ME, 'new')?.title).toBe('Recipe new');
+  });
+
+  it('keeps what marks a recipe as your version, so the Library can be filtered by it offline (PIN-239)', async () => {
+    keep([recipe('a'), recipe('b', { own_version: true }), recipe('c', { kitchen_adapted_summary: 'Dairy-free' })]);
+    await saveNow();
+    queryClient.clear();
+    await persistQueryClientRestore(options);
+    expect(applyQuickFilters(library()?.recipes ?? [], ['ownVersion']).map((row) => row.id)).toEqual(['b', 'c']);
   });
 
   it('is gone after signing out', async () => {

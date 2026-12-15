@@ -40,9 +40,12 @@ export type CookbookBuildState =
 
 export type CookbookBuildInput = {
   title: string;
+  /** The name on the cover. Empty: none. */
+  cookName: string;
   recipes: Recipe[];
   pageSize: CookbookPageSize;
   includePhotos: boolean;
+  includeNotes: boolean;
 };
 
 type Deps = {
@@ -117,6 +120,7 @@ export function useCookbookBuild(deps: Partial<Deps> = {}) {
     (input: CookbookBuildInput, images: (string | null)[]): CookbookBook =>
       buildCookbookBook({
         title: input.title,
+        cookName: input.cookName,
         recipes: input.recipes,
         images,
         language,
@@ -124,6 +128,7 @@ export function useCookbookBuild(deps: Partial<Deps> = {}) {
         units,
         pageSize: input.pageSize,
         includePhotos: input.includePhotos,
+        includeNotes: input.includeNotes,
         t,
       }),
     [language, system, t, units],
@@ -207,6 +212,7 @@ export function useCookbookBuild(deps: Partial<Deps> = {}) {
 
       const document = buildCookbookDocument({
         title: input.title,
+        cookName: input.cookName,
         recipes: input.recipes,
         images,
         language,
@@ -214,6 +220,7 @@ export function useCookbookBuild(deps: Partial<Deps> = {}) {
         units,
         pageSize: input.pageSize,
         includePhotos: input.includePhotos,
+        includeNotes: input.includeNotes,
         t,
       });
       const ready = await preparePrintFrame(document, { signal: abort.signal });

@@ -164,6 +164,31 @@ test("picks recipes, orders them, and downloads the PDF, with a placeholder for 
   await expect(page.getByLabel("Cookbook title")).toHaveValue("Family favourites");
 });
 
+test("the cook's name goes on the cover, and their notes print unless left out", async ({ page }) => {
+  await signIn(page, [
+    { title: "Lemon Pasta", cookedDaysAgo: 2, cookNote: "פחות מלח", createdSecondsAgo: 1 },
+    { title: "Green Salad", createdSecondsAgo: 2 },
+  ]);
+  const books = await stubPdfServer(page);
+  await page.goto("/app/cookbook");
+  await pick(page, "Green Salad");
+  await expect(page.getByRole("switch", { name: "Your notes" })).toHaveCount(0);
+  await pick(page, "Lemon Pasta");
+  await page.getByLabel("Your name on the cover").fill("Dana & Omer");
+  await expect(page.getByTestId("cookbook-cover-preview")).toContainText("From the kitchen of Dana & Omer");
+
+  await page.getByRole("button", { name: "Create PDF" }).click();
+  const done = page.getByRole("dialog", { name: "Cookbook created" });
+  await done.getByRole("button", { name: "Done" }).click();
+  expect(books[0]!.byline).toEqual({ before: "From the kitchen of ", name: "Dana & Omer", after: "" });
+  expect(books[0]!.recipes.map((recipe) => recipe.note)).toEqual([undefined, "פחות מלח"]);
+
+  await page.getByRole("switch", { name: "Your notes" }).click();
+  await page.getByRole("button", { name: "Create PDF" }).click();
+  await expect(done).toBeVisible();
+  expect(books[1]!.recipes.map((recipe) => recipe.note)).toEqual([undefined, undefined]);
+});
+
 test("when the server can't make the file, the book can still be printed, photos and all", async ({ page }) => {
   // No stand-in: the real route checks the sign-in and the book, then says it has no browser here.
   await signIn(page);

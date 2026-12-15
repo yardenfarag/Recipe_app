@@ -34,9 +34,12 @@ export function moveInBook(ids: string[], from: number, to: number): string[] {
 export type CookbookDraft = {
   /** Null while it is still the default title, so the default follows the app's language. */
   title: string | null;
+  /** The name on the cover; empty for none. Null while it is still the suggested one. */
+  cookName: string | null;
   ids: string[];
   pageSize: CookbookPageSize;
   includePhotos: boolean;
+  includeNotes: boolean;
 };
 
 const DRAFT_KEY = "pinch:cookbookDraft";
@@ -53,9 +56,11 @@ export function readDraft(storage: Pick<Storage, "getItem"> | null = safeSession
     if (!Array.isArray(value.ids)) return null;
     return {
       title: typeof value.title === "string" ? value.title : null,
+      cookName: typeof value.cookName === "string" ? value.cookName : null,
       ids: value.ids.filter((id): id is string => typeof id === "string"),
       pageSize: value.pageSize === "letter" ? "letter" : "a4",
       includePhotos: value.includePhotos !== false,
+      includeNotes: value.includeNotes !== false,
     };
   } catch {
     return null;
