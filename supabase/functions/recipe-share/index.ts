@@ -1,8 +1,9 @@
 import { handler, HttpError } from '../_shared/core/handler.ts';
 import { createAuthedSupabase } from '../_shared/core/supabaseAdmin.ts';
-import { claimShare, createShare } from '../_shared/recipes/recipeShareActions.ts';
+import { claimShare, createShare, shareStatus } from '../_shared/recipes/recipeShareActions.ts';
 import { parseShareRequest } from '../_shared/recipes/recipeShareRequest.ts';
 import { publicSnapshot, type RecipeSnapshot } from '../_shared/recipes/recipeShareSnapshot.ts';
+import { publicVersion, readShareChoice } from '../_shared/recipes/shareVersion.ts';
 
 const failed = (status: number, error: string, code?: string) =>
   HttpError.legacy(status, error, code ? { code } : {});
@@ -11,7 +12,11 @@ const missingToken = failed(400, 'Missing token', 'share_not_found');
 const shareFailed = (error: string) => failed(500, error, 'share_failed');
 
 /**
- * POST { action: 'create' | 'get' | 'claim' | 'revoke' | 'status', recipe_id?, token? }
+ * POST { action: 'create' | 'get' | 'claim' | 'revoke' | 'status', recipe_id?, token?, version? }
+ *
+ * PIN-238 (ADR 042): `create` takes `version: { swaps: boolean, name: string | null }`, what the cook lets the page show
+ * about their own version. `status` answers `version: { swaps, choice } | null` to show them first. `get` answers
+ * `version: { swaps, name? }` beside `recipe`. All three are optional: older apps neither send nor read them.
  *
  * Failures keep the old { error, code? } shape (ADR 024). Codes (the app's words for them are in
  * shared/lib/serverErrors.ts): server_misconfigured, auth_required, share_not_found, share_unavailable,
@@ -56,6 +61,7 @@ handler(
         status: 'ok',
         token: data.token,
         recipe: publicSnapshot(data.snapshot as unknown as RecipeSnapshot),
+        version: publicVersion(data.snapshot),
       };
     }
 
@@ -90,28 +96,15 @@ handler(
       return { status: 'ok', revoked: data?.length ?? 0 };
     }
 
-    // Whether the sharer has a live link for this recipe. Not called by the app today: kept with
-    // `revoke` so a "Stop sharing" button can be added without backend work (PIN-110).
     if (action === 'status') {
       const recipeId = typeof body.recipe_id === 'string' ? body.recipe_id.trim() : '';
       if (!recipeId) throw failed(400, 'Missing recipe_id');
-      const { data, error } = await admin
-        .from('recipe_shares')
-        .select('token')
-        .eq('created_by', user.id)
-        .eq('source_recipe_id', recipeId)
-        .is('revoked_at', null)
-        .limit(1);
-      if (error) {
-        console.error('recipe-share status failed:', error);
-        throw shareFailed('Could not load share status');
-      }
-      return { status: 'ok', shared: (data?.length ?? 0) > 0 };
+      return await shareStatus(admin, authed, user.id, recipeId);
     }
 
     if (action === 'create') {
       const recipeId = typeof body.recipe_id === 'string' ? body.recipe_id.trim() : '';
-      return await createShare(admin, authed, user.id, recipeId);
+      return await createShare(admin, authed, user.id, recipeId, readShareChoice(body.version));
     }
 
     // claim

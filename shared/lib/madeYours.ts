@@ -8,14 +8,13 @@
 import type { TFunction } from 'i18next';
 
 import { findAvoidMatches, type AvoidHit } from './avoidList';
-import { groupByHeading, ingredientHeadings } from './ingredientParts';
+import { inPhrase, pairIngredients, sameIngredient, type IngredientSwap } from './ingredientSwaps';
 import { resolveRecipeSourceLanguage } from './recipeSourceLanguage';
 import { keptOriginalLanguage } from './keptOriginal';
 import type { MeasurementSystem } from './convertMeasurement';
 import type { KitchenDietKey, KitchenProfile, KitchenTweak } from './kitchenProfile';
 import { tweaksFor } from './noteTweaks';
-import { foodWords, pantryMatcher } from './pantry';
-import { ingredientKey } from './remixDiff';
+import { pantryMatcher } from './pantry';
 import type { Ingredient, Recipe } from '../types/recipe';
 
 /** Why an ingredient changed. `diet` is a diet key, the others name a food. */
@@ -23,8 +22,8 @@ export type SwapReason =
   | { kind: 'diet'; diet: KitchenDietKey }
   | { kind: 'allergy' | 'dislike'; hit: Pick<AvoidHit, 'item' | 'allergen'> };
 
-/** One ingredient that became another. `to` null: it was left out. */
-export type Swap = { from: string; to: string | null; because: SwapReason | null };
+/** One ingredient that became another, and why. The reason is for this cook only: a shared recipe never has it. */
+export type Swap = IngredientSwap & { because: SwapReason | null };
 
 export type MadeYoursItem =
   | { kind: 'servings'; count: number }
@@ -45,19 +44,6 @@ const DIET_AVOIDS: Partial<Record<KitchenDietKey, KitchenProfile['allergies']>> 
   kosher: ['shellfish'],
 };
 
-/** Words about how an ingredient is cut or bought: a rename that only adds one is not a swap. */
-const PREPARATION = new Set([
-  'fresh', 'freshly', 'chopped', 'minced', 'diced', 'sliced', 'grated', 'ground', 'large', 'small', 'medium', 'finely',
-  'roughly', 'peeled', 'crushed', 'optional', 'to', 'taste', 'for', 'serving', 'garnish', 'room', 'temperature', 'melted',
-  'softened', 'and', 'or', 'of', 'about',
-]);
-
-const plain = (name: string) => foodWords(name).filter((word) => !PREPARATION.has(word)).sort().join(' ');
-
-function sameIngredient(a: string, b: string): boolean {
-  return ingredientKey(a) === ingredientKey(b) || (plain(a) !== '' && plain(a) === plain(b));
-}
-
 /** Each ingredient once: a recipe in parts lists butter for the dough and again for the sauce. */
 function onceEach(ingredients: Ingredient[]): Ingredient[] {
   return ingredients.filter((ingredient, index) => !ingredients.slice(0, index).some((other) => sameIngredient(other.name, ingredient.name)));
@@ -73,70 +59,9 @@ function reasonFor(name: string, profile: KitchenProfile): SwapReason | null {
   return diet ? { kind: 'diet', diet } : null;
 }
 
-/**
- * Which ingredients became which. Adapting keeps the list's order, so between two ingredients that stayed, the first
- * one gone goes with the first one new ("cream" → "coconut milk"). Extra new ones are not listed: they are additions,
- * not something the cook has to unlearn.
- *
- * A recipe in parts is compared part by part, since butter may go from the sauce and stay in the dough. The same swap
- * in two parts is listed once.
- */
+/** Which ingredients became which (pairIngredients), each with the reason this cook has for it. */
 export function pairSwaps(before: Ingredient[], after: Ingredient[], profile: KitchenProfile): Swap[] {
-  const partsOf = (list: Ingredient[]) => groupByHeading(list, ingredientHeadings(list));
-  const oldParts = partsOf(before);
-  const newParts = partsOf(after);
-  const sameParts =
-    oldParts.length > 1 &&
-    oldParts.length === newParts.length &&
-    oldParts.every(({ heading }, index) => ingredientKey(heading ?? '') === ingredientKey(newParts[index].heading ?? ''));
-  // Put under headings since: pairing goes by place, so it only holds when the rows kept their order.
-  if (!sameParts && oldParts.length !== newParts.length && !keptOrder(before, after)) return [];
-  if (!sameParts) return pairInOrder(before, after, (name) => after.some((other) => sameIngredient(other.name, name)), profile);
-
-  const count = (list: Ingredient[], name: string) => list.filter((other) => sameIngredient(other.name, name)).length;
-  const moved = (name: string) => count(after, name) >= count(before, name);
-  const all = oldParts.flatMap(({ rows }, index) =>
-    pairInOrder(rows.map(({ row }) => row), newParts[index].rows.map(({ row }) => row), moved, profile),
-  );
-  const same = (a: string | null, b: string | null) => a === b || (a !== null && b !== null && sameIngredient(a, b));
-  return all.filter((swap, index) => !all.slice(0, index).some((other) => same(other.from, swap.from) && same(other.to, swap.to)));
-}
-
-/** Whether the ingredients both lists have come in the same order. */
-function keptOrder(before: Ingredient[], after: Ingredient[]): boolean {
-  const kept = (list: Ingredient[], other: Ingredient[]) =>
-    list.filter(({ name }) => other.some((ingredient) => sameIngredient(ingredient.name, name)));
-  const old = kept(before, after);
-  const now = kept(after, before);
-  return old.length === now.length && old.every(({ name }, index) => sameIngredient(name, now[index].name));
-}
-
-function pairInOrder(before: Ingredient[], after: Ingredient[], moved: (name: string) => boolean, profile: KitchenProfile): Swap[] {
-  const swaps: Swap[] = [];
-  let gone: string[] = [];
-  let next = 0;
-  const flush = (added: string[]) => {
-    gone.forEach((from, index) => swaps.push({ from, to: added[index] ?? null, because: reasonFor(from, profile) }));
-    gone = [];
-  };
-  for (const { name } of before) {
-    const at = after.findIndex((ingredient, index) => index >= next && sameIngredient(ingredient.name, name));
-    if (at === -1) {
-      // Listed somewhere else in the new recipe, so it moved. It didn't go away.
-      if (!moved(name)) gone.push(name);
-      continue;
-    }
-    const added = after.slice(next, at).filter(({ name: other }) => !before.some((ingredient) => sameIngredient(ingredient.name, other)));
-    flush(added.map((ingredient) => ingredient.name));
-    next = at + 1;
-  }
-  flush(
-    after
-      .slice(next)
-      .filter(({ name: other }) => !before.some((ingredient) => sameIngredient(ingredient.name, other)))
-      .map((ingredient) => ingredient.name),
-  );
-  return swaps;
+  return pairIngredients(before, after).map((swap) => ({ ...swap, because: reasonFor(swap.from, profile) }));
 }
 
 /** The swaps a kept original shows, or [] when it is in another language than the recipe is now. */
@@ -206,8 +131,6 @@ export function offersMakeItMine({ profile, recipe, justSaved }: Offer): boolean
 }
 
 // ── Words ────────────────────────────────────────────────────────────────────
-
-const inPhrase = (name: string) => (/^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLocaleLowerCase() + name.slice(1) : name);
 
 /** One item as a few words that can sit in a line: "for 2", "coconut milk instead of cream". */
 export function madeYoursText(item: MadeYoursItem, t: TFunction): string {

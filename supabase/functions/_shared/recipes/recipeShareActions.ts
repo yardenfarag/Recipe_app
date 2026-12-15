@@ -1,4 +1,4 @@
-/** recipe-share's `create` and `claim`. Failures keep the old `{ error, code }` bodies. */
+/** recipe-share's `create`, `status` and `claim`. Failures keep the old `{ error, code }` bodies. */
 import { HttpError } from '../core/httpError.ts';
 import { type Db, toJson } from '../core/supabaseAdmin.ts';
 import {
@@ -7,18 +7,23 @@ import {
   type RecipeSnapshot,
   snapshotFromRecipe,
 } from './recipeShareSnapshot.ts';
+import { isOwnVersion, recipeSwaps, type ShareChoice, shareVersion, storedChoice } from './shareVersion.ts';
 
 const shareFailed = (error: string) => HttpError.legacy(500, error, { code: 'share_failed' });
 
 /**
  * `create`: a link to one of the caller's saved recipes. Sharing again keeps the link and refreshes its copy.
  * `authed` reads the recipe under row level security, so only the owner can share it.
+ *
+ * `choice` is what the cook picked on the share step for their own version (PIN-238). Without one (an older app), a
+ * link that has a choice keeps it, and its swaps follow the recipe.
  */
 export async function createShare(
   admin: Db,
   authed: Db,
   userId: string,
   recipeId: string,
+  choice: ShareChoice | null = null,
 ): Promise<Record<string, unknown>> {
   if (!recipeId || recipeId.startsWith('guest-')) {
     throw HttpError.legacy(400, 'A saved recipe is required to share', { code: 'recipe_not_saved' });
@@ -38,7 +43,7 @@ export async function createShare(
 
   const { data: existing } = await admin
     .from('recipe_shares')
-    .select('token')
+    .select('token, snapshot')
     .eq('source_recipe_id', recipeId)
     .eq('created_by', userId)
     .is('revoked_at', null)
@@ -49,6 +54,8 @@ export async function createShare(
   let snapshot: RecipeSnapshot;
   try {
     snapshot = snapshotFromRecipe(recipe as Record<string, unknown>);
+    const version = shareVersion(recipe as Record<string, unknown>, choice ?? storedChoice(existing?.snapshot));
+    if (version) snapshot.version = version;
   } catch (err) {
     throw HttpError.legacy(400, err instanceof Error ? err.message : 'Invalid recipe', { code: 'recipe_invalid' });
   }
@@ -80,6 +87,48 @@ export async function createShare(
   }
 
   throw shareFailed('Could not create share');
+}
+
+/**
+ * `status`: whether the caller has a live link for this recipe and, when it is their own version, what sharing it can
+ * show: the swaps as the page would list them, and what they chose for the live link (null: nothing yet).
+ */
+export async function shareStatus(
+  admin: Db,
+  authed: Db,
+  userId: string,
+  recipeId: string,
+): Promise<Record<string, unknown>> {
+  const { data: link, error } = await admin
+    .from('recipe_shares')
+    .select('token, snapshot')
+    .eq('created_by', userId)
+    .eq('source_recipe_id', recipeId)
+    .is('revoked_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error('recipe-share status failed:', error);
+    throw shareFailed('Could not load share status');
+  }
+
+  const { data: recipe, error: recipeError } = await authed
+    .from('recipes')
+    .select('title, ingredients, instructions, source_language, extraction_source, own_version, kitchen_adapted_summary, kitchen_original')
+    .eq('id', recipeId)
+    .maybeSingle();
+  if (recipeError) {
+    console.error('recipe-share status recipe lookup failed:', recipeError);
+    throw shareFailed('Could not load recipe');
+  }
+
+  const own = recipe && isOwnVersion(recipe);
+  return {
+    status: 'ok',
+    shared: Boolean(link),
+    version: own ? { swaps: recipeSwaps(recipe), choice: storedChoice(link?.snapshot) } : null,
+  };
 }
 
 /**
