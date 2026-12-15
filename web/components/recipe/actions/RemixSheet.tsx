@@ -40,6 +40,7 @@ import {
   remixFailureOf,
   remixKey,
   remixKind,
+  remixNote,
   remixRequestOf,
   startRemix,
   takePayload,
@@ -80,8 +81,10 @@ type Props = {
   open: boolean;
   /** "Make it without these" or "Make it mine": run this request as soon as the sheet opens, and land on the result. */
   preset: string | null;
-  /** Which of the two the preset is. */
+  /** Which of these the preset is. */
   presetKind?: PresetKind;
+  /** The cook's note behind a preset of kind "note". */
+  presetNote?: string;
   /** The reader's allergies, added to every remix so an adapted recipe never brings one in. */
   allergies: string | null;
   /** A line under the result, such as the reminder to check labels. */
@@ -91,10 +94,10 @@ type Props = {
   system?: MeasurementSystem;
   onClose: () => void;
   /**
-   * Saves the version; `kind` says whether it is a remix or an adaptation to the kitchen. Throws when saving failed;
-   * the sheet stays open and says so.
+   * Saves the version; `kind` says whether it is a remix or an adaptation to the kitchen, and `note` which note it came
+   * from. Throws when saving failed; the sheet stays open and says so.
    */
-  onApply: (result: TransformedRecipePayload, variant: RecipeVariantKey, kind: RemixRequest["kind"]) => Promise<void>;
+  onApply: (result: TransformedRecipePayload, variant: RecipeVariantKey, kind: RemixRequest["kind"], note?: string) => Promise<void>;
   onOutOfCredits: (needed?: number) => void;
 };
 
@@ -124,6 +127,7 @@ export function RemixSheet(props: Props) {
 function Body({
   preset,
   presetKind = "fix",
+  presetNote,
   allergies,
   notice,
   display,
@@ -162,8 +166,9 @@ function Body({
     if (!preset || started.current) return;
     started.current = true;
     const current = getRemixJob(key);
-    if (current?.status === "running" || (current?.status === "done" && remixKind(key) === presetKind)) return;
-    void startRemix(display, { kind: presetKind, instruction: preset }, allergies);
+    const waits = current?.status === "done" && remixKind(key) === presetKind && remixNote(key) === presetNote;
+    if (current?.status === "running" || waits) return;
+    void startRemix(display, { kind: presetKind, instruction: preset, note: presetNote }, allergies);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
 
@@ -227,7 +232,8 @@ function Body({
     setSaveError(null);
     onLock(true);
     try {
-      await onApply(takePayload(take), variant, kind);
+      const from = remixNote(key);
+      await (from ? onApply(takePayload(take), variant, kind, from) : onApply(takePayload(take), variant, kind));
       onLock(false);
       clearRemixJob(key);
       onClose();
@@ -238,7 +244,7 @@ function Body({
     }
   }
 
-  const title = kind === "fix" ? t("avoid.makeWithout") : kind === "mine" ? t("madeYours.makeMine") : t("recipe.remixTitle");
+  const title = kind === "fix" ? t("avoid.makeWithout") : kind === "mine" ? t("madeYours.makeMine") : kind === "note" ? t("madeYours.noteYes") : t("recipe.remixTitle");
   // One take with nothing to choose between (a preset, or a server before PIN-204) opens straight away. A remix's takes stay a list, even of one, since more may still come (PIN-206).
   const single = takes?.length === 1 && !moreComing && (kind !== "remix" || !takes[0].name);
   const take = takes ? (single ? takes[0] : takes.find((candidate) => candidate.id === openTake)) : undefined;
@@ -327,7 +333,7 @@ function Body({
             <div role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm">
               <p className="font-medium text-danger">{t(...remixFailureMessage(failure.reason))}</p>
               {failure.reason === "timeout" ? (
-                <Button variant="link" className="mt-1.5 -ms-1" trackId="recipe.remix.try_again" onClick={() => run(remixRequestOf(job, kind))}>
+                <Button variant="link" className="mt-1.5 -ms-1" trackId="recipe.remix.try_again" onClick={() => run(remixRequestOf(job, kind, remixNote(key)))}>
                   {t("recipe.remixTryAgain")}
                 </Button>
               ) : failure.reason !== "limit" ? (

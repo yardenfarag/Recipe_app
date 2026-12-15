@@ -19,6 +19,8 @@ export type RecipeDialog =
   | { kind: "fix" }
   /** "Make it mine": the same sheet, starting at once with the cook's whole kitchen profile. */
   | { kind: "mine" }
+  /** The same sheet again, starting at once with what the cook's note asks for (PIN-237). */
+  | { kind: "fromNote"; note: string; instruction: string }
   | { kind: "translate" }
   | { kind: "tags" }
   | { kind: "collection" }

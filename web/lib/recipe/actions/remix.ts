@@ -16,11 +16,14 @@ import { logTap } from "@/lib/activity/activityLog";
 export type RemixRequest =
   /** A style from the list, or the reader's own words, with their allergies added (as on mobile). */
   | { kind: "remix"; variant: RecipeVariantKey; instruction?: string }
-  /** "Make it without these" and "Make it mine": a complete request, sent as it is. */
-  | { kind: PresetKind; instruction: string };
+  /** "Make it without these", "Make it mine" and a note's update: a complete request, sent as it is. `note`: that note. */
+  | { kind: PresetKind; instruction: string; note?: string };
 
-/** A request that starts by itself: without what the cook avoids, or fitted to their whole kitchen profile. */
-export type PresetKind = "fix" | "mine";
+/**
+ * A request that starts by itself: without what the cook avoids, fitted to their whole kitchen profile, or doing what
+ * their note says (PIN-237).
+ */
+export type PresetKind = "fix" | "mine" | "note";
 
 /**
  * Why a remix failed. `limit`: the recipe's free remixes are used up. `unrelated`: the request isn't about this
@@ -70,6 +73,8 @@ export function remixKey(display: RecipeDisplay): string {
  * store, in memory like it, so a job the cook left and came back to is still applied the right way.
  */
 const kinds = new Map<string, RemixRequest["kind"]>();
+/** The note behind each recipe's job, when it came from one. */
+const notes = new Map<string, string>();
 
 /**
  * Starts this recipe's remix as a job the cook can leave (PIN-204), or returns the one already running. The job
@@ -78,7 +83,11 @@ const kinds = new Map<string, RemixRequest["kind"]>();
 export function startRemix(display: RecipeDisplay, request: RemixRequest, allergies: string | null): Promise<RemixJob> {
   const key = remixKey(display);
   const joining = getRemixJob(key)?.status === "running";
-  if (!joining) kinds.set(key, request.kind);
+  if (!joining) {
+    kinds.set(key, request.kind);
+    if (request.kind !== "remix" && request.note) notes.set(key, request.note);
+    else notes.delete(key);
+  }
   const variant = request.kind !== "remix" ? "custom" : request.variant;
   const words = request.instruction?.trim() || undefined;
   const job = startRemixJob(key, { variant, instruction: words }, (onTakes) => requestRemix(display, request, allergies, onTakes));
@@ -105,9 +114,14 @@ export function remixKind(key: string): RemixRequest["kind"] {
   return kinds.get(key) ?? "remix";
 }
 
+/** The note the job kept under `key` works into the recipe, if it came from one. */
+export function remixNote(key: string): string | undefined {
+  return notes.get(key);
+}
+
 /** The request that made a job, for "Try again". */
-export function remixRequestOf(job: RemixJob, kind: RemixRequest["kind"]): RemixRequest {
-  if (kind !== "remix") return { kind, instruction: job.request.instruction ?? "" };
+export function remixRequestOf(job: RemixJob, kind: RemixRequest["kind"], note?: string): RemixRequest {
+  if (kind !== "remix") return { kind, instruction: job.request.instruction ?? "", ...(note ? { note } : {}) };
   return job.request.instruction
     ? { kind: "remix", variant: job.request.variant, instruction: job.request.instruction }
     : { kind: "remix", variant: job.request.variant };

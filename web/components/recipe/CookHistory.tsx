@@ -1,17 +1,20 @@
 "use client";
 
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { cookCountOf } from "@shared/lib/cooks";
 import { formatCookedDate } from "@shared/lib/formatCookedDate";
+import { noteIsInRecipe } from "@shared/lib/noteUpdate";
 import type { Recipe } from "@shared/types/recipe";
 
 import { useLanguage } from "@/components/LanguageProvider";
+import { cn } from "@/lib/cn";
 
 /**
  * The cook's own history with a recipe, near its title: their photo, how often and when they cooked it, and the note
- * they left themselves. Pressing it edits the note. Nothing before the first cook.
+ * they left themselves. A note the recipe was updated from says so, or the cook would do it twice (PIN-237). Pressing
+ * it edits the note. Nothing before the first cook.
  */
 export function CookHistory({ recipe, photoUrl, onEditNote }: { recipe: Recipe; photoUrl: string | null; onEditNote: () => void }) {
   const { t } = useTranslation();
@@ -19,6 +22,7 @@ export function CookHistory({ recipe, photoUrl, onEditNote }: { recipe: Recipe; 
   const date = recipe.last_cooked_at ? formatCookedDate(recipe.last_cooked_at, language) : "";
   if (!date) return null;
   const note = recipe.cook_note?.trim();
+  const done = noteIsInRecipe(note, recipe.kitchen_original);
 
   return (
     <button
@@ -40,9 +44,17 @@ export function CookHistory({ recipe, photoUrl, onEditNote }: { recipe: Recipe; 
         <span className="font-semibold text-text">{t("recipe.cookedTimes", { count: cookCountOf(recipe) })}</span>
         <span className="text-muted"> · {t("recipe.cookedOn", { date })}</span>
         {note ? (
-          <bdi dir="auto" className="mt-0.5 block text-start text-[15px] text-pretty text-text italic [overflow-wrap:anywhere]">
-            “{note}”
-          </bdi>
+          <>
+            <bdi dir="auto" className={cn("mt-0.5 block text-start text-[15px] text-pretty italic [overflow-wrap:anywhere]", done ? "text-muted" : "text-text")}>
+              “{note}”
+            </bdi>
+            {done ? (
+              <span data-testid="note-in-recipe" className="mt-0.5 flex items-center gap-1.5 font-semibold text-primary-text">
+                <Check aria-hidden className="h-4 w-4 shrink-0" />
+                {t("madeYours.noteInRecipe")}
+              </span>
+            ) : null}
+          </>
         ) : (
           <span className="mt-0.5 block font-semibold text-primary-text">{t("web.recipeActions.addNote")}</span>
         )}

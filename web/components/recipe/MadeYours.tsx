@@ -83,6 +83,7 @@ function Strip({
     servings: choices.servings,
     adapted: adapted !== null,
     swaps,
+    fromNote: Boolean(recipe.kitchen_original?.from_note),
     profile: kitchen,
     system: choices.system,
     homeNames,

@@ -9,6 +9,7 @@ import type { Ingredient, Recipe } from "@shared/types/recipe";
 import { EditTagsDialog } from "@/components/recipe/actions/EditTagsDialog";
 import { fakeActions } from "@/components/recipe/actions/fakeActions";
 import { MakeItYours } from "@/components/recipe/actions/MakeItYours";
+import { NoteUpdateDialog } from "@/components/recipe/actions/NoteUpdateDialog";
 import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
 import { SwapDialog } from "@/components/recipe/actions/SwapDialog";
 import { addRecipeActionStrings } from "@/components/recipe/actions/testStrings";
@@ -240,6 +241,15 @@ describe("RemixSheet", () => {
     await waitFor(() => expect(onApply).toHaveBeenCalledWith(result, "custom", "mine"));
   });
 
+  it("a note's version hands the note back with it (PIN-237)", async () => {
+    remixLib.transformRecipe.mockResolvedValue({ status: "ok", recipe: result });
+    const onApply = vi.fn().mockResolvedValue(undefined);
+    wrap(sheet({ preset: "Make it without milk", presetKind: "note", presetNote: "no milk", onApply }));
+    expect(screen.getByRole("dialog", { name: "Update my recipe" })).toBeDefined();
+    fireEvent.click(await screen.findByRole("button", { name: "Use this one" }));
+    await waitFor(() => expect(onApply).toHaveBeenCalledWith(result, "custom", "note", "no milk"));
+  });
+
   it("compares a take with the original, switching sides on a phone, and goes back to all takes", async () => {
     remixLib.transformRecipe.mockResolvedValue(takes);
     wrap(sheet());
@@ -357,6 +367,60 @@ describe("RemixSheet", () => {
     expect(getRemixJob("r1")).toBeUndefined();
     await act(async () => resolve(takes));
     expect(getRemixJob("r1")).toBeUndefined();
+  });
+});
+
+describe("NoteUpdateDialog", () => {
+  const before = { name: "milk", quantity: 1, unit: "cup" };
+  const amounts = { kind: "amounts" as const, changes: [{ before, after: { ...before, quantity: 0.75 } }], ingredients: [], instructions: [] };
+  const asked = (patch: Partial<React.ComponentProps<typeof NoteUpdateDialog>> = {}) => {
+    const props = {
+      update: amounts,
+      open: true,
+      reading: { system: "original" as const, units: "metric" as const, language: "en" as const, ownServings: 2, servings: 2 },
+      onSave: vi.fn().mockResolvedValue(undefined),
+      onSeeVersion: vi.fn(),
+      onDecline: vi.fn(),
+      onClose: vi.fn(),
+      ...patch,
+    };
+    wrap(<NoteUpdateDialog {...props} />);
+    return props;
+  };
+
+  it("shows the exact new amount, and saves it only after a yes", async () => {
+    const props = asked();
+    expect(screen.getByTestId("note-changes").textContent).toBe("Milk: ¾ cup instead of 1 cup");
+    expect(props.onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Update my recipe" }));
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
+    expect(props.onSave).toHaveBeenCalledOnce();
+    expect(props.onDecline).not.toHaveBeenCalled();
+  });
+
+  it("a no, or closing it, is a no to this note", () => {
+    const props = asked();
+    fireEvent.click(screen.getByRole("button", { name: "Leave it as it is" }));
+    expect(props.onDecline).toHaveBeenCalledOnce();
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onSave).not.toHaveBeenCalled();
+  });
+
+  it("stays open and says why when saving fails", async () => {
+    const props = asked({ onSave: vi.fn().mockRejectedValue(new Error("offline")) });
+    fireEvent.click(screen.getByRole("button", { name: "Update my recipe" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t save the change");
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("leaving something out opens the version first", () => {
+    const update = { kind: "remix" as const, instruction: "Make it without milk" };
+    const props = asked({ update });
+    expect(screen.queryByTestId("note-changes")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See the new version" }));
+    expect(props.onSeeVersion).toHaveBeenCalledWith(update);
+    expect(props.onDecline).not.toHaveBeenCalled();
+    expect(props.onSave).not.toHaveBeenCalled();
   });
 });
 
