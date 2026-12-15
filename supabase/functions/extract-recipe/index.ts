@@ -827,6 +827,7 @@ async function extractRecipe(
       readMetadata = {
         ...(clip ? { video_prefetched: true } : {}),
         ...(ladder.videoAlongsideText ? { video_alongside_text: ladder.videoAlongsideText } : {}),
+        ...(ladder.unfinishedText ? { unfinished_text: ladder.unfinishedText } : {}),
       };
       llmRecipe = ladder.recipe;
       source = ladder.source;

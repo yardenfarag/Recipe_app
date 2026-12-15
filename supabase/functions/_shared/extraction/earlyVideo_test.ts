@@ -7,7 +7,14 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 
 import { downloadsVideoEarly, readsVideoAlongsideText } from '../llm/jev.ts';
-import { beginVideoDownload, type ExtractInput, extractRecipeWithLadder } from './recipeExtraction.ts';
+import {
+  beginVideoDownload,
+  buildTextContext,
+  type ExtractInput,
+  extractRecipeWithLadder,
+  type LlmRecipe,
+  prefersVideoRecipe,
+} from './recipeExtraction.ts';
 import { prefetchVideo } from './videoInput.ts';
 import { videoMemory } from './videoMemory.ts';
 
@@ -255,4 +262,101 @@ Deno.test('with no early download the ladder fetches the clip itself, as before'
     assertEquals(clipDownloads(), 1);
     assertEquals(videoMemory.held, 0);
   });
+});
+
+// A caption that lists the ingredients and stops after a step or two (PIN-231): the text call says so itself.
+const STOPS_EARLY = { ...FULL, steps_finish_the_dish: false, missing_from_steps: 'the sauce, and putting it together' };
+const FROM_VIDEO = {
+  ...FULL,
+  instructions: [{ step: 1, text: 'Boil the pasta.' }, { step: 2, text: 'Stir it into the sauce.' }],
+};
+
+Deno.test('a text recipe whose steps stop early: the video is read, and its recipe used', async () => {
+  await withStubs(async ({ calls }) => {
+    const ladder = extractRecipeWithLadder(POST, { pendingVideo: beginVideoDownload(POST) });
+    await until(() => calls.length === 1, 'the text call was sent');
+    calls[0].answer(STOPS_EARLY);
+    await until(() => calls.length === 2, 'the video call was sent');
+    assertEquals(calls[1].kind, 'video');
+    calls[1].answer(FROM_VIDEO);
+    const result = await ladder;
+
+    assertEquals(result.source, 'video');
+    assertEquals(result.unfinishedText, 'video');
+    assertEquals(result.recipe.instructions.length, 2);
+    assertEquals(result.usages.length, 2);
+    assertEquals(videoMemory.held, 0);
+  });
+});
+
+Deno.test('a text recipe whose steps stop early is kept when the video gives nothing better', async () => {
+  await withStubs(async ({ calls }) => {
+    const ladder = extractRecipeWithLadder(POST, { pendingVideo: beginVideoDownload(POST) });
+    await until(() => calls.length === 1, 'the text call was sent');
+    calls[0].answer(STOPS_EARLY);
+    await until(() => calls.length === 2, 'the video call was sent');
+    calls[1].answer(PARTIAL);
+    const result = await ladder;
+
+    assertEquals(result.source, 'description');
+    assertEquals(result.unfinishedText, 'text');
+    assertEquals(result.recipe.title, FULL.title);
+    // The verdict is about this read, not part of the recipe.
+    assertEquals('steps_finish_the_dish' in result.recipe, false);
+    assertEquals('missing_from_steps' in result.recipe, false);
+  });
+});
+
+Deno.test('a text recipe whose steps stop early is kept when there is no time for the video', async () => {
+  await withStubs(async ({ calls }) => {
+    const ladder = extractRecipeWithLadder(POST, { deadlineAt: Date.now() + 20_000 });
+    await until(() => calls.length === 1, 'the text call was sent');
+    calls[0].answer(STOPS_EARLY);
+    const result = await ladder;
+
+    assertEquals(result.source, 'description');
+    assertEquals(result.unfinishedText, 'text');
+    assertEquals(calls.length, 1);
+  });
+});
+
+Deno.test('with nothing to watch, the text call is not asked about its steps', async () => {
+  await withStubs(async ({ calls }) => {
+    for (const input of [{ ...POST, videoUrl: undefined }, { ...POST, durationSeconds: 3_600 }]) {
+      const before = calls.length;
+      const ladder = extractRecipeWithLadder(input);
+      await until(() => calls.length === before + 1, 'the text call was sent');
+      calls[before].answer(STOPS_EARLY);
+      const result = await ladder;
+
+      assertEquals(result.source, 'description');
+      assertEquals(result.unfinishedText, undefined);
+      assertEquals(calls.length, before + 1);
+    }
+  });
+});
+
+Deno.test('the video replaces a written recipe only when it is whole and kept the ingredient list', () => {
+  const recipe = (ingredients: number, steps: number) => ({
+    ...FULL,
+    ingredients: Array.from({ length: ingredients }, () => ({ name: 'pasta' })),
+    instructions: Array.from({ length: steps }, (_, i) => ({ step: i + 1, text: 'Stir.' })),
+  }) as unknown as LlmRecipe;
+
+  assertEquals(prefersVideoRecipe(recipe(9, 8), recipe(10, 2)), true);
+  assertEquals(prefersVideoRecipe(recipe(6, 8), recipe(10, 2)), false);
+  assertEquals(prefersVideoRecipe(recipe(10, 0), recipe(10, 2)), false);
+  // The text had no steps at all: any answer with as many parts will do, as before.
+  assertEquals(prefersVideoRecipe(recipe(3, 4), recipe(10, 0)), true);
+});
+
+Deno.test("the creator's comment is read to the end, and other people's comments are cut short", () => {
+  const method = `${'Mix the dough. '.repeat(90)}Bake at 430°F for 18 minutes.`;
+  const context = buildTextContext(
+    { ...POST, topComments: [{ text: `${'So good! '.repeat(90)}THE END`, isCreator: false }, { text: method, isCreator: true }] },
+    { comments: true },
+  );
+  assert(context.includes("1. (from the video's creator) Mix the dough."));
+  assert(context.includes('Bake at 430°F for 18 minutes.'));
+  assertEquals(context.includes('THE END'), false);
 });

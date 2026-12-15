@@ -4,8 +4,8 @@
  *
  * The raw FetchError message carries the failing URL, the status and the provider's own error text,
  * which stay in the logs only (PIN-54). Each message here should tell the user what to do next:
- * retrying only helps for timeouts, rate limits and server errors. When a site refuses to send its
- * page, a screenshot of the recipe is the way around it.
+ * retrying only helps for timeouts, our providers' rate limits and server errors. When a site refuses to
+ * send its page, a screenshot of the recipe is the way around it.
  *
  * The app shows its own translation for the code (shared/lib/importErrors.ts) and falls back to
  * the message for a code it doesn't know, so add a code there when adding one here (PIN-153).
@@ -133,12 +133,10 @@ function webStatusInfo(status: number): FetchErrorInfo {
   if (status === 404 || status === 410) {
     return { code: 'page_gone', message: "That page doesn't exist anymore — check the link." };
   }
-  if (status === 429) {
-    return { code: 'site_busy', message: 'That site is busy right now — try again in a few minutes.' };
-  }
   if (status >= 500) {
     return { code: 'site_busy', message: 'That site is having trouble right now — try again later.' };
   }
+  // 429 lands here: the page reader was refused too (webRecipe.ts), so waiting is unlikely to help.
   return { code: 'site_blocked', message: `That site wouldn't send us the page. ${SCREENSHOT_HINT}` };
 }
 
