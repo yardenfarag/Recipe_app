@@ -357,6 +357,13 @@ test("made yours: the strip, its sheet, the swaps, the offer and the invite", as
         await page.locator("[data-track='recipe.made_yours.open']").click();
         await page.waitForTimeout(500);
         await page.screenshot({ path: `${OUT}/made-yours-sheet-${tag}.png` });
+        // Saving the note again asks whether to put it into the recipe (PIN-237).
+        await page.keyboard.press("Escape");
+        await page.getByTestId("cook-history").click();
+        await page.locator("[data-track='cooked_note.save']").click();
+        await page.getByTestId("note-changes").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${OUT}/made-yours-note-${tag}.png` });
         await page.goto(`/app/recipe/${plain}?justSaved=1`);
         await page.locator("[data-track='recipe.make_mine']").waitFor();
         await page.waitForTimeout(3500);

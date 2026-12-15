@@ -50,6 +50,9 @@ const h = vi.hoisted(() => {
     inviteClosed: vi.fn(async (_userId: string) => true),
     declined: [] as string[],
     declineTweak: vi.fn(async (_userId: string, _key: string) => undefined),
+    declinedNotes: [] as string[],
+    declineNote: vi.fn(async (_userId: string, _key: string) => undefined),
+    user: { id: 'user-1' } as { id: string } | null,
     library: [] as unknown[],
     tag: vi.fn(async () => undefined),
     addFromRecipe: vi.fn(() => ({ alreadyOnList: [] as string[], saved: Promise.resolve() })),
@@ -138,7 +141,8 @@ vi.mock('@/components/ui/Tile', () => ({ Tile: h.standIn('Tile', true), TileBadg
 vi.mock('@/components/ui/tokens', () => ({ KitIcon: () => null, Radii: {}, usePhotoColors: () => ({}) }));
 vi.mock('@/constants/theme', () => ({ RecipeReadingWidth: 720 }));
 
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: h.user }) }));
+vi.mock('@/lib/interactionLog', () => ({ logTap: vi.fn() }));
 vi.mock('@/hooks/useBreakpoint', () => ({
   useBreakpoint: () => ({ isWide: false, isMediumUp: false, height: 800, width: 400 }),
 }));
@@ -160,6 +164,8 @@ vi.mock('@/lib/madeYoursMemory', () => ({
   inviteClosed: h.inviteClosed,
   declinedTweaks: vi.fn(async () => h.declined),
   declineTweak: h.declineTweak,
+  declinedNotes: vi.fn(async () => h.declinedNotes),
+  declineNote: h.declineNote,
 }));
 vi.mock('@/lib/recipeCache', () => ({ savedLibraryRecipes: () => h.library }));
 vi.mock('@/hooks/useOwnedAppliances', () => ({ useOwnedAppliances: () => ({ kitchen: null, userId: null }) }));
@@ -289,12 +295,17 @@ function Screen({ recipe: initial, translated }: { recipe: Recipe; translated: b
     current.current = next;
     setRecipe(next);
   }, []);
+  const onCookedChange = useCallback((cooked: Saved) => {
+    current.current = { ...current.current, ...cooked } as Recipe;
+    setRecipe(current.current);
+  }, []);
   const showTranslation = translated && recipe.source_language !== 'es';
   return (
     <RecipeView
       recipe={recipe}
       recipeId={recipe.id}
       onContentChange={onContentChange}
+      onCookedChange={onCookedChange}
       localizedContent={showTranslation ? spanish : null}
       localizedLanguage={showTranslation ? 'es' : null}
     />
@@ -331,6 +342,8 @@ beforeEach(() => {
   h.kitchen.defaultServings = undefined;
   h.library = [];
   h.declined = [];
+  h.declinedNotes = [];
+  h.user = { id: 'user-1' };
   h.saveKitchen.mockClear();
   h.askConfirm.mockClear();
   h.askConfirm.mockResolvedValue(true);
@@ -753,6 +766,124 @@ describe('Made yours', () => {
       expect(h.askConfirm).not.toHaveBeenCalled();
     });
   });
+
+  describe('a note becomes a change to the recipe (PIN-237)', () => {
+    const asked = () => h.askConfirm.mock.calls.map(([options]) => options.title);
+    const write = (text: string) => doing(() => h.seen.CookedNoteModal.onSave(text));
+    const openAndWrite = async (text: string, options: Parameters<typeof open>[0] = { translated: false }) => {
+      await open(options);
+      await write(text);
+    };
+
+    it('a yes saves the new amount with the recipe as it was, and the note is done', async () => {
+      await openAndWrite('less cream next time');
+      expect(asked()).toEqual(['madeYours.noteTitle']);
+      expect(h.askConfirm.mock.calls[0][0]).toMatchObject({ confirmLabel: 'madeYours.noteYes', cancelLabel: 'madeYours.noteNo' });
+      expect(h.askConfirm.mock.calls[0][0].message).toContain('madeYours.noteChange');
+
+      expect(saved).toHaveLength(1);
+      expect(saved[0].ingredients[1]).toMatchObject({ name: 'cream', unit: 'ml' });
+      expect(saved[0].ingredients[1].quantity).toBeLessThan(100);
+      expect(saved[0].ingredients[0]).toEqual(english.ingredients[0]);
+      expect(saved[0].kitchen_original).toMatchObject({ ingredients: english.ingredients, language: 'en', from_note: 'less cream next time' });
+      expect(h.showToast).toHaveBeenCalledWith('madeYours.noteDone');
+      expect(h.seen.CookHistory).toMatchObject({ note: 'less cream next time', noteInRecipe: true });
+      expect(h.seen.MadeYoursStrip.items).toContainEqual({ kind: 'note' });
+
+      // The same note again asks nothing; another wish does.
+      await write('Less cream next time');
+      expect(asked()).toHaveLength(1);
+      await write('even less cream');
+      expect(asked()).toHaveLength(2);
+    });
+
+    it('can go back to the original, and the note is a wish again', async () => {
+      await openAndWrite('less cream');
+      await revert();
+      expect(saved.at(-1)).toMatchObject({ ingredients: english.ingredients, kitchen_original: null, kitchen_adapted_summary: null });
+      expect(h.seen.CookHistory).toMatchObject({ note: 'less cream', noteInRecipe: false });
+    });
+
+    it('a no changes nothing and is remembered for that note', async () => {
+      h.askConfirm.mockResolvedValue(false);
+      await openAndWrite('less cream');
+      expect(saved).toHaveLength(0);
+      expect(h.declineNote).toHaveBeenCalledWith('user-1', 'r1:less cream');
+      expect(h.seen.CookHistory.noteInRecipe).toBe(false);
+
+      h.declinedNotes = ['r1:less cream'];
+      await write('Less cream');
+      expect(asked()).toHaveLength(1);
+      await write('half the cream');
+      expect(asked()).toHaveLength(2);
+    });
+
+    it('offers nothing for a note with no wish', async () => {
+      await openAndWrite('kids loved it, great with cream');
+      expect(h.askConfirm).not.toHaveBeenCalled();
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    });
+
+    it('asks about the habit after this recipe is settled, never both at once', async () => {
+      h.library = [{ id: 'r2', cook_note: 'less cream next time', ingredients: [{ name: 'cream' }] }];
+      let answer: (yes: boolean) => void = () => undefined;
+      h.askConfirm.mockImplementationOnce(() => new Promise<boolean>((done) => (answer = done)));
+      await openAndWrite('less cream');
+      expect(asked()).toEqual(['madeYours.noteTitle']);
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(true);
+
+      await doing(() => answer(true));
+      expect(asked()).toEqual(['madeYours.noteTitle', 'madeYours.askLess']);
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    });
+
+    it('leaving something out goes through the remix sheet, and the habit waits until it has gone', async () => {
+      h.library = [{ id: 'r2', cook_note: 'without cream', ingredients: [{ name: 'cream' }] }];
+      await openAndWrite('without cream');
+      expect(h.askConfirm.mock.calls[0][0]).toMatchObject({ title: 'madeYours.noteTitle', confirmLabel: 'madeYours.noteSee' });
+      expect(h.seen.RecipeVariantModal).toMatchObject({ visible: true, presetNote: 'without cream' });
+      expect(h.seen.RecipeVariantModal.presetInstruction).toContain('Make it without cream');
+      expect(saved).toHaveLength(0);
+      expect(asked()).toHaveLength(1);
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(true);
+
+      await doing(() => {
+        h.seen.RecipeVariantModal.onApply({ ...veganRemix, summary: 'No cream.' }, 'custom', { kitchenFix: true, note: 'without cream' });
+        h.seen.RecipeVariantModal.onGone();
+        h.seen.RecipeVariantModal.onClose();
+      });
+      expect(saved[0].kitchen_original).toMatchObject({ ingredients: english.ingredients, from_note: 'without cream' });
+      expect(h.seen.RecipeVariantModal).toMatchObject({ visible: false, presetNote: null });
+      expect(asked()).toEqual(['madeYours.noteTitle', 'madeYours.askWithout']);
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    });
+
+    it('closing that sheet changes nothing, and lets the next question through', async () => {
+      await openAndWrite('without cream');
+      await doing(() => {
+        h.seen.RecipeVariantModal.onGone();
+        h.seen.RecipeVariantModal.onClose();
+      });
+      expect(saved).toHaveLength(0);
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    });
+
+    it('on a translation the change is made to the words on screen, with their language', async () => {
+      await openAndWrite('menos nata', { translated: true });
+      expect(saved[0]).toMatchObject({ source_language: 'es', kitchen_original: { language: 'es', from_note: 'menos nata' } });
+      expect(saved[0].ingredients[1].name).toBe('nata');
+      expect(saved[0].ingredients[1].quantity).toBeLessThan(100);
+    });
+
+    it('a guest is offered only what the phone can work out by itself', async () => {
+      h.user = null;
+      await openAndWrite('without cream');
+      expect(h.askConfirm).not.toHaveBeenCalled();
+      await write('less cream');
+      expect(asked()).toEqual(['madeYours.noteTitle']);
+      expect(saved).toHaveLength(1);
+    });
+  });
 });
 
 describe('marking a recipe cooked (PIN-193)', () => {
@@ -837,6 +968,22 @@ describe('marking a recipe cooked (PIN-193)', () => {
       expect(h.seen.PantryUsedUpOffer.blocked).toBe(true);
 
       await doing(() => closePicker());
+      expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    });
+
+    it('a note saved with the same tap asks its question after the picker has closed (PIN-237)', async () => {
+      await render(
+        <RecipeView recipe={english} recipeId="r1" onCookedChange={onCookedChange} onContentChange={vi.fn()} cookPhoto={photo()} />,
+      );
+      await doing(() => h.buttons['recipe.cooked.toggle']());
+      await doing(() => {
+        h.seen.CookedNoteModal.onSave('less cream');
+        h.seen.CookedNoteModal.onAddPhoto((change: () => void) => change());
+        h.seen.CookedNoteModal.onClose();
+      });
+      expect(h.askConfirm).not.toHaveBeenCalled();
+      await doing(() => closePicker());
+      expect(h.askConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'madeYours.noteTitle' }));
       expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
     });
 

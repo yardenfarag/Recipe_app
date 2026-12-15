@@ -343,10 +343,17 @@ export default function RecipeDetailScreen() {
           if (saved) showSaved(cleared ? { ...saved, own_version: false } : saved);
         })
         .catch((err) => {
+          // A note that couldn't be put into the recipe (PIN-237): the recipe as it was, unless it changed again since.
+          // Left on screen, the note would say the recipe already does it.
+          if (kitchenOriginal?.from_note && !current.kitchen_original?.from_note && recipeRef.current?.kitchen_original === optimistic.kitchen_original) {
+            showFromServer({ ...current, cook_note: recipeRef.current?.cook_note });
+            toastSaveFailed(err, t, t('recipe.saveFailedTitle'), t('common.tryAgain'));
+            return;
+          }
           alertSaveFailed(err, t, t('recipe.saveFailedTitle'), t('common.tryAgain'));
         });
     },
-    [hubFits, id, show, showSaved, t],
+    [hubFits, id, show, showFromServer, showSaved, t],
   );
 
   const handleCookedChange = useCallback(
@@ -360,6 +367,7 @@ export default function RecipeDetailScreen() {
         cook_note: cooked.cook_note || undefined,
       };
       changes.current += 1;
+      const change = changes.current;
       show(optimistic);
       // The Library behind this page shows it at once too.
       const { cook_count, last_cooked_at, cook_note } = optimistic;
@@ -371,7 +379,10 @@ export default function RecipeDetailScreen() {
             ? await setGuestRecipeCooked(id, cooked)
             : await setRecipeCooked(id, cooked);
           inCopy?.saved();
-          if (saved) showSaved(saved);
+          if (!saved) return;
+          if (changes.current === change || !recipeRef.current) showSaved(saved);
+          // The recipe changed while this was being saved (the note was put into it): only the cook is news.
+          else show({ ...recipeRef.current, cook_count: saved.cook_count, last_cooked_at: saved.last_cooked_at, cook_note: saved.cook_note });
         })
         .catch((err) => {
           inCopy?.saved();

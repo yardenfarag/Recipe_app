@@ -15,7 +15,7 @@ import { Text as KitText } from '@/components/ui/Text';
 import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
-import { isKitchenFixRequest, markKitchenFixRequest, useRemixJob } from '@/hooks/useRemixJob';
+import { isKitchenFixRequest, markKitchenFixRequest, markNoteRequest, noteOfRequest, useRemixJob } from '@/hooks/useRemixJob';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
@@ -43,6 +43,8 @@ const revealedJobs = new Set<string>();
 export type RemixApplyOptions = {
   /** The take came from "Make it without these": keep the recipe as it was, so Revert still works later. */
   kitchenFix: boolean;
+  /** The cook's note this take does (PIN-237), kept with the recipe as it was. */
+  note?: string;
 };
 
 interface RecipeVariantModalProps {
@@ -61,6 +63,8 @@ interface RecipeVariantModalProps {
    * (PIN-105). The cook lands on the result instead of the list of remixes.
    */
   presetInstruction?: string | null;
+  /** The cook's note behind the preset request, when it came from one (PIN-237). */
+  presetNote?: string | null;
   /** The cook's allergies, added to every remix so an adapted recipe never brings one in. */
   allergyInstruction?: string | null;
   /** A line under the result, such as the reminder to check labels. */
@@ -68,6 +72,8 @@ interface RecipeVariantModalProps {
   /** How an amount reads in the cook's units on the full take. Default: as written. */
   formatAmount?: (ingredient: Ingredient) => string;
   onClose: () => void;
+  /** The sheet has gone, after a take was applied or it was closed: a system alert can be shown now. */
+  onGone?: () => void;
   onApply: (result: TransformedRecipePayload, variant: RecipeVariantKey, options: RemixApplyOptions) => void;
 }
 
@@ -88,10 +94,12 @@ export function RecipeVariantModal({
   recipeId,
   originalUrl,
   presetInstruction,
+  presetNote,
   allergyInstruction,
   notice,
   formatAmount = (ingredient) => displayIngredientAmount(ingredient),
   onClose,
+  onGone,
   onApply,
 }: RecipeVariantModalProps) {
   const { t } = useTranslation();
@@ -111,7 +119,7 @@ export function RecipeVariantModal({
   const moreComing = job?.status === 'running';
   const openTake = takes?.find((take) => take.id === openTakeId) ?? null;
 
-  function startRemix(variant: RecipeVariantKey, instructionToSend: string | undefined, kitchenFix: boolean) {
+  function startRemix(variant: RecipeVariantKey, instructionToSend: string | undefined, kitchenFix: boolean, note?: string) {
     if (!user) {
       onClose();
       router.push('/auth?mode=signup');
@@ -119,6 +127,7 @@ export function RecipeVariantModal({
     }
     const request = { variant, instruction: instructionToSend };
     if (kitchenFix) markKitchenFixRequest(request);
+    if (note) markNoteRequest(request, note);
     setOpenTakeId(null);
     void startRemixJob(jobKey, request, (onTakes) =>
       transformRecipe(
@@ -161,7 +170,7 @@ export function RecipeVariantModal({
 
   function handleTryAgain() {
     if (job?.status !== 'failed') return;
-    startRemix(job.request.variant, job.request.instruction, isKitchenFixRequest(job.request));
+    startRemix(job.request.variant, job.request.instruction, isKitchenFixRequest(job.request), noteOfRequest(job.request));
   }
 
   function handleClose() {
@@ -169,6 +178,7 @@ export function RecipeVariantModal({
     if (getRemixJob(jobKey)?.status === 'failed') clearRemixJob(jobKey);
     setOpenTakeId(null);
     setInstruction('');
+    if (onGone) sheetGone.run(onGone);
     onClose();
   }
 
@@ -185,11 +195,13 @@ export function RecipeVariantModal({
     if (!job || job.status === 'failed') return;
     const variant = job.request.variant;
     const kitchenFix = isKitchenFixRequest(job.request);
+    const note = noteOfRequest(job.request);
     haptics.remixApplied();
     clearRemixJob(jobKey);
     setOpenTakeId(null);
     setInstruction('');
-    sheetGone.run(() => onApply(take.recipe, variant, { kitchenFix }));
+    sheetGone.run(() => onApply(take.recipe, variant, { kitchenFix, ...(note ? { note } : {}) }));
+    if (onGone) sheetGone.run(onGone);
     onClose();
   }
 
@@ -212,11 +224,12 @@ export function RecipeVariantModal({
     if (
       current?.status === 'done' &&
       isKitchenFixRequest(current.request) &&
-      current.request.instruction === presetInstruction
+      current.request.instruction === presetInstruction &&
+      noteOfRequest(current.request) === (presetNote ?? undefined)
     ) {
       return;
     }
-    startRemix('custom', presetInstruction, true);
+    startRemix('custom', presetInstruction, true, presetNote ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, presetInstruction]);
 

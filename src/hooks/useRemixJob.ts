@@ -23,6 +23,18 @@ export function markKitchenFixRequest(request: RemixJobRequest): RemixJobRequest
   return request;
 }
 
+/** The note a request works into the recipe (PIN-237), kept like the mark above. */
+const noteRequests = new WeakMap<RemixJobRequest, string>();
+
+export function markNoteRequest(request: RemixJobRequest, note: string): RemixJobRequest {
+  noteRequests.set(request, note);
+  return request;
+}
+
+export function noteOfRequest(request: RemixJobRequest): string | undefined {
+  return noteRequests.get(request);
+}
+
 export function isKitchenFixRequest(request: RemixJobRequest): boolean {
   return kitchenFixRequests.has(request);
 }

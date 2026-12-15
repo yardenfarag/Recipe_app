@@ -133,6 +133,17 @@ describe("remixChange / kitchenFixChange / revertChange", () => {
     expect(kitchenFixChange(displayOf({}, { kitchen_original: first }), remixed, visit).update.kitchen_original).toBe(visit);
   });
 
+  it("a note's update keeps the note with the original, and going back leaves no trace of it (PIN-237)", () => {
+    const { update } = kitchenFixChange(displayOf(), remixed, null, "less milk");
+    expect(update.kitchen_original).toMatchObject({ ingredients: recipe.ingredients, language: "en", from_note: "less milk" });
+    // A later adaptation goes back just as far, and the note is still in the recipe.
+    const again = kitchenFixChange(displayOf({}, { kitchen_original: update.kitchen_original! }), remixed);
+    expect(again.update.kitchen_original).toMatchObject({ ingredients: recipe.ingredients, from_note: "less milk" });
+    const back = revertChange(keptOriginalOf({ ...recipe, kitchen_original: update.kitchen_original! })!, "en");
+    expect(back.update.kitchen_original).toBeNull();
+    expect(back.update).not.toHaveProperty("from_note");
+  });
+
   it("revert writes the original back and clears the adaptation", () => {
     const original = { title: "Pancakes", servings: 2, ingredients: recipe.ingredients, instructions: recipe.instructions, calories: 800, appliances: null };
     const { update, sourceLanguage } = revertChange(original, "en");

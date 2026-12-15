@@ -11,7 +11,7 @@ import { roundForKitchen } from './kitchenRounding';
 import type { Ingredient, IngredientAmount } from '../types/recipe';
 
 /** Units an amount in a step can be converted between. */
-const MEASURE_KEYS = new Set(['cup', 'tbsp', 'tsp', 'g', 'kg', 'ml', 'liter', 'oz', 'lb']);
+export const MEASURE_KEYS = new Set(['cup', 'tbsp', 'tsp', 'g', 'kg', 'ml', 'liter', 'oz', 'lb']);
 /** One-letter aliases ("t", "c") are too ambiguous to find in prose. */
 const MIN_FORM_LENGTH = 2;
 /** How far after an amount to look for the ingredient it measures. */
@@ -29,9 +29,9 @@ const GLYPHS: Record<string, number> = {
   '⅞': 7 / 8,
 };
 const GLYPH_CLASS = `[${Object.keys(GLYPHS).join('')}]`;
-const NUMBER = `(?:\\d+\\s*${GLYPH_CLASS}|\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?|${GLYPH_CLASS})`;
+export const NUMBER = `(?:\\d+\\s*${GLYPH_CLASS}|\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?|${GLYPH_CLASS})`;
 
-function unitKey(unit: string): string {
+export function unitKey(unit: string): string {
   const key = canonicalUnitKey(unit);
   if (key === 'tablespoon') return 'tbsp';
   if (key === 'teaspoon') return 'tsp';
@@ -69,7 +69,7 @@ function getAmountPattern(): RegExp {
   return amountPattern;
 }
 
-function parseNumber(raw: string): number {
+export function parseNumber(raw: string): number {
   const text = raw.trim();
   const glyph = text.match(new RegExp(`^(\\d*)\\s*(${GLYPH_CLASS})$`, 'u'));
   if (glyph) return Number(glyph[1] || 0) + GLYPHS[glyph[2]];
@@ -159,12 +159,12 @@ function formatConverted(quantity: number, unit: string, language: CulinaryUnitL
 const COUNTED = new RegExp(`(?<![\\p{L}\\d.,/–-])(${NUMBER})(\\s+)([\\p{L}\\p{M}]+)`, 'gu');
 
 /** "egg" and "eggs", "tomato" and "tomatoes": the same word to compare. */
-function stem(word: string): string {
+export function stem(word: string): string {
   return /^[a-z]{4,}$/.test(word) ? word.replace(/(?<=[osxh])es$|s$/, '') : word;
 }
 
 /** English only: the word's form for the new number, so "1 egg" becomes "2 eggs" and not "2 egg". */
-function wordFor(word: string, before: number, after: number, isName: boolean): string {
+export function wordFor(word: string, before: number, after: number, isName: boolean): string {
   if (!isName || !/^[a-z]{3,}$/i.test(word) || (before <= 1) === (after <= 1)) return word;
   if (after <= 1) return word.replace(/(?<=[osxh])es$|(?<!s)s$/, '');
   return /s$/.test(word) ? word : `${word}${/([sx]|[cs]h|to)$/.test(word) ? 'es' : 's'}`;

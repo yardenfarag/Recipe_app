@@ -16,6 +16,7 @@ export function CookHistory({
   count,
   lastCookedAt,
   note,
+  noteInRecipe = false,
   photoUrl,
   language,
   onEditNote,
@@ -23,6 +24,8 @@ export function CookHistory({
   count: number;
   lastCookedAt?: string;
   note: string;
+  /** The recipe was updated from this note: it says so, or the cook would do it twice (PIN-237). */
+  noteInRecipe?: boolean;
   photoUrl?: string | null;
   language: string;
   onEditNote: () => void;
@@ -34,6 +37,7 @@ export function CookHistory({
   const times = t('recipe.cookedTimes', { count });
   const last = t('recipe.cookedOn', { date });
   const own = note.trim();
+  const done = own !== '' && noteInRecipe ? t('madeYours.noteInRecipe') : '';
 
   return (
     <Pressable
@@ -41,7 +45,7 @@ export function CookHistory({
       testID="cook-history"
       onPress={onEditNote}
       accessibilityRole="button"
-      accessibilityLabel={[times, last, own].filter(Boolean).join('. ')}
+      accessibilityLabel={[times, last, own, done].filter(Boolean).join('. ')}
       accessibilityHint={t('recipe.cookedNoteTitle')}
       style={({ pressed }) => ({ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}
     >
@@ -63,7 +67,15 @@ export function CookHistory({
           </Text>
           <Text variant="bodySmall" tone="muted">{` · ${last}`}</Text>
         </Text>
-        {own ? <Text variant="bodySmall" tone="primary">{`“${own}”`}</Text> : null}
+        {own ? <Text variant="bodySmall" tone={done ? 'muted' : 'primary'}>{`“${own}”`}</Text> : null}
+        {done ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <KitIcon icon="checkmark" size={16} color={colors.primaryText} />
+            <Text variant="bodySmall" weight="semibold" tone="primary" style={{ flexShrink: 1 }}>
+              {done}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

@@ -190,6 +190,8 @@ export interface Recipe {
      * PIN-188: read it with keptOriginalLanguage().
      */
     language?: string;
+    /** The cook's note this version was made from (PIN-237). While it is still the recipe's note, the recipe already does it. */
+    from_note?: string;
   };
   /**
    * Kitchen appliances (ADR 017). null or absent = not analysed (show nothing); [] = none needed.

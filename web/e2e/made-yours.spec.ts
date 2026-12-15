@@ -192,11 +192,52 @@ test("the same wish in two notes is asked about once, and kept", async ({ page }
   await note.getByRole("textbox").fill("Less garlic next time");
   await note.getByRole("button", { name: "Save" }).click();
 
+  // This recipe first, then the habit: one question at a time (PIN-237).
   const ask = page.getByRole("dialog", { name: "Always use less garlic?" });
+  const update = page.getByRole("dialog", { name: "Update your recipe?" });
+  await expect(update).toBeVisible();
+  await expect(ask).toHaveCount(0);
+  await update.getByRole("button", { name: "Leave it as it is" }).click();
+  await expect(update).toBeHidden();
   await ask.getByRole("button", { name: "Yes, always" }).click();
   await expect(page.getByText("Got it. Pinch will remember.")).toBeVisible();
   await expect(ask).toBeHidden();
   await expect(strip(page)).toContainText("Less garlic");
   await expect(page.getByTestId("cook-history")).toContainText("“Less garlic next time”");
   expect((await readProfileSettings()).kitchen).toMatchObject({ diets: ["vegetarian"], tweaks: [{ kind: "less", food: "garlic" }] });
+});
+
+test("a note can become a change to the recipe, with the exact amount, and it can go back", async ({ page }) => {
+  const [id] = await resetLibrary([{ ...CREAMY, cookedDaysAgo: 3 }]);
+  await signIn(page);
+  await page.goto(`/app/recipe/${id}`);
+  const history = page.getByTestId("cook-history");
+  const leaveNote = async (words: string) => {
+    await history.click();
+    const note = page.getByRole("dialog", { name: "A note for next time" });
+    await note.getByRole("textbox").fill(words);
+    await note.getByRole("button", { name: "Save" }).click();
+    await expect(note).toBeHidden();
+  };
+
+  // A note with no wish offers nothing.
+  await leaveNote("Kids loved it");
+  await expect(history).toContainText("Kids loved it");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await leaveNote("Less garlic next time");
+  const update = page.getByRole("dialog", { name: "Update your recipe?" });
+  await expect(page.getByTestId("note-changes")).toContainText("3 instead of 4");
+  await update.getByRole("button", { name: "Update my recipe" }).click();
+  await expect(update).toBeHidden();
+  await expect(page.getByText("Updated. Your note is in the recipe now.")).toBeVisible();
+
+  await page.reload();
+  await expect(ingredients(page)).toContainText(/3\s*garlic cloves/);
+  await expect(page.getByTestId("note-in-recipe")).toHaveText("Already in your recipe");
+  await expect(history).toContainText("“Less garlic next time”");
+  await strip(page).getByRole("button", { name: "Revert to original" }).click();
+  await expect(ingredients(page)).toContainText(/4\s*garlic cloves/);
+  await expect(page.getByTestId("note-in-recipe")).toHaveCount(0);
+  await expect(history).toContainText("“Less garlic next time”");
 });

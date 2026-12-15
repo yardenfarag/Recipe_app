@@ -240,6 +240,17 @@ describe("with recipe actions (a saved recipe's page)", () => {
     expect(screen.getByText("25 min")).toBeDefined();
   });
 
+  it("says when the note is in the recipe already, for that note only (PIN-237)", () => {
+    const kitchen_original = { title: "Lemon Pasta", servings: 2, ingredients: [], instructions: [], from_note: "Less salt" };
+    const cooked = { last_cooked_at: "2026-11-01T10:00:00Z", kitchen_original };
+    const { unmount } = inContext(<RecipeHeader display={displayOf({ ...cooked, cook_note: "Less salt" })} servings={2} />, fakeActions(displayOf()));
+    expect(screen.getByTestId("cook-history").textContent).toContain("“Less salt”");
+    expect(screen.getByTestId("note-in-recipe").textContent).toBe("Already in your recipe");
+    unmount();
+    inContext(<RecipeHeader display={displayOf({ ...cooked, cook_note: "More lemon" })} servings={2} />, fakeActions(displayOf()));
+    expect(screen.queryByTestId("note-in-recipe")).toBeNull();
+  });
+
   it("shows the cook's own history near the title, and opens the note from it", () => {
     const display = displayOf({ last_cooked_at: "2026-11-01T10:00:00Z", cook_count: 4 });
     const actions = fakeActions(display);
