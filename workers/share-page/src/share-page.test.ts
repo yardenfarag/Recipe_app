@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_THEME_PACK, ThemePacks } from '../../../shared/constants/themes';
+import ar from '../../../shared/i18n/locales/ar';
+import en from '../../../shared/i18n/locales/en';
+import es from '../../../shared/i18n/locales/es';
+import he from '../../../shared/i18n/locales/he';
+import ru from '../../../shared/i18n/locales/ru';
 
 import { handleAppLinkRequest } from './appLinks';
 import { handleShareRequest } from './index';
@@ -14,7 +19,7 @@ import {
   shareDescription,
   type SharedRecipe,
 } from './render';
-import { pickLanguage } from './strings';
+import { type PageLanguage, pickLanguage, stringsFor } from './strings';
 
 const env = { SUPABASE_URL: 'https://example.supabase.co/', SUPABASE_KEY: 'sb_publishable_test' };
 const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv_-';
@@ -119,8 +124,9 @@ describe('render', () => {
     const html = renderSharePage(recipe, TOKEN);
     expect(html).toContain(`href="${APP_STORE_URL}"`);
     expect(html).toContain(`href="${PLAY_STORE_URL}"`);
-    expect(html).toContain(`href="pinch://s/${TOKEN}"`);
-    expect(html).toContain(`href="/app/s/${TOKEN}"`);
+    expect(html).toContain(`href="pinch://s/${TOKEN}?save=1"`);
+    expect(html).toContain(`href="/app/s/${TOKEN}?save=1"`);
+    expect(html).toContain(`intent://s/${TOKEN}?save=1#Intent;scheme=pinch;`);
     expect(html).toContain(`app-argument=https://pinch-app.io/s/${TOKEN}`);
     expect(html).toContain('S.browser_fallback_url=');
   });
@@ -133,7 +139,7 @@ describe('render', () => {
     expect(renderSharePage(recipe, TOKEN)).not.toMatch(/setTimeout\(function \(\) \{ window\.location\.href = 'pinch:/);
   });
 
-  describe('"Open in Pinch" on an iPhone', () => {
+  describe('"Make it yours" on an iPhone', () => {
     /** Runs the page's open-app script in a fake iPhone browser and taps the button. */
     function tapOpenInPinch() {
       const script = /<script>\n(\(function \(\) \{[\s\S]*?\}\)\(\);)\n<\/script>/.exec(renderSharePage(recipe, TOKEN))?.[1];
@@ -165,7 +171,7 @@ describe('render', () => {
     it('opens the app, then the App Store only when nothing happened (no app)', () => {
       vi.useFakeTimers();
       const page = tapOpenInPinch();
-      expect(page.location.href).toBe(`pinch://s/${TOKEN}`);
+      expect(page.location.href).toBe(`pinch://s/${TOKEN}?save=1`);
       vi.advanceTimersByTime(2000);
       expect(page.location.href).toBe(APP_STORE_URL);
     });
@@ -178,7 +184,7 @@ describe('render', () => {
       const page = tapOpenInPinch();
       page.fire(event);
       vi.advanceTimersByTime(5000);
-      expect(page.location.href).toBe(`pinch://s/${TOKEN}`);
+      expect(page.location.href).toBe(`pinch://s/${TOKEN}?save=1`);
     });
 
     it('stays out of the App Store when the app comes to the front', () => {
@@ -188,7 +194,7 @@ describe('render', () => {
       page.fire('document:visibilitychange');
       page.document.hidden = false; // back in Safari before the timer runs
       vi.advanceTimersByTime(5000);
-      expect(page.location.href).toBe(`pinch://s/${TOKEN}`);
+      expect(page.location.href).toBe(`pinch://s/${TOKEN}?save=1`);
     });
   });
 
@@ -197,6 +203,81 @@ describe('render', () => {
     expect(html).toContain('<html lang="he" dir="rtl">');
     expect(html).toContain('מרכיבים');
     expect(html).toContain('Crispy &lt;Chili&gt; Oil Noodles');
+  });
+});
+
+describe('the sender’s own version (PIN-238)', () => {
+  const version = {
+    name: 'Dana',
+    swaps: [
+      { from: 'Heavy cream', to: 'Coconut milk' },
+      { from: 'Peanuts', to: null },
+    ],
+  };
+  /** The version's own block. */
+  const block = (html: string) => /<section class="version">[\s\S]*?<\/section>/.exec(html)?.[0].replace(/\s*\n\s*/g, '') ?? null;
+
+  it('says whose version it is and lists what changed', () => {
+    const html = renderSharePage(recipe, TOKEN, 'en', version);
+    expect(block(html)).toBe(
+      '<section class="version"><h2><bdi>Dana</bdi>’s version</h2><p>Changed from the original:</p>' +
+        '<ul><li><bdi>coconut milk</bdi> instead of <bdi>heavy cream</bdi></li><li>no <bdi>peanuts</bdi></li></ul></section>',
+    );
+    expect(html).toContain('<title>Crispy &lt;Chili&gt; Oil Noodles · Dana’s version · Pinch</title>');
+    expect(html).toContain('<meta property="og:description" content="Dana’s version · A recipe saved from TikTok with Pinch');
+  });
+
+  it('keeps the swaps out of the chat preview, and the name and swaps out of the schema', () => {
+    const html = renderSharePage(recipe, TOKEN, 'en', version);
+    const head = html.slice(0, html.indexOf('</head>'));
+    expect(head).not.toMatch(/peanuts|coconut/i);
+    expect(/<script type="application\/ld\+json">[\s\S]*?<\/script>/.exec(html)?.[0]).not.toContain('Dana');
+  });
+
+  it('names nobody when the sender didn’t turn it on', () => {
+    const html = renderSharePage(recipe, TOKEN, 'en', { swaps: version.swaps });
+    expect(block(html)).toContain('<h2>A cook’s own version</h2>');
+    expect(html).toContain('<title>Crispy &lt;Chili&gt; Oil Noodles · Pinch</title>');
+  });
+
+  it('has no list when the changes can’t be listed', () => {
+    const html = block(renderSharePage(recipe, TOKEN, 'en', { swaps: [], name: 'Dana' }))!;
+    expect(html).toContain('This recipe was changed from the original.');
+    expect(html).not.toContain('<ul>');
+  });
+
+  it('says nothing for a recipe that wasn’t changed, and for links from before this', async () => {
+    expect(block(renderSharePage(recipe, TOKEN))).toBeNull();
+    mockSupabase(200, { status: 'ok', token: TOKEN, recipe });
+    const response = await handleShareRequest(new Request(`https://pinch-app.io/s/${TOKEN}`), env);
+    expect(block(await response!.text())).toBeNull();
+  });
+
+  it('shows what the function answers', async () => {
+    mockSupabase(200, { status: 'ok', token: TOKEN, recipe, version });
+    const response = await handleShareRequest(new Request(`https://pinch-app.io/s/${TOKEN}`), env);
+    expect(block(await response!.text())).toContain('<bdi>Dana</bdi>’s version');
+  });
+
+  it('treats the name and the foods as untrusted text, and drops anything else in the answer', () => {
+    const html = renderSharePage(recipe, TOKEN, 'en', {
+      name: '</title><script>alert(1)</script>"\u202E evil.test',
+      swaps: [{ from: '<img src=x onerror=alert(1)>', to: '{from}', because: 'allergy to peanuts' }, null, { to: 'x' }, 'junk'],
+      because: 'dairy-free',
+    } as never);
+    expect(html).not.toMatch(/<script>alert|<img src=x|allergy|dairy-free|evil\.test|\u202E/);
+    expect(block(html)).toContain('<li><bdi>{from}</bdi> instead of <bdi>&lt;img src=x onerror=alert(1)&gt;</bdi></li>');
+    expect(block(html)!.match(/<li>/g)).toHaveLength(1);
+  });
+
+  it.each(Object.entries({ en, es, he, ru, ar }))('uses the app’s words in %s', (lang, locale) => {
+    const s = stringsFor(lang as PageLanguage);
+    const ours = (text: string) => text.replace(/\{\{(\w+)\}\}/g, '{$1}');
+    const { shareSave, shareVersion } = locale.recipe;
+    expect([s.makeItYours, s.versionNamed, s.versionOwn, s.versionChanged, s.versionUnlisted, s.swap, s.without]).toEqual(
+      [shareSave, shareVersion.titleNamed, shareVersion.title, shareVersion.changed, shareVersion.unlisted, locale.madeYours.swap, locale.madeYours.without].map(ours),
+    );
+    expect(renderSharePage(recipe, TOKEN, lang as PageLanguage, version)).toContain('<bdi>Dana</bdi>');
   });
 });
 
