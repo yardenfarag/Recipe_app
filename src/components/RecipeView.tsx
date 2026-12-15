@@ -72,15 +72,24 @@ import { announce } from '@/lib/a11y';
 import { toastSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
+import { logTap } from '@/lib/interactionLog';
 import { captureRecipeCooked, type RecipeCookedFrom } from '@/lib/analytics';
 import { aiLabelPlatform } from '@shared/lib/aiLabel';
 import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
 import { isFirstGuestCookEver } from '@/lib/guestRecipes';
 import { kitchenInstruction, kitchenProfileIsEmpty } from '@shared/lib/kitchenProfile';
-import { closeInvite, declinedTweaks, declineTweak, inviteClosed } from '@/lib/madeYoursMemory';
+import { closeInvite, declinedNotes, declinedTweaks, declineNote, declineTweak, inviteClosed } from '@/lib/madeYoursMemory';
 import { madeYours, offersMakeItMine, swapsSinceOriginal, type Swap } from '@shared/lib/madeYours';
 import { tweakKey, tweakToAsk, withTweak } from '@shared/lib/noteTweaks';
+import {
+  noteAnswerKey,
+  noteChangeText,
+  noteIsInRecipe,
+  noteRemixInstruction,
+  noteToOffer,
+  noteUpdateSummary,
+} from '@shared/lib/noteUpdate';
 import { savedLibraryRecipes } from '@/lib/recipeCache';
 import { startingServings } from '@shared/lib/startingServings';
 import { displayStepText } from '@shared/lib/displayStepText';
@@ -385,13 +394,19 @@ export function RecipeView({
   const [madeYoursOpen, setMadeYoursOpen] = useState(false);
   /** Adapted to the kitchen during this visit: the swaps play once more, now that they are news. */
   const [justAdapted, setJustAdapted] = useState(false);
-  /** "Always use less garlic?" is being worked out or asked. */
+  /** "Update your recipe?" or "Always use less garlic?" is being worked out or asked. */
   const [askingTweak, setAskingTweak] = useState(false);
+  /** The note whose update the remix sheet is open for (PIN-237). */
+  const [noteToRemix, setNoteToRemix] = useState<string | null>(null);
+  /** The habit question waits here until that sheet has gone. */
+  const habitAfterRemix = useRef<string | null>(null);
   const [cookModeOpen, setCookModeOpen] = useState(false);
   /** `afterCook`: opened by "I cooked this", so it offers to add a photo too. */
   const [cookedNote, setCookedNote] = useState<{ afterCook: boolean } | null>(null);
   /** From "Add a photo of yours" until the camera or the library has closed. */
   const [addingPhoto, setAddingPhoto] = useState(false);
+  /** Settles when the photo picker has closed: a question asked over it would be lost. */
+  const photoPicked = useRef<Promise<void> | null>(null);
   /** Counts "I cooked this" taps, so the pantry can offer to take out what ran out (PIN-181). */
   const [cookedTimes, setCookedTimes] = useState(0);
   const [lastCookedAt, setLastCookedAt] = useState(recipe.last_cooked_at);
@@ -739,6 +754,7 @@ export function RecipeView({
     };
     const earlierOriginal = promotedLanguage == null ? recipe.kitchen_original : null;
     const before: RecipeContentSnapshot = earlierOriginal ?? shown;
+    const note = options?.note;
     const beforeLanguage = earlierOriginal
       ? keptOriginalLanguage(earlierOriginal, sourceLanguage)
       : (promotedLanguage ?? sourceLanguage);
@@ -777,12 +793,14 @@ export function RecipeView({
       calories: result.calories,
       nutrition: remixedNutrition,
       kitchen_adapted_summary: kitchenFix ? result.summary : null,
-      kitchen_original: kitchenFix ? { ...before, language: beforeLanguage } : null,
+      // With the note it came from (PIN-237), so the recipe knows that note is done.
+      kitchen_original: kitchenFix ? { ...before, language: beforeLanguage, ...(note ? { from_note: note } : {}) } : null,
       // The server only sends appliances when the remix changed the steps (ADR 017).
       ...(result.appliances !== undefined ? { appliances: result.appliances } : {}),
       ...(promotedLanguage != null ? { source_language: promotedLanguage } : {}),
     });
-    if (kitchenFix) {
+    if (note) showToast(t('madeYours.noteDone'));
+    else if (kitchenFix) {
       const always = user && !kitchen.autoApplyOnExtract && kitchenInstruction(kitchen) !== null;
       showToast(t('madeYours.madeToast'), 'success', {
         ...(always ? { action: { label: t('madeYours.always'), onPress: () => void makeEveryRecipeMine() } } : {}),
@@ -990,7 +1008,15 @@ export function RecipeView({
     if (!cookPhoto) return;
     // At once, not when the sheet has gone: the pantry's question would take the gap between the two.
     setAddingPhoto(true);
-    whenGone(() => void cookPhoto.pick().finally(() => setAddingPhoto(false)));
+    photoPicked.current = new Promise<void>((picked) => {
+      whenGone(
+        () =>
+          void cookPhoto.pick().finally(() => {
+            setAddingPhoto(false);
+            picked();
+          }),
+      );
+    });
   }
 
   function stampCooked(from: RecipeCookedFrom) {
@@ -1078,6 +1104,7 @@ export function RecipeView({
     servings,
     adapted: kitchenAdapted,
     swaps,
+    fromNote: Boolean(recipe.kitchen_original?.from_note),
     profile: kitchen,
     system: measurementSystem,
     homeNames: pantryUserId !== null ? (homeNames ?? []) : [],
@@ -1119,11 +1146,83 @@ export function RecipeView({
     else showToast(t('madeYours.alwaysFailed'), 'error');
   }
 
-  /** The same note on a second recipe is a habit: ask once whether to keep it (noteTweaks.ts). */
+  /**
+   * After a note is saved, one question at a time: first whether to put it into this recipe (PIN-237), then whether it
+   * is a habit. The pantry's question waits for both.
+   */
   async function askAboutNote(note: string) {
-    if (!pantryUserId || !recipeId || !note.trim()) return;
+    if (!recipeId || !note.trim()) return;
     setAskingTweak(true);
+    // "Add a photo" keeps the note and opens the picker in the same tap, after this has started.
+    await Promise.resolve();
+    await photoPicked.current;
+    const remixing = await offerNoteUpdate(recipeId, note).catch(() => false);
+    if (remixing) habitAfterRemix.current = note;
+    else await askAboutHabit(note);
+  }
+
+  /** "Update your recipe?" with the exact new amounts. True when the remix sheet opened to make the new version. */
+  async function offerNoteUpdate(id: string, note: string): Promise<boolean> {
+    if (!allowAdaptations || !onContentChange) return false;
+    const account = pantryUserId ?? 'guest';
+    const update = noteToOffer({
+      recipeId: id,
+      note,
+      shown: { ingredients: baseIngredients, instructions: baseInstructions },
+      original: recipe.kitchen_original,
+      language: unitLanguage,
+      declined: await declinedNotes(account),
+      canRemix: pantryUserId !== null,
+    });
+    if (!update) return false;
+    const reading = { system: measurementSystem, units, language: unitLanguage, ownServings: baseServings };
+    const body =
+      update.kind === 'amounts'
+        ? `${t('madeYours.noteBody')}\n\n${update.changes.map((change) => noteChangeText(change, { ...reading, servings }, t)).join('\n')}`
+        : t('madeYours.noteRemixBody');
+    const yes = await askConfirm({
+      title: t('madeYours.noteTitle'),
+      message: `${body}\n\n${t('madeYours.noteUndo')}`,
+      confirmLabel: t(update.kind === 'amounts' ? 'madeYours.noteYes' : 'madeYours.noteSee'),
+      cancelLabel: t('madeYours.noteNo'),
+    });
+    logTap(`recipe.note_update.${yes ? 'confirm' : 'cancel'}`);
+    if (!yes) {
+      await declineNote(account, noteAnswerKey(id, note));
+      return false;
+    }
+    if (update.kind === 'remix') {
+      setNoteToRemix(note);
+      setAvoidInstruction(noteRemixInstruction(update, allergyInstruction(kitchen)));
+      openRemix();
+      return true;
+    }
+    handleApplyVariant(
+      {
+        servings: baseServings,
+        ingredients: update.ingredients,
+        instructions: update.instructions,
+        calories,
+        nutrition,
+        summary: noteUpdateSummary(update.changes, reading, recipe.kitchen_adapted_summary, t),
+      },
+      'custom',
+      { kitchenFix: true, note },
+    );
+    return false;
+  }
+
+  /** The remix sheet has gone: the habit question it held back can be asked. */
+  function handleRemixGone() {
+    const note = habitAfterRemix.current;
+    habitAfterRemix.current = null;
+    if (note) void askAboutHabit(note);
+  }
+
+  /** The same note on a second recipe is a habit: ask once whether to keep it (noteTweaks.ts). */
+  async function askAboutHabit(note: string) {
     try {
+      if (!pantryUserId || !recipeId) return;
       const declined = await declinedTweaks(pantryUserId);
       const noted = { id: recipeId, cook_note: note, ingredients: baseIngredients };
       const tweak = tweakToAsk(noted, savedLibraryRecipes(pantryUserId), kitchen, declined);
@@ -1650,6 +1749,7 @@ export function RecipeView({
                     count={cookCount}
                     lastCookedAt={lastCookedAt}
                     note={cookNote}
+                    noteInRecipe={noteIsInRecipe(cookNote, recipe.kitchen_original)}
                     photoUrl={cookPhoto?.url}
                     language={appLanguage}
                     onEditNote={() => setCookedNote({ afterCook: false })}
@@ -2344,6 +2444,7 @@ export function RecipeView({
         recipeId={recipeId && !recipeId.startsWith('guest-') ? recipeId : undefined}
         originalUrl={recipe.original_url}
         presetInstruction={avoidInstruction}
+        presetNote={noteToRemix}
         allergyInstruction={allergyInstruction(kitchen)}
         notice={cookHasAllergies ? t('avoid.checkLabels') : undefined}
         formatAmount={(ingredient) =>
@@ -2352,7 +2453,9 @@ export function RecipeView({
         onClose={() => {
           setVariantModalOpen(false);
           setAvoidInstruction(null);
+          setNoteToRemix(null);
         }}
+        onGone={handleRemixGone}
         onApply={handleApplyVariant}
       />
 

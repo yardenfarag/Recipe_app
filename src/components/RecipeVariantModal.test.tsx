@@ -330,6 +330,17 @@ describe('RecipeVariantModal: Remix 2.0 (PIN-204)', () => {
     expect(onApply).toHaveBeenCalledWith(takes[1].recipe, 'custom', { kitchenFix: true });
   });
 
+  it('a note’s version keeps the note, and says when the sheet has gone (PIN-237)', async () => {
+    const onGone = vi.fn();
+    await render(sheet(true, { presetInstruction: 'Make it without cream.', presetNote: 'no cream', onGone }));
+    await answerWith({ status: 'ok', recipe: takes[1].recipe });
+    expect(onGone).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Use this version'));
+    await act(async () => h.dismiss.current?.());
+    expect(onApply).toHaveBeenCalledWith(takes[1].recipe, 'custom', { kitchenFix: true, note: 'no cream' });
+    expect(onGone).toHaveBeenCalledOnce();
+  });
+
   it('a preset reopened while its remix waits does not send it again', async () => {
     const view = await render(sheet(true, { presetInstruction: 'Without cream.' }));
     await fireEvent.press(screen.getByTestId('sheet-close'));
