@@ -26,6 +26,8 @@ const recipe = (id: string, title: string, extra: Partial<Recipe> = {}): Recipe 
 let library: { recipes: Recipe[]; loading: boolean; error: string | null };
 let collections: RecipeCollection[];
 let params: URLSearchParams;
+let user: { email: string; user_metadata: Record<string, unknown> } | null;
+let household: { members: { isMe: boolean; displayName: string }[] } | null;
 const replace = vi.fn();
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => params, useRouter: () => ({ replace }) }));
@@ -37,6 +39,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "en", setLanguage: vi.fn() }) }));
+vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user }) }));
+vi.mock("@/lib/household/HouseholdProvider", () => ({ useHousehold: () => ({ household, loading: false }) }));
 vi.mock("@/lib/recipe/useMeasurementSystem", () => ({ useMeasurementSystem: () => ({ system: "original", setSystem: vi.fn() }) }));
 vi.mock("@/lib/library/useRecipes", () => ({
   useRecipes: () => ({ ...library, loadingMore: false, hasMore: false, total: library.recipes.length, refresh: vi.fn(), ensureAllLoaded: vi.fn() }),
@@ -90,6 +94,8 @@ const pick = (name: string) => fireEvent.click(screen.getByRole("checkbox", { na
 beforeEach(() => {
   sessionStorage.clear();
   params = new URLSearchParams();
+  user = null;
+  household = null;
   replace.mockReset();
   printing.print.mockReset();
   printing.html = "";
@@ -212,6 +218,61 @@ describe("CookbookScreen", () => {
     });
     await screen.findByRole("dialog", { name: "Cookbook created" });
     expect(vi.mocked(requestCookbookPdf).mock.calls[0]![0]).toMatchObject({ hideImages: true });
+  });
+
+  describe("the cook's own touches (PIN-240)", () => {
+    const nameField = () => screen.getByLabelText("Your name on the cover") as HTMLInputElement;
+    const create = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getAllByRole("button", { name: "Create PDF" })[0]!);
+      });
+      const dialog = await screen.findByRole("dialog", { name: "Cookbook created" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+      return vi.mocked(requestCookbookPdf).mock.calls.at(-1)![0] as CookbookBook;
+    };
+
+    it("suggests the name the household knows, shows it on the cover, and takes another or none", async () => {
+      user = { email: "dana.cohen@example.com", user_metadata: { full_name: "Dana Cohen" } };
+      household = { members: [{ isMe: false, displayName: "Omer" }, { isMe: true, displayName: "Dana" }] };
+      params = new URLSearchParams("recipe=r3");
+      renderScreen();
+      expect(nameField().value).toBe("Dana");
+      expect(screen.getByTestId("cookbook-cover-preview").textContent).toContain("From the kitchen of Dana");
+      expect((await create()).byline).toEqual({ before: "From the kitchen of ", name: "Dana", after: "" });
+
+      // Cleared stays cleared: the suggestion doesn't come back.
+      fireEvent.change(nameField(), { target: { value: "" } });
+      expect(nameField().value).toBe("");
+      expect(screen.getByTestId("cookbook-cover-preview").textContent).not.toContain("From the kitchen");
+      expect(await create()).not.toHaveProperty("byline");
+    });
+
+    it("uses the account's name without a household one, and never the email", () => {
+      user = { email: "dana.cohen@example.com", user_metadata: { name: "Dana Cohen" } };
+      household = { members: [{ isMe: true, displayName: "" }] };
+      const first = renderScreen();
+      expect(nameField().value).toBe("Dana Cohen");
+      first.unmount();
+      user = { email: "dana.cohen@example.com", user_metadata: { name: "dana.cohen@example.com" } };
+      renderScreen();
+      expect(nameField().value).toBe("");
+    });
+
+    it("offers to leave the notes out only when a chosen recipe has one", async () => {
+      library.recipes = [recipe("r1", "Lemon Pasta", { cook_note: "less salt", own_version: true }), recipe("r2", "Green Salad")];
+      renderScreen();
+      pick("Green Salad");
+      expect(screen.queryByRole("switch", { name: "Your notes" })).toBeNull();
+      pick("Lemon Pasta");
+      const notes = screen.getByRole("switch", { name: "Your notes" });
+      expect(notes.getAttribute("aria-checked")).toBe("true");
+      expect((await create()).recipes[1]).toMatchObject({ note: "less salt", ownVersionLabel: "The cook’s own version" });
+
+      fireEvent.click(notes);
+      const [, pasta] = (await create()).recipes;
+      expect(pasta).not.toHaveProperty("note");
+      expect(pasta).toMatchObject({ ownVersionLabel: "The cook’s own version" });
+    });
   });
 
   it("says plainly when the file could not be made, and offers to print it instead", async () => {

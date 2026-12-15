@@ -34,8 +34,9 @@ describe("draft", () => {
   it("remembers the book for this tab", () => {
     const store = new Map<string, string>();
     const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) };
-    writeDraft({ title: "Family", ids: ["a", "b"], pageSize: "letter", includePhotos: false }, storage);
-    expect(readDraft(storage)).toEqual({ title: "Family", ids: ["a", "b"], pageSize: "letter", includePhotos: false });
+    const draft = { title: "Family", cookName: "", ids: ["a", "b"], pageSize: "letter", includePhotos: false, includeNotes: false } as const;
+    writeDraft({ ...draft, ids: [...draft.ids] }, storage);
+    expect(readDraft(storage)).toEqual(draft);
     clearDraft(storage);
     expect(readDraft(storage)).toBeNull();
   });
@@ -43,9 +44,11 @@ describe("draft", () => {
   it("keeps the default title as null, and survives junk or blocked storage", () => {
     expect(readDraft({ getItem: () => JSON.stringify({ ids: ["a", 3], title: 7, pageSize: "a5" }) })).toEqual({
       title: null,
+      cookName: null,
       ids: ["a"],
       pageSize: "a4",
       includePhotos: true,
+      includeNotes: true,
     });
     expect(readDraft({ getItem: () => "{not json" })).toBeNull();
     expect(
@@ -58,6 +61,6 @@ describe("draft", () => {
     const setItem = vi.fn(() => {
       throw new Error("full");
     });
-    expect(() => writeDraft({ title: null, ids: [], pageSize: "a4", includePhotos: true }, { setItem })).not.toThrow();
+    expect(() => writeDraft({ title: null, cookName: null, ids: [], pageSize: "a4", includePhotos: true, includeNotes: true }, { setItem })).not.toThrow();
   });
 });

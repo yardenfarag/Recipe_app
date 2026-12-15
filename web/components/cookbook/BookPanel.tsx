@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CookbookPageSize } from "@shared/lib/cookbook/buildCookbookHtml";
+import { COOKBOOK_NAME_MAX, hasCookNotes } from "@shared/lib/cookbook/cookbookDocument";
 import { recipeCover } from "@shared/lib/recipeCover";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -27,10 +28,15 @@ export type BookPanelProps = {
   title: string;
   onTitleChange: (title: string) => void;
   titleError?: string | null;
+  /** The name on the cover. Empty: none. */
+  cookName: string;
+  onCookNameChange: (name: string) => void;
   pageSize: CookbookPageSize;
   onPageSizeChange: (size: CookbookPageSize) => void;
   includePhotos: boolean;
   onIncludePhotosChange: (include: boolean) => void;
+  includeNotes: boolean;
+  onIncludeNotesChange: (include: boolean) => void;
   /** The book's recipes, in book order. */
   recipes: Recipe[];
   onMove: (from: number, to: number) => void;
@@ -45,9 +51,9 @@ export type BookPanelProps = {
 };
 
 /**
- * The book itself: its cover (title, a picture of it), the paper and photo options, and its recipes in order, to
- * drag or move with the arrow buttons. Ends with the one button that makes it. Stays in view beside the list on a
- * wide screen.
+ * The book itself: its cover (title, name, a picture of it), the paper, photo and note options, and its recipes in
+ * order, to drag or move with the arrow buttons. Ends with the one button that makes it. Stays in view beside the
+ * list on a wide screen: the recipes scroll inside it, and on a short window the whole panel does.
  */
 export function BookPanel(props: BookPanelProps) {
   const { t } = useTranslation();
@@ -96,22 +102,33 @@ export function BookPanel(props: BookPanelProps) {
   const count = recipes.length;
 
   return (
-    <Tile className="flex min-h-0 flex-col p-5 lg:max-h-[calc(100dvh-3.5rem)]">
+    <Tile className="flex min-h-0 flex-col p-5 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto">
       <h2 id="cookbook-book-heading" className="text-xl font-bold text-text">
         {t("web.cookbook.yourBook")}
       </h2>
 
       <div className="mt-4 flex items-start gap-4">
-        <CoverPreview title={props.title} count={count} pageSize={props.pageSize} className="w-[84px]" />
-        <div id={COOKBOOK_TITLE_FIELD} className="min-w-0 flex-1">
+        <CoverPreview title={props.title} cookName={props.cookName} count={count} pageSize={props.pageSize} className="w-[84px]" />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div id={COOKBOOK_TITLE_FIELD}>
+            <TextField
+              label={t("cookbook.titlePlaceholder")}
+              hint={t("cookbook.titleStepHint")}
+              error={props.titleError ?? undefined}
+              value={props.title}
+              maxLength={80}
+              autoComplete="off"
+              onChange={(event) => props.onTitleChange(event.target.value)}
+            />
+          </div>
           <TextField
-            label={t("cookbook.titlePlaceholder")}
-            hint={t("cookbook.titleStepHint")}
-            error={props.titleError ?? undefined}
-            value={props.title}
-            maxLength={80}
+            label={t("cookbook.nameLabel")}
+            hint={t("cookbook.nameHint")}
+            value={props.cookName}
+            maxLength={COOKBOOK_NAME_MAX}
+            dir="auto"
             autoComplete="off"
-            onChange={(event) => props.onTitleChange(event.target.value)}
+            onChange={(event) => props.onCookNameChange(event.target.value)}
           />
         </div>
       </div>
@@ -131,38 +148,24 @@ export function BookPanel(props: BookPanelProps) {
             ]}
           />
         </fieldset>
-        <div>
-          <span id="cookbook-photos-label" className="text-sm font-semibold text-text">
-            {t("web.cookbook.photos")}
-          </span>
-          <div className="mt-2 flex h-11 items-center gap-3">
-            <button
-              type="button"
-              role="switch"
-              data-track="cookbook.include_photos.toggle"
-              aria-checked={props.includePhotos}
-              aria-labelledby="cookbook-photos-label"
-              aria-describedby="cookbook-photos-hint"
-              onClick={() => props.onIncludePhotosChange(!props.includePhotos)}
-              className={cn(
-                // The ::after widens the place a finger can land to 44 px without making the switch itself bigger.
-                "relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-2",
-                props.includePhotos ? "bg-primary" : "bg-text/25",
-              )}
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute top-1 h-5 w-5 rounded-full transition-[inset-inline-start] duration-150",
-                  props.includePhotos ? "start-6 bg-on-primary" : "start-1 bg-surface",
-                )}
-              />
-            </button>
-            <span id="cookbook-photos-hint" className="text-[13px] leading-snug text-muted">
-              {t("web.cookbook.photosHint")}
-            </span>
-          </div>
-        </div>
+        <BookSwitch
+          name="photos"
+          label={t("web.cookbook.photos")}
+          hint={t("web.cookbook.photosHint")}
+          trackId="cookbook.include_photos.toggle"
+          on={props.includePhotos}
+          onChange={props.onIncludePhotosChange}
+        />
+        {hasCookNotes(recipes) ? (
+          <BookSwitch
+            name="notes"
+            label={t("cookbook.notes")}
+            hint={t("cookbook.notesHint")}
+            trackId="cookbook.include_notes.toggle"
+            on={props.includeNotes}
+            onChange={props.onIncludeNotesChange}
+          />
+        ) : null}
       </div>
 
       <div className="mt-6 flex min-h-10 items-center justify-between gap-3 border-t border-border pt-4">
@@ -186,7 +189,7 @@ export function BookPanel(props: BookPanelProps) {
           </Button>
         </div>
       ) : (
-        <ol ref={list} className="-mx-2 mt-3 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 py-1" aria-labelledby="cookbook-book-heading">
+        <ol ref={list} className={cn("-mx-2 mt-3 flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-1", count > 3 ? "min-h-44" : "shrink-0")} aria-labelledby="cookbook-book-heading">
           {recipes.map((recipe, index) => {
             const name = recipeTitle(recipe);
             return (
@@ -293,3 +296,41 @@ export function BookPanel(props: BookPanelProps) {
  * under a finger they are the kit's 44.
  */
 const rowButton = "h-9 w-9 hover:bg-selected pointer-coarse:h-11 pointer-coarse:w-11";
+
+/** One thing the book can be printed with or without: what it is, and a switch at the end of the row. */
+function BookSwitch({ name, label, hint, trackId, on, onChange }: { name: string; label: string; hint: string; trackId: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex min-h-11 items-center gap-4">
+      <div className="min-w-0 flex-1">
+        <p id={`cookbook-${name}-label`} className="text-sm font-semibold text-text">
+          {label}
+        </p>
+        <p id={`cookbook-${name}-hint`} className="text-[13px] leading-snug text-muted">
+          {hint}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        data-track={trackId}
+        aria-checked={on}
+        aria-labelledby={`cookbook-${name}-label`}
+        aria-describedby={`cookbook-${name}-hint`}
+        onClick={() => onChange(!on)}
+        className={cn(
+          // The ::after widens the place a finger can land to 44 px without making the switch itself bigger.
+          "relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-2",
+          on ? "bg-primary" : "bg-text/25",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-1 h-5 w-5 rounded-full transition-[inset-inline-start] duration-150",
+            on ? "start-6 bg-on-primary" : "start-1 bg-surface",
+          )}
+        />
+      </button>
+    </div>
+  );
+}

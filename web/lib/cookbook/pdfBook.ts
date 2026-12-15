@@ -1,4 +1,4 @@
-import type { CookbookBook, CookbookHtmlRecipe } from "@shared/lib/cookbook/buildCookbookHtml";
+import type { CookbookBook, CookbookByline, CookbookHtmlRecipe } from "@shared/lib/cookbook/buildCookbookHtml";
 
 /**
  * What the PDF server accepts: the book as plain data (`buildCookbookBook`), never HTML. The server lays the pages
@@ -56,6 +56,9 @@ function recipe(value: unknown): CookbookHtmlRecipe | null {
   const timeLabel = text(value.timeLabel, PDF_LIMITS.shortText);
   // PIN-80. Optional: a page open from before it sends none.
   const nutritionLabel = value.nutritionLabel === undefined ? undefined : text(value.nutritionLabel, PDF_LIMITS.shortText);
+  // PIN-240. Optional in the same way.
+  const ownVersionLabel = value.ownVersionLabel === undefined ? undefined : text(value.ownVersionLabel, PDF_LIMITS.shortText);
+  const note = value.note === undefined ? undefined : text(value.note, PDF_LIMITS.shortText);
   const image = photoUrl(value.imageDataUri);
   const lang = value.lang === undefined ? undefined : text(value.lang, 35);
   const dir = value.dir === undefined ? undefined : value.dir === "ltr" || value.dir === "rtl" ? value.dir : null;
@@ -72,7 +75,7 @@ function recipe(value: unknown): CookbookHtmlRecipe | null {
     const body = text(row.text, PDF_LIMITS.longText);
     return step === null || body === null ? null : { step, text: body };
   });
-  if (title === null || source === null || servingsLabel === null || timeLabel === null || nutritionLabel === null || image === undefined) return null;
+  if (title === null || source === null || servingsLabel === null || timeLabel === null || nutritionLabel === null || ownVersionLabel === null || note === null || image === undefined) return null;
   if (lang === null || (lang !== undefined && !LANGUAGE_TAG.test(lang)) || dir === null || !ingredients || !instructions) return null;
   return {
     title,
@@ -83,15 +86,28 @@ function recipe(value: unknown): CookbookHtmlRecipe | null {
     servingsLabel,
     timeLabel,
     ...(nutritionLabel ? { nutritionLabel } : {}),
+    ...(ownVersionLabel ? { ownVersionLabel } : {}),
+    ...(note ? { note } : {}),
     ingredients,
     instructions,
   };
+}
+
+/** The cook's name on the cover: undefined when there is none, null when it isn't one. */
+function cover(value: unknown): CookbookByline | null | undefined {
+  if (value === undefined) return undefined;
+  if (!isObject(value)) return null;
+  const before = text(value.before, PDF_LIMITS.shortText);
+  const name = text(value.name, PDF_LIMITS.shortText);
+  const after = text(value.after, PDF_LIMITS.shortText);
+  return before === null || name === null || after === null ? null : { before, name, after };
 }
 
 /** The book in a request, checked field by field; null when anything is missing, the wrong shape, or too long. */
 export function parsePdfBook(value: unknown): CookbookBook | null {
   if (!isObject(value)) return null;
   const title = text(value.title, PDF_LIMITS.shortText);
+  const byline = cover(value.byline);
   const language = text(value.language, 35);
   const copy = isObject(value.copy) ? value.copy : null;
   const brand = text(copy?.brand, PDF_LIMITS.shortText);
@@ -99,13 +115,14 @@ export function parsePdfBook(value: unknown): CookbookBook | null {
   const ingredientsHeading = text(copy?.ingredientsHeading, PDF_LIMITS.shortText);
   const stepsHeading = text(copy?.stepsHeading, PDF_LIMITS.shortText);
   const recipes = list(value.recipes, PDF_LIMITS.recipes, recipe);
-  if (!title?.trim() || !language || !LANGUAGE_TAG.test(language) || typeof value.rtl !== "boolean") return null;
+  if (!title?.trim() || byline === null || !language || !LANGUAGE_TAG.test(language) || typeof value.rtl !== "boolean") return null;
   if (value.pageSize !== "a4" && value.pageSize !== "letter") return null;
   if (value.hideImages !== undefined && typeof value.hideImages !== "boolean") return null;
   if (brand === null || recipeCount === null || ingredientsHeading === null || stepsHeading === null) return null;
   if (!recipes || recipes.length === 0) return null;
   return {
     title,
+    ...(byline ? { byline } : {}),
     recipes,
     language,
     rtl: value.rtl,
