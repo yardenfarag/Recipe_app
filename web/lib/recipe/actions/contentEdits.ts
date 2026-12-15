@@ -134,9 +134,12 @@ export function kitchenFixChange(
   result: TransformedRecipePayload,
   /** The text before a remix made on this visit, which is the recipe as it came. */
   earlier?: OriginalContent | null,
+  /** The cook's note it does (PIN-237), kept with the original so the recipe knows the note is done. */
+  note?: string,
 ): ContentChange {
   const language = promotedLanguage(display);
-  const before = earlier ?? ((!language && keptOriginalOf(display.recipe)) || shownOriginal(display));
+  const original = earlier ?? ((!language && keptOriginalOf(display.recipe)) || shownOriginal(display));
+  const before = note ? { ...original, from_note: note } : original;
   return {
     update: { ...adaptedText(display, result), kitchen_adapted_summary: result.summary, kitchen_original: before },
     sourceLanguage: language,

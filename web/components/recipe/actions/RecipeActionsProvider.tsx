@@ -17,6 +17,7 @@ import { cookCountAfter } from "@shared/lib/cooks";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { kitchenInstruction } from "@shared/lib/kitchenProfile";
 import { tweakToAsk, type NoteTweak } from "@shared/lib/noteTweaks";
+import { noteAnswerKey, noteRemixInstruction, noteToOffer, noteUpdateSummary, type NoteUpdate } from "@shared/lib/noteUpdate";
 import { isRecipeLanguageCode, type RecipeLanguageCode } from "@shared/lib/recipeLanguages";
 import { watchForLateNotes } from "@shared/lib/recipeNotes";
 import { isOwnVersion } from "@shared/lib/ownVersion";
@@ -47,6 +48,7 @@ import { UsedUpDialog } from "@/components/pantry/UsedUpDialog";
 import { CookedNoteDialog } from "@/components/recipe/actions/CookedNoteDialog";
 import { FirstCookDialog } from "@/components/recipe/actions/FirstCookDialog";
 import { EditTagsDialog } from "@/components/recipe/actions/EditTagsDialog";
+import { NoteUpdateDialog } from "@/components/recipe/actions/NoteUpdateDialog";
 import { RecipeActionsContext, type Adaptation, type RecipeActions, type RecipeDialog } from "@/components/recipe/actions/RecipeActionsContext";
 import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
 import { CookPhotoOffer } from "@/components/recipe/YourPhoto";
@@ -79,12 +81,13 @@ import { shareRecipeLink, type ShareOutcome } from "@/lib/recipe/actions/share";
 import type { SwapTarget } from "@/lib/recipe/actions/swap";
 import { useCookPhoto } from "@/lib/recipe/actions/useCookPhoto";
 import { translateFailure, translateRecipeTo, type TranslateOutcome } from "@/lib/recipe/actions/translate";
-import { declinedTweaks } from "@/lib/recipe/declinedTweaks";
+import { declinedNotes, declinedTweaks, declineNote } from "@/lib/recipe/declinedTweaks";
 import { needsTranslation } from "@/lib/recipe/recipeDisplay";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import type { ReadyRecipe } from "@/lib/recipe/useRecipe";
-import { pickServings } from "@/lib/recipe/useServings";
+import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
+import { pickServings, useServings } from "@/lib/recipe/useServings";
 import { changeKitchen } from "@/lib/settings/kitchenMemory";
 import { useOwnedAppliances } from "@/lib/settings/ownedAppliances";
 
@@ -108,8 +111,10 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const { display, replaceRecipe, setView } = state;
   const { recipe } = display;
   const { system } = useMeasurementSystem();
+  const { units } = useUnitSystem();
   const { profile, known } = useKitchenProfile();
   const userId = useAuth().user?.id;
+  const { servings: servingsShown } = useServings(recipe.id, recipe.servings, startingServings(recipe, profile?.defaultServings));
   const { kitchen } = useOwnedAppliances();
   const { collections, createCollection, setMembershipsForRecipe } = useCollections();
 
@@ -119,7 +124,12 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const [busy, setBusy] = useState({ share: false, revert: false, translate: false });
   const [queue] = useState(createSaveQueue);
   const [usedUp, setUsedUp] = useState<PantryItem[] | null>(null);
-  /** A habit two notes share ("less garlic"), to ask about once the note's dialog has closed. */
+  /**
+   * What the note just saved would change in this recipe (PIN-237). Asked once the note's dialog has closed, and before
+   * the habit below: it is about the dish they just cooked.
+   */
+  const [noteOffer, setNoteOffer] = useState<{ note: string; update: NoteUpdate } | null>(null);
+  /** A habit two notes share ("less garlic"), to ask about after that. */
   const [tweak, setTweak] = useState<NoteTweak | null>(null);
   /** The recipe as this page opened it, to know when a change was undone. */
   const [opened, setOpened] = useState(recipe);
@@ -146,7 +156,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const close = () => setDialog(null);
 
   // A remix keeps working when the cook closes its sheet (PIN-204); say when it is done.
-  useRemixDoneNotice(remixKey(display), dialog?.kind === "remix" || dialog?.kind === "fix" || dialog?.kind === "mine", setCreditsNeeded, () =>
+  useRemixDoneNotice(remixKey(display), dialog?.kind === "remix" || dialog?.kind === "fix" || dialog?.kind === "mine" || dialog?.kind === "fromNote", setCreditsNeeded, () =>
     setDialog({ kind: "remix" }),
   );
 
@@ -184,12 +194,40 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     );
   }
 
-  async function applyRemix(result: TransformedRecipePayload, variant: RecipeVariantKey, kind: RemixRequest["kind"]) {
-    const language = promotedLanguage(display);
-    const before: Session = session ?? {
-      original: (!language && keptOriginalOf(recipe)) || shownOriginal(display),
-      remix: null,
-    };
+  const beforeThisVisit = () => (!promotedLanguage(display) && keptOriginalOf(recipe)) || shownOriginal(display);
+
+  /** Saves what a note asked for. The recipe as it came is kept, with the note, so it can go back and the note is done. */
+  async function applyNote(result: TransformedRecipePayload, note: string) {
+    const original = session?.original ?? beforeThisVisit();
+    await saveChange(kitchenFixChange(display, result, original, note));
+    setSession({ original: { ...original, from_note: note }, remix: null });
+    showToast(t("madeYours.noteDone"));
+  }
+
+  async function updateFromNote() {
+    if (noteOffer?.update.kind !== "amounts") return;
+    const { changes, ingredients, instructions } = noteOffer.update;
+    const reading = { system, units, language: display.unitLanguage, ownServings: recipe.servings };
+    await applyNote(
+      {
+        servings: recipe.servings,
+        ingredients,
+        instructions,
+        calories: recipe.calories,
+        nutrition: recipe.nutrition,
+        summary: noteUpdateSummary(changes, reading, recipe.kitchen_adapted_summary, t),
+      },
+      noteOffer.note,
+    );
+  }
+
+  async function applyRemix(result: TransformedRecipePayload, variant: RecipeVariantKey, kind: RemixRequest["kind"], note?: string) {
+    if (kind === "note" && note) {
+      await applyNote(result, note);
+      showServings(result.servings, true);
+      return;
+    }
+    const before: Session = session ?? { original: beforeThisVisit(), remix: null };
     if (kind === "remix") {
       await saveChange(remixChange(display, result));
       setSession({ original: before.original, remix: { variant, summary: result.summary } });
@@ -298,6 +336,18 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       cook_count: saved.cook_count ?? current.cook_count,
       cook_note: saved.cook_note ?? undefined,
     }));
+    if (userId) {
+      const offer = noteToOffer({
+        recipeId: recipe.id,
+        note,
+        shown: display,
+        original: recipe.kitchen_original,
+        language: display.unitLanguage,
+        declined: declinedNotes(userId),
+        canRemix: true,
+      });
+      setNoteOffer(offer && { note, update: offer });
+    }
     // The same wish on another recipe's note is a habit: ask once whether to always do it.
     if (userId && profile && known) {
       const noted = { id: recipe.id, cook_note: note, ingredients: display.ingredients };
@@ -394,6 +444,8 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   };
 
   const kind = dialog?.kind ?? null;
+  // After a note, one question at a time: this recipe, then the habit, then what the pantry used up.
+  const askingNote = noteOffer !== null || kind === "fromNote";
   const photoOffer = <CookPhotoOffer photo={cookPhoto.photo} done={cookPhoto.photo.url !== photoBefore} />;
   return (
     <RecipeActionsContext.Provider value={value}>
@@ -408,10 +460,13 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         onApply={applySwap}
       />
       <RemixSheet
-        open={kind === "remix" || kind === "fix" || kind === "mine"}
-        presetKind={kind === "mine" ? "mine" : "fix"}
+        open={kind === "remix" || kind === "fix" || kind === "mine" || kind === "fromNote"}
+        presetKind={kind === "mine" ? "mine" : kind === "fromNote" ? "note" : "fix"}
+        presetNote={dialog?.kind === "fromNote" ? dialog.note : undefined}
         preset={
-          kind === "fix"
+          dialog?.kind === "fromNote"
+            ? dialog.instruction
+            : kind === "fix"
             ? makeWithoutInstruction(profile ?? EMPTY_AVOID, avoid ?? EMPTY_MATCHES, applianceWorkaroundInstruction(missingAppliances, kitchen))
             : kind === "mine" && profile
               ? kitchenInstruction(profile)
@@ -435,9 +490,23 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         onClose={closeAfterCook}
         onSave={saveNote}
       />
-      {userId ? <TweakDialog tweak={tweak} open={tweak !== null && dialog === null} userId={userId} onClose={() => setTweak(null)} /> : null}
-      {/* One question at a time: the pantry's waits for the one about the note. */}
-      <UsedUpDialog items={tweak ? null : usedUp} onClose={() => setUsedUp(null)} />
+      <NoteUpdateDialog
+        update={noteOffer?.update ?? null}
+        open={noteOffer !== null && dialog === null}
+        reading={{ system, units, language: display.unitLanguage, ownServings: recipe.servings, servings: servingsShown ?? recipe.servings }}
+        onSave={updateFromNote}
+        onSeeVersion={(update) => {
+          if (noteOffer) setDialog({ kind: "fromNote", note: noteOffer.note, instruction: noteRemixInstruction(update, profile ? allergyInstruction(profile) : null) });
+        }}
+        onDecline={() => {
+          if (userId && noteOffer) declineNote(userId, noteAnswerKey(recipe.id, noteOffer.note));
+        }}
+        onClose={() => setNoteOffer(null)}
+      />
+      {userId ? (
+        <TweakDialog tweak={tweak} open={tweak !== null && dialog === null && !askingNote} userId={userId} onClose={() => setTweak(null)} />
+      ) : null}
+      <UsedUpDialog items={tweak || askingNote ? null : usedUp} onClose={() => setUsedUp(null)} />
       <RepairDialog
         open={kind === "repair"}
         recipe={recipe}

@@ -30,6 +30,8 @@ export type MadeYoursItem =
   | { kind: 'swaps'; swaps: Swap[] }
   /** Adapted, but what changed can't be listed (another language, or only the steps). */
   | { kind: 'adapted' }
+  /** Changed to what the cook's own note says (PIN-237). */
+  | { kind: 'note' }
   | { kind: 'tweak'; tweak: KitchenTweak }
   | { kind: 'units'; system: MeasurementSystem }
   | { kind: 'pantry'; have: number; total: number; missing: string[] };
@@ -84,6 +86,8 @@ export type MadeYoursInput = {
   /** Adapted to this kitchen (kitchen_adapted_summary), and the swaps when they are known. */
   adapted: boolean;
   swaps: Swap[];
+  /** The latest change came from the cook's note (kitchen_original.from_note). */
+  fromNote?: boolean;
   profile: KitchenProfile;
   system: MeasurementSystem;
   /** What's at home (pantryHomeNames). Empty when they never said. */
@@ -95,7 +99,7 @@ export function madeYours(input: MadeYoursInput): MadeYoursItem[] {
   const names = input.ingredients.map((ingredient) => ingredient.name);
   const items: MadeYoursItem[] = [];
   if (input.servings !== input.ownServings) items.push({ kind: 'servings', count: input.servings });
-  if (input.adapted) items.push(input.swaps.length > 0 ? { kind: 'swaps', swaps: input.swaps } : { kind: 'adapted' });
+  if (input.adapted) items.push(input.swaps.length > 0 ? { kind: 'swaps', swaps: input.swaps } : { kind: input.fromNote ? 'note' : 'adapted' });
   for (const tweak of tweaksFor(input.profile, names).slice(0, 2)) items.push({ kind: 'tweak', tweak });
   if (input.homeNames.length > 0) {
     const match = pantryMatcher(input.homeNames)({ ingredients: onceEach(input.ingredients) });
@@ -147,6 +151,8 @@ export function madeYoursText(item: MadeYoursItem, t: TFunction): string {
       return t(item.system === 'metric' ? 'madeYours.unitsMetric' : 'madeYours.unitsOriginal');
     case 'adapted':
       return t('madeYours.adapted');
+    case 'note':
+      return t('madeYours.fromNote');
     case 'tweak':
       return tweakText(item.tweak, t);
     case 'pantry':

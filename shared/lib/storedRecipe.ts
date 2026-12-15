@@ -121,6 +121,8 @@ function sanitizeKitchenOriginal(value: unknown): Recipe['kitchen_original'] | u
   if (nutrition) original.nutrition = nutrition;
   const language = readString(value.language);
   if (language && language.length <= 16) original.language = language;
+  const fromNote = readString(value.from_note)?.slice(0, 160);
+  if (fromNote) original.from_note = fromNote;
   return original;
 }
 
