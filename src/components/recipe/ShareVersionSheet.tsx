@@ -51,8 +51,11 @@ export function ShareVersionSheet({ visible, recipeId, onClose, onSend, onNothin
     onClose();
   };
   const nothingToShow = useRef(() => undefined as void);
+  // Closed while the link was being made: they changed their mind, so nothing opens.
+  const open = useRef(visible);
   useEffect(() => {
     nothingToShow.current = () => leaveWith(onNothingToShow);
+    open.current = visible;
   });
 
   // Every opening asks again, and starts from what the live link shows now.
@@ -101,7 +104,7 @@ export function ShareVersionSheet({ visible, recipeId, onClose, onSend, onNothin
               onRetry={() => setAttempt((n) => n + 1)}
             />
           ) : (
-            <Choices preview={loaded.preview} recipeId={recipeId} onReady={(url) => leaveWith(() => onSend(url))} />
+            <Choices preview={loaded.preview} recipeId={recipeId} onReady={(url) => open.current && leaveWith(() => onSend(url))} />
           )}
         </ScrollView>
       </KeyboardAvoidingView>

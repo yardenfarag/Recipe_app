@@ -47,9 +47,10 @@ const url = 'https://pinch-app.io/s/t';
 
 async function open() {
   const props = { onClose: vi.fn(), onSend: vi.fn(), onNothingToShow: vi.fn() };
-  await render(<ShareVersionSheet visible recipeId="r1" {...props} />);
+  const { rerender } = await render(<ShareVersionSheet visible recipeId="r1" {...props} />);
   await act(async () => {});
-  return props;
+  const close = () => rerender(<ShareVersionSheet visible={false} recipeId="r1" {...props} />);
+  return { ...props, close };
 }
 
 /** Text on the screen, without the invisible marks that keep a name in its own direction. */
@@ -126,6 +127,18 @@ describe('ShareVersionSheet', () => {
     const { onClose, onSend } = await open();
     await share();
     expect(JSON.stringify(screen.toJSON())).toContain('Couldn’t share');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing when it was closed while the link was being made', async () => {
+    let made = (_: Awaited<ReturnType<typeof createRecipeShare>>) => {};
+    vi.mocked(createRecipeShare).mockReturnValue(new Promise((resolve) => (made = resolve)));
+    const { onClose, onSend, close } = await open();
+    await share();
+    await close();
+    await act(async () => made({ status: 'ok', token: 't', url, reused: false }));
+    await act(async () => sheet.onDismiss());
     expect(onClose).not.toHaveBeenCalled();
     expect(onSend).not.toHaveBeenCalled();
   });
