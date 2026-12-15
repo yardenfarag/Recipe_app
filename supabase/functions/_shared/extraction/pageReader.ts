@@ -1,8 +1,8 @@
 /**
- * A hosted page-reading service, for recipe sites that refuse our servers with a 403 (PIN-152).
+ * A hosted page-reading service, for recipe sites that refuse our servers with a 403 or 429 (PIN-152).
  *
  * Some sites block requests by where they come from (data-centre addresses), not by how they look,
- * so no header fixes it. When the normal fetch gets a 403, webRecipe.ts asks the service once to
+ * so no header fixes it. When the normal fetch is refused, webRecipe.ts asks the service once to
  * fetch the page from its own addresses. The service returns the page's raw HTML, so the recipe's
  * JSON-LD reaches the extractor exactly as a normal fetch would have.
  *

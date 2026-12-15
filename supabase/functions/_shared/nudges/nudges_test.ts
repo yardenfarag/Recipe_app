@@ -30,8 +30,8 @@ function candidate(overrides: Partial<NudgeCandidate> = {}): NudgeCandidate {
   };
 }
 
-/** Just enough of the Supabase client for runNudges. */
-function fakeAdmin(rows: Record<string, NudgeCandidate[]>) {
+/** Just enough of the Supabase client for runNudges. `titles`: saved translations by "<recipe id>/<language>". */
+function fakeAdmin(rows: Record<string, NudgeCandidate[]>, titles: Record<string, string | Error> = {}) {
   const inserted: Record<string, unknown>[] = [];
   const deletedTokens: string[] = [];
   const admin = {
@@ -41,6 +41,22 @@ function fakeAdmin(rows: Record<string, NudgeCandidate[]>) {
       return Promise.resolve({ data: rows[args.p_kind ?? ''] ?? [], error: null });
     },
     from: (table: string) => ({
+      select: (columns: string) => {
+        assertEquals([table, columns], ['recipe_translations', 'title']);
+        const where: Record<string, string> = {};
+        const query = {
+          eq: (column: string, value: string) => {
+            where[column] = value;
+            return query;
+          },
+          maybeSingle: () => {
+            const title = titles[`${where.recipe_id}/${where.language_code}`];
+            if (title instanceof Error) return Promise.resolve({ data: null, error: title });
+            return Promise.resolve({ data: title === undefined ? null : { title }, error: null });
+          },
+        };
+        return query;
+      },
       insert: (row: Record<string, unknown>) => {
         assertEquals(table, 'nudge_sends');
         inserted.push(row);
@@ -181,6 +197,48 @@ Deno.test('runNudges sends push and email once, records both, and drops dead tok
     `https://x.supabase.co/functions/v1/email-preferences?u=${USER}&t=abc123`,
   );
   assertStringIncludes(emailed[0].email.unsubscribe?.page ?? '', `app/unsubscribe?u=${USER}&t=abc123&l=en`);
+});
+
+Deno.test('day3 names the recipe in the language of the message, by push and by email', async () => {
+  const day3 = (user_id: string, locale: string | null, recipe_id: string, recipe_title: string) =>
+    candidate({ user_id, locale, recipe_id, recipe_title });
+  const { admin, inserted } = fakeAdmin(
+    {
+      day3: [
+        day3('hebrew', 'he', 'r1', 'White Chocolate Cheesecake Truffles'),
+        // No saved language: the message is in English, so the title is too.
+        day3('unknown', null, 'r2', 'שקשוקה'),
+        // Never translated into Russian: its own title.
+        day3('untranslated', 'ru', 'r1', 'White Chocolate Cheesecake Truffles'),
+        day3('broken', 'he', 'r3', 'Lemon pasta'),
+      ],
+    },
+    { 'r1/he': 'טראפלס עוגת גבינה ושוקולד לבן', 'r2/en': 'Shakshuka', 'r3/he': new Error('timeout') },
+  );
+  const pushed: string[] = [];
+  const subjects: string[] = [];
+  const result = await runNudges({
+    admin,
+    functionsBase: 'https://x.supabase.co',
+    sendPush: (messages) => {
+      pushed.push(messages[0].title);
+      return Promise.resolve({ ok: messages.map((m) => m.to), unregistered: [], failed: [] });
+    },
+    sendEmail: (_to, email) => {
+      subjects.push(email.subject);
+      return Promise.resolve('id');
+    },
+  });
+  const expected = [
+    ['he', 'טראפלס עוגת גבינה ושוקולד לבן'],
+    ['en', 'Shakshuka'],
+    ['ru', 'White Chocolate Cheesecake Truffles'],
+  ] as const;
+  assertEquals(subjects, expected.map(([locale, title]) => NUDGE_COPY[locale].day3.subject.replace('{title}', title)));
+  assertEquals(pushed, expected.map(([locale, title]) => NUDGE_COPY[locale].day3.pushTitle.replace('{title}', title)));
+  // The one whose title couldn't be read waits for the next run.
+  assertEquals(result, { email: 3, push: 3, failed: 1 });
+  assert(!inserted.some((row) => row.user_id === 'broken'));
 });
 
 Deno.test('runNudges skips channels already sent, and keeps going after a failed email', async () => {
