@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { RecipeSkeleton } from '@/components/PageSkeletons';
 import { RecipeView } from '@/components/RecipeView';
+import { SharedVersionNote } from '@/components/recipe/SharedVersionNote';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/States';
@@ -14,6 +15,7 @@ import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { saveAfterSignInPath } from '@/lib/authReturnPath';
 import { serverErrorText, SHARE_ERROR_KEYS } from '@shared/lib/serverErrors';
+import type { SharedVersion } from '@shared/lib/shareVersion';
 import {
   claimRecipeShare,
   getRecipeShare,
@@ -29,6 +31,8 @@ export default function SharedRecipeScreen() {
   const { colors } = useThemePreference();
 
   const [recipe, setRecipe] = useState<RecipeSharePreview | null>(null);
+  // What the sender changed, when it is their own version (PIN-238).
+  const [version, setVersion] = useState<SharedVersion | null>(null);
   // What the server said, turned into words at render so they follow the app language.
   const [loadError, setLoadError] = useState<{ code?: string; message?: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,6 +63,7 @@ export default function SharedRecipeScreen() {
         return;
       }
       setRecipe(result.recipe);
+      setVersion(result.version);
       setLoading(false);
     }
     void load();
@@ -91,7 +96,8 @@ export default function SharedRecipeScreen() {
         Alert.alert(t('recipe.shareClaimFailedTitle'), message);
         return false;
       }
-      router.replace(`/recipe/${result.recipeId}`);
+      // A new copy: a cook with a diet is offered "Make it mine" there at once.
+      router.replace(`/recipe/${result.recipeId}${result.alreadyClaimed ? '' : '?fromShare=1'}`);
       return true;
     } catch (err) {
       const thrown = { message: err instanceof Error ? err.message : null };
@@ -166,6 +172,7 @@ export default function SharedRecipeScreen() {
     <Screen edges={['bottom']}>
       <RecipeView
         recipe={recipe}
+        topNotice={version ? <SharedVersionNote version={version} /> : null}
         footer={
           <View style={{ marginTop: 8, gap: 10, paddingBottom: 16 }}>
             <View accessibilityLiveRegion="polite">
@@ -183,11 +190,15 @@ export default function SharedRecipeScreen() {
               busy={claiming}
               size="lg"
               fullWidth
-              icon="add"
-              accessibilityLabel={session?.user ? t('recipe.shareSave') : t('recipe.shareSignInToSave')}
+              icon="sparkles-outline"
             >
-              {session?.user ? t('recipe.shareSave') : t('recipe.shareSignInToSave')}
+              {t('recipe.shareSave')}
             </Button>
+            {session?.user ? null : (
+              <Text variant="bodySmall" weight="semibold" align="center">
+                {t('recipe.shareSignInToSave')}
+              </Text>
+            )}
             <Text variant="bodySmall" tone="muted" align="center">
               {t('recipe.shareSaveHint')}
             </Text>

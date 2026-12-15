@@ -1,5 +1,7 @@
-import { ingredientKey } from './remixDiff';
+import { groupByHeading, ingredientHeadings, ingredientKey, partOfEachRow } from './ingredientSwaps';
 import type { Ingredient } from '../types/recipe';
+
+export { groupByHeading, ingredientHeadings };
 
 /**
  * A recipe made of parts ("For the dough", "For the sauce") lists its ingredients under headings. Each row carries
@@ -9,24 +11,6 @@ import type { Ingredient } from '../types/recipe';
  */
 
 type PartRow = Pick<Ingredient, 'name' | 'part'>;
-
-/**
- * The heading to show above each row, or null. A row without one after a headed row belongs to that heading: an app
- * from before headings adds its rows without a part.
- */
-export function ingredientHeadings(ingredients: readonly Pick<Ingredient, 'part'>[]): (string | null)[] {
-  let shown: string | null = null;
-  return partOfEachRow(ingredients).map((part) => {
-    if (part === shown) return null;
-    shown = part;
-    return part;
-  });
-}
-
-function partOfEachRow(ingredients: readonly Pick<Ingredient, 'part'>[]): (string | null)[] {
-  let current: string | null = null;
-  return ingredients.map((ingredient) => (current = ingredient.part?.trim() || current));
-}
 
 /** "olive oil, divided" and "Olive oil (for frying)" are both olive oil. */
 function sharedKey(name: string): string {
@@ -113,15 +97,4 @@ export function alsoUsedInLabel(
   const readOn = (part: string) => (part === part.toUpperCase() ? part.toLowerCase() : part[0].toLowerCase() + part.slice(1));
   const list = parts.map((part) => (startsWithFor(part) ? readOn(part) : part)).join(', ');
   return t(startsWithFor(parts[0]) ? 'recipe.alsoForPart' : 'recipe.alsoInPart', { part: list });
-}
-
-/** The rows in groups, one per heading, each row with its place in the whole list. */
-export function groupByHeading<T>(rows: readonly T[], headings: readonly (string | null)[]): { heading: string | null; rows: { row: T; index: number }[] }[] {
-  const groups: { heading: string | null; rows: { row: T; index: number }[] }[] = [];
-  rows.forEach((row, index) => {
-    const heading = headings[index] ?? null;
-    if (heading !== null || groups.length === 0) groups.push({ heading, rows: [] });
-    groups[groups.length - 1].rows.push({ row, index });
-  });
-  return groups;
 }

@@ -48,6 +48,7 @@ const ready = (overrides: Partial<Extract<SharedRecipeState, { status: "ready" }
   ({
     status: "ready",
     display: { title: "Shared Soup" },
+    version: null,
     libraryRecipeId: null,
     save: vi.fn().mockResolvedValue({ recipeId: "recipe-9", alreadySaved: false }),
     ...overrides,
@@ -74,7 +75,7 @@ describe("Shared recipe page for a guest", () => {
     renderPage();
     expect(screen.getByText("Sign in or create a free account to save it.", { exact: false })).toBeDefined();
     expect(screen.queryByRole("link", { name: "back" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Save to my Library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make it yours" }));
     expect(push).toHaveBeenCalledWith(`/auth?mode=signup&next=${encodeURIComponent("/s/tok-1?save=1")}&reason=shared_recipe`);
   });
 
@@ -84,7 +85,7 @@ describe("Shared recipe page for a guest", () => {
     const save = vi.fn().mockResolvedValue({ recipeId: "recipe-9", alreadySaved: false });
     state = ready({ save });
     renderPage();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/recipe/recipe-9"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/recipe/recipe-9?fromShare=1"));
     expect(save).toHaveBeenCalledOnce();
     // save=1 leaves the address through history, not a router navigation that could race the move on.
     expect(dropSave).toHaveBeenCalledOnce();
@@ -97,22 +98,53 @@ describe("Shared recipe page", () => {
     state = ready();
     renderPage();
     expect(document.title).toBe("Shared Soup · Pinch");
-    fireEvent.click(screen.getByRole("button", { name: "Save to my Library" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/recipe/recipe-9"));
+    fireEvent.click(screen.getByRole("button", { name: "Make it yours" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/recipe/recipe-9?fromShare=1"));
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("a copy they already had opens as it is, without the offer for a new one", async () => {
+    state = ready({ save: vi.fn().mockResolvedValue({ recipeId: "recipe-3", alreadySaved: true }) });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Make it yours" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/recipe/recipe-3"));
+  });
+
+  it("says whose version it is and what they changed, beside the one button", () => {
+    user = null;
+    state = ready({ version: { name: "Dana", swaps: [{ from: "Heavy cream", to: "Coconut milk" }, { from: "Peanuts", to: null }] } });
+    renderPage();
+    expect(screen.getByRole("heading").textContent).toMatch(/^.?Dana.?’s version$/);
+    const changes = screen.getAllByRole("listitem").map((item) => item.textContent?.replace(/[\u2068\u2069]/g, ""));
+    expect(changes).toEqual(["coconut milk instead of heavy cream", "no peanuts"]);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("a version without a name or a list is still marked", () => {
+    state = ready({ version: { swaps: [] } });
+    renderPage();
+    expect(screen.getByRole("heading", { name: "A cook’s own version" })).toBeDefined();
+    expect(screen.getByText("This recipe was changed from the original.")).toBeDefined();
+    expect(screen.queryByRole("listitem")).toBeNull();
+  });
+
+  it("says nothing about a recipe that wasn't changed", () => {
+    state = ready();
+    renderPage();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("opens the saved copy when the cook already has it", () => {
     state = ready({ libraryRecipeId: "recipe-3" });
     renderPage();
-    expect(screen.queryByRole("button", { name: "Save to my Library" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Make it yours" })).toBeNull();
     expect(screen.getByRole("link", { name: "Open in Library" }).getAttribute("href")).toBe("/recipe/recipe-3");
   });
 
   it("says so when saving fails, and stays on the page", async () => {
     state = ready({ save: vi.fn().mockRejectedValue(new ShareSaveError("Could not save shared recipe", "claim_failed")) });
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Save to my Library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make it yours" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Couldn’t save shared recipe");
     expect(alert.textContent).toContain("Try again.");
@@ -122,7 +154,7 @@ describe("Shared recipe page", () => {
   it("puts the server's code in the app's words", async () => {
     state = ready({ save: vi.fn().mockRejectedValue(new ShareSaveError("Could not load share", "share_unavailable")) });
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Save to my Library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make it yours" }));
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining(en.serverErrors.shareUnavailable));
   });
 
@@ -143,7 +175,7 @@ describe("Shared recipe page", () => {
   it("says the link stopped working when it is revoked while open", async () => {
     state = ready({ save: vi.fn().mockRejectedValue(new ShareSaveError("Share not found", "share_not_found")) });
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Save to my Library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make it yours" }));
     expect(await screen.findByRole("alert")).toHaveProperty(
       "textContent",
       expect.stringContaining("This link doesn't work anymore."),

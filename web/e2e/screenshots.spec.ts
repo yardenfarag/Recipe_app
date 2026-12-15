@@ -662,7 +662,9 @@ test("editor, credits, recipe actions and cook mode", async ({ browser }) => {
 });
 
 test("shared recipe, as a guest", async ({ browser }) => {
-  const [share] = await resetShares(["Shared lentil soup"]);
+  // The sender's own version, with their name (PIN-238).
+  const version = { name: "Dana", swaps: [{ from: "Heavy cream", to: "Coconut milk" }, { from: "Mushrooms", to: null }] };
+  const [share] = await resetShares(["Shared lentil soup"], { version });
   for (const viewport of ["desktop", "phone"] as const) {
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: VIEWPORTS[viewport], deviceScaleFactor: viewport === "desktop" ? 1 : 2 });
     const page = await context.newPage();

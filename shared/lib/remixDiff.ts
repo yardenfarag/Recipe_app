@@ -1,4 +1,7 @@
+import { ingredientKey } from './ingredientSwaps';
 import type { Ingredient } from '../types/recipe';
+
+export { ingredientKey };
 
 /**
  * What a remix take changed in the ingredient list, for the side-by-side view (PIN-204). Ingredients are matched by
@@ -12,14 +15,6 @@ export type IngredientChange =
   | { kind: 'changed'; ingredient: Ingredient; before: Ingredient }
   | { kind: 'added'; ingredient: Ingredient }
   | { kind: 'removed'; ingredient: Ingredient };
-
-export function ingredientKey(name: string): string {
-  return name
-    .toLocaleLowerCase()
-    .replace(/[\p{P}\p{S}]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 function sameAmount(a: Ingredient, b: Ingredient): boolean {
   return a.quantity === b.quantity && ingredientKey(a.unit) === ingredientKey(b.unit);

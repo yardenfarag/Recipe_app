@@ -282,4 +282,14 @@ describe("shareRecipeLink", () => {
     expect(writeText).toHaveBeenCalledWith("https://example.com/p");
     expect(await shareRecipeLink({ ...recipe, original_url: undefined }, "Pancakes")).toBe("failed");
   });
+
+  it("sends what the cook chose for their own version, and never the original's link in its place (PIN-238)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const choice = { swaps: true, name: null };
+    calls.createRecipeShare.mockResolvedValue({ status: "failed", message: "no" });
+    expect(await shareRecipeLink(recipe, "Pancakes", choice)).toBe("failed");
+    expect(calls.createRecipeShare).toHaveBeenLastCalledWith("r1", choice);
+    expect(writeText).not.toHaveBeenCalled();
+  });
 });

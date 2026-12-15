@@ -13,6 +13,9 @@ import {
   type ScanPhoto,
 } from '../types/pantry';
 import type { Recipe } from '../types/recipe';
+import { foodWords } from './ingredientSwaps';
+
+export { foodWords };
 
 /** The same key the database uses for "one row per product and place" (pantry_items.name_key). */
 export function pantryNameKey(name: string, nameEn = ''): string {
@@ -108,31 +111,6 @@ export function lastScannedByPlace(items: PantryItem[]): Partial<Record<PantryPl
 }
 
 // ── Matching food names ──────────────────────────────────────────────────────
-
-const LATIN_WORD = /^[a-z]+$/;
-const NO_PLURAL = new Set(['hummus', 'couscous', 'asparagus', 'molasses', 'swiss', 'citrus', 'grass', 'glass', 'bass']);
-
-function singular(word: string): string {
-  if (!LATIN_WORD.test(word) || word.length <= 3 || NO_PLURAL.has(word)) return word;
-  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
-  if (/(oes|ches|shes|sses|xes)$/.test(word)) return word.slice(0, -2);
-  if (word.endsWith('s') && !/(ss|us|is)$/.test(word)) return word.slice(0, -1);
-  return word;
-}
-
-/** Lower case, accents and punctuation gone, plurals singular (English only): words to compare. */
-export function foodWords(name: string): string[] {
-  return name
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/['’`]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-    .split(' ')
-    .filter(Boolean)
-    .map(singular);
-}
 
 function containsRun(haystack: string[], needle: string[]): boolean {
   return needle.length > 0 && runStart(haystack, needle) >= 0;

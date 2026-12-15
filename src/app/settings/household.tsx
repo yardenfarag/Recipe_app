@@ -1,6 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -22,13 +22,14 @@ import { HAIRLINE, KitIcon } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
+import { useSuggestedDisplayName } from '@/hooks/useSuggestedDisplayName';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { askConfirm } from '@/lib/dialog';
 import { saveFailedText } from '@/lib/failureText';
 import { markHouseholdRowSeen } from '@/lib/householdDiscovery';
 import { formatShortDate, joinNames } from '@/lib/householdHelpers';
-import { isHouseholdFull, isShared, otherMembers, suggestDisplayName } from '@shared/lib/household';
+import { isHouseholdFull, isShared, otherMembers } from '@shared/lib/household';
 import { householdAvatarValue, suggestHouseholdAvatar, type HouseholdAvatarId } from '@shared/lib/householdAvatars';
 import {
   HouseholdError,
@@ -129,21 +130,10 @@ export default function HouseholdScreen() {
   );
 }
 
-/** The account's own name, for a first guess at the name the household sees. */
-function useSuggestedName(): string {
-  const { user } = useAuth();
-  return useMemo(() => {
-    const meta = (user?.user_metadata ?? {}) as { full_name?: unknown; name?: unknown };
-    const fullName =
-      typeof meta.full_name === 'string' ? meta.full_name : typeof meta.name === 'string' ? meta.name : null;
-    return suggestDisplayName({ fullName, email: user?.email ?? null });
-  }, [user?.email, user?.user_metadata]);
-}
-
 function SetUpHousehold({ household, onCreated }: { household: Household; onCreated: () => void }) {
   const { t } = useTranslation();
   const { apply } = useHousehold();
-  const suggested = useSuggestedName();
+  const suggested = useSuggestedDisplayName();
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState<HouseholdAvatarId>(() => suggestHouseholdAvatar(household.id));
   const [displayName, setDisplayName] = useState(suggested);

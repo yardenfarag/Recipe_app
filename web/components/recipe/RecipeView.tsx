@@ -80,7 +80,7 @@ export function RecipeView({
   onDelete?: () => void;
   /** The saved recipe's own page: on a phone the photo runs to the top of the screen and the Start bar is fixed. */
   immersive?: boolean;
-  /** A Snap saved it a moment ago: what was adapted plays once under the title. */
+  /** Saved a moment ago, from a Snap or a friend's link: what was adapted plays once under the title, and "Make it mine" is offered. */
   justSaved?: boolean;
   /** A read-only recipe shown in a saved translation (a Hub card): "Show original language" and back. */
   languageToggle?: LanguageToggle | null;

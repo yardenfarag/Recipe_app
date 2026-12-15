@@ -8,6 +8,9 @@ on:
       # The pages take their colours from the theme packs (ADR 031).
       - 'shared/constants/themes.ts'
       - 'shared/lib/formatRecipeDuration.ts'
+      - 'shared/lib/ingredientParts.ts'
+      - 'shared/lib/ingredientSwaps.ts'
+      - 'shared/lib/shareName.ts'
       - '.github/workflows/deploy-share-worker.yml'
   workflow_dispatch:
 

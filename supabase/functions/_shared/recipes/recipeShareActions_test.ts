@@ -2,7 +2,7 @@ import { assertEquals, assertMatch } from 'jsr:@std/assert@1';
 
 import { HttpError } from '../core/httpError.ts';
 import type { Db } from '../core/supabaseAdmin.ts';
-import { claimShare, createShare } from './recipeShareActions.ts';
+import { claimShare, createShare, shareStatus } from './recipeShareActions.ts';
 
 interface Result {
   data?: unknown;
@@ -125,6 +125,86 @@ Deno.test('create: a new link retries a taken token, and stops after five', asyn
   assertEquals(broken.queries.length, 3);
 });
 
+/** The cook's own version of the soup: cream became coconut milk. */
+const ownRecipe = {
+  ...recipe,
+  ingredients: [{ name: 'Coconut milk', quantity: 1, unit: 'cup' }],
+  own_version: true,
+  kitchen_adapted_summary: 'why it changed',
+  kitchen_original: { title: 'Soup', ingredients: [{ name: 'Cream', quantity: 1, unit: 'cup' }], instructions: [], from_note: 'my private note' },
+};
+const ownSwaps = [{ from: 'Cream', to: 'Coconut milk' }];
+
+/** `version` in the snapshot a create stored. */
+async function storedVersion(results: Result[], choice?: { swaps: boolean; name: string | null }): Promise<unknown> {
+  const { db, queries } = scriptedDb(results);
+  await createShare(db, db, 'u1', 'r1', choice);
+  const [, json] = /^(?:update|insert)\((.*)\)$/s.exec(queries[2].calls[0])!;
+  return JSON.parse(json).snapshot.version;
+}
+
+Deno.test('create: what the cook chose is stored with the link, and an unchanged recipe stores nothing', async () => {
+  const choice = { swaps: true, name: 'Dana' };
+  assertEquals(await storedVersion([{ data: ownRecipe }, { data: null }, {}], choice), { swaps: ownSwaps, name: 'Dana', listed: true });
+  assertEquals(await storedVersion([{ data: ownRecipe }, { data: null }, {}]), { swaps: [] });
+  assertEquals(await storedVersion([{ data: recipe }, { data: null }, {}], choice), undefined);
+});
+
+Deno.test('create and status: the summary, the kept original and the note it was updated from stay on the server', async () => {
+  const created = scriptedDb([{ data: ownRecipe }, { data: null }, {}]);
+  await createShare(created.db, created.db, 'u1', 'r1', { swaps: true, name: 'Dana' });
+  const status = scriptedDb([{ data: null }, { data: ownRecipe }]);
+  const answer = await shareStatus(status.db, status.db, 'u1', 'r1');
+  for (const text of [created.queries[2].calls[0], JSON.stringify(answer)]) {
+    for (const secret of ['why it changed', 'kitchen_', 'from_note', 'private note']) assertEquals(text.includes(secret), false, secret);
+  }
+});
+
+Deno.test('create: sharing again takes the new choice, or keeps the old one for an app that sends none', async () => {
+  const live = (version: unknown) => ({ data: { token: 'tok', snapshot: { title: 'Soup', version } } });
+  const named = live({ swaps: [{ from: 'Old', to: null }], name: 'Dana', listed: true });
+  // The name is switched off: it leaves the link everyone already has.
+  assertEquals(await storedVersion([{ data: ownRecipe }, named, {}], { swaps: true, name: null }), { swaps: ownSwaps, listed: true });
+  // An older app: the choice stays, and the swaps follow the recipe as it is now.
+  assertEquals(await storedVersion([{ data: ownRecipe }, named, {}]), { swaps: ownSwaps, name: 'Dana', listed: true });
+  // Put back to the original since: nothing is left of it, the name included.
+  assertEquals(await storedVersion([{ data: recipe }, named, {}]), undefined);
+});
+
+Deno.test('status: what sharing would show, and what was chosen before', async () => {
+  const none = scriptedDb([{ data: null }, { data: ownRecipe }]);
+  assertEquals(await shareStatus(none.db, none.db, 'u1', 'r1'), {
+    status: 'ok',
+    shared: false,
+    version: { swaps: ownSwaps, choice: null },
+  });
+  const link = { token: 'tok', snapshot: { version: { swaps: [], name: 'Dana', listed: false } } };
+  const live = scriptedDb([{ data: link }, { data: ownRecipe }]);
+  assertEquals(await shareStatus(live.db, live.db, 'u1', 'r1'), {
+    status: 'ok',
+    shared: true,
+    version: { swaps: ownSwaps, choice: { swaps: false, name: 'Dana' } },
+  });
+  // Not changed, or not theirs (row level security hides it).
+  const unchanged = scriptedDb([{ data: { token: 'tok', snapshot: {} } }, { data: recipe }]);
+  assertEquals(await shareStatus(unchanged.db, unchanged.db, 'u1', 'r1'), { status: 'ok', shared: true, version: null });
+  const missing = scriptedDb([{ data: null }, { data: null }]);
+  assertEquals(await shareStatus(missing.db, missing.db, 'u1', 'r1'), { status: 'ok', shared: false, version: null });
+});
+
+Deno.test('status: failures answer share_failed', async () => {
+  const links = scriptedDb([{ error: { message: 'boom' } }]);
+  assertEquals(
+    await quiet(() => rejection(() => shareStatus(links.db, links.db, 'u1', 'r1'))),
+    body(500, 'Could not load share status', 'share_failed'),
+  );
+  const recipes = scriptedDb([{ data: null }, { error: { message: 'boom' } }]);
+  assertEquals(
+    await quiet(() => rejection(() => shareStatus(recipes.db, recipes.db, 'u1', 'r1'))),
+    body(500, 'Could not load recipe', 'share_failed'),
+  );
+});
+
 const share = (snapshot: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
   data: { token: 'tok', snapshot: { ...recipe, extraction_status: 'full', ...snapshot }, claim_count: 2, ...extra },
 });
@@ -169,6 +249,15 @@ Deno.test('claim: a new copy is saved, the claim recorded and the count raised',
   ]);
   assertMatch(queries[2].calls[0], /"user_id":"u1","title":"Soup"/);
   assertEquals(queries[4].calls, ['update({"claim_count":3})', 'eq("token", "tok")']);
+});
+
+Deno.test('claim: the sender\'s name and swaps stay out of the friend\'s recipe', async () => {
+  const version = { swaps: ownSwaps, name: 'Dana', listed: true };
+  const { db, queries } = scriptedDb([share({ version }), { data: null }, { data: { id: 'new' } }, {}, {}]);
+  await claimShare(db, 'u1', 'tok');
+  const inserted = queries[2].calls[0];
+  assertMatch(inserted, /^insert/);
+  for (const word of ['Dana', 'Cream', 'version', 'kitchen_']) assertEquals(inserted.includes(word), false, word);
 });
 
 Deno.test('claim: a copy saved by a parallel claim is answered; other insert failures are claim_failed', async () => {

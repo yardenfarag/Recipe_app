@@ -28,6 +28,7 @@ import {
   renderSharePage,
   renderUnavailablePage,
   type SharedRecipe,
+  type SharedVersion,
 } from './render';
 import { type PageLanguage, pickLanguage } from './strings';
 import { originalLanguage, originalPath, recipesPath, translatedPath } from './versions';
@@ -37,7 +38,7 @@ export type Env = SupabaseEnv;
 // recipe-share tokens are 18 random bytes, base64url (24 chars).
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
-type ShareLookup = { status: 'ok'; recipe: SharedRecipe } | { status: 'not_found' } | { status: 'error' };
+type ShareLookup = { status: 'ok'; recipe: SharedRecipe; version?: SharedVersion } | { status: 'not_found' } | { status: 'error' };
 type MenuLookup = { status: 'ok'; menu: SharedMenu } | { status: 'not_found' } | { status: 'error' };
 
 /** Asks one of our functions. Null for "not there", undefined when it didn't answer properly. */
@@ -67,7 +68,10 @@ export async function fetchShare(env: Env, token: string): Promise<ShareLookup> 
   const data = await ask(env, 'recipe-share', { action: 'get', token });
   if (data === null) return { status: 'not_found' };
   const recipe = data?.recipe as SharedRecipe | undefined;
-  return typeof recipe?.title === 'string' ? { status: 'ok', recipe } : { status: 'error' };
+  if (typeof recipe?.title !== 'string') return { status: 'error' };
+  const version = data?.version;
+  // Only the sender's own version has one. Links from before it don't.
+  return typeof version === 'object' && version !== null ? { status: 'ok', recipe, version } : { status: 'ok', recipe };
 }
 
 export async function fetchMenu(env: Env, token: string): Promise<MenuLookup> {
@@ -242,7 +246,7 @@ export async function handleShareRequest(request: Request, env: Env): Promise<Re
   }
   // Revoking a link must take effect quickly, so caches keep a page for a minute at most.
   const lang = pickLanguage(acceptLanguage, share.recipe.source_language);
-  return html(renderSharePage(share.recipe, token, lang), 200, 'public, max-age=60');
+  return html(renderSharePage(share.recipe, token, lang, share.version), 200, 'public, max-age=60');
 }
 
 /** /m/<token> is the menu of an event, for its guests (PIN-223). */
