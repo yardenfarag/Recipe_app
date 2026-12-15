@@ -90,6 +90,8 @@ Deno.test('every language has every string, and no placeholder is left unfilled'
   for (const locale of EMAIL_LOCALES) {
     assertEquals(Object.keys(COPY[locale]).sort(), keys, `${locale} keys`);
     assertEquals(COPY[locale].welcomeFeatures.length, COPY.en.welcomeFeatures.length, `${locale} features`);
+    assertEquals(COPY[locale].welcomeFeatures.map((f) => f.emoji), COPY.en.welcomeFeatures.map((f) => f.emoji), `${locale} order`);
+    assertEquals(COPY[locale].welcomeFeatures[1].emoji, '✨', `${locale}: "Make it yours" comes right after saving`);
     for (const email of allKinds(locale)) {
       assert(!/\{\w+\}/.test(email.subject), `${locale}: ${email.subject}`);
       assert(!/\{\w+\}/.test(email.text), `${locale} text: ${email.subject}`);

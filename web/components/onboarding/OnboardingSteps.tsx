@@ -5,15 +5,16 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { avoidListIsEmpty } from "@shared/lib/avoidList";
-import type { KitchenDietKey, KitchenProfile } from "@shared/lib/kitchenProfile";
+import { hasSomethingToFit, type KitchenDietKey, type KitchenProfile } from "@shared/lib/kitchenProfile";
 import { HEARD_ABOUT_SOURCES, type HeardAboutSource } from "@shared/lib/productEvents";
 import { RECIPE_VARIANTS } from "@shared/lib/recipeVariants";
 
-import { FitChoices, type FitChoice } from "@/components/onboarding/FitStep";
+import { FitChoices, SampleCard, type FitChoice } from "@/components/onboarding/FitStep";
 import { StepFooter } from "@/components/onboarding/OnboardingFrame";
 import { AvoidListEditor } from "@/components/settings/AvoidListEditor";
 import { ChoiceGroup, choiceChipClass, SaveStatusLine, SubHeading } from "@/components/settings/controls";
 import { MeasurementChoice, UnitsChoice } from "@/components/settings/RecipeSettings";
+import { TweaksEditor } from "@/components/settings/TweaksEditor";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tile } from "@/components/ui/Tile";
@@ -233,10 +234,10 @@ function MeasureChoices() {
   );
 }
 
-/** Allergies and dislikes: the same editor as Settings, so the rules (and the allergy notice) are the same. */
+/** Allergies and dislikes, and what they always change: the same editors as Settings, so the rules are the same. */
 export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; onBack: () => void; onNext: () => void }) {
   const { t } = useTranslation();
-  const empty = !kitchen.profile || avoidListIsEmpty(kitchen.profile);
+  const empty = !kitchen.profile || (avoidListIsEmpty(kitchen.profile) && !kitchen.profile.tweaks?.length);
 
   return (
     <>
@@ -245,6 +246,14 @@ export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; 
         {(profile) => (
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <AvoidListEditor profile={profile} onChange={kitchen.save} trackPrefix="onboarding.avoid" />
+            <TweaksEditor
+              profile={profile}
+              onChange={kitchen.save}
+              title={t("avoid.tweaksTitle")}
+              hint={t("avoid.tweaksHint")}
+              trackPrefix="onboarding.avoid"
+              className="xl:col-span-2"
+            />
           </div>
         )}
       </KitchenBody>
@@ -259,7 +268,10 @@ export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; 
   );
 }
 
-/** Whether to fit every new recipe to the answers so far, shown on a sample recipe first. */
+/**
+ * A sample recipe changed by the answers so far. With a diet or an avoid list it also asks whether to fit every new
+ * recipe; without one there is no ingredient to ask about, so everyone else just sees it and goes on.
+ */
 export function FitStep({
   kitchen,
   choice,
@@ -275,20 +287,28 @@ export function FitStep({
   onNext: () => void;
 }) {
   const { t } = useTranslation();
+  const asks = kitchen.profile !== null && hasSomethingToFit(kitchen.profile);
   return (
     <>
-      <StepHeader title={t("onboarding.fitTitle")} subtitle={t("onboarding.fitSubtitle")} />
+      <StepHeader
+        title={t(asks ? "onboarding.fitTitle" : "onboarding.fitSampleTitle")}
+        subtitle={t(asks ? "onboarding.fitSubtitle" : "onboarding.fitSampleSubtitle")}
+      />
       <KitchenBody kitchen={kitchen}>
-        {(profile) => (
-          <FitChoices
-            profile={profile}
-            value={profile.autoApplyOnExtract ? "always" : choice === "ask" ? "ask" : null}
-            onChange={(next) => {
-              onChoose(next);
-              kitchen.save({ ...profile, autoApplyOnExtract: next === "always" });
-            }}
-          />
-        )}
+        {(profile) =>
+          asks ? (
+            <FitChoices
+              profile={profile}
+              value={profile.autoApplyOnExtract ? "always" : choice === "ask" ? "ask" : null}
+              onChange={(next) => {
+                onChoose(next);
+                kitchen.save({ ...profile, autoApplyOnExtract: next === "always" });
+              }}
+            />
+          ) : (
+            <SampleCard profile={profile} className="max-w-xl" />
+          )
+        }
       </KitchenBody>
       <StepFooter step="fit" onBack={onBack} status={<SaveStatusLine status={kitchen.status} />}>
         <NextButton label={t("onboarding.continue")} trackId="onboarding.fit.next" onClick={onNext} />

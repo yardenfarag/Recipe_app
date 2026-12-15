@@ -17,14 +17,15 @@ import { LoadingState } from "@/components/ui/States";
 import { captureHeardAbout, captureOnboardingCompleted } from "@/lib/analytics";
 import { finishOnboardingOnDevice } from "@/lib/onboarding/device";
 import { afterOnboardingPath, afterQuestionsPath, FIRST_RECIPES_PATH } from "@/lib/onboarding/paths";
-import { nextStep, parseOnboardingStep, previousStep, stepPath, stepsFor, type OnboardingStep } from "@/lib/onboarding/steps";
+import { nextStep, parseOnboardingStep, previousStep, stepPath, type OnboardingStep } from "@/lib/onboarding/steps";
 import { useOnboardingStart } from "@/lib/onboarding/useOnboardingStart";
 import { useKitchenSettings } from "@/lib/settings/useKitchenSettings";
 import { getSupabase } from "@/lib/supabase";
 
 /**
- * The first-run questions for a new account (PIN-140): diets and servings, then allergies and dislikes, then whether to
- * fit every recipe to those answers (skipped when there are none), then how they heard about Pinch. Answers save on the account as they're given, in the same places the mobile app and Settings use
+ * The first-run questions for a new account (PIN-140): diets and servings, then allergies and dislikes, then a sample
+ * recipe fitted to those answers (and, with a diet or an avoid list, whether to fit every recipe), then how they heard
+ * about Pinch. Answers save on the account as they're given, in the same places the mobile app and Settings use
  * (`profiles.kitchen`); finishing or skipping records it on the account (`user_metadata.onboarded_at`) so no other
  * device asks again, and goes on to `next` (the Library, where the first recipe starts).
  */
@@ -43,7 +44,6 @@ function Flow({ user }: { user: User }) {
   const step = parseOnboardingStep(params.get("step"));
   const start = useOnboardingStart(user, () => router.replace(next));
   const kitchen = useKitchenSettings();
-  const steps = stepsFor(kitchen.profile, step);
   /** Kept here, so it is still picked when they come back to that question. */
   const [fit, setFit] = useState<FitChoice | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -71,12 +71,12 @@ function Flow({ user }: { user: User }) {
   }
 
   function goForward() {
-    const target = nextStep(step, steps);
+    const target = nextStep(step);
     if (target) goTo(target);
   }
 
   function goBack() {
-    const target = previousStep(step, steps);
+    const target = previousStep(step);
     if (!target) return;
     if (pushed.current > 0) {
       pushed.current -= 1;
@@ -106,7 +106,7 @@ function Flow({ user }: { user: User }) {
   if (start === "checking") return <LoadingState className="min-h-dvh" />;
 
   return (
-    <OnboardingFrame step={step} steps={steps} onGoTo={goTo} onSkip={step === "heard" || finishing ? undefined : () => finish()}>
+    <OnboardingFrame step={step} onGoTo={goTo} onSkip={step === "heard" || finishing ? undefined : () => finish()}>
       {step === "diet" ? <DietStep kitchen={kitchen} onNext={goForward} /> : null}
       {step === "avoid" ? <AvoidStep kitchen={kitchen} onBack={goBack} onNext={goForward} /> : null}
       {step === "fit" ? <FitStep kitchen={kitchen} choice={fit} onChoose={setFit} onBack={goBack} onNext={goForward} /> : null}

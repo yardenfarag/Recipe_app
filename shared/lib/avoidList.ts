@@ -440,6 +440,26 @@ const DISLIKE_WORDS: Record<DislikeSuggestionKey, RawDictionary> = {
   },
 };
 
+/**
+ * Foods a cook changes the amount of ("less salt") but is not offered as a dislike. Only noteTweaks.ts reads these: an
+ * allergy or a dislike typed as "salt" still matches by name.
+ */
+const SEASONING_WORDS = {
+  salt: {
+    terms: `salt, מלח, sal, соль, соли, солью, ملح`,
+    unless: `salt cod, salt pork, salt beef, low salt, reduced salt, מלח לימון, דל מלח, ملح ليمون, قليل ملح`,
+  },
+  sugar: {
+    terms: `sugar, סוכר, azucar, сахар*, سكر`,
+    unless: `
+      sugar snap, sugar pumpkin, sugar substitute, תחליף סוכר, sustituto de azucar, сахарозаменител*,
+      بديل سكر, بدائل سكر
+    `,
+  },
+} satisfies Record<string, RawDictionary>;
+
+export type SeasoningKey = keyof typeof SEASONING_WORDS;
+
 // ---------------------------------------------------------------------------------------------
 // Matcher
 // ---------------------------------------------------------------------------------------------
@@ -567,6 +587,15 @@ function dislikeDictionary(key: DislikeSuggestionKey): Dictionary {
     ) as Record<DislikeSuggestionKey, Dictionary>;
   }
   return dislikeDictionaries[key];
+}
+
+let seasoningDictionaries: Record<SeasoningKey, Dictionary> | null = null;
+
+/** Whether an ingredient is salt, or sugar, in any of the five languages. "Salt-free stock" isn't. */
+export function isSeasoning(ingredientName: string, key: SeasoningKey): boolean {
+  seasoningDictionaries ??= { salt: compile(SEASONING_WORDS.salt), sugar: compile(SEASONING_WORDS.sugar) };
+  const dictionary = seasoningDictionaries[key];
+  return [ingredientName, withoutNegatedPhrases(ingredientName)].every((name) => matchesDictionary(toForms(name), dictionary));
 }
 
 /** True when the typed words are, as a whole, one of the dictionary's own terms. */

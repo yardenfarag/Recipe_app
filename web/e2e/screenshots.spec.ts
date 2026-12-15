@@ -717,15 +717,21 @@ test("welcome and onboarding", async ({ browser }) => {
       await page.locator("h1:visible").first().waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/onboarding-${viewport}-${language}.png`, fullPage: true });
+      // The sample for someone with nothing to fit: only the amounts change.
+      await writeProfileSettings({ kitchen: { defaultServings: 2 } }, email, TEST_USER.password);
+      await page.goto("/app/onboarding?step=fit");
+      await page.getByTestId("sample-recipe").waitFor();
+      await page.waitForTimeout(3500);
+      await page.screenshot({ path: `${OUT}/onboarding-sample-${viewport}-${language}.png`, fullPage: true });
       // Whether to fit every recipe, with a diet and a dislike to fit the sample to.
-      await writeProfileSettings({ kitchen: { diets: ["dairy_free"], dislikes: ["Cilantro"] } }, email, TEST_USER.password);
+      await writeProfileSettings({ kitchen: { diets: ["dairy_free"], dislikes: ["Cilantro"], defaultServings: 2 } }, email, TEST_USER.password);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         await writeAccountPrefs({ prefs: { scheme } }, email, TEST_USER.password);
         await page.evaluate((value) => localStorage.setItem("pinch.themePreference", value), scheme);
         await page.goto("/app/onboarding?step=fit");
         await page.getByTestId("sample-recipe").waitFor();
-        await page.waitForTimeout(2500);
+        await page.waitForTimeout(3500);
         await page.screenshot({ path: `${OUT}/onboarding-fit-${viewport}-${language}-${scheme}.png`, fullPage: true });
       }
       await context.close();

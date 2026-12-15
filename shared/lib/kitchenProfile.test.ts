@@ -3,9 +3,20 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_KITCHEN_PROFILE,
   addPantryStaple,
+  hasSomethingToFit,
   kitchenInstruction,
   sanitizeKitchenProfile,
 } from './kitchenProfile';
+
+describe('hasSomethingToFit', () => {
+  it('needs a diet or something to avoid; servings change no ingredient', () => {
+    expect(hasSomethingToFit(EMPTY_KITCHEN_PROFILE)).toBe(false);
+    expect(hasSomethingToFit({ ...EMPTY_KITCHEN_PROFILE, defaultServings: 2 })).toBe(false);
+    expect(hasSomethingToFit({ ...EMPTY_KITCHEN_PROFILE, diets: ['vegan'] })).toBe(true);
+    expect(hasSomethingToFit({ ...EMPTY_KITCHEN_PROFILE, dislikes: ['olives'] })).toBe(true);
+    expect(hasSomethingToFit({ ...EMPTY_KITCHEN_PROFILE, allergies: ['peanuts'] })).toBe(true);
+  });
+});
 
 describe('sanitizeKitchenProfile', () => {
   it('drops unknown diets and empty swaps', () => {
