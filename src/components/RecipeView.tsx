@@ -25,6 +25,7 @@ import { TokenPurchaseSheet } from '@/components/TokenPurchaseSheet';
 import { CookHistory } from '@/components/recipe/CookHistory';
 import { FirstCookSheet } from '@/components/recipe/FirstCookSheet';
 import { MadeYoursSheet } from '@/components/recipe/MadeYoursSheet';
+import { ShareVersionSheet } from '@/components/recipe/ShareVersionSheet';
 import { MadeYoursStrip } from '@/components/recipe/MadeYoursStrip';
 import { RecipeCookBar } from '@/components/recipe/RecipeCookBar';
 import { CostDots, RecipeFact, RecipeUpdatingFact } from '@/components/recipe/RecipeFact';
@@ -92,6 +93,7 @@ import { clearExtractionRequestId } from '@/lib/extractionRequestId';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
 import { cookCountAfter, cookCountOf } from '@shared/lib/cooks';
+import { isOwnVersion } from '@shared/lib/ownVersion';
 import { recipeCover } from '@shared/lib/recipeCover';
 import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
@@ -239,6 +241,8 @@ interface RecipeViewProps {
   autoStart?: 'cook' | 'video' | null;
   /** Called once the auto start has been handled, so the screen can forget it. */
   onAutoStarted?: () => void;
+  /** Saved from a friend's link a moment ago (PIN-238): "Make it mine" doesn't wait for the diet check. */
+  fromShare?: boolean;
   /**
    * Build the recipe on screen (PIN-192): a Snap just saved it and this is its first open. Title, cover, ingredients
    * one by one, then the rest; a tap shows it all. Reduced motion or a screen reader: all at once.
@@ -290,6 +294,7 @@ export function RecipeView({
   onDiscard,
   autoStart = null,
   onAutoStarted,
+  fromShare = false,
   reveal = false,
   onRevealed,
 }: RecipeViewProps) {
@@ -350,6 +355,7 @@ export function RecipeView({
 
   const [title, setTitle] = useState(localizedContent?.title ?? recipe.title);
   const [shareBusy, setShareBusy] = useState(false);
+  const [shareVersionOpen, setShareVersionOpen] = useState(false);
   const [baseServings, setBaseServings] = useState(recipe.servings);
   const [baseIngredients, setBaseIngredients] = useState<Ingredient[]>(
     localizedContent?.ingredients ?? recipe.ingredients,
@@ -1023,16 +1029,25 @@ export function RecipeView({
     }
   }
 
-  // One tap straight to the share sheet, like other apps. The link stays live until the recipe
-  // (or the account) is deleted; there is no separate "stop sharing" in the app (PIN-110).
+  // One tap straight to the share sheet, like other apps. Only the cook's own version first asks what the link may
+  // say about it (PIN-238). The link stays live until the recipe (or the account) is deleted; there is no separate
+  // "stop sharing" in the app (PIN-110).
   async function handleShare() {
     if (shareBusy) return;
     if (!pinchShareRecipeId) {
       if (sourceShareUrl) await sendShareLink(sourceShareUrl);
       return;
     }
+    if (isOwnVersion(recipe)) {
+      setShareVersionOpen(true);
+      return;
+    }
+    await shareNow(pinchShareRecipeId);
+  }
+
+  async function shareNow(savedId: string) {
     setShareBusy(true);
-    const result = await createRecipeShare(pinchShareRecipeId);
+    const result = await createRecipeShare(savedId);
     setShareBusy(false);
     if (result.status === 'ok') {
       await sendShareLink(result.url);
@@ -1093,7 +1108,7 @@ export function RecipeView({
         extraction_source: recipe.extraction_source,
         extraction_status: extractionStatus,
       },
-      justSaved: reveal,
+      justSaved: reveal || fromShare,
     });
   // Nothing set up yet: one invite, until it is closed.
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -2310,6 +2325,16 @@ export function RecipeView({
         onRevert={kitchenAdapted ? handleRevertVariant : undefined}
         onEditKitchen={() => router.push('/settings/recipe')}
       />
+
+      {pinchShareRecipeId ? (
+        <ShareVersionSheet
+          visible={shareVersionOpen}
+          recipeId={pinchShareRecipeId}
+          onClose={() => setShareVersionOpen(false)}
+          onSend={(url) => void sendShareLink(url)}
+          onNothingToShow={() => void shareNow(pinchShareRecipeId)}
+        />
+      ) : null}
 
       <SubstitutionModal
         visible={swapIndex != null}

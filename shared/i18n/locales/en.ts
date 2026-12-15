@@ -580,6 +580,7 @@ export default {
       "showChangesHint": "Only what changed, never why.",
       "cantList": "Pinch can’t list what changed here, so the page only says that it was changed.",
       "addName": "Add my first name",
+      "addNameHint": "Off: nobody sees who changed it.",
       "nameLabel": "First name",
       "nameNeeded": "Add a name, or turn this off.",
       "loadFailed": "Couldn’t load what you changed"

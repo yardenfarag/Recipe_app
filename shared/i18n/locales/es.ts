@@ -589,6 +589,7 @@ export default {
       "showChangesHint": "Solo qué cambió, nunca por qué.",
       "cantList": "Pinch no puede listar los cambios de esta receta, así que la página solo dice que cambió.",
       "addName": "Añadir mi nombre de pila",
+      "addNameHint": "Si está desactivado, nadie ve quién la cambió.",
       "nameLabel": "Nombre de pila",
       "nameNeeded": "Añade un nombre o desactiva esta opción.",
       "loadFailed": "No se pudieron cargar tus cambios"

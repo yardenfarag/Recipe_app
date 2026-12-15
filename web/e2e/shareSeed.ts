@@ -126,7 +126,9 @@ async function claim(token: string, authorization: string): Promise<{ recipe_id:
   const [previous] = (await prior.json()) as { recipe_id: string }[];
   if (previous) return { recipe_id: previous.recipe_id, already_claimed: true };
 
-  const { version: _senders, ...recipe } = share.snapshot;
+  // As the function does: what the sender changed stays out of the friend's recipe.
+  const recipe = { ...share.snapshot };
+  delete recipe.version;
   const inserted = await ok(
     await fetch(`${url}/rest/v1/recipes?select=id`, {
       method: "POST",

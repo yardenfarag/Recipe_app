@@ -146,6 +146,7 @@ function Choices({ preview, onShare }: { preview: ShareVersionPreview; onShare: 
       )}
       <SwitchRow
         label={t("recipe.shareVersion.addName")}
+        hint={t("recipe.shareVersion.addNameHint")}
         checked={named}
         onChange={(next) => {
           setNamed(next);
