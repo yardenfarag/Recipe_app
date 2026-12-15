@@ -17,6 +17,7 @@ export interface NudgeCandidate {
   email: string | null;
   locale: string | null;
   recipe_id: string | null;
+  /** The recipe's own title, in the language it was saved in (see titleIn). */
   recipe_title: string | null;
   unsubscribe_token: string | null;
   push_tokens: string[] | null;
@@ -29,6 +30,22 @@ export function shortTitle(title: string | null | undefined, max = 48): string {
   const clean = (title ?? '').replace(/\s+/g, ' ').trim();
   if (clean.length <= max) return clean;
   return `${clean.slice(0, max - 1).trimEnd()}…`;
+}
+
+/**
+ * The recipe's title in the language of the message: its saved translation, as the Library shows it, or its own title
+ * when it has none (it is already in that language, or was never translated).
+ */
+async function titleIn(admin: Db, locale: EmailLocale, row: NudgeCandidate): Promise<string | null> {
+  if (!row.recipe_id) return row.recipe_title;
+  const { data, error } = await admin
+    .from('recipe_translations')
+    .select('title')
+    .eq('recipe_id', row.recipe_id)
+    .eq('language_code', locale)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.title.trim() || row.recipe_title;
 }
 
 /** Where the nudge leads: an app path for the push, the same page on the web for the email. */
@@ -99,7 +116,15 @@ export async function runNudges(deps: NudgeDeps): Promise<NudgeRunResult> {
       const target = nudgeTarget(kind, row.recipe_id);
       if (!target) continue;
       const locale = pickLocale(row.locale);
-      const title = shortTitle(row.recipe_title);
+      let title: string;
+      try {
+        title = shortTitle(await titleIn(deps.admin, locale, row));
+      } catch (err) {
+        // Left for the next run: each nudge goes out once, so not with a title in the wrong language.
+        totals.failed++;
+        console.error('[nudges] recipe title failed', row.user_id, err);
+        continue;
+      }
 
       const tokens = row.push_tokens ?? [];
       if (!row.push_sent && tokens.length > 0) {
