@@ -128,9 +128,14 @@ const en: EmailCopy = {
       body: 'Share a TikTok, Instagram Reel or YouTube video to Pinch. It watches, listens and reads the screen, then writes out the ingredients and steps.',
     },
     {
+      emoji: '✨',
+      title: 'Make it yours',
+      body: 'Tell Pinch how you cook, and it fits a recipe to your diet, your servings and what you don’t eat. The original stays one tap away.',
+    },
+    {
       emoji: '📸',
       title: 'Snap any recipe',
-      body: 'Take a photo of a cookbook page or a handwritten card, or paste a recipe website link and skip the life story.',
+      body: 'Take a photo of a cookbook page or a handwritten card, or paste a recipe website link and skip the life story. Snap your fridge too, and see what you can cook tonight.',
     },
     {
       emoji: '🛒',
@@ -141,11 +146,6 @@ const en: EmailCopy = {
       emoji: '👩‍🍳',
       title: 'Cook along',
       body: 'Step-by-step cook mode with timers, the video right beside the steps, and servings that scale.',
-    },
-    {
-      emoji: '✨',
-      title: 'Make it yours',
-      body: 'Remix a recipe to be healthier or vegetarian, swap an ingredient, or snap your fridge to see what you can cook tonight.',
     },
   ],
   welcomeFreeTitle: '10 free recipes every month',
@@ -215,9 +215,14 @@ const es: EmailCopy = {
       body: 'Comparte un TikTok, un Reel de Instagram o un video de YouTube con Pinch. Lo mira, lo escucha y lee la pantalla, y escribe los ingredientes y los pasos.',
     },
     {
+      emoji: '✨',
+      title: 'Hazla tuya',
+      body: 'Cuéntale a Pinch cómo cocinas y ajustará la receta a tu dieta, tus raciones y lo que no comes. La original sigue a un toque.',
+    },
+    {
       emoji: '📸',
       title: 'Fotografía cualquier receta',
-      body: 'Haz una foto a la página de un libro o a una tarjeta escrita a mano, o pega el enlace de una web de recetas.',
+      body: 'Haz una foto a la página de un libro o a una tarjeta escrita a mano, o pega el enlace de una web de recetas. Fotografía también tu nevera y mira qué cocinar hoy.',
     },
     {
       emoji: '🛒',
@@ -228,11 +233,6 @@ const es: EmailCopy = {
       emoji: '👩‍🍳',
       title: 'Cocina paso a paso',
       body: 'Modo cocina con temporizadores, el video junto a los pasos y raciones que se ajustan.',
-    },
-    {
-      emoji: '✨',
-      title: 'Hazla tuya',
-      body: 'Haz una receta más sana o vegetariana, cambia un ingrediente o fotografía tu nevera para ver qué cocinar hoy.',
     },
   ],
   welcomeFreeTitle: '10 recetas gratis cada mes',
@@ -302,9 +302,14 @@ const he: EmailCopy = {
       body: 'משתפים סרטון מטיקטוק, ריל מאינסטגרם או סרטון מיוטיוב ל-Pinch. היא צופה, מקשיבה וקוראת את הטקסט שעל המסך, וכותבת את המצרכים והשלבים.',
     },
     {
+      emoji: '✨',
+      title: 'עושים את זה שלכם',
+      body: 'ספרו ל-Pinch איך אתם מבשלים, והיא תתאים מתכון לתזונה שלכם, למספר המנות ולמה שאתם לא אוכלים. המקור נשאר במרחק לחיצה.',
+    },
+    {
       emoji: '📸',
       title: 'מצלמים כל מתכון',
-      body: 'מצלמים עמוד מספר בישול או כרטיס בכתב יד, או מדביקים קישור לאתר מתכונים ומדלגים על הסיפור.',
+      body: 'מצלמים עמוד מספר בישול או כרטיס בכתב יד, או מדביקים קישור לאתר מתכונים ומדלגים על הסיפור. אפשר לצלם גם את המקרר ולראות מה אפשר לבשל הערב.',
     },
     {
       emoji: '🛒',
@@ -315,11 +320,6 @@ const he: EmailCopy = {
       emoji: '👩‍🍳',
       title: 'מבשלים יחד',
       body: 'מצב בישול צעד אחר צעד עם טיימרים, הסרטון ליד השלבים, וכמויות שמתאימות את עצמן למספר המנות.',
-    },
-    {
-      emoji: '✨',
-      title: 'עושים את זה שלכם',
-      body: 'הופכים מתכון לבריא יותר או לצמחוני, מחליפים מצרך, או מצלמים את המקרר ורואים מה אפשר לבשל הערב.',
     },
   ],
   welcomeFreeTitle: '10 מתכונים בחינם בכל חודש',
@@ -389,9 +389,14 @@ const ru: EmailCopy = {
       body: 'Поделитесь видео из TikTok, Instagram Reels или YouTube с Pinch. Он смотрит, слушает и читает текст на экране, а затем записывает ингредиенты и шаги.',
     },
     {
+      emoji: '✨',
+      title: 'Делайте по-своему',
+      body: 'Расскажите Pinch, как вы готовите, и он подстроит рецепт под ваше питание, число порций и то, чего вы не едите. Оригинал останется в одном касании.',
+    },
+    {
       emoji: '📸',
       title: 'Фотографируйте любые рецепты',
-      body: 'Сфотографируйте страницу кулинарной книги или карточку, написанную от руки, или вставьте ссылку на сайт с рецептом.',
+      body: 'Сфотографируйте страницу кулинарной книги или карточку, написанную от руки, или вставьте ссылку на сайт с рецептом. Сфотографируйте и холодильник, чтобы узнать, что приготовить сегодня.',
     },
     {
       emoji: '🛒',
@@ -402,11 +407,6 @@ const ru: EmailCopy = {
       emoji: '👩‍🍳',
       title: 'Готовьте шаг за шагом',
       body: 'Режим готовки с таймерами, видео рядом с шагами и порции, которые пересчитываются сами.',
-    },
-    {
-      emoji: '✨',
-      title: 'Делайте по-своему',
-      body: 'Сделайте рецепт полезнее или вегетарианским, замените ингредиент или сфотографируйте холодильник и узнайте, что приготовить сегодня.',
     },
   ],
   welcomeFreeTitle: '10 бесплатных рецептов каждый месяц',
@@ -476,9 +476,14 @@ const ar: EmailCopy = {
       body: 'شارك فيديو من تيك توك أو ريلز إنستغرام أو يوتيوب مع Pinch. يشاهده ويستمع إليه ويقرأ النص على الشاشة، ثم يكتب المكونات والخطوات.',
     },
     {
+      emoji: '✨',
+      title: 'اجعلها على ذوقك',
+      body: 'أخبر Pinch كيف تطبخ، فيعدّل الوصفة حسب حميتك وعدد حصصك وما لا تأكله. ويبقى الأصل على بُعد ضغطة.',
+    },
+    {
       emoji: '📸',
       title: 'صوّر أي وصفة',
-      body: 'صوّر صفحة من كتاب طبخ أو بطاقة مكتوبة بخط اليد، أو الصق رابط موقع وصفات.',
+      body: 'صوّر صفحة من كتاب طبخ أو بطاقة مكتوبة بخط اليد، أو الصق رابط موقع وصفات. وصوّر ثلاجتك أيضًا لترى ما يمكنك طبخه الليلة.',
     },
     {
       emoji: '🛒',
@@ -489,11 +494,6 @@ const ar: EmailCopy = {
       emoji: '👩‍🍳',
       title: 'اطبخ خطوة بخطوة',
       body: 'وضع الطبخ مع مؤقتات، والفيديو بجانب الخطوات، وكميات تتغير حسب عدد الحصص.',
-    },
-    {
-      emoji: '✨',
-      title: 'اجعلها على ذوقك',
-      body: 'اجعل الوصفة صحية أكثر أو نباتية، أو بدّل مكوّنًا، أو صوّر ثلاجتك لترى ما يمكنك طبخه الليلة.',
     },
   ],
   welcomeFreeTitle: '10 وصفات مجانية كل شهر',

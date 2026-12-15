@@ -39,6 +39,7 @@ test.describe("desktop", () => {
     await page.goto("/app");
     await expect(page).toHaveURL(/\/app\/welcome$/);
     await expect(page.getByRole("heading", { level: 1, name: "Save any recipe in seconds. Cook it tonight." })).toBeVisible();
+    await expect(page.getByText("Saved from anywhere. Made yours.")).toBeVisible();
     await expect(page).toHaveTitle("Welcome · Pinch");
 
     await page.getByRole("link", { name: "Get started free" }).click();
