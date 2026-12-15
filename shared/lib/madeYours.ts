@@ -13,7 +13,7 @@ import { resolveRecipeSourceLanguage } from './recipeSourceLanguage';
 import { keptOriginalLanguage } from './keptOriginal';
 import type { MeasurementSystem } from './convertMeasurement';
 import type { KitchenDietKey, KitchenProfile, KitchenTweak } from './kitchenProfile';
-import { tweaksFor } from './noteTweaks';
+import { tweakFoodFor, tweaksFor } from './noteTweaks';
 import { foodWords, pantryMatcher } from './pantry';
 import { ingredientKey } from './remixDiff';
 import type { Ingredient, Recipe } from '../types/recipe';
@@ -213,6 +213,12 @@ export function offersMakeItMine({ profile, recipe, justSaved }: Offer): boolean
 
 const inPhrase = (name: string) => (/^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLocaleLowerCase() + name.slice(1) : name);
 
+/** "less garlic", in the app language also when it was saved in another. */
+export function tweakText({ kind, food }: KitchenTweak, t: TFunction): string {
+  const key = tweakFoodFor(food);
+  return t(`madeYours.${kind}`, { food: key ? t(`avoid.tweakFoods.${key}`) : food });
+}
+
 /** One item as a few words that can sit in a line: "for 2", "coconut milk instead of cream". */
 export function madeYoursText(item: MadeYoursItem, t: TFunction): string {
   switch (item.kind) {
@@ -225,7 +231,7 @@ export function madeYoursText(item: MadeYoursItem, t: TFunction): string {
     case 'note':
       return t('madeYours.fromNote');
     case 'tweak':
-      return t(`madeYours.${item.tweak.kind}`, { food: item.tweak.food });
+      return tweakText(item.tweak, t);
     case 'pantry':
       return t('madeYours.pantry', { have: item.have, total: item.total });
     case 'swaps': {

@@ -1,16 +1,8 @@
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
+import { CrossedOut, useChangeMoment } from '@/components/recipe/CrossedOut';
 import { Text } from '@/components/ui/Text';
 import { KitIcon } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
@@ -18,8 +10,6 @@ import { swapReasonText, swapSpoken, type Swap } from '@shared/lib/madeYours';
 
 /** From one swap to the next. */
 const SWAP_EVERY_MS = 620;
-/** The line across the old name, then the new one coming in. */
-const SWAP_MS = 900;
 const MAX_SHOWN = 3;
 
 /**
@@ -39,20 +29,7 @@ export function SwapMoment({ swaps, play = false, delay = 0, all = false }: { sw
 function SwapLine({ swap, play, delay }: { swap: Swap; play: boolean; delay: number }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
-  const still = useReducedMotion() || !play;
-  const progress = useSharedValue(still ? 1 : 0);
-
-  useEffect(() => {
-    if (still) progress.value = 1;
-    else progress.value = withDelay(delay, withTiming(1, { duration: SWAP_MS, easing: Easing.inOut(Easing.cubic) }));
-    // Once, when it first shows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const arriving = useAnimatedStyle(() => {
-    const p = Math.min(1, Math.max(0, (progress.value - 0.5) * 2));
-    return { opacity: p, transform: [{ translateY: (1 - p) * 8 }] };
-  });
+  const { progress, arriving } = useChangeMoment(play, delay);
 
   return (
     <View accessible accessibilityLabel={swapSpoken(swap, t)} style={{ gap: 2 }}>
@@ -74,23 +51,6 @@ function SwapLine({ swap, play, delay }: { swap: Swap; play: boolean; delay: num
           </Text>
         </Animated.View>
       ) : null}
-    </View>
-  );
-}
-
-/** A name with a line that draws across it in reading direction. One line, so the line crosses the words. */
-function CrossedOut({ children, progress, color }: { children: string; progress: SharedValue<number>; color: string }) {
-  const [width, setWidth] = useState(0);
-  const line = useAnimatedStyle(() => ({ width: width * Math.min(1, progress.value * 2) }), [width]);
-  return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ flexShrink: 1, justifyContent: 'center' }}>
-      <Text variant="bodySmall" tone="muted" numberOfLines={1}>
-        {children}
-      </Text>
-      <Animated.View
-        pointerEvents="none"
-        style={[{ position: 'absolute', start: 0, height: 1.5, borderRadius: 1, backgroundColor: color }, line]}
-      />
     </View>
   );
 }

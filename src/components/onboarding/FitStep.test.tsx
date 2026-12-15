@@ -16,6 +16,8 @@ vi.mock('@/hooks/useThemePreference', () => ({
   useThemePreference: () => ({ colors: getThemePackColors('mist', 'light'), packId: 'mist', scheme: 'light' }),
 }));
 vi.mock('@/hooks/useLanguagePreference', () => ({ useLanguagePreference: () => ({ language: 'en' }) }));
+vi.mock('@/hooks/useMeasurementPreference', () => ({ useMeasurementPreference: () => ({ system: 'original' }) }));
+vi.mock('@/hooks/useUnitSystemPreference', () => ({ useUnitSystemPreference: () => ({ units: 'us' }) }));
 vi.mock('@/components/RecipeImage', () => ({ RecipeImage: () => null }));
 vi.mock('@/components/CookieMark', () => ({ CookieMark: () => null }));
 vi.mock('@/lib/recipeImageSource', () => ({ recipeImageSource: () => null }));
@@ -26,6 +28,13 @@ vi.mock('@/components/recipe/SwapMoment', async () => {
     SwapMoment: ({ swaps }: { swaps: { from: string; to: string | null }[] }) => (
       <Text>{swaps.map(({ from, to }) => `${from} > ${to}`).join()}</Text>
     ),
+  };
+});
+vi.mock('@/components/recipe/CrossedOut', async () => {
+  const { Text } = await import('react-native');
+  return {
+    useChangeMoment: () => ({ progress: { value: 1 }, arriving: {} }),
+    CrossedOut: ({ children }: { children: string }) => <Text>{`(${children})`}</Text>,
   };
 });
 vi.mock('react-native-reanimated', async () => {
@@ -74,6 +83,22 @@ describe('FitStep', () => {
     expect(always.props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.press(ask);
     expect(onChoose).toHaveBeenCalledWith(false);
+  });
+
+  it('shows amounts for their table in their measures, and asks nothing without a diet or an avoid list', async () => {
+    await render(<FitStep profile={{ ...EMPTY_KITCHEN_PROFILE, defaultServings: 2 }} choice={null} onChoose={vi.fn()} />);
+    expect(screen.getByText('As posted: for 4 · in grams')).toBeTruthy();
+    expect(screen.getByText('For 2 · in cups and spoons')).toBeTruthy();
+    expect(screen.getByLabelText('Penne: 2 cups (was 400 g)')).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByText(/No ingredient to swap/)).toBeNull();
+  });
+
+  it('claims no change of servings when they vary, and crosses out nothing that stayed', async () => {
+    await render(<FitStep profile={EMPTY_KITCHEN_PROFILE} choice={null} onChoose={vi.fn()} />);
+    expect(screen.getByText('In cups and spoons')).toBeTruthy();
+    expect(screen.getByLabelText('Garlic: 4 cloves')).toBeTruthy();
+    expect(screen.queryByText('(4 cloves)', { includeHiddenElements: true })).toBeNull();
   });
 });
 

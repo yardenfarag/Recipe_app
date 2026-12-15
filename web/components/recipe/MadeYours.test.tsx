@@ -99,7 +99,7 @@ describe("the Made yours strip", () => {
     expect(choices.onSystemChange).toHaveBeenCalledWith("metric");
     expect(sheet.getByText("You have 2 of 3 ingredients.")).toBeDefined();
     expect(sheet.getByText("Still needed: Heavy cream")).toBeDefined();
-    expect(sheet.getByRole("heading", { name: "From your notes" })).toBeDefined();
+    expect(sheet.getByRole("heading", { name: "What you always change" })).toBeDefined();
     expect(sheet.queryByRole("heading", { name: "What changed" })).toBeNull();
     expect(sheet.getByRole("link", { name: "Change how I cook" }).getAttribute("href")).toBe("/settings/recipe");
   });

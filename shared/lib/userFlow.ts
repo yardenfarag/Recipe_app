@@ -177,7 +177,7 @@ export function settingText(name: string, value: unknown): string {
     case 'avoid_list':
       return `Changed their avoid list (${v || 0} ${v === '1' ? 'item' : 'items'})`;
     case 'tweaks':
-      return `Changed what Pinch learned from their notes (${v || 0})`;
+      return `Changed what they always use more or less of (${v || 0})`;
     case 'swaps':
       return `Changed their always-swap list (${v || 0})`;
     case 'pantry_staples':

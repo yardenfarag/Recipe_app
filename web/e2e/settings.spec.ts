@@ -77,11 +77,15 @@ test.describe("desktop", () => {
     await page.reload();
     await expect(main(page).getByRole("button", { name: "Remove Celery" })).toBeVisible();
     await expect(main(page).getByRole("switch", { name: "Share recipes I snap from public links in the Cooking Hub" })).toHaveAttribute("aria-checked", "false");
-    // What Pinch learned from their notes is listed, and can be forgotten.
-    const learned = main(page).getByRole("region", { name: "From your notes" });
-    await learned.getByRole("button", { name: "Forget “less garlic”" }).click();
-    await expect(learned.getByRole("listitem")).toHaveText(["more lemon"]);
-    await expect.poll(async () => (await readProfileSettings()).kitchen?.tweaks).toEqual([{ kind: "more", food: "lemon" }]);
+    // What they always change: a chip for the common ones, and what Pinch learned from their notes under them.
+    const always = main(page).getByRole("region", { name: "What you always change" });
+    await expect(always.getByRole("button", { name: "less garlic" })).toHaveAttribute("aria-pressed", "true");
+    await expect(always.getByRole("listitem")).toHaveText(["more lemon"]);
+    await always.getByRole("button", { name: "more garlic" }).click();
+    await expect(always.getByRole("button", { name: "less garlic" })).toHaveAttribute("aria-pressed", "false");
+    await always.getByRole("button", { name: "Forget “more lemon”" }).click();
+    await expect(always.getByRole("listitem")).toHaveCount(0);
+    await expect.poll(async () => (await readProfileSettings()).kitchen?.tweaks).toEqual([{ kind: "more", food: "garlic" }]);
     // Staples live on the Pantry page since PIN-181, under "Always have".
     await page.goto("/app/settings/pantry");
     await expect(main(page).getByRole("region", { name: "Always have" }).getByRole("button", { name: "Remove olive oil" })).toBeVisible();

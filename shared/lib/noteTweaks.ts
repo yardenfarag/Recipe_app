@@ -1,11 +1,14 @@
 /**
- * Learning from the cook's notes. "Less garlic next time" on two different recipes is a habit, so Pinch asks once
+ * What a cook always changes ("less garlic"): picked from a few chips in onboarding and Settings, or learned from their
+ * notes.
+ *
+ * Learning from the notes: "Less garlic next time" on two different recipes is a habit, so Pinch asks once
  * whether to always do it. Nothing is remembered without a yes.
  *
  * Reads notes in the five app languages with word lists, on the device. It only counts a food the recipe really has,
  * so "less time in the oven" is never mistaken for one. It can miss a note; then nothing is asked.
  */
-import { MAX_DISLIKES, cleanAvoidItem, findAvoidMatches, normalizeFoodText } from './avoidList';
+import { MAX_DISLIKES, cleanAvoidItem, findAvoidMatches, isSeasoning, normalizeFoodText } from './avoidList';
 import { MAX_TWEAKS, type KitchenProfile, type KitchenTweak } from './kitchenProfile';
 import type { Recipe } from '../types/recipe';
 
@@ -53,8 +56,33 @@ const BETWEEN_NEGATOR = new Set(['t', 'need', 'needs', 'needed', 'use', 'put', '
 /** A food is at most this many words: "red pepper flakes". */
 const MAX_FOOD_WORDS = 3;
 
+/**
+ * The foods the chips are about, with the names they are saved under in each language (the locale files'
+ * `avoid.tweakFoods`) and as notes write them. A food saved in one language is found in recipes in any of the five.
+ */
+const TWEAK_FOOD_NAMES = {
+  garlic: ['garlic', 'שום', 'ajo', 'чеснок', 'чеснока', 'ثوم'],
+  salt: ['salt', 'מלח', 'sal', 'соль', 'соли', 'ملح'],
+  sugar: ['sugar', 'סוכר', 'azúcar', 'сахар', 'сахара', 'سكر'],
+  chili: ['chili', 'חריף', 'picante', 'чили', 'فلفل حار'],
+};
+export type TweakFoodKey = keyof typeof TWEAK_FOOD_NAMES;
+
+const TWEAK_FOOD_BY_NAME = new Map(
+  (Object.keys(TWEAK_FOOD_NAMES) as TweakFoodKey[]).flatMap((key) =>
+    TWEAK_FOOD_NAMES[key].map((name) => [normalizeFoodText(name), key] as const),
+  ),
+);
+
+/** The chip food a saved tweak is about, whatever language it was saved in. Null for any other food. */
+export function tweakFoodFor(food: string): TweakFoodKey | null {
+  return TWEAK_FOOD_BY_NAME.get(normalizeFoodText(food)) ?? null;
+}
+
 /** Whether one of these ingredient names is this food. Common foods match in any of the five languages. */
 export function ingredientHas(names: string[], food: string): boolean {
+  const key = tweakFoodFor(food);
+  if (key === 'salt' || key === 'sugar') return names.some((name) => isSeasoning(name, key));
   return findAvoidMatches(names, { allergies: [], otherAllergies: [], dislikes: [food] }).dislikes.length > 0;
 }
 
@@ -137,10 +165,62 @@ export function tweakToAsk(noted: Noted, library: Noted[], profile: KitchenProfi
 /** The kitchen settings once the cook said yes. "Never" is a dislike, which every recipe already watches for. */
 export function withTweak(profile: KitchenProfile, tweak: NoteTweak): KitchenProfile {
   if (tweak.kind === 'without') {
-    return { ...profile, dislikes: [...profile.dislikes, tweak.food].slice(0, MAX_DISLIKES) };
+    return withoutRefusedTweaks({ ...profile, dislikes: [...profile.dislikes, tweak.food].slice(0, MAX_DISLIKES) });
   }
   const others = (profile.tweaks ?? []).filter((item) => !sameFood(item.food, tweak.food));
   return { ...profile, tweaks: [...others, { kind: tweak.kind, food: tweak.food }].slice(-MAX_TWEAKS) };
+}
+
+/** On their avoid list: "more garlic" makes no sense for someone who eats none. */
+function isRefused(profile: KitchenProfile, food: string): boolean {
+  const { allergies, dislikes } = findAvoidMatches([food], profile);
+  return (
+    allergies.length > 0 ||
+    dislikes.length > 0 ||
+    [...profile.dislikes, ...profile.otherAllergies].some((item) => sameFood(item, food))
+  );
+}
+
+/** The profile after its avoid list changed: a tweak about a food that is now on it goes. */
+export function withoutRefusedTweaks(profile: KitchenProfile): KitchenProfile {
+  const tweaks = profile.tweaks?.filter((tweak) => !isRefused(profile, tweak.food));
+  return tweaks && tweaks.length !== profile.tweaks?.length ? { ...profile, tweaks } : profile;
+}
+
+export type TweakChip = { kind: KitchenTweak['kind']; food: TweakFoodKey };
+
+/** "Anything you always change?", as one-tap chips. */
+export const TWEAK_CHIPS: readonly TweakChip[] = [
+  { kind: 'more', food: 'garlic' },
+  { kind: 'less', food: 'garlic' },
+  { kind: 'less', food: 'salt' },
+  { kind: 'less', food: 'sugar' },
+  { kind: 'more', food: 'chili' },
+  { kind: 'less', food: 'chili' },
+];
+
+const isChip = (tweak: KitchenTweak, chip: TweakChip) => tweak.kind === chip.kind && tweakFoodFor(tweak.food) === chip.food;
+
+export function tweakChipIsOn(profile: KitchenProfile, chip: TweakChip): boolean {
+  return (profile.tweaks ?? []).some((tweak) => isChip(tweak, chip));
+}
+
+/** Off, and can't be turned on: the food is on their avoid list, or there is no room for another. */
+export function tweakChipIsBlocked(profile: KitchenProfile, chip: TweakChip): boolean {
+  if (tweakChipIsOn(profile, chip)) return false;
+  const tweaks = profile.tweaks ?? [];
+  return isRefused(profile, chip.food) || (tweaks.length >= MAX_TWEAKS && !tweaks.some((tweak) => sameFood(tweak.food, chip.food)));
+}
+
+/** On or off. `food` is the chip's food in the app language. "More garlic" takes the place of "less garlic". */
+export function toggleTweakChip(profile: KitchenProfile, chip: TweakChip, food: string): KitchenProfile {
+  if (tweakChipIsOn(profile, chip)) return { ...profile, tweaks: profile.tweaks?.filter((tweak) => !isChip(tweak, chip)) };
+  return tweakChipIsBlocked(profile, chip) ? profile : withTweak(profile, { kind: chip.kind, food });
+}
+
+/** The remembered tweaks no chip stands for, learned from notes: listed, each with a way to forget it. */
+export function tweaksWithoutChip(profile: KitchenProfile): KitchenTweak[] {
+  return (profile.tweaks ?? []).filter((tweak) => !TWEAK_CHIPS.some((chip) => isChip(tweak, chip)));
 }
 
 /** The remembered tweaks that this recipe's ingredients call for. */

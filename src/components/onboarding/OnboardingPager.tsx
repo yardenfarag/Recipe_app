@@ -13,6 +13,7 @@ import { OnboardingProgress } from '@/components/onboarding/OnboardingProgress';
 import { OnboardingVision } from '@/components/onboarding/OnboardingVision';
 import { ThemePackPicker } from '@/components/ThemePackPicker';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { TweaksEditor } from '@/components/TweaksEditor';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
@@ -27,14 +28,15 @@ import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
 import { captureHeardAbout, HEARD_ABOUT_SOURCES, type HeardAboutSource } from '@/lib/analytics';
 import { avoidListIsEmpty } from '@shared/lib/avoidList';
-import type { KitchenDietKey } from '@/lib/kitchenProfile';
+import { hasSomethingToFit, type KitchenDietKey } from '@/lib/kitchenProfile';
 import { ONBOARDING_STEP_KEY, parseOnboardingStep } from '@/lib/onboardingStorage';
 import { promptRtlReloadIfLayoutMismatch } from '@/lib/rtlLayout';
 import { RECIPE_VARIANTS, type RecipeVariantKey } from '@shared/lib/recipeVariants';
 
 /**
- * Vision, then language, look, measurements, an optional diet, an optional avoid list, whether to fit every recipe to
- * those, and how they heard about Pinch. With no diet and nothing to avoid, the fit question is skipped.
+ * Vision, then language, look, measurements, an optional diet, an optional avoid list, a sample recipe fitted to those,
+ * and how they heard about Pinch. With a diet or an avoid list, the sample comes with the question whether to fit every
+ * recipe.
  */
 const QUESTION_STEP_COUNT = 7;
 export const ONBOARDING_STEP_COUNT = QUESTION_STEP_COUNT + 1;
@@ -147,7 +149,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
   const isAvoid = step === 5;
   const isFit = step === FIT_STEP;
   const isHeard = step === HEARD_STEP;
-  const hasSomethingToFit = profile.diets.length > 0 || !avoidListIsEmpty(profile);
+  const fitAsks = hasSomethingToFit(profile);
   /** Their answer to the fit question. Null until they tap one, unless they already turned it on. */
   const [fitChoice, setFitChoice] = useState<boolean | null>(null);
   // Fixed step names for the admin Activity log ids.
@@ -161,7 +163,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
     'onboarding.measureTitle',
     'onboarding.cookTitle',
     'avoid.stepTitle',
-    'onboarding.fitTitle',
+    fitAsks ? 'onboarding.fitTitle' : 'onboarding.fitSampleTitle',
     'onboarding.heardTitle',
   ] as const;
 
@@ -176,7 +178,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
   }
 
   function goNext() {
-    goTo(isAvoid && !hasSomethingToFit ? HEARD_STEP : Math.min(step + 1, ONBOARDING_STEP_COUNT - 1));
+    goTo(Math.min(step + 1, ONBOARDING_STEP_COUNT - 1));
     // Flip the layout now, not after three more steps of mirrored screens.
     if (isLanguage) promptRtlReloadIfLayoutMismatch(language);
   }
@@ -229,7 +231,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
               directional={false}
               label={t('common.back')}
               trackId={`onboarding.${stepName}.back`}
-              onPress={() => goTo(isHeard && !hasSomethingToFit ? step - 2 : step - 1)}
+              onPress={() => goTo(step - 1)}
               style={{ marginStart: -10 }}
             />
           </View>
@@ -352,12 +354,24 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
               onChange={(next) => void persist(next)}
               trackPrefix="onboarding.avoid"
             />
+            <View style={{ marginTop: 28 }}>
+              <TweaksEditor
+                profile={profile}
+                onChange={(next) => void persist(next)}
+                title={t('avoid.tweaksTitle')}
+                hint={t('avoid.tweaksHint')}
+                trackPrefix="onboarding.avoid"
+              />
+            </View>
           </>
         ) : null}
 
         {isFit ? (
           <>
-            <StepHeading title={t('onboarding.fitTitle')} subtitle={t('onboarding.fitSubtitle')} />
+            <StepHeading
+              title={t(fitAsks ? 'onboarding.fitTitle' : 'onboarding.fitSampleTitle')}
+              subtitle={t(fitAsks ? 'onboarding.fitSubtitle' : 'onboarding.fitSampleSubtitle')}
+            />
             <FitStep
               profile={profile}
               choice={fitChoice ?? (profile.autoApplyOnExtract ? true : null)}
@@ -440,7 +454,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
           >
             {isVision
               ? t('onboarding.visionCta')
-              : isAvoid && avoidListIsEmpty(profile)
+              : isAvoid && avoidListIsEmpty(profile) && !profile.tweaks?.length
                 ? t('avoid.nothing')
                 : isCook || isAvoid || isFit
                   ? t('onboarding.continue')
