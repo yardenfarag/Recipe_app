@@ -56,6 +56,8 @@ const MAX_DESCRIPTION_CHARS = MAX_PAGE_CHARS;
 const MAX_CAPTIONS_CHARS = 30_000;
 const MAX_COMMENTS = 12;
 const MAX_COMMENT_CHARS = 500;
+/** The creator often writes the whole recipe in a comment: 500 characters stopped a focaccia before its first rest. */
+const MAX_CREATOR_COMMENT_CHARS = 5_000;
 /** extract-recipe refuses a longer `text` (textRecipe.ts); this only guards a direct caller. */
 const MAX_MESSAGE_CHARS = 20_000;
 
@@ -97,6 +99,17 @@ ${LANGUAGE_RULE}
 - If the text genuinely contains no recipe, set found_recipe to false and leave other fields empty.
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
+
+/**
+ * Asked of a post whose video can still be watched. Captions often list the ingredients and stop after a step or two
+ * ("mix the dough"), with the rest only in the video, and title + ingredients + a step used to count as a whole recipe.
+ */
+const STEPS_FINISH_RULES = `- Last, read your steps as a cook who has only them. missing_from_steps: name in a few words what is needed to get from the ingredients to the finished dish and is not in the steps, or leave it empty. steps_finish_the_dish: false when the steps stop early, when a main part is never made, cooked or put together (a dough that is never baked, a filling and a crust that are never joined, rice that is never cooked), or when something is baked with no temperature or time anywhere. Otherwise true: short or loose steps, "until done", missing amounts, resting, garnish and serving tips are all fine.`;
+
+const TEXT_SYSTEM_PROMPT_WITH_VERDICT = TEXT_SYSTEM_PROMPT.replace(
+  '- Return ONLY data matching the schema.',
+  `${STEPS_FINISH_RULES}\n- Return ONLY data matching the schema.`,
+);
 
 // Exported for eval/ (video rung with an inline video).
 export const VIDEO_SYSTEM_PROMPT = `You are a master chef. Analyze the provided social media video together with any text context and extract a precise recipe.
@@ -184,6 +197,19 @@ export const RECIPE_SCHEMA = {
   ],
 };
 
+/** RECIPE_SCHEMA with the model's own verdict on its steps, asked right after it wrote them (STEPS_FINISH_RULES). */
+const TEXT_WITH_VERDICT_SCHEMA = {
+  ...RECIPE_SCHEMA,
+  properties: Object.fromEntries(
+    Object.entries(RECIPE_SCHEMA.properties).flatMap(([key, value]): [string, unknown][] =>
+      key === 'instructions'
+        ? [[key, value], ['missing_from_steps', { type: 'string' }], ['steps_finish_the_dish', { type: 'boolean' }]]
+        : [[key, value]]
+    ),
+  ),
+  required: [...RECIPE_SCHEMA.required, 'missing_from_steps', 'steps_finish_the_dish'],
+};
+
 export type ExtractionSource =
   | 'description'
   | 'comments'
@@ -233,6 +259,11 @@ export interface LadderResult {
    * call's cost is not in `usages` (it never answered), so counting these says what reading side by side costs.
    */
   videoAlongsideText?: 'used' | 'discarded';
+  /**
+   * Set when the text gave a recipe whose steps don't finish the dish, so the video was read too: `video` when its
+   * recipe was used, `text` when the text's was kept (no usable video, no time, or a poorer answer).
+   */
+  unfinishedText?: 'video' | 'text';
   /** True when Instagram download_media was needed for the video rung. */
   usedInstagramVideoDownload?: boolean;
   /**
@@ -298,6 +329,22 @@ export function recipeCompleteness(r: LlmRecipe): number {
   return score;
 }
 
+/** Whether there is a video or slides the video step can read. */
+function hasReadableMedia(input: ExtractInput): boolean {
+  if (input.platform === 'web') return false;
+  if (input.videoUrl?.trim()) return !isVideoTooLong(input.durationSeconds);
+  return Boolean(input.slideUrls?.length);
+}
+
+/**
+ * Whether the video's recipe replaces the text's, when both were read. A text recipe with every part is only here
+ * because its steps stop early: the video's must be whole too, and must not have lost the written ingredient list.
+ */
+export function prefersVideoRecipe(video: LlmRecipe, text: LlmRecipe): boolean {
+  if (!isFullLlmRecipe(text)) return recipeCompleteness(video) >= recipeCompleteness(text);
+  return isFullLlmRecipe(video) && video.ingredients.length >= text.ingredients.length * 0.7;
+}
+
 function textExtractionSource(
   input: ExtractInput,
   hasCaptions: boolean,
@@ -309,8 +356,15 @@ function textExtractionSource(
   return 'description';
 }
 
+type TextStepResult = {
+  recipe: LlmRecipe;
+  usage: LlmUsageSnapshot | null;
+  /** The model says its steps don't finish the dish. Only asked when there is a video to read next. */
+  unfinished: boolean;
+};
+
 export type EarlyTextExtract =
-  | { ok: true; ms: number; result: { recipe: LlmRecipe; usage: LlmUsageSnapshot | null } }
+  | { ok: true; ms: number; result: TextStepResult }
   | { ok: false; ms: number; timedOut: boolean; error: unknown };
 
 /** Starts the text rung so it can overlap the content gate. Null when there is no text. */
@@ -341,6 +395,7 @@ export function beginTextExtraction(
         early: true,
         found: llmFoundRecipe(result.recipe),
         full: isFullLlmRecipe(result.recipe),
+        unfinished: result.unfinished,
       });
       return { ok: true as const, ms: Date.now() - textStarted, result };
     },
@@ -388,7 +443,8 @@ function startVideoStep(
 
 /**
  * Content ladder (cheapest first): all text sources in one call, then video.
- * Partial text results still try video so missing steps can be filled (ADR 013).
+ * Partial text results still try video so missing steps can be filled (ADR 013), and so do text results whose steps
+ * stop before the dish is finished (PIN-231).
  */
 export async function extractRecipeWithLadder(
   input: ExtractInput,
@@ -442,6 +498,7 @@ async function runLadder(
   const usages: LlmUsageSnapshot[] = [];
   let usedInstagramVideoDownload = false;
   let textCandidate: { recipe: LlmRecipe; source: ExtractionSource } | null = null;
+  let unfinished = false;
   const alongside = options?.videoAlongsideText === true && hasAnyText && !options.skipText && prefetch !== null &&
     stepTimeout(Number.POSITIVE_INFINITY, deadlineAt) >= MIN_VIDEO_RUNG_MS;
 
@@ -469,7 +526,7 @@ async function runLadder(
 
   if (hasAnyText && !options?.skipText) {
     const textStarted = Date.now();
-    let fromText: { recipe: LlmRecipe; usage: LlmUsageSnapshot | null } | null = null;
+    let fromText: TextStepResult | null = null;
     const settled = options?.pendingText ? await options.pendingText : null;
     if (settled) {
       if (settled.ms > 0) timings.text_ms = settled.ms;
@@ -509,6 +566,7 @@ async function runLadder(
         ms: Date.now() - textStarted,
         found: llmFoundRecipe(fromText.recipe),
         full: isFullLlmRecipe(fromText.recipe),
+        unfinished: fromText.unfinished,
         foundRecipe: fromText.recipe.found_recipe,
         ingredients: fromText.recipe.ingredients?.length ?? 0,
         instructions: fromText.recipe.instructions?.length ?? 0,
@@ -517,7 +575,8 @@ async function runLadder(
       if (llmFoundRecipe(fromText.recipe)) {
         const source = textExtractionSource(input, hasCaptions, hasComments);
         const recipe = normalizeLlmRecipe(fromText.recipe);
-        if (isFullLlmRecipe(recipe)) {
+        unfinished = fromText.unfinished && isFullLlmRecipe(recipe);
+        if (isFullLlmRecipe(recipe) && !unfinished) {
           // A second video pass only to attach step timestamps blocks the response
           // for up to 90s after the recipe is already complete.
           if (!video.step) return { recipe, source, usages, timings };
@@ -529,7 +588,9 @@ async function runLadder(
           return { recipe, source, usages, timings, videoAlongsideText: 'discarded' };
         }
         textCandidate = { recipe, source };
-        console.log('[extract] text step partial — trying video before returning');
+        console.log(
+          `[extract] text step ${unfinished ? 'stops before the dish is finished' : 'partial'} — trying video before returning`,
+        );
       }
     }
   } else if (hasAnyText) {
@@ -575,17 +636,24 @@ async function runLadder(
       msLeft: stepTimeout(Number.POSITIVE_INFINITY, deadlineAt),
     });
     if (textCandidate) {
-      return { recipe: textCandidate.recipe, source: textCandidate.source, usages, timings };
+      return {
+        recipe: textCandidate.recipe,
+        source: textCandidate.source,
+        usages,
+        timings,
+        ...(unfinished ? { unfinishedText: 'text' as const } : {}),
+      };
     }
     return { recipe: EMPTY_RECIPE, source: 'video', usages, timings, videoSkippedReason: 'out_of_time' };
   }
 
   /** The answer of a ladder that went on to the video step. */
-  const afterVideo = (result: Omit<LadderResult, 'usages' | 'timings' | 'videoAlongsideText'>): LadderResult => ({
+  const afterVideo = (result: Omit<LadderResult, 'usages' | 'timings' | 'videoAlongsideText' | 'unfinishedText'>): LadderResult => ({
     ...result,
     usages,
     timings,
     ...(alongside ? { videoAlongsideText: 'used' as const } : {}),
+    ...(unfinished ? { unfinishedText: result.source === 'video' ? 'video' as const : 'text' as const } : {}),
   });
 
   try {
@@ -612,7 +680,7 @@ async function runLadder(
     });
     if (
       llmFoundRecipe(videoRecipe) &&
-      (!textCandidate || recipeCompleteness(videoRecipe) >= recipeCompleteness(textCandidate.recipe))
+      (!textCandidate || prefersVideoRecipe(videoRecipe, textCandidate.recipe))
     ) {
       return afterVideo({ recipe: videoRecipe, source: 'video', usedInstagramVideoDownload });
     }
@@ -646,9 +714,26 @@ async function extractRecipeFromText(
   input: ExtractInput,
   sections: TextSections,
   timeoutMs: number,
-): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null }> {
-  const textContext = buildTextContext(input, sections);
-  return callExtractionModel(TEXT_SYSTEM_PROMPT, [{ text: textContext }], timeoutMs, 'text');
+): Promise<TextStepResult> {
+  const parts = [{ text: buildTextContext(input, sections) }];
+  if (!hasReadableMedia(input)) {
+    return { ...await callExtractionModel(TEXT_SYSTEM_PROMPT, parts, timeoutMs, 'text'), unfinished: false };
+  }
+  const { recipe, usage } = await callExtractionModel(
+    TEXT_SYSTEM_PROMPT_WITH_VERDICT,
+    parts,
+    timeoutMs,
+    'text',
+    undefined,
+    TEXT_WITH_VERDICT_SCHEMA,
+  );
+  const { steps_finish_the_dish, missing_from_steps, ...rest } = recipe as LlmRecipe & {
+    steps_finish_the_dish?: unknown;
+    missing_from_steps?: unknown;
+  };
+  const unfinished = steps_finish_the_dish === false;
+  if (unfinished) console.log('[extract] text step — steps stop early', { missing: String(missing_from_steps ?? '').slice(0, 200) });
+  return { recipe: rest, usage, unfinished };
 }
 
 /**
@@ -1071,11 +1156,12 @@ async function callExtractionModel(
   timeoutMs: number,
   kind: 'text' | 'video',
   signal?: AbortSignal,
+  responseSchema: Record<string, unknown> = RECIPE_SCHEMA,
 ): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null }> {
   const { data: recipe, usage, durationMs, model } = await generateLlmJson<LlmRecipe>({
     systemPrompt,
     parts,
-    responseSchema: RECIPE_SCHEMA,
+    responseSchema,
     timeoutMs,
     maxOutputTokens: kind === 'video' ? VIDEO_MAX_OUTPUT_TOKENS : TEXT_MAX_OUTPUT_TOKENS,
     kind,
@@ -1110,6 +1196,19 @@ function truncate(text: string, maxChars: number): string {
   return `${trimmed.slice(0, maxChars)}…`;
 }
 
+/** The comments as the model reads them: the creator's first, because they often hold the whole recipe. */
+export function commentLines(comments: ExtractInput['topComments']): string {
+  return [...comments]
+    .sort((a, b) => Number(b.isCreator) - Number(a.isCreator))
+    .slice(0, MAX_COMMENTS)
+    .map((c, i) =>
+      c.isCreator
+        ? `${i + 1}. (from the video's creator) ${truncate(c.text, MAX_CREATOR_COMMENT_CHARS)}`
+        : `${i + 1}. ${truncate(c.text, MAX_COMMENT_CHARS)}`
+    )
+    .join('\n');
+}
+
 export function buildTextContext(input: ExtractInput, sections: TextSections): string {
   const parts: string[] = [];
   parts.push('Extract the recipe from the sources below.');
@@ -1123,19 +1222,10 @@ export function buildTextContext(input: ExtractInput, sections: TextSections): s
   }
 
   if (sections.comments && input.topComments.length > 0) {
-    // Creator comments first — they usually hold the full recipe.
-    const ranked = [...input.topComments].sort(
-      (a, b) => Number(b.isCreator) - Number(a.isCreator),
-    );
-    const comments = ranked
-      .slice(0, MAX_COMMENTS)
-      .map(
-        (c, i) =>
-          `${i + 1}. ${c.isCreator ? "(from the video's creator) " : ''}${truncate(c.text, MAX_COMMENT_CHARS)}`,
-      )
-      .join('\n');
     parts.push(
-      `\n--- TOP COMMENTS ---\nThe full recipe is often posted here rather than in the description, especially for Shorts.\n${comments}`,
+      `\n--- TOP COMMENTS ---\nThe full recipe is often posted here rather than in the description, especially for Shorts.\n${
+        commentLines(input.topComments)
+      }`,
     );
   }
 
