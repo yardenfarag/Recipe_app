@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/Text';
 import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useCookPhoto } from '@/hooks/useCookPhoto';
+import { useHubFitted } from '@/hooks/useHubFit';
 import { useLocalizedRecipe, type KeptTranslations } from '@/hooks/useLocalizedRecipe';
 import { useRecipeRecalc } from '@/hooks/useRecipeRecalc';
 import { useRtl } from '@/hooks/useRtl';
@@ -42,6 +43,7 @@ import {
 import { recipeChangesFor } from '@/lib/recipeChanges';
 import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } from '@/lib/guestRecipes';
 import { cookCountAfter } from '@shared/lib/cooks';
+import { asPosted } from '@shared/lib/hubFit';
 import { isOwnVersion, ownVersionAfter, sameWords } from '@shared/lib/ownVersion';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { watchForLateNotes } from '@shared/lib/recipeNotes';
@@ -127,6 +129,17 @@ export default function RecipeDetailScreen() {
     },
     [show, userId],
   );
+
+  // Saved from the Hub with "Make every recipe mine" on (PIN-233): it may be adapted while this page is open. It comes
+  // only when no sheet is over the page (RecipeView holds it), and is in the saved copy by then (hubFitApp.ts).
+  const { fits: hubFits, fitting, fitted } = useHubFitted(id, recipe != null && recipe.id === id, (watched) => {
+    const adapted = savedRecipe(userId, id);
+    if (adapted) {
+      changes.current += 1;
+      showFromServer(adapted);
+    }
+    if (watched) showToast(t('madeYours.madeToast'));
+  });
 
   // ADR 018: fields a hand edit is recalculating show "Updating…" until the new values land.
   const updatingFields = useRecipeRecalc(recipe, (next) => {
@@ -312,12 +325,15 @@ export default function RecipeDetailScreen() {
       if (!sameWords(current, optimistic)) optimistic.check_notes = null;
       changes.current += 1;
       show(optimistic);
+      // Theirs is the one to keep, over anything Pinch was still adapting.
+      const stopped = hubFits?.stop(id);
 
       persistQueue.current = persistQueue.current
         .then(async () => {
+          const underneath = (await stopped) === true;
           const saved = id.startsWith('guest-')
             ? await updateGuestRecipeContent(id, content)
-            : await updateRecipeContent(id, content);
+            : await updateRecipeContent(id, underneath ? { ...asPosted(current), ...content } : content);
           // Best effort: a mark left on is only a mark.
           const cleared = saved?.own_version === true && asOpened && !id.startsWith('guest-')
             ? await clearOwnVersion(id).then(() => true, () => false)
@@ -328,7 +344,7 @@ export default function RecipeDetailScreen() {
           alertSaveFailed(err, t, t('recipe.saveFailedTitle'), t('common.tryAgain'));
         });
     },
-    [id, show, showSaved, t],
+    [hubFits, id, show, showSaved, t],
   );
 
   const handleCookedChange = useCallback(
@@ -400,10 +416,12 @@ export default function RecipeDetailScreen() {
       };
       changes.current += 1;
       show(optimistic);
+      const stopped = hubFits?.stop(id);
 
       persistQueue.current = persistQueue.current
         .then(async () => {
           const persistable = {
+            ...((await stopped) === true ? asPosted(current) : {}),
             title: repaired.title,
             servings: repaired.servings,
             ingredients: repaired.ingredients,
@@ -427,7 +445,7 @@ export default function RecipeDetailScreen() {
           alertSaveFailed(err, t, t('recipe.saveFailedTitle'), t('common.tryAgain'));
         });
     },
-    [id, show, showSaved, t],
+    [hubFits, id, show, showSaved, t],
   );
 
   /** Gone at once, with the page; a toast says how it went. If it couldn't be deleted, it is back in the Library. */
@@ -577,6 +595,8 @@ export default function RecipeDetailScreen() {
         cookPhoto={user && !recipe.id.startsWith('guest-') ? cookPhoto : null}
         onRepairApplied={handleRepairApplied}
         updatingFields={updatingFields}
+        fitting={fitting}
+        fitted={fitted}
         onEdit={() => openRecipeEditor({ signedIn: Boolean(user), recipeId: recipe.id })}
         localizedContent={displayContent}
         localizedLanguage={activeLanguage}

@@ -40,6 +40,7 @@ import { HeadingRowEditor, IngredientRowEditor, StepRowEditor } from '@/componen
 import { TagsField } from '@/components/recipeEditor/TagsField';
 import { Screen } from '@/components/Screen';
 import { useAuth } from '@/hooks/useAuth';
+import { useHoldHubFit, useHubFit } from '@/hooks/useHubFit';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
@@ -52,6 +53,7 @@ import { clearRecipeDraft, getRecipeDraft } from '@/lib/recipeDraft';
 import * as editor from '@shared/lib/recipeEditor';
 import type { EditorErrors, ErrorTarget, RecipeEditorState } from '@shared/lib/recipeEditor';
 import { fetchRecipeById } from '@shared/lib/supabase/recipes';
+import { hubFitsFor } from '@shared/lib/hubFit';
 import { saveRecipeEdit } from '@shared/lib/supabase/saveRecipeEdit';
 import type { CostEstimate, EffortLevel, LockedField } from '@shared/types/recipe';
 
@@ -161,6 +163,9 @@ export default function RecipeEditScreen() {
   );
   const [loadFailed, setLoadFailed] = useState(false);
   const isGuest = !authLoading && !user;
+  // Saved from the Hub and still being made theirs: not while it is being edited.
+  useHoldHubFit(id, true);
+  const { fits: hubFits } = useHubFit(id);
 
   const load = useCallback(async () => {
     if (!user || (!id && !isImport)) return;
@@ -172,6 +177,7 @@ export default function RecipeEditScreen() {
         setInitial(draft ? editor.createImportEditorState(draft) : null);
         return;
       }
+      if (id) await hubFits?.settled(id);
       const found = !id || id.startsWith('guest-') ? null : await fetchRecipeById(id);
       setInitial(found ? editor.createEditorState(found) : null);
     } catch (err) {
@@ -179,7 +185,7 @@ export default function RecipeEditScreen() {
       console.warn('[recipe-editor] load failed', err);
       setLoadFailed(true);
     }
-  }, [id, isImport, user]);
+  }, [hubFits, id, isImport, user]);
 
   useEffect(() => {
     void load();
@@ -316,6 +322,8 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
       return;
     }
     setSaving(true);
+    // Saved from the Hub and still being made theirs: what they wrote stays.
+    if (user && state.recipeId) void hubFitsFor(user.id).stop(state.recipeId);
     const result = await saveRecipeEdit(built.request);
     setSaving(false);
 

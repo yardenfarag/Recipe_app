@@ -32,6 +32,7 @@ import { ShareIntentRouter } from '@/hooks/useShareIntentRouter';
 import { ThemeProvider, useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { I18nProvider } from '@/i18n';
+import '@/lib/hubFitApp';
 import { persistOptions, queryClient } from '@/lib/recipeCache';
 
 // expo-share-intent needs native code, so it can't do anything in Expo Go —

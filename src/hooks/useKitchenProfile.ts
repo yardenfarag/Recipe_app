@@ -22,6 +22,9 @@ let lastKnown: { key: string; profile: KitchenProfile } | null = null;
 const keyOf = (userId: string | undefined) => userId ?? 'guest';
 const knownFor = (userId: string | undefined) => (lastKnown?.key === keyOf(userId) ? lastKnown.profile : null);
 
+/** The signed-in cook's profile, when this session has read or saved it. */
+export const knownKitchen = (userId: string) => knownFor(userId);
+
 /**
  * Kitchen prefs (diets, swaps, pantry) for the current guest or signed-in user.
  */

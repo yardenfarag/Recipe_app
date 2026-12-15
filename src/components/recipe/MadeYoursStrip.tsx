@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { SwapMoment } from '@/components/recipe/SwapMoment';
 import { Button } from '@/components/ui/Button';
@@ -16,13 +16,14 @@ type Offer = { text: string; title?: string; label: string; trackId: string; onP
 /**
  * "Made yours" under the recipe's title: what fits this recipe to this cook, in one line ("For 2 · in grams · you have
  * 6 of 9"). A tap opens the sheet where it can be changed. With nothing to say yet, it can offer to make it theirs.
- * Draws nothing when there is neither.
+ * While it is being adapted it says so. Draws nothing when there is none of these.
  */
 export function MadeYoursStrip({
   items,
   swaps,
   playSwaps,
   swapDelay,
+  working = false,
   onOpen,
   onRevert,
   note,
@@ -33,6 +34,8 @@ export function MadeYoursStrip({
   swaps: Swap[];
   playSwaps: boolean;
   swapDelay: number;
+  /** Being adapted right now (saved from the Hub a moment ago). */
+  working?: boolean;
   onOpen: () => void;
   /** Adapted: back to the original. */
   onRevert?: () => void;
@@ -42,7 +45,7 @@ export function MadeYoursStrip({
 }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
-  if (items.length === 0 && !offer) return null;
+  if (items.length === 0 && !working && !offer) return null;
   const line = items.length > 0 ? madeYoursLine(items, t) : '';
 
   return (
@@ -73,6 +76,21 @@ export function MadeYoursStrip({
           </View>
           <KitIcon icon="chevron-forward" size={16} color={colors.textSecondary} />
         </Pressable>
+      ) : null}
+
+      {working ? (
+        <View
+          accessible
+          style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: line ? 2 : 14, paddingBottom: 14 }}
+        >
+          <ActivityIndicator size="small" color={colors.primaryText} />
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <Text variant="bodySmall" weight="semibold" tone="primary">
+              {t('madeYours.fitting')}
+            </Text>
+            <Text variant="bodySmall">{t('madeYours.fittingHint')}</Text>
+          </View>
+        </View>
       ) : null}
 
       {swaps.length > 0 ? (
