@@ -525,3 +525,14 @@ describe('llms.txt', () => {
     expect(() => buildLlmsTxt('# Pinch\n\n{{GUIDES}}\n', site)).toThrow('{{LANGUAGES}}');
   });
 });
+
+describe('search descriptions', () => {
+  // Bing reports an error outside 25 to 160 characters, and search results cut off the rest.
+  it.each(SITE_LANGUAGES.map((lang) => lang.code ?? lang))('fit in search results: %s', (code) => {
+    const strings = JSON.parse(readFileSync(join(root, `landing/strings/${code}.json`), 'utf8'));
+    const pages = [['home', strings.meta.description]];
+    for (const guide of site.guides[code]) pages.push([guide.slug, guide.meta.description]);
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.filter(([, text]) => text.length < 25 || text.length > 160)).toEqual([]);
+  });
+});

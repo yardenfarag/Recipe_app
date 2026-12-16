@@ -1,6 +1,6 @@
 ---
 title: ¿Qué puedo cocinar con lo que tengo en la nevera?
-description: Toma una vez fotos de tu nevera y tus armarios, y Pinch ordena las recetas que ya guardaste según lo que tienes en casa, y te muestra lo que te faltaría para cada una.
+description: Toma una vez fotos de tu nevera y tus armarios, y Pinch ordena tus recetas guardadas según lo que tienes en casa y te muestra lo que falta para cada una.
 updated: 2026-11-27
 sourceUpdated: 2026-11-27
 ---

@@ -1,6 +1,6 @@
 ---
 title: Cómo hacer la lista de la compra del meal prep a partir de tus recetas
-description: Elige las recetas de la semana, junta los ingredientes en una sola lista, deja fuera lo que ya tienes en la despensa y compra por pasillos. Un método sencillo para la lista de la compra de tu meal prep.
+description: Elige las recetas de la semana, junta los ingredientes en una sola lista, deja fuera lo que ya tienes y compra por pasillos. Un método sencillo de meal prep.
 updated: 2026-11-27
 sourceUpdated: 2026-11-27
 ---

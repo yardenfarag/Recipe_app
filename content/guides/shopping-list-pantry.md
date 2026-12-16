@@ -1,6 +1,6 @@
 ---
 title: A recipe shopping list that knows what's in your pantry
-description: Add several recipes or your week's plan to one shopping list, stack matching ingredients into one line, group everything by aisle, and leave off what's already in your pantry.
+description: Add several recipes or your week's plan to one shopping list, with matching ingredients combined, sorted by aisle, and without what's already in your pantry.
 order: 9
 updated: 2026-11-27
 ---

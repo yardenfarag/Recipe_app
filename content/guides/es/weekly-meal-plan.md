@@ -1,6 +1,6 @@
 ---
 title: Cómo planificar las comidas de la semana con tus recetas guardadas
-description: Deja que Pinch complete el desayuno, la comida y la cena de la semana con tus recetas guardadas, según tu dieta, tus alergias y lo que ya tienes en casa, y luego envía todo a una sola lista de la compra. Gratis.
+description: Pinch completa el desayuno, la comida y la cena de la semana con tus recetas guardadas, según tu dieta y tus alergias, y lo envía todo a una lista. Gratis.
 updated: 2026-11-27
 sourceUpdated: 2026-11-27
 ---

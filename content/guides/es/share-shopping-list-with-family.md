@@ -1,6 +1,6 @@
 ---
 title: Cómo compartir la lista de la compra con tu familia
-description: Comparte una lista de la compra en directo y una despensa con quienes viven contigo. Todos añaden a la misma lista, ven al momento lo que ya se compró y nadie compra la leche dos veces.
+description: Comparte una lista de la compra en directo y una despensa con quienes viven contigo. Todos añaden, ven lo que ya se compró y nadie compra la leche dos veces.
 updated: 2026-11-27
 sourceUpdated: 2026-11-27
 ---

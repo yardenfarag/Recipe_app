@@ -1,6 +1,6 @@
 ---
 title: Cómo convertir cualquier receta en vegana, sin gluten o sin lácteos
-description: Adapta cualquier receta guardada a tu dieta en un toque con Remix de Pinch. Vegana, vegetariana, sin gluten, sin lácteos, keto, con menos carbohidratos y más, con los ingredientes y los pasos reescritos para que encajen.
+description: Adapta cualquier receta guardada a tu dieta en un toque con Remix de Pinch. Vegana, sin gluten, sin lácteos, keto y más, con ingredientes y pasos reescritos.
 updated: 2026-11-27
 sourceUpdated: 2026-11-27
 ---

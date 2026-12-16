@@ -1,6 +1,6 @@
 ---
 title: How to save recipes from Pinterest and Facebook
-description: Save a Pinterest pin or a Facebook reel or post as a written recipe with ingredients, steps and a shopping list, instead of digging through boards and saved posts later.
+description: Save a Pinterest pin or a Facebook reel or post as a written recipe with ingredients, steps and a shopping list, instead of digging through saved posts.
 order: 4
 updated: 2026-11-28
 ---

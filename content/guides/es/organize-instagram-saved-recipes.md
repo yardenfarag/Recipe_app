@@ -1,6 +1,6 @@
 ---
 title: Cómo organizar tus recetas guardadas de Instagram
-description: ¿Cientos de Reels guardados en Instagram y ni idea de dónde quedó la lasaña? Cómo ordenar tus recetas guardadas de Instagram en colecciones y cómo convertirlas en recetas con las que puedas cocinar.
+description: ¿Cientos de Reels guardados en Instagram y ni idea de dónde quedó la lasaña? Ordénalos en colecciones y conviértelos en recetas con las que puedas cocinar.
 updated: 2026-11-27
 sourceUpdated: 2026-11-27
 ---

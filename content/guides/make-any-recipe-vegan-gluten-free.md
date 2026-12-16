@@ -1,6 +1,6 @@
 ---
 title: How to make any recipe vegan, gluten-free or dairy-free
-description: Adapt any saved recipe to your diet in one tap with Pinch Remix. Vegan, vegetarian, gluten-free, dairy-free, keto, lower carb and more, with the ingredients and steps rewritten to match.
+description: Adapt any saved recipe to your diet in one tap with Pinch Remix. Vegan, gluten-free, dairy-free, keto and more, with ingredients and steps rewritten to match.
 order: 12
 updated: 2026-11-27
 ---

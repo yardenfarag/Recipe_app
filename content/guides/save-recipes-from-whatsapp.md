@@ -1,6 +1,6 @@
 ---
 title: How to save the recipes from a WhatsApp chat
-description: Export a WhatsApp family or friends group and bring every recipe link, written recipe and recipe photo in it into one recipe Library, without scrolling back through years of messages.
+description: Export a WhatsApp family or friends group and bring its recipe links, written recipes and recipe photos into one Library, without scrolling back for years.
 order: 5
 updated: 2026-11-28
 ---
