@@ -1,6 +1,6 @@
 ---
 title: Cómo guardar las recetas de un chat de WhatsApp
-description: Exporta un grupo de WhatsApp de la familia o de amigos y lleva todos los enlaces de recetas, las recetas escritas y las fotos de recetas que tiene a un solo lugar, sin repasar años de mensajes.
+description: Exporta un grupo de WhatsApp de la familia o de amigos y reúne sus enlaces, recetas escritas y fotos de recetas en un solo lugar, sin repasar años de mensajes.
 updated: 2026-11-28
 sourceUpdated: 2026-11-28
 ---

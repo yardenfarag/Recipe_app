@@ -1,6 +1,6 @@
 ---
 title: Una lista de la compra a partir de tus recetas que sabe qué hay en tu despensa
-description: Añade varias recetas o el plan de tu semana a una sola lista de la compra, junta los ingredientes iguales en una línea, agrupa todo por pasillos y deja fuera lo que ya tienes en la despensa.
+description: Añade varias recetas o el plan de la semana a una sola lista de la compra, con los ingredientes iguales juntos, por pasillos y sin lo que ya tienes en casa.
 updated: 2026-11-27
 sourceUpdated: 2026-11-27
 ---

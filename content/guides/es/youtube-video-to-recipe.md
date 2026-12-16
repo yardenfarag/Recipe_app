@@ -1,6 +1,6 @@
 ---
 title: Cómo convertir un video de cocina de YouTube en una receta
-description: Convierte cualquier video de cocina o Short de YouTube en una receta escrita con ingredientes, pasos y lista de la compra, para cocinar sin pausar ni retroceder.
+description: Convierte cualquier video de cocina o Short de YouTube en una receta escrita con ingredientes, pasos y lista de la compra, para cocinar sin pausar el video.
 updated: 2026-11-28
 sourceUpdated: 2026-11-28
 ---

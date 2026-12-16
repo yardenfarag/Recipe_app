@@ -1,6 +1,6 @@
 ---
 title: Cómo guardar una receta de TikTok
-description: Cuatro formas de guardar una receta de un video de TikTok, desde los Favoritos de TikTok hasta convertir el video en una receta escrita con ingredientes, pasos y lista de la compra.
+description: Cuatro formas de guardar una receta de TikTok, desde los Favoritos hasta convertir el video en una receta con ingredientes, pasos y lista de la compra.
 updated: 2026-11-28
 sourceUpdated: 2026-11-28
 ---

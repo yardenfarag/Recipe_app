@@ -1,6 +1,6 @@
 ---
 title: Cómo guardar recetas de Pinterest y Facebook
-description: Guarda un pin de Pinterest o un reel o una publicación de Facebook como receta escrita, con ingredientes, pasos y lista de la compra, en lugar de rebuscar después entre tableros y publicaciones guardadas.
+description: Guarda un pin de Pinterest o un reel o una publicación de Facebook como receta escrita, con ingredientes, pasos y lista de la compra, sin rebuscar después.
 updated: 2026-11-28
 sourceUpdated: 2026-11-28
 ---

@@ -1,6 +1,6 @@
 ---
 title: How to organize your Instagram saved recipes
-description: Hundreds of saved Instagram Reels and no idea where the lasagna went? How to sort Instagram saved recipes into collections, and how to turn them into recipes you can cook from.
+description: Hundreds of saved Instagram Reels and no idea where the lasagna went? Sort them into collections, and turn them into recipes you can cook from.
 order: 2
 updated: 2026-11-27
 ---

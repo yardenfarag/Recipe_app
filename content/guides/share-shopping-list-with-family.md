@@ -1,6 +1,6 @@
 ---
 title: How to share a shopping list with your family
-description: Share one live shopping list and one pantry with the people you live with. Everyone adds to the same list, sees what's been bought as it happens, and nobody buys the milk twice.
+description: Share one live shopping list and pantry with the people you live with. Everyone adds to it, sees what's been bought, and nobody buys the milk twice.
 order: 10
 updated: 2026-11-27
 ---

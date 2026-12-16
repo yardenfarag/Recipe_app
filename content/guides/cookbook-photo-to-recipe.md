@@ -1,6 +1,6 @@
 ---
 title: How to save a recipe from a cookbook photo or handwritten card
-description: Take a photo of a cookbook page, a handwritten recipe card or a screenshot, and Pinch turns it into a digital recipe with ingredients, steps and a shopping list.
+description: Take a photo of a cookbook page, a handwritten recipe card or a screenshot, and Pinch turns it into a recipe with ingredients, steps and a shopping list.
 order: 6
 updated: 2026-11-28
 ---

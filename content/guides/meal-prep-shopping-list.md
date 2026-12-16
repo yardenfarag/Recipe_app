@@ -1,6 +1,6 @@
 ---
 title: How to make a meal-prep shopping list from your recipes
-description: Pick your recipes for the week, combine the ingredients into one list, skip what is already in the pantry, and shop by aisle. A simple meal-prep shopping list method.
+description: Pick your recipes for the week, combine the ingredients into one list, skip what's already in the pantry and shop by aisle. A simple meal-prep method.
 order: 8
 updated: 2026-11-27
 ---
