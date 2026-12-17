@@ -103,7 +103,7 @@ import {
   noteUpdateSummary,
 } from '@shared/lib/noteUpdate';
 import type { PetKey } from '@shared/lib/petFoods';
-import { petWarning, petWarningLineText, togglePet } from '@shared/lib/pets';
+import { petsNothingFoundFor, petWarning, petWarningLineText, togglePet } from '@shared/lib/pets';
 import { isPetTreat, needsXylitolCheck, petTreatLabel } from '@shared/lib/petTreats';
 import { savedLibraryRecipes } from '@/lib/recipeCache';
 import { startingServings } from '@shared/lib/startingServings';
@@ -614,6 +614,13 @@ export function RecipeView({
   );
   const contentLanguage =
     activeLanguage ?? (isRecipeLanguageCode(sourceLanguage) ? sourceLanguage : null);
+  // Nothing bad for their pets was found. A treat for a pet has its own note (PIN-243).
+  const petsClear = isTreat
+    ? null
+    : petsNothingFoundFor(
+        { names: baseIngredients.map((ing) => ing.name), language: contentLanguage, partial: extractionStatus === 'partial' },
+        kitchen.pets,
+      );
   const unitLanguage = resolveCulinaryLanguage(activeLanguage, appLanguage);
   const textDirection = isRtlRecipeLanguage(contentLanguage) ? 'rtl' : 'ltr';
   // Steps quote amounts too ("3 tbsp butter") — show them in the chosen system.
@@ -2165,6 +2172,12 @@ export function RecipeView({
                   ) : null}
                   <Text variant="caption" tone="muted">
                     {t('pets.canMiss')}
+                  </Text>
+                </RecipeNotice>
+              ) : petsClear ? (
+                <RecipeNotice testID="pet-nothing-found" icon="paw-outline" title={t(`pets.nothingFound.${petsClear}`)}>
+                  <Text variant="caption" tone="muted">
+                    {t('pets.notChecked')}
                   </Text>
                 </RecipeNotice>
               ) : null}

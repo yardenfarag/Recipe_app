@@ -133,6 +133,12 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         await go(page, `/app/recipe/${recipeId}`);
         await page.getByTestId("pet-warning").waitFor();
         await page.screenshot({ path: name("warning"), fullPage: true });
+        const [plain] = await resetLibrary([{ ...SOUP, ingredients: [{ name: "rice", quantity: 1, unit: "cup" }] }]);
+        await go(page, `/app/recipe/${plain}`);
+        await page.getByTestId("pet-nothing-found").waitFor();
+        await page.screenshot({ path: name("nothing-found"), fullPage: true });
+        [recipeId] = await resetLibrary([SOUP]);
+
 
         await go(page, "/app/settings/recipe");
         await page.locator('[data-track="settings.kitchen.pet.dog"]').scrollIntoViewIfNeeded();

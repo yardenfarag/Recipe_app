@@ -6,7 +6,7 @@ import { EMPTY_KITCHEN_PROFILE, hasSomethingToFit, kitchenInstruction, kitchenPr
 import { needsFitting } from './madeYours';
 import { PET_FOOD_KEYS } from './petFoods';
 import { isPetTreat, needsXylitolCheck } from './petTreats';
-import { cleanPets, petWarning, petWarningLineText, togglePet } from './pets';
+import { cleanPets, petsNothingFoundFor, petWarning, petWarningLineText, togglePet } from './pets';
 import { recipeCardToExtracted, recipeCardToListRecipe } from './recipeCardMap';
 import type { RecipeCard } from '../types/recipeCard';
 
@@ -36,6 +36,20 @@ describe('the pet warning', () => {
 
   it('asks to check a label even when nothing else was found', () => {
     expect(petWarning(['chicken stock'], ['dog'])).toEqual({ lines: [], ingredients: [], checkLabels: ['chicken stock'] });
+  });
+
+  it('says nothing was found only when the lists could tell', () => {
+    const rice = { names: ['rice', 'carrots'], language: 'en', partial: false };
+    expect(petsNothingFoundFor(rice, ['dog'])).toBe('dog');
+    expect(petsNothingFoundFor(rice, ['cat', 'dog'])).toBe('both');
+    expect(petsNothingFoundFor(rice, undefined)).toBeNull();
+    expect(petsNothingFoundFor({ ...rice, names: ['rice', 'onion'] }, ['dog'])).toBeNull();
+    expect(petsNothingFoundFor({ ...rice, names: ['rice', 'chicken stock'] }, ['dog'])).toBeNull();
+    // Missed details, no ingredients, or a language the lists don't have.
+    expect(petsNothingFoundFor({ ...rice, partial: true }, ['dog'])).toBeNull();
+    expect(petsNothingFoundFor({ ...rice, names: [] }, ['dog'])).toBeNull();
+    expect(petsNothingFoundFor({ ...rice, names: ['Zwiebeln'], language: 'de' }, ['dog'])).toBeNull();
+    expect(petsNothingFoundFor({ ...rice, language: null }, ['dog'])).toBeNull();
   });
 
   it('never says safe, in any of its words', () => {

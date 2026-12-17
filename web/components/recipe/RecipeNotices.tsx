@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AvoidHit } from "@shared/lib/avoidList";
+import type { PetKey } from "@shared/lib/petFoods";
 import { petWarningLineText, type PetWarning } from "@shared/lib/pets";
 import { isPetTreat, needsXylitolCheck } from "@shared/lib/petTreats";
 import { recipeNotesIn } from "@shared/lib/recipeNotes";
@@ -113,7 +114,7 @@ const isolated = (names: string[]) => names.map((name) => `\u2068${name}\u2069`)
 
 /**
  * Food that is bad for the cook's dog or cat (PIN-241), only for a cook who asked. Quieter than an allergy: the dish is
- * fine for people. It never says a recipe is safe; with nothing found there is no notice.
+ * fine for people. It never says a recipe is safe: with nothing found, PetNothingFound says only that.
  */
 function PetNotice({ warning }: { warning: PetWarning }) {
   const { t } = useTranslation();
@@ -131,6 +132,17 @@ function PetNotice({ warning }: { warning: PetWarning }) {
   );
 }
 
+/** So a cook who asked can tell "checked, nothing found" from "not checked", and what the list doesn't know. */
+function PetNothingFound({ pets }: { pets: PetKey | "both" }) {
+  const { t } = useTranslation();
+  return (
+    <Notice tone="quiet" icon={<PawPrint />} testId="pet-nothing-found">
+      <p className="text-text">{t(`pets.nothingFound.${pets}`)}</p>
+      <p className="mt-1 text-xs text-muted">{t("pets.notChecked")}</p>
+    </Notice>
+  );
+}
+
 /**
  * What the reader should know before cooking: ingredients from their allergies or dislikes, something in the recipe that
  * looks wrong (PIN-231; "Got it" puts it away on a saved recipe), an import that missed details or was guessed, a remix, and a translation. On a saved recipe each one offers its fix: "Make it without
@@ -144,12 +156,15 @@ export function RecipeNotices({
   display,
   avoid,
   pets = null,
+  petsClear = null,
   languageToggle,
 }: {
   display: RecipeDisplay;
   avoid: AvoidMatches | null;
   /** What in it is bad for the cook's pets; null for nothing, or no pets. */
   pets?: PetWarning | null;
+  /** The pets nothing bad was found for, when the lists could tell. */
+  petsClear?: PetKey | "both" | null;
   /**
    * A recipe without actions (a Hub card) that has a saved translation into the app language: "Show original
    * language" on it, and the way back to the translation once the original is showing.
@@ -270,6 +285,7 @@ export function RecipeNotices({
     );
   }
   if (pets) notices.push(<PetNotice key="pets" warning={pets} />);
+  else if (petsClear) notices.push(<PetNothingFound key="pets" pets={petsClear} />);
   if (display.translated && display.contentLanguage) {
     notices.push(
       <Notice

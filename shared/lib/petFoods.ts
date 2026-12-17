@@ -6,7 +6,7 @@ import { foodMatcher, type RawDictionary } from './avoidList';
  * ending, Latin words also match their plural, `unless` cancels a match on the same words, `free` cancels the whole
  * ingredient, and Arabic words are written without "ال".
  *
- * A list can miss a food, so nothing found shows nothing: never "safe". Sources, what was left out and why, and what a
+ * A list can miss a food, so nothing found never means "safe". Sources, what was left out and why, and what a
  * vet still has to confirm: docs/research/pet-foods-for-a-vet.md. Cases in five languages: petFoods.cases.json.
  */
 

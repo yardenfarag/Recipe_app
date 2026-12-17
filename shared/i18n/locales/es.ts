@@ -900,6 +900,12 @@ export default {
     "foundIn": "Está en: {{ingredients}}",
     "checkLabels": "Suele llevar cebolla o ajo, revisa la etiqueta: {{ingredients}}",
     "canMiss": "A Pinch se le puede pasar un ingrediente. Compruébalo siempre tú.",
+    "nothingFound": {
+      "dog": "No hemos encontrado nada de nuestra lista de alimentos malos para perros.",
+      "cat": "No hemos encontrado nada de nuestra lista de alimentos malos para gatos.",
+      "both": "No hemos encontrado nada de nuestra lista de alimentos malos para perros y gatos."
+    },
+    "notChecked": "A Pinch se le puede pasar un ingrediente, y no comprueba huesos, masa cruda ni sal. Compruébalo siempre tú.",
     "foods": {
       "onion": "cebolla",
       "garlic": "ajo",

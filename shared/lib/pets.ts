@@ -1,10 +1,11 @@
 /**
  * Cooking around a dog or a cat (PIN-241): the warning a recipe shows when it has food that is bad for the cook's pet.
  * Worked out on the device from the ingredients on screen, like the avoid list. The words are never "safe": a list can
- * miss a food, so nothing found shows nothing.
+ * miss a food, so a recipe with nothing found says only that, and what wasn't checked.
  */
 import type { TFunction } from 'i18next';
 
+import { isAppLanguageCode } from './appLanguages';
 import { PET_KEYS, findLabelsToCheck, findPetFoods, type PetFoodKey, type PetKey } from './petFoods';
 
 /** The pets in a kitchen profile, each once and in the usual order. Anything else is dropped. */
@@ -51,4 +52,19 @@ export function petWarning(ingredientNames: string[], pets: readonly PetKey[] | 
 export function petWarningLineText(line: PetWarningLine, t: TFunction): string {
   const foods = line.foods.map((food) => t(`pets.foods.${food}`)).join(', ');
   return t(`pets.notFor.${line.pets.length > 1 ? 'both' : line.pets[0]}`, { foods });
+}
+
+/**
+ * Who to say "Nothing from our 'bad for dogs' list found" for, as the last part of `pets.nothingFound`. Null when there
+ * is a warning instead, and when the lists can't tell: an import that missed details, or ingredients in a language they
+ * don't cover (a French recipe nobody translated). `language` is the one the names are in.
+ */
+export function petsNothingFoundFor(
+  recipe: { names: string[]; language: string | null; partial: boolean },
+  pets: readonly PetKey[] | undefined,
+): PetKey | 'both' | null {
+  const asked = cleanPets(pets);
+  if (asked.length === 0 || recipe.partial || recipe.names.length === 0) return null;
+  if (!recipe.language || !isAppLanguageCode(recipe.language) || petWarning(recipe.names, asked)) return null;
+  return asked.length > 1 ? 'both' : asked[0];
 }
