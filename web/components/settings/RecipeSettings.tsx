@@ -25,6 +25,7 @@ import {
   segmentedGroupClass,
   segmentedOptionClass,
 } from "@/components/settings/controls";
+import { PetChips } from "@/components/settings/PetChips";
 import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 import { TweaksEditor } from "@/components/settings/TweaksEditor";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -46,7 +47,7 @@ const MAX_SERVINGS = 24;
 const DIET_KEYS = RECIPE_VARIANTS.map((variant) => variant.key as KitchenDietKey);
 
 /**
- * How recipes come out for this cook: spoons or grams, diets, allergies and dislikes, the appliances they have,
+ * How recipes come out for this cook: spoons or grams, diets, allergies and dislikes, pets, the appliances they have,
  * swaps, pantry staples, what happens after a Snap, and sharing imports to the Cooking Hub. Everything is saved on
  * the account the moment it changes, so the mobile app shows it after a refresh.
  */
@@ -249,6 +250,10 @@ function KitchenCards({
       </SettingsCard>
 
       <AvoidListEditor profile={profile} onChange={onChange} />
+
+      <SettingsCard title={t("pets.settingTitle")} hint={t("pets.settingHint")}>
+        <PetChips profile={profile} onChange={onChange} label={t("pets.settingTitle")} />
+      </SettingsCard>
 
       <AppliancesSettings />
 

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { alsoUsedInLabel, groupByHeading, repeatAmount } from "@shared/lib/ingredientParts";
+import { isPetTreat } from "@shared/lib/petTreats";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
@@ -82,14 +83,16 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
   const count = rows.filter((row) => row.repeatOf === null).length;
   const amountsUpdating = isUpdating(actions, "ingredient_amounts");
 
-  const swap = actions
+  // A treat for a pet (PIN-243) has nothing to swap for the cook, and its calories aren't theirs.
+  const treat = isPetTreat(recipe);
+  const swap = actions && !treat
     ? (index: number) => {
         const ingredient = scaleIngredients(display.ingredients, recipe.servings, choices.servings)[index];
         if (ingredient) actions.open({ kind: "swap", target: { index, ingredient, servingsShown: choices.servings } });
       }
     : null;
 
-  const calories = getCalorieDisplay(recipe.calories, recipe.servings, choices.servings)?.total ?? null;
+  const calories = treat ? null : (getCalorieDisplay(recipe.calories, recipe.servings, choices.servings)?.total ?? null);
   const nutrition = isUpdating(actions, "calories") ? null : (getNutritionDisplay(recipeNutritionOf(recipe), recipe.servings, choices.servings)?.total ?? null);
 
   return (

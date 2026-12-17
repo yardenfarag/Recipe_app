@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { isOwnVersion } from "@shared/lib/ownVersion";
 import { mostlyAtHome } from "@shared/lib/pantry";
+import { isPetTreat } from "@shared/lib/petTreats";
 import { normalizeSocialUrl } from "@shared/lib/platformUrls";
 import {
   applyQuickFilters,
@@ -235,7 +236,12 @@ export function LibraryScreen() {
   // "I have most of it at home" needs the pantry, which is read only once it is wanted.
   const atHomeOn = quick.includes("atHome");
   const home = useHomeNames(atHomeOn || filtersOpen);
-  const isMostlyAtHome = useMemo(() => (home.names ? (mostlyAtHome(home.names) ?? (() => false)) : null), [home.names]);
+  const isMostlyAtHome = useMemo(() => {
+    if (!home.names) return null;
+    const matches = mostlyAtHome(home.names);
+    // Something to cook with what's there: not a treat for the dog (PIN-243).
+    return (recipe: Recipe) => !isPetTreat(recipe) && (matches?.(recipe) ?? false);
+  }, [home.names]);
 
   const displayed = useMemo(() => {
     const filtered = applyQuickFilters(

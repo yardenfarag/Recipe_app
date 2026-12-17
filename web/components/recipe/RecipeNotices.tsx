@@ -1,10 +1,12 @@
 "use client";
 
-import { Check, CircleAlert, Eye, Info, Languages, Sparkles, TriangleAlert, Undo2, WandSparkles, Wrench } from "lucide-react";
+import { Check, CircleAlert, Eye, Info, Languages, PawPrint, Sparkles, TriangleAlert, Undo2, WandSparkles, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AvoidHit } from "@shared/lib/avoidList";
+import { petWarningLineText, type PetWarning } from "@shared/lib/pets";
+import { isPetTreat, needsXylitolCheck } from "@shared/lib/petTreats";
 import { recipeNotesIn } from "@shared/lib/recipeNotes";
 import { recipeHasSource, recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
@@ -15,7 +17,7 @@ import type { AvoidMatches, RecipeDisplay } from "@/components/recipe/types";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 
-type Tone = "danger" | "warning" | "accent" | "primary";
+type Tone = "danger" | "warning" | "accent" | "primary" | "quiet";
 
 /** "Show original language" and back, on a page that only shows a saved translation (a Hub card). */
 export type LanguageToggle = {
@@ -30,6 +32,7 @@ const tones: Record<Tone, { box: string; title: string }> = {
   warning: { box: "bg-warning-soft", title: "text-warning" },
   accent: { box: "bg-accent-soft", title: "text-accent-text" },
   primary: { box: "bg-primary-soft", title: "text-primary-text" },
+  quiet: { box: "bg-element", title: "text-text" },
 };
 
 function Notice({
@@ -42,7 +45,8 @@ function Notice({
 }: {
   tone: Tone;
   icon: ReactNode;
-  title: string;
+  /** Left out when the notice is only a line or two of text. */
+  title?: string;
   children?: ReactNode;
   /** A button that acts on what the notice says ("Make it without these", "Repair recipe"). */
   action?: ReactNode;
@@ -54,7 +58,7 @@ function Notice({
         {icon}
       </span>
       <div className="min-w-0 flex-1 text-sm leading-relaxed">
-        <p className={cn("font-semibold", tones[tone].title)}>{title}</p>
+        {title ? <p className={cn("font-semibold", tones[tone].title)}>{title}</p> : null}
         {children}
         {action ? <div className="mt-3 flex flex-wrap gap-2">{action}</div> : null}
       </div>
@@ -104,20 +108,48 @@ function HitList({ hits, label, direction }: { hits: AvoidHit[]; label: (hit: Av
   );
 }
 
+/** A recipe's own words inside a sentence in the app's language, so neither turns the other around. */
+const isolated = (names: string[]) => names.map((name) => `\u2068${name}\u2069`).join(", ");
+
+/**
+ * Food that is bad for the cook's dog or cat (PIN-241), only for a cook who asked. Quieter than an allergy: the dish is
+ * fine for people. It never says a recipe is safe; with nothing found there is no notice.
+ */
+function PetNotice({ warning }: { warning: PetWarning }) {
+  const { t } = useTranslation();
+  return (
+    <Notice tone="quiet" icon={<PawPrint />} testId="pet-warning">
+      {warning.lines.map((line) => (
+        <p key={line.pets.join()} className="font-semibold text-text">
+          {petWarningLineText(line, t)}
+        </p>
+      ))}
+      {warning.ingredients.length > 0 ? <p className="text-text">{t("pets.foundIn", { ingredients: isolated(warning.ingredients) })}</p> : null}
+      {warning.checkLabels.length > 0 ? <p className="text-text">{t("pets.checkLabels", { ingredients: isolated(warning.checkLabels) })}</p> : null}
+      <p className="mt-2 text-xs text-muted">{t("pets.canMiss")}</p>
+    </Notice>
+  );
+}
+
 /**
  * What the reader should know before cooking: ingredients from their allergies or dislikes, something in the recipe that
  * looks wrong (PIN-231; "Got it" puts it away on a saved recipe), an import that missed details or was guessed, a remix, and a translation. On a saved recipe each one offers its fix: "Make it without
  * these", Repair, "Revert to original", "Show original language", and "Translate" when the recipe is in another
  * language than the app's (PIN-135). A saved recipe adapted to the cook's kitchen says so under its title instead
  * (MadeYoursStrip); one that isn't saved says it here.
+ *
+ * A treat for a pet (PIN-243) starts with how much of it to give, and to check the peanut butter for xylitol.
  */
 export function RecipeNotices({
   display,
   avoid,
+  pets = null,
   languageToggle,
 }: {
   display: RecipeDisplay;
   avoid: AvoidMatches | null;
+  /** What in it is bad for the cook's pets; null for nothing, or no pets. */
+  pets?: PetWarning | null;
   /**
    * A recipe without actions (a Hub card) that has a saved translation into the app language: "Show original
    * language" on it, and the way back to the translation once the original is showing.
@@ -142,6 +174,17 @@ export function RecipeNotices({
     ) : null;
 
   const notices: ReactNode[] = [];
+
+  if (isPetTreat(recipe)) {
+    notices.push(
+      <Notice key="treat" tone="quiet" icon={<PawPrint />} testId="treat-note">
+        <p className="text-text">{t("petTreats.note")}</p>
+      </Notice>,
+    );
+    if (needsXylitolCheck({ treat_for: recipe.treat_for, ingredients: display.ingredients })) {
+      notices.push(<Notice key="peanut-butter" tone="warning" icon={<TriangleAlert />} title={t("petTreats.peanutButter")} />);
+    }
+  }
 
   if (allergies.length > 0) {
     notices.push(
@@ -226,6 +269,7 @@ export function RecipeNotices({
       </Notice>,
     );
   }
+  if (pets) notices.push(<PetNotice key="pets" warning={pets} />);
   if (display.translated && display.contentLanguage) {
     notices.push(
       <Notice

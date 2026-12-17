@@ -5,6 +5,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { courseName } from "@shared/lib/events/eventView";
+import { isPetTreat } from "@shared/lib/petTreats";
 import { recipeDisplayTitle } from "@shared/lib/recipeDisplayTitle";
 import { filterAndSortRecipes } from "@shared/lib/recipeListQuery";
 import { EVENT_COURSES } from "@shared/types/event";
@@ -15,7 +16,7 @@ import { SnapLink } from "@/components/shell/ComingSoon";
 import { Chip } from "@/components/ui/Chip";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 
-/** Put one of the host's own recipes on the menu: pick the course, then tap a recipe. */
+/** Put one of the host's own recipes on the menu: pick the course, then tap a recipe. Never a treat for a pet (PIN-243). */
 export function AddDishDialog({
   open,
   onOpenChange,
@@ -45,11 +46,12 @@ export function AddDishDialog({
   );
 }
 
-function Body({ recipes, language, onAdd }: { recipes: Recipe[]; language: string; onAdd: (course: RecipeCourse, recipe: Recipe) => void }) {
+function Body({ recipes: library, language, onAdd }: { recipes: Recipe[]; language: string; onAdd: (course: RecipeCourse, recipe: Recipe) => void }) {
   const { t } = useTranslation();
   const [course, setCourse] = useState<RecipeCourse>("main");
   const [search, setSearch] = useState("");
   const query = useDeferredValue(search);
+  const recipes = useMemo(() => library.filter((recipe) => !isPetTreat(recipe)), [library]);
   // Recipes labelled with the course come first; the others can still be served as it.
   const shown = useMemo(() => {
     const found = filterAndSortRecipes(recipes, { searchQuery: query, sort: "title_asc" });

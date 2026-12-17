@@ -235,6 +235,10 @@ test.describe("phone, in Hebrew", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByText("שלב 1 מתוך 4")).toBeVisible();
     await expect(page.locator("aside")).toBeHidden();
+    // The second step's long "nothing to avoid" button fits beside Back.
+    await page.goto("/app/onboarding?step=avoid");
+    await expect(page.getByRole("button", { name: "אין אלרגיות ואין מה שלא אוהבים" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await page.getByRole("button", { name: "דלגו בינתיים" }).click();
     await page.getByRole("button", { name: "אחר כך" }).click();
 

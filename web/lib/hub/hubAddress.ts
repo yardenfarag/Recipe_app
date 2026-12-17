@@ -1,4 +1,5 @@
 import { parseHubQuickFilters, type HubQuickFilter } from "@shared/lib/hubFilters";
+import { PET_KEYS, type PetKey } from "@shared/lib/petFoods";
 import { isHubPlatform } from "@shared/lib/recipeCardKey";
 import type { HubSort } from "@shared/lib/supabase/cookingHub";
 import type { HubPlatform } from "@shared/types/recipeCard";
@@ -42,6 +43,31 @@ export function hubAddressQuery(filters: HubFilters): string {
 /** How many filters are on, for the number on the Filter button. The search isn't one. */
 export function hubFilterCount(filters: Pick<HubFilters, "tags" | "sort" | "platform" | "quick">): number {
   return filters.tags.length + filters.quick.length + (filters.sort !== "popular" ? 1 : 0) + (filters.platform !== "all" ? 1 : 0);
+}
+
+/** The treats for dogs and cats (PIN-243): one pet's, or both. */
+export const treatsHref = (pet: PetKey | null) => (pet ? `/hub/treats?pet=${pet}` : "/hub/treats");
+
+/** The pet in the treats page's address; null for both, and for anything that isn't a pet. */
+export const petFromAddress = (params: Pick<URLSearchParams, "get">): PetKey | null => PET_KEYS.find((pet) => pet === params.get("pet")) ?? null;
+
+const LAST_TREATS_KEY = "pinch:treatsPet";
+
+/** Remembers the pet for this tab, so the way back from a treat returns to the same list. */
+export function rememberTreats(pet: PetKey | null) {
+  try {
+    window.sessionStorage.setItem(LAST_TREATS_KEY, pet ?? "");
+  } catch {
+    // Storage blocked: the way back opens all the treats.
+  }
+}
+
+export function lastTreatsHref(): string {
+  try {
+    return treatsHref(petFromAddress(new URLSearchParams({ pet: window.sessionStorage.getItem(LAST_TREATS_KEY) ?? "" })));
+  } catch {
+    return treatsHref(null);
+  }
 }
 
 const LAST_LIST_KEY = "pinch:hubListQuery";

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { hasAllergies } from "@shared/lib/avoidList";
 import { EMPTY_KITCHEN_PROFILE, kitchenProfileIsEmpty, type KitchenProfile } from "@shared/lib/kitchenProfile";
 import { madeYours, madeYoursLine, offersMakeItMine, swapsSinceOriginal, type MadeYoursItem } from "@shared/lib/madeYours";
+import { isPetTreat } from "@shared/lib/petTreats";
 
 import { useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { MadeYoursSheet } from "@/components/recipe/MadeYoursSheet";
@@ -39,9 +40,11 @@ function inviteDismissed(): boolean {
 /**
  * The "Made yours" strip and its sheet for the recipe on screen. A saved recipe also knows what's at home, can be
  * adapted from here, and can be put back; one that isn't saved only shows how it is read (servings, amounts, habits).
+ * A treat for a pet (PIN-243) has none: it isn't made to suit the cook.
  */
 export function MadeYours(props: Props) {
   const actions = useRecipeActions();
+  if (isPetTreat(props.display.recipe)) return null;
   const saved = actions != null && actions.display.recipe.id === props.display.recipe.id;
   return saved ? <SavedMadeYours {...props} /> : <Strip {...props} homeNames={NO_NAMES} homeKnown={false} />;
 }
@@ -93,7 +96,8 @@ function Strip({
   const line = items.length > 0 ? madeYoursLine(items, t) : "";
 
   const offered = Boolean(actions && known && profile && !actions.adaptation && !actions.fitting && offersMakeItMine({ profile, recipe, justSaved }));
-  const invited = Boolean(actions && known && homeKnown && profile && kitchenProfileIsEmpty(profile)) && !dismissed && !line && !offered && !actions?.fitting;
+  // Having a pet says nothing about how the cook eats, so it doesn't take the invitation away.
+  const invited = Boolean(actions && known && homeKnown && profile && kitchenProfileIsEmpty({ ...profile, pets: undefined })) && !dismissed && !line && !offered && !actions?.fitting;
   const revert = adapted && actions?.canRevert ? { busy: actions.busy.revert, onRevert: actions.revert } : null;
 
   return (

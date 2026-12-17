@@ -1,7 +1,8 @@
 "use client";
 
-import { Search, X } from "lucide-react";
-import type { Ref } from "react";
+import { PawPrint, Search, X } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { HUB_CHIPS, HUB_QUICK_FILTERS, hubChipOf, type HubChip, type HubQuickFilter } from "@shared/lib/hubFilters";
@@ -11,7 +12,8 @@ import type { HubPlatform } from "@shared/types/recipeCard";
 
 import { FilterChoice, FilterToggle, ShowAs } from "@/components/library/HomeFilter";
 import { chipRow, FilterTags } from "@/components/library/LibraryToolbar";
-import { Chip } from "@/components/ui/Chip";
+import { Chip, chipClasses } from "@/components/ui/Chip";
+import { treatsHref } from "@/lib/hub/hubAddress";
 import type { LibraryLayout } from "@/lib/library/useLibraryLayout";
 
 /** Searching the Hub, in its place on the home page ("/" focuses it from anywhere). */
@@ -56,8 +58,8 @@ export function HubSearch({ inputRef, value, onChange }: { inputRef: Ref<HTMLInp
   );
 }
 
-/** The one row of chips over the Hub (PIN-226): Popular, New, Quick, Vegetarian. One tap sets the sort and filters. */
-export function HubChips({ sort, quick, onPick }: { sort: HubSort; quick: HubQuickFilter[]; onPick: (chip: HubChip) => void }) {
+/** The one row of chips over the Hub (PIN-226): Popular, New, Quick, Vegetarian. One tap sets the sort and filters. `children`: after them, in the row. */
+export function HubChips({ sort, quick, onPick, children }: { sort: HubSort; quick: HubQuickFilter[]; onPick: (chip: HubChip) => void; children?: ReactNode }) {
   const { t } = useTranslation();
   const current = hubChipOf({ sort, quick });
   return (
@@ -67,7 +69,19 @@ export function HubChips({ sort, quick, onPick }: { sort: HubSort; quick: HubQui
           {t(`home.chip.${chip}`)}
         </Chip>
       ))}
+      {children}
     </div>
+  );
+}
+
+/** The way to the treats for dogs and cats (PIN-243): a page of its own, so a link and not one more filter. */
+export function TreatsLink() {
+  const { t } = useTranslation();
+  return (
+    <Link href={treatsHref(null)} data-track="hub.treats.open" className={chipClasses({ className: "border-transparent bg-element" })}>
+      <PawPrint aria-hidden className="h-4 w-4" />
+      {t("petTreats.title")}
+    </Link>
   );
 }
 

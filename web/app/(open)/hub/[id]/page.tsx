@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isPetTreat } from "@shared/lib/petTreats";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 
@@ -19,7 +20,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
-import { lastHubHref } from "@/lib/hub/hubAddress";
+import { lastHubHref, lastTreatsHref } from "@/lib/hub/hubAddress";
 import { useHubRecipe } from "@/lib/hub/useHubRecipe";
 import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
 
@@ -45,7 +46,7 @@ export default function HubRecipePage() {
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   // Back to the list as it was left, filters and all. Signed-in pages render only in the browser.
-  const [backHref] = useState(lastHubHref);
+  const [backHref] = useState(() => ({ hub: lastHubHref(), treats: lastTreatsHref() }));
 
   usePageTitle(state.status === "ready" ? state.display.title : t("hub.recipeTitle"));
 
@@ -120,10 +121,13 @@ export default function HubRecipePage() {
     ? { showingOriginal: state.showingOriginal, setShowOriginal: state.setShowOriginal, language }
     : null;
 
+  // A treat for a pet isn't in the Hub's list (PIN-243): back to where it is.
+  const back = isPetTreat(state.card) ? { href: backHref.treats, label: t("petTreats.title") } : { href: backHref.hub, label: t("hub.backToHub") };
+
   return (
     <RecipeView
       display={state.display}
-      back={user ? { href: backHref, label: t("hub.backToHub") } : null}
+      back={user ? back : null}
       actions={actions}
       readOnly
       languageToggle={languageToggle}

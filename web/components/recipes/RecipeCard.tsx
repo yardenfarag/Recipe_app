@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
 import type { CardSave } from "@shared/lib/hubSaves";
 import { isOwnVersion } from "@shared/lib/ownVersion";
+import { petTreatLabel } from "@shared/lib/petTreats";
 import { photoZoom } from "@shared/lib/photoZoom";
 import { recipeCover } from "@shared/lib/recipeCover";
 import type { Recipe } from "@shared/types/recipe";
@@ -80,7 +81,8 @@ function PhotoShade({ url }: { url: string | null }) {
  * The card is a tall photo, since most covers are tall video frames. It fades at the bottom into a dark shade of its
  * own colours, the same in light and dark, and the words sit there. Small marks may sit at the top of the photo: "AI
  * image", so a drawn picture is never taken for a real one; foods the cook avoids (the Hub); and "Your version", on a
- * saved recipe that was adapted, remixed or edited.
+ * saved recipe that was adapted, remixed or edited. A treat for a pet (PIN-243) says for which instead, so it is never
+ * taken for dinner.
  */
 function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, save, href, trackId = "library.recipe", flag }: RecipeCardProps) {
   const { t } = useTranslation();
@@ -218,15 +220,16 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
   ) : null;
 
   // The Hub's copy is nobody's version; a saved one may be.
-  const ownMark = !save && isOwnVersion(recipe) ? (
+  const treat = petTreatLabel(recipe, t);
+  const ownMark = treat || (!save && isOwnVersion(recipe)) ? (
     <p
-      data-testid="own-version"
+      data-testid={treat ? "pet-treat" : "own-version"}
       className={cn(
         "w-fit max-w-full truncate text-xs leading-tight font-semibold",
         list ? "text-primary-text" : "rounded-full bg-scrim/70 px-2 py-1 text-on-scrim",
       )}
     >
-      {t("madeYours.yourVersion")}
+      {treat ?? t("madeYours.yourVersion")}
     </p>
   ) : null;
 
@@ -261,7 +264,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
   }
 
   const corner = heart ?? saveButton;
-  const marks = flagMark ?? ownMark;
+  const marks = treat ? ownMark : (flagMark ?? ownMark);
   return (
     <article
       style={{ aspectRatio: CARD.ratio }}

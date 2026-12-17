@@ -106,6 +106,14 @@ describe("Hub recipe page", () => {
     expect(document.title).toBe("Hub Soup · Pinch");
   });
 
+  it("goes back from a treat for a pet to the treats, as they were left (PIN-243)", () => {
+    window.sessionStorage.setItem("pinch:treatsPet", "dog");
+    state = ready({ card: { id: "card-1", treat_for: ["dog"] } as never });
+    renderPage();
+    expect(screen.getByRole("link", { name: "Treats for dogs and cats" }).getAttribute("href")).toBe("/hub/treats?pet=dog");
+    expect(screen.queryByRole("link", { name: "Back to Hub" })).toBeNull();
+  });
+
   it("opens the saved copy when the cook already has it", () => {
     state = ready({ libraryRecipeId: "recipe-3" });
     renderPage();

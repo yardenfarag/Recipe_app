@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_HUB_FILTERS, hubAddressQuery, hubFilterCount, hubFiltersFromAddress, lastHubHref, rememberHubQuery } from "@/lib/hub/hubAddress";
+import {
+  DEFAULT_HUB_FILTERS,
+  hubAddressQuery,
+  hubFilterCount,
+  hubFiltersFromAddress,
+  lastHubHref,
+  lastTreatsHref,
+  petFromAddress,
+  rememberHubQuery,
+  rememberTreats,
+  treatsHref,
+} from "@/lib/hub/hubAddress";
 
 describe("hub address", () => {
   it("reads the filters, ignoring values it doesn't know", () => {
@@ -27,5 +38,21 @@ describe("hub address", () => {
     expect(lastHubHref()).toBe("/hub?q=soup");
     rememberHubQuery("");
     expect(lastHubHref()).toBe("/hub");
+  });
+});
+
+describe("the treats' address (PIN-243)", () => {
+  it("holds one pet, or none for both, and nothing else", () => {
+    expect(petFromAddress(new URLSearchParams("pet=dog"))).toBe("dog");
+    expect(petFromAddress(new URLSearchParams("pet=hamster"))).toBeNull();
+    expect(treatsHref("cat")).toBe("/hub/treats?pet=cat");
+    expect(treatsHref(null)).toBe("/hub/treats");
+  });
+
+  it("the way back from a treat returns to the same pet", () => {
+    rememberTreats("cat");
+    expect(lastTreatsHref()).toBe("/hub/treats?pet=cat");
+    rememberTreats(null);
+    expect(lastTreatsHref()).toBe("/hub/treats");
   });
 });

@@ -13,6 +13,7 @@ import { FitChoices, SampleCard, type FitChoice } from "@/components/onboarding/
 import { StepFooter } from "@/components/onboarding/OnboardingFrame";
 import { AvoidListEditor } from "@/components/settings/AvoidListEditor";
 import { ChoiceGroup, choiceChipClass, SaveStatusLine, SubHeading } from "@/components/settings/controls";
+import { PetChips } from "@/components/settings/PetChips";
 import { MeasurementChoice, UnitsChoice } from "@/components/settings/RecipeSettings";
 import { TweaksEditor } from "@/components/settings/TweaksEditor";
 import { Button } from "@/components/ui/Button";
@@ -118,9 +119,10 @@ function ChoiceCard({
 
 function NextButton({ label, trackId, onClick }: { label: string; trackId: string; onClick: () => void }) {
   return (
-    <Button size="lg" trackId={trackId} onClick={onClick} className="w-full sm:w-auto sm:min-w-44">
+    // "No allergies or dislikes" is long in some languages: on a phone it wraps, beside Back.
+    <Button size="lg" trackId={trackId} onClick={onClick} className="w-full min-w-0 max-sm:h-auto max-sm:min-h-14 max-sm:shrink max-sm:gap-2 max-sm:px-3 max-sm:py-2 max-sm:text-base max-sm:leading-tight max-sm:whitespace-normal sm:w-auto sm:min-w-44">
       {label}
-      <ArrowRight aria-hidden className="h-4 w-4 rtl:rotate-180" />
+      <ArrowRight aria-hidden className="h-4 w-4 shrink-0 rtl:rotate-180" />
     </Button>
   );
 }
@@ -234,10 +236,13 @@ function MeasureChoices() {
   );
 }
 
-/** Allergies and dislikes, and what they always change: the same editors as Settings, so the rules are the same. */
+/**
+ * Allergies and dislikes, and what they always change: the same editors as Settings, so the rules are the same. Last, one
+ * row to say they have a dog or a cat (PIN-241), which changes no recipe.
+ */
 export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; onBack: () => void; onNext: () => void }) {
   const { t } = useTranslation();
-  const empty = !kitchen.profile || (avoidListIsEmpty(kitchen.profile) && !kitchen.profile.tweaks?.length);
+  const empty = !kitchen.profile || (avoidListIsEmpty(kitchen.profile) && !kitchen.profile.tweaks?.length && !kitchen.profile.pets?.length);
 
   return (
     <>
@@ -254,6 +259,15 @@ export function AvoidStep({ kitchen, onBack, onNext }: { kitchen: KitchenState; 
               trackPrefix="onboarding.avoid"
               className="xl:col-span-2"
             />
+            <Tile as="section" aria-labelledby="onboarding-pets" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 p-5 sm:p-6 xl:col-span-2">
+              <div className="min-w-0 flex-[1_1_16rem]">
+                <h2 id="onboarding-pets" className="text-xl font-bold text-text">
+                  {t("pets.onboardingTitle")}
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-pretty text-muted">{t("pets.onboardingHint")}</p>
+              </div>
+              <PetChips profile={profile} onChange={kitchen.save} label={t("pets.onboardingTitle")} trackPrefix="onboarding.avoid" />
+            </Tile>
           </div>
         )}
       </KitchenBody>

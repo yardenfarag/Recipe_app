@@ -208,6 +208,30 @@ describe("RemixSheet", () => {
     expect(getRemixJob("r1")).toBeUndefined();
   });
 
+  it("ends with the remixes to share with a pet, whose takes say it is only a treat (PIN-241)", async () => {
+    remixLib.transformRecipe.mockResolvedValue(takes);
+    wrap(sheet({ allergies: "I am allergic to peanuts" }));
+    const heading = screen.getByRole("heading", { name: i18n.t("pets.remixTitle") });
+    const dog = screen.getByRole("button", { name: new RegExp(`^${i18n.t("recipe.variants.dog_friendly.label")}`) });
+    const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByRole("button", { name: /^Vegan/ }), heading)).toBe(true);
+    expect(follows(heading, dog)).toBe(true);
+    expect(dog.getAttribute("data-track")).toBe("recipe.remix.dog_friendly");
+
+    fireEvent.click(dog);
+    expect(remixLib.transformRecipe).toHaveBeenCalledWith("dog_friendly", expect.anything(), "I am allergic to peanuts", { takes: 3, onTakes: expect.any(Function) });
+    fireEvent.click(await screen.findByRole("button", { name: /Oat milk pancakes/ }));
+    expect(screen.getByText(i18n.t("pets.remixNote"))).toBeDefined();
+  });
+
+  it("a take of any other remix says nothing about pets", async () => {
+    remixLib.transformRecipe.mockResolvedValue(takes);
+    wrap(sheet());
+    fireEvent.click(screen.getByRole("button", { name: /^Vegan/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Oat milk pancakes/ }));
+    expect(screen.queryByText(i18n.t("pets.remixNote"))).toBeNull();
+  });
+
   it("sends the cook's own words with Ctrl+Enter", async () => {
     remixLib.transformRecipe.mockResolvedValue(takes);
     wrap(sheet());

@@ -51,6 +51,8 @@ describe('settingText', () => {
     expect(settingText('avatar', 'pizza')).toBe('Chose the 🍕 pizza avatar');
     expect(settingText('avatar', 'photo')).toBe('Uploaded a photo as their profile picture');
     expect(settingText('theme', 'dark')).toBe('Switched to dark mode');
+    expect(settingText('pets', 'dog,cat')).toBe('Said they have a dog and a cat');
+    expect(settingText('pets', '')).toBe('Took their pets out of their settings');
     expect(settingText('theme', 'system')).toBe('Set the theme to follow their device');
     expect(settingText('theme_pack', 'mist')).toBe('Picked the Mist Drift colours');
     expect(settingText('language', 'he')).toBe('Switched the app to Hebrew');

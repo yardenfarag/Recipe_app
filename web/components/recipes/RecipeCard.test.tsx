@@ -103,6 +103,18 @@ describe("RecipeCard", () => {
     expect(screen.queryByTestId("own-version")).toBeNull();
   });
 
+  it("a treat says which pet it is for, in the Hub and in the Library (PIN-243)", () => {
+    const { rerender } = wrap(<RecipeCard recipe={{ ...recipe, treat_for: ["dog"] }} save={{ saved: false, onSave: vi.fn() } as never} />);
+    expect(screen.getByTestId("pet-treat").textContent).toBe("For dogs");
+    rerender(
+      <I18nextProvider i18n={i18n}>
+        <RecipeCard recipe={{ ...recipe, treat_for: ["dog", "cat"], own_version: true }} variant="list" />
+      </I18nextProvider>,
+    );
+    expect(screen.getByTestId("pet-treat").textContent).toBe("For dogs and cats");
+    expect(screen.queryByTestId("own-version")).toBeNull();
+  });
+
   it("shows the translated title when there is one, and no buttons when nothing can be done", () => {
     wrap(<RecipeCard recipe={{ ...recipe, display_title: "Pasta al limone" }} />);
     expect(screen.getByRole("link", { name: "Pasta al limone" })).toBeDefined();

@@ -5,6 +5,8 @@ import { CalendarPlus, Ellipsis, FolderPlus, Languages, NotebookPen, PencilLine,
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
+import { isPetTreat } from "@shared/lib/petTreats";
+
 import type { RecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { IconButton, type IconButtonVariant } from "@/components/ui/IconButton";
 import { cn } from "@/lib/cn";
@@ -20,13 +22,15 @@ function ItemIcon({ icon: Icon, className }: { icon: LucideIcon; className?: str
  * The saved recipe's "more" menu, in the page's top bar (and on the photo on a phone): edit, collections, tags, the
  * cook note, then what puts the recipe right (repair, revert, the original language), then delete. Arrow keys move,
  * Enter chooses, Escape closes and puts focus back on the button. Remix, the kitchen fix, swap and translate have
- * their own tiles under the photo ("Make it yours"); Share has its own button.
+ * their own tiles under the photo ("Make it yours"); Share has its own button. A treat for a pet (PIN-243) has no tiles,
+ * so its Translate is here, and it can't go on the meal plan.
  */
 export function RecipeMoreMenu({ actions, onDelete, variant = "tile" }: { actions: RecipeActions; onDelete?: () => void; variant?: IconButtonVariant }) {
   const { t } = useTranslation();
   const { display } = actions;
   const { recipe } = display;
   const tagCount = recipe.tags?.length ?? 0;
+  const treat = isPetTreat(recipe);
   const fixes = actions.canRepair || actions.canRevert || display.translated;
 
   return (
@@ -48,10 +52,17 @@ export function RecipeMoreMenu({ actions, onDelete, variant = "tile" }: { action
               {t("recipeEditor.titleEdit")}
             </Link>
           </Menu.Item>
-          <Menu.Item className={itemClass} data-track="recipe.add_to_plan" onSelect={() => actions.open({ kind: "plan" })}>
-            <ItemIcon icon={CalendarPlus} />
-            {t("plan.add.title")}
-          </Menu.Item>
+          {treat ? (
+            <Menu.Item className={itemClass} data-track="recipe.translate" onSelect={() => actions.open({ kind: "translate" })}>
+              <ItemIcon icon={Languages} />
+              {t("recipe.translate")}
+            </Menu.Item>
+          ) : (
+            <Menu.Item className={itemClass} data-track="recipe.add_to_plan" onSelect={() => actions.open({ kind: "plan" })}>
+              <ItemIcon icon={CalendarPlus} />
+              {t("plan.add.title")}
+            </Menu.Item>
+          )}
           <Menu.Item className={itemClass} data-track="recipe.add_to_collection" onSelect={() => actions.open({ kind: "collection" })}>
             <ItemIcon icon={FolderPlus} />
             {t("library.addToCollection")}

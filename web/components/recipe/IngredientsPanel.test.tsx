@@ -253,6 +253,20 @@ describe("IngredientsPanel", () => {
 });
 
 describe("IngredientsPanel with recipe actions", () => {
+  it("has nothing to swap and no calories on a treat for a pet (PIN-243)", () => {
+    const display = makeDisplay({}, { treat_for: ["dog"] });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <RecipeActionsContext.Provider value={fakeActions(display)}>
+          <IngredientsPanel display={display} choices={{ servings: 4, onServingsChange: vi.fn(), system: "original", onSystemChange: vi.fn() }} avoid={null} />
+        </RecipeActionsContext.Provider>
+      </I18nextProvider>,
+    );
+    expect(screen.getByRole("group", { name: "Servings" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /swap/i })).toBeNull();
+    expect(screen.queryByText(/cal total/)).toBeNull();
+  });
+
   beforeAll(() => addRecipeActionStrings());
 
   function renderWithActions(patch: Partial<RecipeActions> = {}, servings = 4) {
