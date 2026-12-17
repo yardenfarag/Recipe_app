@@ -174,7 +174,8 @@ export async function fetchHubPeek(): Promise<HubPeek> {
     countHubCards({ platform: null, search: '', tags: null }),
     supabase
       .rpc('hub_cards_for_cook', { p_sort: 'popular', p_limit: PEEK_WINDOW })
-      .select('image_url')
+      // A function's rows can only be sorted by columns that are selected.
+      .select('id, image_url, save_count, created_at')
       .not('image_url', 'is', null)
       .eq('image_generated', false)
       .order('save_count', { ascending: false })

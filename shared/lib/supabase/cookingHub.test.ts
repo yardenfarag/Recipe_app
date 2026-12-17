@@ -201,6 +201,9 @@ describe('fetchHubPeek, the photos on the home page', () => {
     expect(await fetchHubPeek()).toEqual({ count: 7, photos: ['https://example.com/1.jpg', 'https://example.com/2.jpg'] });
     expect(mocks.rpc).toHaveBeenCalledWith('hub_cards_for_cook', { p_sort: 'popular', p_limit: 40 });
     expect(mocks.from).not.toHaveBeenCalled();
+    // Supabase answers 400 when a function's rows are sorted by a column that isn't selected.
+    const selected = String(query.select.mock.calls[0]?.[0]).split(', ');
+    for (const [column] of query.order.mock.calls) expect(selected).toContain(column);
     // The web app can go live before the migration: naming the column then would be an error.
     expect(JSON.stringify(Object.values(query).flatMap((step) => ('mock' in step ? step.mock.calls : [])))).not.toContain('treat_for');
   });
