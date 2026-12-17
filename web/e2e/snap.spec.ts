@@ -1,6 +1,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { productEvents } from "./activitySeed";
 import { resetLibrary, resetTestUserLanguage } from "./admin";
+import { createCreditsUser } from "./creditsSeed";
 import { stubSaveRecipeEdit } from "./editorSeed";
 import { signInWithPassword } from "./helpers";
 import { importedRecipe, PHOTO_PNG, SOURCE_LINKS, stubImports } from "./snapSeed";
@@ -225,6 +227,24 @@ test("failures say what the mobile app says, and nothing opens", async ({ page }
   await expect(page.getByRole("alert").filter({ hasText: "Something went wrong. Try again." })).toBeVisible();
   await expect(page.getByText(/Edge Function/)).toHaveCount(0);
   await expect(page).toHaveURL(/\/app\/add$/);
+});
+
+test("with no credits an import never starts, and is kept for the admin Logs", async ({ page }) => {
+  const since = new Date(Date.now() - 1000).toISOString();
+  const user = await createCreditsUser({ freeUsed: 10 });
+  const calls = await stubImports(page, {});
+  await page.goto("/app/auth?mode=signin&next=%2Fadd");
+  await signInWithPassword(page, user.email, user.password);
+  await expect(page.getByRole("heading", { level: 1, name: "Snap a recipe" })).toBeVisible();
+
+  await linkField(page).fill("https://www.facebook.com/reel/1234567890123456");
+  await snapButton(page).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "You’ve used all 10 free recipe credits this month." })).toBeVisible();
+  expect(calls).toEqual([]);
+  await expect
+    .poll(async () => (await productEvents({ since, name: "import_out_of_credits" })).find((row) => row.user_id === user.id)?.properties)
+    .toMatchObject({ mode: "extract", recipe_platform: "facebook" });
 });
 
 test("a link that is already saved opens the saved recipe, without importing", async ({ page }) => {

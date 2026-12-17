@@ -99,11 +99,18 @@ export async function getQuotaSnapshot(
   admin: Db,
   userId: string,
 ): Promise<QuotaSnapshot | null> {
-  let { data: profile, error } = await admin
-    .from('profiles')
-    .select('token_balance')
-    .eq('id', userId)
-    .maybeSingle();
+  // Asked together: one after the other, a cook with no credits waited about half a second longer to be told.
+  const [profileResult, { data: monthly, error: monthlyError }] = await Promise.all([
+    admin.from('profiles').select('token_balance').eq('id', userId).maybeSingle(),
+    admin
+      .from('extract_usage_monthly')
+      .select('extract_count')
+      .eq('user_id', userId)
+      .eq('year_month', currentYearMonthUtc())
+      .maybeSingle(),
+  ]);
+  const { error } = profileResult;
+  let profile = profileResult.data;
 
   if (error) {
     console.error('[quotas] getQuotaSnapshot profile', error);
@@ -126,13 +133,6 @@ export async function getQuotaSnapshot(
     if (profile == null) return null;
   }
 
-  const yearMonth = currentYearMonthUtc();
-  const { data: monthly, error: monthlyError } = await admin
-    .from('extract_usage_monthly')
-    .select('extract_count')
-    .eq('user_id', userId)
-    .eq('year_month', yearMonth)
-    .maybeSingle();
   if (monthlyError) {
     console.error('[quotas] getQuotaSnapshot monthly', monthlyError);
   }

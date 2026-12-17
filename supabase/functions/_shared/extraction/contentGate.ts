@@ -15,6 +15,7 @@ import {
   sanitizeClarifyingQuestions,
 } from './clarifyingQuestions.ts';
 import { fetchImageAsBase64 } from './persistThumbnail.ts';
+import { linkShape } from './rejectedLink.ts';
 import {
   CONTENT_GATE_DAILY_LIMIT,
   GUEST_CONTENT_GATE_DAILY_LIMIT,
@@ -329,6 +330,15 @@ export function secondOpinionMetadata(opinion: SecondOpinion | undefined): Recor
   return {
     second_opinion: { first_model: opinion.firstModel, model: opinion.model, kind: opinion.kind },
   };
+}
+
+/**
+ * Why a post was turned away, for the admin Logs: "not food", a web page's site (never whose page), and whether the
+ * second model had no answer, so the first one stood alone.
+ */
+export function gateRejectionReason(platform: string, url: string, opinion: SecondOpinion | undefined): string {
+  const where = platform === 'web' ? `: ${linkShape(url)}` : '';
+  return `not food${where}${opinion && opinion.kind === null ? ' (the second check gave no answer)' : ''}`;
 }
 
 /** The second opinion is a short call; it must not double how long a rejection takes. */

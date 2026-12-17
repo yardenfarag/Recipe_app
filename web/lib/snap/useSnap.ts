@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FREE_MONTHLY_EXTRACT_LIMIT } from "@shared/lib/quotas";
+import { detectPlatform } from "@shared/lib/platformUrls";
 import { importErrorText } from "@shared/lib/serverErrors";
 import { requestSettledWithoutRecipe, snapOutcome, type SnapMessageKey } from "@shared/lib/snapOutcome";
 import {
@@ -19,6 +20,7 @@ import {
   type ExtractResult,
 } from "@shared/lib/supabase/extractRecipe";
 import { inventRecipe, inventRecipeFromImage } from "@shared/lib/supabase/inventRecipe";
+import { importNeedsCredits } from "@shared/lib/supabase/importCredits";
 import { applyKitchenOnExtract } from "@shared/lib/supabase/kitchenAutoApply";
 import { type RecipeEntrySource, recipePlatformProperty } from "@shared/lib/productEvents";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
@@ -27,7 +29,8 @@ import { joinErrorSentences } from "@shared/lib/translateAppError";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
-import { captureRecipeExtracted } from "@/lib/analytics";
+import { captureImportOutOfCredits, captureRecipeExtracted } from "@/lib/analytics";
+import { useCreditBalance } from "@/lib/credits/balance";
 import { webSalesOn } from "@/lib/credits/salesSwitch";
 import { signInPathFor } from "@/lib/nextPath";
 import { autoSaveRecipe } from "@/lib/snap/autoSave";
@@ -120,6 +123,8 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
   const router = useRouter();
   const { user } = useAuth();
   const { language } = useLanguage();
+  const { quota } = useCreditBalance();
+  const knownCredits = quota?.totalCredits ?? null;
   const [job, setJob] = useState<SnapJob | null>(null);
   const [banner, setBanner] = useState<SnapBanner>(null);
   const [offer, setOffer] = useState<InventOffer | null>(null);
@@ -135,6 +140,24 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
       setBanner(null);
       setOffer(null);
       setFinished(false);
+      const outOfCredits = () =>
+        setBanner({
+          tone: "credits",
+          // With web sales off the prompt can only point at the app.
+          message: t(webSalesOn() ? "snap.creditLimitBody" : "snap.creditLimitBodyWeb", { limit: FREE_MONTHLY_EXTRACT_LIMIT }),
+        });
+      const link = next.source.type === "url" ? next.source.url : null;
+      // Out of credits: said at once, and the import never starts.
+      if (user && (await importNeedsCredits({ userId: user.id, knownCredits, mode: next.intent, url: link }))) {
+        running.current = false;
+        captureImportOutOfCredits({
+          mode: next.intent,
+          recipe_platform: recipePlatformProperty(link ? detectPlatform(link) : "photo"),
+        });
+        outOfCredits();
+        onSettled?.();
+        return null;
+      }
       setJob(next);
       let leaving = false;
       /** A photo with no written recipe: guessed straight away instead of asking first. */
@@ -148,11 +171,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
         const outcome = snapOutcome(result, next.intent === "extract" && next.source.type !== "pdf");
         switch (outcome.kind) {
           case "credits":
-            setBanner({
-              tone: "credits",
-              // With web sales off the prompt can only point at the app.
-              message: t(webSalesOn() ? "snap.creditLimitBody" : "snap.creditLimitBodyWeb", { limit: FREE_MONTHLY_EXTRACT_LIMIT }),
-            });
+            outOfCredits();
             break;
           case "auth":
           case "guest_limit":
@@ -233,7 +252,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
       }
       return guessPhoto ? { intent: "invent", source: guessPhoto } : null;
     },
-    [language, onSettled, router, t, user],
+    [knownCredits, language, onSettled, router, t, user],
   );
 
   const run = useCallback(

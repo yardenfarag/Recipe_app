@@ -23,6 +23,7 @@ const IMPORT_ERROR_KEYS: Record<string, string> = {
   page_unreadable: 'serverErrors.pageUnreadable',
   source_unavailable: 'serverErrors.sourceUnavailable',
   invalid_url: 'snap.invalidUrl',
+  ai_chat_link: 'serverErrors.aiChatLink',
   video_too_long: 'snap.videoTooLong',
   extraction_timeout: 'snap.timedOut',
   no_recipe: 'snap.notFound',

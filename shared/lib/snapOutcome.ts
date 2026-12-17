@@ -35,7 +35,8 @@ export type SnapMessageKey =
   | 'snap.notFoodLink'
   | 'snap.comingSoon'
   | 'snap.notFound'
-  | 'snap.genericError';
+  | 'snap.genericError'
+  | 'serverErrors.aiChatLink';
 
 /**
  * Sorts a result into one outcome. `canOfferInvent` is false for a Guess the recipe run, which has nothing to
@@ -52,6 +53,8 @@ export function snapOutcome(result: ExtractResult, canOfferInvent: boolean): Sna
     return { kind: 'message', tone: 'error', messageKey: 'snap.videoTooLong', serverMessage: result.message };
   }
   if (code === 'invalid_url') return { kind: 'message', tone: 'error', messageKey: 'snap.invalidUrl' };
+  // Another try can't help, so it is a plain message, like a bad link.
+  if (code === 'ai_chat_link') return { kind: 'message', tone: 'error', messageKey: 'serverErrors.aiChatLink' };
   if (code === 'gate_unavailable') return { kind: 'message', tone: 'error', messageKey: 'snap.gateFailed' };
   if (code === 'daily_limit') return { kind: 'message', tone: 'info', messageKey: 'snap.gateDailyLimit' };
   // Out of time: the server refunded the credit, so say so. No answer at all: try again, never the transport's

@@ -205,7 +205,8 @@ export function summarizeFailures(rows: InsightFailure[]): {
   recent: { when: string; action: string; status: string; where: string; message: string }[];
 } {
   const failed = rows.filter(
-    (row) => row.status === 'failed' || row.status === 'error' || Boolean(row.error_message),
+    // A check that said no ("not food", "spam") did its job; its message is the reason, not an error.
+    (row) => row.status === 'failed' || row.status === 'error' || (row.status !== 'rejected' && Boolean(row.error_message)),
   );
   return {
     failed: failed.length,

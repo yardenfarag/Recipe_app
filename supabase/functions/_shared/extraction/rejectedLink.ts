@@ -22,12 +22,19 @@ export function linkShape(url: string): string {
 }
 
 /**
- * Records a link that was turned away because it names no post, video or pin, so it shows among the admin
- * dashboard's failures. Signed-in users only: guests can't import, and anyone can call the function.
+ * Records a link that was turned away because it names no post, video or pin (or is an AI chat), so it shows among the
+ * admin dashboard's failures. Signed-in users only: guests can't import, and anyone can call the function.
  */
 export async function logRejectedLink(
   admin: Db | null,
-  input: { action: 'extract' | 'invent'; userId?: string | null; platform: string; url: string; startedAt: number },
+  input: {
+    action: 'extract' | 'invent';
+    userId?: string | null;
+    platform: string;
+    url: string;
+    startedAt: number;
+    reason?: 'invalid_link' | 'ai_chat_link';
+  },
 ): Promise<void> {
   if (!input.userId) return;
   try {
@@ -38,7 +45,7 @@ export async function logRejectedLink(
       status: 'failed',
       tokensCharged: 0,
       durationMs: Date.now() - input.startedAt,
-      errorMessage: `invalid_link: ${linkShape(input.url)}`,
+      errorMessage: `${input.reason ?? 'invalid_link'}: ${linkShape(input.url)}`,
     });
   } catch (err) {
     console.warn('[rejectedLink] not logged', { error: err instanceof Error ? err.message : String(err) });

@@ -90,6 +90,14 @@ export function captureFirstRecipesPicked(properties: { count: number; diets: nu
   capture('first_recipes_picked', { count: String(properties.count), diets: String(properties.diets) });
 }
 
+/**
+ * An import refused in the app because there are no credits (importCredits.ts). It never reaches the server, so this is
+ * what keeps it in the admin Logs. `recipe_platform`: from recipePlatformProperty().
+ */
+export function captureImportOutOfCredits(properties: { mode: RecipeEntryMode; recipe_platform: string }): void {
+  capture('import_out_of_credits', properties);
+}
+
 export function capturePaywallViewed(trigger: PaywallTrigger): void {
   capture('paywall_viewed', { trigger });
 }

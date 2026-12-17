@@ -9,6 +9,7 @@ import {
   buildContentGateInput,
   type ContentKind,
   type DishClarification,
+  gateRejectionReason,
   inventGateLogStatus,
   inventKindAfterGate,
   planInventGate,
@@ -31,6 +32,7 @@ export async function runInventGate(opts: {
   userId: string | null;
   guestInstallId: string | null;
   platform: Platform;
+  url: string;
   imageBase64: string | null;
   imageMime: string;
   contentId: string | null;
@@ -50,6 +52,7 @@ export async function runInventGate(opts: {
     userId,
     guestInstallId,
     platform,
+    url,
     imageBase64,
     imageMime,
     contentId,
@@ -186,6 +189,9 @@ export async function runInventGate(opts: {
         usages: gate.usages,
         tokensCharged: 0,
         durationMs: Date.now() - started,
+        errorMessage: inventGateLogStatus(gatePlan, gate.kind) === 'rejected'
+          ? gateRejectionReason(platform, url, gate.secondOpinion)
+          : null,
         metadata: {
           kind: gate.kind,
           dish_guess: gate.dishGuess,

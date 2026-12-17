@@ -43,6 +43,7 @@ function gateOpts(admin: Db, keepPhoto: () => unknown) {
     userId: 'user-1',
     guestInstallId: null,
     platform: 'photo' as const,
+    url: '',
     imageBase64: PHOTO,
     imageMime: 'image/jpeg',
     contentId: null,

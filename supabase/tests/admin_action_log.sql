@@ -2,7 +2,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(24);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -52,6 +52,10 @@ insert into public.recipe_shares (token, created_by, source_recipe_id, snapshot,
   ('log-share-token', '10000000-0000-4000-8000-0000000000c1', '20000000-0000-4000-8000-0000000000c1',
    '{"title":"Log test soup"}', now() - interval '50 minutes');
 
+-- The app refused this one itself: no credits.
+insert into public.product_events (user_id, name, properties, created_at) values
+  ('10000000-0000-4000-8000-0000000000c1', 'import_out_of_credits', '{"mode":"extract","recipe_platform":"facebook"}', now() - interval '45 minutes');
+
 -- The reader only opened the app: no AI run, product event or saved recipe.
 insert into public.interaction_events (user_id, session_id, kind, name, platform, occurred_at) values
   ('10000000-0000-4000-8000-0000000000c2', '30000000-0000-4000-8000-0000000000c2', 'screen', '/recipe/[id]', 'ios', now());
@@ -72,7 +76,7 @@ select ord, r from jsonb_array_elements(public.admin_action_log(p_search => 'LOG
 
 select is(
   (select array_agg(r->>'action' order by ord) from cook),
-  array['extract', 'content_gate', 'translate', 'remix', 'purchase', 'share_recipe', 'signup'],
+  array['extract', 'content_gate', 'translate', 'remix', 'purchase', 'extract', 'share_recipe', 'signup'],
   'what the person did, newest first, without what the server did by itself'
 );
 select is((select r->>'status' from cook where r->>'action' = 'content_gate'), 'rejected', 'a food check that stopped an import is there');
@@ -82,11 +86,14 @@ select is((select r->>'title' from cook where r->>'action' = 'translate'), null,
 select is((select r->>'language' from cook where r->>'action' = 'translate'), 'he', 'a translation says which language');
 select is((select r->>'message' from cook where r->>'action' = 'translate'), 'model timed out', 'a failure says why');
 select is((select r->>'title' from cook where r->>'action' = 'share_recipe'), 'Log test soup', 'a share names its recipe');
+select is((select r->>'platform' from cook where r->>'status' = 'insufficient_credits'), 'facebook', 'an import refused for credits says what it was');
+select is((select r->>'detail' from cook where r->>'status' = 'insufficient_credits'), 'not started', 'and that it never started');
+select is((select r->>'action' from cook where r->>'status' = 'insufficient_credits'), 'extract', 'and is listed with the extractions');
 select is((select r->>'detail' from cook where r->>'action' = 'purchase'), '10 credits · polar', 'a purchase says what was bought');
 
 select is(
   (select count(*)::int from jsonb_array_elements(public.admin_action_log(p_search => 'log-cook@', p_background => true)->'rows')),
-  9, 'background steps are added when asked for'
+  10, 'background steps are added when asked for'
 );
 select is(
   (select array_agg(r->>'action') from jsonb_array_elements(public.admin_action_log(p_search => 'log-cook@', p_actions => array['remix', 'purchase'])->'rows') r),
