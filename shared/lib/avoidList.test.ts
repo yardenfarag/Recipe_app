@@ -10,6 +10,7 @@ import {
   ALLERGEN_KEYS,
   DISLIKE_SUGGESTION_KEYS,
   MAX_AVOID_INSTRUCTION_CHARS,
+  allergenFor,
   allergyInstruction,
   cleanAvoidItems,
   dislikeSuggestionFor,
@@ -82,7 +83,7 @@ describe('findAvoidMatches: allergens', () => {
     'creamy salsa verde',
     'coconut',
     'celery',
-  ])('%s has none of the nine', (name) => {
+  ])('%s has none of the allergens', (name) => {
     expect(allergensIn(name)).toEqual([]);
   });
 
@@ -95,6 +96,49 @@ describe('findAvoidMatches: allergens', () => {
   it('lists every ingredient behind one allergen', () => {
     const matches = findAvoidMatches(['butter', 'salt', 'whole milk'], { ...NOTHING, allergies: ['milk'] });
     expect(matches.allergies[0].ingredients).toEqual(['butter', 'whole milk']);
+  });
+});
+
+describe('meat', () => {
+  const noMeat = { ...NOTHING, allergies: ['meat'] as AllergenKey[] };
+  const flagged = (name: string) => findAvoidMatches([name], noMeat).allergies.length > 0;
+
+  it.each([
+    'steak', 'Beef strips', 'beef brisket, trimmed', 'chicken thighs', 'low sodium chicken broth', 'bacon', 'lard or tallow',
+    'lamb shoulder', 'duck breast', 'turkey bacon', 'chicken marinated in soy sauce', 'bone broth', 'gelatin',
+    'בשר טחון', 'חזה עוף', 'פרגיות עוף', 'סטייק אנטריקוט', 'שייטל, פרוס דק', 'נקניקיות', 'הודו טחון', 'חזיר',
+    'carne picada', 'filet de pollo', 'jamón serrano', 'куриное филе', 'говяжий фарш', 'свинина', 'لحم بالعظم', 'صدور الدجاج',
+  ])('%s is meat', (name) => {
+    expect(flagged(name)).toBe(true);
+  });
+
+  it.each([
+    'salmon', 'tuna steak', 'swordfish, cut into steaks', 'crab meat', 'eggs', 'chicken eggs', 'goat cheese', 'milk',
+    'tofu', 'vegan sausage', 'plant-based chicken', 'cauliflower steaks', 'coconut meat', 'kidney beans', 'beef tomatoes',
+    'hamburger buns', 'chicken seasoning', 'hen of the woods', 'oyster mushrooms', 'vegetable broth', 'pâte à tartiner',
+    'דג סלמון', 'ביצי עוף', 'תבלין גריל עוף', 'לחמניות המבורגר', 'נקניקיות טבעוניות', 'אגוז הודו', 'טופו',
+    'huevos de gallina', 'carne de coco', 'куриные яйца', 'крабовое мясо', 'بيض دجاج',
+  ])('%s is not', (name) => {
+    expect(flagged(name)).toBe(false);
+  });
+
+  it.each(['meat', 'Meat', 'בשר', 'הבשר', 'carne', 'мясо', 'لحم', 'اللحوم'])('a typed "%s" stands for all of it', (typed) => {
+    expect(allergenFor(typed)).toBe('meat');
+    const list = { ...NOTHING, otherAllergies: [typed] };
+    for (const name of ['Beef strips', 'chicken thighs', 'חזה עוף']) {
+      expect(findAvoidMatches([name], list).allergies).toEqual([{ item: typed, ingredients: [name] }]);
+    }
+    expect(findAvoidMatches(['salmon', 'eggs'], list).allergies).toEqual([]);
+  });
+
+  it('a typed "beef" or "chicken" stays that one food', () => {
+    for (const typed of ['beef', 'chicken', 'עוף', 'pollo', 'ham']) expect(allergenFor(typed)).toBeNull();
+    const matches = findAvoidMatches(['beef strips', 'chicken thighs'], { ...NOTHING, dislikes: ['chicken'] });
+    expect(matches.byIngredient).toEqual([null, 'dislike']);
+  });
+
+  it('pork is still a dislike of its own', () => {
+    expect(findAvoidMatches(['bacon', 'beef'], { ...NOTHING, dislikes: ['חזיר'] }).byIngredient).toEqual(['dislike', null]);
   });
 });
 
@@ -238,6 +282,10 @@ describe('dislike suggestions', () => {
     for (const key of DISLIKE_SUGGESTION_KEYS) {
       expect(dislikeSuggestionFor(locale.avoid.suggestions[key])).toBe(key);
     }
+  });
+
+  it.each(Object.entries(locales))('%s: typing the Meat chip’s label means meat', (_name, locale) => {
+    expect(allergenFor(locale.avoid.allergens.meat)).toBe('meat');
   });
 
   it('does not treat an unrelated word as a suggestion', () => {

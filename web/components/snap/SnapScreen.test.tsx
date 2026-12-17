@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   extractRecipe: vi.fn(),
   fetchRecipeByUrl: vi.fn(),
+  credits: 12 as number | null,
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
@@ -24,7 +25,7 @@ vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: { id: "use
 vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "en", setLanguage: vi.fn() }) }));
 vi.mock("@/lib/credits/balance", () => ({
   useCreditBalance: () => ({
-    quota: { totalCredits: 12, freeExtractsRemaining: 7, purchasedCredits: 5 },
+    quota: mocks.credits == null ? null : { totalCredits: mocks.credits, freeExtractsRemaining: 7, purchasedCredits: 5 },
     refresh: vi.fn(async () => {}),
   }),
 }));
@@ -51,6 +52,8 @@ describe("SnapScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    window.sessionStorage.clear();
+    mocks.credits = 12;
     clearSnapDraft();
     mocks.fetchRecipeByUrl.mockResolvedValue(null);
   });
@@ -102,6 +105,43 @@ describe("SnapScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Snap" }));
     expect(mocks.push).toHaveBeenCalledWith("/recipe/r7");
     expect(mocks.extractRecipe).not.toHaveBeenCalled();
+  });
+
+  it("keeps the link through a checkout, in the same mode, and lets go of it once there are credits", () => {
+    mocks.credits = 0;
+    const before = wrap();
+    fireEvent.click(screen.getByRole("radio", { name: "Guess the recipe" }));
+    fireEvent.change(screen.getByLabelText("Food link"), { target: { value: VIDEO } });
+    before.unmount();
+
+    // Back from Polar: a new page, with the balance not read yet, and then still without the credits.
+    mocks.credits = null;
+    const back = wrap();
+    expect((screen.getByLabelText("Food link") as HTMLInputElement).value).toBe(VIDEO);
+    back.unmount();
+
+    // The credits are in: the link is there one last time, and nothing starts by itself.
+    mocks.credits = 30;
+    const paid = wrap();
+    expect((screen.getByLabelText("Food link") as HTMLInputElement).value).toBe(VIDEO);
+    expect(mocks.extractRecipe).not.toHaveBeenCalled();
+    paid.unmount();
+    wrap();
+    expect(linkField().value).toBe("");
+  });
+
+  it("doesn't keep a link while there are credits, or one that was cleared", () => {
+    const first = wrap();
+    fireEvent.change(linkField(), { target: { value: VIDEO } });
+    first.unmount();
+    mocks.credits = 0;
+    const second = wrap();
+    expect(linkField().value).toBe("");
+    fireEvent.change(linkField(), { target: { value: VIDEO } });
+    fireEvent.change(linkField(), { target: { value: "" } });
+    second.unmount();
+    wrap();
+    expect(linkField().value).toBe("");
   });
 
   it("points back to an import that isn't saved yet", async () => {

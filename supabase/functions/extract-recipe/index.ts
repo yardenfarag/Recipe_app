@@ -8,6 +8,7 @@ import { fetchErrorInfo } from '../_shared/extraction/fetchErrorMessage.ts';
 import { classifyLlmRecipe } from '../_shared/extraction/classifyRecipe.ts';
 import {
   buildContentGateInput,
+  gateRejectionReason,
   runContentGate,
   secondOpinionMetadata,
   shouldSkipThinSocialGate,
@@ -25,6 +26,7 @@ import {
 } from '../_shared/extraction/recipeExtraction.ts';
 import { fetchFacebookMeta, resolveFacebookShareLink } from '../_shared/extraction/sources/facebook.ts';
 import { fetchPinterestMeta, resolvePinterestShortLink } from '../_shared/extraction/sources/pinterest.ts';
+import { aiChatLinkBody } from '../_shared/extraction/aiChatLink.ts';
 import { invalidLinkBody } from '../_shared/extraction/inventLink.ts';
 import { logRejectedLink } from '../_shared/extraction/rejectedLink.ts';
 import { fetchInstagramMeta, resolveInstagramShareLink } from '../_shared/extraction/sources/instagram.ts';
@@ -237,6 +239,16 @@ async function extractRecipe(
     });
   }
 
+  // A shared AI chat can't be read. Said before the sign-in, the lookups and the food check.
+  const chatLink = platform === 'web' ? aiChatLinkBody(url) : null;
+  if (chatLink) {
+    const userId = (await signingIn?.catch(() => null))?.data.user?.id;
+    await afterResponse(
+      logRejectedLink(admin, { action: 'extract', userId, platform, url, startedAt: started, reason: 'ai_chat_link' }),
+    );
+    throw HttpError.withBody(200, chatLink);
+  }
+
   if (platform === 'facebook' && authHeader) {
     // PIN-66: a share link only names its reel or post after a redirect. Resolving it here lets
     // the saved-recipe check below recognise a repeat before any scrape is paid for.
@@ -342,7 +354,8 @@ async function extractRecipe(
   // reservation further down is still the real check (credits can run out in between).
   const precheck = await (creditCheck ?? canStartExtract(admin, userId));
   if (!precheck.ok && precheck.code === 'insufficient_credits') {
-    await logUsageEvent(admin, {
+    // The cook isn't kept waiting for the log row.
+    await afterResponse(logUsageEvent(admin, {
       userId,
       action: 'extract',
       platform,
@@ -350,7 +363,7 @@ async function extractRecipe(
       tokensCharged: 0,
       durationMs: Date.now() - started,
       metadata: { request_id: requestId, precheck: true },
-    });
+    }));
     throw HttpError.withBody(402, {
       status: 'failed' as ExtractionStatus,
       platform,
@@ -632,6 +645,7 @@ async function extractRecipe(
           usages: gate.usages,
           tokensCharged: 0,
           durationMs: Date.now() - started,
+          errorMessage: gate.kind === 'unrelated' ? gateRejectionReason(platform, url, gate.secondOpinion) : null,
           metadata: {
             kind: gate.kind,
             dish_guess: gate.dishGuess,

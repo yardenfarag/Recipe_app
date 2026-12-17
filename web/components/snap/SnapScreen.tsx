@@ -10,6 +10,7 @@ import { normalizeSocialUrl } from "@shared/lib/platformUrls";
 import { fetchRecipeByUrl } from "@shared/lib/supabase/recipes";
 import type { Recipe } from "@shared/types/recipe";
 
+import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import { PhoneHandoffDialog } from "@/components/pantry/PhoneHandoffDialog";
 import { InventOfferDialog } from "@/components/snap/InventOfferDialog";
@@ -28,6 +29,7 @@ import { isPdfFile, readPdfFile } from "@/lib/readPdfFile";
 import { getSnapDraft } from "@/lib/snap/draft";
 import { takeSnapHandoff } from "@/lib/snap/handoff";
 import { useSnap, type SnapIntent } from "@/lib/snap/useSnap";
+import { forgetWaitingLink, readWaitingLink, rememberWaitingLink } from "@/lib/snap/waitingLink";
 
 /** True while typing somewhere, so a paste there is left alone. */
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -53,6 +55,8 @@ const dragHasContent = (data: DataTransfer | null) =>
 export function SnapScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const { quota, refresh } = useCreditBalance();
   const snap = useSnap({ onSettled: () => void refresh() });
   const { job, finished, banner, setBanner, run } = snap;
@@ -151,15 +155,32 @@ export function SnapScreen() {
     if (handoffTaken.current) return;
     handoffTaken.current = true;
     const handoff = takeSnapHandoff();
-    if (!handoff) return;
+    if (!handoff) {
+      // Back from buying credits: the link they wanted is in the field again, for them to start.
+      const waiting = userId ? readWaitingLink(userId) : null;
+      if (waiting) {
+        // sessionStorage can only be read after the first render; this runs once.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setUrl(waiting.url);
+        setIntent(waiting.intent);
+      }
+      return;
+    }
     if ("file" in handoff) {
       void importFile(handoff.file);
       return;
     }
     // Starting what the Snap bar handed over is the point of this effect; it runs once.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     startLink(handoff.url, "extract");
-  }, [importFile, startLink]);
+  }, [importFile, startLink, userId]);
+
+  // With no credits the link is kept through the checkout (waitingLink.ts). With credits again, the field has it.
+  const credits = quota?.totalCredits;
+  const outOfCredits = banner?.tone === "credits" || (credits != null && credits <= 0);
+  useEffect(() => {
+    if (outOfCredits && target && userId) rememberWaitingLink(userId, { url: target, intent });
+    else if (credits != null) forgetWaitingLink();
+  }, [credits, intent, outOfCredits, target, userId]);
 
   /** A dropped link waits in the field, since a drag can land by mistake. */
   const takeLink = useCallback((link: string) => {

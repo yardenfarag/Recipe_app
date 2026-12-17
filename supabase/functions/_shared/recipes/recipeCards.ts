@@ -511,7 +511,11 @@ async function reviewForHub(
     usages: review.usages,
     tokensCharged: 0,
     durationMs: Date.now() - started,
-    errorMessage: review.verdict === 'error' ? review.error : null,
+    errorMessage: review.verdict === 'error'
+      ? review.error
+      : review.verdict === 'reject'
+      ? `${review.reason.replaceAll('_', ' ')}: ${recipe.title.slice(0, 120)}`
+      : null,
     metadata: { canonical_key: canonicalKey, reason: review.verdict === 'reject' ? review.reason : null },
   });
   return review;

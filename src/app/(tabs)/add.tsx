@@ -58,10 +58,11 @@ import {
   type RecipePdfRead,
 } from "@/lib/recipePdf";
 import { pdfRequestKey } from "@shared/lib/supabase/extractRecipe";
-import { normalizeSocialUrl } from "@shared/lib/platformUrls";
+import { detectPlatform, normalizeSocialUrl } from "@shared/lib/platformUrls";
 import { FREE_MONTHLY_EXTRACT_LIMIT } from "@shared/lib/quotas";
 import { recipePlatformProperty } from "@shared/lib/productEvents";
 import {
+  captureImportOutOfCredits,
   captureRecipeExtracted,
   type RecipeEntrySource,
 } from "@/lib/analytics";
@@ -86,6 +87,7 @@ import {
   inventRecipe,
   inventRecipeFromImage,
 } from "@/lib/supabase/inventRecipe";
+import { importNeedsCredits } from "@shared/lib/supabase/importCredits";
 import { applyKitchenOnExtract } from "@shared/lib/supabase/kitchenAutoApply";
 
 type Banner = {
@@ -286,6 +288,27 @@ export default function AddRecipeScreen() {
         limit: FREE_MONTHLY_EXTRACT_LIMIT,
       }),
     });
+    // The pop-up says what to do about it. The banner stays under it for someone who closes it.
+    setCreditsOpen(true);
+  }
+
+  /** Out of credits: says so right here, and the import never starts. `target`: the link, or null for a photo or PDF. */
+  async function refusedForCredits(intent: SnapIntent, target: string | null): Promise<boolean> {
+    if (!user) return false;
+    const refused = await importNeedsCredits({
+      userId: user.id,
+      knownCredits: totalCredits,
+      mode: intent,
+      url: target,
+    });
+    if (!refused) return false;
+    captureImportOutOfCredits({
+      mode: intent,
+      recipe_platform: recipePlatformProperty(target ? detectPlatform(target) : "photo"),
+    });
+    promptCreditLimit();
+    void refreshProfile();
+    return true;
   }
 
   async function applyExtractResult(
@@ -360,6 +383,11 @@ export default function AddRecipeScreen() {
 
     if (result.code === "invalid_url") {
       setBanner({ kind: "error", message: t("snap.invalidUrl") });
+      return false;
+    }
+
+    if (result.code === "ai_chat_link") {
+      setBanner({ kind: "error", message: t("serverErrors.aiChatLink") });
       return false;
     }
 
@@ -550,6 +578,7 @@ export default function AddRecipeScreen() {
   ) {
     if (loading) return;
     if (!requireAccount()) return;
+    if (await refusedForCredits(intent, null)) return;
 
     setBanner(null);
     setExtractingPhoto(true);
@@ -590,6 +619,7 @@ export default function AddRecipeScreen() {
   async function runPdfExtract(base64: string, source: RecipeEntrySource) {
     if (loading) return;
     if (!requireAccount()) return;
+    if (await refusedForCredits("extract", null)) return;
 
     setBanner(null);
     setExtractingPdf(true);
@@ -628,6 +658,7 @@ export default function AddRecipeScreen() {
   async function handlePickPdf() {
     if (loading) return;
     if (!requireAccount()) return;
+    if (await refusedForCredits("extract", null)) return;
     const pdf = await pickRecipePdf();
     if (!pdf) return;
     if (!pdf.ok) {
@@ -639,6 +670,8 @@ export default function AddRecipeScreen() {
 
   async function handlePickPhoto(source: "camera" | "library") {
     if (loading) return;
+    // Before the camera opens, not after the photo is taken.
+    if (await refusedForCredits(mode, null)) return;
     const image = await pickCompressedRecipeImage(source, "snap.photo", {
       readFailedTitle: t("settings.imageReadFailedTitle"),
       readFailedBody: t("snap.photoTooLarge"),
@@ -728,6 +761,8 @@ export default function AddRecipeScreen() {
           return;
         }
       }
+
+      if (await refusedForCredits(intent, target)) return;
 
       if (intent === "invent") {
         await runUrlInvent(target, source);
@@ -1066,7 +1101,12 @@ export default function AddRecipeScreen() {
       <TokenPurchaseSheet
         visible={creditsOpen}
         onClose={() => setCreditsOpen(false)}
-        onPurchased={() => refreshProfile()}
+        // Once the bought credits are in, it is simply the shop again.
+        outOfCredits={!totalCredits}
+        onPurchased={() => {
+          setBanner((current) => (current?.kind === "credits" ? null : current));
+          void refreshProfile();
+        }}
       />
       <ConfirmDialog
         trackId="snap.partial_import_dialog"

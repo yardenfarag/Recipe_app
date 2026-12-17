@@ -380,6 +380,7 @@ export default {
     "rateLimited": "Too many requests right now. Try again in a minute.",
     "postPrivate": "This post is private or was deleted, so Pinch can’t read it.",
     "pageUnreadable": "Couldn’t read a recipe on this page. Take a screenshot of the recipe and add it as a photo instead.",
+    "aiChatLink": "We can’t open shared AI chats. Take a screenshot of the recipe and add it as a photo instead.",
     "sourceUnavailable": "Couldn’t load this link. Try again.",
     "tooManyMessages": "You’ve sent several messages in the last hour. Try again later.",
     "signInAgain": "You were signed out. Sign in and try again.",
@@ -899,7 +900,8 @@ export default {
       "peanuts": "Peanuts",
       "gluten": "Gluten / wheat",
       "soy": "Soy",
-      "sesame": "Sesame"
+      "sesame": "Sesame",
+      "meat": "Meat / poultry"
     },
     "suggestions": {
       "cilantro": "Cilantro",

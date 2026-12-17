@@ -248,13 +248,13 @@ test("snap: guess the recipe, out of credits, a failure", async ({ browser }) =>
     await page.keyboard.press("Escape");
 
     await snap(page);
-    await page.locator('[data-track="snap.credits.buy"]').filter({ visible: true }).first().waitFor();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: name("snap-credits-banner", viewport, prefs) });
-    await click(page, "snap.credits.buy");
+    // The prompt opens by itself; closing it leaves the banner.
     await dialogShown(page);
     await page.screenshot({ path: name("out-of-credits", viewport, prefs) });
     await page.keyboard.press("Escape");
+    await page.locator('[data-track="snap.credits.buy"]').filter({ visible: true }).first().waitFor();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: name("snap-credits-banner", viewport, prefs) });
 
     await snap(page);
     await page.getByRole("alert").first().waitFor();

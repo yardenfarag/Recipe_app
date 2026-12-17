@@ -43,6 +43,11 @@ describe('hubAvoidOf', () => {
     });
   });
 
+  it('reads a typed "בשר" as meat, so the Hub can put beef and chicken last', () => {
+    const avoid = hubAvoidOf({ allergies: ['milk'], otherAllergies: ['בשר'], dislikes: ['חזיר'] });
+    expect(avoid).toEqual({ allergens: ['milk', 'meat'], dislikes: ['pork'], allergyWords: [], dislikeWords: [] });
+  });
+
   it('is empty for an empty list', () => {
     expect(hubAvoidIsEmpty(hubAvoidOf(none))).toBe(true);
   });
@@ -68,6 +73,14 @@ describe('hubCardFlag', () => {
     const list: AvoidList = { allergies: ['milk'], otherAllergies: ['kiwi'], dislikes: ['Onion'] };
     const flag = hubCardFlag(card(['butter', 'kiwi', 'onion'], ['milk', 'onion']), list);
     expect(flag).toEqual({ kind: 'allergy', items: [{ key: 'milk' }, { typed: 'kiwi' }] });
+  });
+
+  it('flags meat the cook typed in Hebrew on a card in any language', () => {
+    const list: AvoidList = { ...none, otherAllergies: ['בשר'] };
+    const meat = { kind: 'allergy', items: [{ key: 'meat' }] };
+    expect(hubCardFlag(card(['Beef strips']), list)).toEqual(meat);
+    expect(hubCardFlag(card(['소고기 다짐육'], ['meat']), list)).toEqual(meat);
+    expect(hubCardFlag(card(['eggs', 'spinach'], ['eggs']), list)).toBeNull();
   });
 
   it('flags dislikes when there is no allergy', () => {

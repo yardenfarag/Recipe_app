@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   applyKitchen: vi.fn(),
   toast: vi.fn(),
   saveDraft: vi.fn(),
+  needsCredits: vi.fn(),
+  refused: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
@@ -32,7 +34,9 @@ vi.mock("@shared/lib/supabase/inventRecipe", () => ({ inventRecipe: mocks.invent
 vi.mock("@shared/lib/supabase/kitchenAutoApply", () => ({ applyKitchenOnExtract: mocks.applyKitchen }));
 vi.mock("@shared/lib/toast", () => ({ showToast: mocks.toast }));
 vi.mock("@shared/lib/supabase/saveRecipeDraft", () => ({ saveRecipeDraft: mocks.saveDraft }));
-vi.mock("@/lib/analytics", () => ({ captureRecipeExtracted: vi.fn(), captureRecipeSaved: vi.fn() }));
+vi.mock("@shared/lib/supabase/importCredits", () => ({ importNeedsCredits: mocks.needsCredits }));
+vi.mock("@/lib/credits/balance", () => ({ useCreditBalance: () => ({ quota: { totalCredits: 0 } }) }));
+vi.mock("@/lib/analytics", () => ({ captureImportOutOfCredits: mocks.refused, captureRecipeExtracted: vi.fn(), captureRecipeSaved: vi.fn() }));
 
 const recipe = {
   title: "Shakshuka",
@@ -50,6 +54,7 @@ describe("useSnap", () => {
     vi.clearAllMocks();
     window.localStorage.clear();
     clearSnapDraft();
+    mocks.needsCredits.mockResolvedValue(false);
     mocks.applyKitchen.mockImplementation(async (_user: string, input: typeof recipe) => ({ recipe: input, failed: false }));
     // Unless a test says otherwise the save for the cook fails, so the preview takes over (as before auto-save).
     mocks.saveDraft.mockRejectedValue(new Error("offline"));
@@ -101,6 +106,24 @@ describe("useSnap", () => {
     expect(onSettled).toHaveBeenCalled();
     // The progress stays up until the preview opens.
     expect(result.current.job).not.toBeNull();
+  });
+
+  it("never starts an import there are no credits for, and can be used again", async () => {
+    mocks.needsCredits.mockResolvedValueOnce(true);
+    const { result } = renderHook(() => useSnap(), { wrapper });
+
+    await act(() => result.current.run({ intent: "extract", source: url }));
+
+    expect(mocks.needsCredits).toHaveBeenCalledWith({ userId: "user-1", knownCredits: 0, mode: "extract", url: url.url });
+    expect(mocks.extractRecipe).not.toHaveBeenCalled();
+    expect(result.current.banner?.tone).toBe("credits");
+    expect(result.current.job).toBeNull();
+    expect(mocks.refused).toHaveBeenCalledWith({ mode: "extract", recipe_platform: "youtube" });
+
+    mocks.extractRecipe.mockResolvedValue({ status: "failed", platform: "web", code: "ai_chat_link" });
+    await act(() => result.current.run({ intent: "extract", source: url }));
+    expect(mocks.extractRecipe).toHaveBeenCalledTimes(1);
+    expect(result.current.banner).toMatchObject({ tone: "error", failedUrl: undefined });
   });
 
   it("says when the credits have run out, and opens nothing", async () => {

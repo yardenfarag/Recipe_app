@@ -9,6 +9,7 @@ import {
   CLARIFY_CONFIDENCE_THRESHOLD,
   type ContentKind,
   type DishClarification,
+  gateRejectionReason,
   inventGateLogStatus,
   inventKindAfterGate,
   parseDishClarification,
@@ -395,4 +396,14 @@ Deno.test('a stalled gate model hands over to its fallback within the 20 s', asy
     if (key === undefined) Deno.env.delete('OPENROUTER_API_KEY');
     else Deno.env.set('OPENROUTER_API_KEY', key);
   }
+});
+
+Deno.test('the admin Logs say why a post was turned away, without saying whose page it was', () => {
+  const opinion = { firstModel: 'a', model: 'b', kind: 'unrelated' as const };
+  assertEquals(gateRejectionReason('photo', '', opinion), 'not food');
+  assertEquals(gateRejectionReason('web', 'https://example.com/dana/cats?id=1', opinion), 'not food: example.com/…/…');
+  assertEquals(
+    gateRejectionReason('tiktok', 'https://www.tiktok.com/@x/video/1', { ...opinion, kind: null }),
+    'not food (the second check gave no answer)',
+  );
 });

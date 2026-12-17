@@ -2,6 +2,7 @@ import { handler, type HandlerContext } from '../_shared/core/handler.ts';
 import { jsonResponse } from '../_shared/core/cors.ts';
 import { FetchError } from '../_shared/core/errors.ts';
 import { classifyLlmRecipe } from '../_shared/extraction/classifyRecipe.ts';
+import { aiChatLinkBody } from '../_shared/extraction/aiChatLink.ts';
 import { mayAskClarifyingQuestions } from '../_shared/extraction/contentGate.ts';
 import {
   compensateGuest,
@@ -79,6 +80,20 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
   }
 
   const authHeader = req.headers.get('Authorization');
+  // A shared AI chat can't be read (aiChatLink.ts).
+  const chatLink = platform === 'web' ? aiChatLinkBody(url) : null;
+  if (chatLink) {
+    const signedIn = authHeader ? await createAuthedSupabase(authHeader)?.auth.getUser().catch(() => null) : null;
+    await logRejectedLink(admin, {
+      action: 'invent',
+      userId: signedIn?.data.user?.id,
+      platform,
+      url,
+      startedAt: started,
+      reason: 'ai_chat_link',
+    });
+    return jsonResponse(chatLink);
+  }
   if (platform === 'facebook' && authHeader) {
     // PIN-66: resolve a share link to its reel or post, so a repeat is recognised before a scrape.
     url = await resolveFacebookShareLink(url);
@@ -209,6 +224,7 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
       userId,
       guestInstallId,
       platform,
+      url,
       imageBase64,
       imageMime,
       contentId,

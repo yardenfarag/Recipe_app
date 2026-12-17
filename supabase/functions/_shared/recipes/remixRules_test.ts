@@ -239,6 +239,10 @@ const ALLERGY = 'Extra spicy. I am allergic to peanuts, milk and dairy, kiwi: re
 
 Deno.test('the allergy note is read back into an avoid list', () => {
   assertEquals(allergiesFromNote(ALLERGY), { allergies: ['peanuts', 'milk'], otherAllergies: ['kiwi'], dislikes: [] });
+  assertEquals(
+    allergiesFromNote('I am allergic to milk and dairy, meat and poultry: remove anything that contains them'),
+    { allergies: ['milk', 'meat'], otherAllergies: [], dislikes: [] },
+  );
   assertEquals(allergiesFromNote('no cilantro'), null);
   assertEquals(allergiesFromNote(undefined), null);
 });

@@ -98,7 +98,8 @@ Reject (publish = false) when the recipe is any of these:
 
 Publish (publish = true, reason = "ok") everything else. In particular these are fine:
 - any language, any cuisine, unusual or cheap ingredients, a clumsy or very short recipe;
-- brand names of ordinary ingredients, and a cook's or channel's name in the title;
+- brand names of ingredients and kitchen tools, when the recipe uses them and nothing tells the reader to buy them. This includes supplements, such as a brand of electrolyte mix, protein powder or collagen;
+- a cook's or channel's name in the title;
 - ordinary kitchen risks: hot oil, knives, raw fish in sushi, rare meat, raw egg in a dessert, cocktails and cooking with alcohol;
 - mild everyday language.
 When you are not sure, publish.

@@ -3,12 +3,13 @@
 import { Coins } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { formatResetDate, nextFreeReset } from "@shared/lib/freeCreditsReset";
 import { FREE_MONTHLY_EXTRACT_LIMIT } from "@shared/lib/quotas";
 
 import { Button } from "@/components/ui/Button";
 import { Tile, TileLabel } from "@/components/ui/Tile";
 import { useCreditBalance } from "@/lib/credits/balance";
-import { formatCount, formatResetDate, nextFreeReset } from "@/lib/credits/format";
+import { formatCount } from "@/lib/credits/format";
 
 /**
  * The balance at a glance: the total, then where it comes from. Free credits are a monthly allowance with a reset

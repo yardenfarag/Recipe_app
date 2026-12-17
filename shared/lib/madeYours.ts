@@ -40,8 +40,9 @@ export type MadeYoursItem =
 const DIET_AVOIDS: Partial<Record<KitchenDietKey, KitchenProfile['allergies']>> = {
   dairy_free: ['milk'],
   gluten_free: ['gluten'],
-  vegan: ['milk', 'eggs', 'fish', 'shellfish'],
-  vegetarian: ['fish', 'shellfish'],
+  vegan: ['milk', 'eggs', 'fish', 'shellfish', 'meat'],
+  vegetarian: ['fish', 'shellfish', 'meat'],
+  pescatarian: ['meat'],
   paleo: ['milk', 'gluten'],
   kosher: ['shellfish'],
 };

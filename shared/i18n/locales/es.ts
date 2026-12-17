@@ -386,6 +386,7 @@ export default {
     "rateLimited": "Hay demasiadas solicitudes ahora mismo. Inténtalo en un minuto.",
     "postPrivate": "Esta publicación es privada o se eliminó, así que Pinch no puede leerla.",
     "pageUnreadable": "No pudimos leer una receta en esta página. Haz una captura de la receta y añádela como foto.",
+    "aiChatLink": "No podemos abrir chats de IA compartidos. Haz una captura de la receta y añádela como foto.",
     "sourceUnavailable": "No pudimos cargar este enlace. Inténtalo de nuevo.",
     "tooManyMessages": "Has enviado varios mensajes en la última hora. Inténtalo más tarde.",
     "signInAgain": "Se cerró tu sesión. Inicia sesión e inténtalo de nuevo.",
@@ -914,7 +915,8 @@ export default {
       "peanuts": "Cacahuete",
       "gluten": "Gluten / trigo",
       "soy": "Soja",
-      "sesame": "Sésamo"
+      "sesame": "Sésamo",
+      "meat": "Carne y aves"
     },
     "suggestions": {
       "cilantro": "Cilantro",
