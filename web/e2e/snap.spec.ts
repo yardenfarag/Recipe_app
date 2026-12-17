@@ -208,10 +208,14 @@ test("failures say what the mobile app says, and nothing opens", async ({ page }
 
   await linkField(page).fill(url);
   await snapButton(page).click();
+  // The out-of-credits prompt opens by itself. Closed, the banner still says why, and opens it again.
+  const prompt = page.getByRole("dialog", { name: "You’re out of credits" });
+  await expect(prompt).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(prompt).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "You’ve used all 10 free recipe credits this month." })).toBeVisible();
-  // Buying opens the out-of-credits prompt right on Snap.
   await page.getByRole("status").getByRole("button", { name: "Buy credits" }).click();
-  await expect(page.getByRole("dialog", { name: "You’re out of credits" })).toBeVisible();
+  await expect(prompt).toBeVisible();
   await page.keyboard.press("Escape");
 
   await linkField(page).fill(url);
@@ -240,7 +244,10 @@ test("with no credits an import never starts, and is kept for the admin Logs", a
   await linkField(page).fill("https://www.facebook.com/reel/1234567890123456");
   await snapButton(page).click();
 
-  await expect(page.getByRole("status").filter({ hasText: "You’ve used all 10 free recipe credits this month." })).toBeVisible();
+  // What happened, when the free credits come back, and packs to buy.
+  const prompt = page.getByRole("dialog", { name: "You’re out of credits" });
+  await expect(prompt).toContainText("wait for your 10 free credits on");
+  await expect(prompt.getByRole("button", { name: /^Buy 10 recipe credits/ })).toBeVisible();
   expect(calls).toEqual([]);
   await expect
     .poll(async () => (await productEvents({ since, name: "import_out_of_credits" })).find((row) => row.user_id === user.id)?.properties)

@@ -6,9 +6,11 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SheetModal } from '@/components/SheetModal';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileBadge } from '@/components/ui/Tile';
+import { Radii } from '@/components/ui/tokens';
 import { useTypography } from '@/hooks/useTypography';
 import { CHROME_MAX_FONT_SCALE, announce } from '@/lib/a11y';
 import { capturePaywallViewed, type PaywallTrigger } from '@/lib/analytics';
+import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useProfile } from '@/hooks/useProfile';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import {
@@ -19,12 +21,18 @@ import {
   purchasesEnabled,
   type CreditPack,
 } from '@/lib/purchases';
+import { formatResetDate, nextFreeReset } from '@shared/lib/freeCreditsReset';
+import { FREE_MONTHLY_EXTRACT_LIMIT } from '@shared/lib/quotas';
 
 interface TokenPurchaseSheetProps {
   visible: boolean;
   onClose: () => void;
   /** Where the person was when the credit sheet opened. */
   trigger?: PaywallTrigger;
+  /**
+   * There are no credits left: the sheet says so first, and when the free ones come back, so it is clear why it opened.
+   */
+  outOfCredits?: boolean;
   /** Refreshes the screen that is showing the balance. */
   onPurchased?: () => void;
 }
@@ -33,9 +41,11 @@ export function TokenPurchaseSheet({
   visible,
   onClose,
   trigger = 'out_of_credits',
+  outOfCredits = false,
   onPurchased,
 }: TokenPurchaseSheetProps) {
   const { t } = useTranslation();
+  const { language } = useLanguagePreference();
   const { colors } = useThemePreference();
   const type = useTypography();
   const { refresh } = useProfile();
@@ -102,12 +112,38 @@ export function TokenPurchaseSheet({
   }
 
   return (
-    <SheetModal trackId="credits.sheet" visible={visible} onClose={onClose} title={t('credits.buyTitle')}>
+    <SheetModal trackId="credits.sheet" visible={visible} onClose={onClose} title={t(outOfCredits ? 'web.credits.outTitle' : 'credits.buyTitle')}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
+        {outOfCredits ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 14,
+              padding: 16,
+              borderRadius: Radii.inner,
+              backgroundColor: colors.accentSoft,
+            }}
+          >
+            <Ionicons
+              name="hourglass-outline"
+              size={26}
+              color={colors.accentText}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+            <Text variant="body" weight="medium" color={colors.accentText} style={{ flex: 1, minWidth: 0 }}>
+              {t('web.credits.outBody', {
+                limit: FREE_MONTHLY_EXTRACT_LIMIT,
+                date: formatResetDate(nextFreeReset(), language),
+              })}
+            </Text>
+          </View>
+        ) : null}
         <Text variant="bodySmall" tone="muted" style={{ marginBottom: 4 }}>
           {t('credits.buyHint')}
         </Text>

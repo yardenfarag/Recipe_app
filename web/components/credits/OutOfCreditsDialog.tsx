@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { formatResetDate, nextFreeReset } from "@shared/lib/freeCreditsReset";
 import { FREE_MONTHLY_EXTRACT_LIMIT } from "@shared/lib/quotas";
 
 import { GetTheAppCard } from "@/components/credits/GetTheAppCard";
@@ -13,7 +14,6 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { capturePaywallViewed } from "@/lib/analytics";
 import { useCreditBalance } from "@/lib/credits/balance";
-import { formatResetDate, nextFreeReset } from "@/lib/credits/format";
 import { useWebSalesOn } from "@/lib/credits/salesSwitch";
 
 /**

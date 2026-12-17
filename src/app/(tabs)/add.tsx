@@ -288,6 +288,8 @@ export default function AddRecipeScreen() {
         limit: FREE_MONTHLY_EXTRACT_LIMIT,
       }),
     });
+    // The pop-up says what to do about it. The banner stays under it for someone who closes it.
+    setCreditsOpen(true);
   }
 
   /** Out of credits: says so right here, and the import never starts. `target`: the link, or null for a photo or PDF. */
@@ -1099,7 +1101,12 @@ export default function AddRecipeScreen() {
       <TokenPurchaseSheet
         visible={creditsOpen}
         onClose={() => setCreditsOpen(false)}
-        onPurchased={() => refreshProfile()}
+        // Once the bought credits are in, it is simply the shop again.
+        outOfCredits={!totalCredits}
+        onPurchased={() => {
+          setBanner((current) => (current?.kind === "credits" ? null : current));
+          void refreshProfile();
+        }}
       />
       <ConfirmDialog
         trackId="snap.partial_import_dialog"

@@ -20,7 +20,8 @@ const tones = {
 
 /**
  * Why the last Snap didn't give a recipe, in the mobile app's words. Errors are announced at once; the rest
- * politely. Out of credits opens the out-of-credits prompt, to buy a pack right here.
+ * politely. Out of credits opens the out-of-credits prompt at once, to buy a pack right here; the banner stays under it
+ * for someone who closes it.
  */
 export function SnapBannerView({
   banner,
@@ -34,7 +35,7 @@ export function SnapBannerView({
 }) {
   const { t } = useTranslation();
   const tone = tones[banner.tone];
-  const [buying, setBuying] = useState(false);
+  const [buying, setBuying] = useState(banner.tone === "credits");
   return (
     <div
       role={banner.tone === "error" ? "alert" : "status"}
