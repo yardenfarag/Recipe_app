@@ -2,7 +2,7 @@
 
 import { Check, Clock } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -20,6 +20,7 @@ import type { RecipeCard } from "@shared/types/recipeCard";
 
 import { useAuth } from "@/components/AuthProvider";
 import { PinchLogo } from "@/components/CookieMark";
+import { useLanguage } from "@/components/LanguageProvider";
 import { RecipeThumb } from "@/components/cookbook/RecipeThumb";
 import { PicksSkeleton } from "@/components/PageSkeletons";
 import { Button } from "@/components/ui/Button";
@@ -44,12 +45,16 @@ export function FirstRecipesPicker() {
   const next = afterOnboardingPath(params.get("next"));
   const { user } = useAuth();
   const userId = user?.id;
+  const { language, ready: languageReady } = useLanguage();
+  const requestRef = useRef(0);
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    if (!userId) return;
+    // The titles come in the app language, so it has to be known first.
+    if (!userId || !languageReady) return;
+    const request = ++requestRef.current;
     setState({ kind: "loading" });
     try {
       if (!(await libraryIsEmpty())) {
@@ -57,7 +62,8 @@ export function FirstRecipesPicker() {
         return;
       }
       const kitchen = await fetchCloudKitchenProfile(userId).catch(() => EMPTY_KITCHEN_PROFILE);
-      const cards = await fetchFirstRecipeChoices(kitchen);
+      const cards = await fetchFirstRecipeChoices(kitchen, language);
+      if (requestRef.current !== request) return;
       // Nothing to offer: no reason to hold anyone here.
       if (cards.length === 0) {
         router.replace(next);
@@ -65,10 +71,11 @@ export function FirstRecipesPicker() {
       }
       setState({ kind: "ready", cards, kitchen });
     } catch (error) {
+      if (requestRef.current !== request) return;
       console.warn("[first-recipes] load failed", error);
       setState({ kind: "error" });
     }
-  }, [next, router, userId]);
+  }, [language, languageReady, next, router, userId]);
 
   useEffect(() => {
     // Loads from the network once the account is known; the result lands in state.
@@ -197,7 +204,7 @@ function PickTile({
         <Check className="h-4 w-4" />
       </span>
       <span className="flex flex-1 flex-col gap-1.5 p-3">
-        <span className="line-clamp-2 text-sm font-bold leading-snug text-text">{card.title}</span>
+        <span className="line-clamp-2 text-sm font-bold leading-snug text-text">{card.display_title ?? card.title}</span>
         <span className="mt-auto flex flex-wrap items-center gap-1.5 text-xs text-muted">
           {fitsDiet ? (
             <span className="rounded-full bg-primary-soft px-2 py-0.5 font-semibold text-primary">{t("firstRecipes.fitsDiet")}</span>

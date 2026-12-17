@@ -71,13 +71,17 @@ export async function libraryIsEmpty(): Promise<boolean> {
   return (count ?? 0) === 0;
 }
 
-/** Reads popular Hub cards (the cook's diets first, as the Hub orders them) and picks the ones to offer. */
-export async function fetchFirstRecipeChoices(kitchen: KitchenProfile): Promise<RecipeCard[]> {
+/**
+ * Reads popular Hub cards (the cook's diets first, as the Hub orders them) and picks the ones to offer. A card written
+ * in another language than `language` (the app's) has its title in it as `display_title`.
+ */
+export async function fetchFirstRecipeChoices(kitchen: KitchenProfile, language: string): Promise<RecipeCard[]> {
   const { cards } = await fetchHubCards({
     sort: 'popular',
     diets: kitchen.diets,
     // Cards with the cook's allergies and dislikes come last, so fewer of the candidates are ruled out below.
     avoid: hubAvoidOf(avoidListOf(kitchen)),
+    language,
     limit: CANDIDATES,
     includeCount: false,
   });
