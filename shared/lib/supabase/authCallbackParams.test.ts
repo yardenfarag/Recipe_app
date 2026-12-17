@@ -38,4 +38,26 @@ describe('parseAuthCallbackParams', () => {
       type: 'recovery',
     });
   });
+
+  // An iPhone can hand the link back with a fragment after the code; the code must come out unchanged.
+  it.each(['#', '#sb=', '#_=_'])('keeps the code intact when the link ends in %s', (ending) => {
+    expect(parseAuthCallbackParams(`pinch://auth-callback?code=abc-123${ending}`).code).toBe('abc-123');
+    expect(parseAuthCallbackParams(`https://pinch-app.io/app/auth-callback?code=abc-123${ending}`).code).toBe('abc-123');
+  });
+
+  it('reads the query and the hash when a link has both', () => {
+    expect(
+      parseAuthCallbackParams('pinch://reset-password?type=recovery#access_token=at&refresh_token=rt&type=other'),
+    ).toEqual({
+      code: undefined,
+      accessToken: 'at',
+      refreshToken: 'rt',
+      tokenHash: undefined,
+      type: 'recovery',
+    });
+  });
+
+  it('returns nothing for text that is not a link', () => {
+    expect(parseAuthCallbackParams('not a link')).toEqual({});
+  });
 });
