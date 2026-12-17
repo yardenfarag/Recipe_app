@@ -254,7 +254,7 @@ test("with no credits an import never starts, and is kept for the admin Logs", a
     .toMatchObject({ mode: "extract", recipe_platform: "facebook" });
 });
 
-test("buying from the out-of-credits prompt opens the checkout, comes back to Snap, and the import then runs", async ({ page }) => {
+test("buying from the out-of-credits prompt opens the checkout, comes back to Snap with the link still there, and the import then runs", async ({ page }) => {
   const user = await createCreditsUser({ freeUsed: 10 });
   const checkouts = await stubCheckout(page);
   await page.goto("/app/auth?mode=signin&next=%2Fadd");
@@ -276,10 +276,11 @@ test("buying from the out-of-credits prompt opens the checkout, comes back to Sn
   await page.getByRole("button", { name: "Great" }).click();
   await expect(prompt).toHaveCount(0);
 
+  // The link they wanted is still there: one click gets the recipe.
+  await expect(linkField(page)).toHaveValue(url);
   const calls = await stubImports(page, {
     "extract-recipe": { body: { status: "full", platform: "web", recipe: importedRecipe("Paid Pasta", { original_url: url }) } },
   });
-  await linkField(page).fill(url);
   await snapButton(page).click();
   await expect(page).toHaveURL(JUST_SAVED);
   await expect(prompt).toHaveCount(0);
