@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { productEvents } from "./activitySeed";
 import { resetLibrary, resetTestUserLanguage } from "./admin";
-import { createCreditsUser } from "./creditsSeed";
+import { createCreditsUser, FAKE_POLAR_CHECKOUT, grantPolarPurchase, stubCheckout } from "./creditsSeed";
 import { stubSaveRecipeEdit } from "./editorSeed";
 import { signInWithPassword } from "./helpers";
 import { importedRecipe, PHOTO_PNG, SOURCE_LINKS, stubImports } from "./snapSeed";
@@ -252,6 +252,38 @@ test("with no credits an import never starts, and is kept for the admin Logs", a
   await expect
     .poll(async () => (await productEvents({ since, name: "import_out_of_credits" })).find((row) => row.user_id === user.id)?.properties)
     .toMatchObject({ mode: "extract", recipe_platform: "facebook" });
+});
+
+test("buying from the out-of-credits prompt opens the checkout, comes back to Snap, and the import then runs", async ({ page }) => {
+  const user = await createCreditsUser({ freeUsed: 10 });
+  const checkouts = await stubCheckout(page);
+  await page.goto("/app/auth?mode=signin&next=%2Fadd");
+  await signInWithPassword(page, user.email, user.password);
+  await expect(page.getByRole("heading", { level: 1, name: "Snap a recipe" })).toBeVisible();
+  const url = SOURCE_LINKS[4].url;
+  await linkField(page).fill(url);
+  await snapButton(page).click();
+
+  const prompt = page.getByRole("dialog", { name: "You’re out of credits" });
+  await prompt.getByRole("button", { name: /^Buy 30 recipe credits/ }).click();
+  await expect(page).toHaveURL(FAKE_POLAR_CHECKOUT);
+  expect(checkouts).toEqual([{ pack_id: "pinch_credits_30", return_url: "http://localhost:3100/app/add" }]);
+
+  // Polar takes the payment and sends the buyer back to Snap.
+  await grantPolarPurchase(user.id, 30);
+  await page.goto("/app/add?checkout_id=chk_e2e_prompt");
+  await expect(page.getByText("30 credits were added to your account.")).toBeVisible();
+  await page.getByRole("button", { name: "Great" }).click();
+  await expect(prompt).toHaveCount(0);
+
+  const calls = await stubImports(page, {
+    "extract-recipe": { body: { status: "full", platform: "web", recipe: importedRecipe("Paid Pasta", { original_url: url }) } },
+  });
+  await linkField(page).fill(url);
+  await snapButton(page).click();
+  await expect(page).toHaveURL(JUST_SAVED);
+  await expect(prompt).toHaveCount(0);
+  expect(calls).toHaveLength(1);
 });
 
 test("a link that is already saved opens the saved recipe, without importing", async ({ page }) => {
