@@ -46,6 +46,7 @@ import { recipeChangesFor } from '@/lib/recipeChanges';
 import { logLibraryFirstShown } from '@/lib/startTiming';
 import { isOwnVersion } from '@shared/lib/ownVersion';
 import { mostlyAtHome } from '@shared/lib/pantry';
+import { isPetTreat } from '@shared/lib/petTreats';
 import {
   applyQuickFilters,
   filterAndSortRecipes,
@@ -196,7 +197,12 @@ export default function HomeScreen() {
   const atHomeOn = quick.includes('atHome');
   const home = useHomeNames(atHomeOn || filtersOpen);
   const isMostlyAtHome = useMemo(
-    () => (home.names ? (mostlyAtHome(home.names) ?? (() => false)) : null),
+    () => {
+      if (!home.names) return null;
+      const atHome = mostlyAtHome(home.names);
+      // "What can I cook now" is about dinner, so a treat for a pet (PIN-243) is never the answer.
+      return (recipe: Recipe) => atHome !== null && !isPetTreat(recipe) && atHome(recipe);
+    },
     [home.names],
   );
 

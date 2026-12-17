@@ -18,6 +18,7 @@ import { RecipeCardsSkeleton } from '@/components/PageSkeletons';
 import { RecipeCard } from '@/components/RecipeCard';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
@@ -25,6 +26,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useCookingHub } from '@/hooks/useCookingHub';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
+import { usePetTreatsAvailable } from '@/hooks/usePetTreats';
 import { useSavedHubCards } from '@/hooks/useSavedHubCards';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
@@ -94,6 +96,7 @@ export default function CookingHubScreen() {
     cards,
     useCallback((err: unknown) => toastSaveFailed(err, t, t('home.saveFailed')), [t]),
   );
+  const treats = usePetTreatsAvailable();
   const openSaved = useCallback((recipeId: string) => router.push(`/recipe/${recipeId}`), []);
 
   const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
@@ -163,7 +166,14 @@ export default function CookingHubScreen() {
         <HomeSearch value={search} onChange={setSearch} placeholder={t('hub.searchPlaceholder')} trackPrefix="hub" />
         <FilterButton count={filterCount} trackId="hub.filter.toggle" onPress={() => setFiltersOpen(true)} />
       </View>
-      <HubChips sort={sort} quick={quick} onPick={pickChip} />
+      <HubChips sort={sort} quick={quick} onPick={pickChip}>
+        {treats ? (
+          // Not a filter (PIN-243): the treats are in none of the Hub's lists, so it opens their own page.
+          <Chip icon="paw-outline" trackId="hub.treats.open" onPress={() => router.push('/hub/treats')}>
+            {t('petTreats.title')}
+          </Chip>
+        ) : null}
+      </HubChips>
 
       {showInlineError ? (
         <Pressable

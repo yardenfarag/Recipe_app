@@ -263,6 +263,17 @@ describe('the file', () => {
     expect(applyQuickFilters(library()?.recipes ?? [], ['ownVersion']).map((row) => row.id)).toEqual(['b', 'c']);
   });
 
+  it('keeps that a recipe is a treat for a pet, so it is never offered as dinner offline (PIN-243)', async () => {
+    keep([recipe('a'), recipe('b', { treat_for: ['dog'] })]);
+    rememberRecipe(ME, recipe('b', { treat_for: ['dog'] }));
+    patchSavedRecipe(ME, 'b', { is_favorite: true });
+    await saveNow();
+    queryClient.clear();
+    await persistQueryClientRestore(options);
+    expect(library()?.recipes.map((row) => row.treat_for ?? null)).toEqual([null, ['dog']]);
+    expect(savedRecipe(ME, 'b')?.treat_for).toEqual(['dog']);
+  });
+
   it('is gone after signing out', async () => {
     keep([recipe('a')]);
     await saveNow();

@@ -81,6 +81,23 @@ describe('OnboardingPager', () => {
     expect(state.persist).toHaveBeenCalledWith(expect.objectContaining({ tweaks: [{ kind: 'less', food: 'salt' }] }));
   });
 
+  it('takes a pet as something picked on the avoid step, with none chosen in advance', async () => {
+    await open(EMPTY_KITCHEN_PROFILE);
+    expect(await screen.findByText('Any pets?')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Dog' }).props.accessibilityState).toMatchObject({ checked: false });
+    await fireEvent.press(screen.getByText('Cat'));
+    expect(state.persist).toHaveBeenCalledWith(expect.objectContaining({ pets: ['cat'] }));
+  });
+
+  it('does not ask a cook who only has a pet whether to fit every recipe', async () => {
+    await open({ ...EMPTY_KITCHEN_PROFILE, pets: ['dog'] });
+    expect(await screen.findByRole('checkbox', { name: 'Dog', checked: true })).toBeTruthy();
+    expect(screen.queryByText('No allergies or dislikes')).toBeNull();
+    await fireEvent.press(screen.getByText('Continue'));
+    expect(screen.getByText('See a recipe become yours')).toBeTruthy();
+    expect(screen.queryByText('Make every recipe yours?')).toBeNull();
+  });
+
   it('asks a cook with a diet', async () => {
     await open({ ...EMPTY_KITCHEN_PROFILE, diets: ['vegan'] });
     await fireEvent.press(await screen.findByText('No allergies or dislikes'));

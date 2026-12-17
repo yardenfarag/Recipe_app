@@ -98,7 +98,7 @@ export default function HubRecipeScreen() {
     };
   }, [attempt, id, language, languageReady, session?.user]);
 
-  const recipe = useMemo(() => (card ? recipeCardToExtracted(card) : null), [card]);
+  const recipe = useMemo(() => (card ? { ...recipeCardToExtracted(card), treat_for: card.treat_for } : null), [card]);
   // Units in the app language and the card's own grams/spoons, as a saved recipe's cached translation is shown.
   const localized = useMemo(
     () => (recipe && translation ? cachedTranslationContent(recipe, translation.language, translation.content) : null),

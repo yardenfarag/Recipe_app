@@ -132,3 +132,19 @@ describe('the fade', () => {
     expect(colours()).toContain(ThemePacks.mist.dark.background);
   });
 });
+
+describe('a treat for a pet (PIN-243)', () => {
+  const treat = { id: 'r2', title: 'Biscuits', treat_for: ['dog', 'cat'], own_version: true, ingredients: [], instructions: [] } as unknown as Recipe;
+
+  it.each(['card', 'row'] as const)('says for which on the %s, in place of "Your version", and reads it out', async (variant) => {
+    await render(<RecipeCard recipe={treat} variant={variant} onPress={vi.fn()} />);
+    expect(screen.getByText('For dogs and cats', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('Your version', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByLabelText(/^Biscuits, For dogs and cats/)).toBeTruthy();
+  });
+
+  it('says nothing about pets on food for people', async () => {
+    await render(<RecipeCard recipe={{ ...treat, treat_for: null }} onPress={vi.fn()} />);
+    expect(screen.queryByText(/For (dogs|cats)/)).toBeNull();
+  });
+});

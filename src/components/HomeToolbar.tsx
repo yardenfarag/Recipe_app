@@ -301,10 +301,13 @@ export function HubChips({
   sort,
   quick,
   onPick,
+  children,
 }: {
   sort: HubSort;
   quick: HubQuickFilter[];
   onPick: (chip: HubChip) => void;
+  /** After the filters: a chip that opens a page of its own. */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const current = hubChipOf({ sort, quick });
@@ -315,6 +318,7 @@ export function HubChips({
           {t(`home.chip.${chip}`)}
         </Chip>
       ))}
+      {children}
     </ChipRow>
   );
 }

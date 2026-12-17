@@ -12,6 +12,7 @@ import { RemixTakeDetail } from '@/components/remix/RemixTakeDetail';
 import { RemixTakesList } from '@/components/remix/RemixTakesList';
 import { TextInput } from '@/components/text-input';
 import { Text as KitText } from '@/components/ui/Text';
+import type { IconName } from '@/components/ui/tokens';
 import { useAfterSheetDismiss } from '@/hooks/useAfterSheetDismiss';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
@@ -24,7 +25,7 @@ import { logTap } from '@/lib/interactionLog';
 import { fitInstruction } from '@shared/lib/avoidList';
 import { displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
 import { RECIPE_REMIX_LIMIT } from '@shared/lib/quotas';
-import { RECIPE_VARIANTS, RecipeVariantKey } from '@shared/lib/recipeVariants';
+import { PET_VARIANTS, petOfVariant, RECIPE_VARIANTS, RecipeVariantKey } from '@shared/lib/recipeVariants';
 import { clearRemixJob, getRemixJob, startRemixJob } from '@shared/lib/remixJobs';
 import { remixStatusLines } from '@shared/lib/snapProgress';
 import {
@@ -105,7 +106,7 @@ export function RecipeVariantModal({
   const { t } = useTranslation();
   const { language: appLanguage } = useLanguagePreference();
   const { colors } = useThemePreference();
-  const { chevronForward, textAlign } = useRtl();
+  const { textAlign } = useRtl();
   const { user } = useAuth();
   const job = useRemixJob(jobKey);
   const [instruction, setInstruction] = useState('');
@@ -118,6 +119,9 @@ export function RecipeVariantModal({
     job?.status === 'done' ? job.takes : job?.status === 'running' && job.takes.length > 0 ? job.takes : null;
   const moreComing = job?.status === 'running';
   const openTake = takes?.find((take) => take.id === openTakeId) ?? null;
+  // A take for a pet always comes with its own reminder, next to the one about labels.
+  const forPet = petOfVariant(job?.request.variant) !== null;
+  const takeNotice = [notice, forPet ? t('pets.remixNote') : null].filter(Boolean).join('\n') || undefined;
 
   function startRemix(variant: RecipeVariantKey, instructionToSend: string | undefined, kitchenFix: boolean, note?: string) {
     if (!user) {
@@ -309,7 +313,7 @@ export function RecipeVariantModal({
             take={openTake}
             original={{ ingredients, instructions }}
             formatAmount={formatAmount}
-            notice={notice}
+            notice={takeNotice}
             single={takes.length === 1 && !takes[0].name}
             onUse={() => handleUse(openTake)}
             onBack={() => handleOpenTake(null)}
@@ -322,7 +326,7 @@ export function RecipeVariantModal({
             takes={takes}
             pending={moreComing}
             reveal={reveal}
-            notice={notice}
+            notice={takeNotice}
             onOpen={handleOpenTake}
             onUse={handleUse}
             onPickDifferent={handlePickDifferent}
@@ -399,39 +403,49 @@ export function RecipeVariantModal({
               </Text>
             </Pressable>
 
-            {RECIPE_VARIANTS.filter((option) => option.key !== 'custom').map((option) => (
-              <Pressable
-                key={option.key}
-                trackId={`recipe.remix.${option.key}`}
-                onPress={() => handleSelectVariant(option.key)}
-                accessibilityRole="button"
-                className="mb-3 flex-row items-center gap-3.5 rounded-3xl border p-4 active:opacity-90"
-                style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-              >
-                <View
-                  className="h-11 w-11 items-center justify-center rounded-2xl"
-                  style={{ backgroundColor: colors.primarySoft }}
-                >
-                  <Ionicons
-                    name={option.icon as keyof typeof Ionicons.glyphMap}
-                    size={22}
-                    color={colors.primary}
-                  />
-                </View>
-                <View className="flex-1">
-                  <Text className="text-base font-bold" style={{ color: colors.text }}>
-                    {t(`recipe.variants.${option.key}.label`)}
-                  </Text>
-                  <Text className="mt-0.5 text-sm" style={{ color: colors.textSecondary }}>
-                    {t(`recipe.variants.${option.key}.description`)}
-                  </Text>
-                </View>
-                <Ionicons name={chevronForward} size={18} color={colors.textSecondary} />
-              </Pressable>
+            {RECIPE_VARIANTS.map((option) => (
+              <VariantRow key={option.key} variant={option.key} icon={option.icon as IconName} onPress={() => handleSelectVariant(option.key)} />
+            ))}
+
+            {/* Not a diet: a version to share with a pet, so it has its own heading, after the cook's own (PIN-242). */}
+            <Text accessibilityRole="header" className="mb-2 mt-3 text-sm font-semibold" style={{ color: colors.text }}>
+              {t('pets.remixTitle')}
+            </Text>
+            {PET_VARIANTS.map((option) => (
+              <VariantRow key={option.key} variant={option.key} icon="paw-outline" onPress={() => handleSelectVariant(option.key)} />
             ))}
           </>
         ) : null}
       </ScrollView>
     </SheetModal>
+  );
+}
+
+/** One remix to pick: its icon, name and what it does. */
+function VariantRow({ variant, icon, onPress }: { variant: RecipeVariantKey; icon: IconName; onPress: () => void }) {
+  const { t } = useTranslation();
+  const { colors } = useThemePreference();
+  const { chevronForward } = useRtl();
+  return (
+    <Pressable
+      trackId={`recipe.remix.${variant}`}
+      onPress={onPress}
+      accessibilityRole="button"
+      className="mb-3 flex-row items-center gap-3.5 rounded-3xl border p-4 active:opacity-90"
+      style={{ borderColor: colors.border, backgroundColor: colors.surface }}
+    >
+      <View className="h-11 w-11 items-center justify-center rounded-2xl" style={{ backgroundColor: colors.primarySoft }}>
+        <Ionicons name={icon} size={22} color={colors.primary} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-base font-bold" style={{ color: colors.text }}>
+          {t(`recipe.variants.${variant}.label`)}
+        </Text>
+        <Text className="mt-0.5 text-sm" style={{ color: colors.textSecondary }}>
+          {t(`recipe.variants.${variant}.description`)}
+        </Text>
+      </View>
+      <Ionicons name={chevronForward} size={18} color={colors.textSecondary} />
+    </Pressable>
   );
 }

@@ -392,3 +392,38 @@ describe('RecipeVariantModal: takes as they arrive (PIN-206)', () => {
     expect(onApply).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('RecipeVariantModal: to share with a pet (PIN-242)', () => {
+  const note = /For a pet this is a small treat, not a meal/;
+
+  it('has the pet remixes last, under their own heading', async () => {
+    await render(sheet(true));
+    const labels = screen.getAllByText(/^(Vegan|Kosher|To share with a pet|Dog-friendly|Cat-friendly)$/).map((text) => text.props.children);
+    expect(labels).toEqual(['Vegan', 'Kosher', 'To share with a pet', 'Dog-friendly', 'Cat-friendly']);
+    expect(screen.getByRole('header', { name: 'To share with a pet' })).toBeTruthy();
+  });
+
+  it('shows the note about pets with the takes and with the open one, next to the one about labels', async () => {
+    await render(sheet(true, { notice: 'Always check labels.', allergyInstruction: 'No nuts.' }));
+    await fireEvent.press(screen.getByText('Dog-friendly'));
+    expect(h.transformRecipe.mock.calls[0][0]).toBe('dog_friendly');
+    expect(h.transformRecipe.mock.calls[0][2]).toBe('No nuts.');
+    await answerWith(answer);
+    expect(screen.getByText(note)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('remix-take-t2'));
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(screen.getByText(/Always check labels\./)).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Use this one'));
+    await act(async () => h.dismiss.current?.());
+    expect(onApply).toHaveBeenCalledWith(takes[1].recipe, 'dog_friendly', { kitchenFix: false });
+  });
+
+  it('says nothing about pets with another remix', async () => {
+    await render(sheet(true));
+    await fireEvent.press(screen.getByText('Vegan'));
+    await answerWith(answer);
+    await fireEvent.press(screen.getByTestId('remix-take-t1'));
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});
