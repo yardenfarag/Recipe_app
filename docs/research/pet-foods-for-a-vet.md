@@ -2,7 +2,7 @@
 
 Pinch is a recipe app for people. It uses the list below in three ways:
 
-- **A warning.** A cook who says they have a dog or a cat sees a line such as "Not for dogs: onion, garlic" when a recipe's ingredient list names one of these foods, whatever the amount. Pinch never says a recipe is safe. When it finds nothing, it shows nothing.
+- **A warning.** A cook who says they have a dog or a cat sees a line such as "Not for dogs: onion, garlic" when a recipe's ingredient list names one of these foods, whatever the amount. Pinch never says a recipe is safe. When it finds nothing, it says "Nothing from our 'bad for dogs' list found", and that it can miss an ingredient and doesn't check for bones, raw dough or salt.
 - **"Dog-friendly" and "cat-friendly" versions.** Pinch can rewrite a recipe so a cook can share a little of it. The new version may not have any food on the list. It says it is a small treat, not a meal.
 - **Homemade treats for dogs and cats.** Pinch lists recipes for pet treats that people posted online. A treat with a food on the list for its pet is left out.
 

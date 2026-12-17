@@ -885,6 +885,12 @@ export default {
     "foundIn": "Found in: {{ingredients}}",
     "checkLabels": "Often has onion or garlic, so check the label: {{ingredients}}",
     "canMiss": "Pinch can miss an ingredient. Always check yourself.",
+    "nothingFound": {
+      "dog": "Nothing from our “bad for dogs” list found.",
+      "cat": "Nothing from our “bad for cats” list found.",
+      "both": "Nothing from our “bad for dogs and cats” list found."
+    },
+    "notChecked": "Pinch can miss an ingredient, and it doesn't check for bones, raw dough or salt. Always check yourself.",
     "foods": {
       "onion": "onion",
       "garlic": "garlic",

@@ -145,6 +145,17 @@ describe("RecipeNotices", () => {
     expect(warning.outerHTML).not.toContain("danger");
   });
 
+  it("says when nothing was found, and what isn't checked; never next to a warning (PIN-241)", () => {
+    const { unmount } = wrap(<RecipeNotices display={displayOf()} avoid={null} petsClear="dog" />);
+    expect(Array.from(screen.getByTestId("pet-nothing-found").querySelectorAll("p")).map((line) => line.textContent)).toEqual([
+      i18n.t("pets.nothingFound.dog"),
+      i18n.t("pets.notChecked"),
+    ]);
+    unmount();
+    wrap(<RecipeNotices display={displayOf()} avoid={null} pets={onion} petsClear="both" />);
+    expect(screen.queryByTestId("pet-nothing-found")).toBeNull();
+  });
+
   it("with only a label to check, says just that", () => {
     wrap(<RecipeNotices display={displayOf()} avoid={null} pets={{ lines: [], ingredients: [], checkLabels: ["stock cube"] }} />);
     expect(screen.getByTestId("pet-warning").querySelectorAll("p")).toHaveLength(2);

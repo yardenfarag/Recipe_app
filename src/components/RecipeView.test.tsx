@@ -1202,6 +1202,25 @@ describe('RecipeView: food that is bad for the cook’s pets (PIN-241)', () => {
     expect(h.texts).toContain('pets.checkLabels');
     expect(h.texts).not.toContain('pets.foundIn');
   });
+
+  it('says when it found nothing, and what it does not check, only to a cook with a pet', async () => {
+    const plain = { ...withOnion, ingredients: [{ name: 'rice', quantity: 1, unit: 'cup' }] } as unknown as Recipe;
+    await open({ recipe: plain, translated: false });
+    expect(h.notices['pet-nothing-found']).toBeUndefined();
+    h.kitchen.pets = ['dog'];
+    await open({ recipe: plain, translated: false });
+    expect(h.notices['pet-nothing-found']).toMatchObject({ title: 'pets.nothingFound.dog' });
+    expect(h.notices['pet-warning']).toBeUndefined();
+    expect(h.texts).toContain('pets.notChecked');
+  });
+
+  it('does not say it on an import that missed details, or on a treat for a pet', async () => {
+    h.kitchen.pets = ['dog'];
+    const ingredients = [{ name: 'rice', quantity: 1, unit: 'cup' }];
+    await open({ recipe: { ...withOnion, ingredients, extraction_status: 'partial' } as unknown as Recipe, translated: false });
+    await open({ recipe: { ...withOnion, ingredients, treat_for: ['dog'] } as unknown as Recipe, translated: false });
+    expect(h.notices['pet-nothing-found']).toBeUndefined();
+  });
 });
 
 describe('RecipeView: the offer after a pet remix (PIN-241)', () => {

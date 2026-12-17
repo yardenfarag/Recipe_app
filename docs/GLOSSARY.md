@@ -37,7 +37,7 @@ A platform's own mark that a post was made with AI. Pinch shows "Made with AI" o
 _Avoid_: Fake, not real, AI recipe
 
 **Pet warning**:
-The line on a recipe naming the foods in it that are bad for the cook's dog or cat ("Not for dogs: onion, garlic"). Shown only to a cook who said they have that pet. Nothing found shows nothing (ADR 044).
+The line on a recipe naming the foods in it that are bad for the cook's dog or cat ("Not for dogs: onion, garlic"). Shown only to a cook who said they have that pet. When nothing is found it says only that, and what Pinch doesn't check (ADR 044).
 _Avoid_: Dog-safe, pet-safe, "safe for pets", pet diet
 
 **Check the label**:

@@ -61,6 +61,13 @@ test("a recipe warns about the dog only once the cook says they have one", async
   const warning = page.getByTestId("pet-warning");
   await expect(warning).toContainText("onion");
   await expect(warning).toContainText("chicken stock");
+  await expect(page.getByTestId("pet-nothing-found")).toHaveCount(0);
+
+  // With nothing on the list in it, the recipe says only that.
+  const [rice] = await resetLibrary([{ ...SOUP, title: "Carrot rice", ingredients: [{ name: "rice", quantity: 1, unit: "cup" }, { name: "carrots", quantity: 2, unit: "" }] }]);
+  await page.goto(`/app/recipe/${rice}`);
+  await expect(page.getByTestId("pet-nothing-found")).toContainText("Nothing from our “bad for dogs” list found.");
+  await expect(warning).toHaveCount(0);
 });
 
 test("treats have their own page in the Hub, stay out of its list, and stay treats in the Library", async ({ page }) => {

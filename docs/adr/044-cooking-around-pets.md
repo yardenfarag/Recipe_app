@@ -14,7 +14,8 @@ A rough keyword count on the Hub on 2026-12-17 found onion or garlic in about 64
 
 ### The warning and the remixes (PIN-241)
 
-- **A warning, not a "safe" tag.** "Not for dogs: onion, garlic" names only what was found. When nothing is found the recipe shows nothing, because a word list can miss a food, and a wrong "safe" could kill a pet. A tag would also sit on only about one recipe in five.
+- **A warning, not a "safe" tag.** "Not for dogs: onion, garlic" names only what was found. A word list can miss a food, and a wrong "safe" could kill a pet, so no recipe is ever called safe or friendly. A tag would also sit on only about one recipe in five.
+- **Nothing found says only that** (added 2026-12-17). It used to show nothing, and a cook who had turned the warning on couldn't tell "checked" from "not checked". Now: "Nothing from our 'bad for dogs' list found", with what Pinch can miss and doesn't check (bones, raw dough, salt). It stays away when the list can't tell: an import that missed details, or ingredients in a language the lists don't have.
 - **Off until the cook asks.** Pets are an optional question in onboarding and a choice in Settings → Recipe. A cook who picked a pet remix is offered it too. Someone who never says they have a pet sees no warning.
 - **A pet is not a diet.** `pets` is in the kitchen profile, but it never changes a recipe. It isn't in what the AI is told about the cook, and "Make every recipe mine" ignores it. The people at the table still want the onion.
 - **Word lists decide, not a model.** `shared/lib/petFoods.ts` has the foods in five languages, in the format of the avoid list, with more than 700 test cases in `petFoods.cases.json`. The check runs on the device, costs nothing and gives the same answer every time. The server has an exact copy (`remixPetFoods.ts`), and a test fails when the two differ.

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { findAvoidMatches } from "@shared/lib/avoidList";
 import { displayStepText } from "@shared/lib/displayStepText";
-import { petWarning } from "@shared/lib/pets";
+import { petsNothingFoundFor, petWarning } from "@shared/lib/pets";
 import { isPetTreat } from "@shared/lib/petTreats";
 import { SNAP_REVEAL } from "@shared/lib/snapReveal";
 import { startingServings } from "@shared/lib/startingServings";
@@ -104,6 +104,10 @@ export function RecipeView({
   const names = useMemo(() => display.ingredients.map((ingredient) => ingredient.name), [display.ingredients]);
   const avoid = useMemo(() => (profile && !treat ? findAvoidMatches(names, profile) : null), [names, profile, treat]);
   const pets = useMemo(() => petWarning(names, profile?.pets), [names, profile?.pets]);
+  // Nothing bad for their pets was found. A treat for a pet has its own note.
+  const petsClear = treat
+    ? null
+    : petsNothingFoundFor({ names, language: display.contentLanguage, partial: display.recipe.extraction_status === "partial" }, profile?.pets);
   const choices = { servings: servings ?? opensAt, onServingsChange: setServings, system, onSystemChange: setSystem };
 
   // What the cook ticked as already at home, for this visit. Shared by the card and the phone's "add to my list".
@@ -212,7 +216,7 @@ export function RecipeView({
       />
       <RevealHeadGroup>
       {/* What the cook must know (allergies first) comes before the tools that change the recipe. */}
-      <RecipeNotices display={display} avoid={avoid} pets={pets} languageToggle={languageToggle} />
+      <RecipeNotices display={display} avoid={avoid} pets={pets} petsClear={petsClear} languageToggle={languageToggle} />
       {readOnly ? null : <RecipeActionsSlot display={display} servings={choices.servings} />}
       <RecipeAppliancesSection display={display} system={system} servings={choices.servings} />
 

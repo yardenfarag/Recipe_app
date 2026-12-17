@@ -252,7 +252,7 @@ Session lives in AsyncStorage via the Supabase client. Profile row is created by
 **Flow:**
 
 1. Say which pets you have, in onboarding or in Settings → Recipe. Without it, nothing below shows a warning
-2. A recipe with a food that is bad for them says so: "Not for dogs: onion, garlic". Nothing found shows nothing, never "safe"
+2. A recipe with a food that is bad for them says so: "Not for dogs: onion, garlic". With nothing found it says "Nothing from our 'bad for dogs' list found", never "safe"
 3. **Dog-friendly** and **Cat-friendly** are in the remix list. Each is a small treat, not a meal
 4. **Treats for dogs and cats** in the Hub has the homemade treats. They stay out of the meal plan, event menus and the rest of the Hub
 
