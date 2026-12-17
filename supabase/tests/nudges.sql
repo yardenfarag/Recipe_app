@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 -- Nudges (migration 20261122191000_nudges): who is due, push token ownership, unsubscribe, grants.
 -- Times are relative to a fixed "now" after the launch date, passed as p_now.
@@ -59,6 +59,23 @@ select is(
   row('10000000-0000-4000-8000-00000000d003', 'Lemon pasta', null::text)::text,
   'day3 goes to a saver who cooked nothing, naming their newest recipe'
 );
+
+-- A treat for a pet (PIN-243) is never the recipe to cook, even as the newest one.
+insert into public.recipes (user_id, title, ingredients, instructions, created_at, treat_for)
+values ('10000000-0000-4000-8000-00000000d003', 'Dog biscuits', '[{"name":"oats","quantity":1,"unit":""}]', '[{"step":1,"text":"Bake"}]', now() + interval '2 minutes', array['dog']);
+select is(
+  (select recipe_title from public.nudge_candidates('day3', 200, timestamptz '2026-12-01 12:00+00')
+   where user_id = '10000000-0000-4000-8000-00000000d003'),
+  'Lemon pasta', 'day3 passes over a newer treat'
+);
+-- With only treats saved there is nothing to name. Put back after.
+update public.recipes set treat_for = array['dog'] where user_id = '10000000-0000-4000-8000-00000000d003';
+select is(
+  (select count(*)::int from public.nudge_candidates('day3', 200, timestamptz '2026-12-01 12:00+00')
+   where user_id = '10000000-0000-4000-8000-00000000d003'),
+  0, 'day3 skips a cook who saved only treats'
+);
+update public.recipes set treat_for = null where user_id = '10000000-0000-4000-8000-00000000d003' and title <> 'Dog biscuits';
 
 select is(
   (select count(*)::int from public.nudge_candidates('day1', 200, timestamptz '2026-12-03 12:00+00')

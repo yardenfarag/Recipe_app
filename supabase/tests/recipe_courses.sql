@@ -99,8 +99,8 @@ select is((select diets from public.recipes where id = '20000000-0000-4000-8000-
 select is(public.remember_recipe_labels('10000000-0000-4000-8000-0000000c0001', '[{"name":"leeks","quantity":1,"unit":""}]'), 0,
           'nothing to remember: nothing happens');
 select ok(
-  not has_function_privilege('authenticated', 'public.remember_recipe_labels(uuid, jsonb, text[], text[])', 'execute')
-  and not has_function_privilege('anon', 'public.remember_recipe_labels(uuid, jsonb, text[], text[])', 'execute'),
+  not has_function_privilege('authenticated', 'public.remember_recipe_labels(uuid, jsonb, text[], text[], text[])', 'execute')
+  and not has_function_privilege('anon', 'public.remember_recipe_labels(uuid, jsonb, text[], text[], text[])', 'execute'),
   'only the server labels recipes'
 );
 

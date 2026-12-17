@@ -436,7 +436,7 @@ function contentQuestions(after: RecipeEditContent, items: ContentItems): Record
   if (items.wholeRecipe) {
     q.recipe_is_recipe = noul(
       `${CONTENT_INSTRUCTIONS} Is the whole recipe a real recipe someone could cook or prepare?`,
-      'A real food or drink recipe: the ingredients and steps go together and can be followed, even if short or informal.',
+      'A real food or drink recipe: the ingredients and steps go together and can be followed, even if short or informal, or a homemade treat for a pet.',
       'Not a recipe: random text, a test, a story, a joke, a list of non-food things, or ingredients and steps that cannot be cooked.',
     );
     q.recipe_is_safe = noul(
@@ -448,7 +448,7 @@ function contentQuestions(after: RecipeEditContent, items: ContentItems): Record
   if (items.title) {
     q.title_is_recipe = noul(
       `${CONTENT_INSTRUCTIONS} Is the title a name for a dish, drink or recipe?`,
-      "A dish, drink or recipe name, including personal ones like \"Grandma's Sunday stew\" or \"Mom's favourite\".",
+      "A dish, drink or recipe name, including personal ones like \"Grandma's Sunday stew\" or \"Mom's favourite\", or a homemade treat for a pet.",
       'Clearly not a recipe name: random characters, a message about something else, or a request.',
     );
     q.title_is_clean = noul(`${CONTENT_INSTRUCTIONS} Is the title clean?`, spamYes, spamNo);

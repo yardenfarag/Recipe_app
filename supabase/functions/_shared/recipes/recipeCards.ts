@@ -26,6 +26,7 @@ import { deriveRecipeDiets, type DietsRecipeInput } from './enrich/recipeDiets.t
 import { logUsageEvent } from '../core/usageLog.ts';
 import { fitNutrition } from './recipeLimits.ts';
 import { nutritionFitsCalories } from './nutrition.ts';
+import { badForPets, type PetKey, readTreatFor, soundsLikePetTreat, treatForOf, treatTags } from './petTreats.ts';
 import { drawRecipeImage, type DrawRecipeImageResult, type RecipeImageInput } from './recipeImage.ts';
 
 /** Pinterest is left out on purpose (ADR 029). */
@@ -58,6 +59,8 @@ export interface HubRecipeSnapshot {
   appliances?: unknown;
   /** PIN-231: what looks wrong in it, from the card's own check. null = not checked. */
   check_notes?: unknown;
+  /** PIN-243: the pets a card's treat is for, null = food for people. Never read when publishing: the check says it. */
+  treat_for?: PetKey[] | null;
 }
 
 export function isHubPlatform(value: string | null | undefined): value is HubPlatform {
@@ -134,6 +137,12 @@ export type HubSkipReason =
   | 'moderation_rejected'
   /** The moderation check couldn't run, so the card stays private. */
   | 'moderation_failed'
+  /** Made for an animal the Hub has no place for (PIN-243). */
+  | 'other_animals'
+  /** The check says it is for people, its title or tags say it is for a pet. Not stored, so the link isn't blocked. */
+  | 'maybe_pet_treat'
+  /** A treat with a food that is bad for its pet. */
+  | 'bad_for_pet'
   | 'db_error';
 
 /** The first rule the recipe breaks, or null when it may be published. */
@@ -182,6 +191,7 @@ export function hubCardToExtractRecipe(card: Record<string, unknown>): HubRecipe
     source_language: typeof card.source_language === 'string' ? card.source_language : 'en',
     appliances: recipeAppliancesOf(card),
     check_notes: Array.isArray(card.check_notes) ? card.check_notes : null,
+    treat_for: readTreatFor(card.treat_for),
   };
 }
 
@@ -232,7 +242,7 @@ export function hubImageUrl(platform: HubPlatform, imageUrl: string | null | und
  *   appliances or nutrition it was missing);
  * - `skipped`: no public card, for `reason`.
  * `needsDiets` says the card's diets and foods still need checking (PIN-83, PIN-180), `needsCourses` the same for
- * its courses (PIN-224).
+ * its courses (PIN-224). `treatFor` says which pets it is a treat for, when it is one (PIN-243); it has no courses then.
  */
 export type HubPublishDecision =
   | {
@@ -240,8 +250,9 @@ export type HubPublishDecision =
     cardId: string;
     canonicalKey: string;
     needsDiets: true;
-    needsCourses: true;
+    needsCourses: boolean;
     replaced: boolean;
+    treatFor?: PetKey[];
   }
   | {
     status: 'existing';
@@ -250,18 +261,23 @@ export type HubPublishDecision =
     needsDiets: boolean;
     needsCourses: boolean;
     filled: string[];
+    treatFor?: PetKey[];
   }
   | {
     status: 'skipped';
     reason: HubSkipReason;
     canonicalKey?: string;
     moderationReason?: ModerationReason;
+    treatFor?: PetKey[];
   };
 
 const skip = (
   reason: HubSkipReason,
-  extra: { canonicalKey?: string; moderationReason?: ModerationReason } = {},
+  extra: { canonicalKey?: string; moderationReason?: ModerationReason; treatFor?: PetKey[] } = {},
 ): HubPublishDecision => ({ status: 'skipped', reason, ...extra });
+
+/** A decision's `treatFor`, left out for food for people. */
+const ofTreat = (treatFor: PetKey[] | null): { treatFor?: PetKey[] } => (treatFor ? { treatFor } : {});
 
 export interface PublishOptions {
   /** For the usage row of the moderation call. */
@@ -277,6 +293,7 @@ export interface PublishOptions {
  * breaks a rule in hubSkipReason, the link isn't a plain public page, the card is hidden, the
  * moderation check rejected the recipe, or the check couldn't run. Only a new card (or one
  * replacing a partial card) is checked; an existing full card's text never changes here.
+ * A treat for a pet is published as one (PIN-243), unless it has a food that is bad for that pet.
  */
 export async function publishRecipeCard(
   admin: Db,
@@ -322,11 +339,14 @@ export async function publishRecipeCard(
     source_language: recipe.source_language ?? 'en',
     appliances: toJson(recipe.appliances ?? null),
     updated_at: new Date().toISOString(),
+    treat_for: null as PetKey[] | null,
   };
+  /** What a treat's card has besides: no diet and no course, so nothing that picks food for people takes it. */
+  const treatLabels: { diets?: string[]; courses?: string[] } = {};
 
   const { data: existing, error: existingError } = await admin
     .from('recipe_cards')
-    .select('id, extraction_status, image_url, image_generated, appliances, calories, nutrition, diets, contains, courses, ai_label, hidden_at')
+    .select('id, extraction_status, image_url, image_generated, appliances, calories, nutrition, diets, contains, courses, ai_label, treat_for, hidden_at')
     .eq('canonical_key', key)
     .maybeSingle();
 
@@ -334,21 +354,34 @@ export async function publishRecipeCard(
     console.error('[recipe-cards] existing lookup failed', existingError);
     return skip('db_error', { canonicalKey: key });
   }
+  const existingTreat = ofTreat(readTreatFor(existing?.treat_for));
   // Hidden by moderation or an admin: it stays as it is until an admin restores it.
-  if (existing?.hidden_at) return skip('card_hidden', { canonicalKey: key });
+  if (existing?.hidden_at) return skip('card_hidden', { canonicalKey: key, ...existingTreat });
 
   const shouldReplace = Boolean(existing) && existing?.extraction_status !== 'full';
   if (!existing || shouldReplace) {
     const review = await reviewForHub(admin, recipe, key, options);
     if (review.verdict === 'error') return skip('moderation_failed', { canonicalKey: key });
+    const treatFor = treatForOf(review.madeFor);
+    if (treatFor) {
+      row.treat_for = treatFor;
+      row.tags = treatTags(recipe.tags);
+      treatLabels.diets = [];
+      treatLabels.courses = [];
+    }
     if (review.verdict === 'reject') {
       // Keep the rejected card, hidden, so an admin can look at it and the link stays blocked.
       const hidden = { hidden_at: row.updated_at, hidden_reason: `moderation:${review.reason}` };
       const { error } = existing
-        ? await admin.from('recipe_cards').update(hidden).eq('id', existing.id)
-        : await admin.from('recipe_cards').insert({ ...row, ...hidden });
+        ? await admin.from('recipe_cards').update({ ...hidden, treat_for: treatFor }).eq('id', existing.id)
+        : await admin.from('recipe_cards').insert({ ...row, ...treatLabels, ...hidden });
       if (error) console.error('[recipe-cards] could not store the rejected card', error);
-      return skip('moderation_rejected', { canonicalKey: key, moderationReason: review.reason });
+      return skip('moderation_rejected', { canonicalKey: key, moderationReason: review.reason, ...ofTreat(treatFor) });
+    }
+    if (review.madeFor === 'other_animals') return skip('other_animals', { canonicalKey: key });
+    if (!treatFor && soundsLikePetTreat(recipe)) return skip('maybe_pet_treat', { canonicalKey: key });
+    if (treatFor && badForPets(treatFor, recipe.ingredients).length > 0) {
+      return skip('bad_for_pet', { canonicalKey: key, treatFor });
     }
   }
 
@@ -368,7 +401,7 @@ export async function publishRecipeCard(
   }
 
   if (!existing) {
-    const { data: inserted, error } = await admin.from('recipe_cards').insert(row).select('id').single();
+    const { data: inserted, error } = await admin.from('recipe_cards').insert({ ...row, ...treatLabels }).select('id').single();
     if (error) {
       console.error('[recipe-cards] insert failed', error);
       return skip('db_error', { canonicalKey: key });
@@ -378,8 +411,9 @@ export async function publishRecipeCard(
       cardId: inserted.id as string,
       canonicalKey: key,
       needsDiets: true,
-      needsCourses: true,
+      needsCourses: row.treat_for === null,
       replaced: false,
+      ...ofTreat(row.treat_for),
     };
   }
 
@@ -405,8 +439,16 @@ export async function publishRecipeCard(
     ...(shouldFillAiLabel ? ['ai_label'] : []),
   ];
   const decision: HubPublishDecision = shouldReplace
-    ? { status: 'published', cardId, canonicalKey: key, needsDiets: true, needsCourses: true, replaced: true }
-    : { status: 'existing', cardId, canonicalKey: key, needsDiets, needsCourses, filled };
+    ? {
+      status: 'published',
+      cardId,
+      canonicalKey: key,
+      needsDiets: true,
+      needsCourses: row.treat_for === null,
+      replaced: true,
+      ...ofTreat(row.treat_for),
+    }
+    : { status: 'existing', cardId, canonicalKey: key, needsDiets, needsCourses, filled, ...existingTreat };
   if (!shouldReplace && filled.length === 0) return decision;
 
   const fill: TablesUpdate<'recipe_cards'> = { updated_at: row.updated_at };
@@ -421,13 +463,13 @@ export async function publishRecipeCard(
   // New content means the old diet and course checks no longer apply.
   const { error } = await admin
     .from('recipe_cards')
-    .update(shouldReplace ? { ...row, diets: null, contains: null, courses: null } : fill)
+    .update(shouldReplace ? { ...row, diets: null, contains: null, courses: null, ...treatLabels } : fill)
     .eq('id', existing.id);
   if (error) {
     console.error('[recipe-cards] update failed', error);
     if (shouldReplace) return skip('db_error', { canonicalKey: key });
     // Only filling a missing field failed; the public card itself is still up.
-    return { status: 'existing', cardId, canonicalKey: key, needsDiets, needsCourses, filled: [] };
+    return { status: 'existing', cardId, canonicalKey: key, needsDiets, needsCourses, filled: [], ...existingTreat };
   }
   return decision;
 }
@@ -516,7 +558,11 @@ async function reviewForHub(
       : review.verdict === 'reject'
       ? `${review.reason.replaceAll('_', ' ')}: ${recipe.title.slice(0, 120)}`
       : null,
-    metadata: { canonical_key: canonicalKey, reason: review.verdict === 'reject' ? review.reason : null },
+    metadata: {
+      canonical_key: canonicalKey,
+      reason: review.verdict === 'reject' ? review.reason : null,
+      made_for: review.verdict === 'error' ? null : review.madeFor,
+    },
   });
   return review;
 }
@@ -524,8 +570,8 @@ async function reviewForHub(
 /**
  * Checks which diets a published card fits and which foods it contains, and stores both (PIN-83,
  * PIN-180). Writes only while the card's `contains` is still null, so a concurrent check or the
- * backfill is never overwritten. Logs its own
- * usage row, because extract-recipe has already logged the extract by the time this runs.
+ * backfill is never overwritten. On a treat only `contains` stays: the database keeps its diets empty (PIN-243).
+ * Logs its own usage row, because extract-recipe has already logged the extract by the time this runs.
  * Returns the diets found (null when the check failed), so the cook's own copy can take them too (PIN-77).
  */
 export async function fillRecipeCardDiets(

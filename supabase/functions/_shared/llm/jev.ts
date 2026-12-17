@@ -83,7 +83,8 @@ export const EXTRACT_ROUTES = {
     'The text holds part of a recipe (ingredients without amounts, or ingredients without steps). The video may fill the gaps.',
   needs_video:
     'A cooking or food post whose text has no usable recipe. The recipe can only come from watching the video.',
-  no_recipe: 'Not a recipe at all: a review, meme, vlog, product promo, or a post with no cookable content.',
+  no_recipe:
+    'Not a recipe at all: a review, meme, vlog, product promo, or a post with no cookable content. A recipe for homemade dog or cat treats is a recipe.',
 } as const;
 export type ExtractRoute = keyof typeof EXTRACT_ROUTES;
 

@@ -12,26 +12,34 @@ import {
 } from './recipeCourses.ts';
 import { completion, failure, STEAK, withModel } from '../../testing/applianceModelStub.ts';
 
-const answer = (...yes: string[]) => Object.fromEntries(COURSE_KEYS.map((key) => [`course_${key}`, yes.includes(key)]));
+const answer = (...yes: string[]) => ({
+  ...Object.fromEntries(COURSE_KEYS.map((key) => [`course_${key}`, yes.includes(key)])),
+  for_dogs: yes.includes('dogs'),
+  for_cats: yes.includes('cats'),
+});
 
-Deno.test('the schema is one flat object with a required boolean per course', () => {
-  assertEquals(COURSES_SCHEMA.required, ['course_starter', 'course_main', 'course_side', 'course_dessert']);
+Deno.test('the schema is one flat object with a required boolean per course and pet', () => {
+  assertEquals(COURSES_SCHEMA.required, ['course_starter', 'course_main', 'course_side', 'course_dessert', 'for_dogs', 'for_cats']);
   assertEquals(Object.keys(COURSES_SCHEMA.properties), COURSES_SCHEMA.required);
 });
 
 Deno.test('sanitizeCourses returns the courses in the order they are served', () => {
-  assertEquals(sanitizeCourses({ course_main: true, course_starter: true, course_side: false, course_dessert: false }), [
-    'starter',
-    'main',
-  ]);
+  assertEquals(sanitizeCourses(answer('main', 'starter')), { courses: ['starter', 'main'], treatFor: null });
 });
 
 Deno.test('sanitizeCourses: four times no is an answer, a half answer is not', () => {
-  assertEquals(sanitizeCourses(answer()), []);
+  assertEquals(sanitizeCourses(answer()), { courses: [], treatFor: null });
   assertEquals(sanitizeCourses({ course_main: false }), null);
   assertEquals(sanitizeCourses({ ...answer('main'), course_side: 'yes' }), null);
+  const { for_dogs: _, ...noPets } = answer('main');
+  assertEquals(sanitizeCourses(noPets), null);
   assertEquals(sanitizeCourses(['main']), null);
   assertEquals(sanitizeCourses(null), null);
+});
+
+Deno.test('sanitizeCourses: a treat for a pet has no course, whatever the model says (PIN-243)', () => {
+  assertEquals(sanitizeCourses(answer('dessert', 'dogs')), { courses: [], treatFor: ['dog'] });
+  assertEquals(sanitizeCourses(answer('cats', 'dogs')), { courses: [], treatFor: ['dog', 'cat'] });
 });
 
 Deno.test("the dishes Yarden settled are in the instructions, so a prompt edit can't drop them unnoticed", () => {
@@ -86,7 +94,11 @@ Deno.test('deriveRecipeCourses leaves the recipe unchecked on a half answer or a
 
 Deno.test('deriveRecipeCourses skips the call when there are no ingredients', async () => {
   await withModel([], async (stub) => {
-    assertEquals(await deriveRecipeCourses({ title: 'Empty', ingredients: [], instructions: [] }), { courses: null, usages: [] });
+    assertEquals(await deriveRecipeCourses({ title: 'Empty', ingredients: [], instructions: [] }), {
+      courses: null,
+      treatFor: null,
+      usages: [],
+    });
     assertEquals(stub.calls.length, 0);
   });
 });

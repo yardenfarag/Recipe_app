@@ -415,6 +415,8 @@ const DAIRY: FoodCheck = {
   label: DAIRY_ANIMAL.label,
   find: (names) => DAIRY_ANIMAL.find(names).filter((name) => !isPlantDairy(name)),
 };
+/** The dairy among these names, without plant milks and the like. */
+export const findDairy = (names: string[]): string[] => DAIRY.find(names);
 const EGGS = animal(allergenCheck('eggs', 'eggs'));
 const HONEY = animal(groupCheck('honey', 'honey'));
 const GELATIN = animal(groupCheck('gelatin', 'gelatin'));

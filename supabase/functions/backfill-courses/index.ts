@@ -8,8 +8,12 @@ import {
   runLabelBackfillBatch,
 } from '../_shared/recipes/enrich/labelBackfill.ts';
 import { type CourseKey, deriveRecipeCourses } from '../_shared/recipes/enrich/recipeCourses.ts';
+import type { PetKey } from '../_shared/recipes/petTreats.ts';
 
 type Table = 'recipe_cards' | 'recipes';
+
+/** One answer: the courses, and the pets it is a treat for (PIN-243). */
+type CoursesLabel = { courses: CourseKey[]; treatFor: PetKey[] | null };
 
 interface RequestBody {
   /** recipe_cards (default): Hub cards. recipes: Library recipes. */
@@ -31,7 +35,7 @@ function parseRequest(raw: unknown): { table: Table; after: string | null; dryRu
   return { table, after: parseUuidCursor(body.after), dryRun: body.dry_run === true, limit: body.limit };
 }
 
-function supabaseCoursesDb(admin: Db, table: Table): LabelBackfillDb<CourseKey[]> {
+function supabaseCoursesDb(admin: Db, table: Table): LabelBackfillDb<CoursesLabel> {
   return {
     async fetchPending(after, limit) {
       let query = admin
@@ -50,9 +54,11 @@ function supabaseCoursesDb(admin: Db, table: Table): LabelBackfillDb<CourseKey[]
       if (error) throw new Error(error.message);
       return count ?? 0;
     },
-    async save(id, courses) {
+    async save(id, { courses, treatFor }) {
       // `is null`: a check made since the read wins.
-      const { data, error } = await admin.from(table).update({ courses }).eq('id', id).is('courses', null).select('id');
+      // A card's treat_for only comes from the check before it is public.
+      const label = table === 'recipes' && treatFor ? { courses, treat_for: treatFor } : { courses };
+      const { data, error } = await admin.from(table).update(label).eq('id', id).is('courses', null).select('id');
       if (error) throw new Error(error.message);
       return (data ?? []).length > 0;
     },
@@ -79,9 +85,9 @@ handler(
     try {
       if (dryRun) return { table, dry_run: true, pending: await db.countPending() };
 
-      const result = await runLabelBackfillBatch<CourseKey[]>(db, async (row) => {
-        const { courses, usages, error } = await deriveRecipeCourses(row);
-        return { label: courses, usages, error };
+      const result = await runLabelBackfillBatch<CoursesLabel>(db, async (row) => {
+        const { courses, treatFor, usages, error } = await deriveRecipeCourses(row);
+        return { label: courses && { courses, treatFor }, usages, error };
       }, { after, limit: clampLabelBatchSize(limit) });
 
       const counts = {

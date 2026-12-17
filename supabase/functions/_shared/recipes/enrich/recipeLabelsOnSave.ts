@@ -11,16 +11,23 @@
  *   (new, or its ingredients changed).
  * - A recipe saved from the Hub takes its card's labels in the database (the recipes insert trigger).
  *
+ * A treat for a dog or a cat (PIN-243) has neither: `treat_for` says so, from the Hub's check when there was one, and
+ * otherwise from the courses check.
+ *
  * Diets and courses are two model calls, side by side. One failing or running late never holds back the other.
  */
 import type { Db } from '../../core/supabaseAdmin.ts';
 import { logUsageEvent } from '../../core/usageLog.ts';
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
+import type { PetKey } from '../petTreats.ts';
 import { fillRecipeCardCourses, fillRecipeCardDiets, type HubPublishDecision } from '../recipeCards.ts';
 import { type CoursesRecipeInput, deriveRecipeCourses } from './recipeCourses.ts';
 import { deriveRecipeDiets, type DietsRecipeInput } from './recipeDiets.ts';
 
 export type LabelKind = 'diets' | 'courses';
+
+/** A check's answer. `treatFor` is set when the courses check found a treat for a pet. */
+export type FoundLabel = { label: string[]; treatFor?: PetKey[] | null };
 
 export type LabelOnSaveDeps = {
   /** The Hub card's check, stored on the card; returns the label. */
@@ -28,7 +35,7 @@ export type LabelOnSaveDeps = {
   /** A card's label as stored, only when its ingredients are the ones extracted (an existing card checked before). */
   readCard: (cardId: string) => Promise<string[] | null>;
   /** A check of the recipe alone, logged. */
-  checkRecipe: () => Promise<string[] | null>;
+  checkRecipe: () => Promise<FoundLabel | null>;
 };
 
 /**
@@ -44,13 +51,16 @@ export async function labelAfterExtract(
   userId: string | null,
   deps: LabelOnSaveDeps,
   ownCheck: boolean,
-): Promise<string[] | null> {
+): Promise<FoundLabel | null> {
+  const ofCard = (label: string[] | null): FoundLabel | null => (label ? { label } : null);
   if (decision.status !== 'skipped') {
     // The card's own check ran on this recipe, so its answer fits; a failed one isn't tried twice.
-    if (kind === 'diets' ? decision.needsDiets : decision.needsCourses) return await deps.fillCard(decision.cardId);
+    if (kind === 'diets' ? decision.needsDiets : decision.needsCourses) {
+      return ofCard(await deps.fillCard(decision.cardId));
+    }
     // An older card of the same page can have other ingredients (the page changed, a different extraction).
     const stored = await deps.readCard(decision.cardId);
-    if (stored) return stored;
+    if (stored) return ofCard(stored);
   }
   // Guests save on the device: nothing to label, so no model call.
   if (!userId || !ownCheck) return null;
@@ -85,12 +95,12 @@ async function rememberRecipeLabel(
   userId: string,
   ingredients: unknown,
   kind: LabelKind,
-  label: string[],
+  { label, treatFor }: FoundLabel,
 ): Promise<void> {
   const { error } = await admin.rpc('remember_recipe_labels', {
     p_user_id: userId,
     p_ingredients: ingredients as never,
-    ...(kind === 'diets' ? { p_diets: label } : { p_courses: label }),
+    ...(kind === 'diets' ? { p_diets: label } : { p_courses: label, ...(treatFor ? { p_treat_for: treatFor } : {}) }),
   });
   if (error) console.error(`[recipe-labels] remember ${kind} failed`, error);
 }
@@ -102,13 +112,14 @@ async function checkRecipe(
   recipe: CoursesRecipeInput,
   userId: string | null,
   metadata: Record<string, unknown>,
-): Promise<string[] | null> {
+): Promise<FoundLabel | null> {
   const started = Date.now();
   let label: string[] | null;
+  let treatFor: PetKey[] | null = null;
   let usages: LlmUsageSnapshot[];
   let failure: string | undefined;
   if (kind === 'diets') ({ diets: label, usages, error: failure } = await deriveRecipeDiets(recipe));
-  else ({ courses: label, usages, error: failure } = await deriveRecipeCourses(recipe));
+  else ({ courses: label, treatFor, usages, error: failure } = await deriveRecipeCourses(recipe));
   if (usages.length > 0) {
     await logUsageEvent(admin, {
       userId,
@@ -118,10 +129,10 @@ async function checkRecipe(
       tokensCharged: 0,
       durationMs: Date.now() - started,
       errorMessage: failure ?? null,
-      metadata: { ...metadata, [kind]: label },
+      metadata: { ...metadata, [kind]: label, ...(treatFor ? { treat_for: treatFor } : {}) },
     });
   }
-  return label;
+  return label && { label, treatFor };
 }
 
 /** extract-recipe's step after the Hub decision: find the labels, and hand them to the cook's copy. Never throws. */
@@ -132,9 +143,11 @@ export async function labelExtractedRecipe(
   userId: string | null,
   full: boolean,
 ): Promise<void> {
+  const { treatFor } = decision;
+  if (treatFor) return await labelExtractedTreat(admin, decision, recipe, userId, treatFor);
   const labelOne = async (kind: LabelKind) => {
     try {
-      const label = await labelAfterExtract(kind, decision, userId, {
+      const found = await labelAfterExtract(kind, decision, userId, {
         fillCard: (cardId) =>
           kind === 'diets'
             ? fillRecipeCardDiets(admin, cardId, recipe, userId)
@@ -149,12 +162,30 @@ export async function labelExtractedRecipe(
         },
         checkRecipe: () => checkRecipe(admin, kind, recipe, userId, { source: 'extract' }),
       }, worthOwnCheck(full, recipe));
-      if (userId && label) await rememberRecipeLabel(admin, userId, recipe.ingredients, kind, label);
+      if (userId && found) await rememberRecipeLabel(admin, userId, recipe.ingredients, kind, found);
     } catch (error) {
       console.error(`[recipe-labels] extract ${kind} failed`, error);
     }
   };
   await Promise.all([labelOne('diets'), labelOne('courses')]);
+}
+
+/** The Hub's check found a treat for a pet: the cook's copy gets that label, and the card is only checked for its foods. */
+async function labelExtractedTreat(
+  admin: Db,
+  decision: HubPublishDecision,
+  recipe: CoursesRecipeInput,
+  userId: string | null,
+  treatFor: PetKey[],
+): Promise<void> {
+  try {
+    await Promise.all([
+      userId ? rememberRecipeLabel(admin, userId, recipe.ingredients, 'courses', { label: [], treatFor }) : null,
+      decision.status !== 'skipped' && decision.needsDiets ? fillRecipeCardDiets(admin, decision.cardId, recipe, userId) : null,
+    ]);
+  } catch (error) {
+    console.error('[recipe-labels] extract treat failed', error);
+  }
 }
 
 /** A stored recipe as far as labelling needs it. */
@@ -177,11 +208,12 @@ export async function labelSavedRecipe(
 ): Promise<void> {
   await Promise.all(missingLabels(recipe).map(async (kind) => {
     try {
-      const label = await checkRecipe(admin, kind, recipe, userId, { source: 'edit', recipe_id: recipeId });
-      if (!label) return;
+      const found = await checkRecipe(admin, kind, recipe, userId, { source: 'edit', recipe_id: recipeId });
+      if (!found) return;
+      const { label, treatFor } = found;
       const { error } = await admin
         .from('recipes')
-        .update(kind === 'diets' ? { diets: label } : { courses: label })
+        .update(kind === 'diets' ? { diets: label } : { courses: label, ...(treatFor ? { treat_for: treatFor } : {}) })
         .eq('id', recipeId)
         .eq('user_id', userId)
         .is(kind, null);
