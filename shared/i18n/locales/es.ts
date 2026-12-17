@@ -788,6 +788,14 @@ export default {
         "label": "Kosher",
         "description": "Sin cerdo ni mariscos, y sin mezclar carne con lácteos."
       },
+      "dog_friendly": {
+        "label": "Apto para compartir con perros",
+        "description": "Sin cebolla, ajo ni otros alimentos malos para los perros."
+      },
+      "cat_friendly": {
+        "label": "Apto para compartir con gatos",
+        "description": "Sin cebolla, ajo, lácteos ni otros alimentos malos para los gatos."
+      },
       "custom": {
         "label": "Tu versión",
         "description": "Adaptada a lo que pediste."
@@ -880,6 +888,62 @@ export default {
     "showGrid": "Ver en cuadrícula",
     "showList": "Ver en lista",
     "makeCookbook": "Crear un libro de recetas PDF"
+  },
+  "pets": {
+    "dog": "Perro",
+    "cat": "Gato",
+    "notFor": {
+      "dog": "No es para perros: {{foods}}",
+      "cat": "No es para gatos: {{foods}}",
+      "both": "No es para perros ni gatos: {{foods}}"
+    },
+    "foundIn": "Está en: {{ingredients}}",
+    "checkLabels": "Suele llevar cebolla o ajo, revisa la etiqueta: {{ingredients}}",
+    "canMiss": "A Pinch se le puede pasar un ingrediente. Compruébalo siempre tú.",
+    "foods": {
+      "onion": "cebolla",
+      "garlic": "ajo",
+      "chocolate": "chocolate",
+      "coffee": "cafeína",
+      "grapes": "uvas o pasas",
+      "macadamia": "macadamias",
+      "xylitol": "xilitol",
+      "alcohol": "alcohol",
+      "tamarind": "tamarindo",
+      "cream_of_tartar": "crémor tártaro"
+    },
+    "settingTitle": "Cocinar con mascotas en casa",
+    "settingHint": "Las recetas te avisan cuando llevan algo malo para tu mascota. Las recetas no cambian.",
+    "onboardingTitle": "¿Tienes mascotas?",
+    "onboardingHint": "Opcional. Las recetas te avisarán cuando lleven algo malo para ellas.",
+    "remixTitle": "Para compartir con una mascota",
+    "remixNote": "Para una mascota es un premio pequeño, no una comida. A Pinch se le puede pasar un ingrediente, así que revísalos todos antes.",
+    "offerTitle": {
+      "dog": "¿Quieres un aviso cuando una receta lleve algo malo para los perros?",
+      "cat": "¿Quieres un aviso cuando una receta lleve algo malo para los gatos?"
+    },
+    "offerYes": "Sí, avísame",
+    "offerNo": "No, gracias",
+    "offerDone": "Listo. Puedes cambiarlo en Ajustes → {{settings}}.",
+    "saveFailed": "No pudimos guardarlo. Inténtalo de nuevo."
+  },
+  "petTreats": {
+    "title": "Premios para perros y gatos",
+    "subtitle": "Premios caseros para mascotas. No entran en tu plan de comidas ni en el resto del Hub.",
+    "all": "Todos",
+    "dogs": "Perros",
+    "cats": "Gatos",
+    "for": {
+      "dog": "Para perros",
+      "cat": "Para gatos",
+      "both": "Para perros y gatos"
+    },
+    "note": "Un premio pequeño, no una comida. Que los premios no pasen del 10% de lo que come tu mascota al día. ¿Dudas con un ingrediente? Pregunta a tu veterinario.",
+    "peanutButter": "Comprueba que la crema de cacahuete no lleve xilitol. Es peligroso para los perros.",
+    "emptyTitle": "Todavía no hay premios aquí",
+    "emptyBody": "Prueba con la otra mascota o mira todos.",
+    "showAll": "Ver todos los premios",
+    "loadFailed": "No pudimos cargar los premios"
   },
   "avoid": {
     "stepTitle": "¿Tienes alergias o alimentos que no te gustan?",

@@ -18,6 +18,7 @@ import {
   normalizeFoodText,
   withoutNegatedPhrases,
 } from './remixAvoidList.ts';
+import { PET_FOOD_KEYS, type PetFoodKey, type PetKey, findLabelsToCheck, findPetFoods } from './remixPetFoods.ts';
 import type { RecipeVariantKey } from './recipeVariant.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -437,6 +438,33 @@ const SOY = allergenCheck('soy', 'soy');
 const PEANUTS = allergenCheck('peanuts', 'peanuts');
 const SEED_OILS = groupCheck('seedOils', 'seed oil or a product made with it');
 
+const PET_FOOD_ENGLISH: Record<PetFoodKey, string> = {
+  onion: 'onion or one of its family',
+  garlic: 'garlic',
+  chocolate: 'chocolate or cocoa',
+  coffee: 'a drink or food with caffeine',
+  grapes: 'grapes or raisins',
+  macadamia: 'macadamia',
+  xylitol: 'xylitol',
+  alcohol: 'alcohol',
+  tamarind: 'tamarind',
+  cream_of_tartar: 'cream of tartar',
+};
+
+/** What is bad for this pet (PIN-241), and bought products that often have onion or garlic. */
+function petChecks(pet: PetKey): FoodCheck[] {
+  return [
+    ...PET_FOOD_KEYS.map((food) => ({
+      label: PET_FOOD_ENGLISH[food],
+      find: (names: string[]) => findPetFoods(names, pet).find((hit) => hit.food === food)?.ingredients ?? [],
+    })),
+    {
+      label: 'a product that often has onion or garlic (name one "without onion or garlic", or leave it out)',
+      find: findLabelsToCheck,
+    },
+  ];
+}
+
 /** What each variant rules out. Healthier, low-carb, high-protein and Mediterranean are directions, not lists. */
 const FORBIDDEN: Partial<Record<RecipeVariantKey, FoodCheck[]>> = {
   vegan: [MEAT, POULTRY, FISH, SHELLFISH, DAIRY, EGGS, HONEY, GELATIN],
@@ -448,6 +476,9 @@ const FORBIDDEN: Partial<Record<RecipeVariantKey, FoodCheck[]>> = {
   paleo: [DAIRY, REFINED_SUGAR, GRAINS, LEGUMES, SOY, PEANUTS, SEED_OILS],
   halal: [PORK, ALCOHOL, GELATIN_UNKNOWN],
   kosher: [PORK, SHELLFISH, NON_KOSHER, GELATIN_UNKNOWN],
+  dog_friendly: petChecks('dog'),
+  // Most cats can't digest milk, so it stays out of what we call cat-friendly. It isn't a warning on recipes.
+  cat_friendly: [...petChecks('cat'), DAIRY],
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -511,6 +542,8 @@ const VARIANT_LABEL: Record<RecipeVariantKey, string> = {
   pescatarian: 'pescatarian',
   halal: 'halal',
   kosher: 'kosher',
+  dog_friendly: 'dog-friendly',
+  cat_friendly: 'cat-friendly',
 };
 
 /** The avoid list's allergens as allergyInstruction() writes them in the note. */

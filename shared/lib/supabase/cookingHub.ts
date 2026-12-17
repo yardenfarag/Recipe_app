@@ -1,6 +1,8 @@
 import { supabase } from './client';
 import { sqlNullable } from './dbTypes';
 import { hubAvoidIsEmpty, type HubAvoid } from '../hubAvoid';
+import { PET_TREATS_SHOWN_FROM } from '../petTreats';
+import type { PetKey } from '../petFoods';
 import { isHubPlatform } from '../recipeCardKey';
 import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
 import { fetchRecipeCardTitles } from './recipeCardTranslations';
@@ -175,6 +177,30 @@ export async function fetchHubPeek(): Promise<HubPeek> {
   ]);
   if (popular.error) throw popular.error;
   return { count: count ?? 0, photos: (popular.data ?? []).map((row) => row.image_url).filter((url): url is string => Boolean(url)) };
+}
+
+/**
+ * Treats for dogs and cats (PIN-243), most saved first. `hub_treats` is the only list that returns them; fetchHubCards
+ * never does. `pet` left out means both.
+ */
+export async function fetchPetTreats(
+  options: { pet?: PetKey | null; language?: string; offset?: number; limit?: number } = {},
+): Promise<{ cards: RecipeCard[]; hasMore: boolean }> {
+  const limit = options.limit ?? PAGE_SIZE;
+  const { data, error } = await supabase.rpc('hub_treats', {
+    p_pet: sqlNullable(options.pet ?? null),
+    p_offset: options.offset ?? 0,
+    p_limit: limit + 1,
+  });
+  if (error) throw error;
+  const rows = ((data ?? []) as unknown as RecipeCard[]).map(mapCard);
+  const page = rows.slice(0, limit);
+  return { cards: options.language ? await withCardTitles(page, options.language) : page, hasMore: rows.length > limit };
+}
+
+/** Whether there are enough treats for the Hub to show the way to them. False when that can't be found out. */
+export async function petTreatsAvailable(): Promise<boolean> {
+  return fetchPetTreats({ limit: PET_TREATS_SHOWN_FROM }).then(({ cards }) => cards.length >= PET_TREATS_SHOWN_FROM, () => false);
 }
 
 /** Which of these cards are already in the cook's Library: card id → recipe id. */

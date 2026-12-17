@@ -1,3 +1,8 @@
+import type { PetKey } from './petFoods';
+
+/** A remix for a pet (PIN-241). Not a diet: it is never in the kitchen profile, the Hub's labels or the diet lists. */
+export type PetVariantKey = 'dog_friendly' | 'cat_friendly';
+
 export type RecipeVariantKey =
   | 'healthier'
   | 'vegan'
@@ -12,10 +17,12 @@ export type RecipeVariantKey =
   | 'pescatarian'
   | 'halal'
   | 'kosher'
+  | PetVariantKey
   | 'custom';
 
+/** The diets and directions. Onboarding and Settings offer these as the cook's diets, so the pet remixes have their own list. */
 export const RECIPE_VARIANTS: {
-  key: RecipeVariantKey;
+  key: Exclude<RecipeVariantKey, PetVariantKey>;
   label: string;
   icon: string;
   description: string;
@@ -100,6 +107,17 @@ export const RECIPE_VARIANTS: {
   },
 ];
 
+/** The pet remixes, offered in the remix sheet under their own heading. */
+export const PET_VARIANTS: { key: PetVariantKey; pet: PetKey; label: string }[] = [
+  { key: 'dog_friendly', pet: 'dog', label: 'Dog-friendly' },
+  { key: 'cat_friendly', pet: 'cat', label: 'Cat-friendly' },
+];
+
+/** The pet a remix is for, or null for every other remix. */
+export function petOfVariant(key: string | null | undefined): PetKey | null {
+  return PET_VARIANTS.find((variant) => variant.key === key)?.pet ?? null;
+}
+
 export function getRecipeVariantLabel(key: RecipeVariantKey): string {
-  return RECIPE_VARIANTS.find((v) => v.key === key)?.label ?? key;
+  return [...RECIPE_VARIANTS, ...PET_VARIANTS].find((v) => v.key === key)?.label ?? key;
 }

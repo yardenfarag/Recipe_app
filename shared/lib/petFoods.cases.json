@@ -1,0 +1,137 @@
+{
+  "onion": {
+    "en": {"match": ["onion", "Red onions, thinly sliced", "2 shallots", "leeks, white parts only", "chopped chives", "onion powder", "onion soup mix", "Worcestershire sauce", "guacamole", "Thai red curry paste", "taco seasoning"],
+           "clear": ["fennel bulb", "endive", "onion-free chicken stock", "black onion seeds", "garlic", "union jack cookies", "celery", "curry leaves", "sleek bowl of rice"]},
+    "he": {"match": ["בצל", "בצל ירוק קצוץ", "2 בצלים", "בצלצלי שאלוט", "כרישה", "עירית קצוצה", "אבקת בצל", "הבצל המטוגן", "רוטב ווסטרשייר"],
+           "clear": ["בצלחת", "צל", "שום", "שומר", "ציר ירקות ללא בצל", "סלרי", "לשון עגל", "קצח"]},
+    "es": {"match": ["cebolla morada", "cebollas", "cebolletas en rodajas", "cebollino picado", "puerro", "chalotas", "cebolla en polvo", "salsa inglesa", "pico de gallo"],
+           "clear": ["cebada perlada", "cebo", "caldo sin cebolla", "porotos negros", "apio", "salsa de soja", "poroto", "cerdo"]},
+    "ru": {"match": ["лук репчатый", "2 луковицы", "зелёный лук", "лук-порей", "лука-шалота", "луковый порошок", "шнитт-лук", "вустерширский соус"],
+           "clear": ["рахат-лукум", "луковица фенхеля", "лукошко ягод", "бульон без лука", "сельдерей", "луковица чеснока", "фенхель", "свёкла"]},
+    "ar": {"match": ["بصل", "بصلة كبيرة مفرومة", "البصل الأخضر", "بودرة بصل", "والبصل المقلي", "كراث", "ثوم معمر", "صلصة ورشسترشاير"],
+           "clear": ["كرات لحم", "مرق بدون بصل", "كرفس", "كمون", "بطاطس", "حبة البركة", "شمر"]}
+  },
+  "garlic": {
+    "en": {"match": ["garlic", "3 garlic cloves, minced", "garlic powder", "garlic salt", "ginger-garlic paste", "basil pesto", "hummus", "kimchi", "aioli", "sriracha", "ranch dressing"],
+           "clear": ["garlic-free pesto", "ginger", "garam masala", "chickpeas", "onion", "garlic press", "tahini", "italian seasoning"]},
+    "he": {"match": ["שום", "4 שיני שום", "אבקת שום", "שום כתוש", "השום", "ושום", "פסטו", "סחוג", "סריראצ'ה", "סריראצ׳ה", "ממרח חומוס"],
+           "clear": ["שומשום", "שמן שומשום", "שומן אווז", "שומר", "חומוס מבושל", "קמח חומוס", "לשום בצד", "פסטו ללא שום", "שומשום שחור", "מלח (לצזיקי)"]},
+    "es": {"match": ["ajo", "2 dientes de ajo", "ajos tiernos", "ajo en polvo", "sal de ajo", "pesto", "alioli", "gambas al ajillo", "chimichurri"],
+           "clear": ["ajonjolí", "ají amarillo", "pesto sin ajo", "ajedrea", "jengibre", "bajo en sal", "garbanzos", "ajo porro", "atajo"]},
+    "ru": {"match": ["чеснок", "3 зубчика чеснока", "чесночный порошок", "чеснока, измельчённого", "соус песто", "хумус", "аджика", "черемша"],
+           "clear": ["чечевица", "сыр честер", "имбирь", "чернослив", "песто без чеснока", "нут", "кунжут", "чабрец"]},
+    "ar": {"match": ["ثوم", "فصوص ثوم مفرومة", "الثوم المهروس", "بودرة الثوم", "بالثوم", "ثومية", "توم مهروس", "صلصة بيستو", "حمص بطحينة"],
+           "clear": ["حمص مسلوق", "ثوم معمر", "بيستو بدون ثوم", "زنجبيل", "توم يام", "سمسم", "ثمار البحر", "طحينة", "ملح للدقوس"]}
+  },
+  "chocolate": {
+    "en": {"match": ["dark chocolate, chopped", "Chocolate chips", "unsweetened cocoa powder", "cacao nibs", "Nutella", "Oreo cookies", "white chocolate", "sugar-free chocolate syrup", "Bueno spread, for the centers", "mole sauce"],
+           "clear": ["cocoa butter", "carob powder", "coconut", "butter, melted (for ganache)", "heavy cream (for homemade Bueno spread)", "chocolate mint leaves", "guacamole", "coco peas"]},
+    "he": {"match": ["שוקולד מריר", "שוקולד צ'יפס", "אבקת קקאו", "נוטלה", "ממרח קינדר/בואנו", "שוקולדים", "הקקאו", "ממרח שוקולד לבן מומס"],
+           "clear": ["חמאת קקאו", "קוקוס", "חרובים", "סילאן", "חמאה (לגנאש)", "שקדים", "שוק עגל", "קרמל"]},
+    "es": {"match": ["chocolate negro", "pepitas de chocolate", "cacao en polvo", "galletas Oreo", "Nutella", "chocolate con leche", "crema de cacao", "mole poblano"],
+           "clear": ["manteca de cacao", "coco rallado", "cacahuate", "algarroba", "crema de cacahuate", "chocolina", "cajeta", "leche de coco"]},
+    "ru": {"match": ["тёмный шоколад", "белого шоколада", "какао-порошок", "шоколадные капли", "Нутелла", "крема Bueno", "печенье Орео", "какао"],
+           "clear": ["масло какао", "какао-масло", "кокос", "кэроб", "карамель", "шок-заморозка", "кофе", "кокосовое молоко"]},
+    "ar": {"match": ["شوكولاتة داكنة", "الشوكولاتة المذابة", "شوكولا بيضاء", "شيكولاتة", "بودرة كاكاو", "نوتيلا", "شوكلاتة", "والكاكاو"],
+           "clear": ["زبدة الكاكاو", "كاجو", "خروب", "كاكي", "جوز هند", "كولا", "كراميل", "شوك"]}
+  },
+  "coffee": {
+    "en": {"match": ["strong brewed espresso", "instant coffee", "coffee beans", "black tea bags", "matcha powder", "peach tea, freshly brewed", "Earl Grey", "coffee liqueur", "Coca-Cola"],
+           "clear": ["chamomile tea", "peppermint tea", "coffee filter", "1 tea spoon salt", "beef tea", "teff flour", "steak", "coffee creamer", "caffeine-free cola", "chicory"]},
+    "he": {"match": ["קפה שחור", "נס קפה", "אספרסו", "תה ירוק", "עלי תה", "אבקת מאצ'ה", "קוקה קולה", "הקפה", "תה ארל גריי"],
+           "clear": ["תה צמחים", "תה קמומיל", "תה נענע", "כפית תה סוכר", "מקפה אגר", "תפוח", "קולורבי", "תהילה", "תה ג'ינג'ר"]},
+    "es": {"match": ["café espresso", "café instantáneo", "té verde", "bolsitas de té negro", "té matcha", "café molido", "refresco de cola", "Coca-Cola"],
+           "clear": ["azúcar café", "té de manzanilla", "cola de res", "cucharadita de café", "el queso que más te guste", "colas de langosta", "té de menta", "tequesón", "infusión de rooibos"]},
+    "ru": {"match": ["кофе растворимый", "эспрессо", "чёрный чай", "чая зелёного", "чайные пакетики", "порошок матча", "кока-кола", "молотого кофе"],
+           "clear": ["чайная ложка соли", "ромашковый чай", "травяной чай", "чайка", "кофейная ложка", "коляда", "каркаде", "цикорий", "чайной ложки"]},
+    "ar": {"match": ["قهوة سريعة الذوبان", "القهوة", "اسبريسو", "شاي أسود", "الشاي الأخضر", "ماتشا", "نسكافيه", "كوكا كولا"],
+           "clear": ["شاي أعشاب", "شاي البابونج", "ملعقة شاي سكر", "قهوة بيضاء", "شوكولا", "جرجير روكولا", "شايب", "شاي النعناع"]}
+  },
+  "grapes": {
+    "en": {"match": ["seedless grapes, halved", "golden raisins", "sultanas", "dried currants", "Zante currants", "red grape juice", "mincemeat", "currants", "raisin bread"],
+           "clear": ["grape tomatoes, halved", "grapeseed oil", "grape seed oil", "grape leaves", "blackcurrant jam", "red currant jelly", "grapefruit", "red grape vinegar", "self-raising flour", "braising water", "beef mincemeat", "dried cranberries"]},
+    "he": {"match": ["ענבים", "ענבים ללא גרעינים", "צימוקים", "צימוקים בהירים", "ענבי תמפורד", "מיץ ענבים", "וצימוקים", "דבש ענבים"],
+           "clear": ["עלי גפן", "שמן זרעי ענבים", "חומץ ענבים", "עגבניות ענבים", "חמוציות מיובשות", "דומדמניות שחורות", "עגבניות שרי", "עננים"]},
+    "es": {"match": ["uvas rojas", "uvas sin semillas", "pasas", "uvas pasas", "pasas sultanas", "pasas de Corinto", "zumo de uva", "uva blanca"],
+           "clear": ["ciruelas pasas", "tomate uva", "aceite de semilla de uva", "hojas de uva", "vinagre de uva", "pasta", "grosellas negras", "arándanos pasos", "uva espina"]},
+    "ru": {"match": ["виноград без косточек", "изюм", "изюма", "золотистый изюм", "кишмиш", "виноградный сок", "коринка", "винограда зелёного"],
+           "clear": ["виноградные листья", "масло виноградных косточек", "виноградный уксус", "чёрная смородина", "чернослив", "вяленая клюква", "виноградные улитки", "курага"]},
+    "ar": {"match": ["عنب أحمر", "العنب", "زبيب", "الزبيب الذهبي", "عصير عنب", "كشمش", "دبس العنب", "والزبيب"],
+           "clear": ["ورق عنب", "ورق العنب", "زيت بذور العنب", "خل العنب", "عناب", "أرز عنبر", "توت بري مجفف", "عنب الثعلب"]}
+  },
+  "macadamia": {
+    "en": {"match": ["macadamia nuts", "Macadamias, chopped", "macadamia butter", "mixed nuts (cashews, macadamia nuts, almonds)"],
+           "clear": ["almonds", "cashews", "hazelnuts", "macaroni", "macarons", "tarmac"]},
+    "he": {"match": ["אגוזי מקדמיה", "מקדמיה קלויה", "חמאת מקדמיה", "ומקדמיה"],
+           "clear": ["אגוזי מלך", "קשיו", "מקרוני", "שקדים", "מקדם"]},
+    "es": {"match": ["nueces de macadamia", "macadamias tostadas", "aceite de macadamia", "macadamia picada"],
+           "clear": ["nueces", "almendras", "macarrones", "anacardos", "avellanas"]},
+    "ru": {"match": ["орех макадамия", "орехи макадамии", "масло макадамии", "макадамию"],
+           "clear": ["макароны", "миндаль", "фундук", "кешью", "макароны по-флотски"]},
+    "ar": {"match": ["مكسرات مكاديميا", "المكاديميا", "ماكاديميا محمصة", "زبدة المكاداميا"],
+           "clear": ["كاجو", "لوز", "معكرونة", "بندق", "مكسرات"]}
+  },
+  "xylitol": {
+    "en": {"match": ["xylitol", "powdered xylitol", "birch sugar", "sugar-free gum with xylitol"],
+           "clear": ["erythritol", "monk fruit sweetener", "xylitol-free peanut butter", "birch syrup", "maltitol", "stevia"]},
+    "he": {"match": ["קסיליטול", "אבקת קסיליטול", "ממתיק קסיליטול", "סוכר ליבנה"],
+           "clear": ["אריתריטול", "סטיביה", "סוכר לבן", "אלולוז", "ללא קסיליטול"]},
+    "es": {"match": ["xilitol", "xilitol en polvo", "azúcar de abedul", "endulzante xilitol"],
+           "clear": ["eritritol", "stevia", "sin xilitol", "maltitol", "azúcar glas"]},
+    "ru": {"match": ["ксилит", "ксилита", "берёзовый сахар", "порошок ксилита"],
+           "clear": ["эритрит", "стевия", "берёзовый сок", "без ксилита", "сахар"]},
+    "ar": {"match": ["زيليتول", "إكسيليتول", "سكر البتولا", "مسحوق الزيليتول"],
+           "clear": ["إريثريتول", "ستيفيا", "سكر", "بدون زيليتول", "سكر بني"]}
+  },
+  "alcohol": {
+    "en": {"match": ["dry white wine", "dark rum", "Shaoxing wine", "mirin", "vodka", "beer", "Grand Marnier", "bourbon whiskey", "red wine or beef stock"],
+           "clear": ["red wine vinegar", "breadcrumbs", "drumsticks", "ginger ale", "root beer", "alcohol-free red wine", "ginger", "rum extract", "bourbon vanilla extract", "apple cider vinegar", "halal chicken stock with no added alcohol", "kale", "sherry vinegar"]},
+    "he": {"match": ["יין לבן יבש", "יין אדום", "בירה", "רום כהה", "ליקר קפה", "וודקה", "ויסקי", "ביין אדום", "ברנדי"],
+           "clear": ["חומץ יין אדום", "חומץ בן יין", "שמרי בירה", "יין ללא אלכוהול", "עגבניות שרי", "חומץ בן יין לבן", "תרד", "רומנסקו", "אבן יין"]},
+    "es": {"match": ["vino blanco seco", "vino tinto", "cerveza", "ron añejo", "licor de naranja", "vino de Jerez", "coñac", "tequila"],
+           "clear": ["vinagre de vino tinto", "levadura de cerveza", "vinagre de Jerez", "cerveza sin alcohol", "macarrón", "romero", "esencia de ron", "tirón", "melón"]},
+    "ru": {"match": ["красного вина", "белое вино", "пиво тёмное", "ром", "коньяк", "водка", "винный соус", "ликёр апельсиновый"],
+           "clear": ["винный уксус", "уксус винный красный", "пивные дрожжи", "безалкогольное пиво", "ромашка", "салат ромэн", "томаты рома", "винный камень", "говядина", "винегрет", "свинина"]},
+    "ar": {"match": ["نبيذ أحمر", "النبيذ الأبيض", "بيرة", "روم", "ويسكي", "فودكا", "كأس عرق", "ليكيور البرتقال"],
+           "clear": ["خل النبيذ", "خميرة", "خميرة البيرة", "عرق سوس", "عرق زعتر", "بيرة خالية من الكحول", "جبنة رومي", "كروم", "عرق نعناع"]}
+  },
+  "tamarind": {
+    "en": {"match": ["tamarind paste", "tamarind concentrate", "tamarind pulp", "Unsweetened tamarind paste"], "clear": ["tamari", "gluten-free tamari", "tamarillo", "date paste"]},
+    "he": {"match": ["תמרהינדי", "רכז תמר הינדי", "טמרינד", "מחית תמרהינדי"], "clear": ["תמר", "תמרים", "ממרח תמרים", "תמרי מג'הול"]},
+    "es": {"match": ["tamarindo", "pasta de tamarindo", "pulpa de tamarindo", "tamarindos"], "clear": ["tamari", "tamal", "tomillo", "dátiles"]},
+    "ru": {"match": ["тамаринд", "паста тамаринда", "тамариндовая паста", "пюре из тамаринда"], "clear": ["тамари", "тамарилло", "финики", "томат"]},
+    "ar": {"match": ["تمر هندي", "معجون التمر الهندي", "عصير تمر هندي", "تمرهندي"], "clear": ["تمر", "تمور", "دبس التمر", "معجون تمر"]}
+  },
+  "cream_of_tartar": {
+    "en": {"match": ["cream of tartar", "1/4 tsp cream of tartar", "tartaric acid", "potassium bitartrate"], "clear": ["tartar sauce", "steak tartare", "sour cream", "citric acid", "tart shell"]},
+    "he": {"match": ["קרם טרטר", "אבן יין", "קרם אוף טרטר", "קורט קרם טרטר"], "clear": ["רוטב טרטר", "טרטר בקר", "חומצת לימון", "יין אדום"]},
+    "es": {"match": ["crémor tártaro", "cremor tartaro", "ácido tartárico", "bitartrato de potasio"], "clear": ["salsa tártara", "crema agria", "ácido cítrico", "tartar de salmón"]},
+    "ru": {"match": ["винный камень", "винного камня", "кремортартар", "винная кислота"], "clear": ["соус тартар", "винный уксус", "лимонная кислота", "тартар из говядины"]},
+    "ar": {"match": ["كريم تارتار", "كريمة التارتار", "ملح الطرطير", "كريم التارتار"], "clear": ["صلصة تارتار", "تارت", "ملح الليمون", "كريمة حامضة"]}
+  },
+  "check_label": {
+    "en": {"match": ["chicken stock", "low-sodium beef broth", "ketchup", "BBQ sauce", "all purpose seasoning", "bouillon cube"], "clear": ["onion-free chicken stock", "Italian seasoning", "soy sauce", "water", "salt", "stockfish"]},
+    "he": {"match": ["אבקת מרק עוף", "ציר ירקות", "קטשופ", "רוטב ברביקיו"], "clear": ["ציר ירקות ללא בצל", "מים", "רוטב סויה", "צירים", "מלח"]},
+    "es": {"match": ["caldo de pollo", "cubito de caldo", "salsa barbacoa", "sazonador para carne"], "clear": ["caldo sin cebolla", "salsa de soja", "mantequilla para dar brillo a la salsa", "agua", "caldero"]},
+    "ru": {"match": ["говяжьего бульона", "кетчуп", "соус барбекю", "приправа для курицы"], "clear": ["бульон без лука", "соевый соус", "итальянская приправа", "вода"]},
+    "ar": {"match": ["مرق دجاج", "مرق اللحم البقري", "كاتشب", "مكعب ماجي"], "clear": ["مرق بدون بصل", "صلصة صويا", "ماء", "مرقوق"]}
+  },
+  "_known_misses": {
+    "note": "Names the draft gets wrong on purpose or because of the matcher. runCases.ts checks that each one still behaves as written here, and does not count them as passes.",
+    "missed": [
+      ["onion", "והבצל המטוגן", "two Hebrew prefixes: the matcher strips one letter"],
+      ["grapes", "והצימוקים", "two Hebrew prefixes"],
+      ["grapes", "dried black currants", "some US recipes mean Zante currants; read as blackcurrants"],
+      ["onion", "كرات مفروم", "Egyptian spelling of leek, the same word as 'balls' (meatballs)"],
+      ["alcohol", "port", "port alone is too ambiguous; 'port wine' and 'ruby port' match"],
+      ["alcohol", "apple cider", "non-alcoholic in the US, alcoholic in the UK"],
+      ["onion", "oignon", "French and other languages outside the app's five"]
+    ],
+    "falseAlarms": [
+      ["alcohol", "beef broth (to replace the wine)", "a note about the original; remixRules' ingredientName() could strip it"],
+      ["garlic", "هريسة", "also a semolina cake"],
+      ["grapes", "كشمش أسود", "blackcurrant in most Arabic, black raisins in Iraq and the Gulf"],
+      ["coffee", "decaf coffee", "has a little caffeine left"]
+    ]
+  }
+}
