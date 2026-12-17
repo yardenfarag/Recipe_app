@@ -281,3 +281,11 @@ describe('the rest of the menu', () => {
     expect(store.find('e')!.share).toEqual({ token: 'abc', includeRecipes: true });
   });
 });
+
+it('never puts a treat for a pet from the Library on the menu (PIN-243)', async () => {
+  server.fetchEventCards.mockResolvedValue([]);
+  const store = await open();
+  expect(await store.fill('e', { ...kitchen, recipes: [mine('t', { treat_for: ['dog', 'cat'] })] })).toEqual({ added: 0, missing: ['main'] });
+  expect(await store.fill('e', { ...kitchen, recipes: [mine('t', { treat_for: ['dog'] }), mine('r')] })).toEqual({ added: 1, missing: [] });
+  expect(store.find('e')!.dishes.map((one) => one.recipeId)).toEqual(['r']);
+});

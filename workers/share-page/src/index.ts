@@ -7,13 +7,15 @@
 
 import { handleAppLinkRequest } from './appLinks';
 import { renderCollectionPage, renderRecipesPage } from './collectionPages';
-import { ALL_RECIPES, collectionBySlug, collectionPath } from './collections';
+import { isPetTreat } from '../../../shared/lib/petTreats';
+import { ALL_RECIPES, collectionBySlug, collectionPath, MIN_COLLECTION } from './collections';
 import {
   COLLECTION_PAGE_SIZE,
   fetchCollection,
   fetchFeaturedPhotos,
   fetchHubRecipe,
   fetchRelated,
+  hasEnoughTreats,
   isCompleteTranslation,
   isIndexable,
   recipeSitemap,
@@ -121,6 +123,9 @@ function redirect(location: string, status: 301 | 302, maxAge: number): Response
   return new Response(null, { status, headers: { Location: location, 'Cache-Control': `public, max-age=${maxAge}` } });
 }
 
+/** How long a Hub page may stay in a cache. A minute when it was made without `treat_for` (askAboutTreats in hub.ts). */
+const hubCache = (early: boolean) => `public, max-age=${early ? 60 : 3600}`;
+
 function hubUnavailable(lang: PageLanguage): Response {
   const response = hubHtml(renderNotFoundPage(lang, 'hub'), 503, 'no-store', false);
   response.headers.set('Retry-After', '60');
@@ -147,7 +152,7 @@ export async function handleHubRequest(request: Request, env: Env): Promise<Resp
   if (lookup.status === 'not_found') return notFound();
   if (lookup.status === 'error') return hubUnavailable(asked ?? 'en');
 
-  const { recipe } = lookup;
+  const { recipe, early } = lookup;
   const translation = recipe.translation?.[0];
   if (asked && !translation) {
     // Written in that language, so the original is the page. Or not translated yet: it may be tomorrow.
@@ -160,12 +165,12 @@ export async function handleHubRequest(request: Request, env: Env): Promise<Resp
   }
   const indexable = isIndexable(recipe) && (!translation || isCompleteTranslation(recipe, translation));
   const lang = asked ?? pickLanguage(null, originalLanguage(recipe));
-  const related = await fetchRelated(env, recipe, lang);
-  return hubHtml(renderHubPage(recipe, lang, indexable, related), 200, 'public, max-age=3600', indexable);
+  const [related, linkTreats] = await Promise.all([
+    fetchRelated(env, recipe, lang),
+    isPetTreat(recipe) && hasEnoughTreats(env, lang),
+  ]);
+  return hubHtml(renderHubPage(recipe, lang, indexable, related, linkTreats), 200, hubCache(early), indexable);
 }
-
-/** Fewer recipes than this is too thin a page for search. */
-const MIN_COLLECTION = 6;
 
 /**
  * /recipes/ lists the collections; /recipes/<slug>/ is one of them, 48 recipes a page (?page=2). The other languages
@@ -188,24 +193,29 @@ export async function handleCollectionRequest(request: Request, env: Env): Promi
 
   if (!collection) {
     // The links to the collections are the point of this page, so it shows without the newest recipes too.
-    const [newest, photos] = await Promise.all([
+    const [newest, photos, linkTreats] = await Promise.all([
       fetchCollection(env, ALL_RECIPES, 1, 8, lang),
       fetchFeaturedPhotos(env, lang),
+      hasEnoughTreats(env, lang),
     ]);
-    const body = renderRecipesPage(newest?.recipes ?? [], photos, lang);
-    return hubHtml(body, 200, newest ? 'public, max-age=3600' : 'no-store', true);
+    const body = renderRecipesPage(newest?.recipes ?? [], photos, lang, linkTreats);
+    return hubHtml(body, 200, newest ? hubCache(newest.early) : 'no-store', true);
   }
 
   const asked = url.searchParams.get('page') ?? '1';
   if (!/^[1-9]\d{0,3}$/.test(asked)) return notFound();
   const pageNumber = Number(asked);
-  const found = await fetchCollection(env, collection, pageNumber, COLLECTION_PAGE_SIZE, lang);
+  const [found, enough] = await Promise.all([
+    fetchCollection(env, collection, pageNumber, COLLECTION_PAGE_SIZE, lang),
+    !collection.treats && hasEnoughTreats(env, lang),
+  ]);
   if (!found) return hubUnavailable(lang);
   if (!found.recipes.length) return notFound();
   const indexable = found.total >= MIN_COLLECTION;
   const pageCount = Math.ceil(found.total / COLLECTION_PAGE_SIZE);
-  const body = renderCollectionPage(collection, { ...found, pageNumber, pageCount, indexable }, lang);
-  return hubHtml(body, 200, 'public, max-age=3600', indexable);
+  const linkTreats = collection.treats ? indexable : enough;
+  const body = renderCollectionPage(collection, { ...found, pageNumber, pageCount, indexable, linkTreats }, lang);
+  return hubHtml(body, 200, hubCache(found.early), indexable);
 }
 
 export async function handleSitemapRequest(request: Request, env: Env): Promise<Response | null> {

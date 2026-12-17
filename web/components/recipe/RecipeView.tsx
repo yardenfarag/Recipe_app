@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 
 import { findAvoidMatches } from "@shared/lib/avoidList";
 import { displayStepText } from "@shared/lib/displayStepText";
+import { petWarning } from "@shared/lib/pets";
+import { isPetTreat } from "@shared/lib/petTreats";
 import { SNAP_REVEAL } from "@shared/lib/snapReveal";
 import { startingServings } from "@shared/lib/startingServings";
 import { showToast } from "@shared/lib/toast";
@@ -97,10 +99,11 @@ export function RecipeView({
   const { servings, setServings } = useServings(display.recipe.id, display.recipe.servings, opensAt);
   const { system, setSystem } = useMeasurementSystem();
   const { units } = useUnitSystem();
-  const avoid = useMemo(
-    () => (profile ? findAvoidMatches(display.ingredients.map((ingredient) => ingredient.name), profile) : null),
-    [display, profile],
-  );
+  // A treat for a pet isn't checked against what the cook eats (PIN-243).
+  const treat = isPetTreat(display.recipe);
+  const names = useMemo(() => display.ingredients.map((ingredient) => ingredient.name), [display.ingredients]);
+  const avoid = useMemo(() => (profile && !treat ? findAvoidMatches(names, profile) : null), [names, profile, treat]);
+  const pets = useMemo(() => petWarning(names, profile?.pets), [names, profile?.pets]);
   const choices = { servings: servings ?? opensAt, onServingsChange: setServings, system, onSystemChange: setSystem };
 
   // What the cook ticked as already at home, for this visit. Shared by the card and the phone's "add to my list".
@@ -209,7 +212,7 @@ export function RecipeView({
       />
       <RevealHeadGroup>
       {/* What the cook must know (allergies first) comes before the tools that change the recipe. */}
-      <RecipeNotices display={display} avoid={avoid} languageToggle={languageToggle} />
+      <RecipeNotices display={display} avoid={avoid} pets={pets} languageToggle={languageToggle} />
       {readOnly ? null : <RecipeActionsSlot display={display} servings={choices.servings} />}
       <RecipeAppliancesSection display={display} system={system} servings={choices.servings} />
 

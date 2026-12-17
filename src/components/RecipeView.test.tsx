@@ -53,6 +53,13 @@ const h = vi.hoisted(() => {
     declineTweak: vi.fn(async (_userId: string, _key: string) => undefined),
     declinedNotes: [] as string[],
     declineNote: vi.fn(async (_userId: string, _key: string) => undefined),
+    petsAnswered: [] as string[],
+    answerPetOffer: vi.fn(async (_userId: string, _pet: string) => undefined),
+    reloadKitchen: vi.fn(async () => undefined),
+    kitchenKnown: true,
+    /** Notices by test id, and every line of text drawn so far. */
+    notices: {} as Record<string, Record<string, any>>,
+    texts: new Set<string>(),
     user: { id: 'user-1' } as { id: string } | null,
     library: [] as unknown[],
     tag: vi.fn(async () => undefined),
@@ -112,7 +119,10 @@ vi.mock('@/components/recipe/RecipeIngredientList', () => ({ RecipeIngredientLis
 vi.mock('@/components/recipe/RecipeMoreMenu', () => ({ RecipeMoreMenu: h.standIn('RecipeMoreMenu') }));
 // A notice's buttons are in `actions`: draw them, so "Make it without these" can be pressed.
 vi.mock('@/components/recipe/RecipeNotice', () => ({
-  RecipeNotice: (props: Record<string, any>) => props.actions ?? null,
+  RecipeNotice: (props: Record<string, any>) => {
+    if (props.testID) h.notices[props.testID] = props;
+    return [props.actions ?? null, props.children ?? null];
+  },
 }));
 vi.mock('@/components/recipe/AiLabelTag', () => ({ AiLabelTag: h.standIn('AiLabelTag') }));
 vi.mock('@/components/recipe/SourceBadge', () => ({ SourceBadge: h.standIn('SourceBadge') }));
@@ -138,7 +148,12 @@ vi.mock('@/components/ui/Chip', () => ({ Chip: h.standIn('Chip') }));
 vi.mock('@/components/ui/IconButton', () => ({ IconButton: h.standIn('IconButton') }));
 vi.mock('@/components/ui/SegmentedControl', () => ({ SegmentedControl: h.standIn('SegmentedControl') }));
 vi.mock('@/components/ui/Stepper', () => ({ Stepper: h.standIn('Stepper') }));
-vi.mock('@/components/ui/Text', () => ({ Text: h.standIn('Text') }));
+vi.mock('@/components/ui/Text', () => ({
+  Text: (props: Record<string, any>) => {
+    if (typeof props.children === 'string') h.texts.add(props.children);
+    return null;
+  },
+}));
 vi.mock('@/components/ui/Tile', () => ({ Tile: h.standIn('Tile', true), TileBadge: h.standIn('TileBadge') }));
 vi.mock('@/components/ui/tokens', () => ({ KitIcon: () => null, Radii: {}, usePhotoColors: () => ({}) }));
 vi.mock('@/constants/theme', () => ({ RecipeReadingWidth: 720 }));
@@ -159,7 +174,7 @@ vi.mock('@/hooks/useCollections', () => ({
 vi.mock('@/hooks/useHubFit', () => ({ useHoldHubFit: (id: string, on: boolean) => h.hold(id, on) }));
 vi.mock('@/hooks/useHomeNames', () => ({ useHomeNames: () => ({ names: null, failed: false, retry: vi.fn() }) }));
 vi.mock('@/hooks/useKitchenProfile', () => ({
-  useKitchenProfile: () => ({ profile: h.kitchen, known: true, persist: h.saveKitchen, reload: vi.fn() }),
+  useKitchenProfile: () => ({ profile: h.kitchen, known: h.kitchenKnown, persist: h.saveKitchen, reload: h.reloadKitchen }),
 }));
 vi.mock('@/lib/madeYoursMemory', () => ({
   closeInvite: vi.fn(async () => undefined),
@@ -168,6 +183,8 @@ vi.mock('@/lib/madeYoursMemory', () => ({
   declineTweak: h.declineTweak,
   declinedNotes: vi.fn(async () => h.declinedNotes),
   declineNote: h.declineNote,
+  petOfferAnswered: vi.fn(async (_userId: string, pet: string) => h.petsAnswered.includes(pet)),
+  answerPetOffer: h.answerPetOffer,
 }));
 vi.mock('@/lib/recipeCache', () => ({ savedLibraryRecipes: () => h.library }));
 vi.mock('@/hooks/useOwnedAppliances', () => ({ useOwnedAppliances: () => ({ kitchen: null, userId: null }) }));
@@ -342,6 +359,13 @@ beforeEach(() => {
   h.kitchen.dislikes = [];
   h.kitchen.diets = [];
   h.kitchen.defaultServings = undefined;
+  h.kitchen.pets = undefined;
+  h.kitchenKnown = true;
+  h.petsAnswered = [];
+  h.answerPetOffer.mockClear();
+  h.reloadKitchen.mockClear();
+  h.texts.clear();
+  for (const key of Object.keys(h.notices)) delete h.notices[key];
   h.library = [];
   h.declined = [];
   h.declinedNotes = [];
@@ -1139,5 +1163,167 @@ describe('RecipeView: a recipe saved from the Hub is made theirs while it is ope
     expect(h.hold).toHaveBeenLastCalledWith('r1', false);
     await doing(() => h.seen.RecipeIngredientList.onSwap(1));
     expect(h.hold).toHaveBeenLastCalledWith('r1', true);
+  });
+});
+
+describe('RecipeView: food that is bad for the cook’s pets (PIN-241)', () => {
+  const withOnion = {
+    ...english,
+    ingredients: [{ name: 'onion', quantity: 1, unit: '' }, { name: 'chicken stock', quantity: 200, unit: 'ml' }],
+  } as unknown as Recipe;
+
+  it('says nothing to a cook without pets', async () => {
+    await open({ recipe: withOnion, translated: false });
+    expect(h.notices['pet-warning']).toBeUndefined();
+  });
+
+  it('warns quietly, with the ingredients, the labels to check and that it can miss one', async () => {
+    h.kitchen.pets = ['dog'];
+    await open({ recipe: withOnion, translated: false });
+    expect(h.notices['pet-warning']).toMatchObject({ title: 'pets.notFor.dog' });
+    expect(h.notices['pet-warning'].tone).toBeUndefined();
+    for (const line of ['pets.foundIn', 'pets.checkLabels', 'pets.canMiss']) expect(h.texts).toContain(line);
+  });
+
+  it('warns a guest too, and follows the ingredients on screen', async () => {
+    h.user = null;
+    h.kitchen.pets = ['cat'];
+    await open({ recipe: withOnion, translated: false });
+    expect(h.notices['pet-warning']).toMatchObject({ title: 'pets.notFor.cat' });
+    delete h.notices['pet-warning'];
+    await remix();
+    expect(h.notices['pet-warning']).toBeUndefined();
+  });
+
+  it('only asks to check labels when nothing else was found', async () => {
+    h.kitchen.pets = ['dog'];
+    await open({ recipe: { ...withOnion, ingredients: withOnion.ingredients.slice(1) }, translated: false });
+    expect(h.notices['pet-warning']).toMatchObject({ title: 'pets.settingTitle' });
+    expect(h.texts).toContain('pets.checkLabels');
+    expect(h.texts).not.toContain('pets.foundIn');
+  });
+});
+
+describe('RecipeView: the offer after a pet remix (PIN-241)', () => {
+  /** The take goes onto the recipe, then the sheet says it has gone. */
+  const usePetRemix = async () => {
+    await doing(() => h.seen.RecipeVariantModal.onApply(veganRemix, 'dog_friendly'));
+    expect(h.askConfirm).not.toHaveBeenCalled();
+    await doing(() => h.seen.RecipeVariantModal.onGone());
+  };
+
+  it('asks once the sheet has gone, saves the pet, and says where to change it', async () => {
+    h.kitchen.diets = ['vegan'];
+    await open({ translated: false });
+    await usePetRemix();
+    expect(h.askConfirm).toHaveBeenCalledTimes(1);
+    expect(h.askConfirm.mock.calls[0][0]).toMatchObject({ title: 'pets.offerTitle.dog', confirmLabel: 'pets.offerYes', cancelLabel: 'pets.offerNo' });
+    expect(h.saveKitchen).toHaveBeenCalledWith(expect.objectContaining({ pets: ['dog'], diets: ['vegan'] }));
+    expect(h.answerPetOffer).toHaveBeenCalledWith('user-1', 'dog');
+    expect(h.showToast).toHaveBeenCalledWith('pets.offerDone');
+    expect(h.texts).toContain('pets.remixNote');
+  });
+
+  it('remembers a no and changes nothing', async () => {
+    h.askConfirm.mockResolvedValue(false);
+    await open({ translated: false });
+    await usePetRemix();
+    expect(h.saveKitchen).not.toHaveBeenCalled();
+    expect(h.answerPetOffer).toHaveBeenCalledWith('user-1', 'dog');
+  });
+
+  it('asks again another time when a yes could not be saved', async () => {
+    h.saveKitchen.mockResolvedValueOnce(false);
+    await open({ translated: false });
+    await usePetRemix();
+    expect(h.showToast).toHaveBeenCalledWith('pets.saveFailed', 'error');
+    expect(h.reloadKitchen).toHaveBeenCalled();
+    expect(h.answerPetOffer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['it was answered before', () => void (h.petsAnswered = ['dog'])],
+    ['the pet is in their profile', () => void (h.kitchen.pets = ['dog'])],
+    ['their profile could not be read', () => void (h.kitchenKnown = false)],
+  ])('does not ask when %s', async (_why, set) => {
+    set();
+    await open({ translated: false });
+    await usePetRemix();
+    expect(h.askConfirm).not.toHaveBeenCalled();
+    expect(h.saveKitchen).not.toHaveBeenCalled();
+  });
+
+  it('does not ask after another remix, or when the sheet was only closed', async () => {
+    await open({ translated: false });
+    await doing(() => h.seen.RecipeVariantModal.onGone());
+    await remix();
+    await doing(() => h.seen.RecipeVariantModal.onGone());
+    expect(h.askConfirm).not.toHaveBeenCalled();
+  });
+
+  it('keeps the pantry’s question and a Hub fit waiting while it asks', async () => {
+    let answer: (yes: boolean) => void = () => undefined;
+    h.askConfirm.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await open({ translated: false });
+    await usePetRemix();
+    expect(h.seen.PantryUsedUpOffer.blocked).toBe(true);
+    expect(h.hold).toHaveBeenLastCalledWith('r1', true);
+    await doing(() => answer(false));
+    expect(h.seen.PantryUsedUpOffer.blocked).toBe(false);
+    expect(h.hold).toHaveBeenLastCalledWith('r1', false);
+  });
+});
+
+describe('RecipeView: a treat for a pet (PIN-243)', () => {
+  const treat = {
+    ...english,
+    treat_for: ['dog'],
+    calories: 400,
+    ingredients: [{ name: 'peanut butter', quantity: 100, unit: 'g' }, { name: 'cream', quantity: 100, unit: 'ml' }],
+  } as unknown as Recipe;
+  const openTreat = async (recipe: Recipe) => {
+    await render(<RecipeView recipe={recipe} recipeId="r1" onEdit={vi.fn()} onCookedChange={vi.fn()} immersive />);
+    await act(async () => {});
+  };
+  const menu = () => (h.seen.RecipeMoreMenu.items as Props[]).map((item) => item.key);
+
+  it('says for which pet, how much, and to check the peanut butter', async () => {
+    await openTreat(treat);
+    expect(h.seen.TileBadge).toMatchObject({ children: 'petTreats.for.dog' });
+    expect(h.texts).toContain('petTreats.note');
+    expect(h.notices['treat-peanut-butter']).toMatchObject({ tone: 'warning', title: 'petTreats.peanutButter' });
+  });
+
+  it('has nothing about what the cook eats', async () => {
+    h.kitchen.diets = ['vegan'];
+    h.kitchen.dislikes = ['cream'];
+    h.kitchen.defaultServings = 6;
+    await openTreat(treat);
+    expect(h.seen.MadeYoursStrip).toBeUndefined();
+    expect(h.buttons['recipe.avoid.make_without']).toBeUndefined();
+    expect(h.buttons['recipe.remix.open']).toBeUndefined();
+    expect(h.buttons['recipe.translate']).toBeTypeOf('function');
+    expect(h.seen.RecipeIngredientList.onSwap).toBeUndefined();
+    expect((h.seen.RecipeIngredientList.rows as Props[]).every((row) => row.avoid === null)).toBe(true);
+    expect(h.seen.Stepper.value).toBe(2);
+    expect(h.texts).not.toContain('recipe.calTotal');
+    expect(menu()).not.toContain('plan');
+  });
+
+  it('shows all of it for food for people', async () => {
+    h.kitchen.dislikes = ['cream'];
+    await openTreat({ ...treat, treat_for: null });
+    expect(h.seen.TileBadge).toBeUndefined();
+    expect(h.seen.MadeYoursStrip).toBeDefined();
+    expect(h.buttons['recipe.remix.open']).toBeTypeOf('function');
+    expect(h.seen.RecipeIngredientList.onSwap).toBeTypeOf('function');
+    expect(h.texts).toContain('recipe.calTotal');
+    expect(menu()).toContain('plan');
+  });
+
+  it('asks nothing about a note on it', async () => {
+    await openTreat(treat);
+    await doing(() => h.seen.CookedNoteModal.onSave('less cream'));
+    expect(h.askConfirm).not.toHaveBeenCalled();
   });
 });

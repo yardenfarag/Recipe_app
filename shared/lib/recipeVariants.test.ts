@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import en from '../i18n/locales/en';
-import { RECIPE_VARIANTS } from './recipeVariants';
+import { sanitizeKitchenProfile } from './kitchenProfile';
+import { PET_VARIANTS, RECIPE_VARIANTS, petOfVariant } from './recipeVariants';
+
+const ALL = [...RECIPE_VARIANTS, ...PET_VARIANTS];
 
 function serverVariantKeys(): string[] {
   const src = readFileSync(
@@ -18,7 +21,7 @@ function serverVariantKeys(): string[] {
 
 describe('recipe variants', () => {
   it('offers the same variants the Edge Function has instructions for', () => {
-    expect(RECIPE_VARIANTS.map((v) => v.key).sort()).toEqual(serverVariantKeys().sort());
+    expect(ALL.map((v) => v.key).sort()).toEqual(serverVariantKeys().sort());
   });
 
   it('includes keto, mediterranean, paleo and pescatarian', () => {
@@ -31,9 +34,16 @@ describe('recipe variants', () => {
     expect(keys).toEqual(expect.arrayContaining(['halal', 'kosher']));
   });
 
+  it('keeps the pet remixes out of the diets (PIN-241)', () => {
+    expect(RECIPE_VARIANTS.map((v) => v.key as string)).not.toEqual(expect.arrayContaining(['dog_friendly']));
+    expect(sanitizeKitchenProfile({ diets: ['dog_friendly', 'cat_friendly', 'vegan'] }).diets).toEqual(['vegan']);
+    expect(petOfVariant('dog_friendly')).toBe('dog');
+    expect(petOfVariant('vegan')).toBeNull();
+  });
+
   it('has an English label and description for every variant', () => {
     const variants = en.recipe.variants as Record<string, { label: string; description: string }>;
-    for (const { key } of RECIPE_VARIANTS) {
+    for (const { key } of ALL) {
       expect(variants[key]?.label, key).toBeTruthy();
       expect(variants[key]?.description, key).toBeTruthy();
     }

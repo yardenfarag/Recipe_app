@@ -38,6 +38,8 @@ export type SeedCard = {
   ai_label?: "youtube" | "instagram" | "tiktok";
   /** A TikTok video number: the card gets a real TikTok key and address, which a saved copy is matched to its card by. */
   tiktokId?: string;
+  /** A treat for these pets (PIN-243), not food for people: it is in the Hub's treats and nowhere else. */
+  treat_for?: ("dog" | "cat")[];
 };
 
 export type SeededCard = { id: string; title: string; public_slug: string };
@@ -110,6 +112,7 @@ export async function resetHub(cards: SeedCard[]): Promise<SeededCard[]> {
       courses: card.courses ?? null,
       appliances: card.appliances?.map((key) => ({ key, required: true, steps: [1], origin: "source" })) ?? null,
       ai_label: card.ai_label ?? null,
+      treat_for: card.treat_for ?? null,
       source_language: "en",
       save_count: card.save_count ?? 0,
       created_at: new Date(now - (card.createdSecondsAgo ?? index) * 1000).toISOString(),

@@ -9,6 +9,7 @@ import {
   collectionPath,
   COLLECTIONS,
   featuredIn,
+  PET_TREATS,
   textOf,
 } from './collections';
 import {
@@ -36,13 +37,14 @@ const SIDEBAR_SCRIPT = `(function () {
 /**
  * Every collection by topic: a sidebar on a computer, a "Browse by category" button on a phone. Only the topic the
  * visitor is in is open, so it never reads as one long list. The links are in the HTML either way, which gives search
- * engines a way from each collection to all the others.
+ * engines a way from each collection to all the others. The treats for pets come last, by themselves, once there are
+ * enough of them (`linkTreats`).
  */
-function sidebar(lang: PageLanguage, current?: Collection): string {
+function sidebar(lang: PageLanguage, linkTreats: boolean, current?: Collection): string {
   const t = BROWSE_STRINGS[lang];
   const link = (collection: Collection) =>
     `<li><a href="${collectionPath(collection, lang)}"${collection === current ? ' aria-current="page"' : ''}>${escapeHtml(textOf(collection, lang).label)}</a></li>`;
-  const openGroup = current && current !== ALL_RECIPES ? current.group : 'meals';
+  const openGroup = current ? current.group : 'meals';
   const groups = COLLECTION_GROUPS.map(
     (group) => `          <details${group === openGroup ? ' open' : ''}>
             <summary>${escapeHtml(t.groups[group])}</summary>
@@ -53,7 +55,8 @@ function sidebar(lang: PageLanguage, current?: Collection): string {
         <summary>${escapeHtml(t.browse)}</summary>
         <nav aria-label="${escapeHtml(t.categories)}">
           <ul>${link(ALL_RECIPES)}</ul>
-${groups.join('\n')}
+${groups.join('\n')}${linkTreats ? `
+          <ul>${link(PET_TREATS)}</ul>` : ''}
         </nav>
       </details>
       <script>${SIDEBAR_SCRIPT}</script>`;
@@ -73,6 +76,7 @@ export function renderRecipesPage(
   newest: ListedRecipe[],
   photos: ReadonlyMap<string, string> = new Map(),
   lang: PageLanguage = 'en',
+  linkTreats = false,
 ): string {
   const t = BROWSE_STRINGS[lang];
   return page({
@@ -85,7 +89,7 @@ export function renderRecipesPage(
     ogType: 'website',
     indexable: true,
     body: `    <main class="wrap browse">
-${sidebar(lang)}
+${sidebar(lang, linkTreats)}
       <div>
         <h1>${escapeHtml(t.heading)}</h1>
         <p class="lead">${escapeHtml(t.intro)}</p>
@@ -110,6 +114,8 @@ export interface CollectionPage {
   pageNumber: number;
   pageCount: number;
   indexable: boolean;
+  /** There are enough treats for pets to link to them (hasEnoughTreats in hub.ts). */
+  linkTreats?: boolean;
 }
 
 /** Links to every page, so a crawler reaches any recipe in a few steps. */
@@ -124,18 +130,21 @@ function pageLinks(collection: Collection, pageNumber: number, pageCount: number
   return `<nav class="pages" aria-label="${escapeHtml(t.pages)}">${links.join('')}</nav>`;
 }
 
-/** The kosher and halal labels say nothing about certification, so those pages have their own note. */
-function dietNote(diet: string, lang: PageLanguage): string {
+/** The kosher and halal labels say nothing about certification, so those pages have their own note. So do treats. */
+function noteUnder({ diet, treats }: Collection, lang: PageLanguage): string | undefined {
   const t = BROWSE_STRINGS[lang];
+  if (treats) return stringsFor(lang).treatNote;
+  if (!diet) return undefined;
   return diet === 'kosher' ? t.kosherNote : diet === 'halal' ? t.halalNote : t.dietNote;
 }
 
 /** /recipes/<slug>/ */
 export function renderCollectionPage(collection: Collection, options: CollectionPage, lang: PageLanguage = 'en'): string {
-  const { recipes, total, pageNumber, pageCount, indexable } = options;
+  const { recipes, total, pageNumber, pageCount, indexable, linkTreats = false } = options;
   const s = stringsFor(lang);
   const t = BROWSE_STRINGS[lang];
   const { name, intro } = textOf(collection, lang);
+  const note = noteUnder(collection, lang);
   const onPage = pageNumber > 1 ? fill(t.onPage, { n: pageNumber }) : '';
   const trail = [
     { name: s.recipes, item: `${SITE_URL}${recipesPath(lang)}` },
@@ -144,7 +153,8 @@ export function renderCollectionPage(collection: Collection, options: Collection
   return page({
     lang,
     title: `${name}${onPage} · Pinch`,
-    description: `${intro} ${fill(t.count, { n: total })}${onPage}.`,
+    // The count says "with calories", which treats don't have.
+    description: collection.treats ? intro : `${intro} ${fill(t.count, { n: total })}${onPage}.`,
     canonical: `${SITE_URL}${collectionPath(collection, lang, pageNumber)}`,
     // Page 2 in another language holds other recipes, so the language menu always goes to page 1, and search engines
     // are told about the other languages on page 1 only.
@@ -172,14 +182,14 @@ export function renderCollectionPage(collection: Collection, options: Collection
     ],
     indexable,
     body: `    <main class="wrap browse">
-${sidebar(lang, collection)}
+${sidebar(lang, linkTreats, collection)}
       <div>
         <nav class="crumbs" aria-label="${escapeHtml(t.breadcrumb)}"><a href="${recipesPath(lang)}">${escapeHtml(s.recipes)}</a></nav>
         <h1>${escapeHtml(name)}</h1>
         <p class="lead">${escapeHtml(intro)}</p>
         ${recipeCards(recipes, lang, 'h2')}
         ${pageLinks(collection, pageNumber, pageCount, lang)}
-        ${collection.diet ? `<p class="note">${escapeHtml(dietNote(collection.diet, lang))}</p>` : ''}
+        ${note ? `<p class="note">${escapeHtml(note)}</p>` : ''}
       </div>
     </main>
     <div class="wrap">

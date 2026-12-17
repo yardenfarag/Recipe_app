@@ -33,6 +33,12 @@ describe('kitchenSettingChanges', () => {
     expect(kitchenSettingChanges({ ...base, diets: ['keto', 'halal'] }, { ...base, diets: ['halal', 'keto'] })).toEqual([]);
   });
 
+  it('logs the pets by name, and nothing when only their order changed', () => {
+    expect(kitchenSettingChanges(base, { ...base, pets: ['cat', 'dog'] })).toEqual([{ name: 'pets', value: 'dog,cat' }]);
+    expect(kitchenSettingChanges({ ...base, pets: ['dog', 'cat'] }, { ...base, pets: ['cat', 'dog'] })).toEqual([]);
+    expect(kitchenSettingChanges({ ...base, pets: ['dog'] }, { ...base, pets: undefined })).toEqual([{ name: 'pets', value: '' }]);
+  });
+
   it('logs cleared servings as 0', () => {
     expect(kitchenSettingChanges(base, { ...base, defaultServings: undefined })).toEqual([{ name: 'servings', value: 0 }]);
   });

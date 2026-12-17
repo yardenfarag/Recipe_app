@@ -31,12 +31,14 @@ import { avoidListIsEmpty } from '@shared/lib/avoidList';
 import { hasSomethingToFit, type KitchenDietKey } from '@/lib/kitchenProfile';
 import { ONBOARDING_STEP_KEY, parseOnboardingStep } from '@/lib/onboardingStorage';
 import { promptRtlReloadIfLayoutMismatch } from '@/lib/rtlLayout';
+import { PET_KEYS } from '@shared/lib/petFoods';
+import { togglePet } from '@shared/lib/pets';
 import { RECIPE_VARIANTS, type RecipeVariantKey } from '@shared/lib/recipeVariants';
 
 /**
  * Vision, then language, look, measurements, an optional diet, an optional avoid list, a sample recipe fitted to those,
  * and how they heard about Pinch. With a diet or an avoid list, the sample comes with the question whether to fit every
- * recipe.
+ * recipe. Having a pet changes no recipe, so it doesn't bring that question (PIN-241).
  */
 const QUESTION_STEP_COUNT = 7;
 export const ONBOARDING_STEP_COUNT = QUESTION_STEP_COUNT + 1;
@@ -62,7 +64,7 @@ function StepHeading({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
-/** A diet as a pill that ticks on and off, read out as a checkbox. The kit's Chip look, with a tick when on. */
+/** A diet, or a pet, as a pill that ticks on and off, read out as a checkbox. The kit's Chip look, with a tick when on. */
 function DietChip({
   label,
   checked,
@@ -363,6 +365,26 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
                 trackPrefix="onboarding.avoid"
               />
             </View>
+            <View style={{ marginTop: 28, gap: 12 }}>
+              <View style={{ gap: 4 }}>
+                <Text variant="h3">{t('pets.onboardingTitle')}</Text>
+                <Text variant="caption" tone="muted">
+                  {t('pets.onboardingHint')}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {PET_KEYS.map((pet) => (
+                  <DietChip
+                    key={pet}
+                    trackId={`onboarding.avoid.pet.${pet}`}
+                    label={t(`pets.${pet}`)}
+                    checked={profile.pets?.includes(pet) === true}
+                    disabled={false}
+                    onPress={() => void persist({ ...profile, pets: togglePet(profile.pets, pet) })}
+                  />
+                ))}
+              </View>
+            </View>
           </>
         ) : null}
 
@@ -454,7 +476,7 @@ export function OnboardingPager({ onAccount, onSignIn }: OnboardingPagerProps) {
           >
             {isVision
               ? t('onboarding.visionCta')
-              : isAvoid && avoidListIsEmpty(profile) && !profile.tweaks?.length
+              : isAvoid && avoidListIsEmpty(profile) && !profile.tweaks?.length && !profile.pets?.length
                 ? t('avoid.nothing')
                 : isCook || isAvoid || isFit
                   ? t('onboarding.continue')

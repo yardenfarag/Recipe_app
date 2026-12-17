@@ -23,6 +23,8 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "en", setLanguage: vi.fn() }) }));
 vi.mock("@/lib/hub/useHub", () => ({ useHub: () => hub }));
+let treatsAvailable = false;
+vi.mock("@/lib/hub/usePetTreats", () => ({ usePetTreatsAvailable: () => treatsAvailable }));
 vi.mock("@/lib/hub/useSavedHubCards", () => ({ useSavedHubCards: () => () => ({ saved: false, onSave: vi.fn() }) }));
 vi.mock("@/components/library/LibraryTabs", () => ({ LibraryTabs: () => null }));
 vi.mock("@/lib/library/useLibraryLayout", () => ({ useLibraryLayout: () => ({ layout: "grid", setLayout: vi.fn() }) }));
@@ -70,6 +72,7 @@ const renderPage = () =>
 
 beforeEach(() => {
   hub = base();
+  treatsAvailable = false;
   // jsdom has no IntersectionObserver.
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal(
@@ -82,6 +85,15 @@ beforeEach(() => {
 });
 
 describe("Hub page", () => {
+  it("shows the way to the treats only when there are enough of them (PIN-243)", () => {
+    const without = renderPage();
+    expect(screen.queryByRole("link", { name: "Treats for dogs and cats" })).toBeNull();
+    without.unmount();
+    treatsAvailable = true;
+    renderPage();
+    expect(screen.getByRole("link", { name: "Treats for dogs and cats" }).getAttribute("href")).toBe("/hub/treats");
+  });
+
   it("an empty Hub invites a first Snap", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: "The Hub is just getting started" })).toBeDefined();

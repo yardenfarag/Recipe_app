@@ -178,6 +178,8 @@ export function settingText(name: string, value: unknown): string {
       return `Changed their avoid list (${v || 0} ${v === '1' ? 'item' : 'items'})`;
     case 'tweaks':
       return `Changed what they always use more or less of (${v || 0})`;
+    case 'pets':
+      return v ? `Said they have a ${words(v).replace(', ', ' and a ')}` : 'Took their pets out of their settings';
     case 'swaps':
       return `Changed their always-swap list (${v || 0})`;
     case 'pantry_staples':

@@ -16,14 +16,16 @@ import {
   normalizeFoodText,
   type AllergenKey,
 } from './avoidList';
-import { RECIPE_VARIANTS, type RecipeVariantKey } from './recipeVariants';
+import type { PetKey } from './petFoods';
+import { cleanPets } from './pets';
+import { RECIPE_VARIANTS, type PetVariantKey, type RecipeVariantKey } from './recipeVariants';
 
 export type KitchenSwap = { from: string; to: string };
 
 /** "Always use less garlic": learned from the cook's own notes, once they agreed (noteTweaks.ts). */
 export type KitchenTweak = { kind: 'less' | 'more'; food: string };
 
-export type KitchenDietKey = Exclude<RecipeVariantKey, 'custom'>;
+export type KitchenDietKey = Exclude<RecipeVariantKey, 'custom' | PetVariantKey>;
 
 export type KitchenProfile = {
   diets: KitchenDietKey[];
@@ -39,6 +41,11 @@ export type KitchenProfile = {
   dislikes: string[];
   /** Absent when there are none. */
   tweaks?: KitchenTweak[];
+  /**
+   * The pets this cook has (PIN-241): recipes warn about food that is bad for them. It never changes a recipe, so it is
+   * not in `kitchenInstruction` or `hasSomethingToFit`. Absent when there are none.
+   */
+  pets?: PetKey[];
   /** When the cook confirmed the allergy notice (ISO date). Asked once, before the first allergy. */
   allergyNoticeAcceptedAt?: string;
 };
@@ -111,6 +118,7 @@ export function sanitizeKitchenProfile(value: unknown): KitchenProfile {
     ? ALLERGEN_KEYS.filter((key) => (raw.allergies as unknown[]).some((item) => isAllergenKey(item) && item === key))
     : [];
   const tweaks = cleanTweaks(raw.tweaks);
+  const pets = cleanPets(raw.pets);
   const acceptedAt = raw.allergyNoticeAcceptedAt;
   const allergyNoticeAcceptedAt =
     typeof acceptedAt === 'string' && acceptedAt.length <= 40 && !Number.isNaN(Date.parse(acceptedAt))
@@ -126,6 +134,7 @@ export function sanitizeKitchenProfile(value: unknown): KitchenProfile {
     otherAllergies: cleanAvoidItems(raw.otherAllergies, MAX_OTHER_ALLERGIES),
     dislikes: cleanAvoidItems(raw.dislikes, MAX_DISLIKES),
     ...(tweaks.length > 0 ? { tweaks } : {}),
+    ...(pets.length > 0 ? { pets } : {}),
     ...(allergyNoticeAcceptedAt ? { allergyNoticeAcceptedAt } : {}),
   };
 }
@@ -196,6 +205,7 @@ export function kitchenProfileIsEmpty(profile: KitchenProfile): boolean {
     profile.allergies.length === 0 &&
     profile.otherAllergies.length === 0 &&
     profile.dislikes.length === 0 &&
-    !profile.tweaks?.length
+    !profile.tweaks?.length &&
+    !profile.pets?.length
   );
 }

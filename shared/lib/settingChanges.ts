@@ -5,6 +5,7 @@
  * Values are fixed ids, numbers or switches. Never log what someone typed: the avoid list and swaps log a count.
  */
 import type { KitchenProfile } from './kitchenProfile';
+import { cleanPets } from './pets';
 
 export type SettingName =
   | 'avatar'
@@ -17,6 +18,7 @@ export type SettingName =
   | 'servings'
   | 'avoid_list'
   | 'tweaks'
+  | 'pets'
   | 'swaps'
   | 'pantry_staples'
   | 'auto_apply'
@@ -62,6 +64,8 @@ export function kitchenSettingChanges(before: KitchenProfile | null | undefined,
   if (JSON.stringify(before.tweaks ?? []) !== JSON.stringify(after.tweaks ?? [])) {
     changes.push({ name: 'tweaks', value: after.tweaks?.length ?? 0 });
   }
+  const pets = cleanPets(after.pets);
+  if (!sameList(cleanPets(before.pets), pets)) changes.push({ name: 'pets', value: pets.join(',') });
   if (!sameList(before.pantryStaples, after.pantryStaples)) changes.push({ name: 'pantry_staples', value: after.pantryStaples.length });
   if (before.autoApplyOnExtract !== after.autoApplyOnExtract) changes.push({ name: 'auto_apply', value: after.autoApplyOnExtract });
   return changes;

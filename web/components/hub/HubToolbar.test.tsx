@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { hubChipState, type HubChipState } from "@shared/lib/hubFilters";
 
-import { HubChips, HubFilterFields, HubSearch } from "@/components/hub/HubToolbar";
+import { HubChips, HubFilterFields, HubSearch, TreatsLink } from "@/components/hub/HubToolbar";
 import i18n from "@/lib/i18n";
 
 const wrap = (ui: React.ReactNode) => render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
@@ -29,6 +29,16 @@ describe("HubChips", () => {
     expect(pressed()).toEqual(["Quick"]);
     fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(pressed()).toEqual(["New"]);
+  });
+
+  it("can end with the way to the treats, a link and not one more filter (PIN-243)", () => {
+    wrap(
+      <HubChips sort="popular" quick={[]} onPick={vi.fn()}>
+        <TreatsLink />
+      </HubChips>,
+    );
+    expect(screen.getByRole("link", { name: "Treats for dogs and cats" }).getAttribute("href")).toBe("/hub/treats");
+    expect(screen.getAllByRole("button")).toHaveLength(4);
   });
 });
 

@@ -1,4 +1,5 @@
 import type { RecipeAppliance } from '../lib/appliances';
+import type { PetKey } from '../lib/petFoods';
 import type {
   AiLabel,
   CostEstimate,
@@ -50,6 +51,8 @@ export interface RecipeCard {
   contains?: string[] | null;
   /** When to serve it to guests (PIN-224). null = not checked yet, [] = checked and no course fits. */
   courses?: RecipeCourse[] | null;
+  /** A homemade treat for these pets (PIN-243), never food for people. null or absent = food for people. */
+  treat_for?: PetKey[] | null;
   /** What looks wrong in it (PIN-231). null = not checked, [] = nothing to say. */
   check_notes?: RecipeCheckNote[] | null;
   created_at: string;

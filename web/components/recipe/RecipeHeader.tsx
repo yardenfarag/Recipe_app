@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, Plus, Share } from "lucide-react";
+import { ArrowLeft, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, PawPrint, Plus, Share } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { aiLabelPlatform } from "@shared/lib/aiLabel";
 import { COST_I18N_KEYS, COST_TIER_COUNT, costFilledCount } from "@shared/lib/formatCostEstimate";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
+import { petTreatLabel } from "@shared/lib/petTreats";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
 import { recipeCover } from "@shared/lib/recipeCover";
@@ -104,7 +105,7 @@ export type HeaderCook = {
  * with the video" on it; and a tile with where it was saved from, the title, what makes it this cook's ("Made yours",
  * and their history with it), the facts (time, servings, cost as a tier, never an amount), a per-serving tile with
  * calories, protein, carbs and fat (just calories as a fact when there are no macros), its tags and collections, and the
- * buttons that start cooking.
+ * buttons that start cooking. A treat for a pet (PIN-243) says for which, and has no calories or macros.
  *
  * On a phone, on the saved recipe's own page (`immersive`), the photo fills the width from the top of the screen
  * with the back, heart and "more" buttons on it, and the details slide up over it (PIN-163).
@@ -155,9 +156,10 @@ export function RecipeHeader({
     else if (outcome === "failed") showToast(joinErrorSentences(t("recipe.shareFailedTitle"), t("common.tryAgain")), "error");
   }
 
-  const calories = getCalorieDisplay(recipe.calories, recipe.servings, servings);
+  const treatLabel = petTreatLabel(recipe, t);
+  const calories = treatLabel ? null : getCalorieDisplay(recipe.calories, recipe.servings, servings);
   // PIN-80: none next to calories set by hand, and none while the calories are being recalculated.
-  const caloriesUpdating = isUpdating(actions, "calories");
+  const caloriesUpdating = !treatLabel && isUpdating(actions, "calories");
   const nutrition = caloriesUpdating ? null : getNutritionDisplay(recipeNutritionOf(recipe), recipe.servings, servings);
   // With the macros, calories join them in the per-serving tile; without, they stay a fact of their own.
   const nutritionPanel = calories && nutrition ? <NutritionPanel calories={calories.perServing} nutrition={nutrition.perServing} /> : null;
@@ -316,8 +318,14 @@ export function RecipeHeader({
             overPhoto && "max-md:relative max-md:-mx-4 max-md:-mt-12 max-md:rounded-b-none max-md:border-0 max-md:bg-bg max-md:px-4 max-md:pt-[22px] max-md:pb-0 sm:max-md:-mx-6 sm:max-md:px-6",
           )}
         >
-          {badge || aiLabelledBy ? (
+          {badge || aiLabelledBy || treatLabel ? (
             <div {...reveal(SNAP_REVEAL.title)} className="flex flex-wrap items-center gap-2">
+              {treatLabel ? (
+                <TileBadge className="bg-accent-soft text-[11px] text-accent-text md:text-xs">
+                  <PawPrint aria-hidden className="h-3.5 w-3.5" />
+                  {treatLabel}
+                </TileBadge>
+              ) : null}
               {badge ? <TileBadge className="text-[11px] md:text-xs">{badge}</TileBadge> : null}
               {aiLabelledBy ? <AiLabelTag platform={aiLabelledBy} /> : null}
             </div>

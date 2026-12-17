@@ -1,6 +1,8 @@
 import { supabase } from './client';
 import { sqlNullable } from './dbTypes';
 import { hubAvoidIsEmpty, type HubAvoid } from '../hubAvoid';
+import { PET_TREATS_SHOWN_FROM } from '../petTreats';
+import type { PetKey } from '../petFoods';
 import { isHubPlatform } from '../recipeCardKey';
 import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
 import { fetchRecipeCardTitles } from './recipeCardTranslations';
@@ -159,13 +161,21 @@ async function countHubCards(filters: {
 
 export type HubPeek = { count: number; photos: string[] };
 
-/** What the Hub button on the home page shows (PIN-226): how many recipes there are, and photos of two popular ones. */
+/** How many of the most saved recipes to look through for two with a photo of their own. */
+const PEEK_WINDOW = 40;
+
+/**
+ * What the Hub button on the home page shows (PIN-226): how many recipes there are, and photos of two popular ones. The
+ * photos come from the Hub's own list, which leaves treats for pets out in the database (PIN-243), so nothing here names
+ * a column that may not be there yet.
+ */
 export async function fetchHubPeek(): Promise<HubPeek> {
   const [count, popular] = await Promise.all([
     countHubCards({ platform: null, search: '', tags: null }),
     supabase
-      .from('recipe_cards')
-      .select('image_url')
+      .rpc('hub_cards_for_cook', { p_sort: 'popular', p_limit: PEEK_WINDOW })
+      // A function's rows can only be sorted by columns that are selected.
+      .select('id, image_url, save_count, created_at')
       .not('image_url', 'is', null)
       .eq('image_generated', false)
       .order('save_count', { ascending: false })
@@ -175,6 +185,30 @@ export async function fetchHubPeek(): Promise<HubPeek> {
   ]);
   if (popular.error) throw popular.error;
   return { count: count ?? 0, photos: (popular.data ?? []).map((row) => row.image_url).filter((url): url is string => Boolean(url)) };
+}
+
+/**
+ * Treats for dogs and cats (PIN-243), most saved first. `hub_treats` is the only list that returns them; fetchHubCards
+ * never does. `pet` left out means both.
+ */
+export async function fetchPetTreats(
+  options: { pet?: PetKey | null; language?: string; offset?: number; limit?: number } = {},
+): Promise<{ cards: RecipeCard[]; hasMore: boolean }> {
+  const limit = options.limit ?? PAGE_SIZE;
+  const { data, error } = await supabase.rpc('hub_treats', {
+    p_pet: sqlNullable(options.pet ?? null),
+    p_offset: options.offset ?? 0,
+    p_limit: limit + 1,
+  });
+  if (error) throw error;
+  const rows = ((data ?? []) as unknown as RecipeCard[]).map(mapCard);
+  const page = rows.slice(0, limit);
+  return { cards: options.language ? await withCardTitles(page, options.language) : page, hasMore: rows.length > limit };
+}
+
+/** Whether there are enough treats for the Hub to show the way to them. False when that can't be found out. */
+export async function petTreatsAvailable(): Promise<boolean> {
+  return fetchPetTreats({ limit: PET_TREATS_SHOWN_FROM }).then(({ cards }) => cards.length >= PET_TREATS_SHOWN_FROM, () => false);
 }
 
 /** Which of these cards are already in the cook's Library: card id → recipe id. */

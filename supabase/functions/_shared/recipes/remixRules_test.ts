@@ -480,3 +480,26 @@ Deno.test('vegan and dairy-free: a plant cream with a word in its name is not da
     'heavy whipping cream',
   ]);
 });
+
+Deno.test('dog-friendly and cat-friendly: foods that are bad for the pet are caught, in five languages (PIN-241)', () => {
+  for (const variant of ['dog_friendly', 'cat_friendly'] as const) {
+    assertEquals(flagged(variant, ['chicken tenders', 'onion powder', 'dark chocolate', 'raisins', 'red wine', 'pumpkin']), [
+      'onion powder',
+      'dark chocolate',
+      'raisins',
+      'red wine',
+    ]);
+    assertEquals(flagged(variant, ['בצל', 'ajo', 'изюм', 'شوكولاتة']).sort(), ['בצל', 'ajo', 'изюм', 'شوكولاتة'].sort());
+    assertEquals(flagged(variant, ['carrots', 'rice', 'red wine vinegar', 'breadcrumbs']), []);
+  }
+});
+
+Deno.test('pet remixes: stock has to say it has neither onion nor garlic', () => {
+  assertEquals(flagged('dog_friendly', ['chicken stock']), ['chicken stock']);
+  assertEquals(flagged('dog_friendly', ['chicken stock without onion or garlic', 'onion- and garlic-free stock']), []);
+});
+
+Deno.test('cat-friendly leaves dairy out, dog-friendly may keep it', () => {
+  assertEquals(flagged('cat_friendly', ['butter', 'salmon']), ['butter']);
+  assertEquals(flagged('dog_friendly', ['butter', 'salmon', 'tamarind paste']), ['tamarind paste']);
+});

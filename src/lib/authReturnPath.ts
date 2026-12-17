@@ -19,6 +19,8 @@ export function saveAfterSignInPath(kind: 's' | 'hub', id: string): string | nul
 
 /** True for the pages a signed-out visitor may open without onboarding first: a shared or Hub recipe, an event's menu. */
 export function isPublicRecipePath(pathname: string): boolean {
+  // The list of treats for pets is part of the Hub, not a recipe.
+  if (pathname === '/hub/treats') return false;
   return pathname.startsWith('/s/') || pathname.startsWith('/hub/') || pathname.startsWith('/m/');
 }
 

@@ -1588,6 +1588,7 @@ export type Database = {
           source_video_url: string | null
           tags: string[]
           title: string
+          treat_for: string[] | null
           updated_at: string
         }
         Insert: {
@@ -1625,6 +1626,7 @@ export type Database = {
           source_video_url?: string | null
           tags?: string[]
           title: string
+          treat_for?: string[] | null
           updated_at?: string
         }
         Update: {
@@ -1662,6 +1664,7 @@ export type Database = {
           source_video_url?: string | null
           tags?: string[]
           title?: string
+          treat_for?: string[] | null
           updated_at?: string
         }
         Relationships: []
@@ -1712,6 +1715,7 @@ export type Database = {
           created_at: string
           diets: string[] | null
           ingredient_key: string
+          treat_for: string[] | null
           user_id: string
         }
         Insert: {
@@ -1721,6 +1725,7 @@ export type Database = {
           created_at?: string
           diets?: string[] | null
           ingredient_key: string
+          treat_for?: string[] | null
           user_id: string
         }
         Update: {
@@ -1730,6 +1735,7 @@ export type Database = {
           created_at?: string
           diets?: string[] | null
           ingredient_key?: string
+          treat_for?: string[] | null
           user_id?: string
         }
         Relationships: [
@@ -1989,6 +1995,7 @@ export type Database = {
           tags: string[]
           time_reasoning: string | null
           title: string
+          treat_for: string[] | null
           user_id: string
         }
         Insert: {
@@ -2034,6 +2041,7 @@ export type Database = {
           tags?: string[]
           time_reasoning?: string | null
           title: string
+          treat_for?: string[] | null
           user_id: string
         }
         Update: {
@@ -2079,6 +2087,7 @@ export type Database = {
           tags?: string[]
           time_reasoning?: string | null
           title?: string
+          treat_for?: string[] | null
           user_id?: string
         }
         Relationships: [
@@ -2662,6 +2671,7 @@ export type Database = {
           source_video_url: string | null
           tags: string[]
           title: string
+          treat_for: string[] | null
           updated_at: string
         }[]
         SetofOptions: {
@@ -2732,6 +2742,7 @@ export type Database = {
           source_video_url: string | null
           tags: string[]
           title: string
+          treat_for: string[] | null
           updated_at: string
         }[]
         SetofOptions: {
@@ -2746,6 +2757,53 @@ export type Database = {
         Returns: {
           tag: string
         }[]
+      }
+      hub_treats: {
+        Args: { p_limit?: number; p_offset?: number; p_pet?: string }
+        Returns: {
+          ai_label: string | null
+          appliances: Json | null
+          calories: number | null
+          canonical_key: string
+          canonical_url: string
+          check_notes: Json | null
+          contains: string[] | null
+          cost_estimate: string | null
+          courses: string[] | null
+          created_at: string
+          diets: string[] | null
+          effort_level: string | null
+          estimated_time_minutes: number | null
+          estimates_tried_at: string | null
+          extract_hit_count: number
+          extraction_source: string | null
+          extraction_status: string
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          image_generated: boolean
+          image_url: string | null
+          ingredients: Json
+          instructions: Json
+          nutrition: Json | null
+          original_url: string
+          platform: string
+          public_slug: string
+          save_count: number
+          servings: number
+          source_language: string | null
+          source_video_url: string | null
+          tags: string[]
+          title: string
+          treat_for: string[] | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "recipe_cards"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       hub_words_found: {
         Args: { p_text: string; p_words: string[] }
@@ -2977,6 +3035,7 @@ export type Database = {
           p_courses?: string[]
           p_diets?: string[]
           p_ingredients: Json
+          p_treat_for?: string[]
           p_user_id: string
         }
         Returns: number

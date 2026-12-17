@@ -245,6 +245,23 @@ Session lives in AsyncStorage via the Supabase client. Profile row is created by
 
 ---
 
+### 4.7c Cooking around a dog or a cat
+
+**User story:** "The dog always gets the last bite. Is there anything in this that is bad for her?"
+
+**Flow:**
+
+1. Say which pets you have, in onboarding or in Settings → Recipe. Without it, nothing below shows a warning
+2. A recipe with a food that is bad for them says so: "Not for dogs: onion, garlic". Nothing found shows nothing, never "safe"
+3. **Dog-friendly** and **Cat-friendly** are in the remix list. Each is a small treat, not a meal
+4. **Treats for dogs and cats** in the Hub has the homemade treats. They stay out of the meal plan, event menus and the rest of the Hub
+
+**Why it's built this way:** [ADR 044](./adr/044-cooking-around-pets.md). A vet still has to confirm the [food lists](./research/pet-foods-for-a-vet.md)
+
+**Key files:** `shared/lib/petFoods.ts`, `shared/lib/pets.ts`, `shared/lib/petTreats.ts`, `supabase/functions/_shared/recipes/petTreats.ts`, `workers/share-page/src/collections.ts`
+
+---
+
 ### 4.8 Favorites
 
 **User story:** “Pin the recipes I actually cook.”
@@ -269,7 +286,7 @@ Shared UI: `RecipeView` (preview + detail).
 | **Calories display** | Scaled with servings (`recipeCalories`) | Honest numbers when portions change |
 | **Cost / effort / time** | From extraction; cost symbols localized (ADR 008) | Quick “is this worth it tonight?” signals |
 | **Substitution (Swap)** | Modal → `suggest-substitution` Edge Fn → 2–3 alternatives | Missing one ingredient shouldn’t kill the cook (ADR 005) |
-| **Dietary variants** | Modal → `transform-recipe` (healthier, vegan, GF, …) | Whole-recipe remix without re-extracting the video |
+| **Dietary variants** | Modal → `transform-recipe` (healthier, vegan, GF, dog-friendly, …) | Whole-recipe remix without re-extracting the video |
 | **Favorite** | Detail header heart | Same as library pin |
 | **Partial banner** | When `extraction_status === 'partial'` | Honest about incomplete extraction |
 

@@ -17,6 +17,7 @@ import { CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
 import { usePhotoShade } from '@/lib/photoShade';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
 import type { CardSave } from '@shared/lib/hubSaves';
+import { petTreatLabel } from '@shared/lib/petTreats';
 import { recipeCover } from '@shared/lib/recipeCover';
 import { isOwnVersion } from '@shared/lib/ownVersion';
 import type { Recipe } from '@shared/types/recipe';
@@ -65,7 +66,7 @@ const FADE = 88;
  * own colour (usePhotoShade), the same in light and dark, and the words sit there. Until the shade is known it is the
  * pack's scrim. Small marks may sit at the top of the photo: the sparkle on a picture Pinch drew, so it is never taken
  * for a real one, and foods the cook avoids. A recipe the cook made their own says "Your version", in words only: the
- * sparkle means a picture Pinch drew.
+ * sparkle means a picture Pinch drew. A treat for a pet says for which (PIN-243), so it is never taken for dinner.
  */
 export const RecipeCard = memo(function RecipeCard({
   recipe,
@@ -96,7 +97,8 @@ export const RecipeCard = memo(function RecipeCard({
         })
       : null;
 
-  const own = isOwnVersion(recipe) ? t('madeYours.yourVersion') : null;
+  const treat = petTreatLabel(recipe, t);
+  const own = !treat && isOwnVersion(recipe) ? t('madeYours.yourVersion') : null;
 
   const cover = recipeCover(recipe);
   // Remembered by address, so a changed photo waits for its own load.
@@ -199,7 +201,7 @@ export const RecipeCard = memo(function RecipeCard({
     onLongPress,
     accessibilityRole: 'button' as const,
     // One VoiceOver/TalkBack stop per recipe instead of a fragment per line.
-    accessibilityLabel: [title, time, own, flag?.label].filter(Boolean).join(', '),
+    accessibilityLabel: [title, treat, time, own, flag?.label].filter(Boolean).join(', '),
     accessibilityActions: onLongPress ? [{ name: 'longpress', label: t('library.recipeActions') }] : undefined,
     onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
       if (event.nativeEvent.actionName === 'longpress') onLongPress?.();
@@ -208,7 +210,7 @@ export const RecipeCard = memo(function RecipeCard({
   const entering = animateEnter ? FadeInDown.delay(Math.min(index * 60, 360)).springify() : undefined;
 
   if (card) {
-    const marks = flag ? <AvoidFlagChip flag={flag} /> : own ? <OwnMark label={own} /> : null;
+    const marks = treat ? <OwnMark label={treat} /> : flag ? <AvoidFlagChip flag={flag} /> : own ? <OwnMark label={own} /> : null;
     const corner = heart ?? saveButton;
     return (
       <Animated.View entering={entering} style={styles.card}>
@@ -284,9 +286,9 @@ export const RecipeCard = memo(function RecipeCard({
                 {time}
               </Text>
             ) : null}
-            {own ? (
+            {(treat ?? own) ? (
               <Text variant="caption" weight="semibold" tone="primary" numberOfLines={1}>
-                {own}
+                {treat ?? own}
               </Text>
             ) : null}
             {flag ? <AvoidFlagChip flag={flag} /> : null}
@@ -316,7 +318,7 @@ function PressScale({ children }: { children: (pressProps: { onPressIn: () => vo
   return <Animated.View style={style}>{children({ onPressIn: to(0.97, 120), onPressOut: to(1, 260) })}</Animated.View>;
 }
 
-/** "Your version" on the photo: adapted, remixed or edited since it was saved. The card's label reads it out. */
+/** "Your version" on the photo: adapted, remixed or edited since it was saved. Or which pet a treat is for. The card's label reads it out. */
 function OwnMark({ label }: { label: string }) {
   const photo = usePhotoColors();
   const type = useTypography();

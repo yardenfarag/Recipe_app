@@ -12,7 +12,7 @@ import { showToast } from "@shared/lib/toast";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
-import { HubChips, HubFilterFields, HubSearch } from "@/components/hub/HubToolbar";
+import { HubChips, HubFilterFields, HubSearch, TreatsLink } from "@/components/hub/HubToolbar";
 import { FilterButton, FilterPanel } from "@/components/library/HomeFilter";
 import { CARDS, HomeTop, ROWS } from "@/components/library/HomeTop";
 import { navItem } from "@/components/shell/nav";
@@ -25,6 +25,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
 import { hubAddressQuery, hubFilterCount, hubFiltersFromAddress, rememberHubQuery } from "@/lib/hub/hubAddress";
 import { useHub } from "@/lib/hub/useHub";
+import { usePetTreatsAvailable } from "@/lib/hub/usePetTreats";
 import { useSavedHubCards } from "@/lib/hub/useSavedHubCards";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
 
@@ -42,6 +43,7 @@ function HubScreen() {
   const initial = useMemo(() => hubFiltersFromAddress(new URLSearchParams(params.toString())), []); // eslint-disable-line react-hooks/exhaustive-deps
   const hub = useHub(initial);
   const { layout, setLayout } = useLibraryLayout();
+  const treats = usePetTreatsAvailable();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ function HubScreen() {
       </HomeTop>
 
       <div className="mt-3 md:mt-5">
-        <HubChips sort={sort} quick={quick} onPick={hub.pickChip} />
+        <HubChips sort={sort} quick={quick} onPick={hub.pickChip}>{treats ? <TreatsLink /> : null}</HubChips>
       </div>
 
       <div className="mt-4 flex items-start gap-6 md:mt-5">

@@ -54,6 +54,7 @@ describe('isPublicRecipePath', () => {
     expect(isPublicRecipePath('/hub/abc')).toBe(true);
     expect(isPublicRecipePath('/m/token123')).toBe(true);
     expect(isPublicRecipePath('/hub')).toBe(false);
+    expect(isPublicRecipePath('/hub/treats')).toBe(false);
     expect(isPublicRecipePath('/settings')).toBe(false);
   });
 });

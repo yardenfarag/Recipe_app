@@ -14,11 +14,13 @@ import {
   stripRecipeLinks,
 } from './hubModeration.ts';
 import { hubWebUrl } from './hubSourceUrl.ts';
+import type { MadeFor } from './petTreats.ts';
 import {
   findRecipeCard,
   type HubRecipeSnapshot,
   hubImageUrl,
   hubSkipReason,
+  type HubSkipReason,
   logHubDecision,
   hubCardToExtractRecipe,
   publishRecipeCard,
@@ -123,12 +125,17 @@ Deno.test('every text field of a card loses its links', () => {
 // The model's answer ---------------------------------------------------------------------------
 
 Deno.test('the moderation answer is read strictly', () => {
-  assertEquals(readModerationAnswer({ publish: true, reason: 'ok' }), { verdict: 'ok' });
-  assertEquals(readModerationAnswer({ publish: false, reason: 'spam' }), { verdict: 'reject', reason: 'spam' });
-  assertEquals(readModerationAnswer({ publish: true, reason: 'dangerous' }), { verdict: 'reject', reason: 'dangerous' });
-  assertEquals(readModerationAnswer({ publish: false, reason: 'ok' }), { verdict: 'reject', reason: 'not_a_recipe' });
+  const answer = (publish: boolean, reason: string) => readModerationAnswer({ publish, reason, made_for: 'people' });
+  assertEquals(answer(true, 'ok'), { verdict: 'ok', madeFor: 'people' });
+  assertEquals(answer(false, 'spam'), { verdict: 'reject', reason: 'spam', madeFor: 'people' });
+  assertEquals(answer(true, 'dangerous'), { verdict: 'reject', reason: 'dangerous', madeFor: 'people' });
+  assertEquals(answer(false, 'ok'), { verdict: 'reject', reason: 'not_a_recipe', madeFor: 'people' });
   assertEquals(readModerationAnswer({ publish: 'yes' }), null);
   assertEquals(readModerationAnswer('publish'), null);
+  // Without who it is for, a treat could go up as food for people (PIN-243).
+  assertEquals(readModerationAnswer({ publish: true, reason: 'ok' }), null);
+  assertEquals(readModerationAnswer({ publish: true, reason: 'ok', made_for: 'hamsters' }), null);
+  assertEquals(readModerationAnswer({ publish: true, reason: 'ok', made_for: 'dogs' }), { verdict: 'ok', madeFor: 'dogs' });
   assertEquals(readModerationAnswer(null), null);
 });
 
@@ -198,7 +205,7 @@ const SOUP: HubRecipeSnapshot = {
   tags: ['soup'],
 };
 
-const ok = (): Promise<ModerationResult> => Promise.resolve({ verdict: 'ok', usages: [] });
+const ok = (): Promise<ModerationResult> => Promise.resolve({ verdict: 'ok', madeFor: 'people', usages: [] });
 const never = (): Promise<ModerationResult> => {
   throw new Error('moderation should not run');
 };
@@ -288,7 +295,7 @@ Deno.test('a card with our copy of the photo is never drawn, and a rejected one 
     assertEquals([cards[0].image_url, cards[0].image_generated], [OUR_COPY, false]);
   });
   const rejected: Row[] = [];
-  const reject = (): Promise<ModerationResult> => Promise.resolve({ verdict: 'reject', reason: 'spam', usages: [] });
+  const reject = (): Promise<ModerationResult> => Promise.resolve({ verdict: 'reject', reason: 'spam', madeFor: 'people', usages: [] });
   await publishRecipeCard(fakeAdmin(rejected), SOUP, null, { moderate: reject, drawImage: mustNotDraw });
   assert(rejected[0].hidden_at);
 });
@@ -315,7 +322,7 @@ Deno.test('a card left without a picture gets one on the next import, and a real
 Deno.test('a rejected recipe is stored hidden, and never served or published again', async () => {
   const cards: Row[] = [];
   const admin = fakeAdmin(cards);
-  const reject = (): Promise<ModerationResult> => Promise.resolve({ verdict: 'reject', reason: 'spam', usages: [] });
+  const reject = (): Promise<ModerationResult> => Promise.resolve({ verdict: 'reject', reason: 'spam', madeFor: 'people', usages: [] });
   assertEquals(await publishRecipeCard(admin, SOUP, null, { moderate: reject }), {
     status: 'skipped',
     reason: 'moderation_rejected',
@@ -534,4 +541,90 @@ Deno.test('the decision is stored as one hub_publish row, with its reason', asyn
       }],
     ],
   );
+});
+
+// Treats for dogs and cats (PIN-243) --------------------------------------------------------------
+
+const BISCUITS: HubRecipeSnapshot = {
+  ...SOUP,
+  title: 'Pumpkin peanut butter dog treats',
+  original_url: 'https://example.com/dog-treats',
+  ingredients: [{ name: 'pumpkin puree' }, { name: 'peanut butter (xylitol-free)' }, { name: 'oat flour' }],
+  instructions: [{ step: 1, text: 'Mix.' }, { step: 2, text: 'Bake.' }],
+  tags: ['dinner', 'baked'],
+};
+const madeFor = (value: MadeFor) => (): Promise<ModerationResult> =>
+  Promise.resolve({ verdict: 'ok', madeFor: value, usages: [] });
+const publishTreat = (cards: Row[], recipe: HubRecipeSnapshot, value: MadeFor) =>
+  publishRecipeCard(fakeAdmin(cards), recipe, null, { moderate: madeFor(value), drawImage: cannotDraw });
+
+Deno.test('a treat is published as one: its pets, no diets, no courses, the tag snack and no meal', async () => {
+  const cards: Row[] = [];
+  const decision = await publishTreat(cards, BISCUITS, 'dogs');
+  assertEquals(decision, {
+    status: 'published',
+    cardId: 'card-1',
+    canonicalKey: 'web:https://example.com/dog-treats',
+    needsDiets: true,
+    needsCourses: false,
+    replaced: false,
+    treatFor: ['dog'],
+  });
+  const { treat_for, diets, courses, tags, contains } = cards[0];
+  assertEquals({ treat_for, diets, courses, tags, contains }, {
+    treat_for: ['dog'],
+    diets: [],
+    courses: [],
+    tags: ['snack', 'baked'],
+    contains: undefined,
+  });
+  assertEquals(hubCardToExtractRecipe(cards[0]).treat_for, ['dog']);
+
+  // Found again: still a treat, and only its foods are left to check.
+  const again = await publishRecipeCard(fakeAdmin(cards), BISCUITS, null, { moderate: never, drawImage: cannotDraw });
+  assertEquals(again.status === 'existing' && [again.treatFor, again.needsDiets, again.needsCourses], [['dog'], true, false]);
+});
+
+Deno.test('food for people has no treat label', async () => {
+  const cards: Row[] = [];
+  const decision = await publishTreat(cards, SOUP, 'people');
+  assertEquals('treatFor' in decision, false);
+  assertEquals([cards[0].treat_for, cards[0].tags, cards[0].diets], [null, ['soup'], undefined]);
+});
+
+Deno.test('a treat that replaces a partial card keeps its empty diets and courses', async () => {
+  const cards: Row[] = [];
+  await publishTreat(cards, BISCUITS, 'people'); // Held back: nothing stored.
+  cards.push({ id: 'card-1', canonical_key: 'web:https://example.com/dog-treats', extraction_status: 'partial', courses: ['dessert'] });
+  const decision = await publishTreat(cards, BISCUITS, 'dogs_and_cats');
+  assertEquals(decision.status === 'published' && [decision.replaced, decision.needsCourses], [true, false]);
+  assertEquals([cards[0].treat_for, cards[0].diets, cards[0].courses, cards[0].contains], [['dog', 'cat'], [], [], null]);
+});
+
+Deno.test('no card, and nothing stored that would block the link, when the answer cannot be trusted', async () => {
+  const cases: [HubRecipeSnapshot, MadeFor, HubSkipReason][] = [
+    [BISCUITS, 'people', 'maybe_pet_treat'],
+    [{ ...SOUP, tags: ['חטיפים לכלבים'] }, 'people', 'maybe_pet_treat'],
+    [{ ...BISCUITS, title: 'Guinea pig cookies' }, 'other_animals', 'other_animals'],
+    [{ ...BISCUITS, ingredients: [{ name: 'beef' }, { name: 'garlic powder' }] }, 'dogs', 'bad_for_pet'],
+    [{ ...BISCUITS, ingredients: [{ name: 'tuna' }, { name: 'cheddar cheese' }] }, 'cats', 'bad_for_pet'],
+  ];
+  for (const [recipe, value, reason] of cases) {
+    const cards: Row[] = [];
+    const decision = await publishTreat(cards, recipe, value);
+    assertEquals(decision.status === 'skipped' && decision.reason, reason, recipe.title);
+    assertEquals(cards, []);
+  }
+  // A bad treat is still a treat in the cook's own Library.
+  const decision = await publishTreat([], { ...BISCUITS, ingredients: [{ name: 'beef' }, { name: 'raisins' }] }, 'dogs');
+  assertEquals(decision.treatFor, ['dog']);
+});
+
+Deno.test('a rejected treat is stored with its label, so restoring it never makes it food for people', async () => {
+  const cards: Row[] = [];
+  await publishRecipeCard(fakeAdmin(cards), BISCUITS, null, {
+    moderate: () => Promise.resolve({ verdict: 'reject', reason: 'spam', madeFor: 'dogs', usages: [] }),
+  });
+  assert(cards[0].hidden_at);
+  assertEquals([cards[0].treat_for, cards[0].courses], [['dog'], []]);
 });

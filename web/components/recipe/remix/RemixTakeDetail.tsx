@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Columns2 } from "lucide-react";
+import { ArrowLeft, Columns2, PawPrint } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -30,6 +30,7 @@ export function RemixTakeDetail({
   display,
   system,
   notice,
+  petNote,
   compare,
   onCompareChange,
   onBack,
@@ -39,6 +40,8 @@ export function RemixTakeDetail({
   system: MeasurementSystem;
   /** A line under the summary, such as the reminder to check labels. */
   notice?: string;
+  /** On a remix for a pet: a small treat, not a meal (PIN-241). */
+  petNote?: string;
   compare: boolean;
   onCompareChange: (compare: boolean) => void;
   /** Back to the list of takes; left out when there is only one. */
@@ -74,6 +77,12 @@ export function RemixTakeDetail({
           </p>
         </div>
         {notice ? <p className="text-xs leading-5 text-muted">{notice}</p> : null}
+        {petNote ? (
+          <p className="flex items-start gap-2 text-sm leading-relaxed text-text">
+            <PawPrint aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
+            {petNote}
+          </p>
+        ) : null}
       </div>
 
       <Button

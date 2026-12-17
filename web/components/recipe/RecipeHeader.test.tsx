@@ -3,6 +3,7 @@ import { I18nextProvider } from "react-i18next";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { AvoidMatches } from "@shared/lib/avoidList";
+import { petWarningLineText, type PetWarning } from "@shared/lib/pets";
 import type { Recipe } from "@shared/types/recipe";
 
 import { fakeActions } from "@/components/recipe/actions/fakeActions";
@@ -66,6 +67,15 @@ const wrap = (ui: React.ReactNode) =>
   );
 
 describe("RecipeHeader", () => {
+  it("says which pet a treat is for, without calories or macros (PIN-243)", () => {
+    const nutrition = { protein_g: 60, carbs_g: 80, fat_g: 36 };
+    wrap(<RecipeHeader display={displayOf({ treat_for: ["dog", "cat"], nutrition })} servings={2} />);
+    expect(screen.getByText("For dogs and cats")).toBeDefined();
+    expect(screen.queryByRole("group", { name: "Per serving" })).toBeNull();
+    expect(screen.queryByText(/cal\/serving/)).toBeNull();
+    expect(screen.getByText("25 min")).toBeDefined();
+  });
+
   it("has the title as the one heading, the facts, its collection and the original post", () => {
     wrap(<RecipeHeader display={displayOf()} servings={2} onToggleFavorite={vi.fn()} />);
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Lemon Pasta"]);
@@ -117,6 +127,41 @@ describe("RecipeHeader", () => {
 const noMatches: AvoidMatches = { allergies: [], dislikes: [], byIngredient: [] };
 
 describe("RecipeNotices", () => {
+  const onion: PetWarning = { lines: [{ pets: ["dog", "cat"], foods: ["onion"] }], ingredients: ["red onion"], checkLabels: ["chicken stock"] };
+
+  it("says what is bad for the cook's pets after their allergies, and that it can miss something (PIN-241)", () => {
+    const avoid: AvoidMatches = { allergies: [{ item: "peanuts", allergen: "peanuts", ingredients: ["peanut butter"] }], dislikes: [], byIngredient: [] };
+    wrap(<RecipeNotices display={displayOf()} avoid={avoid} pets={onion} />);
+    const warning = screen.getByTestId("pet-warning");
+    const lines = Array.from(warning.querySelectorAll("p")).map((line) => line.textContent?.replace(/[\u2068\u2069]/g, ""));
+    expect(lines).toEqual([
+      petWarningLineText(onion.lines[0], i18n.t),
+      i18n.t("pets.foundIn", { ingredients: "red onion" }),
+      i18n.t("pets.checkLabels", { ingredients: "chicken stock" }),
+      i18n.t("pets.canMiss"),
+    ]);
+    expect(screen.getByText(i18n.t("avoid.bannerAllergyTitle")).compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Quieter than the allergy: none of its colour.
+    expect(warning.outerHTML).not.toContain("danger");
+  });
+
+  it("with only a label to check, says just that", () => {
+    wrap(<RecipeNotices display={displayOf()} avoid={null} pets={{ lines: [], ingredients: [], checkLabels: ["stock cube"] }} />);
+    expect(screen.getByTestId("pet-warning").querySelectorAll("p")).toHaveLength(2);
+  });
+
+  it("starts a treat for a pet with how much to give, and the peanut butter when there is some (PIN-243)", () => {
+    const peanutButter = [{ name: "peanut butter", quantity: 1, unit: "tbsp" }];
+    const first = wrap(<RecipeNotices display={displayOf({ treat_for: ["dog"] }, { ingredients: peanutButter })} avoid={null} />);
+    expect(screen.getByTestId("treat-note").textContent).toBe(i18n.t("petTreats.note"));
+    expect(screen.getByText(i18n.t("petTreats.peanutButter"))).toBeDefined();
+    first.unmount();
+
+    wrap(<RecipeNotices display={displayOf({ treat_for: ["dog"] })} avoid={null} />);
+    expect(screen.getByTestId("treat-note")).toBeDefined();
+    expect(screen.queryByText(i18n.t("petTreats.peanutButter"))).toBeNull();
+  });
+
   it("shows nothing for a complete recipe with nothing to avoid", () => {
     const { container } = wrap(<RecipeNotices display={displayOf()} avoid={noMatches} />);
     expect(container.textContent).toBe("");
@@ -197,6 +242,17 @@ describe("with recipe actions (a saved recipe's page)", () => {
     expect(actions.share).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: "Open collection Sundays" })).toBeDefined();
     expect(screen.queryByText("Weeknights")).toBeNull();
+  });
+
+  it("a treat for a pet can be translated from the more menu, and not planned as a meal (PIN-243)", async () => {
+    const display = displayOf({ treat_for: ["dog"] });
+    const actions = fakeActions(display);
+    inContext(<RecipeHeader display={display} servings={2} onDelete={vi.fn()} />, actions);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More options" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Edit recipe" })).toBeDefined();
+    expect(screen.queryByRole("menuitem", { name: i18n.t("plan.add.title") })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: i18n.t("recipe.translate") }));
+    expect(actions.open).toHaveBeenCalledWith({ kind: "translate" });
   });
 
   it("has 'I cooked this', and 'Cooked it again' once it has been cooked", () => {

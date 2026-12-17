@@ -1,4 +1,5 @@
 import type { RecipeAppliance } from '../lib/appliances';
+import type { PetKey } from '../lib/petFoods';
 
 export type EffortLevel = 'Easy' | 'Medium' | 'Hard';
 /** When you would serve a recipe to guests (PIN-224). Matches the recipes_courses_known CHECK. */
@@ -142,6 +143,8 @@ export interface Recipe {
   diets?: string[] | null;
   /** When to serve it to guests (PIN-224). null or absent = not checked yet, [] = checked and no course fits. */
   courses?: RecipeCourse[] | null;
+  /** A homemade treat for these pets (PIN-243), never food for people. null or absent = food for people. */
+  treat_for?: PetKey[] | null;
   /** What looks wrong in it (PIN-231). null or absent = not checked, or changed since; [] = nothing to say, or dismissed. */
   check_notes?: RecipeCheckNote[] | null;
   /** Short lowercase labels (cuisine, meal, dish type, etc.) for browsing / trends. */

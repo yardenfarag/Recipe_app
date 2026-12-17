@@ -2,6 +2,7 @@
 import { toJson } from '../core/supabaseAdmin.ts';
 import { type AiLabel, readAiLabel } from '../extraction/platformMeta.ts';
 import { recipeAppliancesOf } from './enrich/appliances.ts';
+import { type PetKey, readTreatFor } from './petTreats.ts';
 import { fitNutrition } from './recipeLimits.ts';
 import type { StoredVersion } from './shareVersion.ts';
 
@@ -33,6 +34,8 @@ export interface RecipeSnapshot {
   time_reasoning?: string | null;
   /** ADR 017. Absent in shares created before PIN-26, which read as "not analysed". */
   appliances?: unknown;
+  /** PIN-243. Absent in shares created before it. */
+  treat_for?: PetKey[] | null;
   /**
    * PIN-238: the sender's own version. Only `createShare` sets it and only `publicVersion` reads it out. The two
    * functions below leave it out, because event menus use them too, and a friend's copy is not the sender's version.
@@ -77,6 +80,7 @@ export function snapshotFromRecipe(row: Record<string, unknown>): RecipeSnapshot
     calories_reasoning: typeof row.calories_reasoning === 'string' ? row.calories_reasoning : null,
     time_reasoning: typeof row.time_reasoning === 'string' ? row.time_reasoning : null,
     appliances: recipeAppliancesOf(row),
+    treat_for: readTreatFor(row.treat_for),
   };
 }
 
@@ -103,6 +107,7 @@ export function publicSnapshot(snapshot: RecipeSnapshot) {
     missing_fields: snapshot.missing_fields ?? undefined,
     source_language: snapshot.source_language ?? undefined,
     appliances: toJson(snapshotAppliances(snapshot)),
+    treat_for: readTreatFor(snapshot.treat_for) ?? undefined,
   };
 }
 
@@ -142,6 +147,7 @@ export function insertRowFromSnapshot(userId: string, snapshot: RecipeSnapshot) 
     calories_reasoning: snapshot.calories_reasoning ?? null,
     time_reasoning: snapshot.time_reasoning ?? null,
     appliances: toJson(snapshotAppliances(snapshot)),
+    treat_for: readTreatFor(snapshot.treat_for),
     is_favorite: false,
     migrated_from_guest: false,
   };

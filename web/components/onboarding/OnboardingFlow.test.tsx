@@ -140,6 +140,28 @@ describe("OnboardingFlow", () => {
     expect(screen.queryByRole("button", { name: "No allergies or dislikes" })).toBeNull();
   });
 
+  it("asks about pets in one row with nothing picked, which costs no extra press (PIN-241)", async () => {
+    renderFlow("step=avoid");
+    const pets = within(await screen.findByRole("group", { name: "Any pets?" }));
+    expect(pets.getAllByRole("button").map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
+    expect(screen.getByText("Step 2 of 4")).toBeDefined();
+    expect(screen.getByRole("button", { name: i18n.t("avoid.nothing") })).toBeDefined();
+    fireEvent.click(pets.getByRole("button", { name: i18n.t("pets.cat") }));
+    expect(kitchen.state.save).toHaveBeenCalledWith(expect.objectContaining({ pets: ["cat"] }));
+  });
+
+  it("a pet changes no recipe: the way on is Continue, and the sample asks nothing (PIN-241)", async () => {
+    kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, pets: ["dog"] } };
+    const { unmount } = renderFlow("step=avoid");
+    fireEvent.click(await screen.findByRole("button", { name: /^Continue/ }));
+    expect(nav.push).toHaveBeenCalledWith("/onboarding?step=fit");
+    unmount();
+
+    renderFlow("step=fit");
+    await screen.findByRole("heading", { level: 1, name: "See a recipe become yours" });
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
   it("putting garlic on the avoid list takes \"more garlic\" away", async () => {
     kitchen.state = { ...kitchen.state, profile: { ...EMPTY_KITCHEN_PROFILE, tweaks: [{ kind: "more", food: "garlic" }] } };
     renderFlow("step=avoid");

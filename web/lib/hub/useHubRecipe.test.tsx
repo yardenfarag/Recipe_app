@@ -114,3 +114,10 @@ describe("adding it to the Library", () => {
     expect(ready().libraryRecipeId).toBe("recipe-1");
   });
 });
+
+it("a treat for a pet opens as one (PIN-243)", async () => {
+  fetchHubCard.mockResolvedValue({ ...card, treat_for: ["cat"] });
+  const { result } = renderHook(() => useHubRecipe("card-1"));
+  await waitFor(() => expect(result.current.status).toBe("ready"));
+  expect((result.current as Extract<typeof result.current, { status: "ready" }>).display.recipe.treat_for).toEqual(["cat"]);
+});

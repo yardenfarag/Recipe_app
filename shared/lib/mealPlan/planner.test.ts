@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MealPlanEntry } from '../../types/mealPlan';
 import type { Recipe } from '../../types/recipe';
 import type { RecipeCard } from '../../types/recipeCard';
-import { pickMeals, savePicks, type FillContext, type FillRequest } from './planner';
+import { libraryStatusFor, pickMeals, savePicks, type FillContext, type FillRequest } from './planner';
 
 const mocks = vi.hoisted(() => ({
   order: [] as string[],
@@ -109,5 +109,24 @@ describe('pickMeals and savePicks', () => {
 
     expect(mocks.claimHubCard).toHaveBeenCalledWith('card-1');
     expect(outcome).toMatchObject({ filled: 0, empty: 1, reasons: {}, savedHubRecipes: false });
+  });
+});
+
+describe('a treat for a pet in the Library (PIN-243)', () => {
+  const treat = (id: string) => ({ ...recipe(id), treat_for: ['dog'] }) as Recipe;
+
+  it('is never planned, even when there is nothing else', async () => {
+    const days = ['2026-11-30', '2026-12-01', '2026-12-02'];
+    const { slots, filled } = await pickMeals(context({ recipes: [treat('t1'), treat('t2'), recipe('r1')] }), { ...request, days });
+    expect(slots).toHaveLength(3);
+    expect([...new Set(filled.map((meal) => meal.candidateId))]).toEqual(['r1']);
+    expect((await pickMeals(context({ recipes: [treat('t1')] }), request)).filled).toEqual([]);
+  });
+
+  it('does not count towards the recipes a plan from the Library needs', () => {
+    const recipes = Array.from({ length: 13 }, (_, index) => recipe(`r${index}`));
+    const avoid = { allergies: [], otherAllergies: [], dislikes: [] };
+    expect(libraryStatusFor([...recipes, treat('t1'), treat('t2')], avoid, [], ['dinner'])).toMatchObject({ fitting: 13, allowed: false });
+    expect(libraryStatusFor([...recipes, recipe('r13')], avoid, [], ['dinner'])).toMatchObject({ fitting: 14, allowed: true });
   });
 });

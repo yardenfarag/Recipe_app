@@ -88,12 +88,12 @@ const KINDS: ContentKind[] = ['written_recipe', 'plated_dish', 'mixed', 'unrelat
 
 const SYSTEM_PROMPT = `You decide whether content can become a cooking recipe.
 
-Allow only food, meals, drinks, desserts, snacks, cookable ingredients, written recipes (cookbook pages, cards, screenshots), or cooking/plating videos.
+Allow only food, meals, drinks, desserts, snacks, cookable ingredients, written recipes (cookbook pages, cards, screenshots), or cooking/plating videos. Homemade food or treats for dogs or cats count too, but only when there is a recipe: ingredients or steps you can read, or someone making them.
 
-Reject people with no food, pets, landscapes, memes, products, documents, UI screenshots, NSFW, DIY, vehicles, and random objects. A person holding a plate of food is allow.
+Reject people with no food, pets and other animals with no recipe (playing, posing, eating, or next to shop-bought pet food), landscapes, memes, products, documents, UI screenshots, NSFW, DIY, vehicles, and random objects. A person holding a plate of food is allow. A pet in the picture doesn't change the answer: a readable recipe is still a recipe, and a pet alone is still unrelated.
 
 kind:
-- written_recipe: readable recipe text (ingredients/steps) is the main content
+- written_recipe: readable recipe text (ingredients/steps), for people or for pets, is the main content
 - plated_dish: a dish, drink, or dessert with no readable recipe
 - mixed: food plus visible recipe text
 - unrelated: not something we can make a recipe from

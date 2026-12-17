@@ -36,6 +36,22 @@ _Avoid_: Error, warning, verified
 A platform's own mark that a post was made with AI. Pinch shows "Made with AI" on the recipe and says which platform labelled it (ADR 041). Not the **AI image** mark, which is on a picture Pinch drew.
 _Avoid_: Fake, not real, AI recipe
 
+**Pet warning**:
+The line on a recipe naming the foods in it that are bad for the cook's dog or cat ("Not for dogs: onion, garlic"). Shown only to a cook who said they have that pet. Nothing found shows nothing (ADR 044).
+_Avoid_: Dog-safe, pet-safe, "safe for pets", pet diet
+
+**Check the label**:
+The softer line for a bought product that often has onion or garlic, but not always (stock, ketchup, sausages).
+_Avoid_: Possible danger, may be toxic
+
+**Dog-friendly, Cat-friendly**:
+Two remixes that leave out what is bad for that pet, so a cook can share a little of the dish (`dog_friendly`, `cat_friendly`). Still food for people. Not a diet, and not a **pet treat**.
+_Avoid_: Dog-safe, cat-safe, pet food
+
+**Pet treat**:
+A recipe made for a dog or a cat, not for people (`treat_for`). It has its own list in the Hub, "Treats for dogs and cats", and never appears in a meal plan, an event menu or the other Hub lists. In the app, say "treat" and who it is for ("For dogs").
+_Avoid_: Pet food, pet recipe, pet snack
+
 **Write a recipe**:
 Typing a recipe in from scratch, with no URL, photo or AI guess. The result is a **written recipe**: it has no source and never appears in the Hub. Free, like Edit recipe.
 _Avoid_: Add recipe, manual import, create

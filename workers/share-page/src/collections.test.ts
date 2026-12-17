@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ThemePacks } from '../../../shared/constants/themes';
 import { THEME_STORAGE } from '../../../web/lib/theme';
 import { renderCollectionPage } from './collectionPages';
-import { ALL_RECIPES, collectionBySlug, COLLECTIONS, collectionsFor, featuredIn, inCollection, textOf } from './collections';
+import { ALL_RECIPES, collectionBySlug, COLLECTIONS, collectionsFor, featuredIn, inCollection, PET_TREATS, textOf } from './collections';
 import { translatedSlugs } from './collectionText';
 import { closestRecipes, collectionFilters, fetchFeaturedPhotos, fetchRelated } from './hub';
 import worker, { handleCollectionRequest, handleHubRequest } from './index';
@@ -47,7 +47,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('collection rules', () => {
   it('has one address per collection', () => {
-    const slugs = [...COLLECTIONS, ALL_RECIPES].map(({ slug }) => slug);
+    const slugs = [...COLLECTIONS, ALL_RECIPES, PET_TREATS].map(({ slug }) => slug);
     expect(new Set(slugs).size).toBe(slugs.length);
     for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
@@ -80,7 +80,7 @@ describe('collection rules', () => {
   });
 
   it('has a name and an intro for every collection in every language', () => {
-    const slugs = [...COLLECTIONS, ALL_RECIPES].map(({ slug }) => slug).sort();
+    const slugs = [...COLLECTIONS, ALL_RECIPES, PET_TREATS].map(({ slug }) => slug).sort();
     for (const lang of ['es', 'he', 'ru', 'ar'] as const) {
       expect([...translatedSlugs(lang)].sort()).toEqual(slugs);
       for (const slug of slugs) {

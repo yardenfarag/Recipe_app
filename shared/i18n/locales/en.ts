@@ -774,6 +774,14 @@ export default {
         "label": "Kosher",
         "description": "No pork or shellfish, and no meat with dairy."
       },
+      "dog_friendly": {
+        "label": "Dog-friendly",
+        "description": "No onion, garlic or other foods that are bad for dogs."
+      },
+      "cat_friendly": {
+        "label": "Cat-friendly",
+        "description": "No onion, garlic, dairy or other foods that are bad for cats."
+      },
       "custom": {
         "label": "Your version",
         "description": "Adapted from what you asked for."
@@ -865,6 +873,62 @@ export default {
     "showGrid": "Show as grid",
     "showList": "Show as list",
     "makeCookbook": "Make a PDF cookbook"
+  },
+  "pets": {
+    "dog": "Dog",
+    "cat": "Cat",
+    "notFor": {
+      "dog": "Not for dogs: {{foods}}",
+      "cat": "Not for cats: {{foods}}",
+      "both": "Not for dogs or cats: {{foods}}"
+    },
+    "foundIn": "Found in: {{ingredients}}",
+    "checkLabels": "Often has onion or garlic, so check the label: {{ingredients}}",
+    "canMiss": "Pinch can miss an ingredient. Always check yourself.",
+    "foods": {
+      "onion": "onion",
+      "garlic": "garlic",
+      "chocolate": "chocolate",
+      "coffee": "caffeine",
+      "grapes": "grapes or raisins",
+      "macadamia": "macadamias",
+      "xylitol": "xylitol",
+      "alcohol": "alcohol",
+      "tamarind": "tamarind",
+      "cream_of_tartar": "cream of tartar"
+    },
+    "settingTitle": "Cooking around a pet",
+    "settingHint": "Recipes tell you when they have food that is bad for your pet. The recipes themselves stay as they are.",
+    "onboardingTitle": "Any pets?",
+    "onboardingHint": "Optional. Recipes will tell you when they have food that is bad for them.",
+    "remixTitle": "To share with a pet",
+    "remixNote": "For a pet this is a small treat, not a meal. Pinch can miss an ingredient, so check each one first.",
+    "offerTitle": {
+      "dog": "Want a warning when a recipe has food that is bad for dogs?",
+      "cat": "Want a warning when a recipe has food that is bad for cats?"
+    },
+    "offerYes": "Yes, warn me",
+    "offerNo": "No thanks",
+    "offerDone": "Done. You can change this in Settings → {{settings}}.",
+    "saveFailed": "Couldn’t save that. Try again."
+  },
+  "petTreats": {
+    "title": "Treats for dogs and cats",
+    "subtitle": "Homemade treats for pets. They stay out of your meal plan and the rest of the Hub.",
+    "all": "All",
+    "dogs": "Dogs",
+    "cats": "Cats",
+    "for": {
+      "dog": "For dogs",
+      "cat": "For cats",
+      "both": "For dogs and cats"
+    },
+    "note": "A small treat, not a meal. Keep treats under 10% of what your pet eats in a day. Not sure about an ingredient? Ask your vet.",
+    "peanutButter": "Check that the peanut butter has no xylitol. It is dangerous for dogs.",
+    "emptyTitle": "No treats here yet",
+    "emptyBody": "Try the other pet, or look at all of them.",
+    "showAll": "Show all treats",
+    "loadFailed": "Couldn’t load the treats"
   },
   "avoid": {
     "stepTitle": "Any allergies, or foods you don’t like?",

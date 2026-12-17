@@ -133,6 +133,7 @@ import {
   touchRecipeCardHit,
   userContributesToHub,
 } from '../_shared/recipes/recipeCards.ts';
+import { petsNamedInTreat } from '../_shared/recipes/petTreats.ts';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
@@ -1305,10 +1306,11 @@ async function extractRecipe(
       else await background;
     }
 
+    const treatFor = petsNamedInTreat(recipe);
     return jsonResponse({
       status,
       platform,
-      recipe: checkNotes ? { ...recipe, check_notes: checkNotes } : recipe,
+      recipe: { ...recipe, ...(checkNotes ? { check_notes: checkNotes } : {}), ...(treatFor ? { treat_for: treatFor } : {}) },
       tokens_charged: userId && !isPartial ? 1 : 0,
       ...quotaFields(snapshot),
       guest_extracts_remaining: guestRemaining,

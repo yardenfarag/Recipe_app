@@ -3,7 +3,17 @@
 // publishable key; RLS lets anyone read Hub cards, and only the server writes them (PIN-67).
 // Nothing from a user's own library is ever read here.
 
-import { ALL_RECIPES, type Collection, collectionPath, COLLECTIONS, DIET_NEVER_CONTAINS, featuredIn } from './collections';
+import { cleanPets } from '../../../shared/lib/pets';
+import {
+  ALL_RECIPES,
+  type Collection,
+  collectionPath,
+  COLLECTIONS,
+  DIET_NEVER_CONTAINS,
+  featuredIn,
+  MIN_COLLECTION,
+  PET_TREATS,
+} from './collections';
 import { hubPageUrl, type HubRecipe, type ListedRecipe, type RecipeTranslation, SITE_URL } from './render';
 import type { PageLanguage } from './strings';
 import { recipesPath } from './versions';
@@ -33,6 +43,7 @@ const PAGE_COLUMNS = [
   'servings',
   'estimated_time_minutes',
   'calories',
+  'nutrition',
   'tags',
   'diets',
   'contains',
@@ -42,9 +53,6 @@ const PAGE_COLUMNS = [
   'updated_at',
   'translations:recipe_card_translations(language_code)',
 ].join(',');
-
-/** PIN-80. Asked for separately so a page still renders if the column is not there yet (deploy order). */
-const NUTRITION_COLUMN = 'nutrition';
 
 const LIST_COLUMNS = 'public_slug,ingredients,instructions,extraction_status,updated_at';
 
@@ -58,8 +66,12 @@ const MIN_INGREDIENTS = 3;
 export const INDEXNOW_KEY = '5db7262217236666588254ac2a0331e7';
 const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow';
 
+/**
+ * `early`: the database doesn't have `recipe_cards.treat_for` yet (askAboutTreats), so a page made from the answer
+ * should not stay in a cache for long.
+ */
 export type HubLookup =
-  | { status: 'ok'; recipe: HubRecipe }
+  | { status: 'ok'; recipe: HubRecipe; early: boolean }
   | { status: 'not_found' }
   | { status: 'error' };
 
@@ -111,6 +123,31 @@ function restHeaders(env: SupabaseEnv): HeadersInit {
   return { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${env.SUPABASE_KEY}`, Accept: 'application/json' };
 }
 
+const onlyTreats = 'treat_for=not.is.null';
+const noTreats = 'treat_for=is.null';
+
+/**
+ * Asks with a query that names `treat_for` (PIN-243). This Worker and the database deploy from separate workflows, in
+ * any order, and until the migration has run Supabase answers 400 to that. There are no treats then, so the query goes
+ * again without the column. `query(false)` is null when there is nothing to ask without it. Any other 400 stays one: to
+ * leave the filter out then would show treats among the food for people.
+ */
+async function askAboutTreats(
+  env: SupabaseEnv,
+  query: (hasColumn: boolean) => string | null,
+  headers?: Record<string, string>,
+): Promise<{ response: Response | null; early: boolean } | null> {
+  const ask = (hasColumn: boolean): Promise<Response> | null => {
+    const asked = query(hasColumn);
+    const url = asked && restUrl(env, asked);
+    return url ? fetch(url, { headers: { ...restHeaders(env), ...headers } }) : null;
+  };
+  const response = await ask(true);
+  if (!response) return null;
+  const early = response.status === 400 && (await response.clone().text()).includes('treat_for does not exist');
+  return early ? { response: await ask(false), early } : { response, early };
+}
+
 /**
  * Finds the card for a slug, with its translation into `lang` if one is asked for and there is one. The caller
  * redirects when `recipe.public_slug` differs from the slug asked for.
@@ -121,23 +158,21 @@ export async function fetchHubRecipe(env: SupabaseEnv, slug: string, lang?: Page
   const translation = lang
     ? `,translation:recipe_card_translations(title,ingredients,instructions)&translation.language_code=eq.${lang}`
     : '';
-  const query = (columns: string) =>
-    restUrl(env, `select=${columns}${translation}&id=gte.${range.from}&id=lte.${range.to}&order=id&limit=2`);
-  const url = query(`${PAGE_COLUMNS},${NUTRITION_COLUMN}`);
-  if (!url) return { status: 'error' };
   try {
-    let response = await fetch(url, { headers: restHeaders(env) });
-    // The share page can deploy before the migration that adds the column: read the page without it.
-    if (response.status === 400) response = await fetch(query(PAGE_COLUMNS)!, { headers: restHeaders(env) });
-    if (!response.ok) return { status: 'error' };
-    const rows = (await response.json()) as HubRecipe[];
+    const answer = await askAboutTreats(
+      env,
+      (hasColumn) =>
+        `select=${PAGE_COLUMNS}${hasColumn ? ',treat_for' : ''}${translation}&id=gte.${range.from}&id=lte.${range.to}&order=id&limit=2`,
+    );
+    if (!answer?.response?.ok) return { status: 'error' };
+    const rows = (await answer.response.json()) as HubRecipe[];
     if (!Array.isArray(rows)) return { status: 'error' };
     // Two cards sharing 12 hex digits is unlikely; the exact slug wins if it happens.
     const recipe = rows.find((row) => row.public_slug === slug) ?? rows[0];
     if (!recipe || typeof recipe.title !== 'string' || typeof recipe.public_slug !== 'string') {
       return { status: 'not_found' };
     }
-    return { status: 'ok', recipe };
+    return { status: 'ok', recipe, early: answer.early };
   } catch {
     return { status: 'error' };
   }
@@ -158,9 +193,10 @@ function arrayLiteral(values: readonly string[]): string {
   return encodeURIComponent(`{${values.map((value) => `"${value.replace(/[\\"]/g, '\\$&')}"`).join(',')}}`);
 }
 
-/** The same rule as `inCollection`, for the database. */
-export function collectionFilters(collection: Collection): string {
+/** The same rule as `inCollection`, for the database. `hasColumn` is false on one without `treat_for` yet. */
+export function collectionFilters(collection: Collection, hasColumn = true): string {
   const filters = [INDEXABLE_FILTER];
+  if (hasColumn) filters.push(collection.treats ? onlyTreats : noTreats);
   if (collection.tags) filters.push(`tags=ov.${arrayLiteral(collection.tags)}`);
   if (collection.notTags) filters.push(`tags=not.ov.${arrayLiteral(collection.notTags)}`);
   if (collection.diet) {
@@ -184,25 +220,36 @@ export async function fetchCollection(
   pageNumber = 1,
   pageSize = COLLECTION_PAGE_SIZE,
   lang: PageLanguage = 'en',
-): Promise<{ recipes: ListedRecipe[]; total: number } | null> {
+): Promise<{ recipes: ListedRecipe[]; total: number; early: boolean } | null> {
   const order = collection.slug === 'all' ? 'created_at.desc,id' : 'save_count.desc,created_at.desc,id';
-  const url = restUrl(
-    env,
-    `select=${CARD_COLUMNS}&${readableIn(lang)}&${collectionFilters(collection)}&order=${order}&limit=${pageSize}&offset=${(pageNumber - 1) * pageSize}`,
-  );
-  if (!url) return null;
+  const columns = collection.treats ? `${CARD_COLUMNS},treat_for` : CARD_COLUMNS;
   try {
-    const response = await fetch(url, { headers: { ...restHeaders(env), Prefer: 'count=exact' } });
-    // A page past the last one.
-    if (response.status === 416) return { recipes: [], total: 0 };
+    const answer = await askAboutTreats(
+      env,
+      (hasColumn) =>
+        collection.treats && !hasColumn
+          ? null
+          : `select=${columns}&${readableIn(lang)}&${collectionFilters(collection, hasColumn)}&order=${order}&limit=${pageSize}&offset=${(pageNumber - 1) * pageSize}`,
+      { Prefer: 'count=exact' },
+    );
+    if (!answer) return null;
+    const { response, early } = answer;
+    // No treats yet, or a page past the last one.
+    if (!response || response.status === 416) return { recipes: [], total: 0, early };
     if (!response.ok) return null;
     const recipes = (await response.json()) as ListedRecipe[];
     if (!Array.isArray(recipes)) return null;
     const total = Number(response.headers.get('Content-Range')?.split('/')[1]);
-    return { recipes, total: Number.isFinite(total) ? total : recipes.length };
+    return { recipes, total: Number.isFinite(total) ? total : recipes.length, early };
   } catch {
     return null;
   }
+}
+
+/** Whether "Treats for dogs and cats" has enough recipes in this language to link to it. False when nobody can say. */
+export async function hasEnoughTreats(env: SupabaseEnv, lang: PageLanguage): Promise<boolean> {
+  const found = await fetchCollection(env, PET_TREATS, 1, 1, lang);
+  return (found?.total ?? 0) >= MIN_COLLECTION;
 }
 
 /**
@@ -213,14 +260,13 @@ export async function fetchFeaturedPhotos(env: SupabaseEnv, lang: PageLanguage =
   const featured = featuredIn(lang);
   const choices = await Promise.all(
     featured.map(async (collection): Promise<string[]> => {
-      const url = restUrl(
-        env,
-        `select=image_url&${collectionFilters(collection)}&platform=eq.web&image_url=like.https*&order=save_count.desc,created_at.desc,id&limit=${featured.length}`,
-      );
-      if (!url) return [];
       try {
-        const response = await fetch(url, { headers: restHeaders(env) });
-        const rows: unknown = response.ok ? await response.json() : [];
+        const answer = await askAboutTreats(
+          env,
+          (hasColumn) =>
+            `select=image_url&${collectionFilters(collection, hasColumn)}&platform=eq.web&image_url=like.https*&order=save_count.desc,created_at.desc,id&limit=${featured.length}`,
+        );
+        const rows: unknown = answer?.response?.ok ? await answer.response.json() : [];
         return Array.isArray(rows) ? (rows as ListedRecipe[]).flatMap((row) => row.image_url ?? []) : [];
       } catch {
         return [];
@@ -262,18 +308,25 @@ export function closestRecipes(recipe: Pick<HubRecipe, 'tags'>, others: RelatedC
  * "More like this": recipes that share a tag and can be read in the page's language. It looks at the recipes next in id order, not the
  * most saved ones, so the links spread over every recipe instead of always going to the same few. Never fails the
  * page: no answer means no section.
+ *
+ * A treat for a pet goes with treats for the same pet, whatever their tags, and never with food for people (PIN-243).
  */
 export async function fetchRelated(env: SupabaseEnv, recipe: HubRecipe, lang: PageLanguage): Promise<ListedRecipe[]> {
-  const { tags } = recipe;
-  if (!tags?.length) return [];
+  const pets = cleanPets(recipe.treat_for);
+  const tags = recipe.tags ?? [];
+  if (!pets.length && !tags.length) return [];
+  const columns = `${CARD_COLUMNS},tags${pets.length ? ',treat_for' : ''}`;
+  const alike = (hasColumn: boolean) =>
+    pets.length
+      ? `treat_for=ov.${arrayLiteral(pets)}`
+      : `tags=ov.${arrayLiteral(tags)}${hasColumn ? `&${noTreats}` : ''}`;
   const ask = async (side: string): Promise<RelatedCard[]> => {
-    const url = restUrl(
+    const answer = await askAboutTreats(
       env,
-      `select=${CARD_COLUMNS},tags&${readableIn(lang)}&${INDEXABLE_FILTER}&tags=ov.${arrayLiteral(tags)}&${side}&order=id.asc&limit=${RELATED_WINDOW}`,
+      (hasColumn) =>
+        `select=${columns}&${readableIn(lang)}&${INDEXABLE_FILTER}&${alike(hasColumn)}&${side}&order=id.asc&limit=${RELATED_WINDOW}`,
     );
-    if (!url) return [];
-    const response = await fetch(url, { headers: restHeaders(env) });
-    const rows: unknown = response.ok ? await response.json() : [];
+    const rows: unknown = answer?.response?.ok ? await answer.response.json() : [];
     return Array.isArray(rows) ? (rows as RelatedCard[]) : [];
   };
   try {
@@ -359,8 +412,9 @@ ${urls.join('\n')}
 `;
 }
 
-function browsePages(lang: PageLanguage): SitemapEntry[] {
-  const paths = [recipesPath(lang), ...[ALL_RECIPES, ...COLLECTIONS].map((collection) => collectionPath(collection, lang))];
+function browsePages(lang: PageLanguage, treats: boolean): SitemapEntry[] {
+  const collections = [ALL_RECIPES, ...COLLECTIONS, ...(treats ? [PET_TREATS] : [])];
+  const paths = [recipesPath(lang), ...collections.map((collection) => collectionPath(collection, lang))];
   return paths.map((path) => ({ url: `${SITE_URL}${path}` }));
 }
 
@@ -371,13 +425,16 @@ function browsePages(lang: PageLanguage): SitemapEntry[] {
  */
 export async function recipeSitemap(env: SupabaseEnv, lang?: PageLanguage): Promise<string | null> {
   if (lang) {
-    const translated = await fetchTranslatedPages(env, { lang });
-    return translated && sitemapXml([...(lang === 'en' ? [] : browsePages(lang)), ...translated]);
+    const [translated, treats] = await Promise.all([
+      fetchTranslatedPages(env, { lang }),
+      lang !== 'en' && hasEnoughTreats(env, lang),
+    ]);
+    return translated && sitemapXml([...(lang === 'en' ? [] : browsePages(lang, treats)), ...translated]);
   }
-  const cards = await fetchIndexableCards(env);
+  const [cards, treats] = await Promise.all([fetchIndexableCards(env), hasEnoughTreats(env, 'en')]);
   if (!cards) return null;
   return sitemapXml([
-    ...browsePages('en'),
+    ...browsePages('en', treats),
     ...cards.map((card) => ({ url: hubPageUrl(card), changed: card.updated_at })),
   ]);
 }

@@ -7,6 +7,8 @@
 // written in it or translated into it. The tags are words in all of them, because a recipe keeps the tags of the
 // language it was written in. The names and intros below are English; the other languages are in collectionText.ts.
 
+import { isPetTreat } from '../../../shared/lib/petTreats';
+import type { PetKey } from '../../../shared/lib/petFoods';
 import { type CollectionText, translatedText } from './collectionText';
 import type { PageLanguage } from './strings';
 import { recipesPath } from './versions';
@@ -27,6 +29,8 @@ export interface Collection {
   /** The recipe fits this diet as written (`recipe_cards.diets`). */
   diet?: string;
   maxMinutes?: number;
+  /** It holds the treats for pets (PIN-243), and nothing else does. */
+  treats?: boolean;
 }
 
 export const COLLECTION_GROUPS = ['meals', 'diets', 'quick', 'ingredients', 'cuisines'] as const;
@@ -122,6 +126,21 @@ export const ALL_RECIPES: Collection = {
   intro: 'Every public recipe on Pinch, newest first.',
 };
 
+/**
+ * Homemade treats for dogs and cats (PIN-243, ADR 044). Not one of COLLECTIONS: it is linked, listed in the sitemap and
+ * open to search only once it has MIN_COLLECTION recipes (hasEnoughTreats in hub.ts).
+ */
+export const PET_TREATS: Collection = {
+  slug: 'dog-and-cat-treats',
+  group: 'meals',
+  name: 'Treats for dogs and cats',
+  intro: 'Homemade dog treats and cat treats to bake or freeze. Each recipe says which pet it is for.',
+  treats: true,
+};
+
+/** Fewer recipes than this is too thin a page for search. */
+export const MIN_COLLECTION = 6;
+
 const FEATURED = ['30-minute-dinners', 'desserts', 'vegan', 'chicken', 'high-protein', 'breakfast', 'pasta', 'soups'];
 /** What readers of a language look for most, in place of one of the eight. */
 const FEATURED_INSTEAD: Partial<Record<PageLanguage, Record<string, string>>> = {
@@ -145,7 +164,7 @@ export function textOf(collection: Collection, lang: PageLanguage): CollectionTe
   return lang === 'en' ? own : (translatedText(slug, lang) ?? own);
 }
 
-const BY_SLUG = new Map([...COLLECTIONS, ALL_RECIPES].map((collection) => [collection.slug, collection]));
+const BY_SLUG = new Map([...COLLECTIONS, ALL_RECIPES, PET_TREATS].map((collection) => [collection.slug, collection]));
 
 export function collectionBySlug(slug: string): Collection | undefined {
   return BY_SLUG.get(slug);
@@ -156,10 +175,12 @@ export interface Classified {
   diets?: string[] | null;
   contains?: string[] | null;
   estimated_time_minutes?: number | null;
+  treat_for?: PetKey[] | null;
 }
 
 /** The same rule as `collectionFilters` in hub.ts, for one recipe already in hand. */
 export function inCollection(recipe: Classified, collection: Collection): boolean {
+  if (isPetTreat(recipe) !== Boolean(collection.treats)) return false;
   const tags = new Set(recipe.tags ?? []);
   if (collection.tags && !collection.tags.some((tag) => tags.has(tag))) return false;
   if (collection.notTags?.some((tag) => tags.has(tag))) return false;
@@ -184,9 +205,10 @@ function narrowness(collection: Collection): number {
   return (collection.tags ? 1 : 0) + (collection.diet ? 1 : 0) + (collection.maxMinutes ? 1 : 0);
 }
 
-/** The collections a recipe page links to, narrowest first. */
+/** The collections a recipe page links to, narrowest first. For a treat that is its own one only. */
 export function collectionsFor(recipe: Classified, limit = 6): Collection[] {
-  return COLLECTIONS.filter((collection) => inCollection(recipe, collection))
+  return [...COLLECTIONS, PET_TREATS]
+    .filter((collection) => inCollection(recipe, collection))
     .sort((a, b) => narrowness(b) - narrowness(a))
     .slice(0, limit);
 }

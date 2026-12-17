@@ -1,4 +1,5 @@
 import { kitchenInstruction, type KitchenProfile } from '../kitchenProfile';
+import { isPetTreat } from '../petTreats';
 import { recipeIsInvented } from '../recipeOrigin';
 import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage';
 import type { ExtractedRecipe } from '../../types/recipe';
@@ -7,8 +8,8 @@ import { transformRecipe } from './transformRecipe';
 
 /**
  * "Adapt new recipes automatically" (Settings → kitchen) on a Snap or an import: rewrites the recipe for the person's
- * allergies, diets, swaps and dislikes, keeping the original so it can be reverted. Guessed recipes and recipes
- * without ingredients stay as they are. Does not use a remix. A recipe saved from the Hub is adapted after it is
+ * allergies, diets, swaps and dislikes, keeping the original so it can be reverted. Guessed recipes, recipes
+ * without ingredients and treats for a pet stay as they are. Does not use a remix. A recipe saved from the Hub is adapted after it is
  * saved, and only when it doesn't fit (hubFit.ts).
  *
  * `translateTo`: the app language, for a batch import that saves without opening (PIN-218). The server then also
@@ -21,7 +22,7 @@ export async function applyKitchenOnExtract(
   recipe: ExtractedRecipe,
   options: { translateTo?: string } = {},
 ): Promise<{ recipe: ExtractedRecipe; failed: boolean }> {
-  if (recipe.ingredients.length === 0 || recipeIsInvented(recipe)) return { recipe, failed: false };
+  if (recipe.ingredients.length === 0 || recipeIsInvented(recipe) || isPetTreat(recipe)) return { recipe, failed: false };
   try {
     const { recipe: adapted, failed } = await adaptToKitchen(await fetchCloudKitchenProfile(userId), recipe, options);
     return { recipe: adapted, failed };

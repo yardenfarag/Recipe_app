@@ -161,7 +161,7 @@ export function StepFooter({
           </Button>
         ) : null}
         <div className="hidden min-w-0 flex-1 sm:block">{status}</div>
-        <div className="flex flex-1 justify-end sm:flex-none">{children}</div>
+        <div className="flex min-w-0 flex-1 justify-end sm:flex-none">{children}</div>
       </div>
     </div>
   );

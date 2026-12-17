@@ -150,6 +150,10 @@ Every full extraction can become a public page at `pinch-app.io/r/<slug>`. Befor
 - **A model check decides** (`hubModeration.ts`, task `hub_moderation`): spam, abuse, dangerous
   steps and things that aren't recipes are stored **hidden**, with `hidden_reason =
   'moderation:<reason>'`. If the check can't run, nothing is published.
+- **The same check says who it is for** (PIN-243). A treat for a dog or a cat gets `treat_for`, and only `hub_treats`
+  lists it; the Hub's other lists, count and tags leave it out. It gets no card when it has a food that is bad for that
+  pet, or when the check says "for people" but the title or a tag says it is a pet treat (`petTreats.ts`). Nothing is
+  stored then, so the link can be tried again; the reason is on the `hub_publish` usage row.
 - **A web page's image** is only shown once it is our own copy in Storage.
 
 A hidden card (`recipe_cards.hidden_at`) is gone from the Hub, its public page and the sitemap,

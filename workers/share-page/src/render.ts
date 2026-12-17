@@ -9,9 +9,12 @@ import { DEFAULT_THEME_PACK, ThemePacks, type ThemePackColors } from '../../../s
 
 import { formatRecipeDuration } from '../../../shared/lib/formatRecipeDuration';
 import { inPhrase } from '../../../shared/lib/ingredientSwaps';
+import { cleanPets } from '../../../shared/lib/pets';
+import type { PetKey } from '../../../shared/lib/petFoods';
+import { isPetTreat, needsXylitolCheck } from '../../../shared/lib/petTreats';
 import { cleanShareName } from '../../../shared/lib/shareName';
 import { alsoUsedIn, alsoUsedInLabel, ingredientHeadings, repeatAmount, repeatsInPlainList } from '../../../shared/lib/ingredientParts';
-import { collectionPath, collectionsFor, textOf } from './collections';
+import { collectionPath, collectionsFor, PET_TREATS, textOf } from './collections';
 import { asPageLanguage, fill, isRtl, LANGUAGE_NAMES, type PageLanguage, type PageStrings, stringsFor } from './strings';
 import { homePath, originalLanguage, originalPath, type PageVersion, recipesPath, recipeVersions, translatedPath } from './versions';
 
@@ -38,6 +41,8 @@ export interface SharedRecipe {
   nutrition?: { protein_g?: unknown; carbs_g?: unknown; fat_g?: unknown } | null;
   tags?: string[];
   source_language?: string;
+  /** A treat for these pets (PIN-243). Nothing on food for people. */
+  treat_for?: PetKey[] | null;
 }
 
 interface IngredientLike {
@@ -215,9 +220,10 @@ function platformName(recipe: SharedRecipe): string | undefined {
 
 /**
  * Calories in one serving, or nothing without calories. The same per-serving fix as the app's recipeCalories (a
- * "total" that is really one cookie of 48).
+ * "total" that is really one cookie of 48). None on a treat for a pet: a person's serving says nothing about a dog's.
  */
 function caloriesPerServing(recipe: SharedRecipe): number | undefined {
+  if (isPetTreat(recipe)) return undefined;
   const total = recipe.calories;
   if (typeof total !== 'number' || !Number.isFinite(total) || total <= 0) return undefined;
   const serves = servings(recipe) ?? 1;
@@ -437,9 +443,9 @@ h1{margin:0;font-size:28px;line-height:.95;letter-spacing:-.035em;text-wrap:bala
 .source{margin:0;font-size:14px}
 .source a{color:var(--primary-text);font-weight:600;text-decoration:none;text-underline-offset:4px}
 .source a:hover{text-decoration:underline}
-.version{padding:14px 16px;border-radius:16px;background:var(--element);overflow-wrap:anywhere}
-.version h2{margin:0;font-size:18px;line-height:1.25}
-.version p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.version,.treat{padding:14px 16px;border-radius:16px;background:var(--element);overflow-wrap:anywhere}
+.version h2,.treat h2{margin:0;font-size:18px;line-height:1.25}
+.version p,.treat p{margin:4px 0 0;color:var(--muted);font-size:14px}
 .version ul{margin:6px 0 0;padding-inline-start:20px;font-size:15px}
 .content{display:grid;align-items:start;gap:16px;margin-top:20px}
 h2{margin:0;font-size:22px;line-height:1.2}
@@ -874,6 +880,29 @@ function versionBlock(version: SharedVersion, s: PageStrings): string {
             </section>`;
 }
 
+/** "For dogs", "For cats" or "For dogs and cats", in the apps' words. Nothing for food for people. */
+function treatLabel(recipe: Pick<SharedRecipe, 'treat_for'>, s: PageStrings): string | undefined {
+  const pets = cleanPets(recipe.treat_for);
+  return pets.length > 1 ? s.forBoth : pets.length ? { dog: s.forDogs, cat: s.forCats }[pets[0]] : undefined;
+}
+
+/**
+ * Who a treat is for, how much of it, and which peanut butter (PIN-243). `recipes` is the recipe as it is shown, then as
+ * it was written: a translation can call peanut butter something we don't know.
+ */
+function treatBlock(s: PageStrings, ...recipes: SharedRecipe[]): string {
+  const label = treatLabel(recipes[0], s);
+  if (!label) return '';
+  const ingredients = recipes.flatMap((recipe) => (Array.isArray(recipe.ingredients) ? (recipe.ingredients as IngredientLike[]) : []));
+  const names = ingredients.flatMap((item) => (typeof item?.name === 'string' ? [{ name: item.name }] : []));
+  const peanutButter = needsXylitolCheck({ treat_for: recipes[0].treat_for, ingredients: names });
+  return `<section class="treat">
+              <h2>${escapeHtml(label)}</h2>
+              <p>${escapeHtml(s.treatNote)}</p>${peanutButter ? `
+              <p>${escapeHtml(s.treatPeanutButter)}</p>` : ''}
+            </section>`;
+}
+
 /** Title, photo, facts, buttons, ingredients and steps: shared by share pages and Hub pages. */
 function recipeBody(
   recipe: SharedRecipe,
@@ -976,7 +1005,7 @@ export function renderSharePage(recipe: SharedRecipe, token: string, lang: PageL
       route: saveRoute(token),
       eyebrow: s.sharedWithYou,
       action: s.makeItYours,
-      note: version ? versionBlock(version, s) : '',
+      note: [treatBlock(s, recipe), version ? versionBlock(version, s) : ''].join(''),
     })}
     <script src="/track.js" defer></script>`,
   });
@@ -1001,7 +1030,7 @@ export interface HubRecipe extends SharedRecipe {
 export type RecipeTranslation = Pick<SharedRecipe, 'title' | 'ingredients' | 'instructions'>;
 
 /** What a recipe card in a list needs. `translation` is the title in the list's language, when the recipe was translated. */
-export type ListedRecipe = Pick<HubRecipe, 'public_slug' | 'title' | 'image_url' | 'estimated_time_minutes'> & {
+export type ListedRecipe = Pick<HubRecipe, 'public_slug' | 'title' | 'image_url' | 'estimated_time_minutes' | 'treat_for'> & {
   translation?: { title: string }[] | null;
 };
 
@@ -1010,17 +1039,18 @@ export function listedPath(recipe: ListedRecipe, lang: PageLanguage): string {
   return recipe.translation?.length ? translatedPath(recipe, lang) : originalPath(recipe);
 }
 
-/** A grid of recipe cards: photo, title, time. Used under a recipe and on the collection pages. */
+/** A grid of recipe cards: photo, title, time, and on a treat which pet it is for. Used under a recipe and on the collection pages. */
 export function recipeCards(recipes: ListedRecipe[], lang: PageLanguage, heading: 'h2' | 'h3' = 'h3'): string {
   const s = stringsFor(lang);
   return `<ul class="cards">${recipes
     .map((recipe) => {
       const photo = httpsUrl(recipe.image_url);
       const time = minutes(recipe);
+      const facts = [treatLabel(recipe, s), time && formatRecipeDuration(time, s)].filter(Boolean).join(' · ');
       return `<li><a class="tile card" href="${listedPath(recipe, lang)}"><span class="thumb">${logo()}${
         photo ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />` : ''
       }</span><${heading} dir="auto">${escapeHtml(recipe.translation?.[0]?.title ?? recipe.title)}</${heading}>${
-        time ? `<span class="time">${escapeHtml(formatRecipeDuration(time, s))}</span>` : ''
+        facts ? `<span class="time">${escapeHtml(facts)}</span>` : ''
       }</a></li>`;
     })
     .join('')}</ul>`;
@@ -1067,7 +1097,8 @@ export function mainIngredients(recipe: SharedRecipe): string[] {
 
 /**
  * "Blueberry Dump Cake, made with blueberries, yellow cake mix and butter. 40 min · Serves 12 · ~310 calories per
- * serving. Full ingredients and steps." Shown under the title in search results and link previews.
+ * serving. Full ingredients and steps." Shown under the title in search results and link previews. A treat for a pet says
+ * who it is for instead of how many it serves.
  */
 export function hubDescription(recipe: SharedRecipe, lang: PageLanguage = 'en'): string {
   const s = stringsFor(lang);
@@ -1081,10 +1112,12 @@ export function hubDescription(recipe: SharedRecipe, lang: PageLanguage = 'en'):
       : `${title}.`,
   ];
   const list: string[] = [];
+  const treat = treatLabel(recipe, s);
+  if (treat) list.push(treat);
   const time = minutes(recipe);
   if (time) list.push(formatRecipeDuration(time, s));
   const serves = servings(recipe);
-  if (serves) list.push(fill(s.serves, { n: serves }));
+  if (serves && !treat) list.push(fill(s.serves, { n: serves }));
   const calories = caloriesPerServing(recipe);
   if (calories) list.push(fill(s.caloriesEach, { n: calories }));
   if (list.length) sentences.push(`${list.join(' · ')}.`);
@@ -1097,10 +1130,10 @@ export function hubPageUrl(recipe: Pick<HubRecipe, 'public_slug'>, lang?: PageLa
   return `${SITE_URL}${lang ? translatedPath(recipe, lang) : originalPath(recipe)}`;
 }
 
-/** "More like this" and the collections the recipe is in. */
-function moreSection(recipe: HubRecipe, related: ListedRecipe[], lang: PageLanguage): string {
+/** "More like this" and the collections the recipe is in. A treat's collection is linked once it has enough recipes. */
+function moreSection(recipe: HubRecipe, related: ListedRecipe[], lang: PageLanguage, linkTreats: boolean): string {
   const s = stringsFor(lang);
-  const collections = collectionsFor(recipe);
+  const collections = collectionsFor(recipe).filter((collection) => linkTreats || collection !== PET_TREATS);
   if (!related.length && !collections.length) return '';
   const links = collections.map(
     (collection) => `<li><a href="${collectionPath(collection, lang)}">${escapeHtml(textOf(collection, lang).name)}</a></li>`,
@@ -1115,21 +1148,24 @@ function moreSection(recipe: HubRecipe, related: ListedRecipe[], lang: PageLangu
 
 /**
  * Public page for a Hub recipe, as it was written or, with `card.translation`, translated into `lang`. `indexable` is
- * false for thin recipes (see isIndexable in hub.ts). `related` are the recipes under "More like this".
+ * false for thin recipes (see isIndexable in hub.ts). `related` are the recipes under "More like this". `linkTreats`: there
+ * are enough treats for pets to link to their collection.
  */
 export function renderHubPage(
   card: HubRecipe,
   lang: PageLanguage,
   indexable: boolean,
   related: ListedRecipe[] = [],
+  linkTreats = false,
 ): string {
   const s = stringsFor(lang);
   const translation = card.translation?.[0];
   const recipe: HubRecipe = translation ? { ...card, ...translation } : card;
   const originalUrl = hubPageUrl(card);
   const pageUrl = translation ? hubPageUrl(card, lang) : originalUrl;
-  // A card's tags are in the language it was written in, so a translated page names its collections instead.
-  const keywords = translation ? collectionsFor(card).map((collection) => textOf(collection, lang).name) : card.tags;
+  // A card's tags are in the language it was written in, so a translated page names its collections instead. So does a
+  // treat for a pet: a tag like "vegan" or "gluten-free" is a claim about a person's diet.
+  const keywords = translation || isPetTreat(card) ? collectionsFor(card).map((collection) => textOf(collection, lang).name) : card.tags;
   const photo = httpsUrl(recipe.image_url);
   const source = sourceName(recipe);
   const description = hubDescription(recipe, lang);
@@ -1154,7 +1190,8 @@ export function renderHubPage(
       eyebrow: source ? fill(s.creditFrom, { source }) : s.leadShared,
       creditNote: source ? fill(s.creditNote, { source }) : undefined,
       translatedFrom: translation ? originalPath(card) : undefined,
-      more: moreSection(card, related, lang),
+      note: treatBlock(s, recipe, card),
+      more: moreSection(card, related, lang, linkTreats),
     }),
   });
 }

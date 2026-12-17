@@ -148,6 +148,14 @@ function RootNavigator() {
               ),
             }}
           />
+          {/* Treats for dogs and cats (PIN-243). A fixed name, so it wins over hub/[id]. */}
+          <Stack.Screen
+            name="hub/treats"
+            options={{
+              title: t('petTreats.title'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} fallback="/hub" />,
+            }}
+          />
           <Stack.Screen
             name="auth"
             options={{

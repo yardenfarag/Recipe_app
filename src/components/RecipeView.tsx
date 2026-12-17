@@ -81,8 +81,17 @@ import { aiLabelPlatform } from '@shared/lib/aiLabel';
 import { SNAP_REVEAL } from '@shared/lib/snapReveal';
 import { allergyInstruction, findAvoidMatches, hasAllergies, makeWithoutInstruction } from '@shared/lib/avoidList';
 import { isFirstGuestCookEver } from '@/lib/guestRecipes';
-import { kitchenInstruction, kitchenProfileIsEmpty } from '@shared/lib/kitchenProfile';
-import { closeInvite, declinedNotes, declinedTweaks, declineNote, declineTweak, inviteClosed } from '@/lib/madeYoursMemory';
+import { EMPTY_KITCHEN_PROFILE, kitchenInstruction, kitchenProfileIsEmpty } from '@shared/lib/kitchenProfile';
+import {
+  answerPetOffer,
+  closeInvite,
+  declinedNotes,
+  declinedTweaks,
+  declineNote,
+  declineTweak,
+  inviteClosed,
+  petOfferAnswered,
+} from '@/lib/madeYoursMemory';
 import { madeYours, offersMakeItMine, swapsSinceOriginal, type Swap } from '@shared/lib/madeYours';
 import { tweakKey, tweakToAsk, withTweak } from '@shared/lib/noteTweaks';
 import {
@@ -93,6 +102,9 @@ import {
   noteToOffer,
   noteUpdateSummary,
 } from '@shared/lib/noteUpdate';
+import type { PetKey } from '@shared/lib/petFoods';
+import { petWarning, petWarningLineText, togglePet } from '@shared/lib/pets';
+import { isPetTreat, needsXylitolCheck, petTreatLabel } from '@shared/lib/petTreats';
 import { savedLibraryRecipes } from '@/lib/recipeCache';
 import { startingServings } from '@shared/lib/startingServings';
 import { displayStepText } from '@shared/lib/displayStepText';
@@ -126,7 +138,7 @@ import {
 import { keptOriginalLanguage, stampKeptOriginalLanguage } from '@shared/lib/keptOriginal';
 import { resolveRecipeSourceLanguage } from '@shared/lib/recipeSourceLanguage';
 import { translateRecipeTag } from '@shared/lib/recipeTags';
-import { RecipeVariantKey } from '@shared/lib/recipeVariants';
+import { petOfVariant, RecipeVariantKey } from '@shared/lib/recipeVariants';
 import { remixJobHasTakes, remixJobKey } from '@shared/lib/remixJobs';
 import { recipeSourceShareUrl, shareRecipe } from '@/lib/shareRecipe';
 import { isApplianceKey, recipeAppliancesOf } from '@shared/lib/appliances';
@@ -271,6 +283,9 @@ interface RecipeViewProps {
 const WIDE_RECIPE_HEADER = 64;
 const NO_FIELDS: readonly RecalcField[] = [];
 const NO_SWAPS: Swap[] = [];
+const NO_MATCHES = findAvoidMatches([], EMPTY_KITCHEN_PROFILE);
+/** A recipe's own words inside a sentence in the app's language, so neither turns the other around. */
+const isolated = (names: string[]) => names.map((name) => `\u2068${name}\u2069`).join(', ');
 /** The reveal: notices, tools and the ingredients heading come in just before the first ingredient. */
 const INGREDIENTS_HEAD = [SNAP_REVEAL.ingredientsFrom - 50, SNAP_REVEAL.ingredientsFrom + 200] as const;
 
@@ -318,6 +333,10 @@ export function RecipeView({
   const { t, i18n } = useTranslation();
   const checkNotes = recipeNotesIn(recipe, i18n.language);
   const { user } = useAuth();
+  // A treat for a pet (PIN-243): nothing here is about what the cook eats, and it isn't remixed or planned as a meal.
+  const treatLabel = petTreatLabel(recipe, t);
+  const isTreat = isPetTreat(recipe);
+  const canRemix = allowAdaptations && !isTreat;
   const [planOpen, setPlanOpen] = useState(false);
   const { colors, scheme } = useThemePreference();
   const photo = usePhotoColors();
@@ -415,6 +434,9 @@ export function RecipeView({
   const [noteToRemix, setNoteToRemix] = useState<string | null>(null);
   /** The habit question waits here until that sheet has gone. */
   const habitAfterRemix = useRef<string | null>(null);
+  /** The pet of the remix just used: its warning is offered once the sheet has gone (PIN-241). */
+  const petAfterRemix = useRef<PetKey | null>(null);
+  const [offeringPet, setOfferingPet] = useState(false);
   const [cookModeOpen, setCookModeOpen] = useState(false);
   /** `afterCook`: opened by "I cooked this", so it offers to add a photo too. */
   const [cookedNote, setCookedNote] = useState<{ afterCook: boolean } | null>(null);
@@ -459,6 +481,7 @@ export function RecipeView({
       cookedNote !== null ||
       addingPhoto ||
       askingTweak ||
+      offeringPet ||
       usedUpOpen ||
       repairing,
   );
@@ -476,14 +499,28 @@ export function RecipeView({
   );
   const servings =
     pickedServings ??
-    startingServings({ servings: baseServings, courses: recipe.courses, tags: recipe.tags }, kitchen.defaultServings);
+    startingServings(
+      { servings: baseServings, courses: recipe.courses, tags: recipe.tags, treat_for: recipe.treat_for },
+      kitchen.defaultServings,
+    );
   const avoidMatches = useMemo(
     () =>
-      findAvoidMatches(
+      isTreat
+        ? NO_MATCHES
+        : findAvoidMatches(
+            baseIngredients.map((ing) => ing.name),
+            kitchen,
+          ),
+    [baseIngredients, isTreat, kitchen],
+  );
+  // Food that is bad for the cook's dog or cat (PIN-241). Null without pets in the profile.
+  const petsWarned = useMemo(
+    () =>
+      petWarning(
         baseIngredients.map((ing) => ing.name),
-        kitchen,
+        kitchen.pets,
       ),
-    [baseIngredients, kitchen],
+    [baseIngredients, kitchen.pets],
   );
   const hasAllergyMatches = avoidMatches.allergies.length > 0;
   const hasAvoidMatches = hasAllergyMatches || avoidMatches.dislikes.length > 0;
@@ -557,7 +594,7 @@ export function RecipeView({
   const partsAlsoIn = alsoUsedIn(baseIngredients);
   const repeats = repeatsInPlainList(baseIngredients);
   const swapTarget = swapIndex != null ? scaledIngredients[swapIndex] : null;
-  const calorieDisplay = getCalorieDisplay(calories, baseServings, servings);
+  const calorieDisplay = isTreat ? null : getCalorieDisplay(calories, baseServings, servings);
   // PIN-80: macros are a split of Pinch's calories, so none next to calories set by hand.
   const caloriesHandSet = recipe.locked_fields?.includes('calories') === true;
   const nutritionDisplay =
@@ -822,6 +859,7 @@ export function RecipeView({
     // A remix for another number of people shows that number.
     if (result.servings !== baseServings) setPickedServings(result.servings);
     ownServingsRef.current = result.servings;
+    petAfterRemix.current = petOfVariant(variant);
     setActiveVariant(variant);
     setVariantSummary(result.summary);
     setKitchenAdapted(kitchenFix);
@@ -1177,7 +1215,7 @@ export function RecipeView({
     homeNames: pantryUserId !== null ? (homeNames ?? []) : [],
   });
   const offerMakeItMine =
-    allowAdaptations &&
+    canRemix &&
     fitting === null &&
     activeVariant == null &&
     offersMakeItMine({
@@ -1192,7 +1230,8 @@ export function RecipeView({
     });
   // Nothing set up yet: one invite, until it is closed.
   const [inviteOpen, setInviteOpen] = useState(false);
-  const canInvite = pantryUserId !== null && kitchenKnown && kitchenProfileIsEmpty(kitchen);
+  // Having a pet says nothing about how the cook eats, so it doesn't take the invite away.
+  const canInvite = pantryUserId !== null && !isTreat && kitchenKnown && kitchenProfileIsEmpty({ ...kitchen, pets: undefined });
   useEffect(() => {
     if (!canInvite || !pantryUserId) {
       setInviteOpen(false);
@@ -1219,7 +1258,8 @@ export function RecipeView({
    * is a habit. The pantry's question waits for both.
    */
   async function askAboutNote(note: string) {
-    if (!recipeId || !note.trim()) return;
+    // "Less salt" about the dog's biscuits is no habit of the cook's.
+    if (!recipeId || !note.trim() || isTreat) return;
     setAskingTweak(true);
     // "Add a photo" keeps the note and opens the picker in the same tap, after this has started.
     await Promise.resolve();
@@ -1280,11 +1320,44 @@ export function RecipeView({
     return false;
   }
 
-  /** The remix sheet has gone: the habit question it held back can be asked. */
+  /** The remix sheet has gone: the one question it held back can be asked. */
   function handleRemixGone() {
     const note = habitAfterRemix.current;
+    const pet = petAfterRemix.current;
     habitAfterRemix.current = null;
+    petAfterRemix.current = null;
     if (note) void askAboutHabit(note);
+    else if (pet) void offerPetWarning(pet);
+  }
+
+  /**
+   * Someone who makes a dish dog-friendly probably has a dog: offer the warning, once for each pet (PIN-241). Only with
+   * their real profile read: saving over one that wasn't would lose their allergies.
+   */
+  async function offerPetWarning(pet: PetKey) {
+    if (!kitchenKnown || kitchen.pets?.includes(pet) || askingTweak || usedUpOpen) return;
+    setOfferingPet(true);
+    try {
+      const account = user?.id ?? 'guest';
+      if (await petOfferAnswered(account, pet)) return;
+      const yes = await askConfirm({
+        title: t(`pets.offerTitle.${pet}`),
+        message: t('pets.settingHint'),
+        confirmLabel: t('pets.offerYes'),
+        cancelLabel: t('pets.offerNo'),
+      });
+      logTap(`recipe.pet_offer.${yes ? 'confirm' : 'cancel'}`);
+      // A yes that couldn't be saved may be asked again.
+      if (yes && !(await saveKitchen({ ...kitchen, pets: togglePet(kitchen.pets, pet) }))) {
+        showToast(t('pets.saveFailed'), 'error');
+        void reloadKitchen();
+        return;
+      }
+      await answerPetOffer(account, pet);
+      if (yes) showToast(t('pets.offerDone', { settings: t('settings.recipePreferences') }));
+    } finally {
+      setOfferingPet(false);
+    }
   }
 
   /** The same note on a second recipe is a habit: ask once whether to keep it (noteTweaks.ts). */
@@ -1418,7 +1491,7 @@ export function RecipeView({
     menuItems.push({ key: 'edit', icon: 'create-outline', label: t('recipeEditor.titleEdit'), onPress: onEdit, trackId: 'recipe.title_edit' });
   }
   // A saved recipe of a signed-in cook can go into the meal plan (PIN-77).
-  if (onEdit && pinchShareRecipeId) {
+  if (onEdit && pinchShareRecipeId && !isTreat) {
     menuItems.push({ key: 'plan', icon: 'calendar-outline', label: t('plan.add.title'), onPress: () => setPlanOpen(true), trackId: 'recipe.add_to_plan' });
   }
   const fixesStart = menuItems.length > 0;
@@ -1547,7 +1620,7 @@ export function RecipeView({
       spoken={t('cookbook.servings', { count: servings })}
     />,
   );
-  if (isUpdating('calories')) {
+  if (isUpdating('calories') && !isTreat) {
     facts.push(
       <RecipeUpdatingFact key="calories" field={t('recipeEditor.fields.calories')} label={t('web.recipe.factCalories')} updating={updatingLabel} />,
     );
@@ -1659,7 +1732,7 @@ export function RecipeView({
         }))}
         direction={textDirection}
         rowDirection={recipeRowDirection}
-        onSwap={allowAdaptations ? (index) => setSwapIndex(index) : undefined}
+        onSwap={canRemix ? (index) => setSwapIndex(index) : undefined}
         updatingLabel={updatingLabel}
         reveal={revealProgress}
       />
@@ -1769,8 +1842,11 @@ export function RecipeView({
 
               <Tile padding={20} style={{ gap: 14 }}>
                 <RevealGroup progress={revealProgress} at={SNAP_REVEAL.title} style={{ gap: 14 }}>
-                  {badge || aiLabelledBy ? (
+                  {badge || aiLabelledBy || treatLabel ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {treatLabel ? (
+                        <TileBadge icon={<KitIcon icon="paw" size={12} color={colors.primaryText} />}>{treatLabel}</TileBadge>
+                      ) : null}
                       {badge && source && originalUrl ? (
                         <SourceBadge label={badge} url={originalUrl} platform={source.platform} />
                       ) : badge ? (
@@ -1784,38 +1860,44 @@ export function RecipeView({
                   </Text>
                 </RevealGroup>
                 <RevealGroup progress={revealProgress} at={SNAP_REVEAL.rest} style={{ gap: 14 }}>
-                <MadeYoursStrip
-                  items={madeYoursItems}
-                  swaps={reveal || justAdapted || fitted ? swaps : NO_SWAPS}
-                  playSwaps
-                  swapDelay={justAdapted || fitted ? 350 : SNAP_REVEAL.total + 150}
-                  working={fitting === 'working' && !kitchenAdapted}
-                  onOpen={() => setMadeYoursOpen(true)}
-                  onRevert={kitchenAdapted ? handleRevertVariant : undefined}
-                  note={kitchenAdapted && cookHasAllergies ? t('avoid.checkLabels') : undefined}
-                  offer={
-                    offerMakeItMine
-                      ? {
-                          text: t('madeYours.offerBody'),
-                          label: t('madeYours.makeMine'),
-                          trackId: 'recipe.make_it_mine',
-                          onPress: openMakeItMine,
-                        }
-                      : inviteOpen && pantryUserId
+                {isTreat ? (
+                  <Text variant="bodySmall" tone="muted">
+                    {t('petTreats.note')}
+                  </Text>
+                ) : (
+                  <MadeYoursStrip
+                    items={madeYoursItems}
+                    swaps={reveal || justAdapted || fitted ? swaps : NO_SWAPS}
+                    playSwaps
+                    swapDelay={justAdapted || fitted ? 350 : SNAP_REVEAL.total + 150}
+                    working={fitting === 'working' && !kitchenAdapted}
+                    onOpen={() => setMadeYoursOpen(true)}
+                    onRevert={kitchenAdapted ? handleRevertVariant : undefined}
+                    note={kitchenAdapted && cookHasAllergies ? t('avoid.checkLabels') : undefined}
+                    offer={
+                      offerMakeItMine
                         ? {
-                            title: t('madeYours.inviteTitle'),
-                            text: t('madeYours.inviteBody'),
-                            label: t('madeYours.inviteAction'),
-                            trackId: 'recipe.made_yours.invite',
-                            onPress: () => router.push('/settings/recipe'),
-                            onDismiss: () => {
-                              setInviteOpen(false);
-                              void closeInvite(pantryUserId);
-                            },
+                            text: t('madeYours.offerBody'),
+                            label: t('madeYours.makeMine'),
+                            trackId: 'recipe.make_it_mine',
+                            onPress: openMakeItMine,
                           }
-                        : null
-                  }
-                />
+                        : inviteOpen && pantryUserId
+                          ? {
+                              title: t('madeYours.inviteTitle'),
+                              text: t('madeYours.inviteBody'),
+                              label: t('madeYours.inviteAction'),
+                              trackId: 'recipe.made_yours.invite',
+                              onPress: () => router.push('/settings/recipe'),
+                              onDismiss: () => {
+                                setInviteOpen(false);
+                                void closeInvite(pantryUserId);
+                              },
+                            }
+                          : null
+                    }
+                  />
+                )}
                 {onCookedChange ? (
                   <CookHistory
                     count={cookCount}
@@ -1970,6 +2052,10 @@ export function RecipeView({
               </Tile>
 
               <RevealGroup progress={revealProgress} at={INGREDIENTS_HEAD} style={{ gap: 16 }}>
+              {needsXylitolCheck({ treat_for: recipe.treat_for, ingredients: baseIngredients }) ? (
+                <RecipeNotice testID="treat-peanut-butter" tone="warning" icon="alert-circle" title={t('petTreats.peanutButter')} />
+              ) : null}
+
               {translating ? (
                 <RecipeNotice icon="language-outline" title={t('recipe.translating')} accessibilityLiveRegion="polite" />
               ) : null}
@@ -2000,6 +2086,11 @@ export function RecipeView({
                   }
                 >
                   {variantSummary != null ? <Text variant="bodySmall">{variantSummary}</Text> : null}
+                  {petOfVariant(activeVariant) ? (
+                    <Text variant="caption" tone="muted">
+                      {t('pets.remixNote')}
+                    </Text>
+                  ) : null}
                   {cookHasAllergies ? (
                     <Text variant="caption" tone="muted">
                       {t('avoid.checkLabels')}
@@ -2014,7 +2105,7 @@ export function RecipeView({
                   icon={hasAllergyMatches ? 'alert-circle' : 'remove-circle-outline'}
                   title={hasAllergyMatches ? t('avoid.bannerAllergyTitle') : t('avoid.bannerDislikeTitle')}
                   actions={
-                    allowAdaptations ? (
+                    canRemix ? (
                       <Button
                         variant={hasAllergyMatches ? 'primary' : 'secondary'}
                         size="sm"
@@ -2052,6 +2143,29 @@ export function RecipeView({
                       {t('avoid.checkLabels')}
                     </Text>
                   ) : null}
+                </RecipeNotice>
+              ) : null}
+
+              {petsWarned ? (
+                <RecipeNotice
+                  testID="pet-warning"
+                  icon="paw-outline"
+                  title={petsWarned.lines.length > 0 ? petWarningLineText(petsWarned.lines[0], t) : t('pets.settingTitle')}
+                >
+                  {petsWarned.lines.slice(1).map((line) => (
+                    <Text key={line.pets.join()} variant="bodySmall" weight="semibold">
+                      {petWarningLineText(line, t)}
+                    </Text>
+                  ))}
+                  {petsWarned.ingredients.length > 0 ? (
+                    <Text variant="bodySmall">{t('pets.foundIn', { ingredients: isolated(petsWarned.ingredients) })}</Text>
+                  ) : null}
+                  {petsWarned.checkLabels.length > 0 ? (
+                    <Text variant="bodySmall">{t('pets.checkLabels', { ingredients: isolated(petsWarned.checkLabels) })}</Text>
+                  ) : null}
+                  <Text variant="caption" tone="muted">
+                    {t('pets.canMiss')}
+                  </Text>
                 </RecipeNotice>
               ) : null}
 
@@ -2125,15 +2239,17 @@ export function RecipeView({
 
               {allowAdaptations ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Button
-                    variant="outline"
-                    icon="color-wand-outline"
-                    trackId="recipe.remix.open"
-                    onPress={openRemix}
-                    style={{ flex: 1, paddingHorizontal: 12 }}
-                  >
-                    {t('recipe.remix')}
-                  </Button>
+                  {canRemix ? (
+                    <Button
+                      variant="outline"
+                      icon="color-wand-outline"
+                      trackId="recipe.remix.open"
+                      onPress={openRemix}
+                      style={{ flex: 1, paddingHorizontal: 12 }}
+                    >
+                      {t('recipe.remix')}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="outline"
                     icon="language-outline"
@@ -2215,7 +2331,7 @@ export function RecipeView({
                   title={t('myAppliances.missingTitle')}
                   actions={
                     <>
-                      {allowAdaptations ? (
+                      {canRemix ? (
                         <Button variant="secondary" size="sm" trackId="recipe.appliances.make_without" onPress={openMakeWithout}>
                           {t('avoid.makeWithout')}
                         </Button>
@@ -2230,7 +2346,7 @@ export function RecipeView({
                     {kitchenCheck.missing.map((key) => t(applianceNameKey(key))).join(', ')}
                   </Text>
                   <Text variant="caption" tone="muted">
-                    {allowAdaptations
+                    {canRemix
                       ? t('myAppliances.missingFix', { count: kitchenCheck.missing.length })
                       : t('myAppliances.missingNoFix', { count: kitchenCheck.missing.length })}
                   </Text>
@@ -2586,7 +2702,7 @@ export function RecipeView({
         <PantryUsedUpOffer
           trigger={cookedTimes}
           ingredients={[...(recipe.ingredients ?? []), ...scaledIngredients]}
-          blocked={cookedNote !== null || askingTweak || cookModeOpen || firstCook !== null || addingPhoto || cookPhoto?.sharing === true}
+          blocked={cookedNote !== null || askingTweak || offeringPet || cookModeOpen || firstCook !== null || addingPhoto || cookPhoto?.sharing === true}
           userId={pantryUserId}
           onAsking={setUsedUpOpen}
         />

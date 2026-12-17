@@ -127,7 +127,7 @@ export function hasAllergies(list: AvoidList): boolean {
 // Arabic words are written without "ال".
 // ---------------------------------------------------------------------------------------------
 
-type RawDictionary = { terms: string; unless?: string; free?: string };
+export type RawDictionary = { terms: string; unless?: string; free?: string };
 
 const NON_WHEAT_FLOURS_EN =
   'almond, rice, corn, coconut, chickpea, tapioca, potato, cassava, buckwheat, quinoa, sorghum, millet, teff, gram, soy, lentil, banana, arrowroot, hazelnut, plantain';
@@ -854,6 +854,15 @@ export function findAvoidMatches(ingredientNames: string[], list: AvoidList): Av
     if (names.length > 0) result.dislikes.push({ item, ingredients: names });
   }
   return result;
+}
+
+/** Whether an ingredient name is in a word list of another module (petFoods.ts), by the rules above. Compiled on first use. */
+export function foodMatcher(raw: RawDictionary): (ingredientName: string) => boolean {
+  let dictionary: Dictionary | null = null;
+  return (ingredientName) => {
+    const words = (dictionary ??= compile(raw));
+    return [ingredientName, withoutNegatedPhrases(ingredientName)].every((name) => matchesDictionary(toForms(name), words));
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

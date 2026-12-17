@@ -39,6 +39,8 @@ Traffic is about 140 web sessions a month, and the AI-discovery baseline (PIN-86
 
 **Added 2026-12-13, later that day.** The recipe pages and the lists exist in every app language. A recipe stays at `/r/<slug>` in the language it was written in; its translations (`recipe_card_translations`, already made for the apps) are at `/<language>/r/<slug>`, English ones included, and the lists are at `/recipes/` and `/<language>/recipes/`. The address decides the language, never the browser, and the pages name each other with `hreflang`. A translation that misses an ingredient or a step is kept out of search. Each language has its own sitemap, so Search Console can report on it. Kosher and halal lists were added after the corrected labels were checked on production, with a note that the label says nothing about certification; `20261213140000_halal_without_alcohol` takes halal off recipes with wine or other alcohol. Hebrew pages use Heebo and Rubik from `/fonts/`, like the web app.
 
+**Added 2026-12-17.** One more list, "Treats for dogs and cats" at `/recipes/dog-and-cat-treats/`, has the homemade treats for pets. The other lists and "More like this" leave them out. It is linked and in the sitemap only once it has six recipes in that language. The rules are in [ADR 044](./044-cooking-around-pets.md).
+
 ## When to look again
 
 Reopen this if one of these becomes true:

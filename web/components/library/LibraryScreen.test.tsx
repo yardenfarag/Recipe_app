@@ -22,6 +22,7 @@ const recipe = (id: string, title: string, extra: Partial<Recipe> = {}): Recipe 
 
 let recipes: Recipe[];
 let loadingMore: boolean;
+let homeNames: string[] | null;
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/link", () => ({
@@ -37,7 +38,7 @@ vi.mock("@/components/snapbar/SnapBarField", () => ({ SnapBarField: () => null }
 vi.mock("@/components/events/EventsCard", () => ({ EventsCard: () => null }));
 vi.mock("@/components/library/CookVerdictCard", () => ({ CookVerdictCard: () => null }));
 vi.mock("@/lib/usePhoneLayout", () => ({ usePhoneLayout: () => false, isPhoneLayout: () => false }));
-vi.mock("@/lib/pantry/useHomeNames", () => ({ useHomeNames: () => ({ names: null, failed: false, retry: vi.fn() }) }));
+vi.mock("@/lib/pantry/useHomeNames", () => ({ useHomeNames: () => ({ names: homeNames, failed: false, retry: vi.fn() }) }));
 vi.mock("@/lib/library/useCollections", () => ({ useCollections: () => ({ collections: [] }) }));
 vi.mock("@/lib/library/recipeChanges", () => ({ recipeChanges: {} }));
 vi.mock("@/lib/library/useRecipes", () => ({
@@ -70,6 +71,7 @@ const cards = () => screen.queryAllByRole("article");
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
   loadingMore = false;
+  homeNames = null;
   recipes = [
     recipe("r1", "Lemon Pasta", { own_version: true, estimated_time_minutes: 20 }),
     recipe("r2", "Oat Pancakes", { kitchen_adapted_summary: "Dairy-free" }),
@@ -117,4 +119,13 @@ describe("the Library's filter for your versions (PIN-239)", () => {
     open("?quick=ownVersion");
     expect(screen.queryByText("Make a recipe yours")).toBeNull();
   });
+});
+
+it("what can be cooked with what's at home never includes a treat for a pet (PIN-243)", () => {
+  homeNames = ["oats", "pumpkin", "eggs"];
+  const ingredients = homeNames.map((name) => ({ name, quantity: 1, unit: "" }));
+  recipes = [recipe("r1", "Pumpkin Porridge", { ingredients }), recipe("r2", "Dog biscuits", { ingredients, treat_for: ["dog"] })];
+  open("?quick=atHome");
+  expect(cards()).toHaveLength(1);
+  expect(cards()[0]!.textContent).toContain("Pumpkin Porridge");
 });

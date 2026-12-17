@@ -35,6 +35,8 @@ import {
 import { avoidListIsEmpty } from '@shared/lib/avoidList';
 import { fetchContributeToHub, setContributeToHub } from '@shared/lib/supabase/cookingHub';
 import { fetchCloudKitchenProfile, saveCloudKitchenProfile } from '@/lib/supabase/kitchen';
+import { PET_KEYS } from '@shared/lib/petFoods';
+import { togglePet } from '@shared/lib/pets';
 import { RECIPE_VARIANTS } from '@shared/lib/recipeVariants';
 import { announce } from '@/lib/a11y';
 import { askConfirm } from '@/lib/dialog';
@@ -193,6 +195,23 @@ export default function RecipeSettingsScreen() {
       <Tile padding={20}>
         <AvoidListEditor profile={profile} onChange={(next) => void persist(next)} trackPrefix="settings.kitchen" />
       </Tile>
+
+      {/* Not a diet (PIN-241): it only brings a warning on recipes, so it stays out of the summary at the bottom. */}
+      <Section title={t('pets.settingTitle')} hint={t('pets.settingHint')}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {PET_KEYS.map((pet) => (
+            <Chip
+              key={pet}
+              size="sm"
+              trackId={`settings.kitchen.pet.${pet}`}
+              selected={profile.pets?.includes(pet) === true}
+              onPress={() => void persist({ ...profile, pets: togglePet(profile.pets, pet) })}
+            >
+              {t(`pets.${pet}`)}
+            </Chip>
+          ))}
+        </View>
+      </Section>
 
       {user ? (
         <Tile padding={20}>

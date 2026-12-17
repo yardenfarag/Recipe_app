@@ -22,6 +22,8 @@ import { noteAnswerKey, noteRemixInstruction, noteToOffer, noteUpdateSummary, ty
 import { isRecipeLanguageCode, type RecipeLanguageCode } from "@shared/lib/recipeLanguages";
 import { watchForLateNotes } from "@shared/lib/recipeNotes";
 import { isOwnVersion } from "@shared/lib/ownVersion";
+import type { PetKey } from "@shared/lib/petFoods";
+import { isPetTreat } from "@shared/lib/petTreats";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 import { applianceWorkaroundInstruction, checkKitchen } from "@shared/lib/ownedAppliances";
@@ -53,6 +55,7 @@ import { NoteUpdateDialog } from "@/components/recipe/actions/NoteUpdateDialog";
 import { RecipeActionsContext, type Adaptation, type RecipeActions, type RecipeDialog } from "@/components/recipe/actions/RecipeActionsContext";
 import { RemixSheet } from "@/components/recipe/actions/RemixSheet";
 import { CookPhotoOffer } from "@/components/recipe/YourPhoto";
+import { PetOfferDialog } from "@/components/recipe/actions/PetOfferDialog";
 import { RepairDialog } from "@/components/recipe/actions/RepairDialog";
 import { ShareDishDialog } from "@/components/recipe/actions/ShareDishDialog";
 import { ShareVersionDialog } from "@/components/recipe/actions/ShareVersionDialog";
@@ -85,6 +88,7 @@ import type { SwapTarget } from "@/lib/recipe/actions/swap";
 import { useCookPhoto } from "@/lib/recipe/actions/useCookPhoto";
 import { translateFailure, translateRecipeTo, type TranslateOutcome } from "@/lib/recipe/actions/translate";
 import { declinedNotes, declinedTweaks, declineNote } from "@/lib/recipe/declinedTweaks";
+import { answeredPetOffers, petToOffer } from "@/lib/recipe/petOffer";
 import { needsTranslation } from "@/lib/recipe/recipeDisplay";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
@@ -134,6 +138,8 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const [noteOffer, setNoteOffer] = useState<{ note: string; update: NoteUpdate } | null>(null);
   /** A habit two notes share ("less garlic"), to ask about after that. */
   const [tweak, setTweak] = useState<NoteTweak | null>(null);
+  /** The pet of the remix just saved, to offer its warning for once the sheet has closed (PIN-241). */
+  const [petOffer, setPetOffer] = useState<PetKey | null>(null);
   /** The recipe as this page opened it, to know when a change was undone. */
   const [opened, setOpened] = useState(recipe);
   if (opened.id !== recipe.id) setOpened(recipe);
@@ -148,10 +154,15 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
 
   const updatingFields = useRecipeRecalc(recipe, (next) => replaceRecipe(next));
 
-  const avoid = useMemo(() => (profile ? findAvoidMatches(display.ingredients.map((i) => i.name), profile) : null), [display.ingredients, profile]);
+  // A treat for a pet (PIN-243) isn't checked against what the cook eats, or changed to suit them.
+  const treat = isPetTreat(recipe);
+  const avoid = useMemo(
+    () => (profile && !treat ? findAvoidMatches(display.ingredients.map((i) => i.name), profile) : null),
+    [display.ingredients, profile, treat],
+  );
   // "My appliances" (PIN-155): a required appliance the reader doesn't have is worth fixing too.
   const missingAppliances = useMemo(() => checkKitchen(recipeAppliancesOf(recipe), kitchen).missing, [recipe, kitchen]);
-  const canFix = Boolean((avoid && (avoid.allergies.length > 0 || avoid.dislikes.length > 0)) || missingAppliances.length > 0);
+  const canFix = !treat && Boolean((avoid && (avoid.allergies.length > 0 || avoid.dislikes.length > 0)) || missingAppliances.length > 0);
   const kitchenSetUp = useMemo(
     () => ({ avoid: Boolean(profile && !avoidListIsEmpty(profile)), appliances: kitchen !== null }),
     [profile, kitchen],
@@ -250,6 +261,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     if (kind === "remix") {
       await saveChange(remixChange(display, result));
       setSession({ original: before.original, remix: { variant, summary: result.summary } });
+      if (userId && profile && known) setPetOffer(petToOffer(variant, profile, answeredPetOffers(userId)));
     } else {
       await saveChange(kitchenFixChange(display, result, session?.original));
       setSession({ original: before.original, remix: null, mine: kind === "mine" });
@@ -356,6 +368,8 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       cook_count: saved.cook_count ?? current.cook_count,
       cook_note: saved.cook_note ?? undefined,
     }));
+    // "Less salt" about the dog's biscuits is no change to make here, and no habit of the cook's.
+    if (treat) return;
     if (userId) {
       const offer = noteToOffer({
         recipeId: recipe.id,
@@ -464,8 +478,10 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   };
 
   const kind = dialog?.kind ?? null;
-  // After a note, one question at a time: this recipe, then the habit, then what the pantry used up.
+  // After a note, one question at a time: this recipe, then the habit, then what the pantry used up. After a remix for a
+  // pet, its warning; that waits for any of the others too.
   const askingNote = noteOffer !== null || kind === "fromNote";
+  const asking = askingNote || tweak !== null || cookPhoto.photo.sharing;
   const photoOffer = <CookPhotoOffer photo={cookPhoto.photo} done={cookPhoto.photo.url !== photoBefore} />;
   return (
     <RecipeActionsContext.Provider value={value}>
@@ -526,7 +542,15 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       {userId ? (
         <TweakDialog tweak={tweak} open={tweak !== null && dialog === null && !askingNote} userId={userId} onClose={() => setTweak(null)} />
       ) : null}
-      <UsedUpDialog items={tweak || askingNote || cookPhoto.photo.sharing ? null : usedUp} onClose={() => setUsedUp(null)} />
+      <UsedUpDialog items={asking ? null : usedUp} onClose={() => setUsedUp(null)} />
+      {userId ? (
+        <PetOfferDialog
+          pet={petOffer}
+          open={petOffer !== null && dialog === null && !asking && usedUp === null && creditsNeeded === null}
+          userId={userId}
+          onClose={() => setPetOffer(null)}
+        />
+      ) : null}
       <RepairDialog
         open={kind === "repair"}
         recipe={recipe}

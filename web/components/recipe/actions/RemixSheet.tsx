@@ -3,8 +3,10 @@
 import {
   Bone,
   Carrot,
+  Cat,
   CheckCheck,
   ChevronRight,
+  Dog,
   Dumbbell,
   Egg,
   Fish,
@@ -22,7 +24,7 @@ import { useTranslation } from "react-i18next";
 
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { RECIPE_REMIX_LIMIT } from "@shared/lib/quotas";
-import { RECIPE_VARIANTS, type RecipeVariantKey } from "@shared/lib/recipeVariants";
+import { PET_VARIANTS, petOfVariant, RECIPE_VARIANTS, type PetVariantKey, type RecipeVariantKey } from "@shared/lib/recipeVariants";
 import { clearRemixJob, getRemixJob, remixJobHasTakes } from "@shared/lib/remixJobs";
 import { remixStatusLines } from "@shared/lib/snapProgress";
 import type { RemixTake, TransformedRecipePayload } from "@shared/lib/supabase/transformRecipe";
@@ -34,7 +36,6 @@ import type { RecipeDisplay } from "@/components/recipe/types";
 import { ProgressWait } from "@/components/snap/SnapProgress";
 import { Button } from "@/components/ui/Button";
 import { Sheet, SheetClose, SheetContent } from "@/components/ui/Sheet";
-import { cn } from "@/lib/cn";
 import {
   remixFailureMessage,
   remixFailureOf,
@@ -64,9 +65,12 @@ const STYLE_ICONS: Record<StyleKey, LucideIcon> = {
   pescatarian: Fish,
   halal: UtensilsCrossed,
   kosher: CheckCheck,
+  dog_friendly: Dog,
+  cat_friendly: Cat,
 };
 
-const STYLES = RECIPE_VARIANTS.filter((variant) => variant.key !== "custom").map((variant) => variant.key as StyleKey);
+const STYLES = RECIPE_VARIANTS.map((variant) => variant.key).filter((key): key is Exclude<StyleKey, PetVariantKey> => key !== "custom");
+const PET_STYLES = PET_VARIANTS.map((variant) => variant.key);
 
 /** The most a custom request can say; the server cuts it there too. */
 const MAX_INSTRUCTION = 400;
@@ -249,6 +253,7 @@ function Body({
   const single = takes?.length === 1 && !moreComing && (kind !== "remix" || !takes[0].name);
   const take = takes ? (single ? takes[0] : takes.find((candidate) => candidate.id === openTake)) : undefined;
   const picking = !waiting && !takes;
+  const forPet = job ? petOfVariant(job.request.variant) !== null : false;
 
   let footer: ReactNode = undefined;
   if (take && job && job.status !== "failed") {
@@ -305,6 +310,7 @@ function Body({
           display={display}
           system={system}
           notice={notice}
+          petNote={forPet ? t("pets.remixNote") : undefined}
           compare={compare}
           onCompareChange={setCompare}
           onBack={single ? undefined : resetView}
@@ -368,38 +374,45 @@ function Body({
             </Button>
           </form>
 
-          <div>
-            <h3 className="mb-2.5 text-sm font-semibold text-text">{t("web.recipeActions.pickStyle")}</h3>
-            <ul className="flex flex-col gap-2">
-              {STYLES.map((style) => {
-                const Icon = STYLE_ICONS[style];
-                return (
-                  <li key={style}>
-                    <button
-                      type="button"
-                      data-track={`recipe.remix.${style}`}
-                      onClick={() => run({ kind: "remix", variant: style })}
-                      className={cn(
-                        "flex w-full items-center gap-3.5 rounded-2xl border border-border bg-surface px-3.5 py-3 text-start transition-colors",
-                        "hover:bg-element",
-                      )}
-                    >
-                      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold text-text">{t(`recipe.variants.${style}.label`)}</span>
-                        <span className="block text-sm text-muted">{t(`recipe.variants.${style}.description`)}</span>
-                      </span>
-                      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted rtl:rotate-180" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          <StyleList title={t("web.recipeActions.pickStyle")} styles={STYLES} onPick={(style) => run({ kind: "remix", variant: style })} />
+          {/* Not a diet: last, and under a heading of its own (PIN-241). */}
+          <StyleList title={t("pets.remixTitle")} styles={PET_STYLES} onPick={(style) => run({ kind: "remix", variant: style })} />
         </div>
       ) : null}
     </SheetContent>
+  );
+}
+
+/** Remixes that start with one click, under a heading. */
+function StyleList({ title, styles, onPick }: { title: string; styles: readonly StyleKey[]; onPick: (style: StyleKey) => void }) {
+  const { t } = useTranslation();
+  return (
+    <section aria-label={title}>
+      <h3 className="mb-2.5 text-sm font-semibold text-text">{title}</h3>
+      <ul className="flex flex-col gap-2">
+        {styles.map((style) => {
+          const Icon = STYLE_ICONS[style];
+          return (
+            <li key={style}>
+              <button
+                type="button"
+                data-track={`recipe.remix.${style}`}
+                onClick={() => onPick(style)}
+                className="flex w-full items-center gap-3.5 rounded-2xl border border-border bg-surface px-3.5 py-3 text-start transition-colors hover:bg-element"
+              >
+                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-text">{t(`recipe.variants.${style}.label`)}</span>
+                  <span className="block text-sm text-muted">{t(`recipe.variants.${style}.description`)}</span>
+                </span>
+                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted rtl:rotate-180" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

@@ -104,6 +104,19 @@ describe("the Made yours strip", () => {
     expect(sheet.getByRole("link", { name: "Change how I cook" }).getAttribute("href")).toBe("/settings/recipe");
   });
 
+  it("isn't there for a treat for a pet, whatever the cook eats (PIN-243)", () => {
+    const { container } = show({ display: displayOf({ ...recipe, treat_for: ["dog"] }), profile: { ...dairyFree, defaultServings: 2 }, opensAt: 2 });
+    expect(container.textContent).toBe("");
+  });
+
+  it("a pet alone counts as nothing said about how they cook: the same invitation (PIN-241)", () => {
+    const empty = show({});
+    const invitation = empty.container.textContent;
+    expect(invitation).not.toBe("");
+    empty.unmount();
+    expect(show({ profile: { ...EMPTY_KITCHEN_PROFILE, pets: ["dog"] } }).container.textContent).toBe(invitation);
+  });
+
   it("stays put while the servings stepper is used", () => {
     const forTwo = { ...EMPTY_KITCHEN_PROFILE, defaultServings: 2 };
     // Passing the recipe's own count doesn't take it away.
