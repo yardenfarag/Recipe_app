@@ -161,12 +161,19 @@ async function countHubCards(filters: {
 
 export type HubPeek = { count: number; photos: string[] };
 
-/** What the Hub button on the home page shows (PIN-226): how many recipes there are, and photos of two popular ones. */
+/** How many of the most saved recipes to look through for two with a photo of their own. */
+const PEEK_WINDOW = 40;
+
+/**
+ * What the Hub button on the home page shows (PIN-226): how many recipes there are, and photos of two popular ones. The
+ * photos come from the Hub's own list, which leaves treats for pets out in the database (PIN-243), so nothing here names
+ * a column that may not be there yet.
+ */
 export async function fetchHubPeek(): Promise<HubPeek> {
   const [count, popular] = await Promise.all([
     countHubCards({ platform: null, search: '', tags: null }),
     supabase
-      .from('recipe_cards')
+      .rpc('hub_cards_for_cook', { p_sort: 'popular', p_limit: PEEK_WINDOW })
       .select('image_url')
       .not('image_url', 'is', null)
       .eq('image_generated', false)

@@ -7,6 +7,8 @@ import { needsFitting } from './madeYours';
 import { PET_FOOD_KEYS } from './petFoods';
 import { isPetTreat, needsXylitolCheck } from './petTreats';
 import { cleanPets, petWarning, petWarningLineText, togglePet } from './pets';
+import { recipeCardToExtracted, recipeCardToListRecipe } from './recipeCardMap';
+import type { RecipeCard } from '../types/recipeCard';
 
 const t = ((key: string, values: Record<string, string> = {}) => {
   const text = key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown>)[part], en) as string;
@@ -69,5 +71,14 @@ describe('pet treats', () => {
     expect(needsXylitolCheck({ treat_for: ['dog'], ingredients: peanut })).toBe(true);
     expect(needsXylitolCheck({ treat_for: ['dog'], ingredients: [{ name: 'xylitol-free peanut butter' }] })).toBe(false);
     expect(needsXylitolCheck({ ingredients: peanut })).toBe(false);
+  });
+});
+
+describe('a treat from the Hub (PIN-243)', () => {
+  it('keeps who it is for on its page and into the Library', () => {
+    const card = { id: 'c1', title: 'Oat bones', servings: 12, treat_for: ['dog'] } as RecipeCard;
+    expect(recipeCardToExtracted(card).treat_for).toEqual(['dog']);
+    expect(recipeCardToListRecipe(card).treat_for).toEqual(['dog']);
+    expect(recipeCardToListRecipe({ ...card, treat_for: null })).not.toHaveProperty('treat_for');
   });
 });

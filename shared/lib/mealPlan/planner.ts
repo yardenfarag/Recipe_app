@@ -5,6 +5,7 @@
  */
 import type { AvoidList } from '../avoidList';
 import { foodWords, homeCovers } from '../pantry';
+import { isPetTreat } from '../petTreats';
 import { claimHubCard } from '../supabase/cookingHub';
 import { deleteMealPlanEntries, saveMealPlanMeals, type NewPlanMeal } from '../supabase/mealPlan';
 import type { MealKind, MealPlanEntry, PlanAdjust, PlanMeal } from '../../types/mealPlan';
@@ -132,9 +133,12 @@ export function isAtHome(name: string, homeNames: string[]): boolean {
   return words.length > 0 && homeNames.some((home) => homeCovers(foodWords(home), words));
 }
 
+/** The Library recipes a plan may use: never a treat for a pet. The Hub's lists leave those out in the database. */
+const forPeople = (recipes: Recipe[]) => recipes.filter((recipe) => !isPetTreat(recipe));
+
 /** Can the Library carry these meals alone? (the 14-recipe rule, and the meals it is short on) */
 export function libraryStatusFor(recipes: Recipe[], avoid: AvoidList, diets: string[], meals: PlanMeal[]): LibraryOnlyStatus {
-  return libraryOnlyStatus(recipes.map((recipe) => candidateFromRecipe(recipe)), avoid, diets, [...new Set(meals.map(mealKindOf))] as MealKind[]);
+  return libraryOnlyStatus(forPeople(recipes).map((recipe) => candidateFromRecipe(recipe)), avoid, diets, [...new Set(meals.map(mealKindOf))] as MealKind[]);
 }
 
 export type FillRequest = {
@@ -191,7 +195,7 @@ export async function pickMeals(
   const status = libraryStatusFor(context.recipes, context.avoid, context.diets, request.meals);
   const useHub = request.useHub || !status.allowed;
   const hubFor = status.thinMeals;
-  const library: PlanCandidate[] = context.recipes.map((recipe) => candidateFromRecipe(recipe, context.language));
+  const library: PlanCandidate[] = forPeople(context.recipes).map((recipe) => candidateFromRecipe(recipe, context.language));
   const hub = useHub || hubFor.length > 0 ? hubCardsNotInLibrary(await context.hubCards(), context.recipes).map(candidateFromCard) : [];
   const candidates = [...library, ...hub].filter((candidate) => !exclude.includes(candidate.id));
 

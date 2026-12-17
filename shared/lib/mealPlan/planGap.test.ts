@@ -24,6 +24,11 @@ const input = (patch: Partial<PlanGapInput> = {}): PlanGapInput => ({
 const pasta = { tags: ['pasta', 'dinner'], diets: null };
 
 describe('planGapFor', () => {
+  it('never offers a treat for a pet, however it is tagged (PIN-243)', () => {
+    expect(planGapFor({ ...pasta, treat_for: ['dog'] }, input())).toBeNull();
+    expect(planGapFor({ ...pasta, treat_for: null }, input())).not.toBeNull();
+  });
+
   it('offers tonight’s dinner when it is free and there is still time', () => {
     expect(planGapFor(pasta, input())).toEqual({ date: '2026-11-26', meal: 'dinner' });
   });

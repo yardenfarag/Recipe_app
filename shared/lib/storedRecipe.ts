@@ -2,6 +2,7 @@ import { readAiLabel } from './aiLabel';
 import { readIngredientAmount } from './ingredientAmounts';
 import { RECIPE_LIMITS } from './recipeLimits';
 import { parseRecipeNutrition } from './recipeNutrition';
+import { cleanPets } from './pets';
 import { LOCKABLE_FIELDS, type LockedField, Recipe, RecipeTranslationContent } from '../types/recipe';
 
 /*
@@ -60,6 +61,8 @@ export function sanitizeStoredRecipe(value: unknown): Recipe | null {
   ) {
     recipe.platform = value.platform as Recipe['platform'];
   }
+  const treatFor = cleanPets(value.treat_for);
+  if (treatFor.length > 0) recipe.treat_for = treatFor;
   const aiLabel = readAiLabel(value.ai_label);
   if (aiLabel) recipe.ai_label = aiLabel;
   if (['$', '$$', '$$$'].includes(String(value.cost_estimate))) {

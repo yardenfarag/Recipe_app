@@ -126,6 +126,18 @@ describe('buildRecipeBackup', () => {
   });
 });
 
+describe('a treat for a pet (PIN-243)', () => {
+  const roundTrip = (treat_for: unknown) =>
+    parseRecipeBackup(JSON.stringify(buildRecipeBackup({ recipes: [recipe({ treat_for: treat_for as never })], collections: [], translations: {} }))).recipes[0];
+
+  it('is still one after a restore, and only for pets we know', () => {
+    expect(roundTrip(['dog', 'cat']).treat_for).toEqual(['dog', 'cat']);
+    expect(roundTrip(['cat', 'horse']).treat_for).toEqual(['cat']);
+    // The database refuses an empty list.
+    for (const nothing of [null, [], ['horse'], 'dog']) expect(roundTrip(nothing)).not.toHaveProperty('treat_for');
+  });
+});
+
 describe('parseRecipeBackup', () => {
   it('drops unknown locked fields and recalculation state from a hand-made file', () => {
     const parsed = parseRecipeBackup(

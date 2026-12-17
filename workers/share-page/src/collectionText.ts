@@ -17,6 +17,7 @@ type Row = readonly [name: string, label: string | null, intro: string];
 
 const es: Record<string, Row> = {
   all: ['Todas las recetas', null, 'Todas las recetas públicas de Pinch, de la más nueva a la más antigua.'],
+  'dog-and-cat-treats': ['Premios para perros y gatos', null, 'Premios caseros para perros y gatos, para hornear o congelar. Cada receta dice para qué mascota es.'],
   breakfast: ['Recetas de desayuno', 'Desayuno', 'Tortitas, huevos, avena y otras formas de empezar el día, desde platos rápidos entre semana hasta un brunch tranquilo.'],
   dinner: ['Recetas para cenar', 'Cena', 'Platos principales para cualquier noche: pasta, currys, asados, salteados y muchos que se hacen en una sola sartén.'],
   desserts: ['Recetas de postres', 'Postres', 'Tartas, galletas, brownies, tartas de queso y otros dulces para hornear, enfriar o compartir.'],
@@ -72,6 +73,7 @@ const es: Record<string, Row> = {
 
 const he: Record<string, Row> = {
   all: ['כל המתכונים', null, 'כל המתכונים הציבוריים ב־Pinch, מהחדש לישן.'],
+  'dog-and-cat-treats': ['חטיפים לכלבים ולחתולים', null, 'חטיפים ביתיים לכלבים ולחתולים, לאפייה או להקפאה. בכל מתכון כתוב לאיזו חיית מחמד הוא מיועד.'],
   breakfast: ['מתכונים לארוחת בוקר', 'ארוחת בוקר', 'פנקייקים, ביצים, שיבולת שועל ועוד רעיונות לפתוח איתם את היום, מצלחת מהירה באמצע השבוע ועד בראנץ׳ ארוך.'],
   dinner: ['מתכונים לארוחת ערב', 'ארוחת ערב', 'מנות עיקריות לכל ערב בשבוע: פסטה, קארי, צלויים, מוקפצים והרבה מתכונים שמכינים במחבת אחת.'],
   desserts: ['מתכוני קינוחים', 'קינוחים', 'עוגות, עוגיות, בראוניז, עוגות גבינה ועוד דברים מתוקים לאפות, לקרר ולחלוק.'],
@@ -127,6 +129,7 @@ const he: Record<string, Row> = {
 
 const ru: Record<string, Row> = {
   all: ['Все рецепты', null, 'Все открытые рецепты Pinch, сначала новые.'],
+  'dog-and-cat-treats': ['Лакомства для собак и кошек', null, 'Домашние лакомства для собак и кошек, которые пекут или замораживают. В каждом рецепте указано, для какого он питомца.'],
   breakfast: ['Рецепты завтраков', 'Завтраки', 'Панкейки, яйца, овсянка и другие идеи для начала дня: от быстрых завтраков в будни до неспешного бранча.'],
   dinner: ['Рецепты ужинов', 'Ужины', 'Основные блюда на любой вечер: паста, карри, запечённое мясо, вок и многое, что готовится в одной сковороде.'],
   desserts: ['Рецепты десертов', 'Десерты', 'Торты, печенье, брауни, чизкейки и другие сладости, которые можно испечь, охладить и разделить с близкими.'],
@@ -182,6 +185,7 @@ const ru: Record<string, Row> = {
 
 const ar: Record<string, Row> = {
   all: ['كل الوصفات', null, 'كل الوصفات العامة على Pinch، من الأحدث إلى الأقدم.'],
+  'dog-and-cat-treats': ['مكافآت للكلاب والقطط', null, 'مكافآت منزلية للكلاب والقطط، تُخبز أو تُجمَّد. كل وصفة تذكر الحيوان الذي صُنعت له.'],
   breakfast: ['وصفات فطور', 'فطور', 'بان كيك وبيض وشوفان وأفكار أخرى لبداية اليوم، من أطباق سريعة وسط الأسبوع إلى فطور متأخر على مهل.'],
   dinner: ['وصفات عشاء', 'عشاء', 'أطباق رئيسية لأي ليلة في الأسبوع: معكرونة وكاري ومشاوي وأطباق سريعة، وكثير منها في مقلاة واحدة.'],
   desserts: ['وصفات حلويات', 'حلويات', 'كيك وكوكيز وبراونيز وتشيز كيك وحلويات أخرى تُخبز أو تُبرّد أو تُشارك.'],

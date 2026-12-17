@@ -207,3 +207,8 @@ describe('pantryItemsUsedBy', () => {
     ]);
   });
 });
+
+it('never ranks a treat for a pet among what you could cook (PIN-243)', () => {
+  const biscuits = { ...recipe('Dog biscuits', ['eggs', 'flour']), treat_for: ['dog' as const] };
+  expect(rankCookable([biscuits, recipe('Pasta', ['eggs', 'flour'])], ['eggs', 'flour']).map((r) => r.recipe.title)).toEqual(['Pasta']);
+});

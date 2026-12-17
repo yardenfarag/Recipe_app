@@ -82,6 +82,12 @@ export interface PageStrings {
   /** Under the steps of a translated recipe, with a link to the recipe as it was written. */
   translatedNote: string;
   originalText: string;
+  /** A treat for a pet (PIN-243), in the apps' words (petTreats): who it is for, how much of it, which peanut butter. */
+  forDogs: string;
+  forCats: string;
+  forBoth: string;
+  treatNote: string;
+  treatPeanutButter: string;
 }
 
 const STRINGS: Record<PageLanguage, PageStrings> = {
@@ -138,6 +144,11 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'Language',
     translatedNote: 'Pinch translated this recipe automatically.',
     originalText: 'Read it in the original language',
+    forDogs: 'For dogs',
+    forCats: 'For cats',
+    forBoth: 'For dogs and cats',
+    treatNote: 'A small treat, not a meal. Keep treats under 10% of what your pet eats in a day. Not sure about an ingredient? Ask your vet.',
+    treatPeanutButter: 'Check that the peanut butter has no xylitol. It is dangerous for dogs.',
   },
   es: {
     sharedWithYou: 'Compartida contigo en Pinch',
@@ -192,6 +203,11 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'Idioma',
     translatedNote: 'Pinch tradujo esta receta automáticamente.',
     originalText: 'Leerla en el idioma original',
+    forDogs: 'Para perros',
+    forCats: 'Para gatos',
+    forBoth: 'Para perros y gatos',
+    treatNote: 'Un premio pequeño, no una comida. Que los premios no pasen del 10% de lo que come tu mascota al día. ¿Dudas con un ingrediente? Pregunta a tu veterinario.',
+    treatPeanutButter: 'Comprueba que la crema de cacahuete no lleve xilitol. Es peligroso para los perros.',
   },
   he: {
     sharedWithYou: 'שותף איתך ב־Pinch',
@@ -246,6 +262,11 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'שפה',
     translatedNote: 'Pinch תרגמה את המתכון הזה אוטומטית.',
     originalText: 'למתכון בשפת המקור',
+    forDogs: 'לכלבים',
+    forCats: 'לחתולים',
+    forBoth: 'לכלבים ולחתולים',
+    treatNote: 'פינוק קטן, לא ארוחה. חטיפים צריכים להיות פחות מ-10% ממה שחיית המחמד אוכלת ביום. לא בטוחים לגבי מצרך? שאלו וטרינר.',
+    treatPeanutButter: 'ודאו שאין קסיליטול בחמאת הבוטנים. הוא מסוכן לכלבים.',
   },
   ru: {
     sharedWithYou: 'С вами поделились в Pinch',
@@ -300,6 +321,11 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'Язык',
     translatedNote: 'Pinch перевёл этот рецепт автоматически.',
     originalText: 'Читать на языке оригинала',
+    forDogs: 'Для собак',
+    forCats: 'Для кошек',
+    forBoth: 'Для собак и кошек',
+    treatNote: 'Маленькое лакомство, а не еда. Лакомства — не больше 10% того, что питомец съедает за день. Сомневаетесь в ингредиенте? Спросите ветеринара.',
+    treatPeanutButter: 'Проверьте, что в арахисовой пасте нет ксилита. Он опасен для собак.',
   },
   ar: {
     sharedWithYou: 'تمت مشاركتها معك على Pinch',
@@ -354,6 +380,11 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'اللغة',
     translatedNote: 'ترجم Pinch هذه الوصفة تلقائيًا.',
     originalText: 'اقرأها بلغتها الأصلية',
+    forDogs: 'للكلاب',
+    forCats: 'للقطط',
+    forBoth: 'للكلاب والقطط',
+    treatNote: 'مكافأة صغيرة وليست وجبة. يجب ألا تتجاوز المكافآت 10% مما يأكله حيوانكم في اليوم. غير متأكدين من مكوّن؟ اسألوا الطبيب البيطري.',
+    treatPeanutButter: 'تأكدوا أن زبدة الفول السوداني لا تحتوي على الزيليتول. إنه خطير على الكلاب.',
   },
 };
 

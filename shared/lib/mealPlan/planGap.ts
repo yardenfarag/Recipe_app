@@ -3,6 +3,7 @@
  * offer "Add to Thursday · Dinner" on it. Only for a cook who plans: a week with nothing planned has no gaps, just
  * an empty plan, and isn't offered.
  */
+import { isPetTreat } from '../petTreats';
 import { fetchCloudKitchenProfile } from '../supabase/kitchen';
 import { fetchMealPlan, fetchMealPlanPrefs } from '../supabase/mealPlan';
 import type { MealPlanEntry, PlanMeal } from '../../types/mealPlan';
@@ -36,10 +37,10 @@ export type PlanGapInput = {
 /**
  * The first empty meal the recipe suits, day by day from today, or null. It must suit the meal (its tags, as the
  * planner reads them) and not be known to miss one of the cook's strict diets (vegetarian, halal…). A recipe whose
- * diets aren't checked yet isn't held back, as in the planner.
+ * diets aren't checked yet isn't held back, as in the planner. A treat for a pet is no meal.
  */
-export function planGapFor(recipe: Pick<Recipe, 'tags' | 'diets'>, input: PlanGapInput): PlanGap | null {
-  if (input.entries.length === 0) return null;
+export function planGapFor(recipe: Pick<Recipe, 'tags' | 'diets' | 'treat_for'>, input: PlanGapInput): PlanGap | null {
+  if (input.entries.length === 0 || isPetTreat(recipe)) return null;
   const known = recipe.diets;
   if (known && input.diets.some((diet) => STRICT_DIETS.has(diet) && !known.includes(diet))) return null;
 
@@ -68,14 +69,14 @@ export type FoundPlanGap = PlanGap & { servings: number };
  */
 export async function findPlanGap(
   userId: string,
-  recipe: Pick<Recipe, 'tags' | 'diets' | 'servings'>,
+  recipe: Pick<Recipe, 'tags' | 'diets' | 'treat_for' | 'servings'>,
   weekStart: WeekStart,
   now = new Date(),
 ): Promise<FoundPlanGap | null> {
   const today = toPlanDate(now);
   const { thisWeek } = planningWeeks(today, weekStart);
   const days = plannableDays(thisWeek, today);
-  if (days.length === 0) return null;
+  if (days.length === 0 || isPetTreat(recipe)) return null;
   try {
     const [entries, prefs, kitchen] = await Promise.all([
       fetchMealPlan(thisWeek.days[0], thisWeek.days[6]),

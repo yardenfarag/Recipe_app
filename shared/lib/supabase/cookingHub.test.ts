@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchHubCards, fetchSavedHubCards, withCardTitles } from './cookingHub';
+import { fetchHubCards, fetchHubPeek, fetchSavedHubCards, withCardTitles } from './cookingHub';
 
 const mocks = vi.hoisted(() => {
   const countQuery = {
@@ -186,4 +186,22 @@ it('asks about saved cards in parts of 200, the most the database looks at', asy
   const found = await fetchSavedHubCards(ids);
   expect(mocks.rpc.mock.calls.map(([, args]) => args.p_card_ids.length)).toEqual([200, 200, 50]);
   expect(found['449']).toBe('r449');
+});
+
+describe('fetchHubPeek, the photos on the home page', () => {
+  const asking = (answer: unknown) => {
+    const query: Record<string, ReturnType<typeof vi.fn>> = {};
+    for (const step of ['select', 'not', 'eq', 'order', 'limit']) query[step] = vi.fn(() => query);
+    return Object.assign(query, { then: (done: (value: unknown) => void) => done(answer) });
+  };
+
+  it('takes them from the list that leaves treats for pets out, and names no column for it (PIN-243)', async () => {
+    const query = asking({ data: [{ image_url: 'https://example.com/1.jpg' }, { image_url: 'https://example.com/2.jpg' }], error: null });
+    mocks.rpc.mockReturnValue(query);
+    expect(await fetchHubPeek()).toEqual({ count: 7, photos: ['https://example.com/1.jpg', 'https://example.com/2.jpg'] });
+    expect(mocks.rpc).toHaveBeenCalledWith('hub_cards_for_cook', { p_sort: 'popular', p_limit: 40 });
+    expect(mocks.from).not.toHaveBeenCalled();
+    // The web app can go live before the migration: naming the column then would be an error.
+    expect(JSON.stringify(Object.values(query).flatMap((step) => ('mock' in step ? step.mock.calls : [])))).not.toContain('treat_for');
+  });
 });

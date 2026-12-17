@@ -14,6 +14,7 @@ import {
 } from '../types/pantry';
 import type { Recipe } from '../types/recipe';
 import { foodWords } from './ingredientSwaps';
+import { isPetTreat } from './petTreats';
 
 export { foodWords };
 
@@ -227,7 +228,8 @@ export function mostlyAtHome(homeNames: string[]): ((recipe: Pick<Recipe, 'ingre
 
 /**
  * Saved recipes ranked by how much of them is already at home: fewest missing first, then the largest share at
- * home. Recipes missing more than `maxMissing` ingredients, or with less than half at home, are left out.
+ * home. Recipes missing more than `maxMissing` ingredients, or with less than half at home, are left out, and so are
+ * treats for a pet.
  */
 export function rankCookable(
   recipes: Recipe[],
@@ -238,6 +240,7 @@ export function rankCookable(
   const match = pantryMatcher(homeNames);
   const ranked: CookableRecipe[] = [];
   for (const recipe of recipes) {
+    if (isPetTreat(recipe)) continue;
     const { total, have, missing } = match(recipe);
     if (total === 0 || missing.length > maxMissing || have * 2 < total) continue;
     ranked.push({ recipe, total, have, missing });

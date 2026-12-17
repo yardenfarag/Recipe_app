@@ -15,6 +15,7 @@ import type { MeasurementSystem } from './convertMeasurement';
 import type { KitchenDietKey, KitchenProfile, KitchenTweak } from './kitchenProfile';
 import { tweakFoodFor, tweaksFor } from './noteTweaks';
 import { isFormOf, pantryMatcher } from './pantry';
+import { isPetTreat } from './petTreats';
 import type { Ingredient, Recipe } from '../types/recipe';
 
 /** Why an ingredient changed. `diet` is a diet key, the others name a food. */
@@ -111,13 +112,16 @@ export function madeYours(input: MadeYoursInput): MadeYoursItem[] {
   return items;
 }
 
-type Adaptable = Pick<Recipe, 'ingredients' | 'diets' | 'kitchen_adapted_summary' | 'extraction_source' | 'extraction_status'>;
+type Adaptable = Pick<Recipe, 'ingredients' | 'diets' | 'kitchen_adapted_summary' | 'extraction_source' | 'extraction_status' | 'treat_for'>;
 
 type Offer = { profile: KitchenProfile; recipe: Adaptable; justSaved: boolean };
 
-/** Not one adapted already, a guessed recipe, which is already Pinch's own, or one that still misses parts. */
+/**
+ * Not one adapted already, a guessed recipe, which is already Pinch's own, or one that still misses parts. Nor a treat
+ * for a pet: the cook's diet is not the dog's, and a swap could put in something that is bad for it.
+ */
 function canBeAdapted(recipe: Adaptable): boolean {
-  if (recipe.kitchen_adapted_summary || recipe.extraction_source === 'invented') return false;
+  if (recipe.kitchen_adapted_summary || recipe.extraction_source === 'invented' || isPetTreat(recipe)) return false;
   return recipe.extraction_status !== 'partial' && recipe.ingredients.length > 0;
 }
 

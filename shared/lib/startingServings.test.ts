@@ -17,5 +17,6 @@ describe('startingServings', () => {
     expect(startingServings({ servings: 24 }, 2)).toBe(24);
     expect(startingServings({ servings: 8, courses: ['dessert'] }, 2)).toBe(8);
     expect(startingServings({ servings: 8, tags: ['Baking'] }, 2)).toBe(8);
+    expect(startingServings({ servings: 8, tags: ['snack'], treat_for: ['dog'] }, 2)).toBe(8);
   });
 });

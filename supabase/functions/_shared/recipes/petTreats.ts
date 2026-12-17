@@ -60,14 +60,29 @@ const PET_TREAT_WORDS = [
   words('(?:طعام|اكل|بسكويت|مكافات|حلوي) (?:ال)?(?:كلاب|قطط)'),
 ];
 
+const PET_NAMES: Record<PetKey, RegExp> = {
+  dog: /(?<![\p{L}\p{N}])(?:dog|pup|[לה]?כלב|perr|cachorr|соба|щен|(?:ال|لل|ل)?(?:كلب|كلاب|جراء))/u,
+  cat: /(?<![\p{L}\p{N}])(?:cats?(?![\p{L}\p{N}])|kitt|[לה]?חתול|[לה]?חתלתול|gat[oai]|кош|кот|(?:ال|لل|ل)?قط)/u,
+};
+
+/**
+ * The pets in a title or tag that clearly says this is a treat for one. Null when nothing does, and both when it only
+ * says "pets". An extraction's answer carries it, so the app doesn't fit the dog's biscuits to the cook's diet before
+ * the moderation check has said who they are for.
+ */
+export function petsNamedInTreat(recipe: { title?: unknown; tags?: unknown }): PetKey[] | null {
+  const named = [recipe.title, ...(Array.isArray(recipe.tags) ? recipe.tags : [])]
+    .filter((text): text is string => typeof text === 'string')
+    .map(normalizeFoodText)
+    .filter((text) => PET_TREAT_WORDS.some((pattern) => pattern.test(text)));
+  if (named.length === 0) return null;
+  const pets = PET_KEYS.filter((pet) => named.some((text) => PET_NAMES[pet].test(text)));
+  return pets.length > 0 ? pets : [...PET_KEYS];
+}
+
 /** Whether the title or a tag clearly says this is a treat for a pet. */
 export function soundsLikePetTreat(recipe: { title?: unknown; tags?: unknown }): boolean {
-  const texts = [recipe.title, ...(Array.isArray(recipe.tags) ? recipe.tags : [])];
-  return texts.some((text) => {
-    if (typeof text !== 'string') return false;
-    const clean = normalizeFoodText(text);
-    return PET_TREAT_WORDS.some((pattern) => pattern.test(clean));
-  });
+  return petsNamedInTreat(recipe) !== null;
 }
 
 // What a treat card may hold ----------------------------------------------------------------------

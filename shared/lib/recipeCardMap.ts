@@ -25,6 +25,7 @@ export function recipeCardToExtracted(card: RecipeCard): ExtractedRecipe {
     source_language: card.source_language ?? 'en',
     appliances: card.appliances ?? null,
     check_notes: card.check_notes ?? null,
+    ...(card.treat_for?.length ? { treat_for: card.treat_for } : {}),
   };
 }
 
@@ -52,6 +53,7 @@ export function recipeCardToListRecipe(card: RecipeCard): Recipe {
     source_language: card.source_language ?? 'en',
     appliances: card.appliances ?? null,
     check_notes: card.check_notes ?? null,
+    ...(card.treat_for?.length ? { treat_for: card.treat_for } : {}),
     created_at: card.created_at,
     ...(card.display_title ? { display_title: card.display_title } : {}),
   };

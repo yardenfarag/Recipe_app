@@ -7,6 +7,7 @@ import type { CookEvent, EventDetails, EventDish } from '../../types/event';
 import type { Recipe, RecipeCourse } from '../../types/recipe';
 import { newId } from '../newId';
 import { createOptimisticStore } from '../optimisticStore';
+import { isPetTreat } from '../petTreats';
 import { mayHaveSaved } from '../saveLimit';
 import {
   deleteEvent,
@@ -126,7 +127,8 @@ export function createEventStore(userId: string) {
     ]);
     pools.set(event.id, { rules, cards });
     return allCandidates(
-      kitchen.recipes.map((recipe) => candidateFromLibrary(recipe, kitchen.language, recipes.allergens?.[recipe.id] ?? null)),
+      // Never a treat for a pet. Hub treats have no course, so fetchEventCards doesn't find them.
+      kitchen.recipes.filter((recipe) => !isPetTreat(recipe)).map((recipe) => candidateFromLibrary(recipe, kitchen.language, recipes.allergens?.[recipe.id] ?? null)),
       cards.map((card) => candidateFromHub(isKnown(card.id, kitchen.language) ? recipes.cards[card.id] : card)),
     );
   }

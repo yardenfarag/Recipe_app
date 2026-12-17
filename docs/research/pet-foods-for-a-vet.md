@@ -1,8 +1,12 @@
 # Foods to warn about in recipes: for a vet to approve
 
-Pinch is a recipe app. It will show a line such as "Not for dogs: onion, garlic" when a recipe's ingredient list names one of these foods, whatever the amount. It never says a recipe is safe; when it finds nothing, it shows nothing. The same list stops the app from calling a recipe "dog-friendly" or "cat-friendly".
+Pinch is a recipe app for people. It uses the list below in three ways:
 
-Please mark each row: agree, change, or remove.
+- **A warning.** A cook who says they have a dog or a cat sees a line such as "Not for dogs: onion, garlic" when a recipe's ingredient list names one of these foods, whatever the amount. Pinch never says a recipe is safe. When it finds nothing, it shows nothing.
+- **"Dog-friendly" and "cat-friendly" versions.** Pinch can rewrite a recipe so a cook can share a little of it. The new version may not have any food on the list. It says it is a small treat, not a meal.
+- **Homemade treats for dogs and cats.** Pinch lists recipes for pet treats that people posted online. A treat with a food on the list for its pet is left out.
+
+Please mark each row: agree, change, or remove. Where a row points to a question, the question says what Pinch does until you answer.
 
 ## Foods we plan to warn about
 
@@ -34,14 +38,18 @@ We treat these as fine: blackcurrants and redcurrants (a different plant), grape
 
 ## Questions
 
-1. **Macadamias and cats.** Only dogs have been reported ill, and WSAVA leaves them off its cat list. Warn for cats anyway?
-2. **Xylitol and cats.** Merck says cats are not at risk. WSAVA and Cornell list it as toxic for cats. Which should we follow?
-3. **Tamarind and cream of tartar.** Dogs have had kidney injury after both. Is a pinch of cream of tartar in a batch of cookies worth a warning?
-4. **Dairy and cats.** We would not show a warning, but would keep dairy out of recipes we call "cat-friendly". Agree?
-5. **Avocado and cats.** Do you follow Cornell (avoid) or ASPCA (not a main concern)?
+1. **Macadamias and cats.** Only dogs have been reported ill, and WSAVA leaves them off its cat list. Warn for cats anyway? For now we do.
+2. **Xylitol and cats.** Merck says cats are not at risk. WSAVA and Cornell list it as toxic for cats. Which should we follow? For now we warn for cats too.
+3. **Tamarind and cream of tartar.** Dogs have had kidney injury after both. Is a pinch of cream of tartar in a batch of cookies worth a warning? For now we warn for dogs, and not for cats.
+4. **Dairy and cats.** We would not show a warning, but would keep dairy out of "cat-friendly" versions and out of treats for cats. Agree?
+5. **Avocado and cats.** Do you follow Cornell (avoid) or ASPCA (not a main concern)? For now we don't warn.
 6. **White chocolate.** It has almost no theobromine. We warn anyway, to keep the message simple. Agree?
 7. **Grape juice, jam and wine.** VCA says grape juice, jelly and wine don't appear to cause this poisoning. We warn about juice anyway, and about wine for its alcohol. Agree?
 8. **Bought products.** We name onion or garlic for products normally made with them (Worcestershire sauce, curry paste, guacamole, pesto, hummus, kimchi, taco seasoning). For stock, ketchup, barbecue sauce, sausages and spice mixes, we would say "check the label". Is that the right split?
-9. **Anything missing?**
+9. **What we say on every treat.** "A small treat, not a meal. Keep treats under 10% of what your pet eats in a day. Not sure about an ingredient? Ask your vet." Is that right for dogs and for cats?
+10. **Peanut butter.** On a treat for dogs with peanut butter we say: "Check that the peanut butter has no xylitol. It is dangerous for dogs." Should treats for cats say it too?
+11. **Rich or salty foods in treats.** Homemade treats often have liver, bacon, cheese, honey or a little salt. We don't leave any of these out, except cheese for cats. Should we, or should we say something about the amount?
+12. **Bay leaves.** ASPCA lists the bay laurel tree as toxic to dogs and cats. A cook takes the leaf out before serving. For now we don't warn about it, but "dog-friendly" and "cat-friendly" versions leave it out. Should we warn?
+13. **Anything missing?**
 
 Reviewed by: ____________________  Date: ____________

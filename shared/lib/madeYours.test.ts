@@ -191,3 +191,15 @@ describe('needsFitting: a recipe saved from the Hub, with every recipe to be mad
     expect(offersMakeItMine({ profile: { ...swaps, autoApplyOnExtract: false }, recipe: pasta(['butter']), justSaved: false })).toBe(false);
   });
 });
+
+describe('a treat for a pet (PIN-243)', () => {
+  const liver = { ingredients: list('chicken liver', 'peanut butter'), diets: [], extraction_status: 'full' as const };
+  const vegan = profile({ diets: ['vegan'], alwaysSwap: [{ from: 'peanut butter', to: 'tahini' }], autoApplyOnExtract: true });
+
+  it('is never rewritten for the cook, nor offered to be', () => {
+    expect(needsFitting(vegan, liver)).toBe(true);
+    expect(needsFitting(vegan, { ...liver, treat_for: ['dog'] })).toBe(false);
+    expect(offersMakeItMine({ profile: vegan, recipe: liver, justSaved: true })).toBe(true);
+    expect(offersMakeItMine({ profile: vegan, recipe: { ...liver, treat_for: ['cat'] }, justSaved: true })).toBe(false);
+  });
+});

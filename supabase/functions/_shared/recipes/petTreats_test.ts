@@ -2,7 +2,7 @@
 
 import { assertEquals } from 'jsr:@std/assert@1';
 
-import { badForPets, readTreatFor, soundsLikePetTreat, treatForOf, treatTags } from './petTreats.ts';
+import { badForPets, readTreatFor, petsNamedInTreat, soundsLikePetTreat, treatForOf, treatTags } from './petTreats.ts';
 
 Deno.test('a title or a tag that says it is for a pet, in five languages', () => {
   for (
@@ -85,4 +85,23 @@ Deno.test('foods that keep a treat out of the Hub: bad for its pet, and dairy fo
 Deno.test("a treat's tags: snack first, and no meal", () => {
   assertEquals(treatTags(['Dinner', 'chicken dinner', 'stew', 'dog treats', 'baked', 'snack']), ['snack', 'dog treats', 'baked']);
   assertEquals(treatTags(null), ['snack']);
+});
+
+Deno.test('a treat that says which pet it is for names that pet', () => {
+  const pets = (title: string, tags: string[] = []) => petsNamedInTreat({ title, tags });
+  assertEquals(pets('Peanut Butter Dog Treats'), ['dog']);
+  assertEquals(pets('Tuna biscuits for cats'), ['cat']);
+  assertEquals(pets('Pumpkin bites for dogs and cats'), ['dog', 'cat']);
+  assertEquals(pets('Homemade pet treats'), ['dog', 'cat']);
+  assertEquals(pets('Frozen yogurt bites', ['dog treats']), ['dog']);
+  assertEquals(pets('עוגיות לכלבים'), ['dog']);
+  assertEquals(pets('חטיפי טונה לחתולים'), ['cat']);
+  assertEquals(pets('Galletas para perros'), ['dog']);
+  assertEquals(pets('Galletas para gatos'), ['cat']);
+  assertEquals(pets('Печенье для собак'), ['dog']);
+  assertEquals(pets('Лакомство для кошек'), ['cat']);
+  assertEquals(pets('بسكويت للكلاب'), ['dog']);
+  assertEquals(pets('بسكويت للقطط'), ['cat']);
+  assertEquals(pets('Hot dogs with chili'), null);
+  assertEquals(pets('Black cat cookies', ['dessert']), null);
 });
