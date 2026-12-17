@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { chooseFirstRecipes, fitsAllDiets, saveFirstRecipes } from './firstRecipes';
+import { chooseFirstRecipes, fetchFirstRecipeChoices, fitsAllDiets, saveFirstRecipes } from './firstRecipes';
 import { saveAllFromHub } from './hubFit';
 import { EMPTY_KITCHEN_PROFILE, type KitchenProfile } from './kitchenProfile';
+import { supabase } from './supabase/client';
 import type { RecipeCard } from '../types/recipeCard';
 
 vi.mock('./hubFit', () => ({ saveAllFromHub: vi.fn() }));
+vi.mock('./supabase/client', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
 
 function card(id: string, overrides: Partial<RecipeCard> = {}): RecipeCard {
   return {
@@ -68,6 +70,34 @@ describe('fitsAllDiets', () => {
     expect(fitsAllDiets(card('a', { diets: ['vegan'] }), EMPTY_KITCHEN_PROFILE)).toBe(false);
     expect(fitsAllDiets(card('a', { diets: ['vegan'] }), kitchen({ diets: ['vegan'] }))).toBe(true);
     expect(fitsAllDiets(card('a', { diets: ['vegan'] }), kitchen({ diets: ['vegan', 'keto'] }))).toBe(false);
+  });
+});
+
+describe('fetchFirstRecipeChoices', () => {
+  it('gives titles in the app language, also for a Hebrew card labelled English', async () => {
+    const cards = [
+      card('a', { title: 'Beef Stew', source_language: 'en' }),
+      card('b', { title: 'קבב בתנור', source_language: 'en' }),
+      card('c', { title: 'Fiambre casero de pollo', source_language: 'es' }),
+    ];
+    const titles = [
+      { card_id: 'b', title: 'Oven-Baked Kebab' },
+      { card_id: 'c', title: 'Homemade Chicken Cold Cuts' },
+    ];
+    const ids = vi.fn().mockResolvedValue({ data: titles, error: null });
+    const language = vi.fn(() => ({ in: ids }));
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: cards, error: null } as never);
+    vi.mocked(supabase.from).mockReturnValue({ select: () => ({ eq: language }) } as never);
+
+    const chosen = await fetchFirstRecipeChoices(EMPTY_KITCHEN_PROFILE, 'en');
+
+    expect(language).toHaveBeenCalledWith('language_code', 'en');
+    expect(ids).toHaveBeenCalledWith('card_id', ['b', 'c']);
+    expect(chosen.map((c) => c.display_title ?? c.title)).toEqual([
+      'Beef Stew',
+      'Oven-Baked Kebab',
+      'Homemade Chicken Cold Cuts',
+    ]);
   });
 });
 

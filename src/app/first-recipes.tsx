@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, View, useWindowDimensions } from 'react-native';
 
@@ -16,6 +16,7 @@ import { Tile } from '@/components/ui/Tile';
 import { HAIRLINE, KitIcon, Radii } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useKitchenProfile } from '@/hooks/useKitchenProfile';
+import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
@@ -48,18 +49,22 @@ export default function FirstRecipesScreen() {
   const { width } = useWindowDimensions();
   const { user, loading: authLoading } = useAuth();
   const { profile: kitchen, loading: kitchenLoading } = useKitchenProfile();
+  const { language, ready: languageReady } = useLanguagePreference();
+  const requestRef = useRef(0);
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     setState({ kind: 'loading' });
     try {
       if (!(await libraryIsEmpty())) {
         router.replace('/add');
         return;
       }
-      const cards = await fetchFirstRecipeChoices(kitchen);
+      const cards = await fetchFirstRecipeChoices(kitchen, language);
+      if (requestRef.current !== request) return;
       // Nothing to offer (as on the web): no reason to hold anyone here.
       if (cards.length === 0) {
         router.replace('/add');
@@ -67,19 +72,21 @@ export default function FirstRecipesScreen() {
       }
       setState({ kind: 'ready', cards });
     } catch (error) {
+      if (requestRef.current !== request) return;
       console.warn('[first-recipes] load failed', error);
       setState({ kind: 'error' });
     }
-  }, [kitchen]);
+  }, [kitchen, language]);
 
   useEffect(() => {
-    if (authLoading || kitchenLoading) return;
+    // The titles come in the app language, so it has to be known first.
+    if (authLoading || kitchenLoading || !languageReady) return;
     if (!user) {
       router.replace('/');
       return;
     }
     void load();
-  }, [authLoading, kitchenLoading, user, load]);
+  }, [authLoading, kitchenLoading, languageReady, user, load]);
 
   function toggle(card: RecipeCard) {
     setPicked((current) => {
@@ -217,6 +224,7 @@ function PickTile({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
+  const title = card.display_title ?? card.title;
   const { colors } = useThemePreference();
   const type = useTypography();
   const duration = card.estimated_time_minutes
@@ -231,7 +239,7 @@ function PickTile({
       onPress={onPress}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={card.title}
+      accessibilityLabel={title}
       style={({ pressed }) => [
         {
           flex: 1,
@@ -285,7 +293,7 @@ function PickTile({
           numberOfLines={2}
           style={{ ...type.font('display', 'bold'), fontSize: 15, lineHeight: type.rtl ? 21 : 19 }}
         >
-          {card.title}
+          {title}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           {fitsDiet ? (
