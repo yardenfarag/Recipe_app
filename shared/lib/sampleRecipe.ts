@@ -25,7 +25,7 @@ export type SampleFood = (typeof SAMPLE_FOODS)[number];
 
 export type SampleRow = { food: SampleFood; to?: SampleFood | null; because?: SwapReason };
 
-type Contains = AllergenKey | DislikeSuggestionKey | 'meat' | 'starch' | 'legume';
+type Contains = AllergenKey | DislikeSuggestionKey | 'starch' | 'legume';
 const CONTAINS: Partial<Record<SampleFood, Contains[]>> = {
   penne: ['gluten', 'starch'],
   glutenFreePenne: ['starch'],
@@ -34,7 +34,7 @@ const CONTAINS: Partial<Record<SampleFood, Contains[]>> = {
   tofu: ['soy', 'legume'],
   chickpeas: ['legume', 'starch'],
   whiteBeans: ['legume', 'starch'],
-  salmon: ['fish', 'meat'],
+  salmon: ['fish'],
   cream: ['milk'],
   yogurt: ['milk'],
   coconutMilk: ['coconut'],
@@ -45,7 +45,7 @@ const CONTAINS: Partial<Record<SampleFood, Contains[]>> = {
   mushrooms: ['mushrooms'],
 };
 
-/** What each diet takes out of this recipe. Salmon is fine for a pescatarian: handled by `fits`. */
+/** What each diet takes out of this recipe. */
 const DIET_OUT: Partial<Record<KitchenDietKey, Contains[]>> = {
   vegan: ['meat', 'milk', 'fish', 'eggs'],
   vegetarian: ['meat', 'fish'],
@@ -93,10 +93,7 @@ export function sampleRecipe(answers: Answers): SampleRow[] {
     const has = [...(CONTAINS[food] ?? []), food] as string[];
     const allergy = allergens.find(({ key }) => has.includes(key));
     if (allergy) return { kind: 'allergy', hit: { item: allergy.item, allergen: allergy.key } };
-    const diet = answers.diets.find((key) => {
-      if (key === 'pescatarian' && food === 'salmon') return false;
-      return DIET_OUT[key]?.some((out) => has.includes(out));
-    });
+    const diet = answers.diets.find((key) => DIET_OUT[key]?.some((out) => has.includes(out)));
     if (diet) return { kind: 'diet', diet };
     const dislike = dislikes.find(({ key }) => key !== null && has.includes(key));
     return dislike ? { kind: 'dislike', hit: { item: dislike.item } } : null;

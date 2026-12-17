@@ -11,6 +11,7 @@ import {
   HUB_DIET_KEYS,
   sanitizeContains,
   sanitizeDiets,
+  withMeat,
   withoutContradictions,
 } from './recipeDiets.ts';
 import { completion, failure, STEAK, withModel } from '../../testing/applianceModelStub.ts';
@@ -38,7 +39,8 @@ Deno.test('sanitizeDiets reads the per-diet true/false answer', () => {
 });
 
 Deno.test('the schema is one flat object with a boolean for every diet and every food', () => {
-  const keys = [...HUB_DIET_KEYS, ...HUB_CONTAINS_KEYS.map((k) => `contains_${k}`)];
+  // Not meat: the diets answer it.
+  const keys = [...HUB_DIET_KEYS, ...HUB_CONTAINS_KEYS.filter((k) => k !== 'meat').map((k) => `contains_${k}`)];
   assertEquals(DIETS_SCHEMA.required, keys);
   assertEquals(Object.keys(DIETS_SCHEMA.properties), keys);
 });
@@ -114,6 +116,15 @@ Deno.test('withoutContradictions keeps kosher for fish or vegetables with dairy,
   assertEquals(withoutContradictions(['dairy_free', 'halal', 'kosher'], ['onion']), ['dairy_free', 'halal', 'kosher']);
 });
 
+Deno.test('withMeat: not pescatarian, or meat by name, is meat', () => {
+  assertEquals(withMeat(['milk', 'garlic'], ['halal']), ['milk', 'meat', 'garlic']);
+  assertEquals(withMeat(['garlic'], ['vegetarian', 'pescatarian']), ['garlic']);
+  const recipe = (name: string) => ({ ingredients: [{ name }] });
+  // Labelled pescatarian in December 2026.
+  assertEquals(withMeat([], ['pescatarian'], recipe('flank steak')), ['meat']);
+  assertEquals(withMeat(['fish'], ['pescatarian'], recipe('tuna steak')), ['fish']);
+});
+
 Deno.test('sanitizeContains reads the flat answer the schema asks for', () => {
   assertEquals(sanitizeContains({ vegan: true, contains_pork: true, contains_milk: true, contains_onion: false }), ['milk', 'pork']);
 });
@@ -164,7 +175,7 @@ Deno.test('deriveRecipeDiets returns the sanitized lists and one usage', async (
     const result = await deriveRecipeDiets(STEAK);
     // The model said kosher, but this is steak in butter.
     assertEquals(result.diets, ['gluten_free', 'low_carb', 'keto']);
-    assertEquals(result.contains, ['milk']);
+    assertEquals(result.contains, ['milk', 'meat']);
     assertEquals(result.usages.length, 1);
     assertEquals(result.error, undefined);
     assertEquals(stub.calls.length, 1);
@@ -175,7 +186,7 @@ Deno.test('deriveRecipeDiets reads the flat answer', async () => {
   await withModel([completion(flatAnswer(['halal'], ['milk', 'onion']))], async () => {
     const result = await deriveRecipeDiets(STEAK);
     assertEquals(result.diets, ['halal']);
-    assertEquals(result.contains, ['milk', 'onion']);
+    assertEquals(result.contains, ['milk', 'meat', 'onion']);
   });
 });
 

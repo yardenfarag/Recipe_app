@@ -20,6 +20,8 @@ export const ALLERGEN_KEYS = [
   'gluten',
   'soy',
   'sesame',
+  /** Meat and poultry, as Hebrew's "בשר" means it: not fish, seafood, eggs or milk. */
+  'meat',
 ] as const;
 
 export type AllergenKey = (typeof ALLERGEN_KEYS)[number];
@@ -358,7 +360,78 @@ const ALLERGEN_WORDS: Record<AllergenKey, RawDictionary> = {
     `,
     free: `sesame free, ללא שומשום, sin sesamo, без кунжута, بدون سمسم`,
   },
+  // Pork is in here too: it is also a dislike of its own. Plant stand-ins are listed by name, because a word like "soy"
+  // can't clear an ingredient ("chicken in soy sauce").
+  meat: {
+    terms: `
+      meat, beef, steak, veal, lamb, mutton, goat, venison, bison, rabbit, hare, mince, mincemeat, meatball, brisket,
+      sirloin, ribeye, rib eye, rump, flank, tri tip, tenderloin, filet mignon, short rib, spare rib, baby back rib,
+      oxtail, hamburger, salami, salame, pepperoni, sausage, hot dog, frankfurter, bratwurst, kielbasa, jerky, bologna,
+      pastrami, bresaola, gyro, tallow, suet, gelatin, gelatine, aspic, bone broth, bone marrow, liver, kidney,
+      pork, bacon, ham, prosciutto, pancetta, lard, lardon, chorizo, guanciale, speck, mortadella, nduja,
+      chicken, hen, poultry, turkey, duck, goose, quail, pheasant, poussin, capon, schmaltz, foie gras, giblet,
+      drumstick, breast tender,
+      בשר, בקר, עגל, כבש, טלה, אנטריקוט, אנטרקוט, סטייק, סטייקים, סינטה, שייטל, שפונדרה, צלי כתף, נקניק*, סלמי, פסטרמה, אסאדו, קבב,
+      קבבים, המבורגר*, שווארמה, חזיר, בייקון, פרושוטו, שינקן, ג'לטין, ציר עצמות,
+      עוף, עופות, תרנגול*, הודו, ברווז, אווז, פרגית, פרגיות, כרעיים, שוקיים, כנפיים, כבד, כבדי,
+      carne, res, ternera, vaca, buey, cordero, cabrito, conejo, venado, chuleta, bistec, solomillo, salchicha,
+      salchichon, embutido, longaniza, morcilla, albondiga, cerdo, tocino, jamon, panceta, puerco, beicon, chicharron,
+      pollo, gallina, pavo, pato, ganso, codorniz, pechuga, muslo, alita, gelatina, caldo de hueso*,
+      мяс*, говядин*, говяж*, телятин*, телячь*, баранин*, бараньи*, ягнят*, ягненок*, колбас*, сосиск*, сардельк*,
+      фарш*, стейк*, бифштекс*, котлет*, кролик*, крольчатин*, оленин*, свин*, бекон*, ветчин*, сало, сала, шпик,
+      хамон*, прошутто, панчетт*, печень, печени, печенью, желатин*, куриц*, курин*, кура, куры, курят*, цыпл*,
+      индейк*, индюш*, утк*, утин*, утят*, гусь, гуся, гусин*, перепел*, бройлер*,
+      لحم, لحمة, لحوم, بقر, بقري, عجل, غنم, خروف, ضان, ماعز, ارنب, سجق, نقانق, مرتديلا, بسطرمة, كفتة, ستيك, خنزير,
+      بيكون, برجر, شاورما, دجاج, دجاجة, دواجن, فراخ, فروج, ديك رومي, حبش, بط, بطة, اوز, سمان, كبدة, جيلاتين
+    `,
+    unless: `
+      cauliflower steak, mushroom steak, tofu steak, eggplant steak, cabbage steak, portobello steak, celeriac steak,
+      tuna steak, salmon steak, fish steak, swordfish steak, halibut steak, cod steak, cut into steak,
+      tofu sausage, soy sausage, seitan sausage, soy mince, soya mince, quorn mince, tofu mince, soy chorizo,
+      soya chorizo, tofu bacon, tempeh bacon, coconut bacon, mushroom bacon, eggplant bacon, carrot bacon,
+      rice paper bacon, impossible beef, impossible meat, impossible sausage, beyond beef, beyond meat, beyond steak,
+      beyond sausage, meat substitute, meat alternative, mock duck,
+      coconut meat, crab meat, lobster meat, shrimp meat, clam meat, fish meat, walnut meat, nut meat, fish liver,
+      cod liver, fish sausage, fish gelatin,
+      fish gelatine, lamb s lettuce, lambs lettuce, kidney bean, goat cheese, goat s cheese, goats cheese, goat milk,
+      goat s milk, goats milk, goat yogurt, goat butter, goat feta, beef tomato, beefsteak tomato, rose hip,
+      hot dog bun, hot dog roll, hamburger bun, hamburger roll, chicken of the woods, hen of the woods, duck sauce,
+      chicken egg, hen egg, hen s egg, duck egg, goose egg, quail egg, turkey berry,
+      steak sauce, steak seasoning, steak spice, steak rub, meat seasoning, meat spice, meat rub, meat tenderizer,
+      meat masala, chicken seasoning, chicken spice, chicken rub, chicken salt, chicken masala, poultry seasoning,
+      sausage seasoning, hamburger seasoning,
+      ביצי עוף, ביצת עוף, אגוז הודו, תבלין עוף, תבלין לעוף, תבלין גריל עוף, תבלין בשר, תבלין לבשר, תבלין גריל בשר,
+      תבלין שווארמה, תבלין המבורגר, לחמניות המבורגר, לחמניית המבורגר, לחמניות להמבורגר, לחמנייה להמבורגר,
+      כבד דג, כבד בקלה, סטייק כרובית, סטייק טונה, סטייק סלמון, סטייק כרוב, סטייק דג,
+      huevo de gallina, huevo de codorniz, carne de coco, carne de cangrejo, carne de soja, carne de soya,
+      carne vegetal, carne de membrillo, carne de pimiento, carne de pimenton, carne de noras, tomate de carne,
+      sazonador de carne, sazonador para carne, sazonador de pollo, sazonador para pollo, muslo de mar,
+      мясист*, крабов* мяс*, соев* мяс*, соев* фарш*, растительн* мяс*, рыбн* фарш*, рыбн* котлет*, печень трески,
+      печени трески, курин* яйц*, яйц* курин*, перепелин* яйц*, яйц* перепелин*, приправ* для мяс*,
+      приправ* для куриц*, специ* для мяс*, специ* для куриц*, стейк* лосос*, стейк* семг*, стейк* тунц*,
+      بيض دجاج, بيض سمان, بيض بط, بهارات لحم, بهارات دجاج, بهارات شاورما, خبز برجر, لحم سلطعون, كبدة حوت
+    `,
+    free: `
+      vegan, vegetarian, veggie, plant based, meatless, meat free, faux, imitation,
+      טבעוני*, צמחוני*, צמחי, צמחית, תחליף בשר, ללא בשר,
+      vegan*, vegetarian*, sin carne,
+      веган*, вегетариан*, без мяса,
+      نباتي*, بدون لحم
+    `,
+  },
 };
+
+/**
+ * What to type to mean all of `meat`. Unlike the other allergens, its own words don't stand for it: someone who writes
+ * "beef" hasn't said a word about chicken, so that stays a food matched by name.
+ */
+const MEAT_NAMES = `
+  meat, meat and poultry, meat poultry,
+  בשר, בשר ועוף,
+  carne, carnes, carne y aves, carne aves,
+  мясо, мяса, мясо и птица,
+  لحم, لحوم, لحمة, لحوم دواجن
+`;
 
 const DISLIKE_WORDS: Record<DislikeSuggestionKey, RawDictionary> = {
   cilantro: {
@@ -583,6 +656,13 @@ function allergenDictionary(key: AllergenKey): Dictionary {
   return allergenDictionaries[key];
 }
 
+let meatNamesDictionary: Dictionary | null = null;
+
+function meatNames(): Dictionary {
+  meatNamesDictionary ??= compile({ terms: MEAT_NAMES });
+  return meatNamesDictionary;
+}
+
 function dislikeDictionary(key: DislikeSuggestionKey): Dictionary {
   if (!dislikeDictionaries) {
     dislikeDictionaries = Object.fromEntries(
@@ -623,7 +703,7 @@ export function allergenFor(item: string): AllergenKey | null {
   const typed = toForms(item);
   if (typed.length === 0) return null;
   for (const key of ALLERGEN_KEYS) {
-    if (typedIsDictionaryTerm(typed, allergenDictionary(key))) return key;
+    if (typedIsDictionaryTerm(typed, key === 'meat' ? meatNames() : allergenDictionary(key))) return key;
   }
   return null;
 }
@@ -790,6 +870,7 @@ const ALLERGEN_ENGLISH: Record<AllergenKey, string> = {
   gluten: 'gluten and wheat',
   soy: 'soy',
   sesame: 'sesame',
+  meat: 'meat and poultry',
 };
 
 /** "I am allergic to …" for the remix model, or null when the cook has no allergies. */

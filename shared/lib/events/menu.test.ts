@@ -56,6 +56,16 @@ describe('fitsNeed', () => {
     expect(fitsNeed(dish('c:3', ['main'], { names: ['walnuts'] }), nuts)).toBe('no');
   });
 
+  it('keeps meat from a guest who can’t have it, also typed in Hebrew', () => {
+    const [noMeat] = cleanNeeds([{ kind: 'other', key: 'בשר' }], 8);
+    expect(noMeat).toEqual({ kind: 'allergy', key: 'meat', guests: null });
+    const fish = { diets: ['pescatarian'], contains: ['fish'], names: ['salmon'] };
+    expect(fitsNeed(dish('c:6', ['main'], fish), noMeat)).toBe('yes');
+    expect(fitsNeed(dish('c:7', ['main'], meat), noMeat)).toBe('no');
+    // Labelled pescatarian, but the ingredient list says it.
+    expect(fitsNeed(dish('c:8', ['main'], { ...fish, names: ['flank steak'] }), noMeat)).toBe('no');
+  });
+
   it('says when nobody has checked', () => {
     expect(fitsNeed(dish('r:1', ['main'], { contains: null }), nuts)).toBe('unknown');
     expect(fitsNeed(dish('r:2', ['main'], { diets: null }), oneVegan)).toBe('unknown');

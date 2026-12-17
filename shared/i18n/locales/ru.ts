@@ -930,7 +930,8 @@ export default {
       "peanuts": "Арахис",
       "gluten": "Глютен / пшеница",
       "soy": "Соя",
-      "sesame": "Кунжут"
+      "sesame": "Кунжут",
+      "meat": "Мясо и птица"
     },
     "suggestions": {
       "cilantro": "Кинза",

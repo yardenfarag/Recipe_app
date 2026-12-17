@@ -915,7 +915,8 @@ export default {
       "peanuts": "בוטנים",
       "gluten": "גלוטן / חיטה",
       "soy": "סויה",
-      "sesame": "שומשום"
+      "sesame": "שומשום",
+      "meat": "בשר ועוף"
     },
     "suggestions": {
       "cilantro": "כוסברה",

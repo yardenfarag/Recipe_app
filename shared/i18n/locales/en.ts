@@ -900,7 +900,8 @@ export default {
       "peanuts": "Peanuts",
       "gluten": "Gluten / wheat",
       "soy": "Soy",
-      "sesame": "Sesame"
+      "sesame": "Sesame",
+      "meat": "Meat / poultry"
     },
     "suggestions": {
       "cilantro": "Cilantro",

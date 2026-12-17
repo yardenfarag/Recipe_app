@@ -11,6 +11,7 @@
 import { numberedSteps } from './appliances.ts';
 import { generateLlmJson } from '../../llm/llmClient.ts';
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
+import { findAvoidMatches } from '../remixAvoidList.ts';
 
 /**
  * Kitchen-profile diet keys a recipe can fit as written. Matches the app's variant keys
@@ -50,6 +51,7 @@ export const HUB_CONTAINS_KEYS = [
   'gluten',
   'soy',
   'sesame',
+  'meat',
   'cilantro',
   'mushrooms',
   'olives',
@@ -139,7 +141,9 @@ Rules:
 - Return ONLY data matching the schema.`;
 
 const CONTAINS_PREFIX = 'contains_';
-const DIETS_SCHEMA_KEYS = [...HUB_DIET_KEYS, ...HUB_CONTAINS_KEYS.map((key) => `${CONTAINS_PREFIX}${key}`)];
+/** `meat` isn't asked: the diets already say it (withMeat). */
+const ASKED_CONTAINS_KEYS = HUB_CONTAINS_KEYS.filter((key) => key !== 'meat');
+const DIETS_SCHEMA_KEYS = [...HUB_DIET_KEYS, ...ASKED_CONTAINS_KEYS.map((key) => `${CONTAINS_PREFIX}${key}`)];
 
 /**
  * One flat object with a required boolean per diet and per food (`contains_milk`, ...), so the
@@ -254,7 +258,7 @@ function hasAlcohol(recipe: DietsRecipeInput): boolean {
 /**
  * Takes away kosher and halal when the rest of the answer rules them out. The model judges each key on its own, and
  * in December 2026 it called pork stews and chicken in butter kosher while also answering contains_pork and
- * contains_milk. Meat has no key of its own: a recipe that isn't pescatarian has meat or poultry in it.
+ * contains_milk. A recipe that isn't pescatarian has meat or poultry in it.
  */
 export function withoutContradictions(
   diets: HubDietKey[],
@@ -267,6 +271,17 @@ export function withoutContradictions(
   const notHalal = pork || hasAlcohol(recipe);
   const notKosher = pork || contains.includes('shellfish') || meatWithDairy;
   return diets.filter((diet) => !(diet === 'kosher' && notKosher) && !(diet === 'halal' && notHalal));
+}
+
+/**
+ * Adds `meat` when the recipe isn't pescatarian, or when an ingredient is meat by name: in December 2026 a flank steak
+ * salad was labelled pescatarian. Either one is enough, since this is an allergy.
+ */
+export function withMeat(contains: HubContainsKey[], diets: HubDietKey[], recipe: DietsRecipeInput = {}): HubContainsKey[] {
+  const named = () =>
+    findAvoidMatches(ingredientLines(recipe), { allergies: ['meat'], otherAllergies: [], dislikes: [] }).allergies.length > 0;
+  if (diets.includes('pescatarian') && !named()) return contains;
+  return HUB_CONTAINS_KEYS.filter((key) => key === 'meat' || contains.includes(key));
 }
 
 export async function deriveRecipeDiets(
@@ -292,7 +307,7 @@ export async function deriveRecipeDiets(
     const contains = sanitizeContains(data);
     return diets === null || contains === null
       ? { diets: null, contains: null, usages: [usage], error: 'diets_not_a_list' }
-      : { diets: withoutContradictions(diets, contains, recipe), contains, usages: [usage] };
+      : { diets: withoutContradictions(diets, contains, recipe), contains: withMeat(contains, diets, recipe), usages: [usage] };
   } catch (error) {
     console.warn('[diets] derive failed; leaving the card unchecked', error);
     return {

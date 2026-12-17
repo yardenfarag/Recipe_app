@@ -960,7 +960,8 @@ export default {
       "peanuts": "الفول السوداني",
       "gluten": "الغلوتين / القمح",
       "soy": "الصويا",
-      "sesame": "السمسم"
+      "sesame": "السمسم",
+      "meat": "اللحوم والدواجن"
     },
     "suggestions": {
       "cilantro": "كزبرة",

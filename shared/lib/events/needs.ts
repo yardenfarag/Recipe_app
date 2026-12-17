@@ -19,9 +19,9 @@ export const EVENT_DIETS: readonly KitchenDietKey[] = [
 
 /** What a recipe with this diet label can't contain. */
 const NEVER_IN: Partial<Record<KitchenDietKey, string[]>> = {
-  vegan: ['milk', 'eggs', 'fish', 'shellfish', 'pork'],
-  vegetarian: ['fish', 'shellfish', 'pork'],
-  pescatarian: ['pork'],
+  vegan: ['milk', 'eggs', 'fish', 'shellfish', 'meat', 'pork'],
+  vegetarian: ['fish', 'shellfish', 'meat', 'pork'],
+  pescatarian: ['meat', 'pork'],
   gluten_free: ['gluten'],
   dairy_free: ['milk'],
   kosher: ['shellfish', 'pork'],
@@ -29,7 +29,7 @@ const NEVER_IN: Partial<Record<KitchenDietKey, string[]>> = {
 };
 
 /** The diet label that says the same thing as an allergy. */
-const DIET_WITHOUT: Partial<Record<AllergenKey, KitchenDietKey>> = { milk: 'dairy_free', gluten: 'gluten_free' };
+const DIET_WITHOUT: Partial<Record<AllergenKey, KitchenDietKey>> = { milk: 'dairy_free', gluten: 'gluten_free', meat: 'pescatarian' };
 
 export type NeedId = string;
 export const needId = (need: EventNeed): NeedId => `${need.kind}:${need.key}`;

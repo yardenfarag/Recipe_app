@@ -18,6 +18,8 @@ describe('sampleRecipe', () => {
     expect(changes({ diets: ['dairy_free'] })).toEqual({ cream: 'coconutMilk', parmesan: 'nutritionalYeast' });
     expect(changes({ allergies: ['gluten'] })).toEqual({ penne: 'glutenFreePenne' });
     expect(changes({ diets: ['pescatarian'] })).toEqual({ chicken: 'salmon' });
+    expect(changes({ otherAllergies: ['בשר'] })).toEqual({ chicken: 'tofu' });
+    expect(changes({ diets: ['pescatarian'], allergies: ['meat'] })).toEqual({ chicken: 'salmon' });
     expect(changes({ diets: ['healthier'] })).toEqual({ cream: 'yogurt' });
   });
 

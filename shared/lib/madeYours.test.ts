@@ -164,6 +164,7 @@ describe('needsFitting: a recipe saved from the Hub, with every recipe to be mad
 
   it('when it has an allergy or a dislike of theirs, in either language', () => {
     expect(needsFitting(cook({ allergies: ['peanuts'] }), pasta(['peanut butter']))).toBe(true);
+    expect(needsFitting(cook({ otherAllergies: ['בשר'] }), pasta(['beef strips']))).toBe(true);
     expect(needsFitting(cook({ dislikes: ['cilantro'] }), pasta(['fresh cilantro']))).toBe(true);
     expect(needsFitting(cook({ dislikes: ['גזר'] }), pasta(['carrot']))).toBe(false);
     expect(needsFitting(cook({ dislikes: ['גזר'] }), pasta(['carrot']), ['גזר'])).toBe(true);

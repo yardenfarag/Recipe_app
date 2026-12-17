@@ -524,6 +524,7 @@ const ALLERGEN_BY_ENGLISH: Record<string, AllergenKey> = {
   'gluten and wheat': 'gluten',
   soy: 'soy',
   sesame: 'sesame',
+  'meat and poultry': 'meat',
 };
 
 const ALLERGY_NOTE = /I am allergic to (.+?): remove anything that contains them/i;

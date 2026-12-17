@@ -915,7 +915,8 @@ export default {
       "peanuts": "Cacahuete",
       "gluten": "Gluten / trigo",
       "soy": "Soja",
-      "sesame": "Sésamo"
+      "sesame": "Sésamo",
+      "meat": "Carne y aves"
     },
     "suggestions": {
       "cilantro": "Cilantro",
