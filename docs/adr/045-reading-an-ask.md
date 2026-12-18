@@ -1,6 +1,6 @@
 # ADR 045: Reading a typed ask before Pinch writes a recipe from it
 
-**Status:** Proposed (revised 2026-12-07 after Yarden's review on PR #181)
+**Status:** Proposed (revised 2026-12-07 after Yarden's review on PR #181; aligned with master's ADR 039 and 044 on 2026-12-18, see `docs/plan/ask-pinch-v1-assumptions.md`)
 **Date:** 2026-12-06
 **Deciders:** Harel (proposed), Yarden (product)
 
@@ -59,9 +59,9 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
   - The grey area is allowed, with care:
     - Cocktails and alcohol: yes.
     - Baby food: yes, with age rules: no honey under 1, no added salt, and no choking hazards (whole grapes, whole nuts, popcorn). If the ask gives no age, the writer uses the under-1 rules instead of asking.
-    - Pet treats: dogs only in v1, with dog-safe ingredients only (no chocolate, onion, garlic, grapes, raisins, macadamia or xylitol; xylitol is the peanut-butter trap). Treats for other animals are refused politely.
+    - Pet treats: dogs and cats, as in ADR 044. The server checks a treat against the pet-food lists (`remixPetFoods.ts`, the copy of `shared/lib/petFoods.ts`) and never calls it safe. Treats for other animals are refused politely.
 
-- **Baby and dog recipes stay out of the wrong places.** They are saved like any recipe, but are marked as not for adults (working name: an `audience` of `baby` or `dog`, with `people` the default). Marked recipes never appear in the Hub, are never picked for the meal plan and get no diet labels, so a dog treat labelled "vegan" can't end up in someone's dinner. The column, and every place that must filter on it, is settled in the spec.
+- **Pet and baby recipes stay out of the wrong places.** Treats are saved with `treat_for` (ADR 044), which already keeps them out of the Hub, the meal plan and diet labels. Ask recipes are saved as `invented`, so they never reach the Hub at all. Baby food gets no marker column in v1: no diet labels, and its title says who it is for.
 
 - **Pasted links and recipes go to import.**
   - If the ask is a link, the app sends it to the existing link import (`extract-recipe`) before any model call. This check is plain code, so it is free and needs no cap.
@@ -71,7 +71,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 - **The kitchen profile shapes the recipe, and the ask wins on conflict.**
   - Pinch never adds an allergen from the avoid list (PIN-105) on its own. If the ask names one, it is written, and the avoid-list warning shows as on every recipe.
   - Allergens hidden in a classic dish count as "on its own". "Pad thai" from a peanut-allergy profile doesn't name peanuts, so the writer leaves them out or swaps them, and says so.
-  - Diets, always-swaps, dislikes and default servings are defaults the writer follows unless the ask says otherwise. For example, "chicken soup" from a vegetarian profile gets chicken.
+  - Diets, always-swaps and dislikes are applied only when the cook has "Make every recipe mine" on (ADR 039: changing ingredients needs a yes); otherwise the recipe offers "Make it mine". Either way the ask wins: "chicken soup" from a vegetarian profile gets chicken. Default servings and measures are shown by the app, as on every recipe.
   - "What was adapted" lists only the changes made for the profile ("Made vegan for your kitchen", "Left out the peanuts for your kitchen"). There is no note when the ask overrode the profile; the allergen warning already covers the risky case.
   - This is new: Guess never reads the profile, and the auto-adapt after a Snap skips guessed recipes.
 
@@ -83,7 +83,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
   - The ask text is capped at 500 characters. The screen shows a counter near the limit.
   - v1 is signed-in only (PIN-65 map), so there is no guest cap.
 
-- **The prompt states every rule in this section.** The PIN-212 check ran the demo's shorter prompt, and every model missed the rules it left out: all 5 wrote cat treats, all 5 asked questions on "something with chicken", none had an import verdict, and some asked a baby's age or refused a food ask with instructions tacked on. Models don't infer these rules, so `ask_read`'s prompt spells each one out, and `eval/cli.ts ask-read` (about $0.25) is run again on it before merge.
+- **The prompt states every rule in this section.** The PIN-212 check ran the demo's shorter prompt, and every model missed the rules it left out: all 5 wrote cat treats (then a miss, now allowed by ADR 044), all 5 asked questions on "something with chicken", none had an import verdict, and some asked a baby's age or refused a food ask with instructions tacked on. Models don't infer these rules, so `ask_read`'s prompt spells each one out, and `eval/cli.ts ask-read` (about $0.25) is run again on it before merge.
 
 - **Where it lives.**
   - A new Edge Function, `ask-recipe`, built with the helpers in `_shared`: credit reserve, finalize or refund; the recipe writer; `drawRecipeImage()`; usage logging.
@@ -96,13 +96,11 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 - A new daily-cap counter for asks. Whether it needs a migration or reuses `reserveDailyAiUsage` with a new scope is settled in the spec.
 - Reading the ask twice on a clarified ask costs one extra cheap call, in exchange for never trusting app-sent state.
 - The writer's prompt gains the kitchen profile. Its eval (PIN-212) must check that Pinch never adds an allergen on its own (hidden ones included) and that the ask wins on conflict, against the `mustHold` checks in `eval/cases/ask.json`.
-- Recipes get a way to mark baby and dog recipes, and the Hub, the meal plan and diet labels must respect it. That is a migration plus filters in both apps.
+- Treats reuse `treat_for` and its filters from ADR 044. Ask's own migration only adds the `ask_read` daily action and `recipes.inspired_by`.
 - Both apps need the question sheet. Whether it is shared with Guess's is decided in PIN-211.
 
 ## Not decided here
 
-- The model for the recipe writer: PIN-212. The reading model is settled above.
+- The model for the recipe writer: assumed GPT-6.1 Sol in the assumptions doc, until a writer check. The reading model is settled above.
 - What the ask screen, the question sheet, the refusal messages and the hand-off to import look like: PIN-211.
-- How baby and dog recipes are marked (column, values, every filter): the spec.
-- The credit price: PIN-214.
-- What `ai_usage_events` records for an ask: settled in the spec.
+- Price, timeouts, sources, privacy and logging: assumed in `docs/plan/ask-pinch-v1-assumptions.md`.
