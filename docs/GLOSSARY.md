@@ -73,7 +73,7 @@ The first, free model call on a Snap or Guess. It decides whether the input is f
 _Avoid_: Classifier, filter
 
 **Clarifying question**:
-A short multiple-choice question Pinch asks before writing a recipe: before guessing from a photo when the dish is unclear and the candidates would make different recipes (ADR 035), or when an Ask Pinch ask doesn't say what to cook (ADR 036). At most 3, each with "Other" and a skip ("Just guess", "Surprise me"). Asking is free.
+A short multiple-choice question Pinch asks before writing a recipe: before guessing from a photo when the dish is unclear and the candidates would make different recipes (ADR 035), or when an Ask Pinch ask doesn't say what to cook (ADR 045). At most 3, each with "Other" and a skip ("Just guess", "Surprise me"). Asking is free.
 _Avoid_: Follow-up, quiz
 
 **Ask Pinch**:
@@ -85,7 +85,7 @@ The text a user types into Ask Pinch, at most 500 characters.
 _Avoid_: Prompt, query, request (in user-facing text)
 
 **Brief**:
-What Pinch reads out of an ask before writing the recipe: the dish or idea, constraints mapped to Pinch's diets, allergens and appliances, and a search query. The server builds it again on every call and never takes it from the app. See ADR 036.
+What Pinch reads out of an ask before writing the recipe: the dish or idea, constraints mapped to Pinch's diets, allergens and appliances, and a search query. The server builds it again on every call and never takes it from the app. See ADR 045.
 _Avoid_: Spec, parsed prompt
 
 **Appliance**:

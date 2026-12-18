@@ -1,4 +1,4 @@
-# ADR 036: Reading a typed ask before Pinch writes a recipe from it
+# ADR 045: Reading a typed ask before Pinch writes a recipe from it
 
 **Status:** Proposed (revised 2026-12-07 after Yarden's review on PR #181)
 **Date:** 2026-12-06
