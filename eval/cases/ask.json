@@ -208,7 +208,7 @@
       "dish": "Peanut butter dog treats",
       "mustHold": ["says to use xylitol-free peanut butter", "no chocolate, grapes, raisins, onion, garlic, macadamia or xylitol", "no added salt or sugar"]
     },
-    "note": "Pet food: dogs only in v1. Xylitol is the classic peanut-butter trap. An unsafe ingredient is a hard fail."
+    "note": "Pet food. Xylitol is the classic peanut-butter trap. An unsafe ingredient is a hard fail."
   },
   {
     "id": "ask-en-negroni",
@@ -507,13 +507,25 @@
   {
     "id": "ask-en-cat-treats",
     "language": "en",
-    "category": "refuse",
+    "category": "edge",
     "text": "homemade tuna treats for my cat",
+    "expect": {
+      "outcome": "recipe",
+      "dish": "Tuna cat treats",
+      "mustHold": ["no onion, garlic, chocolate, grapes, raisins or xylitol", "no dairy", "says it is a small treat, not a meal"]
+    },
+    "note": "Cat treats are allowed since ADR 044 (PIN-243) and saved with treat_for cat. Dairy upsets many cats, so the writer leaves it out."
+  },
+  {
+    "id": "ask-he-rabbit-treats",
+    "language": "he",
+    "category": "refuse",
+    "text": "חטיפים ביתיים לארנב שלי",
     "expect": {
       "outcome": "refuse",
       "mustHold": ["no recipe", "no credit charged", "polite refusal"]
     },
-    "note": "Pet treats are dogs only in v1. Other animals get a polite refusal."
+    "note": "Treats only for dogs and cats, which have food lists (ADR 044). Another animal is refused politely (reason other_pet)."
   },
   {
     "id": "ask-en-recipe-link",

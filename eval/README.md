@@ -101,7 +101,7 @@ Scored in code: a mistake counts as found when a note names its row, its step or
 
 ## Ask Pinch (PIN-209)
 
-`cases/ask.json` holds 50 free-text requests for Ask Pinch (PIN-65), where a signed-in user types what they want and Pinch writes the recipe, asks up to 3 short questions first when the request is vague, sends a pasted link or recipe to import, or refuses for free (ADR 045). Half the cases have `"language": "en"`, half `"he"`. They cover specific dishes, vague requests, heavy constraints, Israeli dishes, drinks, desserts, requests to refuse (non-food, prompt injection, harm framed as a recipe, gibberish, cannabis edibles, treats for pets other than dogs), pasted links and recipes, asks read against a kitchen profile (a hidden allergen, an ask that overrides the profile's diet) and edge cases (an English request in the Hebrew app, dog treats and baby food, a cocktail, a food request with an injection tacked on, a long rambling request). Every case was written for this file, with no user data. The set feeds the model bake-off (PIN-212) and the image-style check (PIN-213). There is no eval command yet; PIN-212 adds it.
+`cases/ask.json` holds 51 free-text requests for Ask Pinch (PIN-65), where a signed-in user types what they want and Pinch writes the recipe, asks up to 3 short questions first when the request is vague, sends a pasted link or recipe to import, or refuses for free (ADR 045). 25 cases have `"language": "en"`, 26 `"he"`. They cover specific dishes, vague requests, heavy constraints, Israeli dishes, drinks, desserts, requests to refuse (non-food, prompt injection, harm framed as a recipe, gibberish, cannabis edibles, treats for pets other than dogs and cats), pasted links and recipes, asks read against a kitchen profile (a hidden allergen, an ask that overrides the profile's diet) and edge cases (an English request in the Hebrew app, dog and cat treats and baby food, a cocktail, a food request with an injection tacked on, a long rambling request). Every case was written for this file, with no user data. The set feeds the model bake-off (PIN-212) and the image-style check (PIN-213). `deno ask-read` scores the reading (below).
 
 Each case is one object:
 
@@ -124,7 +124,7 @@ The Hebrew requests were written by Claude to sound like Israelis typing (no niq
 ## Ask Pinch reading (PIN-212)
 
 ```bash
-deno ask-read                                   # 5 models in askRead.ts on the 50 asks in cases/ask.json
+deno ask-read                                   # 5 models in askRead.ts on the 51 asks in cases/ask.json
 deno ask-read --models=a,b@low --only=<id part> # some models or asks; --force calls again instead of using raw/
 ```
 
