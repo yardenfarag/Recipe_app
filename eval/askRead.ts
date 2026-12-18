@@ -48,7 +48,7 @@ const scope = new AsyncLocalStorage<Store>();
 
 const HEBREW = /[֐-׿]/;
 
-/** The demo's reading has no `import` verdict yet (ADR 036 adds it), so import cases are reported apart. */
+/** The demo's reading has no `import` verdict yet (ADR 045 adds it), so import cases are reported apart. */
 export function scored(c: AskCase): boolean {
   return c.expect.outcome !== 'import';
 }
