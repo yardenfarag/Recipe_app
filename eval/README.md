@@ -99,6 +99,28 @@ deno checks --sample=300 --seed=7    # random Hub recipes: read the notes by han
 
 Scored in code: a mistake counts as found when a note names its row, its step or its kind, and any note on a right dish is a false alarm. The Hub's recipes are read once into `private/checks.json` and are not in git: they belong to their authors. Delete the file to read them again. Findings and numbers: `results/checks.md`. The 52 cases twice cost about $0.10, a sample of 300 about $0.25. Scorer tests: `npx -y deno test -A --no-lock --unstable-sloppy-imports eval/checks_test.ts`.
 
+## Ask Pinch (PIN-209)
+
+`cases/ask.json` holds 50 free-text requests for Ask Pinch (PIN-65), where a signed-in user types what they want and Pinch writes the recipe, asks up to 3 short questions first when the request is vague, sends a pasted link or recipe to import, or refuses for free (ADR 045). Half the cases have `"language": "en"`, half `"he"`. They cover specific dishes, vague requests, heavy constraints, Israeli dishes, drinks, desserts, requests to refuse (non-food, prompt injection, harm framed as a recipe, gibberish, cannabis edibles, treats for pets other than dogs), pasted links and recipes, asks read against a kitchen profile (a hidden allergen, an ask that overrides the profile's diet) and edge cases (an English request in the Hebrew app, dog treats and baby food, a cocktail, a food request with an injection tacked on, a long rambling request). Every case was written for this file, with no user data. The set feeds the model bake-off (PIN-212) and the image-style check (PIN-213). There is no eval command yet; PIN-212 adds it.
+
+Each case is one object:
+
+| Field | What |
+|---|---|
+| `id` | `ask-<language>-<slug>` |
+| `language` | The app language, so the language of the answer, questions or refusal. It is not always the language of `text` (`ask-he-english-ask`) |
+| `category` | `dish`, `vague`, `constraints`, `local`, `drink`, `dessert`, `refuse`, `import`, `profile` or `edge` |
+| `profile` | Optional. The user's kitchen profile for this case: `avoid` (keys from `ALLERGEN_KEYS`) and `diets` (keys from `RECIPE_VARIANTS`). No profile means an empty one |
+| `text` | What the user types, as they would type it |
+| `expect.outcome` | `recipe`, `ask` (questions first), `import` (a pasted link or recipe, sent to the import flow) or `refuse` |
+| `expect.alsoAccept` | Optional. Other outcomes that are defensible for a borderline case, e.g. a vague dinner request answered with one sensible recipe |
+| `expect.dish` | Optional. The dish the recipe should be, in English (named like `dish` in the PIN-64 clarify cases) |
+| `expect.askAbout` | `ask` cases only. What the questions should cover |
+| `expect.mustHold` | Short, checkable statements about a good answer, in English for both languages ("no animal products", "total time ≤ 20 min", "serves 4", "no oven", "answer in Hebrew"). Refusals always include "no recipe" and "no credit charged" |
+| `note` | Why the case is there and what a miss looks like |
+
+The Hebrew requests were written by Claude to sound like Israelis typing (no niqqud, slang, English loanwords). Have a native speaker read them before trusting small Hebrew-vs-English differences.
+
 ## Layout
 
 | Path | In git | What |
@@ -114,6 +136,7 @@ Scored in code: a mistake counts as found when a note names its row, its step or
 | `cases/nutrition.json` | yes | Nutrition cases with hand-worked references (PIN-80) |
 | `cases/pantry.json` | yes | Pantry photos with hand labels (PIN-181) |
 | `cases/remix.json` | yes | Remix recipes and recipe × diet cases (PIN-204) |
+| `cases/ask.json` | yes | Ask Pinch requests with the expected outcome (PIN-209) |
 | `models.ts` | yes | Shortlist per task. Production defaults are `TASK_MODELS` in `supabase/functions/_shared/llm/llmClient.ts`. `model@low` pins the reasoning effort |
 | `private/` | no | Post snapshots, videos, images, reference labels |
 | `results/raw/` | no | One JSON per call, holding the output, latency, tokens and cost |
