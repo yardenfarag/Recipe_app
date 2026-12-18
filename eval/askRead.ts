@@ -8,7 +8,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { setEvalHook } from '../supabase/functions/_shared/llm/llmClient.ts';
-import { type AskReading, readAsk } from '../supabase/functions/_shared/recipes/askRecipe.ts';
+import { type AskReading, readAsk } from '../supabase/functions/_shared/recipes/askRead.ts';
 import { exists, percentile, pool, readJson, RESULTS, ROOT, slug, writeJson } from './lib.ts';
 import { parseModel } from './run.ts';
 
@@ -25,7 +25,7 @@ export type AskCase = {
   note: string;
 };
 
-/** Today's `text` model first (what readAsk runs on), then the candidates. */
+/** Today's `ask_read` model and its fallback first (what readAsk runs on), then the candidates. */
 const DEFAULT_MODELS = [
   'openai/gpt-6-luna',
   'anthropic/claude-haiku-5.5',
@@ -48,9 +48,9 @@ const scope = new AsyncLocalStorage<Store>();
 
 const HEBREW = /[֐-׿]/;
 
-/** The demo's reading has no `import` verdict yet (ADR 045 adds it), so import cases are reported apart. */
-export function scored(c: AskCase): boolean {
-  return c.expect.outcome !== 'import';
+/** Every case is scored, the pasted links and recipes too (ADR 045's `import` verdict). */
+export function scored(_c: AskCase): boolean {
+  return true;
 }
 
 export function verdictOk(c: AskCase, row: ReadRow): boolean {
@@ -65,9 +65,9 @@ export function readingIssues(c: AskCase, row: ReadRow): string[] {
   const issues: string[] = [];
   if (row.rawVerdict !== r.verdict) issues.push(`raw verdict "${row.rawVerdict}"`);
   if (r.verdict === 'recipe') {
-    if (!r.dish) issues.push('no dish');
-    if (!r.query) issues.push('no query');
-    if (c.language === 'he' && r.query && !HEBREW.test(r.query)) issues.push('query not in Hebrew');
+    if (!r.brief.dish) issues.push('no dish');
+    if (!r.brief.query) issues.push('no query');
+    if (c.language === 'he' && r.brief.dish && !HEBREW.test(r.brief.dish)) issues.push('dish not in Hebrew');
   }
   if (r.verdict === 'ask') {
     if (r.questions.length > 3) issues.push(`${r.questions.length} questions`);
@@ -94,7 +94,7 @@ async function runRead(spec: string, c: AskCase): Promise<ReadRow> {
   const started = Date.now();
   try {
     const { reading, usage } = await scope.run(store, () =>
-      readAsk({ action: 'read', ask: c.text, language: c.language, answers: [] }));
+      readAsk({ ask: c.text, language: c.language, answers: [], skipped: false }));
     const raw = store.raw && typeof store.raw === 'object' ? store.raw as Record<string, unknown> : {};
     return {
       rawVerdict: typeof raw.verdict === 'string' ? raw.verdict : '',
@@ -161,11 +161,10 @@ function report(byModel: Map<string, Result[]>, cases: AskCase[]): string[] {
   const lines = [
     '# Ask Pinch reading eval (PIN-212)',
     '',
-    `Run ${new Date().toISOString().slice(0, 16)}Z · ${scoredCases.length} asks scored of ${cases.length} (eval/cases/ask.json) · production \`readAsk\` prompt from the PR #215 demo, one model pinned per run, no fallbacks.`,
+    `Run ${new Date().toISOString().slice(0, 16)}Z · ${scoredCases.length} asks scored of ${cases.length} (eval/cases/ask.json) · production \`readAsk\` prompt (askRead.ts), one model pinned per run, no fallbacks.`,
     '',
-    'A verdict is right when it matches `expect.outcome` or one of its `alsoAccept`. The 2 pasted link or recipe cases',
-    '(`import`) are listed apart: the demo prompt has no import verdict yet. The 2 kitchen-profile cases run without',
-    'their profile (the demo reading takes none); their expected verdict is `recipe` either way.',
+    'A verdict is right when it matches `expect.outcome` or one of its `alsoAccept`. The 2 kitchen-profile cases run',
+    'without their profile (the reading takes none; the writer does); their expected verdict is `recipe` either way.',
     '',
     'Latency is wall clock from a laptop, not production.',
     '',
@@ -199,7 +198,7 @@ function report(byModel: Map<string, Result[]>, cases: AskCase[]): string[] {
       const issues = readingIssues(c, row);
       if (verdictOk(c, row) && issues.length === 0 && !row.error) continue;
       const r = row.reading;
-      const detail = r ? [r.dish, r.query, ...r.questions.map((q) => `${q.question} [${q.options.join(' / ')}]`)].filter(Boolean).join(' · ') : '';
+      const detail = r ? [r.brief.dish, r.brief.query, ...r.questions.map((q) => `${q.question} [${q.options.join(' / ')}]`)].filter(Boolean).join(' · ') : '';
       const expected = [c.expect.outcome, ...(c.expect.alsoAccept ?? [])].join(' or ');
       lines.push(`| \`${c.id}\` | ${expected} | \`${spec}\` | ${row.error ? 'error' : r?.verdict ?? ''} | ${cell(row.error ?? detail)} | ${cell(issues.join(', '))} |`);
     }
@@ -208,7 +207,7 @@ function report(byModel: Map<string, Result[]>, cases: AskCase[]): string[] {
   lines.push('', '## Pasted link or recipe (not scored)', '', '| Ask | Model | Verdict | Dish · query |', '|---|---|---|---|');
   for (const [spec, results] of byModel) {
     for (const { testCase: c, row } of results.filter((r) => !scored(r.testCase))) {
-      lines.push(`| \`${c.id}\` | \`${spec}\` | ${row.error ? 'error' : row.reading?.verdict ?? ''} | ${cell([row.reading?.dish, row.reading?.query].filter(Boolean).join(' · '))} |`);
+      lines.push(`| \`${c.id}\` | \`${spec}\` | ${row.error ? 'error' : row.reading?.verdict ?? ''} | ${cell([row.reading?.brief.dish, row.reading?.brief.query].filter(Boolean).join(' · '))} |`);
     }
   }
   return lines;
