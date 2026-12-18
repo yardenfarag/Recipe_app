@@ -13,7 +13,9 @@ export type DailyAiAction =
   /** One photo of a pantry scan (PIN-181). */
   | 'pantry_scan'
   /** A recipe's diet check after a change the app saved itself (PIN-77, label-recipe-diets). */
-  | 'recipe_diets';
+  | 'recipe_diets'
+  /** One reading of an Ask Pinch ask; a clarified ask is read twice (PIN-65, ADR 045). */
+  | 'ask_read';
 
 export function currentUtcDate(date = new Date()): string {
   return date.toISOString().slice(0, 10);

@@ -21,6 +21,8 @@ const JPEG_QUALITY = 82;
 export interface RecipeImageInput {
   title: string;
   ingredients: unknown;
+  /** A drink is drawn in a glass; without this it can land in a bowl (PIN-213). */
+  drink?: boolean;
 }
 
 export type DrawRecipeImageResult =
@@ -56,7 +58,8 @@ export function recipeImagePrompt(recipe: RecipeImageInput): string | null {
   const names = ingredientNames(recipe.ingredients);
   const ingredients = names.length ? ` (main ingredients: ${names.join(', ')})` : '';
   return (
-    `Flat gouache illustration of the finished dish "${title}"${ingredients}, seen from a 3/4 angle, ` +
+    `Flat gouache illustration of the finished ${recipe.drink ? 'drink' : 'dish'} "${title}"${ingredients}` +
+    `${recipe.drink ? ', served in a glass' : ''}, seen from a 3/4 angle, ` +
     `centred on a plain soft cream background. Simple bold shapes, visible brush texture, warm limited palette, ` +
     `like a modern cookbook illustration. Just the dish in its plate or bowl, nothing else. ` +
     `No people, no hands, no text, no lettering, no logos, no border.`
