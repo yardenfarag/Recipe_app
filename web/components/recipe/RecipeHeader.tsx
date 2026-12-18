@@ -21,7 +21,9 @@ import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences } from "@shared/lib/translateAppError";
 import type { RecipeCollection } from "@shared/types/collection";
 
+import { askSources } from "@/components/ask-demo/askSources";
 import { CookAlongButton, StartCookingButton } from "@/components/cook/CookBar";
+import { useLanguage } from "@/components/LanguageProvider";
 import { isUpdating, useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { RecipeMoreMenu } from "@/components/recipe/actions/RecipeMoreMenu";
 import { AiLabelTag } from "@/components/recipe/AiLabelTag";
@@ -137,6 +139,7 @@ export function RecipeHeader({
   immersive?: boolean;
 }) {
   const { t } = useTranslation();
+  const { language } = useLanguage();
   const actions = useRecipeActions();
   const reveal = useRevealAttributes();
   const revealing = useRevealing();
@@ -181,7 +184,9 @@ export function RecipeHeader({
     ? source.platform === "photo"
       ? t("web.recipe.savedFromPhoto")
       : t("web.recipe.savedFrom", { source: [source.name ?? t("web.library.sourceWebsite"), source.handle].filter(Boolean).join(" · ") })
-    : origin === "invented"
+    : askSources(recipe)
+      ? language === "he" ? "ביקשת מ-Pinch" : "Asked Pinch"
+      : origin === "invented"
       ? t("recipe.inventedChip")
       : origin === "written"
         ? t("recipeEditor.originChip")
