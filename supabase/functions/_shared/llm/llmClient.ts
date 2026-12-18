@@ -59,7 +59,9 @@ export type LlmTaskKind =
   | 'recipe_estimates'
   | 'ingredient_parts'
   | 'recipe_check'
-  | 'pantry_scan';
+  | 'pantry_scan'
+  | 'ask_read'
+  | 'ask_write';
 
 export interface TaskModelConfig {
   model: string;
@@ -168,6 +170,13 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // and every item in the Israeli kitchen, at $0.013 a photo. Sonnet 5.5 is as good on recall and the
   // fastest of the strong models, from another vendor.
   pantry_scan: { model: SOL_62, fallbacks: [SONNET], reasoning: 'low' },
+  // Ask Pinch's first, free call: refuse, ask, import or brief (ADR 045). PIN-212 reading check (14 Dec 2026, 50 asks,
+  // eval/results/ask-read-2026-12-14.md): Luna 42 and Haiku 43 of 48 verdicts right at under $0.0002 an ask; no
+  // larger model did better.
+  ask_read: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // Ask Pinch's recipe, written from the best-rated web versions. Starts as invent_text, which wrote the demo's
+  // recipes; no writer bake-off yet (docs/plan/ask-pinch-v1-assumptions.md §2).
+  ask_write: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
 };
 
 /** Models that must not reach a given OpenRouter provider. */
