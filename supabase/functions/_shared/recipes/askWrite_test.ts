@@ -67,4 +67,9 @@ Deno.test('what a name says it is not is never a problem, what it is still is', 
   const dog = brief({ eater: 'dog' });
   assertEquals(recipeProblem(recipe(['peanut butter with no xylitol or birch sugar', 'oat flour']), dog, peanutCook, 'dog treats'), null);
   assert(recipeProblem(recipe(['garlic, not too much']), dog, peanutCook, 'dog treats')?.includes('garlic'));
+  // ADR 044 allows stock that says it has no onion or garlic, however it says it.
+  for (const stock of ['low-sodium chicken stock with no onion or garlic', 'chicken stock (no onion or garlic)', 'onion-free and garlic-free chicken stock']) {
+    assertEquals(recipeProblem(recipe([stock, 'rice']), dog, peanutCook, 'dog treats'), null, stock);
+  }
+  assert(recipeProblem(recipe(['chicken stock']), dog, peanutCook, 'dog treats')?.includes('chicken stock'));
 });

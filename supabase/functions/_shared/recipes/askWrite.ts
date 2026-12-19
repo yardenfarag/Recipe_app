@@ -60,7 +60,7 @@ const BABY_RULES = `THIS IS FOOD FOR A BABY. Unless the ask gives an age of 1 ye
 function petRules(pet: PetKey): string {
   const name = pet === 'dog' ? 'a dog' : 'a cat';
   const extra = pet === 'cat' ? ' No dairy.' : '';
-  return `THIS IS A HOMEMADE TREAT FOR ${name.toUpperCase()}, never food for people. Use no chocolate, cocoa, coffee, onion, garlic, leek, chives, grapes, raisins, macadamia nuts, xylitol or other sweeteners, alcohol, avocado, nutmeg, or salt added.${extra} Use stock only if it says "no onion or garlic". Name each ingredient plainly, the way a label says it ("xylitol-free peanut butter", "unsalted chicken stock with no onion or garlic"), and never list in a name the foods it leaves out. Keep it simple: a small treat, not a meal. Give it no diet tags. Say in the title who it is for. The last step says: "A small treat, not a meal. Check each ingredient is right for your ${pet}."`;
+  return `THIS IS A HOMEMADE TREAT FOR ${name.toUpperCase()}, never food for people. Use no chocolate, cocoa, coffee, onion, garlic, leek, chives, grapes, raisins, macadamia nuts, xylitol or other sweeteners, alcohol, avocado, nutmeg, or salt added.${extra} Use stock only if it says "no onion or garlic". Name each ingredient plainly, the way a label says it ("xylitol-free peanut butter", "onion- and garlic-free chicken stock"). Keep it simple: a small treat, not a meal. Give it no diet tags. Say in the title who it is for. The last step says: "A small treat, not a meal. Check each ingredient is right for your ${pet}."`;
 }
 
 export type WriteAskInput = {
@@ -132,16 +132,29 @@ export function isWholeRecipe(r: LlmRecipe): boolean {
  * A treat: any food on the pet's list. People: an allergen from the avoid list that the ask didn't name.
  */
 export function recipeProblem(recipe: LlmRecipe, brief: AskBrief, kitchen: AskKitchen, ask: string): string | null {
-  const names = recipe.ingredients.map((i) => withoutWhatItIsNot(i.name));
+  const names = recipe.ingredients.map((i) => i.name);
   if (brief.eater === 'dog' || brief.eater === 'cat') {
-    const bad = findPetFoods(names, brief.eater).flatMap((hit) => hit.ingredients);
-    const label = findLabelsToCheck(names);
-    const all = [...new Set([...bad, ...label])];
-    return all.length ? `these are bad for a ${brief.eater}; leave them out: ${all.join(', ')}` : null;
+    const pet = brief.eater;
+    const bad = foundInBoth(names, (list) => [...findPetFoods(list, pet).flatMap((hit) => hit.ingredients), ...findLabelsToCheck(list)]);
+    return bad.length ? `these are bad for a ${pet}; leave them out: ${bad.join(', ')}` : null;
   }
   if (brief.eater !== 'people') return null;
-  const added = [...new Set(findAvoidMatches(names, notAskedFor(kitchen.avoid, ask)).allergies.flatMap((hit) => hit.ingredients))];
+  const avoid = notAskedFor(kitchen.avoid, ask);
+  const added = foundInBoth(names, (list) => findAvoidMatches(list, avoid).allergies.flatMap((hit) => hit.ingredients));
   return added.length ? `the cook is allergic and didn't ask for these; leave them out or swap them: ${added.join(', ')}` : null;
+}
+
+/**
+ * The ingredients a check finds both as written and without what they say they are not, so neither reading alone makes
+ * a false alarm: "peanut butter with no xylitol or birch sugar" is flagged as written (birch sugar) but not as peanut
+ * butter, and "chicken stock with no onion or garlic" is fine as written (ADR 044 allows it) but not as plain stock. A
+ * food that is really there ("garlic, not too much") is found both ways. Returned as written.
+ */
+function foundInBoth(names: string[], find: (names: string[]) => string[]): string[] {
+  const written = new Set(find(names));
+  const plain = names.map(withoutWhatItIsNot);
+  const plainHits = new Set(find(plain));
+  return [...new Set(names.filter((name, i) => written.has(name.trim()) && plainHits.has(plain[i].trim())))];
 }
 
 /**
