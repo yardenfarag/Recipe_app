@@ -1,4 +1,5 @@
 import { readAiLabel } from './aiLabel';
+import { askSources } from './askSources';
 import { readIngredientAmount } from './ingredientAmounts';
 import { RECIPE_LIMITS } from './recipeLimits';
 import { parseRecipeNutrition } from './recipeNutrition';
@@ -65,6 +66,9 @@ export function sanitizeStoredRecipe(value: unknown): Recipe | null {
   if (treatFor.length > 0) recipe.treat_for = treatFor;
   const aiLabel = readAiLabel(value.ai_label);
   if (aiLabel) recipe.ai_label = aiLabel;
+  // PIN-65: an Ask Pinch recipe's sources, at most 3 https links; [] still marks it as one.
+  const inspiredBy = askSources(value);
+  if (inspiredBy) recipe.inspired_by = inspiredBy;
   if (['$', '$$', '$$$'].includes(String(value.cost_estimate))) {
     recipe.cost_estimate = value.cost_estimate as Recipe['cost_estimate'];
   }

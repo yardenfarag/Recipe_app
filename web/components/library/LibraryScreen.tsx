@@ -27,6 +27,7 @@ import { isCollectionNameTaken, isRecipeNameTaken } from "@shared/lib/uniqueName
 import type { Recipe } from "@shared/types/recipe";
 
 import { EventsCard } from "@/components/events/EventsCard";
+import { AskBarEntry } from "@/components/ask/AskBarEntry";
 import { AddRecipesDialog } from "@/components/library/AddRecipesDialog";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
 import { CookVerdictCard } from "@/components/library/CookVerdictCard";
@@ -352,6 +353,8 @@ export function LibraryScreen() {
         <SnapBarField value={barText} onChange={setBarText} liveSearch quiet inputRef={searchRef} className="min-w-0 flex-1" />
         {libraryEmpty ? null : <FilterButton open={filtersOpen} count={panelCount} onOpenChange={setFiltersOpen} trackId="library.filter.open" />}
       </HomeTop>
+      {/* Ask Pinch for what's typed in the bar (PIN-65, PIN-211). Shows nothing for cooks without Ask. */}
+      <AskBarEntry text={barText} />
 
       {savedBanner ? (
         <div className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft px-4 py-3 text-sm font-medium text-success" role="status">

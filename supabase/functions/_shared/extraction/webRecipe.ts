@@ -235,7 +235,7 @@ export async function fetchHtml(url: string, timeoutMs: number = FETCH_TIMEOUT_M
       );
     }
 
-    const text = await readTextCapped(res, MAX_HTML_BYTES);
+    const text = await readTextCapped(res, MAX_HTML_BYTES, charsetOf(contentType));
     if (looksLikeBlockPage(text)) throw blockPageError(url, res);
     return text.length > MAX_HTML_CHARS ? text.slice(0, MAX_HTML_CHARS) : text;
   } catch (err) {
@@ -261,11 +261,25 @@ function blockPageError(url: string, res: Response): FetchError {
   });
 }
 
-/** Decodes at most `maxBytes` of the body as UTF-8 and stops the download there. */
-async function readTextCapped(res: Response, maxBytes: number): Promise<string> {
+/**
+ * The charset a Content-Type header names, when TextDecoder knows it, else UTF-8. Israeli recipe sites still send
+ * windows-1255 (foodsdictionary.co.il does), and read as UTF-8 their Hebrew comes out as question marks.
+ */
+export function charsetOf(contentType: string): string {
+  const label = contentType.match(/charset=["']?([\w-]+)/i)?.[1]?.toLowerCase() ?? 'utf-8';
+  try {
+    new TextDecoder(label);
+    return label;
+  } catch {
+    return 'utf-8';
+  }
+}
+
+/** Decodes at most `maxBytes` of the body in `charset` and stops the download there. */
+async function readTextCapped(res: Response, maxBytes: number, charset = 'utf-8'): Promise<string> {
   if (!res.body) return '';
   const reader = res.body.getReader();
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder(charset);
   let text = '';
   let total = 0;
   while (total < maxBytes) {
@@ -358,7 +372,7 @@ function plainInstructions(value: unknown): unknown {
   return start && !text.startsWith(start) ? `${name}: ${text}` : text;
 }
 
-function extractJsonLdBlocks(html: string): unknown[] {
+export function extractJsonLdBlocks(html: string): unknown[] {
   const blocks: unknown[] = [];
   const re =
     /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
@@ -375,7 +389,7 @@ function extractJsonLdBlocks(html: string): unknown[] {
   return blocks;
 }
 
-function findRecipeJsonLd(blocks: unknown[]): Record<string, unknown> | null {
+export function findRecipeJsonLd(blocks: unknown[]): Record<string, unknown> | null {
   for (const block of blocks) {
     const found = findRecipeNode(block);
     if (found) return found;

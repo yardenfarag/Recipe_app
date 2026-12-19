@@ -26,8 +26,8 @@ export type RecipeCookedFrom = 'cook_mode' | 'recipe';
 /** How a Snap's recipe reached the library: saved for the cook as soon as it came in, or with the preview's Save. */
 export type RecipeSaveMode = 'auto' | 'manual';
 
-/** How the person started this Snap. `pdf`: Snap from a PDF (PIN-72); a PDF shared into Pinch counts as `share`. */
-export type RecipeEntrySource = 'share' | 'url' | 'camera' | 'library' | 'pdf';
+/** How the person started this Snap. `pdf`: Snap from a PDF (PIN-72); a PDF shared into Pinch counts as `share`. `ask`: Ask Pinch (PIN-65). */
+export type RecipeEntrySource = 'share' | 'url' | 'camera' | 'library' | 'pdf' | 'ask';
 export type RecipeEntryMode = 'extract' | 'invent';
 
 /**

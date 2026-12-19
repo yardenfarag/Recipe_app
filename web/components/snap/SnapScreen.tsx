@@ -21,6 +21,8 @@ import { SnapProgress } from "@/components/snap/SnapProgress";
 import { CreditsCard, WhatsAppImportCard, WriteRecipeCard } from "@/components/snap/SnapSidebar";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { AskPanel } from "@/components/ask/AskPanel";
+import { useAskVisible } from "@/lib/ask/useAsk";
 import { TextField } from "@/components/ui/TextField";
 import { Tile, TileLabel } from "@/components/ui/Tile";
 import { compressImageFile } from "@/lib/compressImage";
@@ -61,6 +63,9 @@ export function SnapScreen() {
   const snap = useSnap({ onSettled: () => void refresh() });
   const { job, finished, banner, setBanner, run } = snap;
   const [intent, setIntent] = useState<SnapIntent>("extract");
+  /** Snap's third mode, Ask Pinch (PIN-65): its own panel instead of the link and the photo. */
+  const [asking, setAsking] = useState(false);
+  const askVisible = useAskVisible();
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [existing, setExisting] = useState<{ url: string; intent: SnapIntent; recipe: Recipe } | null>(null);
@@ -275,8 +280,8 @@ export function SnapScreen() {
   return (
     <>
       <PageHeader
-        title={invent ? t("snap.inventTitle") : t("snap.title")}
-        subtitle={invent ? t("snap.inventSubtitle") : t("snap.subtitle")}
+        title={asking ? t("ask.title") : invent ? t("snap.inventTitle") : t("snap.title")}
+        subtitle={asking ? t("ask.subtitle") : invent ? t("snap.inventSubtitle") : t("snap.subtitle")}
         tabTitle={t("tabs.snap")}
       />
 
@@ -299,13 +304,22 @@ export function SnapScreen() {
           ) : (
             <>
               <div>
-                <SnapIntentSwitch value={intent} onChange={(next) => {
-                    setIntent(next);
+                <SnapIntentSwitch
+                  value={asking && askVisible ? "ask" : intent}
+                  withAsk={askVisible}
+                  onChange={(next) => {
+                    setAsking(next === "ask");
+                    if (next !== "ask") setIntent(next);
                     setBanner(null);
-                  }} />
-                {invent ? <p className="mt-3 max-w-2xl px-1 text-sm leading-relaxed text-muted">{t("snap.inventDisclaimer")}</p> : null}
+                  }}
+                />
+                {invent && !asking ? <p className="mt-3 max-w-2xl px-1 text-sm leading-relaxed text-muted">{t("snap.inventDisclaimer")}</p> : null}
               </div>
 
+              {asking && askVisible ? (
+                <AskPanel />
+              ) : (
+                <>
               {/* The link and its button. */}
               <Tile as="section" className="p-5 md:p-6">
                 <form onSubmit={submit} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -384,6 +398,8 @@ export function SnapScreen() {
                   </Button>
                 </div>
               </Tile>
+                </>
+              )}
             </>
           )}
         </div>

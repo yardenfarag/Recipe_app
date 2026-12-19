@@ -1,0 +1,39 @@
+import { assertEquals } from 'jsr:@std/assert@1';
+
+import { askKitchenFrom } from './askKitchen.ts';
+
+Deno.test('the avoid list always holds, and diets wait for "Make every recipe mine" (ADR 039)', () => {
+  const kitchen = askKitchenFrom({
+    allergies: ['peanuts', 'plutonium'],
+    otherAllergies: ['kiwi'],
+    diets: ['vegan'],
+    dislikes: ['cilantro'],
+    autoApplyOnExtract: false,
+  });
+  assertEquals(kitchen.avoid.allergies, ['peanuts']);
+  assertEquals(kitchen.allergies?.includes('kiwi'), true);
+  assertEquals(kitchen.adapt, null);
+});
+
+Deno.test('with adapting on, diets, swaps, dislikes and tweaks shape the recipe', () => {
+  const kitchen = askKitchenFrom({
+    diets: ['gluten_free', 'DROP TABLE'],
+    alwaysSwap: [{ from: 'butter', to: 'olive oil' }, { from: '', to: 'x' }],
+    dislikes: ['cilantro'],
+    tweaks: [{ kind: 'less', food: 'salt' }, { kind: 'sideways', food: 'x' }],
+    pets: ['dog'],
+    autoApplyOnExtract: true,
+  });
+  assertEquals(
+    kitchen.adapt,
+    'Make it gluten free. Always swap butter for olive oil. I do not like cilantro: leave them out or swap them. Use less salt',
+  );
+});
+
+Deno.test('a missing or broken profile is an empty one', () => {
+  for (const raw of [null, undefined, 'x', [], { allergies: 'milk' }]) {
+    const kitchen = askKitchenFrom(raw);
+    assertEquals(kitchen.allergies, null);
+    assertEquals(kitchen.adapt, null);
+  }
+});

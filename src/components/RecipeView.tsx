@@ -42,6 +42,7 @@ import { RecipeIngredientList } from '@/components/recipe/RecipeIngredientList';
 import { RevealBox, RevealGroup, useSnapReveal } from '@/components/recipe/SnapReveal';
 import { RecipeMoreMenu, type RecipeMenuItem } from '@/components/recipe/RecipeMoreMenu';
 import { RecipeNotice } from '@/components/recipe/RecipeNotice';
+import { AskedRecipeNote } from '@/components/ask/AskedRecipeNote';
 import { RecipeStepList } from '@/components/recipe/RecipeStepList';
 import { AiLabelTag } from '@/components/recipe/AiLabelTag';
 import { SourceBadge } from '@/components/recipe/SourceBadge';
@@ -128,6 +129,7 @@ import { recordCookForReviewPrompt } from '@/lib/reviewPrompt';
 import { getCalorieDisplay } from '@shared/lib/recipeCalories';
 import { getNutritionDisplay } from '@shared/lib/recipeNutrition';
 import { recipeNotesIn } from '@shared/lib/recipeNotes';
+import { askSources } from '@shared/lib/askSources';
 import { recipeHasSource, recipeIsInvented, recipeOriginChip } from '@shared/lib/recipeOrigin';
 import { recipeSource } from '@shared/lib/recipeSource';
 import {
@@ -1470,6 +1472,8 @@ export function RecipeView({
   const source = recipeSource(recipe);
   const originalUrl = originalLink(source, recipe.original_url);
   const origin = recipeOriginChip(recipe);
+  // An Ask Pinch recipe names the sites it was written from (PIN-65); null when it is not one.
+  const askedFrom = askSources(recipe);
   const aiLabelledBy = aiLabelPlatform(recipe);
   const badge = source
     ? source.platform === 'photo'
@@ -1477,7 +1481,9 @@ export function RecipeView({
       : t('web.recipe.savedFrom', {
           source: [source.name ?? t('web.library.sourceWebsite'), source.handle].filter(Boolean).join(' · '),
         })
-    : origin === 'invented'
+    : origin === 'asked'
+      ? t('recipe.askedChip')
+      : origin === 'invented'
       ? t('recipe.inventedChip')
       : origin === 'written'
         ? t('recipeEditor.originChip')
@@ -2207,7 +2213,9 @@ export function RecipeView({
                 </RecipeNotice>
               ) : null}
 
-              {recipeIsInvented(recipe) ? (
+              {askedFrom ? (
+                <AskedRecipeNote sources={askedFrom} />
+              ) : recipeIsInvented(recipe) ? (
                 <RecipeNotice
                   tone="accent"
                   icon="bulb-outline"

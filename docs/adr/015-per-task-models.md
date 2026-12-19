@@ -22,6 +22,8 @@ Two production facts shaped the design. OpenRouter rejects the whole request whe
 | `translate`, `invent_text` | `openai/gpt-6.1-sol` | `openai/gpt-6-luna` | low |
 | `content_gate` | `mistralai/mistral-small-2603` | `openai/gpt-5.4-nano` | none |
 | `video`, `invent_video` | `google/gemini-3.5-flash` | `qwen/qwen3.8-omni-flash` | low |
+| `ask_read` (Ask Pinch reading, ADR 045) | `openai/gpt-6-luna` | `anthropic/claude-haiku-5.5` | none |
+| `ask_write` (Ask Pinch recipe, PIN-65) | `openai/gpt-6.1-sol` | `openai/gpt-6-luna` | low |
 
 - Per-task env overrides: `OPENROUTER_MODEL_<KIND>`, `OPENROUTER_FALLBACKS_<KIND>` (comma list or `none`), `OPENROUTER_REASONING_<KIND>`. The old `OPENROUTER_MODEL`, `OPENROUTER_FAST_MODEL`, `*_FALLBACKS`, `GEMINI_MODEL` and `GEMINI_FAST_MODEL` are no longer read.
 - Every request sets `provider.require_parameters: true` so hosts that ignore `response_format` are skipped, and `provider.ignore: ['azure']` for `anthropic/*` models, whose Azure host cuts JSON off with a content filter.
