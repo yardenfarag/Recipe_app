@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskStep } from "@shared/lib/askPinch";
-import type { Clarification, ClarifyingQuestion } from "@shared/lib/clarifyingQuestions";
+import { askAnswer, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState } from "@shared/lib/askPinch";
+import type { Clarification } from "@shared/lib/clarifyingQuestions";
 import { requestSettledWithoutRecipe, snapOutcome } from "@shared/lib/snapOutcome";
 import { askRecipe, askRequestKey, type AskResult } from "@shared/lib/supabase/askRecipe";
 import { extractRecipeFromText, textRequestKey, type ExtractResult } from "@shared/lib/supabase/extractRecipe";
@@ -20,22 +20,6 @@ import { autoSaveRecipe } from "@/lib/snap/autoSave";
 import { clearSnapDraft, setSnapDraft } from "@/lib/snap/draft";
 import { acknowledgeRequest, webExtractionContext } from "@/lib/snap/requestIds";
 
-/** Where an ask stopped without a recipe. Each one is free. */
-export type AskStop =
-  | { kind: "refused"; reason?: string }
-  | { kind: "link"; url: string }
-  | { kind: "pasted" }
-  | { kind: "credits" }
-  | { kind: "daily" }
-  | { kind: "notEnabled" }
-  | { kind: "failed" };
-
-export type AskState =
-  | { phase: "idle" }
-  | { phase: "working"; step: AskStep; importing: boolean }
-  | { phase: "questions"; questions: ClarifyingQuestion[] }
-  | { phase: "stopped"; stop: AskStop };
-
 /**
  * Whether this account sees Ask Pinch: admins until the build's `NEXT_PUBLIC_ASK_PINCH` is `everyone`, the same
  * switch as the server's ASK_PINCH_ACCESS (docs/plan/ask-pinch-v1-assumptions.md §11).
@@ -44,19 +28,6 @@ export function useAskVisible(): boolean {
   const { isAdmin } = useIsAdmin();
   // Written out in full so Next inlines it into the browser bundle.
   return askPinchVisible({ isAdmin, access: process.env.NEXT_PUBLIC_ASK_PINCH });
-}
-
-/** Sorts what ask-recipe answered into the next state, or "recipe" when the answer is a recipe to open. */
-export function askAnswer(result: AskResult): AskState | "recipe" {
-  if (result.status === "needs_clarification" && result.questions?.length) return { phase: "questions", questions: result.questions };
-  if (result.code === "ask_refused") return { phase: "stopped", stop: { kind: "refused", reason: result.reason } };
-  if (result.code === "ask_is_import") return { phase: "stopped", stop: { kind: "pasted" } };
-  if (result.code === "not_enabled") return { phase: "stopped", stop: { kind: "notEnabled" } };
-  if (result.code === "daily_limit") return { phase: "stopped", stop: { kind: "daily" } };
-  const outcome = snapOutcome(result as ExtractResult, false);
-  if (outcome.kind === "credits") return { phase: "stopped", stop: { kind: "credits" } };
-  if (outcome.kind === "preview") return "recipe";
-  return { phase: "stopped", stop: { kind: "failed" } };
 }
 
 /**

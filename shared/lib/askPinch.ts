@@ -1,4 +1,8 @@
-import type { AskSource } from '../types/recipe';
+import type { ClarifyingQuestion } from './clarifyingQuestions';
+import { snapOutcome } from './snapOutcome';
+import type { AskResult } from './supabase/askRecipe';
+import type { ExtractResult } from './supabase/extractRecipe';
+export { askSources, recipeIsAsked } from './askSources';
 
 /**
  * Ask Pinch in the apps (PIN-65, ADR 045): what both apps decide the same way about an ask and its recipe. The server
@@ -27,32 +31,6 @@ export function cleanAsk(ask: string): string {
   return Array.from(ask.trim()).slice(0, MAX_ASK_CHARS).join('');
 }
 
-const MAX_SITE = 100;
-
-/**
- * The sites an Ask recipe was written from, as the recipe stores them (`inspired_by`), or null when it is not an Ask
- * recipe. It comes from the database or the server, so anything that isn't an https link with a site name is dropped.
- */
-export function askSources(recipe: { inspired_by?: unknown } | null | undefined): AskSource[] | null {
-  const raw = recipe?.inspired_by;
-  if (!Array.isArray(raw)) return null;
-  const sources: AskSource[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const { site, url } = item as Record<string, unknown>;
-    if (typeof site !== 'string' || typeof url !== 'string' || !/^https:\/\//.test(url)) continue;
-    const name = site.trim().slice(0, MAX_SITE);
-    if (name) sources.push({ site: name, url });
-    if (sources.length >= 3) break;
-  }
-  return sources;
-}
-
-/** An Ask Pinch recipe: it has `inspired_by`, even an empty one. Guess the recipe has none. */
-export function recipeIsAsked(recipe: { inspired_by?: unknown } | null | undefined): boolean {
-  return askSources(recipe) !== null;
-}
-
 /** The progress steps the wait shows, in order (PIN-211: a checklist, no streaming). */
 export const ASK_STEPS = ['read', 'search', 'write', 'draw'] as const;
 export type AskStep = (typeof ASK_STEPS)[number];
@@ -69,3 +47,49 @@ export function askStepAt(seconds: number): AskStep {
 
 /** How long the app waits for an answer: past the server's worst case (about 120 s), under its 150 s limit. */
 export const ASK_WAIT_MS = 150_000;
+
+/** Where an ask stopped without a recipe. Each one is free. */
+export type AskStop =
+  | { kind: 'refused'; reason?: string }
+  | { kind: 'link'; url: string }
+  | { kind: 'pasted' }
+  | { kind: 'credits' }
+  | { kind: 'daily' }
+  | { kind: 'notEnabled' }
+  | { kind: 'failed' };
+
+export type AskState =
+  | { phase: 'idle' }
+  | { phase: 'working'; step: AskStep; importing: boolean }
+  | { phase: 'questions'; questions: ClarifyingQuestion[] }
+  | { phase: 'stopped'; stop: AskStop };
+
+/** Sorts what ask-recipe answered into the next state, or "recipe" when the answer is a recipe to open. */
+export function askAnswer(result: AskResult): AskState | 'recipe' {
+  if (result.status === 'needs_clarification' && result.questions?.length) return { phase: 'questions', questions: result.questions };
+  if (result.code === 'ask_refused') return { phase: 'stopped', stop: { kind: 'refused', reason: result.reason } };
+  if (result.code === 'ask_is_import') return { phase: 'stopped', stop: { kind: 'pasted' } };
+  if (result.code === 'not_enabled') return { phase: 'stopped', stop: { kind: 'notEnabled' } };
+  if (result.code === 'daily_limit') return { phase: 'stopped', stop: { kind: 'daily' } };
+  const outcome = snapOutcome(result as ExtractResult, false);
+  if (outcome.kind === 'credits') return { phase: 'stopped', stop: { kind: 'credits' } };
+  if (outcome.kind === 'preview') return 'recipe';
+  return { phase: 'stopped', stop: { kind: 'failed' } };
+}
+
+/** The message key for a refusal's reason. */
+export const ASK_REFUSED_KEYS: Record<string, string> = {
+  not_food: 'ask.refusedNotFood',
+  harmful: 'ask.refusedHarmful',
+  instructions_only: 'ask.refusedInstructions',
+  gibberish: 'ask.refusedGibberish',
+  cannabis: 'ask.refusedCannabis',
+  other_pet: 'ask.refusedOtherPet',
+};
+
+export const ASK_STEP_KEYS: Record<AskStep, string> = {
+  read: 'ask.stepRead',
+  search: 'ask.stepSearch',
+  write: 'ask.stepWrite',
+  draw: 'ask.stepDraw',
+};

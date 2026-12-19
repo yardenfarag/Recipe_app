@@ -2,10 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { askAnswer } from "@shared/lib/askPinch";
 import type { AskResult } from "@shared/lib/supabase/askRecipe";
 
 import { AskQuestions } from "@/components/ask/AskQuestions";
-import { askAnswer } from "@/lib/ask/useAsk";
 import i18n from "@/lib/i18n";
 
 const wrap = (ui: React.ReactNode) => render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);

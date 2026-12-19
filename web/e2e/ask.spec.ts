@@ -1,0 +1,109 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { createUser, uniqueEmail } from "./admin";
+import { setAdmin } from "./adminSeed";
+import { signInWithPassword } from "./helpers";
+import { importedRecipe, stubImports } from "./snapSeed";
+import { TEST_USER } from "./testUser";
+
+// Ask Pinch (PIN-65). Every ask is answered by a stub: a real one calls paid models and a paid search.
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+const PASSWORD = "ask-pinch-e2e-password";
+
+/** A new account that has Ask: admins see it until it is on for everyone. */
+async function askingCook(locale = "en") {
+  const email = uniqueEmail("ask");
+  const { id } = await createUser(email, PASSWORD, locale);
+  await setAdmin(id, true);
+  return email;
+}
+
+async function openSnap(page: Page, email: string, password = PASSWORD) {
+  await page.goto("/app/auth?mode=signin&next=%2Fadd");
+  await signInWithPassword(page, email, password);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+const askMode = (page: Page, name = "Ask Pinch") => page.locator("label").filter({ has: page.getByRole("radio", { name }) });
+
+const ASKED = importedRecipe("Creamy Mushroom Pasta", {
+  extraction_source: "invented",
+  platform: "unknown",
+  inspired_by: [{ site: "example.co.il", url: "https://example.co.il/mushroom-pasta" }],
+});
+
+test("an ask with questions becomes a saved recipe that names its sources", async ({ page }) => {
+  const calls = await stubImports(page, {
+    "ask-recipe": [
+      { body: { status: "needs_clarification", platform: "unknown", questions: [{ question: "Meat or dairy?", options: ["Meat", "Dairy"] }], tokens_charged: 0 } },
+      { body: { status: "full", platform: "unknown", recipe: ASKED, tokens_charged: 1 } },
+    ],
+  });
+  await openSnap(page, await askingCook());
+  await askMode(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "What do you feel like cooking?" })).toBeVisible();
+  await page.getByLabel("Your ask").fill("something creamy for dinner");
+  await page.getByRole("button", { name: "Make the recipe" }).click();
+
+  await expect(page.getByText("Question 1 of 1")).toBeVisible();
+  await page.getByRole("radio", { name: "Dairy" }).click();
+
+  await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
+  await expect(page.getByText("Asked Pinch", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "example.co.il" })).toHaveAttribute("href", "https://example.co.il/mushroom-pasta");
+
+  expect(calls[0]).toMatchObject({ fn: "ask-recipe", body: { ask: "something creamy for dinner", language: "en" } });
+  // The second call is the same ask, with the same request id, and the answer.
+  expect(calls[1].body).toMatchObject({
+    ask: "something creamy for dinner",
+    request_id: calls[0].body.request_id,
+    clarification: { answers: [{ question: "Meat or dairy?", answer: "Dairy", other: false }], skipped: false },
+  });
+});
+
+test("a refused ask says why and that nothing was charged", async ({ page }) => {
+  await stubImports(page, { "ask-recipe": { body: { status: "failed", platform: "unknown", code: "ask_refused", reason: "not_food", tokens_charged: 0 } } });
+  await openSnap(page, await askingCook());
+  await askMode(page).click();
+  await page.getByLabel("Your ask").fill("a recipe for a chair");
+  await page.getByLabel("Your ask").press("Enter");
+  await expect(page.getByTestId("ask-refused").getByRole("alert")).toHaveText("That's not something Pinch makes. Try asking for a dish or a drink.");
+  await expect(page.getByText("Nothing was charged.")).toBeVisible();
+});
+
+test("the Library bar offers to ask for what is typed, but not for a link", async ({ page }) => {
+  await stubImports(page, { "ask-recipe": { body: { status: "full", platform: "unknown", recipe: { ...ASKED, inspired_by: [] }, tokens_charged: 1 } } });
+  await page.goto("/app/auth?mode=signin&next=%2F");
+  await signInWithPassword(page, await askingCook(), PASSWORD);
+  const bar = page.getByRole("searchbox", { name: "Snap a recipe or search yours" });
+  await bar.fill("shakshuka for 2");
+  await expect(page.getByTestId("ask-bar-entry")).toContainText("Ask Pinch for “shakshuka for 2”");
+  await bar.fill("www.example.com/soup");
+  await expect(page.getByTestId("ask-bar-entry")).toHaveCount(0);
+  await bar.fill("shakshuka for 2");
+  await page.getByTestId("ask-bar-entry").click();
+  await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
+  await expect(page.getByText("Pinch wrote this recipe for you. Check ingredients and steps before you cook.")).toBeVisible();
+});
+
+test("a cook without Ask doesn't see it", async ({ page }) => {
+  await openSnap(page, TEST_USER.email, TEST_USER.password);
+  await expect(page.getByRole("radio", { name: "Guess the recipe" })).toBeAttached();
+  await expect(page.getByRole("radio", { name: "Ask Pinch" })).toHaveCount(0);
+});
+
+test("in Hebrew the ask, its mode and its steps read right to left", async ({ page }) => {
+  await stubImports(page, {
+    "ask-recipe": { body: { status: "needs_clarification", platform: "unknown", questions: [{ question: "בשרי או חלבי?", options: ["בשרי", "חלבי"] }], tokens_charged: 0 } },
+  });
+  await openSnap(page, await askingCook("he"));
+  await askMode(page, "לבקש מ-Pinch").click();
+  await expect(page.getByRole("heading", { level: 1, name: "מה בא לך לבשל?" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.getByLabel("הבקשה שלך").fill("משהו טעים לשישי");
+  await page.getByRole("button", { name: "ליצור מתכון" }).click();
+  await expect(page.getByText("שאלה 1 מתוך 1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "תפתיעו אותי" })).toBeVisible();
+});

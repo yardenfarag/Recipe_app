@@ -1,5 +1,5 @@
 import type { Recipe } from '../types/recipe';
-import { recipeIsAsked } from './askPinch';
+import { recipeIsAsked } from './askSources';
 
 export type RecipeUrlOrigin = 'extracted' | 'invented';
 

@@ -4,29 +4,13 @@ import { Check, CircleDashed, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
-import { ASK_STEPS, type AskStep } from "@shared/lib/askPinch";
+import { ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, type AskStep, type AskStop } from "@shared/lib/askPinch";
 
 import { AskQuestions } from "@/components/ask/AskQuestions";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
-import type { AskStop, useAsk } from "@/lib/ask/useAsk";
-
-const STEP_KEYS: Record<AskStep, string> = {
-  read: "ask.stepRead",
-  search: "ask.stepSearch",
-  write: "ask.stepWrite",
-  draw: "ask.stepDraw",
-};
-
-const REFUSED_KEYS: Record<string, string> = {
-  not_food: "ask.refusedNotFood",
-  harmful: "ask.refusedHarmful",
-  instructions_only: "ask.refusedInstructions",
-  gibberish: "ask.refusedGibberish",
-  cannabis: "ask.refusedCannabis",
-  other_pet: "ask.refusedOtherPet",
-};
+import type { useAsk } from "@/lib/ask/useAsk";
 
 /** What Pinch is doing, as a checklist (PIN-211: no streaming in v1). */
 function AskSteps({ step }: { step: AskStep }) {
@@ -46,7 +30,7 @@ function AskSteps({ step }: { step: AskStep }) {
                 <CircleDashed className="h-3.5 w-3.5" />
               )}
             </span>
-            <span className={cn(i === current && "font-semibold")}>{t(STEP_KEYS[s])}</span>
+            <span className={cn(i === current && "font-semibold")}>{t(ASK_STEP_KEYS[s])}</span>
           </li>
         ))}
       </ol>
@@ -62,7 +46,7 @@ function AskStopped({ stop, flow }: { stop: AskStop; flow: ReturnType<typeof use
     case "refused":
       return (
         <div className="flex flex-col gap-2" data-testid="ask-refused">
-          <ErrorAlert>{t(REFUSED_KEYS[stop.reason ?? ""] ?? "ask.refusedNotFood")}</ErrorAlert>
+          <ErrorAlert>{t(ASK_REFUSED_KEYS[stop.reason ?? ""] ?? "ask.refusedNotFood")}</ErrorAlert>
           <p className="text-sm text-muted">{t("ask.refusedFree")}</p>
         </div>
       );
