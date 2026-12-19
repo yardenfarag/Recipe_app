@@ -53,6 +53,10 @@ test("an ask with questions becomes a saved recipe that names its sources", asyn
   await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
   await expect(page.getByText("Asked Pinch", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "example.co.il" })).toHaveAttribute("href", "https://example.co.il/mushroom-pasta");
+  // Read back from the database, not from the answer: the label and sources come from recipes.inspired_by.
+  await page.reload();
+  await expect(page.getByText("Asked Pinch", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "example.co.il" })).toBeVisible();
 
   expect(calls[0]).toMatchObject({ fn: "ask-recipe", body: { ask: "something creamy for dinner", language: "en" } });
   // The second call is the same ask, with the same request id, and the answer.
