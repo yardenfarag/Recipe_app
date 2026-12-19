@@ -30,6 +30,8 @@ describe('written recipes', () => {
   it('shows the Written chip only for manual recipes and Guessed only for invented ones', () => {
     expect(recipeOriginChip({ extraction_source: 'manual' })).toBe('written');
     expect(recipeOriginChip({ extraction_source: 'invented' })).toBe('invented');
+    expect(recipeOriginChip({ extraction_source: 'invented', inspired_by: [] })).toBe('asked');
+    expect(recipeOriginChip({ extraction_source: 'invented', inspired_by: null })).toBe('invented');
     expect(recipeOriginChip({ extraction_source: 'video' })).toBeNull();
     expect(recipeOriginChip({ extraction_source: 'photo' })).toBeNull();
     expect(recipeOriginChip({})).toBeNull();

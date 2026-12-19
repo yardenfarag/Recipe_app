@@ -1,4 +1,5 @@
 import type { Recipe } from '../types/recipe';
+import { recipeIsAsked } from './askPinch';
 
 export type RecipeUrlOrigin = 'extracted' | 'invented';
 
@@ -25,8 +26,9 @@ export function recipeHasSource(recipe: WithSource): boolean {
   return !recipeIsInvented(recipe) && !recipeIsWritten(recipe);
 }
 
-/** The origin chip a library row shows: "Guessed", "Written", or none for a snapped recipe. */
-export function recipeOriginChip(recipe: WithSource): 'invented' | 'written' | null {
+/** The origin chip a recipe shows: "Asked Pinch" (PIN-65), "Guessed", "Written", or none for a snapped recipe. */
+export function recipeOriginChip(recipe: (WithSource & { inspired_by?: unknown }) | null | undefined): 'asked' | 'invented' | 'written' | null {
+  if (recipeIsInvented(recipe) && recipeIsAsked(recipe)) return 'asked';
   if (recipeIsInvented(recipe)) return 'invented';
   if (recipeIsWritten(recipe)) return 'written';
   return null;
