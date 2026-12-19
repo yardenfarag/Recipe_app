@@ -109,9 +109,14 @@ One `ai_usage_events` row per model call, as every function does, with this meta
 
 ## 11. Rollout
 
-- Behind a flag on both apps, on for admins first, then everyone. The ask entry is the third Snap mode plus the Library bar (PIN-211).
-- One PR per slice: the migration first (merged and deployed before the app code), then `ask-recipe`, then web, then the phone.
-- Merging to master deploys. Each slice is tested on local Supabase first. PR #215's demo function `ask-recipe-demo` is not merged. Its charset fix is, as its own PR.
+- **One PR, reviewed and merged by Yarden only** (Harel, 2026-12-18). It replaces PRs #179, #180, #181, #215 and #235.
+- **It ships dark.** Merging deploys the migration (expand only) and `ask-recipe`, and `ask-recipe` answers `not_enabled` to everyone but admins. Both apps show Ask only to admins. So the order the deploys land in doesn't matter.
+- **One switch, three places, the same value** (unset = admins only, `everyone`, or `off`):
+  - Supabase secret `ASK_PINCH_ACCESS` on `ask-recipe`: what actually lets an ask through.
+  - GitHub variable `ASK_PINCH_ACCESS`: the web build reads it as `NEXT_PUBLIC_ASK_PINCH` (`deploy-web-app.yml`).
+  - The phone's `EXPO_PUBLIC_ASK_PINCH` in the app build.
+- **Before turning it on for everyone:** the `BRAVE_API_KEY` secret is set, and the privacy policy's Brave line (in this PR) is live.
+- Tested on local Supabase. `ask-recipe-demo` from PR #215 is not merged; its charset fix is in this PR.
 
 ## What changes in ADR 045
 
