@@ -47,6 +47,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
           # Turns web sales on or off. Anything but "true" hides Buy. PR previews keep it off (web-preview.yml).
           NEXT_PUBLIC_CREDIT_PURCHASES_ENABLED: ${{ vars.EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED }}
+          # Who sees Ask Pinch (PIN-65): unset = admins only, `everyone`, or `off`. Same value as the ask-recipe secret
+          # ASK_PINCH_ACCESS, which is what actually lets an ask through.
+          NEXT_PUBLIC_ASK_PINCH: ${{ vars.ASK_PINCH_ACCESS }}
         run: npm run build:worker
 
       - name: Deploy to Cloudflare (pinch-app.io/app)

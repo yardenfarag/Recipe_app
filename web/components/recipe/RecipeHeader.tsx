@@ -181,7 +181,9 @@ export function RecipeHeader({
     ? source.platform === "photo"
       ? t("web.recipe.savedFromPhoto")
       : t("web.recipe.savedFrom", { source: [source.name ?? t("web.library.sourceWebsite"), source.handle].filter(Boolean).join(" · ") })
-    : origin === "invented"
+    : origin === "asked"
+      ? t("recipe.askedChip")
+      : origin === "invented"
       ? t("recipe.inventedChip")
       : origin === "written"
         ? t("recipeEditor.originChip")
