@@ -28,8 +28,8 @@ How to read the "To undo" column:
 |---|---|---|
 | **Reading: GPT-6 Luna, with Claude Haiku 5.5 as fallback** (new task `ask_read`). | PIN-212: 42 and 43 of 48 right, under $0.0002 an ask. | Config |
 | **Writing: GPT-6.1 Sol, with Luna as fallback** (a new task `ask_write` that starts with the same models as `invent_text`). | It is what `invent_text` uses on master today, and the demo wrote good recipes with it. Its own task kind lets us change it later without touching Guess. No writer bake-off in v1. | Config |
-| **The writer is checked once before launch on 10 asks (5 EN, 5 HE)**, judged by hand against `mustHold` in `eval/cases/ask.json`. About $1. | Cheaper than the $20 bake-off, and it catches a broken prompt. **Ask Harel before spending.** | — |
-| **Search: Brave**, with one query in the ask's language, plus one in Hebrew when the app is in Hebrew and the ask isn't. | PIN-215: 0.7 s, $0.005, 4.3 Israeli sites in the Hebrew top 5. | Config |
+| **The writer is checked on 10 asks (5 EN, 5 HE)** with `eval/cli.ts ask-write`, read by hand against `mustHold` in `eval/cases/ask.json`. About $0.20 a run. Results: `eval/results/ask-write.md`. | Cheaper than the $20 bake-off, and it catches a broken prompt or a too-short timeout (it found one). | — |
+| **Search: Brave**, one query in the ask's own language (`search_lang`), written by the reading. | PIN-215: 0.7 s, $0.005, 4.3 Israeli sites in the Hebrew top 5. | Config |
 | **Search never fails an ask.** No key, an error, a timeout or no usable page means the recipe is written without grounding (as `invent_text` writes today), and `grounded: false` is logged. Same price. | A model or network failure must never break a recipe. The recipe is still good, just less anchored. | Code |
 | **We read at most 5 pages and use the 3 best-rated** (schema.org `aggregateRating`, then review count). Pages without Recipe data are skipped. | What the demo does (`askSearch.ts`). The windows-1255 fix (PR #215's first commit) is needed for Israeli sites. | Config |
 | **The drawing stays the house style** (`recipe_image`, `drawRecipeImage()`), with a dish/drink hint from the brief so drinks don't land in bowls. | PIN-213. | Code |
@@ -38,13 +38,14 @@ How to read the "To undo" column:
 
 | Step | Budget | On timeout |
 |---|---|---|
-| Reading | 8 s | One try on the fallback model, then a free error ("try again") |
+| Reading | 12 s: Luna 4 s, then Haiku | A free error ("try again") |
 | Search + pages | 15 s overall, 8 s per page | Write without grounding |
-| Writing | 30 s | Fallback model once, then refund and a free error |
-| Drawing | 20 s | The recipe opens without its drawing (placeholder); no refund |
-| **Whole ask** | **90 s server-side** | The app shows the step checklist from PIN-211 the whole time, and after 90 s says it failed and that no credit was used |
+| Writing | 60 s: Sol 45 s, then Luna | Refund and a free error |
+| A fix try (pet food, an allergen) | 30 s, only if under 55 s so far | The first recipe and its problem (a treat is then refused and refunded) |
+| Drawing | 20 s, only if under 95 s so far | The recipe opens without its drawing (placeholder); no refund |
+| **Whole ask** | **about 120 s at worst, server-side**, under the 150 s function limit | The app shows the step checklist from PIN-211 the whole time and waits up to 150 s |
 
-Measured in the demo: 50–60 s from ask to finished recipe with its drawing. The budget leaves room for slow models. No streaming in v1 (PIN-211). To undo: Config.
+Measured: 50-60 s in the demo. In the writer check (18 Dec 2026) Sol took about 32 s for a long Hebrew recipe, where Hebrew is more tokens a word; at a 30 s limit it fell to Luna on both long Hebrew recipes, so writing got 60 s. No streaming in v1 (PIN-211). To undo: Config.
 
 ## 4. What the recipe may be
 
@@ -55,7 +56,7 @@ Measured in the demo: 50–60 s from ask to finished recipe with its drawing. Th
 | **Treats for other animals are refused** for free (rabbits, birds…). | Lists exist only for dogs and cats. | Code |
 | **Baby food is allowed, with no new column in v1.** The writer follows ADR 045's age rules (no honey under 1, no added salt, no choking hazards; the under-1 rules when no age is given), gives it no diet labels, and the title says who it is for ("…for babies"). | Ask recipes never reach the Hub (below), so a purée can't turn up in a stranger's plan. A baby recipe in your own Library is not a safety risk the way a dog treat with onion in someone's dinner is. A real marker can come later. | Migration later, if needed |
 | **Cocktails and alcohol are allowed. Cannabis, harm, non-food, gibberish and instruction-only asks are refused** for free. | ADR 045, unchanged. | — |
-| **The eval set follows:** the cat-treat case in `ask.json` changes from `refuse` to `recipe` with `treat_for: cat`, and the reading prompt is rerun with `eval/cli.ts ask-read` (~$0.25) before merge. | ADR 045 requires the rerun. **Ask Harel before spending.** | — |
+| **The eval set follows:** the cat-treat case expects a recipe, and a rabbit-treat case expects a refusal. The production reading got 51 of 51 right on Luna and on Haiku (`eval/results/ask-read.md`). | ADR 045 requires the rerun. | — |
 
 ## 5. Kitchen profile
 

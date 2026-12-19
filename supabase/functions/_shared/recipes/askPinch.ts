@@ -52,12 +52,15 @@ export type AskOutcome = {
   };
 };
 
-/** The whole ask, server side (assumptions doc §3). Steps that would pass it are skipped, never the recipe itself. */
-export const ASK_BUDGET_MS = 90_000;
-/** No second try at the recipe after this, so the drawing still fits. */
-const RETRY_BEFORE_MS = 50_000;
+/**
+ * The whole ask at worst, server side (assumptions doc §3): read 12 s, search 15 s, write 60 s, draw 20 s, plus a fix
+ * try only when there is time. Typically 40-60 s. Under the Edge Functions' 150 s wall clock.
+ */
+export const ASK_BUDGET_MS = 120_000;
+/** No second try at the recipe once this much has gone, so the drawing still fits. */
+const RETRY_BEFORE_MS = 55_000;
 /** No drawing after this: the recipe opens with the placeholder. */
-const DRAW_BEFORE_MS = 70_000;
+const DRAW_BEFORE_MS = 95_000;
 export const DRAW_TIMEOUT_MS = 20_000;
 
 /** The sites an Ask recipe names, at most GROUNDING: [] when it was written without sources (never null). */

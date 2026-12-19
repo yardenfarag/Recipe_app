@@ -24,7 +24,15 @@ import { findLabelsToCheck, findPetFoods, type PetKey } from './remixPetFoods.ts
 
 /** How many sources the writer reads: the top three by rating. */
 export const GROUNDING = 3;
-export const WRITE_TIMEOUT_MS = 30_000;
+/**
+ * The first try. Sol takes 15-25 s for an English recipe and about 32 s for a long Hebrew one (Hebrew is more tokens a
+ * word), so it gets 45 s and the fallback the rest. At 30 s the writer check of 18 Dec 2026 fell to Luna on both long
+ * Hebrew recipes.
+ */
+export const WRITE_TIMEOUT_MS = 60_000;
+const FIRST_MODEL_MS = 45_000;
+/** The fix try: late in the budget, so shorter. */
+const FIX_TIMEOUT_MS = 30_000;
 
 /** A run of this many words in the steps, also found in one source's steps, counts as copied. */
 export const COPY_RUN_WORDS = 8;
@@ -36,6 +44,7 @@ const BASE_PROMPT = `You are Pinch's recipe writer. A home cook asked for a dish
 Write ONE recipe that a home cook can follow and that people who love this dish would recognise:
 - Ground it in the sources: keep what most of them agree on (core ingredients, ratios, technique, what reviews praise). Where they differ, pick the first source's choice or the one that fits the cook's ask.
 - Write it in your own words and your own order of steps. Never copy a source's sentences. The title is plain and appetising, never a site's name.
+- Name each ingredient plainly, as a shop label would ("vegetable oil", "xylitol-free peanut butter"). Never write in a name what it is not or what it leaves out.
 - Follow the cook's ask and answers over the sources (servings, diet, time, no oven…).
 - When there are no sources, write the classic home version yourself.
 ${MEASUREMENT_RULES}
@@ -51,7 +60,7 @@ const BABY_RULES = `THIS IS FOOD FOR A BABY. Unless the ask gives an age of 1 ye
 function petRules(pet: PetKey): string {
   const name = pet === 'dog' ? 'a dog' : 'a cat';
   const extra = pet === 'cat' ? ' No dairy.' : '';
-  return `THIS IS A HOMEMADE TREAT FOR ${name.toUpperCase()}, never food for people. Use no chocolate, cocoa, coffee, onion, garlic, leek, chives, grapes, raisins, macadamia nuts, xylitol or other sweeteners, alcohol, avocado, nutmeg, or salt added.${extra} Use stock only if it says "no onion or garlic". Keep it simple: a small treat, not a meal. Give it no diet tags. Say in the title who it is for. The last step says: "A small treat, not a meal. Check each ingredient is right for your ${pet}."`;
+  return `THIS IS A HOMEMADE TREAT FOR ${name.toUpperCase()}, never food for people. Use no chocolate, cocoa, coffee, onion, garlic, leek, chives, grapes, raisins, macadamia nuts, xylitol or other sweeteners, alcohol, avocado, nutmeg, or salt added.${extra} Use stock only if it says "no onion or garlic". Name each ingredient plainly, the way a label says it ("xylitol-free peanut butter", "unsalted chicken stock with no onion or garlic"), and never list in a name the foods it leaves out. Keep it simple: a small treat, not a meal. Give it no diet tags. Say in the title who it is for. The last step says: "A small treat, not a meal. Check each ingredient is right for your ${pet}."`;
 }
 
 export type WriteAskInput = {
@@ -123,7 +132,7 @@ export function isWholeRecipe(r: LlmRecipe): boolean {
  * A treat: any food on the pet's list. People: an allergen from the avoid list that the ask didn't name.
  */
 export function recipeProblem(recipe: LlmRecipe, brief: AskBrief, kitchen: AskKitchen, ask: string): string | null {
-  const names = recipe.ingredients.map((i) => i.name);
+  const names = recipe.ingredients.map((i) => withoutWhatItIsNot(i.name));
   if (brief.eater === 'dog' || brief.eater === 'cat') {
     const bad = findPetFoods(names, brief.eater).flatMap((hit) => hit.ingredients);
     const label = findLabelsToCheck(names);
@@ -133,6 +142,15 @@ export function recipeProblem(recipe: LlmRecipe, brief: AskBrief, kitchen: AskKi
   if (brief.eater !== 'people') return null;
   const added = [...new Set(findAvoidMatches(names, notAskedFor(kitchen.avoid, ask)).allergies.flatMap((hit) => hit.ingredients))];
   return added.length ? `the cook is allergic and didn't ask for these; leave them out or swap them: ${added.join(', ')}` : null;
+}
+
+/**
+ * An ingredient name without what it says it isn't: "vegetable oil, not peanut oil" is vegetable oil, and "peanut butter
+ * with no xylitol or birch sugar" is peanut butter. The word lists already read "xylitol-free" and "without", but not a
+ * list after "no" or "not" (the writer check of 18 Dec 2026 flagged both). Only the words after the negation go.
+ */
+export function withoutWhatItIsNot(name: string): string {
+  return name.replace(/(?:^|[\s,;(])(?:with no|not|no|without|instead of|rather than|free of|ללא|בלי|לא|במקום)\s.*$/iu, '').replace(/[\s,;(]+$/u, '') || name;
 }
 
 /** The cook's allergies minus the ones the ask itself names ("peanut butter cookies" from a peanut allergy). */
@@ -190,7 +208,7 @@ async function writeOnce(input: WriteAskInput, timeoutMs: number): Promise<{ rec
     parts: [{ text: writeMessage(input) }],
     responseSchema: RECIPE_SCHEMA,
     timeoutMs,
-    attemptTimeoutMs: Math.round(timeoutMs * 0.6),
+    attemptTimeoutMs: Math.min(FIRST_MODEL_MS, Math.round(timeoutMs * 0.75)),
     maxOutputTokens: 6_144,
     context: 'askWrite.ts: writeAskRecipe',
   });
@@ -205,7 +223,7 @@ export async function writeAskRecipe(input: WriteAskInput): Promise<WriteAskResu
   if (!problem || input.noRetry) return { recipe: first.recipe, usages: [first.usage], problem, retried: false };
 
   try {
-    const second = await writeOnce({ ...input, fix: problem }, WRITE_TIMEOUT_MS);
+    const second = await writeOnce({ ...input, fix: problem }, FIX_TIMEOUT_MS);
     if (isWholeRecipe(second.recipe)) {
       return {
         recipe: second.recipe,

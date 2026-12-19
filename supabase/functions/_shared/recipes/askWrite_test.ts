@@ -4,7 +4,7 @@ import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import { askKitchenFrom } from './askKitchen.ts';
 import { sanitizeReading } from './askRead.ts';
 import type { Source } from './askSearch.ts';
-import { copyOverlap, notAskedFor, recipeProblem, writeMessage, writeSystemPrompt } from './askWrite.ts';
+import { copyOverlap, notAskedFor, recipeProblem, withoutWhatItIsNot, writeMessage, writeSystemPrompt } from './askWrite.ts';
 
 const brief = (fields: Record<string, unknown> = {}) => sanitizeReading({ verdict: 'recipe', dish: 'Pad thai', ...fields }).brief;
 
@@ -55,4 +55,16 @@ Deno.test('copy overlap counts shared 8-word runs in the steps against the close
   assertEquals(copyOverlap(recipe(['oil'], [steps]), [source]), 1);
   assertEquals(copyOverlap(recipe(['oil'], ['Warm some oil, then soften the onion slowly until golden.']), [source]), 0);
   assertEquals(copyOverlap(recipe(['oil'], ['Short.']), [source]), 0);
+});
+
+Deno.test('what a name says it is not is never a problem, what it is still is', () => {
+  assertEquals(withoutWhatItIsNot('vegetable oil, not peanut oil'), 'vegetable oil');
+  assertEquals(withoutWhatItIsNot('plain peanut butter made only with peanuts, with no xylitol or birch sugar'), 'plain peanut butter made only with peanuts');
+  assertEquals(withoutWhatItIsNot('שמן צמחי, לא שמן בוטנים'), 'שמן צמחי');
+  assertEquals(withoutWhatItIsNot('noodles'), 'noodles');
+  assertEquals(withoutWhatItIsNot('peanuts (not too many)'), 'peanuts');
+  assertEquals(recipeProblem(recipe(['rice noodles', 'vegetable oil, not peanut oil']), brief(), peanutCook, 'pad thai'), null);
+  const dog = brief({ eater: 'dog' });
+  assertEquals(recipeProblem(recipe(['peanut butter with no xylitol or birch sugar', 'oat flour']), dog, peanutCook, 'dog treats'), null);
+  assert(recipeProblem(recipe(['garlic, not too much']), dog, peanutCook, 'dog treats')?.includes('garlic'));
 });

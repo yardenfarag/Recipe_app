@@ -56,7 +56,9 @@ export type AskReading = {
 
 export const MAX_ASK_CHARS = 500;
 
-const READ_TIMEOUT_MS = 8_000;
+/** Luna answers in about 1 s (p95 1.5 s); Haiku, the fallback, needs up to about 5.4 s, so it gets 8. */
+const READ_TIMEOUT_MS = 12_000;
+const FIRST_READ_MS = 4_000;
 const MAX_SERVINGS = 50;
 const MAX_MINUTES = 24 * 60;
 
@@ -208,7 +210,7 @@ export async function readAsk(input: ReadAskInput): Promise<{ reading: AskReadin
     parts: [{ text: readMessage(input) }],
     responseSchema: READ_SCHEMA,
     timeoutMs: READ_TIMEOUT_MS,
-    attemptTimeoutMs: READ_TIMEOUT_MS / 2,
+    attemptTimeoutMs: FIRST_READ_MS,
     maxOutputTokens: 900,
     context: 'askRead.ts: readAsk',
   });
