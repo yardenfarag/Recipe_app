@@ -69,7 +69,12 @@ export function AskPanel() {
             ) : (
               <span className="text-sm text-muted">{t("ask.free")}</span>
             )}
-            <Button type="submit" size="lg" trackId="ask.panel.start" disabled={!text.trim() || tooLong || busy} className="ms-auto">
+            {tooLong ? (
+              <Button variant="secondary" trackId="ask.panel.import_long" disabled={busy} onClick={() => flow.importLong(text)}>
+                {t("ask.importText")}
+              </Button>
+            ) : null}
+            <Button type="submit" size="lg" trackId="ask.panel.start" disabled={!text.trim() || tooLong || busy} className={tooLong ? undefined : "ms-auto"}>
               {t("ask.submit")}
               <ArrowRight aria-hidden className="h-4 w-4 rtl:rotate-180" />
             </Button>

@@ -42,6 +42,8 @@ export function useAsk() {
   const { quota } = useCreditBalance();
   const [state, setState] = useState<AskState>({ phase: "idle" });
   const ask = useRef("");
+  /** The whole text, for the import: an ask is cut at 500 characters, a pasted recipe isn't. */
+  const pasted = useRef("");
   const running = useRef(false);
   const started = useRef(0);
 
@@ -109,6 +111,7 @@ export function useAsk() {
       const clean = cleanAsk(text);
       if (!clean) return;
       ask.current = clean;
+      pasted.current = text.trim();
       if (askIsLink(clean)) {
         setState({ phase: "stopped", stop: { kind: "link", url: clean } });
         return;
@@ -139,9 +142,9 @@ export function useAsk() {
     if (running.current) return;
     running.current = true;
     setState({ phase: "working", step: "write", importing: true });
-    const key = textRequestKey(ask.current);
+    const key = textRequestKey(pasted.current || ask.current);
     try {
-      const result = await extractRecipeFromText(webExtractionContext, ask.current);
+      const result = await extractRecipeFromText(webExtractionContext, pasted.current || ask.current);
       const outcome = snapOutcome(result, false);
       if (outcome.kind === "preview") {
         await openRecipe(result, key, "extract");
@@ -162,8 +165,18 @@ export function useAsk() {
     if (!running.current) setState({ phase: "idle" });
   }, []);
 
+  /** Text over the ask's limit is a pasted recipe: it goes to the import whole, with no reading. */
+  const importLong = useCallback(
+    (text: string) => {
+      ask.current = cleanAsk(text);
+      pasted.current = text.trim();
+      void importText();
+    },
+    [importText],
+  );
+
   /** The same ask again, with the same request id: never charged twice. */
   const retry = useCallback(() => void send(), [send]);
 
-  return { state, start, answer, importLink, importText, retry, reset };
+  return { state, start, answer, importLink, importText, importLong, retry, reset };
 }

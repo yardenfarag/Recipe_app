@@ -94,6 +94,11 @@ export default function AskScreen() {
                       : t('ask.counter', { count: length, max: MAX_ASK_CHARS })
                     : t('ask.free')}
                 </Text>
+                {tooLong ? (
+                  <Button trackId="ask.panel.import_long" variant="secondary" fullWidth disabled={busy} onPress={() => flow.importLong(text)}>
+                    {t('ask.importText')}
+                  </Button>
+                ) : null}
                 <Button
                   trackId="ask.panel.start"
                   size="lg"
