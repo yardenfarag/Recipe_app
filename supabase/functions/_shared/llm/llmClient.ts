@@ -180,8 +180,10 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // Ask Pinch's recipe, written from the best-rated web versions. Starts as invent_text, which wrote the demo's
   // recipes; no writer bake-off yet (docs/plan/ask-pinch-v1-assumptions.md §2).
   ask_write: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
-  // Pinchat (PIN-245, ADR 046). The answer is streamed (llmStream.ts). PICKED_BY_EVAL
-  recipe_chat_answer: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // Pinchat (PIN-245, ADR 046). The answer is streamed (llmStream.ts). Terra is the only model that passed all 110
+  // cases (eval/results/recipe-chat.md); Luna missed two critical ones and is the closest that runs without
+  // reasoning. Haiku failed five critical cases, so it is not here.
+  recipe_chat_answer: { model: TERRA, fallbacks: [LUNA], reasoning: 'none' },
   // Sorts the question and the photo beside the answer: the food check's model, which reads photos fast.
   recipe_chat_check: { model: MISTRAL_SMALL, fallbacks: [INKLING_MINI], reasoning: 'none' },
   // A few suggested questions per recipe, written once and kept.

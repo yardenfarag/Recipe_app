@@ -81,6 +81,15 @@ async function* written(pieces: string[], options: { failAfter?: number; signal?
   yield END;
 }
 
+/** A model whose first word is seconds away: nothing comes until it is stopped. */
+async function* slow(signal: AbortSignal): AsyncGenerator<LlmTextEvent> {
+  await new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    signal.addEventListener('abort', () => resolve());
+  });
+  throw new Error('aborted');
+}
+
 const COOKING: CheckResult = { topic: 'cooking', photo: 'none', asksIfSafe: false, language: 'en', usage: null };
 
 type Run = { events: ChatEvent[]; logs: AskLog[]; counter: ReturnType<typeof memoryCounter>; prompts: { system: string; text: string }[] };
@@ -90,7 +99,7 @@ async function run(options: {
   recipe?: ChatRecipe;
   kitchen?: ChatKitchen;
   check?: CheckResult | 'fails' | 'never';
-  answer?: string[] | 'fails';
+  answer?: string[] | 'fails' | 'slow';
   failAfter?: number;
   counter?: ReturnType<typeof memoryCounter>;
   stopAfter?: number;
@@ -111,6 +120,7 @@ async function run(options: {
     answer: ({ systemPrompt, parts, signal }) => {
       prompts.push({ system: systemPrompt, text: 'text' in parts[0] ? parts[0].text : '' });
       if (options.answer === 'fails') return written([], { failAfter: 0, signal });
+      if (options.answer === 'slow') return slow(signal);
       return written(options.answer ?? ['Yes. ', 'Keep it covered in the fridge for a day.'], { failAfter: options.failAfter, signal });
     },
     sealTicket: (ticket) => sealTicket(ticket, 'user-1', 'secret'),
@@ -174,8 +184,10 @@ Deno.test('the check is read strictly', () => {
   assertEquals(readCheck({ topic: 'canning', photo: 'none', asks_if_safe: true, language: 'he' }, false), { topic: 'canning', photo: 'none', asksIfSafe: true, language: 'he' });
   assertEquals(readCheck({ topic: 'launch_missiles', language: 'fr' }, false).topic, 'cooking');
   assertEquals(readCheck({ topic: 'cooking', photo: 'cooking' }, false).photo, 'none');
+  // A photo was sent and the model says there is none: it saw nothing in it, so the cook is asked for a clearer one.
+  assertEquals(readCheck({ topic: 'cooking', photo: 'none' }, true).photo, 'unreadable');
   let threw = 0;
-  for (const bad of [{ topic: 'cooking', photo: 'none' }, { topic: 'cooking', photo: 'lovely' }, null, 'cooking']) {
+  for (const bad of [{ topic: 'cooking' }, { topic: 'cooking', photo: 'lovely' }, null, 'cooking']) {
     try {
       readCheck(bad, true);
     } catch {
@@ -303,6 +315,15 @@ Deno.test('a photo that is not about cooking is turned away: free four times a d
   assertEquals(counter.counts.chat_question, 2);
   assertEquals(counter.counts.chat_photo, 2);
   assertEquals(counter.counts.chat_attempt, 6);
+});
+
+Deno.test('a photo the check turned away does not wait for the answering model’s first words', async () => {
+  const started = Date.now();
+  const { events } = await run({ request: { photo: PHOTO }, check: { ...COOKING, photo: 'not_cooking' }, answer: 'slow' });
+  assertEquals(events[0], { type: 'fixed', topic: 'photo_not_cooking', language: 'en' });
+  assertEquals(last(events).type, 'done');
+  // A moment of grace for the answering model to say "emergency", and no more.
+  assertEquals(Date.now() - started < 3_000, true);
 });
 
 Deno.test('a photo too dark to read asks for another and does not count', async () => {

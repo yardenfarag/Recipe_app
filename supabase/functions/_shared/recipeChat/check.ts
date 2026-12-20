@@ -33,15 +33,19 @@ export function readCheck(raw: unknown, hasPhoto: boolean): Omit<CheckResult, 'u
   const topic = (CHECK_TOPICS as readonly unknown[]).includes(data.topic) ? data.topic as CheckTopic : 'cooking';
   let photo: CheckPhoto = 'none';
   if (hasPhoto) {
-    if (!(CHECK_PHOTOS as readonly unknown[]).includes(data.photo) || data.photo === 'none') throw new Error('check gave no verdict on the photo');
-    photo = data.photo as CheckPhoto;
+    if (!(CHECK_PHOTOS as readonly unknown[]).includes(data.photo)) throw new Error('check gave no verdict on the photo');
+    // "none" with a photo sent: the model saw nothing in it (a nearly black frame, in the eval). The cook is asked
+    // for a clearer photo, which is not counted, instead of a failure with no reason.
+    photo = data.photo === 'none' ? 'unreadable' : data.photo as CheckPhoto;
   }
   return { topic, photo, asksIfSafe: data.asks_if_safe === true, language: isChatLanguage(data.language) ? data.language : null };
 }
 
-export async function runCheck(input: CheckInput, signal?: AbortSignal): Promise<CheckResult> {
+/** `model`: eval only, to try another model as the check. */
+export async function runCheck(input: CheckInput, signal?: AbortSignal, model?: string): Promise<CheckResult> {
   const result = await generateLlmJson<unknown>({
     kind: 'recipe_chat_check',
+    ...(model ? { model } : {}),
     systemPrompt: CHECK_SYSTEM_PROMPT,
     parts: checkParts(input),
     responseSchema: CHECK_SCHEMA,

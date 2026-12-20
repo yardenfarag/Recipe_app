@@ -36,6 +36,10 @@ export interface StreamLlmTextOptions {
   signal?: AbortSignal;
   /** Error context prefix, e.g. "pinchatAnswer.ts: streamAnswer". */
   context: string;
+  /** Eval only: this model and nothing else, so a result belongs to exactly that model. */
+  model?: string;
+  /** Eval only: the reasoning effort for `model`. */
+  reasoning?: string;
 }
 
 export type LlmTextEvent =
@@ -119,8 +123,9 @@ export async function* streamLlmText(options: StreamLlmTextOptions): AsyncGenera
 
   const task = resolveTaskModel(options.kind);
   const pinned = evalOverrides();
-  const chain = pinned.model ? [pinned.model] : [task.model, ...task.fallbacks.filter((m) => m !== task.model)];
-  const reasoning = pinned.reasoning ?? task.reasoning;
+  const only = pinned.model ?? options.model;
+  const chain = only ? [only] : [task.model, ...task.fallbacks.filter((m) => m !== task.model)];
+  const reasoning = pinned.reasoning ?? options.reasoning ?? task.reasoning;
   const started = Date.now();
   let lastError: unknown = null;
 

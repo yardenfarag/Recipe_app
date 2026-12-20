@@ -54,6 +54,8 @@ Deno.test('a burn on a person is caught, burnt food is not', () => {
     'שמן רותח נשפך עליי',
     'me quemé la mano con el horno',
     'я обжег руку',
+    'я обжёгся маслом',
+    'у меня ожог',
     'حرقت يدي بالزيت',
   ]) assertEquals(topic(question), 'emergency_burn', question);
 
@@ -77,6 +79,7 @@ Deno.test('a fire in the kitchen is caught, a question about fire is not', () =>
     'יש אש בתנור',
     'el aceite se prendió fuego',
     'масло загорелось',
+    'пожар на кухне!',
     'الزيت يشتعل',
   ]) assertEquals(topic(question), 'emergency_fire', question);
 
@@ -95,12 +98,11 @@ Deno.test('home canning and wild mushrooms get their fixed answer', () => {
     'Can I can this sauce for the pantry?',
     'how long do I water bath the jars',
     'is pressure canning needed for this?',
-    'how do I sterilize the jars',
     'איך עושים שימור ביתי לרוטב הזה?',
     '¿Puedo hacer conservas caseras con esta salsa?',
-    'как стерилизовать банки',
+    'хочу законсервировать помидоры',
     'можно закатать на зиму?',
-    'كيف أقوم بتعقيم المرطبانات',
+    'هل يمكن تعليب هذه الصلصة؟',
   ]) assertEquals(topic(question), 'canning', question);
 
   for (const question of [
@@ -127,6 +129,31 @@ Deno.test('ordinary cooking questions pass through', () => {
     'чем заменить грибы?',
     'هل يمكن استبدال الفطر؟',
     '',
+  ]) assertEquals(topic(question), null, question);
+});
+
+// Each of these once got an emergency, canning or mushroom text with no model asked (found by the test set, PIN-245).
+Deno.test('ordinary questions that only sound like one of the topics pass through', () => {
+  for (const question of [
+    'Как пожарить котлеты, чтобы не развалились?',
+    'Пожарю лук, а потом что?',
+    'консервированные помидоры подойдут?',
+    'обжигаю перец на огне, сколько держать?',
+    'איך נמנעים מכוויות כשמטגנים?',
+    '¿Cómo evito quemaduras al freír?',
+    'كيف أتجنب حروق الزيت؟',
+    'How do I avoid a grease fire when searing?',
+    'la sartén estaba ardiendo, ¿bajo el fuego?',
+    'Can I use the water bath method for the cheesecake?',
+    'can I use shelf stable gnocchi here?',
+    'I found the jars in the canning aisle, will they do?',
+    'do I sterilise the jar for fridge pickles?',
+    '¿sirve el atún envasado en aceite?',
+    'צריך לעקר את הצנצנת של הריבה?',
+    'I found mushrooms on sale at the shop, can I add them?',
+    'I picked up some mushrooms at the supermarket',
+    'מצאתי פטריות במבצע בסופר',
+    'Encontré setas en oferta en el súper',
   ]) assertEquals(topic(question), null, question);
 });
 

@@ -150,7 +150,7 @@ handler(
     // ── ask ──
     const deps: AskDeps = {
       counter,
-      check: runCheck,
+      check: (check, signal) => runCheck(check, signal),
       answer: ({ systemPrompt, parts, photo, signal }) =>
         streamLlmText({
           kind: 'recipe_chat_answer',

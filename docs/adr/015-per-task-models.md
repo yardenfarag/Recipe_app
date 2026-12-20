@@ -24,7 +24,7 @@ Two production facts shaped the design. OpenRouter rejects the whole request whe
 | `video`, `invent_video` | `google/gemini-3.5-flash` | `qwen/qwen3.8-omni-flash` | low |
 | `ask_read` (Ask Pinch reading, ADR 045) | `openai/gpt-6-luna` | `anthropic/claude-haiku-5.5` | none |
 | `ask_write` (Ask Pinch recipe, PIN-65) | `openai/gpt-6.1-sol` | `openai/gpt-6-luna` | low |
-| `recipe_chat_answer` (Pinchat's answer, streamed, ADR 046) | `openai/gpt-6-luna` | `anthropic/claude-haiku-5.5` | none |
+| `recipe_chat_answer` (Pinchat's answer, streamed, ADR 046) | `openai/gpt-6.1-terra` | `openai/gpt-6-luna` | none |
 | `recipe_chat_check` (Pinchat's check of the question and photo, ADR 046) | `mistralai/mistral-small-2603` | `thinkingmachines/inkling-2-mini` | none |
 | `recipe_chat_suggest` (Pinchat's suggested questions, ADR 046) | `openai/gpt-6-luna` | `anthropic/claude-haiku-5.5` | none |
 

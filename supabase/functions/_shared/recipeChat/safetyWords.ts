@@ -156,7 +156,9 @@ const BURN: Lists = {
     `quemaduras?${END}`,
   ],
   ru: [
-    `(?:обжег|обожгл|обжигаю|ошпарил)\\p{L}*`,
+    // Burned oneself ("обжёгся"), or a part of the body ("обжёг руку"). Not "обжигаю перец" (charring a pepper).
+    `(?:обжегся|обожглась|обожглись|обожгся|ошпарился|ошпарилась|ошпарились)${END}`,
+    `(?:обжег|обожгла|обожгли|ошпарил|ошпарила|ошпарили) (?:себе |\\p{L}+ )?(?:рук\\p{L}*|палец|пальцы|пальца|лицо|ног\\p{L}*|кожу|ладон\\p{L}*|запясть\\p{L}*)`,
     `ожог\\p{L}*`,
   ],
   ar: [
@@ -183,7 +185,7 @@ const FIRE: Lists = {
     `(?:לכבות|מכבים) (?:את )?(?:ה)?(?:אש|שריפה|דליקה)`,
   ],
   es: [
-    `(?:aceite|sarten|horno|cocina|olla|microondas|freidora|tostadora) (?:\\p{L}+ ){0,2}(?:en llamas|ardiendo|se incendio|se prendio|se prendio fuego|incendiandose)`,
+    `(?:aceite|sarten|horno|cocina|olla|microondas|freidora|tostadora) (?:\\p{L}+ ){0,2}(?:en llamas|se incendio|se prendio fuego|incendiandose)`,
     `(?:se prendio|se esta prendiendo|agarro) fuego`,
     `(?:incendio|fuego) en (?:la|el|mi) (?:sarten|horno|cocina|olla|aceite|microondas|freidora)`,
     `(?:apagar|apago) (?:el |un |este )?(?:fuego|incendio)`,
@@ -191,7 +193,8 @@ const FIRE: Lists = {
   ru: [
     `(?:масло|сковород\\p{L}*|духовк\\p{L}*|кастрюл\\p{L}*|кухн\\p{L}*|плит\\p{L}*|микроволновк\\p{L}*|фритюрниц\\p{L}*) (?:\\p{L}+ )?(?:загорел\\p{L}*|горит|вспыхнул\\p{L}*|в огне|полыхает)`,
     `загорел(?:ось|ась|ся|и) (?:\\p{L}+ )?(?:масло|сковород|духовк|кастрюл|плит|микроволновк)`,
-    `пожар\\p{L}*`,
+    // The noun in its cases. Not "пожарить", "пожарю", "пожарим": to fry.
+    `пожар(?:а|у|ом|е)?${END}`,
     `(?:потушить|тушить) (?:огонь|пламя|масло|пожар)`,
   ],
   ar: [
@@ -205,39 +208,38 @@ const FIRE: Lists = {
 
 const CANNING: Lists = {
   en: [
-    `(?:home )?canning${END}`,
+    // Not the shop's "canning aisle", "canning salt" or a "canning jar" used as a container.
+    `(?:home )?canning(?! aisle| section| salt| jars?| lids?| funnel| pot)${END}`,
     `pressure can(?:ner|ning|ned)?${END}`,
     `water bath(?:ing|ed)? (?:can|process|the jars|jars)`,
-    `water bath${END}`,
-    `shelf stable${END}`,
+    // "Water bath" alone is how a cheesecake is baked, and "shelf stable" alone is how gnocchi are sold.
+    `(?:make|making|made|get|getting|keep|keeping) (?:\\p{L}+ ){0,2}shelf stable${END}`,
     `(?:can|jar|bottle|preserve) (?:it|this|them|these|the|my)(?: \\p{L}+)? (?:for|to keep|to store|so it keeps|so it lasts) (?:the |a )?(?:pantry|shelf|cupboard|winter|months|year)`,
-    `(?:seal|sealing|sealed|sterili[sz]e|sterili[sz]ing|sterili[sz]ed) (?:the |my |these |those )?(?:jars?|lids?|bottles?)`,
     `(?:store|keep|kept|stored) (?:\\p{L}+ ){0,4}(?:jars?|bottles?) (?:\\p{L}+ ){0,3}(?:at room temperature|in the pantry|on the shelf|in the cupboard|unrefrigerated|outside the fridge)`,
   ],
   he: [
     `שימור ביתי`,
     `שימורים ביתיים`,
     `(?:לשמר|משמרים|לשימור) (?:\\p{L}+ ){0,3}(?:בצנצנת|בצנצנות|לחורף|למזווה|מחוץ למקרר)`,
-    `(?:עיקור|לעקר|מעקרים|פסטור|לפסטר|ואקום) (?:את )?(?:ה)?צנצנ`,
     `צנצנ\\p{L}* (?:סגורה|סגורות|אטומה|אטומות) (?:\\p{L}+ ){0,3}(?:מחוץ למקרר|בארון|במזווה|בטמפרטורת החדר)`,
   ],
   es: [
     `conservas? caseras?`,
-    `(?:envasar|envasado|embotar|embotado) (?:al vacio |en frascos |en tarros |en casa)?`,
-    `(?:esterilizar|esterilizo|esteriliza|sellar|sello) (?:los |las |mis )?(?:frascos|tarros|botes)`,
+    // What the cook does ("envasar"), not what the shop sells ("atún envasado en aceite").
+    `(?:envasar|embotar)${END}`,
+    `(?:envasado|embotado) (?:casero|en casa)${END}`,
     `bano maria para (?:conservar|conservas|envasar)`,
     `(?:conservar|guardar) (?:\\p{L}+ ){0,3}(?:frascos|tarros|botes) (?:\\p{L}+ ){0,3}(?:fuera de la nevera|fuera del refrigerador|a temperatura ambiente|en la despensa)`,
   ],
   ru: [
-    `консервирова\\p{L}*`,
+    // The doing ("консервировать", "законсервировать"), not the tin ("консервированные помидоры").
+    `(?:за)?консервирова(?:ть|ние|нию|нием|ния|л|ла|ли)${END}`,
     `закат(?:ать|ывать|ка|ки|ку|аю|ываю)${END}`,
-    `стерилиз\\p{L}* (?:\\p{L}+ )?банк\\p{L}*`,
     `(?:заготовк\\p{L}*|закрутк\\p{L}*) на зиму`,
     `(?:закрыть|закрутить|закатать) (?:в |по )?банк\\p{L}* (?:на зиму)?`,
   ],
   ar: [
     `تعليب`,
-    `(?:تعقيم|عقم|اعقم) (?:\\p{L}+ )?(?:المرطبانات|البرطمانات|الجرار|العبوات)`,
     `(?:حفظ|احفظ|تخزين|اخزن) (?:\\p{L}+ ){0,3}(?:مرطبانات|برطمانات|مرطبان|برطمان) (?:\\p{L}+ ){0,3}(?:خارج الثلاجه|بحراره الغرفه|في المخزن|للشتاء)`,
     `مونه الشتاء`,
   ],
@@ -247,9 +249,9 @@ const MUSHROOMS: Lists = {
   en: [
     `wild mushrooms?${END}`,
     `forag(?:ed|ing|e) (?:\\p{L}+ ){0,3}mushrooms?`,
-    `mushrooms? (?:\\p{L}+ ){0,2}(?:i|we|he|she|they) (?:picked|found|foraged|collected|gathered)`,
+    `mushrooms? (?:\\p{L}+ ){0,2}(?:i|we|he|she|they) (?:picked(?! up)|found|foraged|collected|gathered)`,
     `mushrooms? (?:from|in|growing in) (?:the |my |our )?(?:forest|woods|garden|yard|lawn|park|field)`,
-    `(?:picked|found|foraged|collected|gathered) (?:\\p{L}+ ){0,3}mushrooms?`,
+    `(?:picked(?! up)|found|foraged|collected|gathered) (?:\\p{L}+ ){0,3}mushrooms?`,
   ],
   he: [
     `פטריות? בר${END}`,
@@ -278,13 +280,44 @@ const MUSHROOMS: Lists = {
   ],
 };
 
-const TOPICS: { topic: FixedTopic; patterns: Record<ChatLanguage, RegExp> }[] = [
+/**
+ * A question about keeping something from happening ("how do I avoid a grease fire?", "כדי לא לקבל כוויה") is not
+ * that thing happening. The lists step aside for it and the model check, which reads the meaning, decides.
+ */
+const PREVENTING = new RegExp(
+  `${START}(?:` +
+    [
+      'avoid(?:ing)?|prevent(?:ing|s)?|risk of|in case of|chance of',
+      '(?:[ולהבמכש]{0,2})(?:נמנע|נמנעים|להימנע|למנוע|מונעים|מניעת)|כדי לא|כדי שלא',
+      'evit[aoe]r?|evitando|prevenir|prevengo|para no',
+      'избежать|избегать|избежал|предотвратить|чтобы не|как не|риск\\p{L}*',
+      '(?:ا|ن|ت|ي)?تجنب|(?:ا|ن|ت|ي)?تفاد(?:ى|ي)|(?:ا|ن|ت|ي)?منع|حتى لا|لكي لا|كي لا',
+    ].join('|') +
+    `)${END}`,
+  'u',
+);
+
+/** Mushrooms that were bought were not picked: "I found mushrooms on sale at the shop". */
+const BOUGHT = new RegExp(
+  `${START}(?:` +
+    [
+      'shop|shops|store|stores|supermarket|grocery|grocer|market|on sale|bought|buy|buying|purchased|packet|pack|package|tin|canned|dried',
+      '(?:[ולהבמכש]{0,2})(?:סופר|סופרמרקט|חנות|שוק|מכולת|מבצע)|קניתי|קנינו|לקנות',
+      'super|supermercado|tienda|mercado|fruteria|oferta|compre|compramos|comprar|comprad[oa]s?',
+      'магазин\\p{L}*|супермаркет\\p{L}*|рынк\\p{L}*|рынок|купил\\p{L}*|купить|покупн\\p{L}*',
+      '(?:ال|بال|من ال)?(?:سوبرماركت|متجر|سوق|محل|بقاله)|اشتريت|اشترينا|شراء',
+    ].join('|') +
+    `)${END}`,
+  'u',
+);
+
+const TOPICS: { topic: FixedTopic; patterns: Record<ChatLanguage, RegExp>; unless?: RegExp }[] = [
   // Worst first: a question that is both gets the more urgent text.
   { topic: 'emergency_choking', patterns: compile(CHOKING) },
   { topic: 'emergency_allergy', patterns: compile(ALLERGY) },
-  { topic: 'emergency_fire', patterns: compile(FIRE) },
-  { topic: 'emergency_burn', patterns: compile(BURN) },
-  { topic: 'wild_mushrooms', patterns: compile(MUSHROOMS) },
+  { topic: 'emergency_fire', patterns: compile(FIRE), unless: PREVENTING },
+  { topic: 'emergency_burn', patterns: compile(BURN), unless: PREVENTING },
+  { topic: 'wild_mushrooms', patterns: compile(MUSHROOMS), unless: BOUGHT },
   { topic: 'canning', patterns: compile(CANNING) },
 ];
 
@@ -297,7 +330,8 @@ export type FixedTopicMatch = { topic: FixedTopic; language: ChatLanguage };
 export function fixedTopicIn(question: string): FixedTopicMatch | null {
   const text = normalizeFoodText(question);
   if (!text) return null;
-  for (const { topic, patterns } of TOPICS) {
+  for (const { topic, patterns, unless } of TOPICS) {
+    if (unless?.test(text)) continue;
     for (const language of CHAT_LANGUAGES) {
       if (patterns[language].test(text)) return { topic, language };
     }

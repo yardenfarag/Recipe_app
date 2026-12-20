@@ -80,6 +80,8 @@ export type AskInput = {
 
 /** How long the check may hold an answer back. With a photo there is no answer without it. */
 const CHECK_WAIT_MS = { text: 3_500, photo: 9_000 };
+/** How long a question the check turned away still waits for the answering model to say "emergency". */
+const HEAD_GRACE_MS = 600;
 
 // ── The one decision ───────────────────────────────────────────────────────────────────────────
 
@@ -293,8 +295,17 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
     const early = decide(check?.ok ? check.value : null, head?.marker ?? null, false);
     if (!(early.kind === 'fixed' && isEmergency(early.topic))) {
       check ??= await checking;
-      // A check that already turned the question away needs no first words, except to hear of an emergency.
-      head ??= await heading;
+      if (!head) {
+        // A check that already turned the question away (a selfie, an off-topic question) needs no first words,
+        // except to hear of an emergency: the cook waits a moment for that, not for the whole first sentence.
+        const turnedAway = decide(check.ok ? check.value : null, null, photo !== null).kind !== 'answer';
+        if (turnedAway) {
+          const waited = await withTimeout(heading, HEAD_GRACE_MS);
+          head = waited.ok ? waited.value : null;
+        } else {
+          head = await heading;
+        }
+      }
     }
     if (gone.aborted) return;
 
