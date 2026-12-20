@@ -213,6 +213,7 @@ export default function HubRecipeScreen() {
         allowAdaptations={false}
         localizedContent={localizedLanguage ? localized : null}
         localizedLanguage={localizedLanguage}
+        chat={{ kind: 'hub', id: card.id }}
       />
     </Screen>
   );

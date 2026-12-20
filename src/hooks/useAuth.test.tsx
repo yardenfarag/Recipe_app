@@ -14,7 +14,11 @@ const h = vi.hoisted(() => ({
   emit: (() => undefined) as (event: string, session: unknown) => void,
   forget: vi.fn(async () => undefined),
   migrate: vi.fn(async () => undefined),
+  forgetChats: vi.fn(),
+  sweepOldChats: vi.fn(),
 }));
+
+vi.mock('@/lib/chat/chatControllers', () => ({ forgetChats: h.forgetChats, sweepOldChats: h.sweepOldChats }));
 
 vi.mock('@/lib/interactionLog', () => ({ logAuth: vi.fn() }));
 vi.mock('@/lib/migrateGuestData', () => ({ migrateGuestDataToSupabase: h.migrate }));
@@ -61,6 +65,9 @@ describe('opening the app', () => {
     await vi.waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.user?.id).toBe('user-1');
     expect(h.forget).not.toHaveBeenCalled();
+    expect(h.forgetChats).not.toHaveBeenCalled();
+    // Still signed in, so only what is older than 24 hours goes.
+    expect(h.sweepOldChats).toHaveBeenCalledOnce();
   });
 
   it('is signed out, with nothing kept, when nobody was signed in', async () => {
@@ -70,6 +77,8 @@ describe('opening the app', () => {
     await vi.waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.user).toBeNull();
     expect(h.forget).toHaveBeenCalled();
+    expect(h.forgetChats).toHaveBeenCalled();
+    expect(h.sweepOldChats).not.toHaveBeenCalled();
   });
 
   it('forgets the saved Library on sign-out', async () => {
@@ -80,5 +89,17 @@ describe('opening the app', () => {
     await act(async () => h.emit('SIGNED_OUT', null));
     expect(result.current.user).toBeNull();
     expect(h.forget).toHaveBeenCalledOnce();
+  });
+
+  it('removes the Pinchat conversations kept on this phone on sign-out (PIN-245)', async () => {
+    h.getSession.mockResolvedValue({ data: { session }, error: null });
+    const { result } = await open();
+    await vi.waitFor(() => expect(result.current.user?.id).toBe('user-1'));
+    expect(h.forgetChats).not.toHaveBeenCalled();
+    // Signed in as the app opens: conversations older than 24 hours go, once, whether or not Pinchat is opened.
+    expect(h.sweepOldChats).toHaveBeenCalledOnce();
+    await act(async () => h.emit('SIGNED_OUT', null));
+    expect(h.forgetChats).toHaveBeenCalledOnce();
+    expect(h.sweepOldChats).toHaveBeenCalledOnce();
   });
 });

@@ -10,6 +10,7 @@ import { AddToCollectionModal } from '@/components/AddToCollectionModal';
 import { AddToPlanSheet } from '@/components/plan/AddToPlanSheet';
 import { AddToShoppingListModal } from '@/components/AddToShoppingListModal';
 import { CookAlongVideoModal } from '@/components/CookAlongVideoModal';
+import { AskChatTile, RecipeChatOverlay, RecipeChatSheet } from '@/components/chat/RecipeChat';
 import { CookMode } from '@/components/CookMode';
 import { CookedNoteModal } from '@/components/CookedNoteModal';
 import { PantryUsedUpOffer } from '@/components/pantry/PantryUsedUpSheet';
@@ -58,6 +59,7 @@ import { Tile, TileBadge } from '@/components/ui/Tile';
 import { KitIcon, Radii, usePhotoColors } from '@/components/ui/tokens';
 import { RecipeReadingWidth } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useChatEnabled } from '@/hooks/useChatEnabled';
 import { useCollections } from '@/hooks/useCollections';
 import type { CookPhoto } from '@/hooks/useCookPhoto';
 import { useHomeNames } from '@/hooks/useHomeNames';
@@ -73,6 +75,8 @@ import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { useAuth } from '@/hooks/useAuth';
 import { announce } from '@/lib/a11y';
+import { safeReturnPath } from '@/lib/authReturnPath';
+import { rememberChatIntent, takeChatIntent } from '@/lib/chat/chatControllers';
 import { toastSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
@@ -118,7 +122,9 @@ import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
 import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
 import { cookCountAfter, cookCountOf } from '@shared/lib/cooks';
 import { isOwnVersion } from '@shared/lib/ownVersion';
+import { isChatLanguage, recipeRefKey, type RecipeRef } from '@shared/lib/recipeChat/types';
 import { recipeCover } from '@shared/lib/recipeCover';
+import { ASSISTANT_NAME } from '@shared/constants/assistant';
 import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
@@ -280,6 +286,11 @@ interface RecipeViewProps {
   fitting?: 'checking' | 'working' | null;
   /** It was, on this visit: the swaps play. */
   fitted?: boolean;
+  /**
+   * Where the server finds this recipe, for Pinchat (PIN-245). Leave out for a recipe that isn't saved anywhere (a
+   * Snap preview, a recipe kept only on this phone): then there is no "Ask" button.
+   */
+  chat?: RecipeRef;
 }
 
 /** Stack header height — used so the side cook-along can fill the rest of a wide screen. */
@@ -332,6 +343,7 @@ export function RecipeView({
   onRevealed,
   fitting = null,
   fitted = false,
+  chat,
 }: RecipeViewProps) {
   const { t, i18n } = useTranslation();
   const checkNotes = recipeNotesIn(recipe, i18n.language);
@@ -441,6 +453,39 @@ export function RecipeView({
   const petAfterRemix = useRef<PetKey | null>(null);
   const [offeringPet, setOfferingPet] = useState(false);
   const [cookModeOpen, setCookModeOpen] = useState(false);
+  // Pinchat (PIN-245): one conversation, in a sheet over the page or in a panel over cook mode. "Ask" shows only
+  // where the server says this visitor has it. A guest who presses it signs up first and comes back to it open.
+  const chatKey = chat ? recipeRefKey(chat) : null;
+  // `chat` is a new object on every render of the screen; `chatKey` names it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const chatRef = useMemo(() => chat ?? null, [chatKey]);
+  const chatEnabled = useChatEnabled(chatRef != null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const signedIn = user != null;
+  const chatReady = chatRef != null && chatEnabled && signedIn;
+  const chatShown = chatOpen && chatReady;
+  const askChat =
+    chatRef && chatEnabled
+      ? () => {
+          if (signedIn) {
+            setChatOpen(true);
+            return;
+          }
+          rememberChatIntent(chatRef);
+          // The sign-up screen would open under cook mode's window.
+          setCookModeOpen(false);
+          const returnTo = safeReturnPath(
+            chatRef.kind === 'hub' ? `/hub/${chatRef.id}` : chatRef.kind === 'share' ? `/s/${chatRef.token}` : null,
+          );
+          router.push({
+            pathname: '/auth',
+            params: { mode: 'signup', reason: 'recipe_chat', ...(returnTo ? { returnTo } : {}) },
+          });
+        }
+      : null;
+  useEffect(() => {
+    if (chatRef && chatReady && takeChatIntent(chatRef)) setChatOpen(true);
+  }, [chatRef, chatReady]);
   /** `afterCook`: opened by "I cooked this", so it offers to add a photo too. */
   const [cookedNote, setCookedNote] = useState<{ afterCook: boolean } | null>(null);
   /** From "Add a photo of yours" until the camera or the library has closed. */
@@ -479,6 +524,7 @@ export function RecipeView({
       translateModalOpen ||
       creditsOpen ||
       cookModeOpen ||
+      chatShown ||
       cookAlongOpen ||
       firstCook !== null ||
       cookedNote !== null ||
@@ -627,6 +673,9 @@ export function RecipeView({
       );
   const unitLanguage = resolveCulinaryLanguage(activeLanguage, appLanguage);
   const textDirection = isRtlRecipeLanguage(contentLanguage) ? 'rtl' : 'ltr';
+  // What Pinchat is told about the page: the language it shows, and the servings when the cook changed them.
+  const chatView = isChatLanguage(contentLanguage) ? contentLanguage : null;
+  const chatServings = servings !== recipe.servings ? servings : null;
   // Steps quote amounts too ("3 tbsp butter") — show them in the chosen system.
   const displayInstructions = useMemo(
     () =>
@@ -1669,7 +1718,7 @@ export function RecipeView({
   }
 
   const startCooking = () => setCookModeOpen(true);
-  const showBar = immersive && (hasSteps || hasIngredients || primaryAction != null);
+  const showBar = immersive && (hasSteps || hasIngredients || primaryAction != null || askChat != null);
   const barIconStyle = { width: 56, height: 56, borderRadius: 16 };
   const contentWidth =
     isMediumUp && !sideCookAlong
@@ -2040,7 +2089,7 @@ export function RecipeView({
                   </View>
                 ) : null}
 
-                {(hasVideo && !hasPicture && !sideCookAlong) || (!immersive && hasSteps) ? (
+                {(hasVideo && !hasPicture && !sideCookAlong) || (!immersive && (hasSteps || askChat != null)) ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {!immersive && hasSteps ? (
                       <Button
@@ -2052,6 +2101,18 @@ export function RecipeView({
                         style={{ flexGrow: 1 }}
                       >
                         {t('web.library.startCooking')}
+                      </Button>
+                    ) : null}
+                    {!immersive && askChat ? (
+                      <Button
+                        variant="outline"
+                        icon="chatbubble-ellipses-outline"
+                        trackId="recipe_chat.open"
+                        accessibilityLabel={t('recipeChat.openLong', { name: ASSISTANT_NAME })}
+                        onPress={askChat}
+                        style={{ flexGrow: 1 }}
+                      >
+                        {t('recipeChat.open', { name: ASSISTANT_NAME })}
                       </Button>
                     ) : null}
                     {hasVideo && !hasPicture && !sideCookAlong ? (
@@ -2519,6 +2580,24 @@ export function RecipeView({
               {t('web.library.startCooking')}
             </Button>
           ) : null}
+          {askChat ? (
+            hasSteps || primaryAction ? (
+              // Named, not only an icon: a new thing nobody would guess from a mark.
+              <AskChatTile onPress={askChat} />
+            ) : (
+              <Button
+                variant="outline"
+                size="lg"
+                icon="chatbubble-ellipses-outline"
+                trackId="recipe_chat.open"
+                accessibilityLabel={t('recipeChat.openLong', { name: ASSISTANT_NAME })}
+                onPress={askChat}
+                style={{ flex: 1 }}
+              >
+                {t('recipeChat.open', { name: ASSISTANT_NAME })}
+              </Button>
+            )
+          ) : null}
           {hasIngredients ? (
             <IconButton
               variant="tile"
@@ -2723,6 +2802,39 @@ export function RecipeView({
                 }
               : undefined
           }
+          chat={
+            askChat
+              ? {
+                  open: chatShown,
+                  onOpen: askChat,
+                  onClose: () => setChatOpen(false),
+                  render: (step) =>
+                    chatRef && chatReady ? (
+                      <RecipeChatOverlay
+                        open={chatShown}
+                        onClose={() => setChatOpen(false)}
+                        recipe={chatRef}
+                        recipeTitle={title}
+                        view={chatView}
+                        servings={chatServings}
+                        step={step}
+                      />
+                    ) : null,
+                }
+              : undefined
+          }
+        />
+      ) : null}
+
+      {/* Mounted with the page, so the conversation (and an answer still being written) outlives the sheet. */}
+      {chatRef && chatReady ? (
+        <RecipeChatSheet
+          open={chatShown && !cookModeOpen}
+          onClose={() => setChatOpen(false)}
+          recipe={chatRef}
+          recipeTitle={title}
+          view={chatView}
+          servings={chatServings}
         />
       ) : null}
 

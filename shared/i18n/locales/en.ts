@@ -2977,6 +2977,7 @@ export default {
     "open": "Ask {{name}}",
     "openLong": "Ask {{name}} about this recipe",
     "openShort": "Ask",
+    "signInReason": "Create a free account to ask {{name}} about this recipe.",
     "panelLabel": "{{name}}: questions about this recipe",
     "onStep": "Step {{current}} of {{total}}",
     "close": "Close {{name}}",

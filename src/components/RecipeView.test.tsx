@@ -5,6 +5,7 @@
  * React Native Testing Library v14: render is async, always await it.
  */
 import { act, render } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,6 +71,10 @@ const h = vi.hoisted(() => {
     cooked: vi.fn(),
     isFirstCookEver: vi.fn(async (_id: string) => false),
     isFirstGuestCookEver: vi.fn(async (_id: string) => false),
+    /** Pinchat (PIN-245): what the server says about this visitor, and the "came back from sign-up" note. */
+    chatEnabled: false,
+    rememberChatIntent: vi.fn(),
+    takeChatIntent: vi.fn((_recipe: unknown) => false),
   };
 });
 
@@ -86,6 +91,16 @@ vi.mock('@/components/plan/AddToPlanSheet', () => ({ AddToPlanSheet: h.standIn('
 vi.mock('@/components/AddToShoppingListModal', () => ({ AddToShoppingListModal: h.standIn('AddToShoppingListModal') }));
 vi.mock('@/components/CookAlongVideoModal', () => ({ CookAlongVideoModal: h.standIn('CookAlongVideoModal') }));
 vi.mock('@/components/CookMode', () => ({ CookMode: h.standIn('CookMode') }));
+vi.mock('@/components/chat/RecipeChat', () => ({
+  AskChatTile: h.standIn('AskChatTile'),
+  RecipeChatOverlay: h.standIn('RecipeChatOverlay'),
+  RecipeChatSheet: h.standIn('RecipeChatSheet'),
+}));
+vi.mock('@/hooks/useChatEnabled', () => ({ useChatEnabled: (wanted: boolean) => wanted && h.chatEnabled }));
+vi.mock('@/lib/chat/chatControllers', () => ({
+  rememberChatIntent: h.rememberChatIntent,
+  takeChatIntent: h.takeChatIntent,
+}));
 vi.mock('@/components/CookedNoteModal', () => ({ CookedNoteModal: h.standIn('CookedNoteModal') }));
 vi.mock('@/components/pantry/PantryUsedUpSheet', () => ({ PantryUsedUpOffer: h.standIn('PantryUsedUpOffer') }));
 vi.mock('@/components/RecipeAppliances', () => ({ RecipeAppliances: h.standIn('RecipeAppliances') }));
@@ -370,6 +385,12 @@ beforeEach(() => {
   h.declined = [];
   h.declinedNotes = [];
   h.user = { id: 'user-1' };
+  h.chatEnabled = false;
+  h.rememberChatIntent.mockClear();
+  h.takeChatIntent.mockReset();
+  h.takeChatIntent.mockReturnValue(false);
+  h.hold.mockClear();
+  vi.mocked(router.push).mockClear();
   h.saveKitchen.mockClear();
   h.askConfirm.mockClear();
   h.askConfirm.mockResolvedValue(true);
@@ -1344,5 +1365,85 @@ describe('RecipeView: a treat for a pet (PIN-243)', () => {
     await openTreat(treat);
     await doing(() => h.seen.CookedNoteModal.onSave('less cream'));
     expect(h.askConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('RecipeView: Pinchat (PIN-245)', () => {
+  const ASK = 'recipe_chat.open';
+  const hub = { kind: 'hub', id: 'card-1' } as const;
+  const openPage = async (props: Props = {}) => {
+    await render(<RecipeView recipe={english} recipeId="r1" chat={hub} {...props} />);
+    await act(async () => {});
+  };
+
+  it('has no button on a recipe the server cannot find (a preview), or where the server says no', async () => {
+    h.chatEnabled = true;
+    await openPage({ chat: undefined });
+    expect(h.buttons[ASK]).toBeUndefined();
+    expect(h.seen.RecipeChatSheet).toBeUndefined();
+
+    h.chatEnabled = false;
+    await openPage();
+    expect(h.buttons[ASK]).toBeUndefined();
+    expect(h.seen.RecipeChatSheet).toBeUndefined();
+  });
+
+  it('opens the sheet over the page, and tells it the language shown and the servings only when changed', async () => {
+    h.chatEnabled = true;
+    await openPage();
+    expect(h.seen.RecipeChatSheet).toMatchObject({ open: false, recipe: hub, recipeTitle: english.title, view: 'en', servings: null });
+
+    await doing(() => h.buttons[ASK]());
+    expect(h.seen.RecipeChatSheet.open).toBe(true);
+    // A recipe still being made theirs doesn't change under the question.
+    expect(h.hold).toHaveBeenLastCalledWith('r1', true);
+
+    await doing(() => h.seen.Stepper.onChange(6));
+    expect(h.seen.RecipeChatSheet.servings).toBe(6);
+
+    await doing(() => h.seen.RecipeChatSheet.onClose());
+    expect(h.seen.RecipeChatSheet.open).toBe(false);
+  });
+
+  it('opens over cook mode, inside its window, with the step, and cook mode stays open', async () => {
+    h.chatEnabled = true;
+    await openPage();
+    await doing(() => h.buttons['recipe.cook_mode.open']());
+    expect(h.seen.CookMode.chat.open).toBe(false);
+
+    await doing(() => h.seen.CookMode.chat.onOpen());
+    expect(h.seen.CookMode.visible).toBe(true);
+    expect(h.seen.CookMode.chat.open).toBe(true);
+    // Not a second window over cook mode's.
+    expect(h.seen.RecipeChatSheet.open).toBe(false);
+    const panel = h.seen.CookMode.chat.render({ current: 2, total: 2 });
+    expect(panel.props).toMatchObject({ open: true, recipe: hub, step: { current: 2, total: 2 } });
+
+    await doing(() => h.seen.CookMode.chat.onClose());
+    expect(h.seen.CookMode.chat.open).toBe(false);
+    expect(h.seen.CookMode.visible).toBe(true);
+  });
+
+  it('sends a guest to sign up, with the way back, and opens nothing', async () => {
+    h.user = null;
+    h.chatEnabled = true;
+    await openPage();
+    expect(h.seen.RecipeChatSheet).toBeUndefined();
+
+    await doing(() => h.buttons[ASK]());
+    expect(h.rememberChatIntent).toHaveBeenCalledWith(hub);
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/auth',
+      params: { mode: 'signup', reason: 'recipe_chat', returnTo: '/hub/card-1' },
+    });
+    expect(h.seen.RecipeChatSheet).toBeUndefined();
+  });
+
+  it('opens by itself for someone who came back from signing up to ask', async () => {
+    h.chatEnabled = true;
+    h.takeChatIntent.mockReturnValueOnce(true);
+    await openPage();
+    expect(h.takeChatIntent).toHaveBeenCalledWith(hub);
+    expect(h.seen.RecipeChatSheet.open).toBe(true);
   });
 });

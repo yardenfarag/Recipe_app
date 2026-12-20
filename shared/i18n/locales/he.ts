@@ -3044,6 +3044,7 @@ export default {
     "open": "לשאול את {{name}}",
     "openLong": "לשאול את {{name}} על המתכון הזה",
     "openShort": "לשאול",
+    "signInReason": "פתחו חשבון חינם כדי לשאול את {{name}} על המתכון הזה.",
     "panelLabel": "{{name}}: שאלות על המתכון הזה",
     "onStep": "שלב {{current}} מתוך {{total}}",
     "close": "לסגור את {{name}}",

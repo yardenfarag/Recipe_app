@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/Text';
 import { useTileStyle } from '@/components/ui/Tile';
 import { Radii } from '@/components/ui/tokens';
 import { AuthCardWidth } from '@/constants/theme';
+import { ASSISTANT_NAME } from '@shared/constants/assistant';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useOnboarding } from '@/hooks/useOnboarding';
@@ -58,6 +59,7 @@ type AuthReason =
   | 'household_invite'
   | 'onboarding'
   | 'edit'
+  | 'recipe_chat'
   | undefined;
 
 function parseMode(value: string | string[] | undefined): Mode {
@@ -75,7 +77,8 @@ function parseReason(value: string | string[] | undefined): AuthReason {
     raw === 'hub_recipe' ||
     raw === 'household_invite' ||
     raw === 'onboarding' ||
-    raw === 'edit'
+    raw === 'edit' ||
+    raw === 'recipe_chat'
   ) {
     return raw;
   }
@@ -427,6 +430,8 @@ export default function AuthScreen() {
               ? t('auth.reasonOnboarding')
             : reason === 'edit'
               ? t('auth.reasonEdit')
+            : reason === 'recipe_chat'
+              ? t('recipeChat.signInReason', { name: ASSISTANT_NAME })
               : mode === 'signup'
               ? t('auth.signupSubtitle')
               : mode === 'forgot'

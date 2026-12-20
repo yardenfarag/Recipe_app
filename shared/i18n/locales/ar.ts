@@ -3245,6 +3245,7 @@ export default {
     "open": "اسأل {{name}}",
     "openLong": "اسأل {{name}} عن هذه الوصفة",
     "openShort": "اسأل",
+    "signInReason": "أنشئ حسابًا مجانيًا لتسأل {{name}} عن هذه الوصفة.",
     "panelLabel": "{{name}}: أسئلة عن هذه الوصفة",
     "onStep": "الخطوة {{current}} من {{total}}",
     "close": "إغلاق {{name}}",

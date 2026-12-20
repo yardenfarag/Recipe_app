@@ -3111,6 +3111,7 @@ export default {
     "open": "Спросить {{name}}",
     "openLong": "Спросить {{name}} об этом рецепте",
     "openShort": "Спросить",
+    "signInReason": "Заведите бесплатный аккаунт, чтобы спросить {{name}} об этом рецепте.",
     "panelLabel": "{{name}}: вопросы об этом рецепте",
     "onStep": "Шаг {{current}} из {{total}}",
     "close": "Закрыть {{name}}",

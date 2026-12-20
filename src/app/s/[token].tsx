@@ -179,6 +179,7 @@ export default function SharedRecipeScreen() {
     <Screen edges={['bottom']}>
       <RecipeView
         recipe={recipe}
+        chat={token?.trim() ? { kind: 'share', token: token.trim() } : undefined}
         topNotice={version ? <SharedVersionNote version={version} /> : null}
         footer={
           <View style={{ marginTop: 8, gap: 10, paddingBottom: 16 }}>

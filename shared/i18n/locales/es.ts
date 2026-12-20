@@ -3044,6 +3044,7 @@ export default {
     "open": "Pregunta a {{name}}",
     "openLong": "Pregunta a {{name}} sobre esta receta",
     "openShort": "Preguntar",
+    "signInReason": "Crea una cuenta gratis para preguntarle a {{name}} sobre esta receta.",
     "panelLabel": "{{name}}: preguntas sobre esta receta",
     "onStep": "Paso {{current}} de {{total}}",
     "close": "Cerrar {{name}}",
