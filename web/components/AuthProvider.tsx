@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { createAuthActivityTracker } from "@shared/lib/authActivity";
 
 import { logAuth, setActivityAuth } from "@/lib/activity/activityLog";
+import { forgetChats } from "@/lib/chat/chatStorage";
 import { getSupabase } from "@/lib/supabase";
 
 interface AuthState {
@@ -50,6 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const activity = authActivity(event, next);
       // A sign-in in another tab reaches this one too; only the tab where it happened logs it.
       if (activity && document.visibilityState !== "hidden") logAuth(activity.name, activity.properties);
+      // Signed out here, in another tab, or by a session that ended: the Pinchat conversations go (PIN-245).
+      if (event === "SIGNED_OUT") forgetChats();
       setSession(next);
       setLoading(false);
     });

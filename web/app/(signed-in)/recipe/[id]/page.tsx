@@ -107,6 +107,7 @@ function SavedRecipeView({ display, onToggleFavorite }: { display: RecipeDisplay
             onDelete={() => setDeleting(true)}
             immersive
             justSaved={justSaved || fromShare}
+            chat={{ kind: "library", id: display.recipe.id }}
           />
         </SnapRevealProvider>
       </div>

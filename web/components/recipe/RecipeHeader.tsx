@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, PawPrint, Plus, Share } from "lucide-react";
+import { ArrowLeft, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, MessageCircleQuestion, PawPrint, Plus, Share } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ASSISTANT_NAME } from "@shared/constants/assistant";
 import { aiLabelPlatform } from "@shared/lib/aiLabel";
 import { COST_I18N_KEYS, COST_TIER_COUNT, costFilledCount } from "@shared/lib/formatCostEstimate";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
@@ -120,6 +121,7 @@ export function RecipeHeader({
   extraActions,
   onDelete,
   immersive = false,
+  onAskChat,
 }: {
   display: RecipeDisplay;
   servings: number;
@@ -135,6 +137,8 @@ export function RecipeHeader({
   /** "Delete" in the more menu. Only on a saved recipe's page. */
   onDelete?: () => void;
   immersive?: boolean;
+  /** "Ask Pinchat" (PIN-245). Left out where this visitor doesn't have it. */
+  onAskChat?: () => void;
 }) {
   const { t } = useTranslation();
   const actions = useRecipeActions();
@@ -438,7 +442,7 @@ export function RecipeHeader({
 
           {actions && cooked ? <YourPhoto photo={actions.cookPhoto} /> : null}
 
-          {cook?.onCookMode || extraActions || actions || (cook?.video && !hasPicture) ? (
+          {cook?.onCookMode || extraActions || actions || onAskChat || (cook?.video && !hasPicture) ? (
             <div data-testid="cook-bar" className="mt-auto flex flex-wrap gap-2.5 pt-1 empty:hidden">
               {extraActions}
               {cook?.onCookMode ? (
@@ -451,6 +455,21 @@ export function RecipeHeader({
               ) : null}
               {cook?.video && !hasPicture ? (
                 <CookAlongButton video={cook.video} playerOpen={cook.playerOpen} playerId={cook.playerId} onTogglePlayer={cook.onTogglePlayer} variant="inline" />
+              ) : null}
+              {onAskChat ? (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  aria-haspopup="dialog"
+                  aria-label={t("recipeChat.openLong", { name: ASSISTANT_NAME })}
+                  trackId="recipe_chat.open"
+                  onClick={onAskChat}
+                  // On the phone's own recipe page it sits in the bar fixed to the bottom, beside "Start cooking".
+                  className={cn("text-[15px] max-md:flex-1", immersive && "max-md:hidden")}
+                >
+                  <MessageCircleQuestion aria-hidden className="h-[18px] w-[18px] text-primary-text" />
+                  {t("recipeChat.open", { name: ASSISTANT_NAME })}
+                </Button>
               ) : null}
               {actions ? (
                 <Button variant="outline" size="lg" trackId="recipe.cooked.toggle" onClick={() => actions.markCooked("recipe")} className="text-[15px] max-md:flex-1">

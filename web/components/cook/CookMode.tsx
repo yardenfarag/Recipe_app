@@ -2,10 +2,11 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useDirection } from "@radix-ui/react-direction";
-import { ArrowLeft, ArrowRight, Check, Maximize, Minimize, RotateCcw, Sun, Timer, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Maximize, MessageCircleQuestion, Minimize, RotateCcw, Sun, Timer, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ASSISTANT_NAME } from "@shared/constants/assistant";
 import { stepSpeech, voiceAvailability } from "@shared/lib/readAloud";
 import { formatCountdown, parseStepTimers } from "@shared/lib/stepTimers";
 
@@ -39,6 +40,9 @@ export type CookModeTimers = {
  *
  * The speaker button reads each step aloud as it appears, in the recipe's language (see useReadAloud). It is
  * greyed out, with a tooltip saying why, when the browser has no voice for that language.
+ *
+ * "Ask Pinchat" (PIN-245) opens the assistant's panel over this view. Nothing here changes while it is open: the
+ * step stays, the timers run. Only the reading aloud waits (`quiet`), so two voices never talk at once.
  */
 export function CookMode({
   open,
@@ -51,6 +55,8 @@ export function CookMode({
   onIndexChange,
   timers,
   onCooked,
+  onAskChat,
+  quiet = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -66,6 +72,10 @@ export function CookMode({
   timers: CookModeTimers;
   /** "I cooked this" on the last screen. Left out where the recipe isn't saved. */
   onCooked?: () => void;
+  /** Opens Pinchat over cook mode. Left out where this visitor doesn't have it. */
+  onAskChat?: () => void;
+  /** Pinchat is open on top: steps are not read aloud until it closes. */
+  quiet?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const appDirection = useDirection() === "rtl" ? "rtl" : "ltr";
@@ -127,7 +137,7 @@ export function CookMode({
   const stepVoice = voiceAvailability(readAloud.voices, speechLanguage);
   const appVoice = voiceAvailability(readAloud.voices, appLanguage);
   const voiceMissing = stepVoice.status === "missing";
-  const reading = open && readAloudOn && readAloud.supported && !voiceMissing;
+  const reading = open && !quiet && readAloudOn && readAloud.supported && !voiceMissing;
   const speech = done
     ? appVoice.status === "missing"
       ? null
@@ -206,6 +216,20 @@ export function CookMode({
                 {t("web.cook.screenOn")}
               </span>
             ) : null}
+            {onAskChat ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-haspopup="dialog"
+                aria-label={t("recipeChat.openLong", { name: ASSISTANT_NAME })}
+                trackId="recipe_chat.open_from_cook_mode"
+                onClick={onAskChat}
+                className="h-11 shrink-0 px-3.5"
+              >
+                <MessageCircleQuestion aria-hidden className="h-[18px] w-[18px]" />
+                {t("recipeChat.open", { name: ASSISTANT_NAME })}
+              </Button>
+            ) : null}
             {readAloud.supported ? (
               <IconButton
                 label={speakerLabel}
@@ -231,7 +255,7 @@ export function CookMode({
                 onClick={fullscreen.toggle}
                 className="h-12 w-12"
               />
-            ) : (
+            ) : onAskChat ? null : (
               // Keeps the title centred.
               <span aria-hidden className="h-12 w-12" />
             )}

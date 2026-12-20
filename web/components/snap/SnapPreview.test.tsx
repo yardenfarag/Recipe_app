@@ -8,7 +8,7 @@ import { clearSnapDraft, getSnapDraft, setSnapDraft } from "@/lib/snap/draft";
 
 const mocks = vi.hoisted(() => ({ replace: vi.fn(), save: vi.fn(), toast: vi.fn(), translate: vi.fn(), upsert: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: mocks.replace }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: mocks.replace }), usePathname: () => "/add" }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>

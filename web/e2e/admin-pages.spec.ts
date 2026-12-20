@@ -47,7 +47,7 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-const ADMIN_PATHS = ["dashboard", "insights", "ask", "users", "usage", "logs", "activity", "messages"];
+const ADMIN_PATHS = ["dashboard", "insights", "ask", "pinchat", "users", "usage", "logs", "activity", "messages"];
 
 test.describe("an admin", () => {
   test("finds the admin pages in the account menu, and the dashboard shows the database's numbers", async ({ page }) => {
@@ -213,12 +213,48 @@ test.describe("an admin", () => {
     }
   });
 
+  test("the Pinchat page has the launch switch, and changing it asks first", async ({ page }) => {
+    const token = await accessToken(users.admin);
+    await rpcAs(token, "admin_set_recipe_chat_access", { p_access: "admins" });
+    await signIn(page, users.admin);
+    await page.goto("/app/admin/pinchat");
+    const switchGroup = main(page).getByRole("group", { name: "Who has Pinchat" });
+    await expect(switchGroup.getByRole("button", { name: "Admins only" })).toHaveAttribute("aria-pressed", "true");
+    await expect(main(page).getByRole("heading", { name: "Reported answers" })).toBeVisible();
+
+    // Cancelling changes nothing.
+    await switchGroup.getByRole("button", { name: "Everyone" }).click();
+    const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+    await expect(dialog).toContainText("privacy policy");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(switchGroup.getByRole("button", { name: "Admins only" })).toHaveAttribute("aria-pressed", "true");
+
+    await switchGroup.getByRole("button", { name: "Off" }).click();
+    await dialog.getByRole("button", { name: "Set to Off" }).click();
+    await expect(switchGroup.getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+    // The database agrees: not even an admin has it now.
+    expect((await rpcAs(token, "recipe_chat_enabled", {})).body).toBe(false);
+
+    await switchGroup.getByRole("button", { name: "Admins only" }).click();
+    await dialog.getByRole("button", { name: "Set to Admins only" }).click();
+    await expect(switchGroup.getByRole("button", { name: "Admins only" })).toHaveAttribute("aria-pressed", "true");
+    expect((await rpcAs(token, "recipe_chat_enabled", {})).body).toBe(true);
+    expect((await rpcAs(await accessToken(users.member), "recipe_chat_enabled", {})).body).toBe(false);
+    await expectNoSidewaysScroll(page);
+    if (process.env.SCREENSHOTS) {
+      await page.screenshot({ path: `${process.env.SCREENSHOTS}/admin-pinchat.png`, fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: `${process.env.SCREENSHOTS}/admin-pinchat-phone.png`, fullPage: true });
+    }
+  });
+
   test("every admin page opens and fits a laptop screen", async ({ page }) => {
     await signIn(page, users.admin);
     const headings: Record<string, string> = {
       dashboard: "Dashboard",
       insights: "Insights",
       ask: "Ask Pinch",
+      pinchat: "Pinchat",
       users: "People",
       usage: "Usage & support",
       logs: "Logs",

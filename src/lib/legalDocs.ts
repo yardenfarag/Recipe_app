@@ -44,7 +44,7 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
   privacy: {
     id: 'privacy',
     title: 'Privacy Policy',
-    meta: 'Last updated: November 26, 2026',
+    meta: 'Last updated: December 20, 2026',
     blocks: [
       {
         kind: 'card',
@@ -65,7 +65,13 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
           [strong('Product events:'), text(' a few milestones, such as saving a recipe or finishing onboarding, with your install id, your account once you sign in (linking what you did before signing up), and your country (from your network or device region).')],
           [strong('Guest device limits:'), text(' a local install identifier and guest extraction/save limits on your device before you create an account.')],
           [strong('Content you submit:'), text(' links you paste or share into Pinch, photos you take or pick (such as a cookbook page, a dish for Guess the recipe, or your fridge), and text you type, such as a custom remix request or a recipe you write, so we can make and store your recipes.')],
-          [strong('Kitchen preferences:'), text(' diets, allergies and foods you don’t like, if you choose to add them. Allergies can be health information. We use them only to flag and adapt recipes for you, and they are sent with a request when you ask Pinch to adapt a recipe. They are never part of App activity.')],
+          [strong('Kitchen preferences:'), text(' diets, allergies and foods you don’t like, if you choose to add them. Allergies can be health information. We use them only to flag and adapt recipes for you, and they are sent with a request when you ask Pinch to adapt a recipe or ask Pinchat a question about one. They are never part of App activity.')],
+          [
+            strong('Questions to Pinchat:'),
+            text(
+              ' when you ask Pinchat about a recipe, your question, the recipe, the step you are on, your allergies, diets, pets, appliances and units, and any photo you add are sent to AI services that write the answer. Location and other hidden details are removed from a photo before it is sent. We do not store your questions, the answers or your photos: the conversation is kept only on your device for 24 hours, and is removed when you sign out. We keep how many questions you asked each day (for the daily limit) and figures such as how long an answer took and what it cost, with none of its words. A thumbs up or down is saved without your account. If you choose “Report this answer”, that one question and answer, your note, and your photo only if you tick the box, are sent to the Pinch team.',
+            ),
+          ],
           [strong('Support & feedback:'), text(' messages you send us, your email, and device details (app version, OS, device model and language) so we can reply and fix problems.')],
         ],
       },
@@ -74,6 +80,7 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
         kind: 'ul',
         items: [
           [text('Provide recipe extraction, remix, translation, and substitutions.')],
+          [text('Answer your questions about a recipe while you cook (Pinchat).')],
           [text('Sync your library across devices when signed in.')],
           [text('Enforce free allowances, process credit pack purchases, and prevent abuse.')],
           [text('Understand how Pinch is used and diagnose problems, using app activity and product events.')],
@@ -89,7 +96,7 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
           [
             strong('OpenRouter'),
             text(
-              ' — routes AI requests (reading recipes from posts, videos and photos, translation, remixes, substitutions) to the model providers OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen) and TypeSafe. We ask OpenRouter to use only providers that do not store or train on request data.',
+              ' — routes AI requests (reading recipes from posts, videos and photos, translation, remixes, substitutions, Pinchat’s answers) to the model providers OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen) and TypeSafe. We ask OpenRouter to use only providers that do not store or train on request data.',
             ),
           ],
           [strong('ScrapeCreators'), text(' — metadata for some Instagram/TikTok URLs.')],
@@ -111,7 +118,7 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
         kind: 'p',
         parts: [
           text(
-            'We keep account, library and app activity data while your account exists, and delete it when you delete your account. Photos you upload to Snap or Guess the recipe are stored when you send them and kept until you delete your account, even if no recipe is made or you later delete the recipe. Photos of your fridge, freezer or cupboards for your pantry are read and not stored: only the list of food you save is kept, until you remove it or delete your account. When you use your phone\'s camera for the web app, the photo waits on our servers until your computer picks it up, at most about 15 minutes, and is then deleted. App activity from people who never create an account is linked only to a random install id and has no fixed deletion date. Product events are deleted after 13 months. Aggregated or anonymized usage events may be retained after deletion for cost and abuse analysis. Guest data stays on your device until you clear app data or migrate to an account.',
+            'We keep account, library and app activity data while your account exists, and delete it when you delete your account. Photos you upload to Snap or Guess the recipe are stored when you send them and kept until you delete your account, even if no recipe is made or you later delete the recipe. Photos of your fridge, freezer or cupboards for your pantry are read and not stored: only the list of food you save is kept, until you remove it or delete your account. When you use your phone\'s camera for the web app, the photo waits on our servers until your computer picks it up, at most about 15 minutes, and is then deleted. App activity from people who never create an account is linked only to a random install id and has no fixed deletion date. Product events are deleted after 13 months. Answers you report from Pinchat are deleted after 90 days, or sooner once we have read them. Aggregated or anonymized usage events may be retained after deletion for cost and abuse analysis. Guest data stays on your device until you clear app data or migrate to an account.',
           ),
         ],
       },

@@ -1,17 +1,23 @@
 "use client";
 
-import { ShoppingCart } from "lucide-react";
+import { MessageCircleQuestion, ShoppingCart } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+
+import { ASSISTANT_NAME } from "@shared/constants/assistant";
 
 import { findAvoidMatches } from "@shared/lib/avoidList";
 import { displayStepText } from "@shared/lib/displayStepText";
 import { petsNothingFoundFor, petWarning } from "@shared/lib/pets";
+import { isChatLanguage, type RecipeRef } from "@shared/lib/recipeChat/types";
 import { isPetTreat } from "@shared/lib/petTreats";
 import { SNAP_REVEAL } from "@shared/lib/snapReveal";
 import { startingServings } from "@shared/lib/startingServings";
 import { showToast } from "@shared/lib/toast";
 
+import { useAuth } from "@/components/AuthProvider";
+import { RecipeChatPanel } from "@/components/chat/RecipeChatPanel";
 import { CookAlongPlayer } from "@/components/cook/CookAlongPlayer";
 import { StartCookingButton } from "@/components/cook/CookBar";
 import { CookMode } from "@/components/cook/CookMode";
@@ -25,14 +31,17 @@ import { RecipeNotices, type LanguageToggle } from "@/components/recipe/RecipeNo
 import { INGREDIENTS_HEAD, RevealHeadGroup, useRevealAttributes } from "@/components/recipe/SnapReveal";
 import { StepsPanel } from "@/components/recipe/StepsPanel";
 import type { RecipeDisplay } from "@/components/recipe/types";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Stepper } from "@/components/ui/Stepper";
+import { useChatEnabled } from "@/lib/chat/useChatEnabled";
 import { cn } from "@/lib/cn";
 import { cookAlongVideoFor } from "@/lib/cook/cookAlongVideo";
 import { useCookAlong } from "@/lib/cook/useCookAlong";
 import { useCookTimers } from "@/lib/cook/useCookTimers";
 import { useHoldHubFit } from "@/lib/hub/useHubFit";
+import { signInPathFor } from "@/lib/nextPath";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
@@ -55,6 +64,9 @@ type Tab = "ingredients" | "steps";
  * column at the end side from `xl`, where the ingredients and steps stack to make room. Cook mode opens over the
  * page. Neither changes the recipe, so both work on recipes that aren't saved. Arriving with `?cook=1` or
  * `?video=1` (start cooking, cook along) opens it straight away.
+ *
+ * Pinchat (PIN-245): with `chat`, "Ask Pinchat" is on the page and in cook mode, and opens one panel over either.
+ * A guest who presses it signs in and comes back with `?chat=1`, which opens it.
  */
 export function RecipeView({
   display,
@@ -67,6 +79,7 @@ export function RecipeView({
   immersive = false,
   justSaved = false,
   languageToggle,
+  chat,
 }: {
   display: RecipeDisplay;
   /** The heart; leave out for a recipe that isn't saved. */
@@ -87,8 +100,13 @@ export function RecipeView({
   justSaved?: boolean;
   /** A read-only recipe shown in a saved translation (a Hub card): "Show original language" and back. */
   languageToggle?: LanguageToggle | null;
+  /** Where the server finds this recipe, for Pinchat. Leave out for a recipe that isn't saved anywhere (a Snap preview). */
+  chat?: RecipeRef;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user } = useAuth();
   const recipeActions = useRecipeActions();
   const reveal = useRevealAttributes();
   const tabsId = useId();
@@ -145,8 +163,25 @@ export function RecipeView({
   );
   const [cookModeOpen, setCookModeOpen] = useState(false);
   const [cookIndex, setCookIndex] = useState(0);
-  // Saved from the Hub and still being made theirs: the steps don't change under someone cooking.
-  useHoldHubFit(display.recipe.id, cookModeOpen);
+  // Pinchat: one panel, over the page or over cook mode. Asking does not move the cook off their step.
+  const chatEnabled = useChatEnabled(chat != null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const askChat =
+    chat && chatEnabled
+      ? () => {
+          if (user) {
+            setChatOpen(true);
+            return;
+          }
+          // A guest signs in first and comes back here, where it opens.
+          const query = new URLSearchParams(window.location.search);
+          query.set("chat", "1");
+          router.push(signInPathFor(`${pathname}?${query.toString()}`).replace("mode=signin", "mode=signup"));
+        }
+      : null;
+  const chatShown = chatOpen && chat != null && chatEnabled && user != null;
+  // Saved from the Hub and still being made theirs: the steps don't change under someone cooking, or asking about them.
+  useHoldHubFit(display.recipe.id, cookModeOpen || chatShown);
   const cookModeOpenRef = useRef(cookModeOpen);
   useEffect(() => {
     cookModeOpenRef.current = cookModeOpen;
@@ -178,15 +213,19 @@ export function RecipeView({
     const params = new URLSearchParams(window.location.search);
     const cook = params.get("cook") === "1";
     const play = params.get("video") === "1";
-    if (!cook && !play) return;
+    const ask = params.get("chat") === "1";
+    if (!cook && !play && !ask) return;
     params.delete("cook");
     params.delete("video");
+    params.delete("chat");
     const query = params.toString();
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
     // Opening what the address asked for is the point of this effect; it runs once.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (cook && canCook) setCookModeOpen(true);
     else if (play && canPlay) playAt(0);
+    // Shown once the server has said this cook has Pinchat.
+    if (ask) setChatOpen(true);
   }, [canCook, canPlay, playAt]);
 
   const portrait = playable?.shape === "portrait";
@@ -213,6 +252,7 @@ export function RecipeView({
         extraActions={actions}
         onDelete={onDelete}
         immersive={immersive}
+        onAskChat={askChat ?? undefined}
       />
       <RevealHeadGroup>
       {/* What the cook must know (allergies first) comes before the tools that change the recipe. */}
@@ -307,14 +347,42 @@ export function RecipeView({
           onIndexChange={setCookIndex}
           timers={timers}
           onCooked={onCooked}
+          onAskChat={askChat ?? undefined}
+          quiet={chatShown}
+        />
+      ) : null}
+
+      {chat && chatEnabled && user ? (
+        <RecipeChatPanel
+          open={chatShown}
+          onOpenChange={setChatOpen}
+          recipe={chat}
+          recipeTitle={display.title}
+          view={isChatLanguage(display.contentLanguage) ? display.contentLanguage : null}
+          servings={choices.servings !== display.recipe.servings ? choices.servings : null}
+          step={cookModeOpen && cookIndex < cookSteps.length ? { current: cookIndex + 1, total: cookSteps.length } : null}
         />
       ) : null}
 
       {/* Phones, on the saved recipe's page: the two things a cook does next, always within reach of a thumb. The
           shell's bottom padding keeps the last ingredient and step clear of it. */}
-      {immersive && (openCookMode || canChange) ? (
+      {immersive && (openCookMode || canChange || askChat) ? (
         <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2.5 bg-linear-to-b from-bg/0 to-bg to-35% px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] md:hidden">
           {openCookMode ? <StartCookingButton onCookMode={openCookMode} className="h-[54px] min-w-0 flex-1" /> : null}
+          {askChat ? (
+            // Named, not only an icon: a new thing nobody would guess from a mark.
+            <Button
+              variant="outline"
+              aria-label={t("recipeChat.openLong", { name: ASSISTANT_NAME })}
+              aria-haspopup="dialog"
+              trackId="recipe_chat.open"
+              onClick={askChat}
+              className="h-[54px] shrink-0 gap-2 rounded-2xl px-4 text-base"
+            >
+              <MessageCircleQuestion aria-hidden className="h-5 w-5 text-primary-text" />
+              {t("recipeChat.openShort")}
+            </Button>
+          ) : null}
           {canChange && recipeActions && display.ingredients.length > 0 ? (
             <IconButton
               variant="tile"

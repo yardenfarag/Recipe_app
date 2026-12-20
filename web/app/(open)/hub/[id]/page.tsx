@@ -131,6 +131,7 @@ export default function HubRecipePage() {
       actions={actions}
       readOnly
       languageToggle={languageToggle}
+      chat={{ kind: "hub", id: state.card.id }}
     />
   );
 }
