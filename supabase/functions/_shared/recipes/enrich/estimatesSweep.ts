@@ -1,5 +1,5 @@
 /**
- * Fills calories, time, cost and effort on full Hub cards and Library recipes that lack them, and servings the source
+ * Fills calories, time, cost, effort and tags on full Hub cards and Library recipes that lack them, and servings the source
  * didn't give (missingEstimates.ts).
  *
  * fill-recipe-estimates runs this from a cron job. It catches what extract-recipe couldn't fill before it
@@ -28,6 +28,7 @@ export interface EstimatesSweepRow extends EstimateSource {
   estimated_time_minutes: number | null;
   cost_estimate: string | null;
   effort_level: string | null;
+  tags: string[] | null;
   /** Library recipes only: fields the cook set by hand are never estimated. */
   locked_fields?: string[] | null;
   /** Library recipes only: filled fields come off it. */

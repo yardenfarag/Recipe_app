@@ -21,6 +21,7 @@ const row = (id: string, over: Partial<EstimatesSweepRow> = {}): EstimatesSweepR
   estimated_time_minutes: null,
   cost_estimate: '$',
   effort_level: 'Easy',
+  tags: ['rice'],
   ...over,
 });
 
@@ -57,6 +58,19 @@ Deno.test('asks only for the missing fields and saves what came back', async () 
   assertEquals(asked, { a: ['calories', 'estimated_time_minutes'], b: ['estimated_time_minutes'] });
   assertEquals(result.updated, 2);
   assertEquals(saved.map((s) => s.id), ['a', 'b']);
+});
+
+Deno.test('a recipe with no tags gets some, unless the cook removed them', async () => {
+  const filled = { calories: 800, estimated_time_minutes: 25, tags: [] };
+  const { db, saved, tried } = fakeDb([row('a', filled), row('b', { ...filled, locked_fields: ['tags'] })]);
+  const asked: Record<string, string[]> = {};
+  await run(db, (r, fields) => {
+    asked[r.id] = fields;
+    return Promise.resolve({ patch: { tags: ['dinner', 'rice'] }, usage: null });
+  });
+  assertEquals(asked, { a: ['tags'] });
+  assertEquals(saved, [{ id: 'a', patch: { tags: ['dinner', 'rice'] } }]);
+  assertEquals(tried, ['b']);
 });
 
 Deno.test('0 calories is asked for again and replaced', async () => {
