@@ -4,6 +4,7 @@ import { DEFAULT_SOURCE_LANGUAGE } from '@shared/lib/appLanguages';
 import { cookCountAfter } from '@shared/lib/cooks';
 import { detectPlatform, recipeUrlsMatch } from '@shared/lib/platformUrls';
 import { ownVersionAfter } from '@shared/lib/ownVersion';
+import { piecesAfter } from '@shared/lib/pieces';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { recipeMatchesUrlOrigin, recipeUrlOrigin } from '@shared/lib/recipeOrigin';
 import { sanitizeStoredRecipe } from '@shared/lib/storedRecipe';
@@ -191,6 +192,8 @@ export async function updateGuestRecipeContent(
         ...recipe,
         title: content.title,
         servings: content.servings,
+        // A repair (it sends a status) is the same batch.
+        ...(content.extraction_status === undefined ? { pieces: piecesAfter(recipe, content) } : {}),
         ingredients: content.ingredients,
         instructions: content.instructions,
         calories: content.calories,

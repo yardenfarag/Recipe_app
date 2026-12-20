@@ -9,6 +9,7 @@ import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import { normalizeStoredCalories } from './calories.ts';
 import type { RecipeAppliance } from './enrich/appliances.ts';
 import { normalizeStoredNutrition } from './nutrition.ts';
+import { piecesOf } from './pieces.ts';
 import { fitRecipeToLimits } from './recipeLimits.ts';
 import { normalizeRecipeTags } from './tags.ts';
 
@@ -39,6 +40,7 @@ export function inventedRecipe(
     ingredients: llmRecipe.ingredients,
     instructions: llmRecipe.instructions,
     servings: llmRecipe.servings > 0 ? llmRecipe.servings : 1,
+    pieces: piecesOf(llmRecipe),
     calories: normalizeStoredCalories(
       llmRecipe.calories ?? null,
       llmRecipe.servings > 0 ? llmRecipe.servings : 1,

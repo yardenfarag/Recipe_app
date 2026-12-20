@@ -44,6 +44,7 @@ const BACKUP_RECIPE_FIELDS = [
   'ingredients',
   'instructions',
   'servings',
+  'pieces',
   'calories',
   'nutrition',
   'estimated_time_minutes',

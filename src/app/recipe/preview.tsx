@@ -21,6 +21,7 @@ import { alertSaveFailed } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { haptics } from '@/lib/haptics';
 import { sameWords } from '@shared/lib/ownVersion';
+import { piecesAfter } from '@shared/lib/pieces';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { recipeIsInvented } from '@shared/lib/recipeOrigin';
 import {
@@ -145,7 +146,7 @@ export default function RecipePreviewScreen() {
           kitchen_original: kitchenOriginal,
           ...rest
         } = content;
-        const next: ExtractedRecipe = { ...prev, ...rest };
+        const next: ExtractedRecipe = { ...prev, ...rest, pieces: piecesAfter(prev, rest) };
         if (kitchenSummary === null) {
           delete next.kitchen_adapted_summary;
           delete next.kitchen_original;

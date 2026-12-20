@@ -197,6 +197,18 @@ cards from before that, and any whose check failed or whose words a migration ch
 2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`. `noted` in each answer lists
    the cards that got notes: read them.
 
+## How many pieces a recipe makes
+
+`recipe_cards.pieces` and `recipes.pieces` hold the count shown beside the servings, "4 servings · 20–25 nuggets":
+`{min, max, names}`, with the name in every app language. `null` means not looked yet; `{}` means looked, and the recipe
+doesn't say. Imports fill it. Recipes from before that are read from their title and steps by the admin-only
+`backfill-pieces` function, 20 at a time.
+
+1. `POST /functions/v1/backfill-pieces {"dry_run": true}` → `{"pending": N}`, with no model calls. Add
+   `"table": "recipes"` for Library recipes instead of Hub cards.
+2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`. `found` in each answer lists
+   what it read: check it. Do the Hub cards first, then the Library.
+
 ## Limits on free writes
 
 Migration `20261122101000`. Limits for visitors count per address (a keyed hash of it, kept one

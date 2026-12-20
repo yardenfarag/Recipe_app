@@ -11,6 +11,7 @@ import {
 } from '../recipes/ingredientAmounts.ts';
 import { filledFieldsSummary } from './classifyRecipe.ts';
 import { NUTRITION_RULES, NUTRITION_SCHEMA_PROPERTIES } from '../recipes/nutrition.ts';
+import { PIECES_REQUIRED, PIECES_SCHEMA_PROPERTIES } from '../recipes/pieces.ts';
 import { generateLlmJson, resolveTaskModel, type LlmPart } from '../llm/llmClient.ts';
 import type { Platform } from './platform.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
@@ -148,6 +149,7 @@ export const RECIPE_SCHEMA = {
         'One short phrase: what the source says it makes (people or pieces), whether one piece is a portion or a person eats several, and so how many it serves.',
     },
     servings: { type: 'integer' },
+    ...PIECES_SCHEMA_PROPERTIES,
     ingredients: {
       type: 'array',
       items: EXTRACTED_INGREDIENT_SCHEMA,
@@ -201,6 +203,7 @@ export const RECIPE_SCHEMA = {
     'title',
     'servings_reasoning',
     'servings',
+    ...PIECES_REQUIRED,
     'ingredients',
     'instructions',
   ],

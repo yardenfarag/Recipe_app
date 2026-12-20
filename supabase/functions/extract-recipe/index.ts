@@ -1,6 +1,7 @@
 import { handler, type HandlerContext, HttpError } from '../_shared/core/handler.ts';
 import { normalizeStoredCalories } from '../_shared/recipes/calories.ts';
 import { normalizeStoredNutrition } from '../_shared/recipes/nutrition.ts';
+import { piecesOf } from '../_shared/recipes/pieces.ts';
 import { jsonResponse } from '../_shared/core/cors.ts';
 import { FetchError } from '../_shared/core/errors.ts';
 import { type ExtractRequest, parseExtractRequest, pdfRejectBody } from '../_shared/extraction/extractRequest.ts';
@@ -1075,6 +1076,7 @@ async function extractRecipe(
       ingredients: withHeadings.ingredients,
       instructions: llmRecipe.instructions,
       servings: llmRecipe.servings > 0 ? llmRecipe.servings : 1,
+      pieces: piecesOf(llmRecipe),
       calories: normalizeStoredCalories(
         llmRecipe.calories ?? null,
         llmRecipe.servings > 0 ? llmRecipe.servings : 1,

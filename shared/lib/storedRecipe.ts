@@ -4,6 +4,7 @@ import { readIngredientAmount } from './ingredientAmounts';
 import { RECIPE_LIMITS } from './recipeLimits';
 import { parseRecipeNutrition } from './recipeNutrition';
 import { cleanPets } from './pets';
+import { readPieces } from './pieces';
 import { LOCKABLE_FIELDS, type LockedField, Recipe, RecipeTranslationContent } from '../types/recipe';
 
 /*
@@ -38,6 +39,8 @@ export function sanitizeStoredRecipe(value: unknown): Recipe | null {
     instructions,
   };
 
+  const pieces = readPieces(value.pieces);
+  if (pieces) recipe.pieces = pieces;
   assignString(recipe, 'user_id', value.user_id);
   assignString(recipe, 'original_url', value.original_url);
   assignString(recipe, 'image_url', value.image_url);

@@ -98,6 +98,13 @@ export interface Instruction {
   timestamp_seconds?: number;
 }
 
+/** A count of pieces, with their name in each app language. `min` equals `max` unless the source gives a range. */
+export interface RecipePieces {
+  min: number;
+  max: number;
+  names: Record<string, string>;
+}
+
 /** Cached translation of recipe text fields (not servings/calories). */
 export interface RecipeTranslationContent {
   title: string;
@@ -130,6 +137,8 @@ export interface Recipe {
   ingredients: Ingredient[];
   instructions: Instruction[];
   servings: number;
+  /** How many pieces it makes ("20–25 nuggets"). {} = it doesn't say; null or absent = not looked. Read it with `piecesText`. */
+  pieces?: RecipePieces | Record<string, never> | null;
   calories?: number;
   /** PIN-80. null or absent = not estimated, or calories set by hand. */
   nutrition?: RecipeNutrition | null;

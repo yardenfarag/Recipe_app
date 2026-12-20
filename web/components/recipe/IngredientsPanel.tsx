@@ -8,6 +8,7 @@ import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { alsoUsedInLabel, groupByHeading, repeatAmount } from "@shared/lib/ingredientParts";
 import { isPetTreat } from "@shared/lib/petTreats";
+import { piecesText } from "@shared/lib/pieces";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
@@ -49,7 +50,7 @@ export type IngredientsPanelProps = {
  * recipe each ingredient can also be swapped (PIN-135). Ticks last for the visit; they are a checklist, not data.
  */
 export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, sticky = true, stepperOnPhone = true, className }: IngredientsPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const actions = useRecipeActions();
   const headingId = useId();
   const hintId = useId();
@@ -95,6 +96,8 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
   const calories = treat ? null : (getCalorieDisplay(recipe.calories, recipe.servings, choices.servings)?.total ?? null);
   const nutrition = isUpdating(actions, "calories") ? null : (getNutritionDisplay(recipeNutritionOf(recipe), recipe.servings, choices.servings)?.total ?? null);
 
+  const pieces = piecesText(recipe, choices.servings, i18n.language);
+
   return (
     <Tile
       as="section"
@@ -129,6 +132,12 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
           {servingsText(t, choices.servings)}
         </Stepper>
       </div>
+
+      {pieces ? (
+        <p data-testid="servings-pieces" className="-mt-2 text-sm font-medium text-text tabular-nums">
+          <DotSeparated text={`${servingsText(t, choices.servings)} · ${pieces}`} />
+        </p>
+      ) : null}
 
       {calories != null ? (
         <p data-testid="servings-total" className="-mt-2 text-xs text-muted tabular-nums">

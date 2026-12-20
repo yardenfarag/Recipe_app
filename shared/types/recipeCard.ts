@@ -11,6 +11,7 @@ import type {
   RecipeCheckNote,
   RecipeCourse,
   RecipeNutrition,
+  RecipePieces,
 } from './recipe';
 
 export type HubPlatform = 'youtube' | 'instagram' | 'tiktok' | 'facebook' | 'web';
@@ -31,6 +32,8 @@ export interface RecipeCard {
   ingredients: Ingredient[];
   instructions: Instruction[];
   servings: number;
+  /** How many pieces it makes ("20–25 nuggets"). Read it with `piecesText`. */
+  pieces?: RecipePieces | Record<string, never> | null;
   calories?: number | null;
   /** PIN-80. null or absent = not estimated. */
   nutrition?: RecipeNutrition | null;

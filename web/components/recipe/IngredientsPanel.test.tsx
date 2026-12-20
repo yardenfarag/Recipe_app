@@ -74,6 +74,22 @@ afterEach(async () => {
 });
 
 describe("IngredientsPanel", () => {
+  it("says how many pieces the servings on screen make, in the app language, when the recipe knows", async () => {
+    const pieces = { min: 20, max: 25, names: { en: "nuggets", he: "נאגטס" } };
+    const line = () => screen.queryByTestId("servings-pieces")?.textContent?.replace(/[\u2066\u2069]/g, "");
+    const { unmount } = renderPanel({ display: makeDisplay({}, { pieces }) });
+    expect(line()).toBe("4 servings · 20–25 nuggets");
+    unmount();
+
+    await changeLanguage("he");
+    const hebrew = renderPanel({ display: makeDisplay({}, { pieces }), servings: 8 });
+    expect(line()).toContain("40–50 נאגטס");
+    hebrew.unmount();
+
+    renderPanel({ display: makeDisplay({}, { pieces: {} }) });
+    expect(line()).toBeUndefined();
+  });
+
   it("is a section headed Ingredients, with each amount and name in its own cell", () => {
     renderPanel();
     expect(screen.getByRole("region", { name: "Ingredients" })).toBeDefined();
