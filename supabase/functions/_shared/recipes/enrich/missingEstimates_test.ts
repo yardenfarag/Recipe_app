@@ -13,15 +13,26 @@ import {
 } from './missingEstimates.ts';
 
 Deno.test('missingEstimates lists the empty fields, leaving locked ones out', () => {
-  assertEquals(missingEstimates({ calories: 500, estimated_time_minutes: null, cost_estimate: '', effort_level: 'Easy' }), [
+  assertEquals(missingEstimates({ calories: 500, estimated_time_minutes: null, cost_estimate: '', effort_level: 'Easy', tags: ['soup'] }), [
     'estimated_time_minutes',
     'cost_estimate',
   ]);
-  assertEquals(missingEstimates({}, ['calories']), ['estimated_time_minutes', 'cost_estimate', 'effort_level']);
+  assertEquals(missingEstimates({}, ['calories']), ['estimated_time_minutes', 'cost_estimate', 'effort_level', 'tags']);
+});
+
+Deno.test('no tags, or only blank ones, is missing, unless the cook locked them', () => {
+  const filled = { servings: 4, calories: 500, estimated_time_minutes: 10, cost_estimate: '$', effort_level: 'Easy' };
+  assertEquals(missingEstimates({ ...filled, tags: [] }), ['tags']);
+  assertEquals(missingEstimates({ ...filled, tags: [' ', '#'] }), ['tags']);
+  assertEquals(missingEstimates({ ...filled, tags: [] }, ['tags']), []);
+  assertEquals(missingEstimates({ ...filled, tags: ['dinner'] }), []);
+  assertEquals(estimatePatch({ tags: ['dinner'] }), { tags: ['dinner'] });
+  assertEquals(patchedFields({ tags: ['dinner'] }), ['tags']);
+  assertEquals(estimatePatch({ tags: [] }), {});
 });
 
 Deno.test("0 or 1 kcal, or 0 minutes, is the model's 'can't tell': missing, unless the cook locked it", () => {
-  const zero = { servings: 4, calories: 0, estimated_time_minutes: 0, cost_estimate: '$', effort_level: 'Easy' };
+  const zero = { servings: 4, calories: 0, estimated_time_minutes: 0, cost_estimate: '$', effort_level: 'Easy', tags: ['soup'] };
   assertEquals(missingEstimates(zero), ['calories', 'estimated_time_minutes']);
   assertEquals(missingEstimates(zero, ['calories', 'estimated_time_minutes']), []);
   assertEquals(missingEstimates({ ...zero, calories: 1, estimated_time_minutes: 10 }), ['calories']);
@@ -30,7 +41,7 @@ Deno.test("0 or 1 kcal, or 0 minutes, is the model's 'can't tell': missing, unle
 
 // A roast turkey saved as 1 serving of 8,500 kcal: the post didn't say how many it feeds (Dec 2026).
 Deno.test('1 serving for a big dish, or with no calories yet, asks for servings too', () => {
-  const filled = { estimated_time_minutes: 90, cost_estimate: '$$', effort_level: 'Medium' };
+  const filled = { estimated_time_minutes: 90, cost_estimate: '$$', effort_level: 'Medium', tags: ['dinner'] };
   assertEquals(missingEstimates({ ...filled, servings: 1, calories: 8_500 }), ['servings']);
   assertEquals(missingEstimates({ ...filled, servings: 1, calories: 1_500 }), ['servings']);
   assertEquals(missingEstimates({ ...filled, servings: 1, calories: null }), ['calories', 'servings']);

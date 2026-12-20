@@ -15,7 +15,7 @@ import { estimateRecipeFields } from '../_shared/recipes/recipeEstimates.ts';
  * POST from the cron job (migration 20261208120000_fill_recipe_estimates: every 10 minutes, x-email-cron-secret)
  * -> { status: 'ok', recipe_cards: {...}, recipes: {...} }
  *
- * Gives full Hub cards and Library recipes the calories, cooking time, cost and effort they lack, and servings when
+ * Gives full Hub cards and Library recipes the calories, cooking time, cost, effort and tags they lack, and servings when
  * the source didn't say (1 serving of 1,500 kcal or more), about 20 of each a run (estimatesSweep.ts). Cards first:
  * Hub saves copy them. About 0.0003 dollars a row (recipe_estimates).
  */
@@ -29,13 +29,13 @@ const RUN_BUDGET_MS = 100_000;
 // Under 20 kcal for a whole recipe is the extraction model's "can't tell" (MIN_ESTIMATED_TOTAL_CALORIES); 1 serving
 // of 1,500 kcal or more is its "the source didn't say" (SINGLE_PORTION_MAX_CALORIES).
 const NEEDS_ESTIMATES = 'calories.is.null,calories.lt.20,estimated_time_minutes.is.null,cost_estimate.is.null,' +
-  `effort_level.is.null,and(servings.lte.1,calories.gte.${SINGLE_PORTION_MAX_CALORIES})`;
+  `effort_level.is.null,tags.eq.{},and(servings.lte.1,calories.gte.${SINGLE_PORTION_MAX_CALORIES})`;
 
 function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
   // The columns read and written exist on both tables; typed as recipes so one set of filters serves both.
   const from = () => admin.from(table as 'recipes');
   const isRecipes = table === 'recipes';
-  const columns = 'id, title, servings, ingredients, instructions, calories, estimated_time_minutes, cost_estimate, effort_level' +
+  const columns = 'id, title, servings, ingredients, instructions, calories, estimated_time_minutes, cost_estimate, effort_level, tags' +
     (isRecipes ? ', locked_fields, missing_fields' : '');
   return {
     async fetchPending(limit) {
@@ -70,6 +70,7 @@ function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
         const read = row[field];
         query = read == null ? query.is(field, null) : query.eq(field, read);
       }
+      if (patch.tags !== undefined) query = query.filter('tags', 'eq', '{}');
       const { data, error } = await query.select('id');
       if (error) throw new Error(error.message);
       return (data ?? []).length > 0;

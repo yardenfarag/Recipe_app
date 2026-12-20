@@ -191,6 +191,17 @@ describe('handleHubRequest', () => {
     expect(url).toContain('id=gte.16dcf08b-fa53-0000-0000-000000000000&id=lte.16dcf08b-fa53-ffff-ffff-ffffffffffff');
   });
 
+  it('gives search engines the tags as keywords, or the names of its collections when it has none', () => {
+    const keywords = (recipe: HubRecipe, lang: 'en' | 'he' = 'en') =>
+      JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(renderHubPage(recipe, lang, true))![1]).keywords;
+    const quick = { diets: ['vegetarian', 'kosher'], contains: ['milk'] };
+    expect(keywords({ ...card, ...quick, tags: ['cornbread', 'baked'] })).toBe('cornbread, baked');
+    expect(keywords({ ...card, ...quick, tags: [] })).toBe('Kosher recipes');
+    expect(keywords({ ...card, ...quick })).toBe('Kosher recipes');
+    expect(keywords({ ...card, ...quick, tags: [] }, 'he')).not.toBe('Kosher recipes');
+    expect(keywords({ ...card, tags: [] })).toBeUndefined();
+  });
+
   it('sends noindex for thin recipes', async () => {
     mockSupabase(200, [{ ...card, instructions: [] }]);
     const response = await handleHubRequest(new Request(`https://pinch-app.io/r/${SLUG}`), env);

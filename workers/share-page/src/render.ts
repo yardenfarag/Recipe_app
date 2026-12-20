@@ -1164,8 +1164,11 @@ export function renderHubPage(
   const originalUrl = hubPageUrl(card);
   const pageUrl = translation ? hubPageUrl(card, lang) : originalUrl;
   // A card's tags are in the language it was written in, so a translated page names its collections instead. So does a
-  // treat for a pet: a tag like "vegan" or "gluten-free" is a claim about a person's diet.
-  const keywords = translation || isPetTreat(card) ? collectionsFor(card).map((collection) => textOf(collection, lang).name) : card.tags;
+  // treat for a pet: a tag like "vegan" or "gluten-free" is a claim about a person's diet. And so does a card with no
+  // tags: Search Console reports a recipe without keywords.
+  const keywords = translation || isPetTreat(card) || !card.tags?.length
+    ? collectionsFor(card).map((collection) => textOf(collection, lang).name)
+    : card.tags;
   const photo = httpsUrl(recipe.image_url);
   const source = sourceName(recipe);
   const description = hubDescription(recipe, lang);

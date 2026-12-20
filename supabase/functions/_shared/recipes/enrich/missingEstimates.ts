@@ -1,5 +1,5 @@
 /**
- * Calories, cooking time, cost and effort on every full recipe (Dec 2026).
+ * Calories, cooking time, cost, effort and tags on every full recipe (Dec 2026).
  *
  * The extraction model returns them with the recipe, but it often leaves some out: about a third of video
  * recipes came back without calories or time. A full recipe missing any of them gets them from the
@@ -10,6 +10,8 @@
  *
  * Servings too, when the source didn't say how many the recipe feeds: the model then writes 1, and "per serving"
  * shows the whole pot (servingsLookUnstated).
+ *
+ * Tags too: the model sometimes returns none, and without them a recipe is in no tag-based list on pinch-app.io/recipes.
  */
 
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
@@ -17,8 +19,16 @@ import { MIN_ESTIMATED_TOTAL_CALORIES, SINGLE_PORTION_MAX_CALORIES } from '../ca
 import type { RecipeNutrition } from '../nutrition.ts';
 import type { CostEstimate, EffortLevel, Ingredient, Instruction } from '../recipeEditTypes.ts';
 import type { EstimateInput, EstimateValues } from '../recipeEstimates.ts';
+import { normalizeRecipeTags } from '../tags.ts';
 
-export const ESTIMATE_FIELDS = ['calories', 'estimated_time_minutes', 'cost_estimate', 'effort_level', 'servings'] as const;
+export const ESTIMATE_FIELDS = [
+  'calories',
+  'estimated_time_minutes',
+  'cost_estimate',
+  'effort_level',
+  'tags',
+  'servings',
+] as const;
 export type MissingEstimateField = (typeof ESTIMATE_FIELDS)[number];
 
 export interface EstimatedRecipe {
@@ -27,6 +37,7 @@ export interface EstimatedRecipe {
   estimated_time_minutes?: number | null;
   cost_estimate?: string | null;
   effort_level?: string | null;
+  tags?: string[] | null;
 }
 
 /** A total the model wrote instead of an estimate: 0 or 1 kcal for a whole recipe (MIN_ESTIMATED_TOTAL_CALORIES). */
@@ -35,13 +46,14 @@ export function isPlaceholderCalories(calories: unknown): boolean {
 }
 
 /**
- * The four fields the recipe lacks, leaving out any the cook set by hand (`locked_fields`). A placeholder calorie
+ * The fields the recipe lacks, leaving out any the cook set by hand (`locked_fields`). A placeholder calorie
  * count and a time of 0 are missing too: the extraction model writes 0 when it can't work the total out ("amounts
  * are unspecified"), which showed "0 kcal" on 151 Library recipes and 175 Hub cards (Dec 2026).
  */
 export function missingEstimates(recipe: EstimatedRecipe, locked: readonly string[] = []): MissingEstimateField[] {
   const missing = ESTIMATE_FIELDS.filter((field) => {
     if (field === 'servings') return false;
+    if (field === 'tags') return normalizeRecipeTags(recipe.tags).length === 0;
     const value = recipe[field];
     if (field === 'calories' && isPlaceholderCalories(value)) return true;
     return value == null || value === '' || (typeof value === 'number' && value <= 0);
@@ -77,6 +89,7 @@ export interface EstimatePatch {
   time_reasoning?: string | null;
   cost_estimate?: CostEstimate;
   effort_level?: EffortLevel;
+  tags?: string[];
 }
 
 export function estimatePatch(values: EstimateValues): EstimatePatch {
@@ -93,6 +106,7 @@ export function estimatePatch(values: EstimateValues): EstimatePatch {
   }
   if (values.cost_estimate) patch.cost_estimate = values.cost_estimate;
   if (values.effort_level) patch.effort_level = values.effort_level;
+  if (values.tags?.length) patch.tags = values.tags;
   return patch;
 }
 
