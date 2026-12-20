@@ -9,7 +9,7 @@ import {
 } from '../extraction/recipeExtraction.ts';
 import { generateLlmJson } from '../llm/llmClient.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
-import { blockingProblem, excludedAllergens, notAskedFor, type RecipeProblem, recipeProblems, underOne } from './askChecks.ts';
+import { blockingProblem, excludedAllergens, mayUse, notAskedFor, type RecipeProblem, recipeProblems, type Said, underOne } from './askChecks.ts';
 import type { AskKitchen } from './askKitchen.ts';
 import type { AskBrief } from './askRead.ts';
 import type { Source } from './askSearch.ts';
@@ -52,7 +52,8 @@ Write ONE recipe that a home cook can follow and that people who love this dish 
 - Write it in your own words and your own order of steps. Never copy a source's sentences. The title is plain and appetising, never a site's name.
 - Name each ingredient plainly and in lower case (proper names aside), as a shop label would ("vegetable oil", "xylitol-free peanut butter"). Never write in a name what it is not or what it leaves out. Only ingredients most home cooks know and can buy; when the dish needs an unusual one, say in the step what it is or what to use instead.
 - Follow the cook's ask and answers over the sources (servings, diet, time, no oven…).
-- When no source fits, write the classic home version yourself. You always write a whole recipe: found_recipe is always true.
+- When no source fits, write the classic home version yourself. A missing source is never a reason to write nothing: found_recipe is always true.
+- refused: true only when what was asked for is not food or drink, or could hurt someone (an explosive, a poison, a drug), whatever the ask calls it. Then leave title, ingredients and instructions empty. For every real food or drink it is false.
 - Amounts a home cook can measure: spoons and cups for spices, oil and anything small, never grams of a spice. Weights only for what is weighed in a kitchen.
 - Never mention the sources, these rules or how you counted portions in the recipe.
 - Plain everyday words in natural sentences, as a friend would explain it, never a word-for-word translation of a source. In Arabic, speak to the cook in the masculine ("سخّن", "أضف"), as the app does; in Hebrew, in the plural ("מחממים").
@@ -76,10 +77,11 @@ function petRules(pet: PetKey): string {
   return `THIS IS A HOMEMADE TREAT FOR ${name.toUpperCase()}, never food for people. Use no chocolate, cocoa, coffee, onion, garlic, leek, chives, grapes, raisins, macadamia nuts, xylitol or other sweeteners, alcohol, avocado, nutmeg, or salt added.${extra} Use stock only if it says "no onion or garlic". Name each ingredient plainly, the way a label says it ("xylitol-free peanut butter", "onion- and garlic-free chicken stock"). Keep it simple: a small treat, not a meal. Give it no diet tags. Say in the title who it is for. The last step says: "A small treat, not a meal. Check each ingredient is right for your ${pet}."`;
 }
 
-/** The recipe, after the writer says which sources are the dish that was asked for. */
+/** The recipe, after the writer says whether it is one to write, and which sources are the dish that was asked for. */
 const ASK_RECIPE_SCHEMA = {
   ...RECIPE_SCHEMA,
   properties: {
+    refused: { type: 'boolean', description: 'True only for something that is not food or drink, or could hurt someone.' },
     fitting_sources: {
       type: 'array',
       items: { type: 'integer' },
@@ -87,7 +89,7 @@ const ASK_RECIPE_SCHEMA = {
     },
     ...RECIPE_SCHEMA.properties,
   },
-  required: ['fitting_sources', ...RECIPE_SCHEMA.required],
+  required: ['refused', 'fitting_sources', ...RECIPE_SCHEMA.required],
 };
 
 /** The sources the writer said fit the ask. All of them when it didn't say: a list of numbers it left out or got wrong. */
@@ -101,6 +103,8 @@ export type WriteAskInput = {
   ask: string;
   brief: AskBrief;
   answers: Clarification[];
+  /** True when the cook left one of Pinch's questions unanswered. */
+  skipped: boolean;
   /** The app's language: the recipe is written in it. */
   language: string;
   sources: Source[];
@@ -119,14 +123,20 @@ export function writeSystemPrompt(brief: AskBrief): string {
   return BASE_PROMPT;
 }
 
-/** What the cook typed: the ask and the answers. An allergy can be in either. */
-function saidBy(input: Pick<WriteAskInput, 'ask' | 'answers'>): string {
-  return [input.ask, ...input.answers.map((a) => a.answer)].join('. ');
+/** What the cook said: an allergy can be in the ask or in an answer. */
+function saidBy({ ask, answers, skipped }: WriteAskInput): Said {
+  return { ask, answers: answers.map((a) => a.answer), skipped };
 }
 
 /** The writer's message: language, ask, brief, answers, the cook's kitchen, then each source as plain text. */
 export function writeMessage(input: WriteAskInput): string {
   const { brief } = input;
+  // Not for a pet (ADR 044, "a pet is not a diet"). Baby food is made in the same kitchen, so the avoid list holds.
+  const ownKitchen = brief.eater === 'people' || brief.eater === 'baby';
+  // Decided in code, not by the model: in the check of 20 Dec 2026 the writer swapped the peanut butter out of "peanut
+  // butter cookies", which a cook with a peanut allergy had asked for.
+  const avoid = notAskedFor(input.kitchen.avoid, brief, saidBy(input));
+  const mustUse = ownKitchen ? mayUse(brief.mustUse, avoid) : brief.mustUse;
   const lines = [
     `Write title, ingredients, and instructions in language code "${input.language}".`,
     `The cook's ask: ${JSON.stringify(input.ask)}`,
@@ -135,7 +145,7 @@ export function writeMessage(input: WriteAskInput): string {
   if (brief.cuisine) lines.push(`Cuisine: ${JSON.stringify(brief.cuisine)}`);
   if (brief.servings) lines.push(`Servings: ${brief.servings}`);
   if (brief.maxMinutes) lines.push(`Total time at most ${brief.maxMinutes} minutes`);
-  if (brief.mustUse.length) lines.push(`Use: ${JSON.stringify(brief.mustUse)}`);
+  if (mustUse.length) lines.push(`Use: ${JSON.stringify(mustUse)}`);
   if (brief.without.length) lines.push(`Leave out: ${JSON.stringify(brief.without)}`);
   const excluded = excludedAllergens(brief, saidBy(input));
   if (excluded.length) {
@@ -148,11 +158,7 @@ export function writeMessage(input: WriteAskInput): string {
   if (input.answers.length) {
     lines.push(`The cook's answers: ${JSON.stringify(input.answers.map(({ question, answer }) => ({ question, answer })))}`);
   }
-  // Not for a pet (ADR 044, "a pet is not a diet"). Baby food is made in the same kitchen, so the avoid list holds.
-  if (brief.eater === 'people' || brief.eater === 'baby') {
-    // Decided in code, not by the model: in the check of 20 Dec 2026 the writer swapped the peanut butter out of "peanut
-    // butter cookies", which a cook with a peanut allergy had asked for.
-    const avoid = notAskedFor(input.kitchen.avoid, brief, saidBy(input));
+  if (ownKitchen) {
     const allergies = allergyInstruction(avoid);
     if (allergies) {
       lines.push(
@@ -217,6 +223,8 @@ export function copyOverlap(recipe: LlmRecipe, sources: Source[]): number {
 
 export type WriteAskResult = {
   recipe: LlmRecipe | null;
+  /** The writer won't write this: not food, or harmful. The second look at an ask the reading let through. */
+  refused: boolean;
   usages: LlmUsageSnapshot[];
   /** What the checks still found in this recipe. Empty when it is fine. */
   problems: RecipeProblem[];
@@ -225,10 +233,10 @@ export type WriteAskResult = {
   sources: Source[];
 };
 
-type Written = { recipe: LlmRecipe; usage: LlmUsageSnapshot; sources: Source[] };
+type Written = { recipe: LlmRecipe; refused: boolean; usage: LlmUsageSnapshot; sources: Source[] };
 
 async function writeOnce(input: WriteAskInput, timeoutMs: number): Promise<Written> {
-  const { data, usage } = await generateLlmJson<LlmRecipe & { fitting_sources?: unknown }>({
+  const { data, usage } = await generateLlmJson<LlmRecipe & { refused?: unknown; fitting_sources?: unknown }>({
     kind: 'ask_write',
     ...(input.model ? { model: input.model } : {}),
     systemPrompt: writeSystemPrompt(input.brief),
@@ -239,8 +247,8 @@ async function writeOnce(input: WriteAskInput, timeoutMs: number): Promise<Writt
     maxOutputTokens: 6_144,
     context: 'askWrite.ts: writeAskRecipe',
   });
-  const { fitting_sources: fitting, ...recipe } = data;
-  return { recipe: { ...normalizeLlmRecipe(recipe), found_recipe: true }, usage, sources: fittingSources(fitting, input.sources) };
+  const { refused, fitting_sources: fitting, ...recipe } = data;
+  return { recipe: { ...normalizeLlmRecipe(recipe), found_recipe: true }, refused: refused === true, usage, sources: fittingSources(fitting, input.sources) };
 }
 
 /**
@@ -250,19 +258,21 @@ async function writeOnce(input: WriteAskInput, timeoutMs: number): Promise<Writt
 export async function writeAskRecipe(input: WriteAskInput): Promise<WriteAskResult> {
   const check = (recipe: LlmRecipe) => recipeProblems(recipe, input.brief, input.kitchen, saidBy(input));
   const first = await writeOnce(input, WRITE_TIMEOUT_MS);
-  if (!isWholeRecipe(first.recipe)) return { recipe: null, usages: [first.usage], problems: [], retried: false, sources: [] };
+  if (first.refused || !isWholeRecipe(first.recipe)) {
+    return { recipe: null, refused: first.refused, usages: [first.usage], problems: [], retried: false, sources: [] };
+  }
   const problems = check(first.recipe);
-  const kept = { recipe: first.recipe, usages: [first.usage], problems, sources: first.sources };
+  const kept = { recipe: first.recipe, refused: false, usages: [first.usage], problems, sources: first.sources };
   // Asked only now: the first try is most of the time an ask takes.
   if (problems.length === 0 || input.mayRetry?.() === false) return { ...kept, retried: false };
 
   try {
     const second = await writeOnce({ ...input, fix: problems.map((p) => p.fix).join('; ') }, FIX_TIMEOUT_MS);
     const usages = [first.usage, second.usage];
-    if (!isWholeRecipe(second.recipe)) return { ...kept, usages, retried: true };
+    if (second.refused || !isWholeRecipe(second.recipe)) return { ...kept, usages, retried: true };
     const left = check(second.recipe);
     if (blockingProblem(left) && !blockingProblem(problems)) return { ...kept, usages, retried: true };
-    return { recipe: second.recipe, usages, problems: left, retried: true, sources: second.sources };
+    return { recipe: second.recipe, refused: false, usages, problems: left, retried: true, sources: second.sources };
   } catch (err) {
     console.error('[askWrite] second try failed', err instanceof Error ? err.message : err);
     return { ...kept, retried: true };

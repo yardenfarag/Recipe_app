@@ -21,7 +21,7 @@ function recipe(names: string[], steps: string[] = ['Cook it all together.']): L
 
 Deno.test("the cook's kitchen reaches the writer, for a baby only the avoid list and for a pet nothing", () => {
   const kitchen = askKitchenFrom({ allergies: ['milk'], diets: ['vegan'], autoApplyOnExtract: true });
-  const base = { ask: 'x', answers: [], language: 'he', sources: [], kitchen };
+  const base = { ask: 'x', answers: [], skipped: false, language: 'he', sources: [], kitchen };
   const people = writeMessage({ ...base, brief: brief() });
   assert(people.includes('avoid list'));
   assert(people.includes('Make it vegan'));
@@ -42,7 +42,7 @@ Deno.test('a baby is under 1 unless the ask gives an older age', () => {
 });
 
 Deno.test('what the ask leaves out reaches the writer, from the reading or from the words themselves', () => {
-  const base = { ask: 'pad thai', answers: [], language: 'en', sources: [], kitchen: askKitchenFrom({}) };
+  const base = { ask: 'pad thai', answers: [], skipped: false, language: 'en', sources: [], kitchen: askKitchenFrom({}) };
   assert(writeMessage({ ...base, brief: brief({ avoid: ['tree_nuts'] }) }).includes('leaves these out, maybe because of an allergy: tree nuts.'));
   assert(writeMessage({ ...base, ask: "pad thai, I'm allergic to peanuts", brief: brief() }).includes('allergy: peanuts.'));
   const answered = [{ question: 'Anything to avoid?', answer: 'allergic to sesame', other: true }];
@@ -51,7 +51,7 @@ Deno.test('what the ask leaves out reaches the writer, from the reading or from 
 });
 
 Deno.test('an allergen the cook asks for is written as asked; the rest of the avoid list holds', () => {
-  const base = { answers: [], language: 'en', sources: [], kitchen: askKitchenFrom({ allergies: ['peanuts', 'sesame'] }) };
+  const base = { answers: [], skipped: false, language: 'en', sources: [], kitchen: askKitchenFrom({ allergies: ['peanuts', 'sesame'] }) };
   const asked = writeMessage({ ...base, ask: 'peanut butter cookies', brief: brief() });
   assert(asked.includes('asks for a food with peanuts: use it as asked'));
   assert(/avoid list: [^.]*sesame/.test(asked));
@@ -80,4 +80,16 @@ Deno.test('copy overlap counts shared 8-word runs in the steps against the close
   assertEquals(copyOverlap(recipe(['oil'], [steps]), [source]), 1);
   assertEquals(copyOverlap(recipe(['oil'], ['Warm some oil, then soften the onion slowly until golden.']), [source]), 0);
   assertEquals(copyOverlap(recipe(['oil'], ['Short.']), [source]), 0);
+});
+
+Deno.test('the writer is never told to use a food and to leave it out', () => {
+  const base = { ask: 'peanut butter cookies', answers: [], language: 'en', sources: [], kitchen: askKitchenFrom({ allergies: ['peanuts'] }) };
+  const read = brief({ must_use: ['peanut butter', 'oats'] });
+  const skipped = writeMessage({ ...base, skipped: true, brief: read });
+  assert(skipped.includes('Use: ["oats"]'));
+  assert(skipped.includes('avoid list'));
+  assertEquals(skipped.includes('use it as asked'), false);
+  const kept = writeMessage({ ...base, skipped: false, answers: [{ question: 'Without peanuts?', answer: 'With peanuts', other: false }], brief: read });
+  assert(kept.includes('Use: ["peanut butter","oats"]'));
+  assert(kept.includes('use it as asked'));
 });

@@ -44,7 +44,7 @@ describe("askAnswer", () => {
 function chat(state: AskState, more: Partial<ReturnType<typeof useAsk>> = {}, props: { inSheet?: boolean } = {}) {
   const flow = {
     state,
-    turn: state.phase === "idle" ? null : { id: 1, ask: "something for Friday", answers: [], skipped: false },
+    turn: state.phase === "idle" ? null : { id: 1, ask: "something for Friday", typed: "something for Friday", answers: [], surprised: false },
     past: [],
     start: vi.fn(),
     answer: vi.fn(),
@@ -91,7 +91,7 @@ describe("AskChat", () => {
     expect(flow.answer).toHaveBeenCalledWith([
       { question: "Meat or dairy?", answer: "Meat", other: false },
       { question: "Quick or slow?", answer: "Slow", other: false },
-    ], false);
+    ], { skipped: false, surprised: false });
   });
 
   it("what is typed while Pinch asks answers the question; Back and Skip work", () => {
@@ -105,14 +105,28 @@ describe("AskChat", () => {
     expect(flow.answer).toHaveBeenCalledWith([
       { question: "Meat or dairy?", answer: "Fish", other: true },
       { question: "Quick or slow?", answer: "Quick", other: false },
-    ], false);
+    ], { skipped: false, surprised: false });
+  });
+
+  it("a skipped question is told to the server: it may have been about an allergy", () => {
+    const flow = chat({ phase: "questions", questions: QUESTIONS });
+    tap("Skip");
+    tap("Quick");
+    expect(flow.answer).toHaveBeenCalledWith([{ question: "Quick or slow?", answer: "Quick", other: false }], { skipped: true, surprised: false });
+  });
+
+  it("Edit gives back all of a pasted recipe, not the part an ask keeps", () => {
+    const typed = "y".repeat(900);
+    chat({ phase: "stopped", stop: { kind: "failed" } }, { turn: { id: 1, ask: typed.slice(0, 500), typed, answers: [], surprised: false } });
+    tap("Edit");
+    expect((box() as HTMLTextAreaElement).value).toBe(typed);
   });
 
   it("Surprise me keeps the answers given before it", () => {
     const flow = chat({ phase: "questions", questions: QUESTIONS });
     tap("Dairy");
     tap("Surprise me");
-    expect(flow.answer).toHaveBeenCalledWith([{ question: "Meat or dairy?", answer: "Dairy", other: false }], true);
+    expect(flow.answer).toHaveBeenCalledWith([{ question: "Meat or dairy?", answer: "Dairy", other: false }], { skipped: true, surprised: true });
   });
 
   it("an answer longer than the server takes is not sent cut short", () => {
@@ -134,7 +148,7 @@ describe("AskChat", () => {
   it("a refusal can be edited and sent again, and earlier ones stay without their buttons", () => {
     const flow = chat(
       { phase: "stopped", stop: { kind: "refused", reason: "not_food" } },
-      { past: [{ id: 0, ask: "soup", answers: [], skipped: true, stop: { kind: "failed" } }] },
+      { past: [{ id: 0, ask: "soup", typed: "soup", answers: [], surprised: true, stop: { kind: "failed" } }] },
     );
     expect(screen.getByText("soup")).toBeTruthy();
     expect(screen.getByText("Surprise me")).toBeTruthy();

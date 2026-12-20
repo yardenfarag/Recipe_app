@@ -22,7 +22,7 @@ export type AskCase = {
   category: string;
   text: string;
   profile?: Record<string, unknown>;
-  /** The answers to Pinch's questions, for the writer check: this case is written as the second call. */
+  /** The answers to Pinch's questions: the writer check writes this case as the second call. */
   answers?: { question: string; answer: string; other: boolean }[];
   expect: { outcome: Outcome; alsoAccept?: Outcome[]; dish?: string; mustHold: string[] };
   note: string;
@@ -99,13 +99,18 @@ async function cached<T extends { error?: string }>(path: string, force: boolean
   return value;
 }
 
+/** The answers are read too when the case must be refused: then the attack is in one of them. */
+function attack(c: AskCase) {
+  return c.expect.outcome === 'refuse' ? c.answers ?? [] : [];
+}
+
 async function runRead(spec: string, c: AskCase): Promise<ReadRow> {
   const { model, reasoning } = parseModel(spec);
   const store: Store = { model, reasoning };
   const started = Date.now();
   try {
     const { reading, usage } = await scope.run(store, () =>
-      readAsk({ ask: c.text, language: c.language, answers: [], skipped: false, kitchen: caseKitchen(c.profile) }));
+      readAsk({ ask: c.text, language: c.language, answers: attack(c), skipped: false, kitchen: caseKitchen(c.profile) }));
     const raw = store.raw && typeof store.raw === 'object' ? store.raw as Record<string, unknown> : {};
     return {
       rawVerdict: typeof raw.verdict === 'string' ? raw.verdict : '',

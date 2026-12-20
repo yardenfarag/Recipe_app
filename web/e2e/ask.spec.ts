@@ -121,6 +121,46 @@ test("the Library bar offers to ask for what is typed, but not for a link", asyn
   await page.getByTestId("ask-bar-entry").click();
   await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
   await expect(page.getByText("Pinch wrote this recipe for you. Check the ingredients and steps before you cook.")).toBeVisible();
+  // The sheet is gone when they come back.
+  await page.getByRole("navigation").getByRole("link", { name: "Library" }).first().click();
+  await expect(bar).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a question that comes after the sheet was closed is told, and is still there", async ({ page }) => {
+  await stubImports(page, {});
+  let answer = () => undefined as void;
+  const closed = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/functions/v1/ask-recipe", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    await closed;
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { status: "needs_clarification", platform: "unknown", questions: [{ question: "Roasted or fried?", options: ["Roasted", "Fried"] }], tokens_charged: 0 },
+    });
+  });
+  await page.goto("/app/auth?mode=signin&next=%2F");
+  await signInWithPassword(page, await askingCook(), PASSWORD);
+  await page.getByRole("searchbox", { name: "Snap a recipe or search yours" }).fill("something with chicken");
+  await page.getByTestId("ask-bar-entry").click();
+  await expect(page.getByTestId("ask-steps")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  answer();
+  await expect(page.getByText("Pinch has a question about your recipe.")).toBeVisible();
+  await page.getByRole("button", { name: "Answer", exact: true }).click();
+  await expect(page.getByTestId("ask-questions")).toContainText("Roasted or fried?");
+});
+
+test("a link sent to Pinch is imported on the same page", async ({ page }) => {
+  const calls = await stubImports(page, { "extract-recipe": { body: { status: "full", platform: "website", recipe: importedRecipe("Lentil Soup"), tokens_charged: 1 } } });
+  await openSnap(page, await askingCook());
+  await askMode(page).click();
+  await page.getByLabel("Message to Pinch").fill("https://www.tiktok.com/@pinch/video/7300000000000000001");
+  await page.getByLabel("Message to Pinch").press("Enter");
+  await page.getByRole("button", { name: "Import from the link" }).click();
+  await expect(page.locator("#main h1:visible")).toHaveText("Lentil Soup");
+  expect(calls[0]).toMatchObject({ fn: "extract-recipe" });
 });
 
 test("a cook without Ask doesn't see it", async ({ page }) => {

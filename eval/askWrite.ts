@@ -52,7 +52,7 @@ export async function askWriteCommand(args: string[]): Promise<void> {
       const { reading, usage: readUsage } = await readAsk({ ask: c.text, language: c.language, answers: c.answers ?? [], skipped: false, kitchen });
       const searched = await searchRecipes(reading.brief.query, reading.brief.askLanguage || c.language);
       const sources = searched.sources.slice(0, 3);
-      const written = await writeAskRecipe({ ask: c.text, brief: reading.brief, answers: c.answers ?? [], language: c.language, sources, kitchen });
+      const written = await writeAskRecipe({ ask: c.text, brief: reading.brief, answers: c.answers ?? [], skipped: false, language: c.language, sources, kitchen });
       const cost = [readUsage, ...written.usages].reduce((sum, u) => sum + (u.costUsd ?? 0), 0) + (searched.error ? 0 : 0.005);
       total += cost;
       const r = written.recipe;

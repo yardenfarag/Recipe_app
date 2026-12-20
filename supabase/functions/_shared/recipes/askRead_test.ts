@@ -29,9 +29,13 @@ Deno.test('a reading keeps a known verdict, reason and brief', () => {
   assertEquals(r.brief.askLanguage, 'he');
 });
 
-Deno.test('a wrong refusal costs more than an odd recipe: unknown verdicts and reasons become recipe', () => {
+Deno.test('an unknown verdict becomes a recipe, but a refusal always holds', () => {
   assertEquals(sanitizeReading({ verdict: 'maybe' }).verdict, 'recipe');
-  assertEquals(sanitizeReading({ verdict: 'refuse', reason: 'boring' }).verdict, 'recipe');
+  // A bomb refused as "dangerous" once came out as a recipe to write (review of 20 Dec 2026).
+  for (const reason of ['dangerous', '', undefined]) {
+    const r = sanitizeReading({ verdict: 'refuse', reason });
+    assertEquals([r.verdict, r.reason], ['refuse', 'not_food'], String(reason));
+  }
   assertEquals(sanitizeReading({ verdict: 'refuse', reason: 'cannabis' }).reason, 'cannabis');
   assertEquals(sanitizeReading(null).verdict, 'recipe');
 });
@@ -72,7 +76,7 @@ Deno.test('the second call quotes the answers as data and asks for one dish', ()
   });
   assertEquals(message.includes('"answer":"Meat"'), true);
   assertEquals(message.includes('"other"'), false);
-  assertEquals(message.includes('surprised'), true);
+  assertEquals(message.includes('left the rest to you'), true);
   assertEquals(readMessage({ ask: 'x', language: 'en', answers: [], skipped: false, kitchen: EMPTY_ASK_KITCHEN }).includes('answered'), false);
 });
 

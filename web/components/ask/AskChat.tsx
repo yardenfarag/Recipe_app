@@ -196,7 +196,8 @@ export function AskChat({ flow, inSheet = false }: { flow: Flow; inSheet?: boole
     const all = [...given, next];
     setText("");
     if (all.length < questions.length) setAnswering({ questions, given: all });
-    else flow.answer(all.filter((a): a is Clarification => a !== null), false);
+    // A skipped question is told to the server: it may have been the one about an allergy.
+    else flow.answer(all.filter((a): a is Clarification => a !== null), { skipped: all.includes(null), surprised: false });
   };
 
   const send = (event: FormEvent) => {
@@ -233,15 +234,15 @@ export function AskChat({ flow, inSheet = false }: { flow: Flow; inSheet?: boole
         {past.map((earlier) => (
           <div key={earlier.id} className="flex flex-col gap-5">
             <CookSays>{earlier.ask}</CookSays>
-            <Answers answers={earlier.answers} skipped={earlier.skipped} />
+            <Answers answers={earlier.answers} surprised={earlier.surprised} />
             <Stopped stop={earlier.stop} />
           </div>
         ))}
 
         {turn ? (
           <div key={turn.id} className="flex flex-col gap-5">
-            <CookSays onEdit={state.phase === "stopped" && state.stop.kind !== "link" ? () => fill(turn.ask) : undefined}>{turn.ask}</CookSays>
-            <Answers answers={answers} skipped={!questions && turn.skipped} />
+            <CookSays onEdit={state.phase === "stopped" && state.stop.kind !== "link" ? () => fill(turn.typed) : undefined}>{turn.ask}</CookSays>
+            <Answers answers={answers} surprised={!questions && turn.surprised} />
             {question && questions ? (
               <PinchSays key={question.question} testId="ask-questions">
                 <div>
@@ -279,7 +280,7 @@ export function AskChat({ flow, inSheet = false }: { flow: Flow; inSheet?: boole
                     size="sm"
                     trackId="ask.question.surprise"
                     className="text-muted"
-                    onClick={() => flow.answer(given.filter((a): a is Clarification => a !== null), true)}
+                    onClick={() => flow.answer(given.filter((a): a is Clarification => a !== null), { skipped: true, surprised: true })}
                   >
                     {t("ask.surprise")}
                   </Button>
@@ -373,7 +374,7 @@ export function AskChat({ flow, inSheet = false }: { flow: Flow; inSheet?: boole
 }
 
 /** The questions already answered, as they were said. */
-function Answers({ answers, skipped }: { answers: (Clarification | null)[]; skipped: boolean }) {
+function Answers({ answers, surprised }: { answers: (Clarification | null)[]; surprised: boolean }) {
   const { t } = useTranslation();
   return (
     <>
@@ -387,7 +388,7 @@ function Answers({ answers, skipped }: { answers: (Clarification | null)[]; skip
           </div>
         ) : null,
       )}
-      {skipped ? <CookSays>{t("ask.surprise")}</CookSays> : null}
+      {surprised ? <CookSays>{t("ask.surprise")}</CookSays> : null}
     </>
   );
 }

@@ -2966,6 +2966,8 @@ export default {
     "dailyLimit": "You've reached today's limit. Try again tomorrow.",
     "failed": "Couldn't write that recipe. No credit was used. Try again, or describe it another way.",
     "unsure": "Couldn't get your recipe back. Try again: you won't pay twice for the same recipe.",
+    "hasQuestion": "Pinch has a question about your recipe.",
+    "answerIt": "Answer",
     "ready": "Your recipe is ready: {{title}}",
     "open": "Open it",
     "tryAgain": "Try again",

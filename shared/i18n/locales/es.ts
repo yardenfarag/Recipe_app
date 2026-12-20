@@ -3033,6 +3033,8 @@ export default {
     "dailyLimit": "Has llegado al límite de hoy. Vuelve a intentarlo mañana.",
     "failed": "No pudimos escribir esa receta. No se usó ningún crédito. Inténtalo de nuevo o descríbela de otra forma.",
     "unsure": "No pudimos recibir tu receta. Inténtalo de nuevo: no pagarás dos veces por la misma receta.",
+    "hasQuestion": "Pinch tiene una pregunta sobre tu receta.",
+    "answerIt": "Responder",
     "ready": "Tu receta está lista: {{title}}",
     "open": "Abrirla",
     "tryAgain": "Reintentar",

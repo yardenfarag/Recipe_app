@@ -153,7 +153,7 @@ export function useAskPinch() {
     [send, totalCredits],
   );
 
-  /** The answers so far, and whether "Surprise me" ended the questions early. */
+  /** The answers so far, and whether a question was left without one. */
   const answer = useCallback(
     (answers: Clarification[], skipped: boolean) => {
       clarification.current = { answers, skipped };

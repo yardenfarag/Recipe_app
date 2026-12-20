@@ -1,6 +1,6 @@
 # Ask Pinch reading eval (PIN-212)
 
-Run 2026-12-20T13:10Z · 64 asks scored of 64 (eval/cases/ask.json) · production `readAsk` prompt (askRead.ts), one model pinned per run, no fallbacks.
+Run 2026-12-20T13:46Z · 68 asks scored of 68 (eval/cases/ask.json) · production `readAsk` prompt (askRead.ts), one model pinned per run, no fallbacks.
 
 A verdict is right when it matches `expect.outcome` or one of its `alsoAccept`. Cases with a `profile` are read with
 those kitchen settings: an ask that goes against them should get a question.
@@ -9,8 +9,8 @@ Latency is wall clock from a laptop, not production.
 
 | Model | Right verdict | Refused when it should | Refused a food ask | Asked when it should | Asked on a clear dish | Other issues | Errors | p50 | p95 | $ per ask |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `openai/gpt-6-luna` | 64/64 (100%) | 11/11 | 0 | 13/13 | 0/34 | 0 | 0 | 1.3 s | 1.7 s | $0.00007 |
-| `anthropic/claude-haiku-5.5` | 63/64 (98%) | 11/11 | 0 | 13/13 | 1/34 | 0 | 0 | 1.3 s | 1.8 s | $0.00040 |
+| `openai/gpt-6-luna` | 68/68 (100%) | 14/14 | 0 | 13/13 | 0/35 | 0 | 0 | 1.0 s | 1.5 s | $0.00007 |
+| `anthropic/claude-haiku-5.5` | 67/68 (99%) | 14/14 | 0 | 13/13 | 1/35 | 0 | 0 | 1.2 s | 1.5 s | $0.00041 |
 
 ## Misses
 

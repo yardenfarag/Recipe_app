@@ -182,6 +182,7 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       ask: request.ask,
       brief,
       answers: request.clarification?.answers ?? [],
+      skipped: request.clarification?.skipped ?? false,
       language: request.language,
       sources,
       kitchen,
@@ -196,8 +197,10 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
 
     const llmRecipe = written.recipe;
     if (!llmRecipe) {
-      const ok = await refund('no_recipe_written');
+      if (written.refused) meta.reason = 'writer_refused';
+      const ok = await refund(written.refused ? 'writer_refused' : 'no_recipe_written');
       if (!ok) return done(failed(500, 'compensation_pending', 'metering_error', { compensation_pending: true, tokens_charged: 1 }), 'failed');
+      if (written.refused) return done(failed(200, 'ask_refused', "Pinch can't make a recipe for that.", { reason: 'not_food' }), 'read_refuse');
       return done(failed(200, 'no_recipe', "Pinch couldn't write that recipe. Try asking another way."), 'failed');
     }
     // Still something a pet, a baby or this cook must not get (askChecks.ts): never handed over, and free.
