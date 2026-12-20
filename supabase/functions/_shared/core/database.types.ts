@@ -121,6 +121,69 @@ export type Database = {
           },
         ]
       }
+      ask_recipe_cooks: {
+        Row: {
+          ask_recipe_id: string
+          given_at: string
+          user_id: string
+        }
+        Insert: {
+          ask_recipe_id: string
+          given_at?: string
+          user_id: string
+        }
+        Update: {
+          ask_recipe_id?: string
+          given_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ask_recipe_cooks_ask_recipe_id_fkey"
+            columns: ["ask_recipe_id"]
+            isOneToOne: false
+            referencedRelation: "ask_recipes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ask_recipe_cooks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ask_recipes: {
+        Row: {
+          created_at: string
+          dish: string
+          id: string
+          language: string
+          recipe: Json
+          reuse_key: string
+          times_given: number
+        }
+        Insert: {
+          created_at?: string
+          dish: string
+          id?: string
+          language: string
+          recipe: Json
+          reuse_key: string
+          times_given?: number
+        }
+        Update: {
+          created_at?: string
+          dish?: string
+          id?: string
+          language?: string
+          recipe?: Json
+          reuse_key?: string
+          times_given?: number
+        }
+        Relationships: []
+      }
       collection_recipes: {
         Row: {
           collection_id: string
@@ -2524,6 +2587,13 @@ export type Database = {
         Args: { p_reservation_id: string; p_user_id: string }
         Returns: boolean
       }
+      find_ask_recipe: {
+        Args: { p_again?: boolean; p_key: string; p_user_id: string }
+        Returns: {
+          id: string
+          recipe: Json
+        }[]
+      }
       find_library_recipe_id: {
         Args: { p_card_id: string; p_user_id: string }
         Returns: string
@@ -2558,6 +2628,10 @@ export type Database = {
         }[]
       }
       get_my_household: { Args: never; Returns: Json }
+      give_ask_recipe: {
+        Args: { p_id: string; p_user_id: string }
+        Returns: undefined
+      }
       grant_purchased_credits: {
         Args: {
           p_amount: number
@@ -2842,6 +2916,16 @@ export type Database = {
         Returns: boolean
       }
       is_subscription_active: { Args: { p_user_id: string }; Returns: boolean }
+      keep_ask_recipe: {
+        Args: {
+          p_dish: string
+          p_key: string
+          p_language: string
+          p_recipe: Json
+          p_user_id: string
+        }
+        Returns: string
+      }
       leave_household: { Args: never; Returns: Json }
       library_recipe_for_card: { Args: { p_card_id: string }; Returns: string }
       library_recipe_for_url: {

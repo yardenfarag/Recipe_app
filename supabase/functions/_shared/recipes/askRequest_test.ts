@@ -5,9 +5,9 @@ import { askAccess, isLinkOnly, parseAskRequest } from './askRequest.ts';
 
 const ID = '3f0c1a52-8d43-4c6b-9e7a-2b1d5c0e9f11';
 
-Deno.test('an ask is cleaned and capped at 500 characters, and needs a request id', () => {
+Deno.test('an ask is cleaned and capped at 200 characters, and needs a request id', () => {
   const r = parseAskRequest({ ask: ` ${'a'.repeat(600)}​ `, request_id: ID, language: 'HE-il' });
-  assertEquals(r.ask.length, 500);
+  assertEquals(r.ask.length, 200);
   assertEquals(r.language, 'he');
   assertEquals(r.clarification, null);
   assertThrows(() => parseAskRequest({ ask: 'soup' }), HttpError);

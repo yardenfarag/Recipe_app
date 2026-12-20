@@ -4,9 +4,10 @@ import type { RecipeAppliance } from './enrich/appliances.ts';
 import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import { classifyLlmRecipe } from '../extraction/classifyRecipe.ts';
 import { inventedRecipe } from './inventedRecipe.ts';
-import { blockingProblem } from './askChecks.ts';
+import { blockingProblem, excludedAllergens } from './askChecks.ts';
 import type { AskKitchen } from './askKitchen.ts';
 import type { AskReading } from './askRead.ts';
+import { type KeptRecipe, plainAsk, type ReuseKey, reuseKey } from './askReuse.ts';
 import { isLinkOnly, type AskRequest } from './askRequest.ts';
 import type { SearchOutcome, Source } from './askSearch.ts';
 import { copyOverlap, COPY_LOG_SHARE, GROUNDING, type WriteAskInput, type WriteAskResult } from './askWrite.ts';
@@ -16,7 +17,8 @@ import { copyOverlap, COPY_LOG_SHARE, GROUNDING, type WriteAskInput, type WriteA
  * every path is tested without a model, a search or a database (askPinch_test.ts):
  *
  *   read (free, capped) → refuse | import | questions | brief
- *   reserve 1 credit → search (never fails the ask) → write (+1 fix) → draw (never fails the ask) → finalize
+ *   reserve 1 credit → a kept recipe for the same plain ask, if there is one → finalize
+ *                    → or search (never fails the ask) → write (+1 fix) → draw (never fails the ask) → finalize
  *
  * A failed write refunds the credit. A failed drawing doesn't: the recipe is what was paid for.
  */
@@ -31,6 +33,12 @@ export type AskDeps = {
   /** Gives the credit back. False when it couldn't be confirmed (compensation pending). */
   refund: (reservation: CreditReservation, reason: string, afterFinalizeFailure?: boolean) => Promise<boolean>;
   snapshot: () => Promise<QuotaSnapshot | null>;
+  /** The recipes kept from plain asks (askReuse.ts). None of these fail an ask. */
+  reuse: {
+    find: (key: ReuseKey, again: boolean) => Promise<KeptRecipe | null>;
+    give: (id: string) => Promise<void>;
+    keep: (key: ReuseKey, recipe: unknown) => Promise<void>;
+  };
   search: (query: string, language: string) => Promise<SearchOutcome>;
   write: (input: WriteAskInput) => Promise<WriteAskResult>;
   appliances: (recipe: LlmRecipe, usages: LlmUsageSnapshot[], timeoutMs: number) => Promise<{ appliances: RecipeAppliance[] | null; metadata: Record<string, unknown> }>;
@@ -70,6 +78,25 @@ export const APPLIANCES_TIMEOUT_MS = 10_000;
 /** The sites an Ask recipe names, at most GROUNDING: [] when it was written without sources (never null). */
 export function inspiredBy(sources: Source[]): { site: string; url: string }[] {
   return sources.slice(0, GROUNDING).map((s) => ({ site: s.host, url: s.url }));
+}
+
+/**
+ * What an ask was about, for the statistics: the dish and its tags, never the cook's words (assumptions doc §9). An ask
+ * that leaves something out gives no dish, since "nut-free cookies" can say what someone is allergic to.
+ */
+export function askTags(request: AskRequest, { brief }: AskReading): Record<string, unknown> {
+  const answers = request.clarification?.answers ?? [];
+  const said = { ask: request.ask, answers: answers.map((a) => a.answer), skipped: false };
+  const leavesOut = brief.without.length > 0 || excludedAllergens(brief, said).length > 0;
+  return {
+    dish: leavesOut ? null : brief.dish.toLowerCase() || null,
+    cuisine: brief.cuisine.toLowerCase() || null,
+    kind: brief.kind,
+    servings: brief.servings,
+    max_minutes: brief.maxMinutes,
+    answered: answers.length,
+    skipped: request.clarification?.skipped ?? false,
+  };
 }
 
 type Answer = { httpStatus: number; body: Record<string, unknown>; snapshot?: QuotaSnapshot | null };
@@ -143,6 +170,7 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
     );
   }
 
+  Object.assign(meta, askTags(request, reading), { eater: reading.brief.eater });
   const reserved = await deps.reserve();
   if (!reserved.ok) {
     return done(
@@ -164,8 +192,32 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
     return ok;
   };
 
+  /** The recipe is ready: the credit is spent, and the cook gets it. `after` runs once it is paid for. */
+  const handOver = async (recipe: Record<string, unknown>, status: string, after: () => Promise<void>): Promise<AskOutcome> => {
+    if (!reservation) throw new Error('credit reservation lost');
+    if (!(await deps.finalize(reservation))) {
+      const ok = await refund('finalize_failed', true);
+      return done(
+        failed(500, ok ? 'metering_error' : 'compensation_pending', 'metering_error', ok ? {} : { compensation_pending: true, tokens_charged: 1 }),
+        'failed',
+      );
+    }
+    meta.credit = 'finalized';
+    // Paid for by now: a failed look at the balance, or at the kept recipes, must not lose the recipe.
+    const [snapshot] = await Promise.all([deps.snapshot().catch(() => null), after().catch(() => undefined)]);
+    meta.ms_total = deps.now() - started;
+    return done({ httpStatus: 200, body: { status, platform: 'unknown', recipe, tokens_charged: 1 }, snapshot }, 'ok', 1);
+  };
+
   try {
-    const { brief } = reading;
+    const key = reuseKey(request, reading.brief, kitchen);
+    meta.plain = key !== null;
+    const kept = key ? await deps.reuse.find(key, reservation.replayed === true) : null;
+    meta.reused = kept !== null;
+    if (kept) return await handOver(kept.recipe, 'full', () => deps.reuse.give(kept.id));
+
+    // A recipe others may get is written from the dish alone, never from this cook's words.
+    const { ask, brief } = key ? plainAsk(key, reading.brief) : { ask: request.ask, brief: reading.brief };
     const searched = await deps.search(brief.query, brief.askLanguage || request.language);
     const sources = searched.sources.slice(0, GROUNDING);
     Object.assign(meta, {
@@ -174,12 +226,11 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       pages_read: searched.pagesRead,
       rated_pages: searched.sources.filter((s) => s.rating).length,
       ms_search: searched.ms,
-      eater: brief.eater,
     });
 
     const writeStarted = deps.now();
     const written = await deps.write({
-      ask: request.ask,
+      ask,
       brief,
       answers: request.clarification?.answers ?? [],
       skipped: request.clarification?.skipped ?? false,
@@ -247,23 +298,9 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       ...(brief.eater === 'people' ? {} : { tags: [] as string[] }),
     };
 
-    if (!reservation) throw new Error('credit reservation lost');
-    if (!(await deps.finalize(reservation))) {
-      const ok = await refund('finalize_failed', true);
-      return done(
-        failed(500, ok ? 'metering_error' : 'compensation_pending', 'metering_error', ok ? {} : { compensation_pending: true, tokens_charged: 1 }),
-        'failed',
-      );
-    }
-    meta.credit = 'finalized';
-    meta.ms_total = deps.now() - started;
-    // Paid for by now: a failed look at the balance must not lose the recipe.
-    const snapshot = await deps.snapshot().catch(() => null);
-    return done(
-      { httpStatus: 200, body: { status, platform: 'unknown', recipe, tokens_charged: 1 }, snapshot },
-      'ok',
-      1,
-    );
+    // Only a whole recipe with its drawing, no open problem and its own wording is worth giving again.
+    const worthKeeping = key && status === 'full' && drawn.url && written.problems.length === 0 && !meta.copy_flag;
+    return await handOver(recipe, status, () => (worthKeeping ? deps.reuse.keep(key, recipe) : Promise.resolve()));
   } catch (err) {
     const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
     const ok = await refund('ask_error');

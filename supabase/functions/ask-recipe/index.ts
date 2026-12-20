@@ -15,6 +15,7 @@ import { loadAskKitchen } from '../_shared/recipes/askKitchen.ts';
 import { runAsk } from '../_shared/recipes/askPinch.ts';
 import { readAsk } from '../_shared/recipes/askRead.ts';
 import { askAccess, parseAskRequest } from '../_shared/recipes/askRequest.ts';
+import { findAskRecipe, giveAskRecipe, keepAskRecipe } from '../_shared/recipes/askReuse.ts';
 import { searchRecipes } from '../_shared/recipes/askSearch.ts';
 import { writeAskRecipe } from '../_shared/recipes/askWrite.ts';
 import { appliancesForRecipe } from '../_shared/recipes/enrich/recipeAppliances.ts';
@@ -73,6 +74,11 @@ handler(
       finalize: (reservation) => finalizeSignedInExtract(admin, user.id, reservation.reservationId),
       refund: (reservation, reason, afterFinalizeFailure) => compensateSignedIn(admin, user.id, reservation, reason, afterFinalizeFailure),
       snapshot: async () => (await canStartExtract(admin, user.id)).snapshot,
+      reuse: {
+        find: (key, again) => findAskRecipe(admin, user.id, key, again),
+        give: (id) => giveAskRecipe(admin, user.id, id),
+        keep: (key, recipe) => keepAskRecipe(admin, user.id, key, recipe),
+      },
       search: searchRecipes,
       write: writeAskRecipe,
       // ADR 017: never throws; a failure saves as "not analysed" (null).

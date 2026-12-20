@@ -117,7 +117,7 @@ describe("AskChat", () => {
 
   it("Edit gives back all of a pasted recipe, not the part an ask keeps", () => {
     const typed = "y".repeat(900);
-    chat({ phase: "stopped", stop: { kind: "failed" } }, { turn: { id: 1, ask: typed.slice(0, 500), typed, answers: [], surprised: false } });
+    chat({ phase: "stopped", stop: { kind: "failed" } }, { turn: { id: 1, ask: typed.slice(0, 200), typed, answers: [], surprised: false } });
     tap("Edit");
     expect((box() as HTMLTextAreaElement).value).toBe(typed);
   });
@@ -161,9 +161,9 @@ describe("AskChat", () => {
 
   it("offers to import text that is too long to be a request", () => {
     const flow = chat({ phase: "idle" });
-    fireEvent.change(box(), { target: { value: "y".repeat(501) } });
+    fireEvent.change(box(), { target: { value: "y".repeat(201) } });
     tap("Import the recipe");
-    expect(flow.importLong).toHaveBeenCalledWith("y".repeat(501));
+    expect(flow.importLong).toHaveBeenCalledWith("y".repeat(201));
   });
 
   it("in the Library's sheet there is no greeting: it opens on what was asked", () => {

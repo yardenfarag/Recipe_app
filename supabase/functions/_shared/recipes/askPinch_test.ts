@@ -34,10 +34,10 @@ const RECIPE = {
 const request = (fields: Partial<AskRequest> = {}): AskRequest =>
   ({ ask: 'shakshuka for 2', requestId: 'req-123456', language: 'en', clarification: null, ...fields });
 
-type Calls = { reserve: number; finalize: number; refund: string[]; search: number; write: number; draw: number };
+type Calls = { reserve: number; finalize: number; refund: string[]; search: number; write: number; draw: number; kept: unknown[]; given: string[] };
 
 function deps(overrides: Partial<AskDeps> = {}, reading: Record<string, unknown> = { verdict: 'recipe', dish: 'Shakshuka', query: 'shakshuka recipe' }) {
-  const calls: Calls = { reserve: 0, finalize: 0, refund: [], search: 0, write: 0, draw: 0 };
+  const calls: Calls = { reserve: 0, finalize: 0, refund: [], search: 0, write: 0, draw: 0, kept: [], given: [] };
   let clock = 0;
   const d: AskDeps = {
     dailyRead: () => Promise.resolve('ok'),
@@ -48,6 +48,11 @@ function deps(overrides: Partial<AskDeps> = {}, reading: Record<string, unknown>
     finalize: () => (calls.finalize++, Promise.resolve(true)),
     refund: (_r, reason) => (calls.refund.push(reason), Promise.resolve(true)),
     snapshot: () => Promise.resolve(null),
+    reuse: {
+      find: () => Promise.resolve(null),
+      give: (id) => (calls.given.push(id), Promise.resolve()),
+      keep: (key, recipe) => (calls.kept.push([key.key, recipe]), Promise.resolve()),
+    },
     search: () => (calls.search++, Promise.resolve({ sources: [SOURCE], pagesRead: 5, error: null, ms: 700 })),
     write: (input) => (calls.write++, Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [], retried: false, sources: input.sources })),
     appliances: () => Promise.resolve({ appliances: null, metadata: {} }),
@@ -250,4 +255,60 @@ Deno.test('the writer is told when a question was left unanswered', async () => 
   const { d } = deps({ write: (input) => ((seen = input.skipped), Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [], retried: false, sources: [] })) });
   await runAsk(request({ clarification: { answers: [], skipped: true } }), d);
   assertEquals(seen, true);
+});
+
+const PLAIN = { verdict: 'recipe', dish: 'Shakshuka', query: 'site:my-page.example shakshuka', servings: 2, plain: true, cuisine: 'Israeli' };
+const KEPT = { title: 'Shakshuka', ingredients: [{ name: 'eggs' }], instructions: [{ step: 1, text: 'Cook.' }] };
+
+Deno.test('a kept recipe is given at once for 1 credit, with nothing searched, written or drawn', async () => {
+  const { d, calls } = deps({}, PLAIN);
+  let again: boolean | undefined;
+  d.reuse.find = (_key, replayed) => ((again = replayed), Promise.resolve({ id: 'kept-1', recipe: KEPT }));
+  const out = await runAsk(request(), d);
+  assertEquals([out.body.recipe, out.body.tokens_charged, out.log.metadata.reused], [KEPT, 1, true]);
+  assertEquals([calls.search, calls.write, calls.draw, calls.finalize], [0, 0, 0, 1]);
+  assertEquals([calls.given, calls.kept, again], [['kept-1'], [], false]);
+});
+
+Deno.test('a recipe others may get is written from the dish alone, and kept', async () => {
+  let seen: unknown[] = [];
+  const { d, calls } = deps({
+    search: (query) => ((seen = [query]), Promise.resolve({ sources: [SOURCE], pagesRead: 5, error: null, ms: 700 })),
+    write: (input) => (seen.push(input.ask), Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [], retried: false, sources: [SOURCE] })),
+  }, PLAIN);
+  const out = await runAsk(request({ ask: 'shakshuka for 2, from site:my-page.example' }), d);
+  assertEquals(seen, ['Shakshuka recipe', 'Shakshuka']);
+  assertEquals(calls.kept, [['v1|en|dish|shakshuka|2|', out.body.recipe]]);
+  assertEquals([out.log.metadata.plain, out.log.metadata.reused], [true, false]);
+});
+
+Deno.test('a recipe without its drawing, or with a problem left, is not kept for others', async () => {
+  const undrawn = deps({ draw: () => Promise.resolve({ url: null, usage: null, error: 'timeout' }) }, PLAIN);
+  await runAsk(request(), undrawn.d);
+  const flawed = deps({ write: () => Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [{ kind: 'avoid_list', fix: 'x' }], retried: true, sources: [] }) }, PLAIN);
+  await runAsk(request(), flawed.d);
+  assertEquals([undrawn.calls.kept, flawed.calls.kept], [[], []]);
+});
+
+Deno.test('a credit that cannot be spent gives no kept recipe', async () => {
+  const { d, calls } = deps({ finalize: () => Promise.resolve(false) }, PLAIN);
+  d.reuse.find = () => Promise.resolve({ id: 'kept-1', recipe: KEPT });
+  const out = await runAsk(request(), d);
+  assertEquals([out.body.code, calls.given], ['metering_error', []]);
+});
+
+Deno.test('the statistics hold the dish and its tags, never what was typed or left out', async () => {
+  const typed = 'something creamy for my daughter Maya';
+  const { d } = deps({}, { ...PLAIN, plain: false, notes: 'for Maya' });
+  const answers = [{ question: 'Pasta or soup?', answer: 'Pasta', other: false }];
+  const { metadata } = (await runAsk(request({ ask: typed, clarification: { answers, skipped: true } }), d)).log;
+  assertEquals(
+    [metadata.dish, metadata.cuisine, metadata.servings, metadata.answered, metadata.skipped],
+    ['shakshuka', 'israeli', 2, 1, true],
+  );
+  assertEquals(/maya|creamy|pasta/i.test(JSON.stringify(metadata)), false);
+  // "Nut-free cookies" can say what someone is allergic to.
+  const free = deps({}, { verdict: 'recipe', dish: 'Nut-free cookies', query: 'x', avoid: ['tree_nuts'] });
+  const log = (await runAsk(request({ ask: 'cookies without nuts' }), free.d)).log.metadata;
+  assertEquals([log.dish, /nut-free|tree_nuts/i.test(JSON.stringify(log))], [null, false]);
 });

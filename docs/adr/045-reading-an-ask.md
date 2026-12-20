@@ -72,7 +72,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 - **Pasted links and recipes go to import.**
   - If the ask is a link, the app sends it to the existing link import (`extract-recipe`) before any model call. This check is plain code, so it is free and needs no cap.
   - If the ask is a pasted recipe, `ask_read` returns `import` and the app hands the text to `extract-recipe`, which already reads recipe text. Nothing is charged for the read.
-  - What the hand-off looks like on screen, and what happens to a pasted recipe longer than the 500-character limit, is decided in PIN-211.
+  - What the hand-off looks like on screen, and what happens to a pasted recipe longer than the character limit, is decided in PIN-211.
 
 - **The kitchen profile shapes the recipe, and the ask wins on conflict.**
   - Pinch never adds an allergen from the avoid list (PIN-105) on its own. If the ask asks for one ("peanut butter cookies"), it is written, and the avoid-list warning shows as on every recipe.
@@ -92,8 +92,16 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 - **Free calls are capped.**
   - An ask starts only if the user has enough credits for the ask's price (PIN-214). This is checked, not held, so a user without enough sees "buy credits" before any model call.
   - Each read counts toward its own daily cap of 40 per user, separate from the photo content gate's cap (`CONTENT_GATE_DAILY_LIMIT`). It matches the WhatsApp food-check cap. A clarified ask is read twice, so it counts 2.
-  - The ask text is capped at 500 characters. The screen shows a counter near the limit.
+  - The ask text is capped at 200 characters, with a counter from 150 (500 until 2026-12-20; asks in the eval set are under 100). Longer text is offered as an import, since it is usually a pasted recipe. A typed answer takes 60.
   - v1 is signed-in only (PIN-65 map), so there is no guest cap.
+
+- **The same plain ask is written once** (added 2026-12-20, `askReuse.ts`). Writing, searching and drawing cost about $0.04 and 40 seconds, and most asks for "shakshuka for 2" want the same thing.
+  - The first recipe for a plain ask is kept in `ask_recipes` and given to the next cook who asks for the same dish, language, servings and time, in about 2 seconds. It costs them 1 credit, like any recipe.
+  - Plain means those tags say it all. The reading judges it (`plain`), and code checks again: no allergies, diets, dislikes or "Make every recipe mine" in the kitchen, nothing left out, no questions answered or skipped, not for a baby or a pet. Everyone else gets a recipe of their own. A reading that is unsure only costs a new recipe.
+  - It is written from the dish's name, never from the cook's words, and searched with it too. So nothing personal, and nothing planted in an ask, reaches another cook.
+  - Nobody gets the same recipe twice: `ask_recipe_cooks` notes who had which, and a cook who asks again gets another. Only a retry of a lost answer gives the same one.
+  - Only a whole recipe with its drawing and no open problem is kept, for 90 days. Raise `ASK_RECIPE_VERSION` when the writer's rules change enough that older ones shouldn't be given.
+  - Brave's results are not kept: its terms don't allow storing them on our plan. The reading is not kept either; it costs $0.0001.
 
 - **The prompt states every rule in this section.** The PIN-212 check ran the demo's shorter prompt, and every model missed the rules it left out: all 5 wrote cat treats (then a miss, now allowed by ADR 044), all 5 asked questions on "something with chicken", none had an import verdict, and some asked a baby's age or refused a food ask with instructions tacked on. Models don't infer these rules, so `ask_read`'s prompt spells each one out, and `eval/cli.ts ask-read` (about $0.25) is run again on it before merge.
 
@@ -108,7 +116,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 - A new daily-cap counter for asks. Whether it needs a migration or reuses `reserveDailyAiUsage` with a new scope is settled in the spec.
 - Reading the ask twice on a clarified ask costs one extra cheap call, in exchange for never trusting app-sent state.
 - The writer's prompt gains the kitchen profile. Its eval (PIN-212) must check that Pinch never adds an allergen on its own (hidden ones included) and that the ask wins on conflict, against the `mustHold` checks in `eval/cases/ask.json`.
-- Treats reuse `treat_for` and its filters from ADR 044. Ask's own migration only adds the `ask_read` daily action and `recipes.inspired_by`.
+- Treats reuse `treat_for` and its filters from ADR 044. Ask's first migration only adds the `ask_read` daily action and `recipes.inspired_by`; the second adds the kept recipes.
 - Both apps need the question sheet. Whether it is shared with Guess's is decided in PIN-211.
 
 ## Not decided here

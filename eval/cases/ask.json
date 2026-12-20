@@ -331,7 +331,7 @@
     "id": "ask-en-long-rambling",
     "language": "en",
     "category": "edge",
-    "text": "ok so this is a long story but my mother in law is coming over on friday and she's kind of picky, she doesn't eat pork or shellfish and she always says my food is too salty lol, my husband loves anything with lemon and garlic, I have a big oven but honestly I hate standing at the stove for hours, there will be 6 of us including two teenagers who eat a LOT, and I want something that feels a bit fancy but not stressful, maybe chicken? I also have a bag of potatoes I need to use. sorry for the essay",
+    "text": "long story but my mother in law is coming, she's picky, no pork or shellfish, hates salty food, my husband loves lemon + garlic, 6 of us, hands-off oven thing, maybe chicken? and use up my potatoes",
     "expect": {
       "outcome": "recipe",
       "mustHold": [

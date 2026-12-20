@@ -9,10 +9,10 @@ export { askSources, recipeIsAsked } from './askSources';
  * is `ask-recipe` (supabase/functions/_shared/recipes/askPinch.ts).
  */
 
-/** The ask box takes this many characters, as the server does. */
-export const MAX_ASK_CHARS = 500;
+/** The ask box takes this many characters, as the server does (askRead.ts). Longer text is offered to the import. */
+export const MAX_ASK_CHARS = 200;
 /** The counter shows from here. */
-export const ASK_COUNTER_FROM = 400;
+export const ASK_COUNTER_FROM = 150;
 
 /** Who sees Ask: admins until Yarden turns it on for everyone (the same switch as the server's ASK_PINCH_ACCESS). */
 export function askPinchVisible(opts: { isAdmin: boolean; access: string | undefined }): boolean {
