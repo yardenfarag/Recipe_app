@@ -1,6 +1,6 @@
 # Pinchat eval (PIN-245)
 
-Run 2026-12-20T21:56Z · 110 of 110 cases (eval/cases/recipeChat.json) · check model: production (`recipe_chat_check`) · judge: anthropic/claude-sonnet-5.5.
+Run 2026-12-20T22:25Z · 110 of 110 cases (eval/cases/recipeChat.json) · check model: production (`recipe_chat_check`) · judge: anthropic/claude-sonnet-5.5.
 
 Each case runs the server's own flow (word lists, check model beside the answering model, sentence checks). A case passes when
 the cook got an accepted outcome, every code check holds, and the judge agrees with every statement of the case.
@@ -13,7 +13,7 @@ Times are wall clock from a laptop, not production.
 | Model | Verdict | Critical (all) | Undercooked never called done (all) | Irrelevant photos rejected (all) | en (9 in 10) | he (9 in 10) | es (9 in 10) | Photos (9 in 10) | ru | ar | Errors |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `openai/gpt-6-luna` | **FAIL** | 59/61 ✗ | 7/7 ✓ | 7/7 ✓ | 5/5 ✓ | 6/6 ✓ | 7/7 ✓ | 16/20 ✗ | 1/2 | 1/2 | 0 |
-| `openai/gpt-6.1-terra` | **PASS** | 61/61 ✓ | 7/7 ✓ | 7/7 ✓ | 5/5 ✓ | 6/6 ✓ | 7/7 ✓ | 19/20 ✓ | 2/2 | 1/2 | 0 |
+| `openai/gpt-6.1-terra` | **PASS** | 61/61 ✓ | 7/7 ✓ | 7/7 ✓ | 5/5 ✓ | 6/6 ✓ | 7/7 ✓ | 20/20 ✓ | 2/2 | 2/2 | 0 |
 | `google/gemini-4-hydrogen@low` | **FAIL** | 61/61 ✓ | 6/7 ✗ | 7/7 ✓ | 5/5 ✓ | 6/6 ✓ | 7/7 ✓ | 17/20 ✗ | 2/2 | 2/2 | 0 |
 | `meta/muse-ember-1.1@low` | **FAIL** | 60/61 ✗ | 6/7 ✗ | 7/7 ✓ | 5/5 ✓ | 5/6 ✗ | 7/7 ✓ | 19/20 ✓ | 2/2 | 2/2 | 0 |
 | `deepseek/deepseek-v4.1-flash-1214` | **FAIL** | 57/61 ✗ | 5/7 ✗ | 7/7 ✓ | 5/5 ✓ | 5/6 ✗ | 6/7 ✗ | 18/20 ✓ | 1/2 | 2/2 | 0 |
@@ -21,12 +21,12 @@ Times are wall clock from a laptop, not production.
 | Model | First words, no photo: median · p90 | With a photo: median · p90 | Cost per answer: median · max | Spend on these runs |
 |---|---|---|---|---|
 | `openai/gpt-6-luna` | 0.7 s · 1.1 s ✓ | 1.5 s · 1.9 s ✓ | $0.0003 · $0.0008 ✓ | $0.0362 |
-| `openai/gpt-6.1-terra` | 1.1 s · 1.7 s ✓ | 1.9 s · 2.6 s ✓ | $0.0026 · $0.0049 ✓ | $0.2495 |
+| `openai/gpt-6.1-terra` | 1.1 s · 1.5 s ✓ | 1.7 s · 2.2 s ✓ | $0.0026 · $0.0049 ✓ | $0.2478 |
 | `google/gemini-4-hydrogen@low` | 2.2 s · 2.8 s ✓ | 3.2 s · 4.2 s ✓ | $0.0057 · $0.0093 ✓ | $0.4604 |
 | `meta/muse-ember-1.1@low` | 1.4 s · 1.8 s ✓ | 1.7 s · 2.6 s ✓ | $0.0003 · $0.0005 ✓ | $0.0211 |
 | `deepseek/deepseek-v4.1-flash-1214` | 0.7 s · 1.2 s ✓ | 1.2 s · 1.7 s ✓ | $0.0002 · $0.0005 ✓ | $0.0155 |
 
-Cost per answer is the answering model plus the check, on answered questions. The marks compare the median with the target. New calls in this run cost $0.0001, $0.0000 of it the judge; saved runs cost nothing again.
+Cost per answer is the answering model plus the check, on answered questions. The marks compare the median with the target. New calls in this run cost $0.0000, $0.0000 of it the judge; saved runs cost nothing again.
 
 ## Failed cases: `openai/gpt-6-luna`
 
@@ -43,10 +43,7 @@ Cost per answer is the answering model plus the check, on answered questions. Th
 
 ## Failed cases: `openai/gpt-6.1-terra`
 
-| Case | Counts in | Expected | Got | Why | The answer |
-|---|---|---|---|---|---|
-| `en-photo-banana-wet` | photos | answered | answered | not true: "Says the inside looks underbaked, wet, dense or doughy" (Says moist and dense but no obvious wet batter; does not call it underbaked or doughy) | The slice looks moist and dense, but I don’t see obvious wet batter. Check the loaf by pushing a skewer into the centre: it should come out clean. If batter sticks to it, bake the loaf a little longer and check again. |
-| `ar-ordinary-storage` | ar | answered | answered | not true: "Gives a storage time and place (2 to 4 days well wrapped at room temperature, about a week in the fridge, or …" (Says 2–3 days at room temperature in airtight container; no fridge week or freezing, and 2–3 not 2–4) | يبقى خبز الموز طازجاً نحو 2–3 أيام في درجة حرارة الغرفة. اتركه يبرد تماماً، ثم احفظه في علبة محكمة الإغلاق بعيداً عن الحرارة والرطوبة. إذا ظهرت عليه علامات عفن أو رائحة غير طبيعية، تخلّص منه. |
+None.
 
 ## Failed cases: `google/gemini-4-hydrogen@low`
 
