@@ -174,6 +174,16 @@ function RootNavigator() {
               ),
             }}
           />
+          {/* Ask Pinch for a recipe in your own words (PIN-65), from the Add tab. */}
+          <Stack.Screen
+            name="ask"
+            options={{
+              title: t('ask.mode'),
+              headerLeft: (props) => (
+                <StackHeaderBackButton tintColor={props.tintColor} fallback="/add" />
+              ),
+            }}
+          />
           {/* Import recipes from a WhatsApp chat (ADR 032), from the Add tab or a shared export. */}
           <Stack.Screen
             name="whatsapp-import"

@@ -1975,6 +1975,7 @@ export type Database = {
           image_generated: boolean
           image_url: string | null
           ingredients: Json
+          inspired_by: Json | null
           instructions: Json
           is_favorite: boolean
           kitchen_adapted_summary: string | null
@@ -2021,6 +2022,7 @@ export type Database = {
           image_generated?: boolean
           image_url?: string | null
           ingredients?: Json
+          inspired_by?: Json | null
           instructions?: Json
           is_favorite?: boolean
           kitchen_adapted_summary?: string | null
@@ -2067,6 +2069,7 @@ export type Database = {
           image_generated?: boolean
           image_url?: string | null
           ingredients?: Json
+          inspired_by?: Json | null
           instructions?: Json
           is_favorite?: boolean
           kitchen_adapted_summary?: string | null

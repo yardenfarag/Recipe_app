@@ -54,6 +54,9 @@ export type RecalcField = (typeof RECALC_FIELDS)[number];
  * Protein, carbs and fat in grams for ALL servings, like `calories` (PIN-80). Pinch's estimate,
  * stored only next to Pinch's calorie estimate. Read it through recipeNutritionOf().
  */
+/** A web page an Ask Pinch recipe was written from: its site name and link. */
+export type AskSource = { site: string; url: string };
+
 export interface RecipeNutrition {
   protein_g: number;
   carbs_g: number;
@@ -145,6 +148,11 @@ export interface Recipe {
   courses?: RecipeCourse[] | null;
   /** A homemade treat for these pets (PIN-243), never food for people. null or absent = food for people. */
   treat_for?: PetKey[] | null;
+  /**
+   * The web pages an Ask Pinch recipe was written from (PIN-65), at most 3. [] = an Ask recipe written without web
+   * sources; null or absent = not an Ask recipe. Read it with `askSources` (shared/lib/askPinch.ts).
+   */
+  inspired_by?: AskSource[] | null;
   /** What looks wrong in it (PIN-231). null or absent = not checked, or changed since; [] = nothing to say, or dismissed. */
   check_notes?: RecipeCheckNote[] | null;
   /** Short lowercase labels (cuisine, meal, dish type, etc.) for browsing / trends. */

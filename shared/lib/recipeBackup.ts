@@ -66,6 +66,8 @@ const BACKUP_RECIPE_FIELDS = [
   'kitchen_original',
   'appliances',
   'treat_for',
+  // PIN-65: an Ask Pinch recipe keeps its sources and its "Asked Pinch" label after a restore.
+  'inspired_by',
   // ADR 018: hand-set fields stay hand-set after a restore. recalc_pending and recalc_started_at
   // are left out on purpose: a restored recipe starts with nothing recalculating.
   'locked_fields',

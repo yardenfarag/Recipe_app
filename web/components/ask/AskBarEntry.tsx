@@ -1,0 +1,61 @@
+"use client";
+
+import { Sparkles } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { askIsLink, cleanAsk } from "@shared/lib/askPinch";
+
+import { AskFlow } from "@/components/ask/AskFlow";
+import { Sheet, SheetContent } from "@/components/ui/Sheet";
+import { useAsk, useAskVisible } from "@/lib/ask/useAsk";
+
+/**
+ * "Ask Pinch for …" under the Library's bar (PIN-211, variant B): text that isn't a link can be asked for, and search
+ * stays as it is. The ask runs in a sheet. Nothing shows for cooks who don't have Ask yet.
+ */
+export function AskBarEntry({ text }: { text: string }) {
+  const { t } = useTranslation();
+  const visible = useAskVisible();
+  const flow = useAsk();
+  const [open, setOpen] = useState(false);
+  const ask = cleanAsk(text);
+  if (!visible || !ask || askIsLink(ask)) return null;
+  const busy = flow.state.phase === "working";
+
+  return (
+    <>
+      <button
+        type="button"
+        data-track="ask.bar.start"
+        data-testid="ask-bar-entry"
+        onClick={() => {
+          setOpen(true);
+          flow.start(ask);
+        }}
+        className="mt-2 flex min-h-13 w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 text-start transition-colors hover:bg-element"
+      >
+        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-text" dir="auto">
+          {t("ask.entry", { text: ask.slice(0, 80) })}
+        </span>
+        <span className="shrink-0 text-xs text-muted">{t("ask.cost")}</span>
+      </button>
+
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          // The ask keeps running if the sheet closes; it opens the recipe when it's ready.
+          setOpen(next);
+          if (!next && !busy) flow.reset();
+        }}
+      >
+        <SheetContent title={t("ask.mode")} description={`“${ask.slice(0, 120)}”`}>
+          <AskFlow flow={flow} />
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}

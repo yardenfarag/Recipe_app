@@ -8,6 +8,7 @@ import type { AvoidHit } from "@shared/lib/avoidList";
 import type { PetKey } from "@shared/lib/petFoods";
 import { petWarningLineText, type PetWarning } from "@shared/lib/pets";
 import { isPetTreat, needsXylitolCheck } from "@shared/lib/petTreats";
+import { askSources } from "@shared/lib/askPinch";
 import { recipeNotesIn } from "@shared/lib/recipeNotes";
 import { recipeHasSource, recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
@@ -179,6 +180,8 @@ export function RecipeNotices({
   const allergies = avoid?.allergies ?? [];
   const dislikes = avoid?.dislikes ?? [];
   const invented = recipeIsInvented(recipe);
+  // An Ask Pinch recipe names the sites it was written from (PIN-65); null when it is not one.
+  const askedFrom = askSources(recipe);
   const partial = recipe.extraction_status === "partial";
   const adaptedSummary = recipe.kitchen_adapted_summary?.trim();
   const fixButton =
@@ -249,7 +252,28 @@ export function RecipeNotices({
       </Notice>,
     );
   }
-  if (invented) {
+  if (askedFrom) {
+    notices.push(
+      <Notice key="asked" tone="accent" icon={<Sparkles />} title={t("recipe.askedChip")} testId="asked-note">
+        {askedFrom.length > 0 ? (
+          <>
+            <p className="text-muted">{t("recipe.askedFrom")}</p>
+            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+              {askedFrom.map((source) => (
+                <li key={source.url}>
+                  <a href={source.url} target="_blank" rel="noopener noreferrer nofollow" dir="ltr" data-track="recipe.asked.source" className="font-semibold text-primary-text underline-offset-4 hover:underline">
+                    {source.site}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="text-muted">{t("recipe.askedNoSources")}</p>
+        )}
+      </Notice>,
+    );
+  } else if (invented) {
     notices.push(
       <Notice key="invented" tone="accent" icon={<Sparkles />} title={t("recipe.inventedChip")}>
         <p className="text-muted">{partial ? t("recipe.inventedPartial") : t("recipe.inventedBanner")}</p>

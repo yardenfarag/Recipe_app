@@ -1,0 +1,259 @@
+import type { CreditReservation, QuotaSnapshot } from '../core/quotas.ts';
+import type { LlmUsageSnapshot } from '../llm/pricing.ts';
+import type { RecipeAppliance } from './enrich/appliances.ts';
+import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
+import { classifyLlmRecipe } from '../extraction/classifyRecipe.ts';
+import { inventedRecipe } from './inventedRecipe.ts';
+import type { AskKitchen } from './askKitchen.ts';
+import type { AskReading } from './askRead.ts';
+import { isLinkOnly, type AskRequest } from './askRequest.ts';
+import type { SearchOutcome, Source } from './askSearch.ts';
+import { copyOverlap, COPY_LOG_SHARE, GROUNDING, type WriteAskInput, type WriteAskResult } from './askWrite.ts';
+
+/**
+ * Ask Pinch from ask to recipe (PIN-65, ADR 045, docs/plan/ask-pinch-v1-assumptions.md). The steps are passed in, so
+ * every path is tested without a model, a search or a database (askPinch_test.ts):
+ *
+ *   read (free, capped) → refuse | import | questions | brief
+ *   reserve 1 credit → search (never fails the ask) → write (+1 fix) → draw (never fails the ask) → finalize
+ *
+ * A failed write refunds the credit. A failed drawing doesn't: the recipe is what was paid for.
+ */
+
+export type AskDeps = {
+  dailyRead: () => Promise<'ok' | 'limited' | 'error'>;
+  kitchen: () => Promise<AskKitchen>;
+  read: (request: AskRequest) => Promise<{ reading: AskReading; usage: LlmUsageSnapshot }>;
+  canStart: () => Promise<{ ok: boolean; code?: string; snapshot: QuotaSnapshot | null }>;
+  reserve: () => Promise<{ ok: true; reservation: CreditReservation } | { ok: false; code: string; snapshot: QuotaSnapshot | null }>;
+  finalize: (reservation: CreditReservation) => Promise<boolean>;
+  /** Gives the credit back. False when it couldn't be confirmed (compensation pending). */
+  refund: (reservation: CreditReservation, reason: string, afterFinalizeFailure?: boolean) => Promise<boolean>;
+  snapshot: () => Promise<QuotaSnapshot | null>;
+  search: (query: string, language: string) => Promise<SearchOutcome>;
+  write: (input: WriteAskInput) => Promise<WriteAskResult>;
+  appliances: (recipe: LlmRecipe, usages: LlmUsageSnapshot[]) => Promise<{ appliances: RecipeAppliance[] | null; metadata: Record<string, unknown> }>;
+  draw: (recipe: { title: string; ingredients: unknown; drink: boolean }, timeoutMs: number) => Promise<{ url: string | null; usage: LlmUsageSnapshot | null; error?: string }>;
+  now: () => number;
+};
+
+/** What ask-recipe sends back, and what it logs. */
+export type AskOutcome = {
+  httpStatus: number;
+  body: Record<string, unknown>;
+  /** The cook's credits after this ask, for quotaFields. Absent when not looked up. */
+  snapshot?: QuotaSnapshot | null;
+  log: {
+    status: string;
+    usages: LlmUsageSnapshot[];
+    tokensCharged: number;
+    metadata: Record<string, unknown>;
+    errorMessage?: string;
+  };
+};
+
+/**
+ * The whole ask at worst, server side (assumptions doc §3): read 12 s, search 15 s, write 60 s, draw 20 s, plus a fix
+ * try only when there is time. Typically 40-60 s. Under the Edge Functions' 150 s wall clock.
+ */
+export const ASK_BUDGET_MS = 120_000;
+/** No second try at the recipe once this much has gone, so the drawing still fits. */
+const RETRY_BEFORE_MS = 55_000;
+/** No drawing after this: the recipe opens with the placeholder. */
+const DRAW_BEFORE_MS = 95_000;
+export const DRAW_TIMEOUT_MS = 20_000;
+
+/** The sites an Ask recipe names, at most GROUNDING: [] when it was written without sources (never null). */
+export function inspiredBy(sources: Source[]): { site: string; url: string }[] {
+  return sources.slice(0, GROUNDING).map((s) => ({ site: s.host, url: s.url }));
+}
+
+type Answer = { httpStatus: number; body: Record<string, unknown>; snapshot?: QuotaSnapshot | null };
+
+function failed(httpStatus: number, code: string, message: string, extra: Record<string, unknown> = {}): Answer {
+  return { httpStatus, body: { status: 'failed', platform: 'unknown', code, message, tokens_charged: 0, ...extra } };
+}
+
+export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOutcome> {
+  const started = deps.now();
+  const usages: LlmUsageSnapshot[] = [];
+  const meta: Record<string, unknown> = {
+    ask_chars: request.ask.length,
+    app_language: request.language,
+    clarified: request.clarification !== null,
+    credit: 'none',
+  };
+  const done = (
+    out: Answer,
+    status: string,
+    tokensCharged = 0,
+    errorMessage?: string,
+  ): AskOutcome => ({ ...out, log: { status, usages, tokensCharged, metadata: meta, errorMessage } });
+
+  // A link alone is an import, decided in code: free and uncapped.
+  if (isLinkOnly(request.ask)) {
+    meta.verdict = 'import';
+    return done(failed(200, 'ask_is_import', 'This looks like a link. Pinch imports it instead.', { import: 'link' }), 'read_import');
+  }
+
+  // Out of credits: said before any model call. The reservation below is still the real check.
+  const start = await deps.canStart();
+  if (!start.ok && start.code === 'insufficient_credits') {
+    return done({ ...failed(402, 'insufficient_credits', 'insufficient_credits'), snapshot: start.snapshot }, 'insufficient_credits');
+  }
+
+  const capped = await deps.dailyRead();
+  if (capped === 'limited') return done(failed(429, 'daily_limit', 'daily_limit'), 'daily_limit');
+  if (capped === 'error') return done(failed(500, 'metering_error', 'metering_error'), 'metering_error');
+
+  let kitchen: AskKitchen;
+  let read: Awaited<ReturnType<AskDeps['read']>>;
+  try {
+    [kitchen, read] = await Promise.all([deps.kitchen(), deps.read(request)]);
+  } catch (err) {
+    // Both models failed or ran out of time. Nothing was charged.
+    meta.ms_read = deps.now() - started;
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+    return done(failed(502, 'try_again', "Pinch couldn't read that just now. Please try again."), 'read_error', 0, message);
+  }
+  const { reading } = read;
+  usages.push(read.usage);
+  meta.ms_read = deps.now() - started;
+  meta.verdict = reading.verdict;
+  meta.ask_language = reading.brief.askLanguage || null;
+
+  if (reading.verdict === 'refuse') {
+    meta.reason = reading.reason;
+    return done(failed(200, 'ask_refused', "Pinch can't make a recipe for that.", { reason: reading.reason }), 'read_refuse');
+  }
+  if (reading.verdict === 'import') {
+    return done(failed(200, 'ask_is_import', 'This looks like a recipe. Pinch imports it instead.', { import: 'text' }), 'read_import');
+  }
+  if (reading.verdict === 'ask') {
+    meta.questions = reading.questions.length;
+    return done(
+      { httpStatus: 200, body: { status: 'needs_clarification', platform: 'unknown', questions: reading.questions, tokens_charged: 0 } },
+      'read_ask',
+    );
+  }
+
+  const reserved = await deps.reserve();
+  if (!reserved.ok) {
+    return done(
+      {
+        ...failed(reserved.code === 'metering_error' ? 500 : 402, reserved.code, reserved.code === 'insufficient_credits' ? 'insufficient_credits' : 'metering_error'),
+        snapshot: reserved.snapshot,
+      },
+      reserved.code,
+    );
+  }
+  let reservation: CreditReservation | null = reserved.reservation;
+  meta.credit = 'reserved';
+
+  const refund = async (reason: string, afterFinalizeFailure = false) => {
+    if (!reservation) return true;
+    const ok = await deps.refund(reservation, reason, afterFinalizeFailure);
+    meta.credit = ok ? 'refunded' : 'pending';
+    if (ok) reservation = null;
+    return ok;
+  };
+
+  try {
+    const { brief } = reading;
+    const searched = await deps.search(brief.query, brief.askLanguage || request.language);
+    const sources = searched.sources.slice(0, GROUNDING);
+    Object.assign(meta, {
+      search_provider: 'brave',
+      search_error: searched.error,
+      pages_read: searched.pagesRead,
+      rated_pages: searched.sources.filter((s) => s.rating).length,
+      grounded: sources.length > 0,
+      ms_search: searched.ms,
+      eater: brief.eater,
+    });
+
+    const writeStarted = deps.now();
+    const written = await deps.write({
+      ask: request.ask,
+      brief,
+      answers: request.clarification?.answers ?? [],
+      language: request.language,
+      sources,
+      kitchen,
+      noRetry: deps.now() - started > RETRY_BEFORE_MS,
+    });
+    usages.push(...written.usages);
+    meta.ms_write = deps.now() - writeStarted;
+    meta.write_retried = written.retried;
+
+    const llmRecipe = written.recipe;
+    if (!llmRecipe) {
+      const ok = await refund('no_recipe_written');
+      if (!ok) return done(failed(500, 'compensation_pending', 'metering_error', { compensation_pending: true, tokens_charged: 1 }), 'failed');
+      return done(failed(200, 'no_recipe', "Pinch couldn't write that recipe. Try asking another way."), 'failed');
+    }
+    // A treat that still has food bad for its pet is never handed over (ADR 044).
+    if (written.problem && (brief.eater === 'dog' || brief.eater === 'cat')) {
+      meta.problem = 'pet_food';
+      const ok = await refund('pet_food_left');
+      if (!ok) return done(failed(500, 'compensation_pending', 'metering_error', { compensation_pending: true, tokens_charged: 1 }), 'failed');
+      return done(failed(200, 'no_recipe', "Pinch couldn't write a treat it could check. Try asking another way."), 'failed');
+    }
+    // An allergen the ask didn't name that survived the fix: kept, and the app's avoid warning shows it.
+    if (written.problem) meta.problem = 'avoid_kept';
+
+    meta.copy_overlap = copyOverlap(llmRecipe, sources);
+    if ((meta.copy_overlap as number) > COPY_LOG_SHARE) meta.copy_flag = true;
+
+    const { status, missingFields } = classifyLlmRecipe(llmRecipe);
+    const [{ appliances, metadata: applianceMetadata }, drawn] = await Promise.all([
+      deps.appliances(llmRecipe, usages),
+      deps.now() - started < DRAW_BEFORE_MS
+        ? deps.draw({ title: llmRecipe.title, ingredients: llmRecipe.ingredients, drink: brief.kind === 'drink' }, DRAW_TIMEOUT_MS)
+        : Promise.resolve({ url: null, usage: null, error: 'out_of_time' }),
+    ]);
+    if (drawn.usage) usages.push(drawn.usage);
+    Object.assign(meta, applianceMetadata, { drawn: drawn.url !== null, draw_error: drawn.error ?? null });
+
+    const pet = brief.eater === 'dog' || brief.eater === 'cat' ? brief.eater : null;
+    const recipe = {
+      ...inventedRecipe(llmRecipe, {
+        language: request.language,
+        originalUrl: null,
+        platform: 'unknown',
+        imageUrl: drawn.url,
+        sourceVideoUrl: null,
+        aiLabel: null,
+        status,
+        missingFields,
+        appliances,
+      }),
+      image_generated: drawn.url !== null,
+      inspired_by: inspiredBy(sources),
+      treat_for: pet ? [pet] : null,
+      // A treat or baby food has no diets (ADR 044, ADR 045).
+      ...(brief.eater === 'people' ? {} : { tags: [] as string[] }),
+    };
+
+    if (!reservation) throw new Error('credit reservation lost');
+    if (!(await deps.finalize(reservation))) {
+      const ok = await refund('finalize_failed', true);
+      return done(
+        failed(500, ok ? 'metering_error' : 'compensation_pending', 'metering_error', ok ? {} : { compensation_pending: true, tokens_charged: 1 }),
+        'failed',
+      );
+    }
+    meta.credit = 'finalized';
+    meta.ms_total = deps.now() - started;
+    return done(
+      { httpStatus: 200, body: { status, platform: 'unknown', recipe, tokens_charged: 1 }, snapshot: await deps.snapshot() },
+      'ok',
+      1,
+    );
+  } catch (err) {
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+    const ok = await refund('ask_error');
+    if (!ok) return done(failed(500, 'compensation_pending', 'metering_error', { compensation_pending: true, tokens_charged: 1 }), 'error', 0, message);
+    return done(failed(500, 'try_again', 'Something went wrong while writing this recipe. Please try again.'), 'error', 0, message);
+  }
+}

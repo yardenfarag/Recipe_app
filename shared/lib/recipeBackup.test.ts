@@ -138,6 +138,19 @@ describe('a treat for a pet (PIN-243)', () => {
   });
 });
 
+describe('an Ask Pinch recipe (PIN-65)', () => {
+  const roundTrip = (inspired_by: unknown) =>
+    parseRecipeBackup(JSON.stringify(buildRecipeBackup({ recipes: [recipe({ inspired_by: inspired_by as never })], collections: [], translations: {} }))).recipes[0];
+
+  it('keeps its sources after a restore, and only https links', () => {
+    expect(roundTrip([{ site: 'example.co.il', url: 'https://example.co.il/a' }, { site: 'x', url: 'ftp://x' }]).inspired_by).toEqual([
+      { site: 'example.co.il', url: 'https://example.co.il/a' },
+    ]);
+    expect(roundTrip([]).inspired_by).toEqual([]);
+    expect(roundTrip(null)).not.toHaveProperty('inspired_by');
+  });
+});
+
 describe('parseRecipeBackup', () => {
   it('drops unknown locked fields and recalculation state from a hand-made file', () => {
     const parsed = parseRecipeBackup(

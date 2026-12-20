@@ -12,6 +12,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 
+import { AskEntry } from "@/components/ask/AskEntry";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Screen } from "@/components/Screen";
 import { SnapExtractingView } from "@/components/SnapExtractingView";
@@ -915,6 +916,7 @@ export default function AddRecipeScreen() {
                 if (banner) setBanner(null);
               }}
             />
+            <AskEntry />
             {invent ? (
               <Animated.View
                 entering={reduceMotion ? undefined : FadeIn.duration(220)}
