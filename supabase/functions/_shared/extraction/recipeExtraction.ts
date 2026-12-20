@@ -62,8 +62,9 @@ const MAX_CREATOR_COMMENT_CHARS = 5_000;
 const MAX_MESSAGE_CHARS = 20_000;
 
 export const CALORIE_RULES = `- calories_reasoning: one short phrase naming the main caloric ingredients and confirming calories is TOTAL for all servings.
-- calories: combined kcal for ALL portions at the stated servings (not per-portion). Example: 12 cookies ≈150 kcal each → servings=12, calories=1800. Always a real estimate, never 0 or a placeholder: when amounts are missing or vague ("a can", "a bag"), assume typical amounts for this dish.
-- servings: equal portions the recipe yields (usually 1–12). When the source doesn't say, estimate how many people it feeds at typical portions: a loaf, cake, pie, tray or pot is several (a whole turkey ≈ 10, a loaf of bread ≈ 12 slices, a 9x13 pan ≈ 12, a pot of soup ≈ 6); 1 only for one person's portion. Do not confuse grams or item counts with servings unless each item is one portion.
+- calories: combined kcal for ALL portions at the stated servings (not per-portion). Example: a batch of 12 cookies, 150 kcal each on the page → servings=12, calories=1800. Always a real estimate, never 0 or a placeholder: when amounts are missing or vague ("a can", "a bag"), assume typical amounts for this dish. When the source states no calories, add up the ingredients of the whole batch; never guess the kcal of one piece and multiply it.
+- servings: equal portions the recipe yields (usually 1–12). When the source doesn't say, estimate how many people it feeds at typical portions: a loaf, cake, pie, tray or pot is several (a whole turkey ≈ 10, a loaf of bread ≈ 12 slices, a 9x13 pan ≈ 12, a pot of soup ≈ 6); 1 only for one person's portion. Keep a number of people or portions the source states.
+- A number of pieces is not a number of servings when a person eats several of them: nuggets, meatballs, falafel, latkes, fritters, dumplings, canapés. Recipe pages often put that count where the servings go (recipeYield "24", "24 patties", "Servings: 22 meatballs"): still work out how many people the whole batch feeds. "20-25 nuggets" from 500 g chicken → 4, "24 falafel" → 6. A piece that is a portion by itself does count as one: a cookie, muffin, brownie, bread roll, pancake, deviled egg or slice of cake ("18 cookies" → 18).
 ${NUTRITION_RULES}`;
 
 export const TIME_RULES = `- time_reasoning: one short phrase (prep + cook/bake + waits).
@@ -78,6 +79,7 @@ export const INSTRUCTION_RULES = `- Write clear, followable home-cook steps with
 - Preserve every explicit cooking action and keep the steps in the correct order. Split dense directions into separate steps when that makes them easier to follow.
 - Make each step actionable: name what to add or do, where to do it, and include any stated time, temperature, texture, or visual cue.
 - Whenever an ingredient is used, include its stated quantity and unit directly in that instruction only if the source stated it. Keep the ingredient list and instructions consistent.
+- When the source says how many pieces the batch makes ("20-25 nuggets"), keep that number in the step that shapes, fills or cuts them.
 - Never invent a quantity, ingredient, technique, time, temperature, equipment, or missing action. If a detail is absent, leave it unstated rather than filling it in.
 - Use short, simple sentences and direct verbs. Avoid vague wording such as "mix everything" when the source identifies the ingredients.`;
 
@@ -139,6 +141,12 @@ export const RECIPE_SCHEMA = {
     found_recipe: { type: 'boolean' },
     source_language: { type: 'string' },
     title: { type: 'string' },
+    // Before servings: without it, "makes 24 falafel" was saved as 24 servings (Dec 2026).
+    servings_reasoning: {
+      type: 'string',
+      description:
+        'One short phrase: what the source says it makes (people or pieces), whether one piece is a portion or a person eats several, and so how many it serves.',
+    },
     servings: { type: 'integer' },
     ingredients: {
       type: 'array',
@@ -191,6 +199,7 @@ export const RECIPE_SCHEMA = {
     'found_recipe',
     'source_language',
     'title',
+    'servings_reasoning',
     'servings',
     'ingredients',
     'instructions',
@@ -222,6 +231,8 @@ export interface LlmRecipe {
   found_recipe: boolean;
   source_language: string;
   title: string;
+  /** Only there to get the servings right; not saved. */
+  servings_reasoning?: string;
   servings: number;
   ingredients: DualIngredient[];
   instructions: { step: number; text: string; timestamp_seconds?: number }[];
