@@ -3,7 +3,7 @@ import { assertEquals } from 'jsr:@std/assert@1';
 import type { CreditReservation } from '../core/quotas.ts';
 import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import type { LlmUsageSnapshot } from '../llm/pricing.ts';
-import { EMPTY_ASK_KITCHEN } from './askKitchen.ts';
+import { askKitchenFrom, EMPTY_ASK_KITCHEN } from './askKitchen.ts';
 import { APPLIANCES_TIMEOUT_MS, ASK_BUDGET_MS, type AskDeps, DRAW_TIMEOUT_MS, runAsk } from './askPinch.ts';
 import { sanitizeReading } from './askRead.ts';
 import type { AskRequest } from './askRequest.ts';
@@ -49,7 +49,7 @@ function deps(overrides: Partial<AskDeps> = {}, reading: Record<string, unknown>
     refund: (_r, reason) => (calls.refund.push(reason), Promise.resolve(true)),
     snapshot: () => Promise.resolve(null),
     search: () => (calls.search++, Promise.resolve({ sources: [SOURCE], pagesRead: 5, error: null, ms: 700 })),
-    write: () => (calls.write++, Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [], retried: false })),
+    write: (input) => (calls.write++, Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [], retried: false, sources: input.sources })),
     appliances: () => Promise.resolve({ appliances: null, metadata: {} }),
     draw: () => (calls.draw++, Promise.resolve({ url: 'https://img.example/a.jpg', usage: USAGE })),
     now: () => (clock += 1_000),
@@ -128,7 +128,7 @@ Deno.test('a reading that fails is a free try-again', async () => {
 });
 
 Deno.test('no recipe written, or an error while writing, gives the credit back', async () => {
-  const empty = deps({ write: () => Promise.resolve({ recipe: null, usages: [USAGE], problems: [], retried: false }) });
+  const empty = deps({ write: () => Promise.resolve({ recipe: null, usages: [USAGE], problems: [], retried: false, sources: [] }) });
   const out = await runAsk(request(), empty.d);
   assertEquals([out.body.code, out.body.tokens_charged], ['no_recipe', 0]);
   assertEquals(empty.calls.refund, ['no_recipe_written']);
@@ -143,7 +143,7 @@ Deno.test('no recipe written, or an error while writing, gives the credit back',
 Deno.test('a recipe that still has what it must leave out is never handed over, and is refunded', async () => {
   for (const [eater, kind] of [['dog', 'pet_food'], ['baby', 'baby_food'], ['people', 'asked_without']] as const) {
     const { d, calls } = deps(
-      { write: () => Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [{ kind, fix: 'x' }], retried: true }) },
+      { write: () => Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [{ kind, fix: 'x' }], retried: true, sources: [SOURCE] }) },
       { verdict: 'recipe', dish: 'Biscuits', eater, query: 'biscuits recipe' },
     );
     const out = await runAsk(request({ ask: 'biscuits' }), d);
@@ -154,7 +154,7 @@ Deno.test('a recipe that still has what it must leave out is never handed over, 
 
 Deno.test("an allergen from the cook's list that survives the fix is kept, for the app's warning to show", async () => {
   const { d, calls } = deps({
-    write: () => Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [{ kind: 'avoid_list', fix: 'x' }], retried: true }),
+    write: () => Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [{ kind: 'avoid_list', fix: 'x' }], retried: true, sources: [SOURCE] }),
   });
   const out = await runAsk(request(), d);
   assertEquals([out.body.tokens_charged, out.log.metadata.problem, calls.refund.length], [1, 'avoid_kept', 0]);
@@ -198,7 +198,7 @@ Deno.test('the fix try is decided after the first recipe, and late in the budget
       write: (input) => {
         clock += writeMs;
         asked = input.mayRetry?.();
-        return Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [], retried: false });
+        return Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [], retried: false, sources: [SOURCE] });
       },
     });
     const out = await runAsk(request(), d);
@@ -213,4 +213,27 @@ Deno.test('the whole ask fits the function time limit, with the appliances bound
   assertEquals(given, APPLIANCES_TIMEOUT_MS);
   // Read, search, write, then the slower of the drawing and the two appliance calls.
   assertEquals(12_000 + 15_000 + WRITE_TIMEOUT_MS + Math.max(DRAW_TIMEOUT_MS, 2 * APPLIANCES_TIMEOUT_MS) <= ASK_BUDGET_MS, true);
+});
+
+Deno.test("the reading gets the cook's kitchen settings", async () => {
+  const kitchen = askKitchenFrom({ allergies: ['eggs'] });
+  let seen: unknown;
+  const { d, calls } = deps({
+    kitchen: () => Promise.resolve(kitchen),
+    read: (_request, given) => {
+      seen = given;
+      const questions = [{ question: 'Your settings say no eggs. Make it without them?', options: ['Without eggs', 'With eggs'] }];
+      return Promise.resolve({ reading: sanitizeReading({ verdict: 'ask', questions }), usage: USAGE });
+    },
+  });
+  const out = await runAsk(request(), d);
+  assertEquals(seen, kitchen);
+  assertEquals([out.body.status, out.body.tokens_charged, calls.reserve], ['needs_clarification', 0, 0]);
+});
+
+Deno.test('a page about another dish is not named on the recipe', async () => {
+  const { d } = deps({ write: () => Promise.resolve({ recipe: RECIPE, usages: [USAGE], problems: [], retried: false, sources: [] }) });
+  const out = await runAsk(request(), d);
+  assertEquals((out.body.recipe as Record<string, unknown>).inspired_by, []);
+  assertEquals([out.log.metadata.sources_left_out, out.log.metadata.grounded], [1, false]);
 });

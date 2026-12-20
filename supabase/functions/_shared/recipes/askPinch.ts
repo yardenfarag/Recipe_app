@@ -24,7 +24,7 @@ import { copyOverlap, COPY_LOG_SHARE, GROUNDING, type WriteAskInput, type WriteA
 export type AskDeps = {
   dailyRead: () => Promise<'ok' | 'limited' | 'error'>;
   kitchen: () => Promise<AskKitchen>;
-  read: (request: AskRequest) => Promise<{ reading: AskReading; usage: LlmUsageSnapshot }>;
+  read: (request: AskRequest, kitchen: AskKitchen) => Promise<{ reading: AskReading; usage: LlmUsageSnapshot }>;
   canStart: () => Promise<{ ok: boolean; code?: string; snapshot: QuotaSnapshot | null }>;
   reserve: () => Promise<{ ok: true; reservation: CreditReservation } | { ok: false; code: string; snapshot: QuotaSnapshot | null }>;
   finalize: (reservation: CreditReservation) => Promise<boolean>;
@@ -113,7 +113,9 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
   let kitchen: AskKitchen;
   let read: Awaited<ReturnType<AskDeps['read']>>;
   try {
-    [kitchen, read] = await Promise.all([deps.kitchen(), deps.read(request)]);
+    // First the kitchen: the reading asks when the ask goes against its settings.
+    kitchen = await deps.kitchen();
+    read = await deps.read(request, kitchen);
   } catch (err) {
     // Both models failed or ran out of time, or the kitchen profile couldn't be read. Nothing was charged.
     meta.ms_read = deps.now() - started;
@@ -171,7 +173,6 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       search_error: searched.error,
       pages_read: searched.pagesRead,
       rated_pages: searched.sources.filter((s) => s.rating).length,
-      grounded: sources.length > 0,
       ms_search: searched.ms,
       eater: brief.eater,
     });
@@ -189,6 +190,9 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
     usages.push(...written.usages);
     meta.ms_write = deps.now() - writeStarted;
     meta.write_retried = written.retried;
+    // Pages about another dish are neither used nor named on the recipe.
+    meta.sources_left_out = sources.length - written.sources.length;
+    meta.grounded = written.sources.length > 0;
 
     const llmRecipe = written.recipe;
     if (!llmRecipe) {
@@ -207,7 +211,7 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
     // An allergen the ask didn't ask for that survived the fix: kept, and the app's avoid warning shows it.
     if (written.problems.length) meta.problem = 'avoid_kept';
 
-    meta.copy_overlap = copyOverlap(llmRecipe, sources);
+    meta.copy_overlap = copyOverlap(llmRecipe, written.sources);
     if ((meta.copy_overlap as number) > COPY_LOG_SHARE) meta.copy_flag = true;
 
     const { status, missingFields } = classifyLlmRecipe(llmRecipe);
@@ -234,7 +238,7 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
         appliances,
       }),
       image_generated: drawn.url !== null,
-      inspired_by: inspiredBy(sources),
+      inspired_by: inspiredBy(written.sources),
       treat_for: pet ? [pet] : null,
       // A treat or baby food has no diets (ADR 044, ADR 045).
       ...(brief.eater === 'people' ? {} : { tags: [] as string[] }),

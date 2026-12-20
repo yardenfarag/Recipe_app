@@ -91,7 +91,7 @@ describe("useAsk", () => {
     act(() => result.current.start("shakshuka"));
     unmount();
     await answer(LOST);
-    expect(toasts.at(-1)).toMatchObject({ icon: "error", text: "Couldn't get your recipe back from Pinch. Try again: the same ask won't cost a second credit." });
+    expect(toasts.at(-1)).toMatchObject({ icon: "error", text: "Couldn't get your recipe back. Try again: you won't pay twice for the same recipe." });
   });
 
   it("tries again with the answers already given, and forgets them for a new ask", async () => {
@@ -106,13 +106,25 @@ describe("useAsk", () => {
     expect(mocks.ask.mock.calls.at(-1)?.slice(1)).toEqual(["lunch", "en", undefined]);
   });
 
+  it("keeps an ask that ended without a recipe in the conversation, with its answers, until it is closed", async () => {
+    mocks.ask.mockResolvedValueOnce(QUESTIONS).mockResolvedValueOnce(LOST).mockResolvedValue(LOST);
+    const { result } = renderHook(() => useAsk(), { wrapper });
+    await act(async () => result.current.start("dinner"));
+    await act(async () => result.current.answer(ANSWERS, true));
+    await act(async () => result.current.start("lunch"));
+    expect(result.current.past).toEqual([{ id: 1, ask: "dinner", answers: ANSWERS, skipped: true, stop: { kind: "unsure" } }]);
+    expect(result.current.turn).toEqual({ id: 2, ask: "lunch", answers: [], skipped: false });
+    act(() => result.current.reset());
+    expect([result.current.turn, result.current.past]).toEqual([null, []]);
+  });
+
   it("runs one ask at a time: a second one leaves the first alone", async () => {
     const answer = pending();
     const { result } = renderHook(() => useAsk(), { wrapper });
     act(() => result.current.start("shakshuka"));
     act(() => result.current.start("www.example.com/soup"));
     expect(result.current.state.phase).toBe("working");
-    expect(result.current.asked).toBe("shakshuka");
+    expect(result.current.turn?.ask).toBe("shakshuka");
     await answer(RECIPE);
     expect(mocks.ask).toHaveBeenCalledTimes(1);
   });

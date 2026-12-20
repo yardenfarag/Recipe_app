@@ -42,12 +42,21 @@ export const COPY_LOG_SHARE = 0.2;
 
 const BASE_PROMPT = `You are Pinch's recipe writer. A home cook asked for a dish. Below are the best-loved versions of it from the web, most popular first.
 
+First decide which sources are the dish the cook asked for (fitting_sources). A page about another dish that shares some words is not: "cauliflower rice bowls" is not "rice with cauliflower". Ignore the ones that don't fit.
+
 Write ONE recipe that a home cook can follow and that people who love this dish would recognise:
-- Ground it in the sources: keep what most of them agree on (core ingredients, ratios, technique, what reviews praise). Where they differ, pick the first source's choice or the one that fits the cook's ask.
+- Cook what the cook named, in its ordinary form: in "rice with cauliflower", rice is grains of rice and cauliflower is florets. Never turn two foods into another product ("cauliflower rice", "sweet potato noodles") and never add such a product unless the ask names it.
+- The foods the cook named are the main part of the dish, in amounts that show it.
+- Amounts must feed the servings. Per person in a main dish: about 75-90 g dry rice, grains or pasta, 120-180 g raw meat or fish, 200-300 g vegetables; less of each when there are several. Give the liquid the amount of rice, grains or pasta needs.
+- Ground it in the fitting sources: keep what most of them agree on (core ingredients, ratios, technique, what reviews praise). Leave out one source's own extras that the dish doesn't need (cashews or soy sauce in a plain rice bake). Where they differ, pick the first source's choice or the one that fits the cook's ask.
 - Write it in your own words and your own order of steps. Never copy a source's sentences. The title is plain and appetising, never a site's name.
-- Name each ingredient plainly, as a shop label would ("vegetable oil", "xylitol-free peanut butter"). Never write in a name what it is not or what it leaves out.
+- Name each ingredient plainly and in lower case (proper names aside), as a shop label would ("vegetable oil", "xylitol-free peanut butter"). Never write in a name what it is not or what it leaves out. Only ingredients most home cooks know and can buy; when the dish needs an unusual one, say in the step what it is or what to use instead.
 - Follow the cook's ask and answers over the sources (servings, diet, time, no oven…).
-- When there are no sources, write the classic home version yourself.
+- When no source fits, write the classic home version yourself. You always write a whole recipe: found_recipe is always true.
+- Amounts a home cook can measure: spoons and cups for spices, oil and anything small, never grams of a spice. Weights only for what is weighed in a kitchen.
+- Never mention the sources, these rules or how you counted portions in the recipe.
+- Plain everyday words in natural sentences, as a friend would explain it, never a word-for-word translation of a source. In Arabic, speak to the cook in the masculine ("سخّن", "أضف"), as the app does; in Hebrew, in the plural ("מחממים").
+- Before you answer, read the recipe as a cook who never saw the sources: every ingredient is used in a step, every food in a step is in the list, nothing needs guessing, and the amounts, times and pan sizes go together. Fix what doesn't.
 ${MEASUREMENT_RULES}
 - You are writing this recipe, so give EVERY ingredient a realistic quantity, unit, metric and spoons. Use 0 only for "to taste" items.
 ${TIME_RULES}
@@ -65,6 +74,27 @@ function petRules(pet: PetKey): string {
   const name = pet === 'dog' ? 'a dog' : 'a cat';
   const extra = pet === 'cat' ? ' No dairy.' : '';
   return `THIS IS A HOMEMADE TREAT FOR ${name.toUpperCase()}, never food for people. Use no chocolate, cocoa, coffee, onion, garlic, leek, chives, grapes, raisins, macadamia nuts, xylitol or other sweeteners, alcohol, avocado, nutmeg, or salt added.${extra} Use stock only if it says "no onion or garlic". Name each ingredient plainly, the way a label says it ("xylitol-free peanut butter", "onion- and garlic-free chicken stock"). Keep it simple: a small treat, not a meal. Give it no diet tags. Say in the title who it is for. The last step says: "A small treat, not a meal. Check each ingredient is right for your ${pet}."`;
+}
+
+/** The recipe, after the writer says which sources are the dish that was asked for. */
+const ASK_RECIPE_SCHEMA = {
+  ...RECIPE_SCHEMA,
+  properties: {
+    fitting_sources: {
+      type: 'array',
+      items: { type: 'integer' },
+      description: 'The numbers of the sources that are the dish the cook asked for, [] when none is.',
+    },
+    ...RECIPE_SCHEMA.properties,
+  },
+  required: ['fitting_sources', ...RECIPE_SCHEMA.required],
+};
+
+/** The sources the writer said fit the ask. All of them when it didn't say: a list of numbers it left out or got wrong. */
+export function fittingSources(raw: unknown, sources: Source[]): Source[] {
+  const read = sources.slice(0, GROUNDING);
+  if (!Array.isArray(raw) || raw.some((n) => !Number.isInteger(n) || n < 1 || n > read.length)) return read;
+  return read.filter((_, i) => raw.includes(i + 1));
 }
 
 export type WriteAskInput = {
@@ -138,7 +168,7 @@ export function writeMessage(input: WriteAskInput): string {
   }
   // The cook's diets and swaps are for people's food only.
   if (brief.eater === 'people' && input.kitchen.adapt) {
-    lines.push(`The cook's kitchen: ${input.kitchen.adapt}. Follow it unless the ask says otherwise; the ask wins.`);
+    lines.push(`The cook's kitchen: ${input.kitchen.adapt}. Follow it unless the ask or the cook's answers say otherwise; they win.`);
   }
   if (input.fix) lines.push(`IMPORTANT, fix this: ${input.fix}`);
   const sources = input.sources
@@ -148,9 +178,12 @@ export function writeMessage(input: WriteAskInput): string {
   return `${lines.join('\n')}\n\n${sources || '(no sources found)'}`;
 }
 
-/** A written recipe worth showing: a title, ingredients and steps. */
+/**
+ * A written recipe worth showing: a title, ingredients and steps. `found_recipe` is about reading a page: a writer with
+ * no fitting source once said false over a recipe it was asked to write.
+ */
 export function isWholeRecipe(r: LlmRecipe): boolean {
-  return r.found_recipe && r.title.trim().length > 0 && r.ingredients.length > 0 && r.instructions.length > 0;
+  return r.title.trim().length > 0 && r.ingredients.length > 0 && r.instructions.length > 0;
 }
 
 function words(text: string): string[] {
@@ -188,21 +221,26 @@ export type WriteAskResult = {
   /** What the checks still found in this recipe. Empty when it is fine. */
   problems: RecipeProblem[];
   retried: boolean;
+  /** The sources that are the dish asked for: the ones this recipe is written from, and names. */
+  sources: Source[];
 };
 
-async function writeOnce(input: WriteAskInput, timeoutMs: number): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot }> {
-  const { data, usage } = await generateLlmJson<LlmRecipe>({
+type Written = { recipe: LlmRecipe; usage: LlmUsageSnapshot; sources: Source[] };
+
+async function writeOnce(input: WriteAskInput, timeoutMs: number): Promise<Written> {
+  const { data, usage } = await generateLlmJson<LlmRecipe & { fitting_sources?: unknown }>({
     kind: 'ask_write',
     ...(input.model ? { model: input.model } : {}),
     systemPrompt: writeSystemPrompt(input.brief),
     parts: [{ text: writeMessage(input) }],
-    responseSchema: RECIPE_SCHEMA,
+    responseSchema: ASK_RECIPE_SCHEMA,
     timeoutMs,
     attemptTimeoutMs: Math.min(FIRST_MODEL_MS, Math.round(timeoutMs * 0.75)),
     maxOutputTokens: 6_144,
     context: 'askWrite.ts: writeAskRecipe',
   });
-  return { recipe: normalizeLlmRecipe(data), usage };
+  const { fitting_sources: fitting, ...recipe } = data;
+  return { recipe: { ...normalizeLlmRecipe(recipe), found_recipe: true }, usage, sources: fittingSources(fitting, input.sources) };
 }
 
 /**
@@ -212,9 +250,9 @@ async function writeOnce(input: WriteAskInput, timeoutMs: number): Promise<{ rec
 export async function writeAskRecipe(input: WriteAskInput): Promise<WriteAskResult> {
   const check = (recipe: LlmRecipe) => recipeProblems(recipe, input.brief, input.kitchen, saidBy(input));
   const first = await writeOnce(input, WRITE_TIMEOUT_MS);
-  if (!isWholeRecipe(first.recipe)) return { recipe: null, usages: [first.usage], problems: [], retried: false };
+  if (!isWholeRecipe(first.recipe)) return { recipe: null, usages: [first.usage], problems: [], retried: false, sources: [] };
   const problems = check(first.recipe);
-  const kept = { recipe: first.recipe, usages: [first.usage], problems };
+  const kept = { recipe: first.recipe, usages: [first.usage], problems, sources: first.sources };
   // Asked only now: the first try is most of the time an ask takes.
   if (problems.length === 0 || input.mayRetry?.() === false) return { ...kept, retried: false };
 
@@ -224,7 +262,7 @@ export async function writeAskRecipe(input: WriteAskInput): Promise<WriteAskResu
     if (!isWholeRecipe(second.recipe)) return { ...kept, usages, retried: true };
     const left = check(second.recipe);
     if (blockingProblem(left) && !blockingProblem(problems)) return { ...kept, usages, retried: true };
-    return { recipe: second.recipe, usages, problems: left, retried: true };
+    return { recipe: second.recipe, usages, problems: left, retried: true, sources: second.sources };
   } catch (err) {
     console.error('[askWrite] second try failed', err instanceof Error ? err.message : err);
     return { ...kept, retried: true };

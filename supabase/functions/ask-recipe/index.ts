@@ -48,12 +48,13 @@ handler(
     const outcome = await runAsk(input, {
       dailyRead: () => reserveDailyAiUsage(admin, user.id, 'ask_read', ASK_READ_DAILY_LIMIT),
       kitchen: () => loadAskKitchen(admin, user.id),
-      read: (request) =>
+      read: (request, kitchen) =>
         readAsk({
           ask: request.ask,
           language: request.language,
           answers: request.clarification?.answers ?? [],
           skipped: request.clarification?.skipped ?? false,
+          kitchen,
         }),
       canStart: async () => {
         const start = await canStartExtract(admin, user.id);

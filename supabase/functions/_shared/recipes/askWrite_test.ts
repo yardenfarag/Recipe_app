@@ -4,7 +4,7 @@ import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import { askKitchenFrom } from './askKitchen.ts';
 import { sanitizeReading } from './askRead.ts';
 import type { Source } from './askSearch.ts';
-import { copyOverlap, writeMessage, writeSystemPrompt } from './askWrite.ts';
+import { copyOverlap, fittingSources, isWholeRecipe, writeMessage, writeSystemPrompt } from './askWrite.ts';
 
 const brief = (fields: Record<string, unknown> = {}) => sanitizeReading({ verdict: 'recipe', dish: 'Pad thai', ...fields }).brief;
 
@@ -59,6 +59,19 @@ Deno.test('an allergen the cook asks for is written as asked; the rest of the av
   const allergic = writeMessage({ ...base, ask: "pad thai, I'm allergic to peanuts", brief: brief({ avoid: ['peanuts'] }) });
   assertEquals(allergic.includes('use it as asked'), false);
   assert(/avoid list: [^.]*peanut/.test(allergic));
+});
+
+Deno.test('only the sources the writer says fit are kept, and all of them when it says nothing usable', () => {
+  const sources = ['a', 'b', 'c', 'd'].map((host) => ({ host }) as unknown as Source);
+  const hosts = (raw: unknown) => fittingSources(raw, sources).map((s) => s.host).join('');
+  assertEquals(hosts([1, 3]), 'ac');
+  assertEquals(hosts([]), '');
+  for (const raw of [undefined, 'x', [0], [4], ['1']]) assertEquals(hosts(raw), 'abc', JSON.stringify(raw));
+});
+
+Deno.test('a recipe written without a fitting source is still a recipe', () => {
+  assertEquals(isWholeRecipe({ ...recipe(['rice']), found_recipe: false }), true);
+  assertEquals(isWholeRecipe(recipe([])), false);
 });
 
 Deno.test('copy overlap counts shared 8-word runs in the steps against the closest source', () => {

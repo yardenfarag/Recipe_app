@@ -280,7 +280,7 @@ export function SnapScreen() {
   return (
     <>
       <PageHeader
-        title={asking ? t("ask.title") : invent ? t("snap.inventTitle") : t("snap.title")}
+        title={asking ? t("ask.mode") : invent ? t("snap.inventTitle") : t("snap.title")}
         subtitle={asking ? t("ask.subtitle") : invent ? t("snap.inventSubtitle") : t("snap.subtitle")}
         tabTitle={t("tabs.snap")}
       />

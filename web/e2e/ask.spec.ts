@@ -43,12 +43,12 @@ test("an ask with questions becomes a saved recipe that names its sources", asyn
   });
   await openSnap(page, await askingCook());
   await askMode(page).click();
-  await expect(page.getByRole("heading", { level: 1, name: "What do you feel like cooking?" })).toBeVisible();
-  await page.getByLabel("Your ask").fill("something creamy for dinner");
-  await page.getByRole("button", { name: "Make the recipe" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ask Pinch" })).toBeVisible();
+  await page.getByLabel("Message to Pinch").fill("something creamy for dinner");
+  await page.getByRole("button", { name: "Send" }).click();
 
-  await expect(page.getByText("Question 1 of 1")).toBeVisible();
-  await page.getByRole("radio", { name: "Dairy" }).click();
+  await expect(page.getByTestId("ask-questions")).toContainText("Meat or dairy?");
+  await page.getByRole("button", { name: "Dairy" }).click();
 
   await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
   await expect(page.getByText("Asked Pinch", { exact: true }).first()).toBeVisible();
@@ -81,8 +81,8 @@ test("a recipe that comes after the cook left is offered, not opened over their 
     });
   });
   await askMode(page).click();
-  await page.getByLabel("Your ask").fill("mushroom pasta");
-  await page.getByLabel("Your ask").press("Enter");
+  await page.getByLabel("Message to Pinch").fill("mushroom pasta");
+  await page.getByLabel("Message to Pinch").press("Enter");
   await expect(page.getByTestId("ask-steps")).toBeVisible();
 
   await page.getByRole("navigation").getByRole("link", { name: "Plan" }).first().click();
@@ -94,14 +94,18 @@ test("a recipe that comes after the cook left is offered, not opened over their 
   await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
 });
 
-test("a refused ask says why and that nothing was charged", async ({ page }) => {
+test("a refused ask says why and that no credit was used, and the next message goes on from there", async ({ page }) => {
   await stubImports(page, { "ask-recipe": { body: { status: "failed", platform: "unknown", code: "ask_refused", reason: "not_food", tokens_charged: 0 } } });
   await openSnap(page, await askingCook());
   await askMode(page).click();
-  await page.getByLabel("Your ask").fill("a recipe for a chair");
-  await page.getByLabel("Your ask").press("Enter");
-  await expect(page.getByTestId("ask-refused").getByRole("alert")).toHaveText("That's not something Pinch makes. Try asking for a dish or a drink.");
-  await expect(page.getByText("Nothing was charged.")).toBeVisible();
+  await page.getByLabel("Message to Pinch").fill("a recipe for a chair");
+  await page.getByLabel("Message to Pinch").press("Enter");
+  await expect(page.getByTestId("ask-refused")).toContainText("I only write recipes for food and drinks.");
+  await expect(page.getByTestId("ask-refused")).toContainText("No credit was used.");
+  await page.getByLabel("Message to Pinch").fill("a table then");
+  await page.getByLabel("Message to Pinch").press("Enter");
+  await expect(page.getByTestId("ask-refused")).toHaveCount(2);
+  await expect(page.getByText("a recipe for a chair", { exact: true })).toBeVisible();
 });
 
 test("the Library bar offers to ask for what is typed, but not for a link", async ({ page }) => {
@@ -116,7 +120,7 @@ test("the Library bar offers to ask for what is typed, but not for a link", asyn
   await bar.fill("shakshuka for 2");
   await page.getByTestId("ask-bar-entry").click();
   await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
-  await expect(page.getByText("Pinch wrote this recipe for you. Check ingredients and steps before you cook.")).toBeVisible();
+  await expect(page.getByText("Pinch wrote this recipe for you. Check the ingredients and steps before you cook.")).toBeVisible();
 });
 
 test("a cook without Ask doesn't see it", async ({ page }) => {
@@ -131,10 +135,10 @@ test("in Hebrew the ask, its mode and its steps read right to left", async ({ pa
   });
   await openSnap(page, await askingCook("he"));
   await askMode(page, "לבקש מ-Pinch").click();
-  await expect(page.getByRole("heading", { level: 1, name: "מה בא לך לבשל?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "לבקש מ-Pinch" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await page.getByLabel("הבקשה שלך").fill("משהו טעים לשישי");
-  await page.getByRole("button", { name: "ליצור מתכון" }).click();
-  await expect(page.getByText("שאלה 1 מתוך 1")).toBeVisible();
+  await page.getByLabel("הודעה ל-Pinch").fill("משהו טעים לשישי");
+  await page.getByRole("button", { name: "שליחה" }).click();
+  await expect(page.getByTestId("ask-questions")).toContainText("בשרי או חלבי?");
   await expect(page.getByRole("button", { name: "תפתיעו אותי" })).toBeVisible();
 });

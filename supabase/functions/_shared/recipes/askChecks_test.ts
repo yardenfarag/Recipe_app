@@ -27,6 +27,17 @@ Deno.test('an allergen the ask did not ask for is a problem; one it asked for is
   assertEquals(notAskedFor(kiwi, brief({ without: ['kiwi'] }), 'fruit salad, leave out the kiwi').otherAllergies, ['kiwi']);
 });
 
+Deno.test('the answer to "use it or not?" decides, in every app language', () => {
+  const says = (cook: ReturnType<typeof askKitchenFrom>, said: string) => notAskedFor(cook.avoid, brief(), said).allergies;
+  assertEquals(says(peanutCook, 'peanut butter cookies. With peanuts'), []);
+  for (const said of ['peanut butter cookies. Without peanuts', 'עוגיות חמאת בוטנים. בלי בוטנים', 'galletas de cacahuete. Sin cacahuetes', 'печенье с арахисом. Без арахиса', 'كوكيز زبدة الفول السوداني. بدون فول سوداني']) {
+    assertEquals(says(peanutCook, said), ['peanuts'], said);
+  }
+  const eggCook = askKitchenFrom({ allergies: ['eggs'] });
+  assertEquals(says(eggCook, 'shakshuka. With eggs'), []);
+  assertEquals(says(eggCook, 'shakshuka. Without eggs'), ['eggs']);
+});
+
 Deno.test('naming an allergy is not asking for the food', () => {
   const noodles = ['rice noodles', 'peanuts'];
   // With the reading's answer, and without it: the words alone are enough.

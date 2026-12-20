@@ -7,8 +7,8 @@ import { writeAccountPrefs } from "./prefsSeed";
 import { importedRecipe, stubImports } from "./snapSeed";
 
 /**
- * Screenshots of Ask Pinch (PIN-65) for review: Snap's Ask mode, the wait, a question, a refusal, the Library bar's
- * offer and an Ask recipe with its sources. Phone and desktop, English and Hebrew, light and dark. `ask-recipe` is
+ * Screenshots of Ask Pinch (PIN-65) for review: Snap's Ask mode, the wait, the questions, a refusal, the Library bar's
+ * offer and its sheet and an Ask recipe with its sources. Phone and desktop, English and Hebrew, light and dark. `ask-recipe` is
  * answered here (it calls paid models and a paid search).
  * Only when asked: SCREENSHOTS=<folder> npm run test:e2e -- screenshots-ask
  */
@@ -23,19 +23,19 @@ type Scheme = "light" | "dark";
 const COPY = {
   en: {
     mode: "Ask Pinch",
-    label: "Your ask",
+    label: "Message to Pinch",
     ask: "creamy mushroom pasta for 4, not spicy",
     vague: "something tasty for Friday",
-    submit: "Make the recipe",
-    question: { question: "Meat or dairy?", options: ["Meat", "Dairy", "Vegetarian"] },
+    submit: "Send",
+    question: { question: "What kind of Friday meal sounds good?", options: ["A cozy roast dinner", "A festive rice dish", "A hearty pasta", "A vegetarian spread"] },
     title: "Creamy Mushroom Pasta",
   },
   he: {
     mode: "לבקש מ-Pinch",
-    label: "הבקשה שלך",
+    label: "הודעה ל-Pinch",
     ask: "פסטה שמנת ופטריות ל-4, בלי חריף",
     vague: "משהו טעים לשישי",
-    submit: "ליצור מתכון",
+    submit: "שליחה",
     question: { question: "בשרי או חלבי?", options: ["בשרי", "חלבי", "צמחוני"] },
     title: "פסטה שמנת ופטריות",
   },
@@ -73,7 +73,11 @@ async function open(browser: Browser, viewport: keyof typeof VIEWPORTS, language
   return { page, context };
 }
 
-const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/ask-${name}.png` });
+/** After the message has faded in. */
+const shot = async (page: Page, name: string) => {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/ask-${name}.png` });
+};
 const modeLabel = (page: Page, name: string) => page.locator("label").filter({ has: page.getByRole("radio", { name }) });
 
 for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
@@ -92,11 +96,10 @@ for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
           return route.fulfill({
             status: 200,
             headers: { "access-control-allow-origin": "*" },
-            json: { status: "needs_clarification", platform: "unknown", questions: [copy.question], tokens_charged: 0 },
+            json: { status: "needs_clarification", platform: "unknown", questions: [copy.question, { question: language === "en" ? "Quick or slow?" : "מהיר או איטי?", options: language === "en" ? ["Quick", "Slow"] : ["מהיר", "איטי"] }], tokens_charged: 0 },
           });
         });
         await modeLabel(page, copy.mode).click();
-        await page.getByLabel(copy.label).fill(copy.ask);
         await shot(page, `mode-${tag}`);
         await page.getByLabel(copy.label).fill(copy.vague);
         await page.getByRole("button", { name: copy.submit }).click();
@@ -106,6 +109,8 @@ for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
         release();
         await page.getByTestId("ask-questions").waitFor();
         await shot(page, `question-${tag}`);
+        await page.getByRole("button", { name: copy.question.options[0] }).click();
+        await shot(page, `question2-${tag}`);
         await context.close();
       });
 
@@ -114,6 +119,7 @@ for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
         await stubImports(page, {
           "ask-recipe": [
             { body: { status: "failed", platform: "unknown", code: "ask_refused", reason: "not_food", tokens_charged: 0 } },
+            { body: { status: "needs_clarification", platform: "unknown", questions: [copy.question], tokens_charged: 0 } },
             {
               body: {
                 status: "full",
@@ -144,6 +150,9 @@ for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
         await page.getByTestId("ask-bar-entry").waitFor();
         await shot(page, `bar-${tag}`);
         await page.getByTestId("ask-bar-entry").click();
+        await page.getByTestId("ask-questions").waitFor();
+        await shot(page, `sheet-${tag}`);
+        await page.getByRole("button", { name: copy.question.options[0] }).click();
         await page.getByTestId("asked-note").waitFor();
         await page.waitForTimeout(500);
         await shot(page, `recipe-${tag}`);

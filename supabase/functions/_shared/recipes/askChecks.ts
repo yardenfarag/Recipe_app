@@ -145,6 +145,9 @@ export function withoutWhatItIsNot(name: string): string {
  */
 const ALLERGY_CLAUSE = /(?:\p{L}+[\s-]+allerg(?:y|ies)|allerg|alérg|alerg|аллерг|אלרג|حساسي|تحسس)[^,.;!?\n]*/giu;
 
+/** What an ask or an answer leaves out in so many words: "Without peanuts", "בלי ביצים". The group is the food. */
+const WITHOUT_CLAUSE = /(?<!\p{L})(?:without|with no|no|leave out|ללא|בלי|sin|без|بدون|بلا|من دون)((?:\s+[^\s,.;!?]+){1,4})/giu;
+
 /**
  * The allergens the ask itself leaves out. The reading says which. When it says none, an allergy the cook typed is read
  * here in code, so a reading that missed it doesn't pass "pad thai, I'm allergic to peanuts" as an ask for peanuts.
@@ -169,8 +172,10 @@ export function excludedAllergens(brief: AskBrief, said: string): AllergenKey[] 
  */
 export function notAskedFor(avoid: AvoidList, brief: AskBrief, said: string): AvoidList {
   const excluded = excludedAllergens(brief, said);
-  const wanted = said.replace(ALLERGY_CLAUSE, ' ');
-  const asked = (list: AvoidList) => allergyHits([wanted], list).length > 0 && allergyHits(brief.without, list).length === 0;
+  const wanted = said.replace(ALLERGY_CLAUSE, ' ').replace(WITHOUT_CLAUSE, ' ');
+  // "Peanut butter cookies", answered "Without peanuts": left out, also when the reading missed it.
+  const leftOut = [...brief.without, ...[...said.matchAll(WITHOUT_CLAUSE)].map((match) => match[1].trim())];
+  const asked = (list: AvoidList) => allergyHits([wanted], list).length > 0 && allergyHits(leftOut, list).length === 0;
   return {
     allergies: avoid.allergies.filter((key) => excluded.includes(key) || !asked({ allergies: [key], otherAllergies: [], dislikes: [] })),
     otherAllergies: avoid.otherAllergies.filter((item) => !asked({ allergies: [], otherAllergies: [item], dislikes: [] })),

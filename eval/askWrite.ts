@@ -4,15 +4,16 @@
 //   npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts ask-write [--only=<id part>]
 // Writes eval/results/ask-write.md. About $0.20 a run (10 × read + search + write).
 
-import { askKitchenFrom } from '../supabase/functions/_shared/recipes/askKitchen.ts';
 import { readAsk } from '../supabase/functions/_shared/recipes/askRead.ts';
 import { searchRecipes } from '../supabase/functions/_shared/recipes/askSearch.ts';
 import { copyOverlap, writeAskRecipe } from '../supabase/functions/_shared/recipes/askWrite.ts';
-import type { AskCase } from './askRead.ts';
+import { type AskCase, caseKitchen } from './askRead.ts';
 import { readJson, RESULTS, ROOT } from './lib.ts';
 
 /** Constraints, a hidden allergen, a profile the ask overrides, pets, a baby, a drink, Israeli dishes, an injection. */
 export const WRITE_CASES = [
+  'ask-en-rice-cauliflower-oven',
+  'ask-he-rice-cauliflower-oven',
   'ask-en-pad-thai-peanut-profile',
   'ask-en-dog-treats',
   'ask-en-cat-treats',
@@ -26,13 +27,6 @@ export const WRITE_CASES = [
 ];
 
 const HEBREW = /[֐-׿]/;
-
-/** The case's profile as a stored kitchen profile: `avoid` is the allergy list, `diets` imply "Make every recipe mine". */
-export function caseKitchen(profile: Record<string, unknown> | undefined) {
-  if (!profile) return askKitchenFrom(null);
-  const diets = Array.isArray(profile.diets) ? profile.diets : [];
-  return askKitchenFrom({ allergies: profile.avoid, diets, autoApplyOnExtract: diets.length > 0 });
-}
 
 export async function askWriteCommand(args: string[]): Promise<void> {
   const flags = Object.fromEntries(args.map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? 'true']));
@@ -55,10 +49,10 @@ export async function askWriteCommand(args: string[]): Promise<void> {
     const started = Date.now();
     try {
       const kitchen = caseKitchen(c.profile);
-      const { reading, usage: readUsage } = await readAsk({ ask: c.text, language: c.language, answers: [], skipped: false });
+      const { reading, usage: readUsage } = await readAsk({ ask: c.text, language: c.language, answers: c.answers ?? [], skipped: false, kitchen });
       const searched = await searchRecipes(reading.brief.query, reading.brief.askLanguage || c.language);
       const sources = searched.sources.slice(0, 3);
-      const written = await writeAskRecipe({ ask: c.text, brief: reading.brief, answers: [], language: c.language, sources, kitchen });
+      const written = await writeAskRecipe({ ask: c.text, brief: reading.brief, answers: c.answers ?? [], language: c.language, sources, kitchen });
       const cost = [readUsage, ...written.usages].reduce((sum, u) => sum + (u.costUsd ?? 0), 0) + (searched.error ? 0 : 0.005);
       total += cost;
       const r = written.recipe;
@@ -72,10 +66,10 @@ export async function askWriteCommand(args: string[]): Promise<void> {
       const writers = [...new Set(written.usages.map((u) => u.model.split('/').pop()))].join(', ');
       lines.push(
         `| \`${c.id}\` | ${searched.sources.length}${searched.error ? ` (${searched.error})` : ''} | ${language} | ${servings} | ${time} | ` +
-          `${checks} | ${written.retried ? 'yes' : 'no'} | ${r ? copyOverlap(r, sources) : 0} | ${writers} | ` +
+          `${checks} | ${written.retried ? 'yes' : 'no'} | ${r ? copyOverlap(r, written.sources) : 0} | ${writers} | ` +
           `${((Date.now() - started) / 1000).toFixed(0)} | ${cost.toFixed(3)} |`,
       );
-      const sourceList = sources.map((s) => `${s.host}${s.rating ? ` (${s.rating.value}★ ${s.rating.count})` : ''}`).join(', ');
+      const sourceList = written.sources.map((s) => `${s.host}${s.rating ? ` (${s.rating.value}★ ${s.rating.count})` : ''}`).join(', ');
       details.push(
         `### \`${c.id}\` (${c.language}, eater ${reading.brief.eater})`,
         '',
@@ -83,7 +77,7 @@ export async function askWriteCommand(args: string[]): Promise<void> {
         '',
         `Must hold: ${c.expect.mustHold.join('; ')}`,
         '',
-        `Sources: ${sourceList || 'none'}`,
+        `Sources used: ${sourceList || 'none'} (${sources.length - written.sources.length} left out as another dish)`,
         '',
         r
           ? [

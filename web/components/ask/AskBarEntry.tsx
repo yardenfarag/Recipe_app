@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { askIsLink, cleanAsk } from "@shared/lib/askPinch";
 
-import { AskFlow } from "@/components/ask/AskFlow";
+import { AskChat } from "@/components/ask/AskChat";
 import { Sheet, SheetContent } from "@/components/ui/Sheet";
 import { useAsk, useAskVisible } from "@/lib/ask/useAsk";
 
@@ -53,8 +53,8 @@ export function AskBarEntry({ text }: { text: string }) {
           if (!next && !busy) flow.reset();
         }}
       >
-        <SheetContent title={t("ask.mode")} description={`“${(flow.asked || ask).slice(0, 120)}”`}>
-          <AskFlow flow={flow} />
+        <SheetContent title={t("ask.mode")}>
+          <AskChat flow={flow} inSheet />
         </SheetContent>
       </Sheet>
     </>

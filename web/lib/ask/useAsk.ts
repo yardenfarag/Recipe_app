@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState } from "@shared/lib/askPinch";
+import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState, type AskStop } from "@shared/lib/askPinch";
 import type { Clarification, ClarificationReply } from "@shared/lib/clarifyingQuestions";
 import { requestSettledWithoutRecipe, snapOutcome } from "@shared/lib/snapOutcome";
 import { askRecipe, askRequestKey, type AskResult } from "@shared/lib/supabase/askRecipe";
@@ -30,6 +30,11 @@ export function useAskVisible(): boolean {
   return askPinchVisible({ isAdmin, access: process.env.NEXT_PUBLIC_ASK_PINCH });
 }
 
+/** One thing the cook asked for, and the answers they gave: what the conversation shows as theirs. */
+export type AskTurn = { id: number; ask: string; answers: Clarification[]; skipped: boolean };
+/** An earlier one that ended without a recipe, kept above the one under way. */
+export type PastAsk = AskTurn & { stop: AskStop };
+
 /**
  * Ask Pinch from typing to the recipe page (PIN-65, PIN-211): read, maybe questions, then the recipe, saved straight
  * away as Snap does and opened. A link or a pasted recipe goes to the import instead. Credits are charged by the
@@ -44,8 +49,9 @@ export function useAsk() {
   const { language } = useLanguage();
   const { quota } = useCreditBalance();
   const [state, setState] = useState<AskState>({ phase: "idle" });
-  /** The ask under way, or the last one. */
-  const [asked, setAsked] = useState("");
+  /** The ask under way, or the last one. Null before the first. */
+  const [turn, setTurn] = useState<AskTurn | null>(null);
+  const [past, setPast] = useState<PastAsk[]>([]);
   const ask = useRef("");
   /** The answers to its questions, kept so trying again doesn't ask them again. */
   const clarification = useRef<ClarificationReply | undefined>(undefined);
@@ -132,6 +138,15 @@ export function useAsk() {
     [language, openRecipe, stop],
   );
 
+  /** A new message: the one before it, which ended without a recipe, stays in the conversation. */
+  const open = useCallback(
+    (text: string) => {
+      if (turn && state.phase === "stopped") setPast((earlier) => [...earlier, { ...turn, stop: state.stop }]);
+      setTurn({ id: (turn?.id ?? 0) + 1, ask: text, answers: [], skipped: false });
+    },
+    [state, turn],
+  );
+
   /** Starts an ask. A link alone goes to Snap's link import, before any call. */
   const start = useCallback(
     (text: string) => {
@@ -139,7 +154,7 @@ export function useAsk() {
       // One ask at a time: a second one would take over the first one's answers and request id.
       if (!clean || running.current) return;
       ask.current = clean;
-      setAsked(clean);
+      open(clean);
       clarification.current = undefined;
       pasted.current = text.trim();
       if (askIsLink(clean)) {
@@ -152,13 +167,14 @@ export function useAsk() {
       }
       void send();
     },
-    [quota?.totalCredits, send],
+    [open, quota?.totalCredits, send],
   );
 
   /** The answers so far, and whether "Surprise me" ended the questions early. */
   const answer = useCallback(
     (answers: Clarification[], skipped: boolean) => {
       clarification.current = { answers, skipped };
+      setTurn((current) => (current ? { ...current, answers, skipped } : current));
       void send();
     },
     [send],
@@ -198,7 +214,10 @@ export function useAsk() {
   }, [openRecipe, stop]);
 
   const reset = useCallback(() => {
-    if (!running.current) setState({ phase: "idle" });
+    if (running.current) return;
+    setState({ phase: "idle" });
+    setTurn(null);
+    setPast([]);
   }, []);
 
   /** Text over the ask's limit is a pasted recipe: it goes to the import whole, with no reading. */
@@ -206,15 +225,15 @@ export function useAsk() {
     (text: string) => {
       if (running.current) return;
       ask.current = cleanAsk(text);
-      setAsked(ask.current);
+      open(ask.current);
       pasted.current = text.trim();
       void importText();
     },
-    [importText],
+    [importText, open],
   );
 
   /** The same again, with the same answers and request id: never charged twice. */
   const retry = useCallback(() => void (lastRun.current === "import" ? importText() : send()), [importText, send]);
 
-  return { state, asked, start, answer, importLink, importText, importLong, retry, reset };
+  return { state, turn, past, start, answer, importLink, importText, importLong, retry, reset };
 }

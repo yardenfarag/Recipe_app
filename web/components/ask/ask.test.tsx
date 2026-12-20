@@ -2,10 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { askAnswer } from "@shared/lib/askPinch";
+import { askAnswer, type AskState } from "@shared/lib/askPinch";
 import type { AskResult } from "@shared/lib/supabase/askRecipe";
 
-import { AskQuestions } from "@/components/ask/AskQuestions";
+import { AskChat } from "@/components/ask/AskChat";
+import type { useAsk } from "@/lib/ask/useAsk";
 import i18n from "@/lib/i18n";
 
 const wrap = (ui: React.ReactNode) => render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
@@ -39,52 +40,121 @@ describe("askAnswer", () => {
   });
 });
 
-describe("AskQuestions", () => {
+/** A conversation at this point, with every way on as a spy. */
+function chat(state: AskState, more: Partial<ReturnType<typeof useAsk>> = {}, props: { inSheet?: boolean } = {}) {
+  const flow = {
+    state,
+    turn: state.phase === "idle" ? null : { id: 1, ask: "something for Friday", answers: [], skipped: false },
+    past: [],
+    start: vi.fn(),
+    answer: vi.fn(),
+    importLink: vi.fn(),
+    importText: vi.fn(),
+    importLong: vi.fn(),
+    retry: vi.fn(),
+    reset: vi.fn(),
+    ...more,
+  } satisfies ReturnType<typeof useAsk>;
+  wrap(<AskChat flow={flow} {...props} />);
+  return flow;
+}
+const box = () => screen.getByRole("textbox", { name: "Message to Pinch" });
+const say = (words: string) => {
+  fireEvent.change(box(), { target: { value: words } });
+  fireEvent.keyDown(box(), { key: "Enter" });
+};
+const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+describe("AskChat", () => {
   afterEach(() => vi.clearAllMocks());
 
-  it("asks one question at a time and sends the answers after the last", () => {
-    const onDone = vi.fn();
-    wrap(<AskQuestions questions={QUESTIONS} skipLabel="Surprise me" onDone={onDone} />);
+  it("greets the cook; an example only fills the box, since a recipe costs a credit", () => {
+    const flow = chat({ phase: "idle" });
+    expect(screen.getByRole("heading", { name: "What do you feel like cooking?" })).toBeTruthy();
+    expect(screen.getByText("Each recipe costs 1 credit. Questions are free.")).toBeTruthy();
+    tap("Something quick with chicken");
+    expect((box() as HTMLTextAreaElement).value).toBe("Something quick with chicken");
+    expect(flow.start).not.toHaveBeenCalled();
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(flow.start).toHaveBeenCalledWith("Something quick with chicken");
+    expect((box() as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("asks one question at a time, keeps the answers in view, and sends them after the last", () => {
+    const flow = chat({ phase: "questions", questions: QUESTIONS });
+    expect(screen.getByText("something for Friday")).toBeTruthy();
     expect(screen.getByText("Question 1 of 2")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Meat" }));
-    expect(screen.getByText("Quick or slow?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Slow" }));
-    expect(onDone).toHaveBeenCalledWith([
+    tap("Meat");
+    expect(screen.getByText("Meat or dairy?")).toBeTruthy();
+    expect(screen.getByText("Meat")).toBeTruthy();
+    tap("Slow");
+    expect(flow.answer).toHaveBeenCalledWith([
       { question: "Meat or dairy?", answer: "Meat", other: false },
       { question: "Quick or slow?", answer: "Slow", other: false },
     ], false);
   });
 
-  it("goes back, skips one, and sends what was typed under Other with Enter", () => {
-    const onDone = vi.fn();
-    wrap(<AskQuestions questions={QUESTIONS} skipLabel="Surprise me" onDone={onDone} />);
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  it("what is typed while Pinch asks answers the question; Back and Skip work", () => {
+    const flow = chat({ phase: "questions", questions: QUESTIONS });
+    tap("Skip");
     expect(screen.getByText("Quick or slow?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByText("Meat or dairy?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Other…" }));
-    const input = screen.getByRole("textbox", { name: "Type your own" });
-    fireEvent.change(input, { target: { value: "Fish" } });
-    fireEvent.submit(input.closest("form") as HTMLFormElement);
-    fireEvent.click(screen.getByRole("radio", { name: "Quick" }));
-    expect(onDone).toHaveBeenCalledWith([
+    tap("Back");
+    say("Fish");
+    tap("Quick");
+    expect(flow.start).not.toHaveBeenCalled();
+    expect(flow.answer).toHaveBeenCalledWith([
       { question: "Meat or dairy?", answer: "Fish", other: true },
       { question: "Quick or slow?", answer: "Quick", other: false },
     ], false);
   });
 
   it("Surprise me keeps the answers given before it", () => {
-    const onDone = vi.fn();
-    wrap(<AskQuestions questions={QUESTIONS} skipLabel="Surprise me" onDone={onDone} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Dairy" }));
-    fireEvent.click(screen.getByRole("button", { name: "Surprise me" }));
-    expect(onDone).toHaveBeenCalledWith([{ question: "Meat or dairy?", answer: "Dairy", other: false }], true);
+    const flow = chat({ phase: "questions", questions: QUESTIONS });
+    tap("Dairy");
+    tap("Surprise me");
+    expect(flow.answer).toHaveBeenCalledWith([{ question: "Meat or dairy?", answer: "Dairy", other: false }], true);
   });
 
-  it("Surprise me on the first question sends no answers", () => {
-    const onDone = vi.fn();
-    wrap(<AskQuestions questions={QUESTIONS} skipLabel="Surprise me" onDone={onDone} />);
-    fireEvent.click(screen.getByRole("button", { name: "Surprise me" }));
-    expect(onDone).toHaveBeenCalledWith([], true);
+  it("an answer longer than the server takes is not sent cut short", () => {
+    const flow = chat({ phase: "questions", questions: [QUESTIONS[0]] });
+    say("x".repeat(61));
+    expect(flow.answer).not.toHaveBeenCalled();
+    expect(screen.getByText("That's too long. Use up to 60 characters.")).toBeTruthy();
+  });
+
+  it("says what it is doing, only as far as it got, and takes no new message meanwhile", () => {
+    const flow = chat({ phase: "working", step: "search", importing: false });
+    expect(screen.getByText("Reading your message")).toBeTruthy();
+    expect(screen.getByText("Looking at popular recipes on the web")).toBeTruthy();
+    expect(screen.queryByText("Writing your recipe")).toBeNull();
+    say("another one");
+    expect(flow.start).not.toHaveBeenCalled();
+  });
+
+  it("a refusal can be edited and sent again, and earlier ones stay without their buttons", () => {
+    const flow = chat(
+      { phase: "stopped", stop: { kind: "refused", reason: "not_food" } },
+      { past: [{ id: 0, ask: "soup", answers: [], skipped: true, stop: { kind: "failed" } }] },
+    );
+    expect(screen.getByText("soup")).toBeTruthy();
+    expect(screen.getByText("Surprise me")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    tap("Edit");
+    expect((box() as HTMLTextAreaElement).value).toBe("something for Friday");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(flow.start).toHaveBeenCalledWith("something for Friday");
+  });
+
+  it("offers to import text that is too long to be a request", () => {
+    const flow = chat({ phase: "idle" });
+    fireEvent.change(box(), { target: { value: "y".repeat(501) } });
+    tap("Import the recipe");
+    expect(flow.importLong).toHaveBeenCalledWith("y".repeat(501));
+  });
+
+  it("in the Library's sheet there is no greeting: it opens on what was asked", () => {
+    chat({ phase: "working", step: "read", importing: false }, {}, { inSheet: true });
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByText("something for Friday")).toBeTruthy();
   });
 });
