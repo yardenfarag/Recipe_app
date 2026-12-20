@@ -46,6 +46,8 @@ export type AskBrief = {
   notes: string;
   /** In the ask's language, for the web search. */
   query: string;
+  /** The dish, servings and time say it all ("shakshuka for 2"): the recipe can be reused (askReuse.ts). */
+  plain: boolean;
   /** ISO 639-1 of the ask's own text, which may differ from the app's. */
   askLanguage: string;
 };
@@ -57,7 +59,7 @@ export type AskReading = {
   questions: ClarifyingQuestion[];
 };
 
-export const MAX_ASK_CHARS = 500;
+export const MAX_ASK_CHARS = 200;
 
 /** Luna answers in about 1 s (p95 1.5 s); Haiku, the fallback, needs up to about 5.4 s, so it gets 8. */
 const READ_TIMEOUT_MS = 12_000;
@@ -116,6 +118,7 @@ THE BRIEF (always fill it; empty strings and nulls where it says nothing):
 - avoid: allergens the ask or the cook's answers exclude, never the kitchen settings alone, only from ${ALLERGEN_KEYS.join(', ')}. An allergy counts, whoever has it: "pad thai, I'm allergic to peanuts" is ["peanuts"], "gluten-free" is ["gluten"], "without milk" and "no dairy" are ["milk"], "allergic to shrimp" is ["shellfish"]. One food from a group is not the group: "without cream" and "allergic to chicken" go only in without. Empty when the ask excludes none; a diet word like "vegan" alone is not one.
 - must_use / without: ingredients the ask names to use or to leave out, in the app's language. Something the cook is allergic to goes in without, never in must_use.
 - query: a web search for the best-loved recipes of that dish, in the ask's own language, ending with the word for recipe ("recipe", "מתכון", "receta", "рецепт", "وصفة"). Keep constraints that change the recipe (vegan, gluten free, no oven); drop servings and chatter. Keep foods apart when the words together are another product: search "baked rice with cauliflower florets and sweet potato recipe", not "cauliflower rice sweet potato". Empty unless verdict is "recipe".
+- plain: true only when dish, kind, servings and max_minutes say everything the cook wants, however it is worded: "shakshuka for 2", "I want to make shakshuka for 2", "борщ на 4", "chocolate cake", "a lasagna recipe please", "lasagna in under an hour". False when anything else matters: a diet, a food to use or leave out, a tool or a way of cooking, who it is for, an occasion, a budget, "easy" or "crispy", or text that isn't about the food.
 - ask_language: ISO 639-1 code of the ask's own text.`;
 
 /**
@@ -153,6 +156,7 @@ const READ_SCHEMA = {
     without: { type: 'array', items: { type: 'string' } },
     notes: { type: 'string' },
     query: { type: 'string' },
+    plain: { type: 'boolean' },
     ask_language: { type: 'string' },
     questions: {
       type: 'array',
@@ -163,7 +167,7 @@ const READ_SCHEMA = {
       },
     },
   },
-  required: ['verdict', 'reason', 'dish', 'kind', 'eater', 'query', 'ask_language', 'questions'],
+  required: ['verdict', 'reason', 'dish', 'kind', 'eater', 'query', 'plain', 'ask_language', 'questions'],
 };
 
 function texts(value: unknown, max: number, count: number): string[] {
@@ -208,6 +212,7 @@ export function sanitizeReading(raw: unknown): AskReading {
       without: texts(data.without, 40, 10),
       notes: clean(data.notes, 200),
       query: clean(data.query, 200),
+      plain: data.plain === true,
       askLanguage: /^[a-z]{2}$/.test(language) ? language : '',
     },
   };

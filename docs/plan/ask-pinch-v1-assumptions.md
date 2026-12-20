@@ -19,7 +19,8 @@ How to read the "To undo" column:
 | **Credits follow reserve → finalize → refund.** Reserve when the reading says `recipe`. Finalize once the recipe is written. Refund if writing fails. A failed drawing does not refund: the recipe still arrives, with the usual placeholder. | Same as every paid function. The recipe is what was paid for. | Code |
 | **The `request_id` pays for one recipe.** Retrying the same id never charges twice and never writes a second recipe. | Same rule as `invent-recipe`'s credit scope. | Code |
 | **40 reads a day per user**, counted as a new daily action `ask_read` (a clarified ask counts 2). Admins have no cap, as today. | ADR 045. The daily-action list is checked in the database, so this needs a small migration (add the value to the check and to `reserve_daily_ai_usage`). | Migration (expand only) |
-| **Asks are 500 characters at most**, with a counter shown near the limit. | ADR 045. | Config |
+| **Asks are 200 characters at most** (500 until 2026-12-20), with a counter from 150. | ADR 045. | Config |
+| **A kept recipe costs 1 credit too** (Yarden, 2026-12-20). A plain ask that Pinch already wrote for another cook is given at once. | ADR 045, "The same plain ask is written once". The cook gets the same thing for it, sooner. | Code |
 | **You need ≥ 1 credit to start.** This is checked, not held, so someone with 0 credits sees "buy credits" before any model call. | ADR 045. | Code |
 
 ## 2. Models and search
@@ -101,6 +102,8 @@ To undo: Code (the threshold and the action).
 One `ai_usage_events` row per model call, as every function does, with this metadata on the ask's rows:
 
 `verdict`, `reason`, `questions` (count), `clarified` (bool), `ask_chars` (length), `ask_language`, `app_language`, `search_provider`, `pages_read`, `rated_pages`, `grounded`, `copy_overlap`, `treat_for`, `ms_read`, `ms_search`, `ms_write`, `ms_draw`, `credit` (`finalized` / `refunded` / `none`).
+
+For the statistics, an ask that becomes a recipe also logs its tags (Yarden, 2026-12-20): `dish`, `cuisine`, `kind`, `servings`, `max_minutes`, `answered` (count), `skipped`, and `plain` and `reused` for the kept recipes. Allergies and diets are never logged as tags, and `dish` is empty when the ask leaves something out ("nut-free cookies").
 
 **The ask text itself is not logged.** It is personal, and the length and verdict are enough to watch quality. When we need examples, we add the eval set, not user data. To undo: Code.
 

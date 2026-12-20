@@ -71,7 +71,7 @@ export function useAsk({ looking = true, reopen, done }: AskPlace = {}) {
   /** What "Try again" runs: the ask, or the import of a pasted recipe. */
   const lastRun = useRef<"ask" | "import">("ask");
   const onPage = useRef(true);
-  /** The whole text, for the import: an ask is cut at 500 characters, a pasted recipe isn't. */
+  /** The whole text, for the import: an ask is cut at MAX_ASK_CHARS, a pasted recipe isn't. */
   const pasted = useRef("");
   const running = useRef(false);
   const started = useRef(0);
