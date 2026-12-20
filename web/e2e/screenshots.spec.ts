@@ -814,7 +814,7 @@ test("admin pages", async ({ browser }) => {
     await page.goto("/app/auth?mode=signin");
     await signInWithPassword(page, users.admin.email, users.admin.password);
     await page.locator("#main").waitFor();
-    for (const name of ["dashboard", "insights", "users", "usage", "activity", "messages"]) {
+    for (const name of ["dashboard", "insights", "ask", "users", "usage", "activity", "messages"]) {
       await page.goto(`/app/admin/${name}`);
       await page.locator("#main h1:visible").first().waitFor();
       await page.waitForTimeout(1200);

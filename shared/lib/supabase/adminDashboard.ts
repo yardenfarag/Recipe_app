@@ -3,7 +3,7 @@ import type { DashboardInsights } from '../adminHints';
 import type { UserFlowPage } from '../userFlow';
 import { supabase } from './client';
 
-function browserTimeZone(): string {
+export function browserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   } catch {

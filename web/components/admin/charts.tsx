@@ -156,6 +156,36 @@ export function Sparkline({ values, tone }: { values: number[]; tone?: "bad" }) 
   );
 }
 
+/** Counts per day ("MM-DD") as columns, labelled every day for short ranges and once a week for long ones. */
+export function DayColumns({ label, days }: { label: string; days: { label: string; count: number }[] }) {
+  const peak = Math.max(1, ...days.map((day) => day.count));
+  return (
+    <div dir="ltr">
+      <ol className="flex h-24 items-end gap-1" aria-label={label}>
+        {days.map((day) => (
+          <li key={day.label} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${day.label}: ${day.count}`}>
+            <span className="sr-only">
+              {day.label}: {day.count}
+            </span>
+            <span
+              aria-hidden
+              className={cn("block w-full rounded-t", day.count ? "bg-primary" : "bg-border")}
+              style={{ height: `${Math.max(4, Math.round((day.count / peak) * 96))}px` }}
+            />
+          </li>
+        ))}
+      </ol>
+      <div aria-hidden className="mt-1 flex gap-1">
+        {days.map((day, index) => (
+          <span key={day.label} className="min-w-0 flex-1 truncate text-center text-[10px] text-muted">
+            {days.length > 14 && index % 7 !== 0 ? "" : day.label.slice(3)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export type RankItem = { label: string; value: number; sub?: string };
 
 /** A ranked list with a bar for each value; anything past `limit` is summed into one "N more" row. */

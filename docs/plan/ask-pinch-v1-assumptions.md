@@ -103,7 +103,7 @@ One `ai_usage_events` row per model call, as every function does, with this meta
 
 `verdict`, `reason`, `questions` (count), `clarified` (bool), `ask_chars` (length), `ask_language`, `app_language`, `search_provider`, `pages_read`, `rated_pages`, `grounded`, `copy_overlap`, `treat_for`, `ms_read`, `ms_search`, `ms_write`, `ms_draw`, `credit` (`finalized` / `refunded` / `none`).
 
-For the statistics, an ask that becomes a recipe also logs its tags (Yarden, 2026-12-20): `dish`, `cuisine`, `kind`, `servings`, `max_minutes`, `answered` (count), `skipped`, and `plain` and `reused` for the kept recipes. Allergies and diets are never logged as tags, and `dish` is empty when the ask leaves something out ("nut-free cookies").
+For the statistics, an ask that becomes a recipe also logs its tags (Yarden, 2026-12-20): `dish`, `cuisine`, `kind`, `servings`, `max_minutes`, `answered` (count), `skipped`, and `plain` and `reused` for the kept recipes. Allergies and diets are never logged as tags, and `dish` is empty when the ask leaves something out ("nut-free cookies"). The admin page `/admin/ask` counts them (`admin_ask_stats`), over 90 days at most: after that the details of an ask are deleted.
 
 **The ask text itself is not logged.** It is personal, and the length and verdict are enough to watch quality. When we need examples, we add the eval set, not user data. To undo: Code.
 
