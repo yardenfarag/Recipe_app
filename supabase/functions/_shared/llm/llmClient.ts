@@ -61,7 +61,10 @@ export type LlmTaskKind =
   | 'recipe_check'
   | 'pantry_scan'
   | 'ask_read'
-  | 'ask_write';
+  | 'ask_write'
+  | 'recipe_chat_answer'
+  | 'recipe_chat_check'
+  | 'recipe_chat_suggest';
 
 export interface TaskModelConfig {
   model: string;
@@ -177,6 +180,12 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // Ask Pinch's recipe, written from the best-rated web versions. Starts as invent_text, which wrote the demo's
   // recipes; no writer bake-off yet (docs/plan/ask-pinch-v1-assumptions.md §2).
   ask_write: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
+  // Pinchat (PIN-245, ADR 046). The answer is streamed (llmStream.ts). PICKED_BY_EVAL
+  recipe_chat_answer: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // Sorts the question and the photo beside the answer: the food check's model, which reads photos fast.
+  recipe_chat_check: { model: MISTRAL_SMALL, fallbacks: [INKLING_MINI], reasoning: 'none' },
+  // A few suggested questions per recipe, written once and kept.
+  recipe_chat_suggest: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
 };
 
 /** Models that must not reach a given OpenRouter provider. */
@@ -245,6 +254,11 @@ function evalModel(): string | null {
   return evalHook?.model() ?? null;
 }
 
+/** What an eval run pins for the current call, for the streaming client (llmStream.ts). Null outside an eval. */
+export function evalOverrides(): { model: string | null; reasoning: string | null } {
+  return { model: evalModel(), reasoning: evalHook?.reasoning?.() ?? null };
+}
+
 export function resolveOpenRouterApiKey(): string | undefined {
   const key =
     Deno.env.get('OPENROUTER_API_KEY')?.trim() ||
@@ -307,7 +321,7 @@ export function defaultModelSlugs(): string[] {
   return [...slugs].sort();
 }
 
-function providerIgnoreFor(models: string[]): string[] {
+export function providerIgnoreFor(models: string[]): string[] {
   const ignore = new Set<string>();
   for (const model of models) {
     for (const rule of PROVIDER_IGNORE) {

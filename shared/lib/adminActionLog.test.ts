@@ -29,6 +29,7 @@ describe('the admin log in words', () => {
     expect(actionLabel('translate')).toBe('Translation');
     expect(actionLabel('purchase')).toBe('Bought credits');
     expect(actionLabel('ask')).toBe('Ask Pinch');
+    expect(actionLabel('recipe_chat')).toBe('Pinchat question');
     expect(actionLabel('something_new')).toBe('Something new');
   });
 
@@ -38,6 +39,8 @@ describe('the admin log in words', () => {
     expect(actionResult({ status: 'daily_limit' })).toEqual({ text: 'Daily limit', tone: undefined });
     expect(actionResult({ status: 'read_ask' })).toEqual({ text: 'Asked questions first', tone: undefined });
     expect(actionResult({ status: 'read_error' })).toEqual({ text: "Couldn't read the ask", tone: 'bad' });
+    expect(actionResult({ status: 'fixed_words' })).toEqual({ text: 'Fixed safety text (word list)', tone: undefined });
+    expect(actionResult({ status: 'photo_rejected' })).toEqual({ text: 'Photo not about cooking', tone: undefined });
   });
 
   it('puts what it was about on one line', () => {

@@ -15,7 +15,17 @@ export type DailyAiAction =
   /** A recipe's diet check after a change the app saved itself (PIN-77, label-recipe-diets). */
   | 'recipe_diets'
   /** One reading of an Ask Pinch ask; a clarified ask is read twice (PIN-65, ADR 045). */
-  | 'ask_read';
+  | 'ask_read'
+  /** Pinchat (PIN-245, ADR 046): an answered question, one with a photo, and a photo turned away. */
+  | 'chat_question'
+  | 'chat_photo'
+  | 'chat_rejected_photo'
+  /** Every Pinchat request that reaches a model, counted or not: the ceiling on what one cook can cost in a day. */
+  | 'chat_attempt'
+  /** Suggested questions written for a recipe, a vote on an answer, a reported answer. */
+  | 'chat_suggest'
+  | 'chat_vote'
+  | 'chat_report';
 
 export function currentUtcDate(date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -56,6 +66,61 @@ export async function reserveDailyAiUsage(
     return 'error';
   }
   return Number(data) < 0 ? 'limited' : 'ok';
+}
+
+/**
+ * Like `reserveDailyAiUsage`, but says how many uses today now stands at (this one included), for a "3 left" line.
+ * `limited` when the cap was already reached; `error` when the counter can't be reached.
+ */
+export async function reserveDailyAiUsageCount(
+  admin: Db,
+  userId: string,
+  action: DailyAiAction,
+  limit: number,
+  usageDate = currentUtcDate(),
+): Promise<{ status: 'ok'; count: number; limit: number } | { status: 'limited' | 'error' }> {
+  const effectiveLimit = (await isAdminUser(admin, userId)) ? ADMIN_DAILY_LIMIT : limit;
+  const { data, error } = await admin.rpc('reserve_daily_ai_usage', {
+    p_user_id: userId,
+    p_action: action,
+    p_usage_date: usageDate,
+    p_limit: effectiveLimit,
+  });
+  if (error) {
+    console.error('[dailyAiUsage] reserve_daily_ai_usage', error);
+    return { status: 'error' };
+  }
+  const count = Number(data);
+  return count < 0 ? { status: 'limited' } : { status: 'ok', count, limit: effectiveLimit };
+}
+
+/** Today's count for each of `actions` (0 when there is none yet). Null when the counter can't be read. */
+export async function readDailyAiUsage<A extends DailyAiAction>(
+  admin: Db,
+  userId: string,
+  actions: readonly A[],
+  usageDate = currentUtcDate(),
+): Promise<Record<A, number> | null> {
+  const { data, error } = await admin
+    .from('ai_usage_daily')
+    .select('action, usage_count')
+    .eq('user_id', userId)
+    .eq('usage_date', usageDate)
+    .in('action', [...actions]);
+  if (error) {
+    console.error('[dailyAiUsage] read', error);
+    return null;
+  }
+  const counts = Object.fromEntries(actions.map((action) => [action, 0])) as Record<A, number>;
+  for (const row of data ?? []) {
+    if ((actions as readonly string[]).includes(row.action)) counts[row.action as A] = Number(row.usage_count) || 0;
+  }
+  return counts;
+}
+
+/** Whether the daily caps are lifted for this account (admins). A failed lookup is "no". */
+export function hasNoDailyCaps(admin: Db, userId: string): Promise<boolean> {
+  return isAdminUser(admin, userId);
 }
 
 export async function refundDailyAiUsage(
