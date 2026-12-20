@@ -2,6 +2,7 @@
 export const ADMIN_PAGES = [
   { id: "dashboard", href: "/admin/dashboard", label: "Dashboard" },
   { id: "insights", href: "/admin/insights", label: "Insights" },
+  { id: "ask", href: "/admin/ask", label: "Ask Pinch" },
   { id: "users", href: "/admin/users", label: "People" },
   { id: "usage", href: "/admin/usage", label: "Cost & support" },
   { id: "logs", href: "/admin/logs", label: "Logs" },

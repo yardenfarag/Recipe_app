@@ -2416,6 +2416,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_ask_stats: {
+        Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }
+        Returns: Json
+      }
       admin_credit_health: { Args: never; Returns: Json }
       admin_dashboard: {
         Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }

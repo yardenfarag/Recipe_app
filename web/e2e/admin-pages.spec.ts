@@ -9,6 +9,7 @@ import {
   purchasedCredits,
   rpcAs,
   seedMemberActions,
+  seedMemberAsks,
   selectAs,
   type AdminPagesUsers,
   type SeedUser,
@@ -46,7 +47,7 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-const ADMIN_PATHS = ["dashboard", "insights", "users", "usage", "logs", "activity", "messages"];
+const ADMIN_PATHS = ["dashboard", "insights", "ask", "users", "usage", "logs", "activity", "messages"];
 
 test.describe("an admin", () => {
   test("finds the admin pages in the account menu, and the dashboard shows the database's numbers", async ({ page }) => {
@@ -193,11 +194,31 @@ test.describe("an admin", () => {
     await expect(page.getByRole("dialog")).toContainText(users.member.email);
   });
 
+  test("the Ask Pinch page counts dishes, how asks end and the recipes given again", async ({ page }) => {
+    await seedMemberAsks(users.member);
+    await signIn(page, users.admin);
+    await page.goto("/app/admin/ask");
+    await main(page).getByRole("button", { name: "7 days" }).click();
+    const card = (name: string) => main(page).locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await expect(card("Most asked dishes").getByRole("listitem").filter({ hasText: "shakshuka" })).toContainText(/\d given again/);
+    await expect(card("Most asked dishes")).toContainText("without a name");
+    await expect(card("How asks end")).toContainText("Left at the questions");
+    await expect(card("Recipes given again")).toContainText("when given again");
+    await expect(card("Why asks were refused")).toContainText("Harmful");
+    await expectNoSidewaysScroll(page);
+    if (process.env.SCREENSHOTS) {
+      await page.screenshot({ path: `${process.env.SCREENSHOTS}/admin-ask.png`, fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: `${process.env.SCREENSHOTS}/admin-ask-phone.png`, fullPage: true });
+    }
+  });
+
   test("every admin page opens and fits a laptop screen", async ({ page }) => {
     await signIn(page, users.admin);
     const headings: Record<string, string> = {
       dashboard: "Dashboard",
       insights: "Insights",
+      ask: "Ask Pinch",
       users: "People",
       usage: "Usage & support",
       logs: "Logs",

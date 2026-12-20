@@ -6,6 +6,7 @@ import { eventLabel, formatWhen } from "@shared/lib/adminFormat";
 import { INSIGHT_RANGES, insightSince, summarizeFailures, summarizeInsights, type InsightRange, type RankedItem } from "@shared/lib/adminInsights";
 import { fetchAdminFailures, fetchAdminProductEvents, fetchAdminPurchases } from "@shared/lib/supabase/adminUsage";
 
+import { DayColumns } from "@/components/admin/charts";
 import { Card, EmptyLine, ErrorLine, Figure, Segmented, Skeleton, TableWrap, tableClass, tdClass, thClass } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -77,7 +78,7 @@ export function InsightsPage({ load = loadInsights }: { load?: typeof loadInsigh
           </div>
 
           <Card title={`Last ${range} days`} subtitle="Product events per day.">
-            <DayColumns days={data.summary.days} range={range} />
+            <DayColumns label="Events per day" days={data.summary.days} />
           </Card>
 
           <Card title="Web intro">
@@ -148,36 +149,6 @@ export function InsightsPage({ load = loadInsights }: { load?: typeof loadInsigh
         </div>
       )}
     </>
-  );
-}
-
-/** Events per day as columns, labelled every day for short ranges and once a week for long ones. */
-function DayColumns({ days, range }: { days: { label: string; count: number }[]; range: number }) {
-  const peak = Math.max(1, ...days.map((day) => day.count));
-  return (
-    <div dir="ltr">
-      <ol className="flex h-24 items-end gap-1" aria-label="Events per day">
-        {days.map((day) => (
-          <li key={day.label} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${day.label}: ${day.count}`}>
-            <span className="sr-only">
-              {day.label}: {day.count}
-            </span>
-            <span
-              aria-hidden
-              className={cn("block w-full rounded-t", day.count ? "bg-primary" : "bg-border")}
-              style={{ height: `${Math.max(4, Math.round((day.count / peak) * 96))}px` }}
-            />
-          </li>
-        ))}
-      </ol>
-      <div aria-hidden className="mt-1 flex gap-1">
-        {days.map((day, index) => (
-          <span key={day.label} className="min-w-0 flex-1 truncate text-center text-[10px] text-muted">
-            {range > 14 && index % 7 !== 0 ? "" : day.label.slice(3)}
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
 

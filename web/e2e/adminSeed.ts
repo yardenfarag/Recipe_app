@@ -134,6 +134,40 @@ export async function seedMemberActions(member: SeedUser): Promise<void> {
   );
 }
 
+/** What the server notes when someone asks Pinch for recipes: tags only, as askPinch.ts writes them. */
+export async function seedMemberAsks(member: SeedUser): Promise<void> {
+  const { url } = localSupabase();
+  const ask = (daysAgo: number, status: string, cost: number, metadata: Record<string, unknown>) => ({
+    user_id: member.id,
+    action: "ask",
+    status,
+    total_cost_usd: cost,
+    tokens_charged: status === "ok" ? 1 : 0,
+    metadata: { clarified: false, app_language: "en", ...metadata },
+    created_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+  });
+  const recipe = { kind: "dish", eater: "people", servings: null, skipped: false, plain: false, reused: false, ms_total: 39_000 };
+  await ok(
+    await fetch(`${url}/rest/v1/ai_usage_events`, {
+      method: "POST",
+      headers: { ...serviceHeaders(), Prefer: "return=minimal" },
+      body: JSON.stringify([
+        ask(6, "ok", 0.041, { ...recipe, dish: "shakshuka", cuisine: "israeli", servings: 2, plain: true }),
+        ask(4, "ok", 0.0001, { ...recipe, dish: "shakshuka", servings: 2, plain: true, reused: true, ms_total: 1_700 }),
+        ask(2, "ok", 0.0001, { ...recipe, dish: "shakshuka", servings: 2, plain: true, reused: true, ms_total: 1_900 }),
+        ask(2, "ok", 0.044, { ...recipe, dish: "פסטה שמנת ופטריות", cuisine: "איטלקית", app_language: "he", servings: 4 }),
+        ask(1, "ok", 0.038, { ...recipe, dish: "mango lassi", cuisine: "indian", kind: "drink" }),
+        ask(1, "read_ask", 0.0001, { questions: 1 }),
+        ask(1, "ok", 0.047, { ...recipe, dish: null, cuisine: null, clarified: true, skipped: true }),
+        ask(0, "read_ask", 0.0001, { questions: 2 }),
+        ask(0, "read_refuse", 0.0001, { reason: "harmful" }),
+        ask(0, "read_import", 0, {}),
+      ]),
+    }),
+    "Seeding the member's asks",
+  );
+}
+
 /** Deletes both accounts (and with them the admin flag), so admins don't pile up in local Supabase. */
 export async function deleteAdminPagesUsers(users: AdminPagesUsers | undefined): Promise<void> {
   if (!users) return;
@@ -197,6 +231,7 @@ export function adminCalls(otherUserId: string): { name: string; args: Record<st
   return [
     { name: "admin_dashboard", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
     { name: "admin_dashboard_insights", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
+    { name: "admin_ask_stats", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
     { name: "admin_share_steps", args: { p_days: 30, p_tz: "UTC", p_include_admins: false } },
     { name: "admin_user_detail", args: { p_user_id: otherUserId } },
     { name: "admin_user_flow", args: { p_user_id: otherUserId } },
