@@ -1643,6 +1643,7 @@ export type Database = {
           instructions: Json
           nutrition: Json | null
           original_url: string
+          pieces: Json | null
           platform: string
           public_slug: string
           save_count: number
@@ -1681,6 +1682,7 @@ export type Database = {
           instructions?: Json
           nutrition?: Json | null
           original_url: string
+          pieces?: Json | null
           platform: string
           public_slug?: string
           save_count?: number
@@ -1719,6 +1721,7 @@ export type Database = {
           instructions?: Json
           nutrition?: Json | null
           original_url?: string
+          pieces?: Json | null
           platform?: string
           public_slug?: string
           save_count?: number
@@ -2050,6 +2053,7 @@ export type Database = {
           nutrition: Json | null
           original_url: string | null
           own_version: boolean
+          pieces: Json | null
           platform: string | null
           recalc_pending: string[]
           recalc_started_at: string | null
@@ -2097,6 +2101,7 @@ export type Database = {
           nutrition?: Json | null
           original_url?: string | null
           own_version?: boolean
+          pieces?: Json | null
           platform?: string | null
           recalc_pending?: string[]
           recalc_started_at?: string | null
@@ -2144,6 +2149,7 @@ export type Database = {
           nutrition?: Json | null
           original_url?: string | null
           own_version?: boolean
+          pieces?: Json | null
           platform?: string | null
           recalc_pending?: string[]
           recalc_started_at?: string | null
@@ -2744,6 +2750,7 @@ export type Database = {
           instructions: Json
           nutrition: Json | null
           original_url: string
+          pieces: Json | null
           platform: string
           public_slug: string
           save_count: number
@@ -2815,6 +2822,7 @@ export type Database = {
           instructions: Json
           nutrition: Json | null
           original_url: string
+          pieces: Json | null
           platform: string
           public_slug: string
           save_count: number
@@ -2868,6 +2876,7 @@ export type Database = {
           instructions: Json
           nutrition: Json | null
           original_url: string
+          pieces: Json | null
           platform: string
           public_slug: string
           save_count: number
@@ -3042,6 +3051,7 @@ export type Database = {
         Returns: boolean
       }
       recipe_nutrition_valid: { Args: { p_nutrition: Json }; Returns: boolean }
+      recipe_pieces_ok: { Args: { p_pieces: Json }; Returns: boolean }
       recipe_steps_within_limits: {
         Args: { p_items: Json; p_require_one: boolean }
         Returns: boolean

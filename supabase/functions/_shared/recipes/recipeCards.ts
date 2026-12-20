@@ -26,6 +26,7 @@ import { deriveRecipeDiets, type DietsRecipeInput } from './enrich/recipeDiets.t
 import { logUsageEvent } from '../core/usageLog.ts';
 import { fitNutrition } from './recipeLimits.ts';
 import { nutritionFitsCalories } from './nutrition.ts';
+import { readPieces } from './pieces.ts';
 import { badForPets, type PetKey, readTreatFor, soundsLikePetTreat, treatForOf, treatTags } from './petTreats.ts';
 import { drawRecipeImage, type DrawRecipeImageResult, type RecipeImageInput } from './recipeImage.ts';
 
@@ -45,6 +46,8 @@ export interface HubRecipeSnapshot {
   ingredients: unknown;
   instructions: unknown;
   servings: number;
+  /** pieces.ts: how many pieces it makes. null = not looked. */
+  pieces?: unknown;
   calories?: number | null;
   /** PIN-80: grams for all servings. null = not estimated. */
   nutrition?: unknown;
@@ -177,6 +180,7 @@ export function hubCardToExtractRecipe(card: Record<string, unknown>): HubRecipe
     ingredients: card.ingredients ?? [],
     instructions: card.instructions ?? [],
     servings: typeof card.servings === 'number' && card.servings >= 1 ? card.servings : 1,
+    pieces: card.pieces == null ? null : readPieces(card.pieces) ?? {},
     calories: typeof card.calories === 'number' ? card.calories : null,
     nutrition: typeof card.calories === 'number' ? fitNutrition(card.nutrition) : null,
     estimated_time_minutes:
@@ -328,6 +332,7 @@ export async function publishRecipeCard(
     ingredients: toJson(recipe.ingredients ?? []),
     instructions: toJson(recipe.instructions ?? []),
     servings: recipe.servings >= 1 ? recipe.servings : 1,
+    pieces: recipe.pieces == null ? null : toJson(readPieces(recipe.pieces) ?? {}),
     calories: recipe.calories ?? null,
     nutrition: recipe.calories == null ? null : toJson(fitNutrition(recipe.nutrition)),
     estimated_time_minutes: recipe.estimated_time_minutes ?? null,

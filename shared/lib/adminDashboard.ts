@@ -313,6 +313,7 @@ const FEATURE_NAMES: Record<string, string> = {
   courses_backfill: 'Course label backfill',
   recipe_check: 'Recipe check',
   recipe_check_backfill: 'Recipe check backfill',
+  pieces_backfill: 'Piece count backfill',
   hub_moderation: 'Hub publishing check',
   hub_publish: 'Hub publish decision',
   recipe_edit_check: 'Edit check',

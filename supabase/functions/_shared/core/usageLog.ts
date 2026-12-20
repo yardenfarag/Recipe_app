@@ -42,6 +42,8 @@ export interface UsageEventInput {
     | 'recipe_check'
     /** The admin check of Hub cards from before PIN-231. */
     | 'recipe_check_backfill'
+    /** The admin backfill of how many pieces a recipe makes. */
+    | 'pieces_backfill'
     /** The admin redo of cached translations made before TRANSLATION_VERSION (PIN-53). */
     | 'translation_backfill'
     /** The check before a card becomes a public Hub page: ok, rejected or failed (PIN-153). */

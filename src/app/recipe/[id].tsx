@@ -45,6 +45,7 @@ import { getGuestRecipeById, setGuestRecipeCooked, updateGuestRecipeContent } fr
 import { cookCountAfter } from '@shared/lib/cooks';
 import { asPosted } from '@shared/lib/hubFit';
 import { isOwnVersion, ownVersionAfter, sameWords } from '@shared/lib/ownVersion';
+import { piecesAfter } from '@shared/lib/pieces';
 import { recipeContentEquals } from '@shared/lib/recipeContentEquals';
 import { watchForLateNotes } from '@shared/lib/recipeNotes';
 import type { CookPhotoFields } from '@shared/lib/supabase/cookPhotos';
@@ -309,7 +310,7 @@ export default function RecipeDetailScreen() {
 
       const { kitchen_adapted_summary: kitchenSummary, kitchen_original: kitchenOriginal, ...rest } =
         content;
-      const optimistic: Recipe = { ...current, ...rest };
+      const optimistic: Recipe = { ...current, ...rest, pieces: piecesAfter(current, rest) };
       if (kitchenSummary === null) {
         delete optimistic.kitchen_adapted_summary;
         delete optimistic.kitchen_original;
