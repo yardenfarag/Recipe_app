@@ -16,7 +16,7 @@ export type { RecipeNutrition };
 export const NUTRITION_MAX_MISMATCH = 0.35;
 
 /** The prompt rule, next to CALORIE_RULES wherever the model estimates calories. */
-export const NUTRITION_RULES = `- protein_g, carbs_g, fat_g: grams for ALL portions at the stated servings (totals, like calories), from the ingredient amounts. They must fit calories: protein×4 + carbs×4 + fat×9 ≈ calories. If the source states nutrition per serving (for example JSON-LD "nutrition" or a nutrition panel), use it and multiply by servings.`;
+export const NUTRITION_RULES = `- protein_g, carbs_g, fat_g: grams for ALL portions at the stated servings (totals, like calories), from the ingredient amounts. They must fit calories: protein×4 + carbs×4 + fat×9 ≈ calories. If the source states nutrition per serving (for example JSON-LD "nutrition" or a nutrition panel), use it and multiply by servings. If the nutrition the source states is for one piece ("24 falafel", 93 kcal each), multiply it by the number of pieces (24), not by the people you worked out.`;
 
 /** Schema properties, placed after `calories` so the calorie estimate comes first. Never required. */
 export const NUTRITION_SCHEMA_PROPERTIES = {
