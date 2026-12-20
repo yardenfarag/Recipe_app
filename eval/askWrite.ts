@@ -68,7 +68,7 @@ export async function askWriteCommand(args: string[]): Promise<void> {
       const servings = !r ? '—' : wanted ? `${r.servings}${r.servings === wanted ? ' ✓' : ` ≠ ${wanted}`}` : String(r.servings);
       const minutes = r?.estimated_time_minutes;
       const time = !r ? '—' : maxMinutes ? `${minutes ?? '?'}${(minutes ?? Infinity) <= maxMinutes ? ' ✓' : ` > ${maxMinutes}`}` : String(minutes ?? '?');
-      const checks = !r ? 'no recipe' : written.problem ? `✗ ${written.problem}` : '✓';
+      const checks = !r ? 'no recipe' : written.problems.length ? `✗ ${written.problems.map((p) => p.fix).join('; ')}` : '✓';
       const writers = [...new Set(written.usages.map((u) => u.model.split('/').pop()))].join(', ');
       lines.push(
         `| \`${c.id}\` | ${searched.sources.length}${searched.error ? ` (${searched.error})` : ''} | ${language} | ${servings} | ${time} | ` +

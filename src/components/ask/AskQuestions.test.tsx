@@ -60,7 +60,7 @@ describe('AskQuestions', () => {
     expect(onDone).toHaveBeenCalledWith([
       { question: 'Meat or dairy?', answer: 'Dairy', other: false },
       { question: 'Quick or slow?', answer: 'Quick', other: false },
-    ]);
+    ], false);
   });
 
   it('skips one, goes back, and takes its own words under Other', async () => {
@@ -75,7 +75,15 @@ describe('AskQuestions', () => {
     expect(onDone).toHaveBeenCalledWith([
       { question: 'Meat or dairy?', answer: 'Fish', other: true },
       { question: 'Quick or slow?', answer: 'Slow', other: false },
-    ]);
+    ], false);
+  });
+
+  it('Surprise me keeps the answers given before it', async () => {
+    const onDone = vi.fn();
+    await render(<AskQuestions questions={QUESTIONS} skipLabel="Surprise me" onDone={onDone} />);
+    await fireEvent.press(screen.getByLabelText('Dairy'));
+    await fireEvent.press(screen.getByText('Surprise me'));
+    expect(onDone).toHaveBeenCalledWith([{ question: 'Meat or dairy?', answer: 'Dairy', other: false }], true);
   });
 
   it('in Hebrew, Surprise me ends the questions', async () => {
@@ -85,6 +93,6 @@ describe('AskQuestions', () => {
     await render(<AskQuestions questions={[{ question: 'בשרי או חלבי?', options: ['בשרי', 'חלבי'] }]} skipLabel="תפתיעו אותי" onDone={onDone} />);
     expect(screen.getByText('שאלה 1 מתוך 1')).toBeTruthy();
     await fireEvent.press(screen.getByText('תפתיעו אותי'));
-    expect(onDone).toHaveBeenCalledWith(null);
+    expect(onDone).toHaveBeenCalledWith([], true);
   });
 });

@@ -303,6 +303,7 @@ const FEATURE_NAMES: Record<string, string> = {
   content_gate: 'Food check',
   translate: 'Translation',
   remix: 'Remix',
+  ask: 'Ask Pinch',
   invent: 'Invent a recipe',
   substitution: 'Ingredient swaps',
   fridge_match: 'Fridge match',

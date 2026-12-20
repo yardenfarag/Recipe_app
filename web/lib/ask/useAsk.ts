@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { askAnswer, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState } from "@shared/lib/askPinch";
-import type { Clarification } from "@shared/lib/clarifyingQuestions";
+import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState } from "@shared/lib/askPinch";
+import type { Clarification, ClarificationReply } from "@shared/lib/clarifyingQuestions";
 import { requestSettledWithoutRecipe, snapOutcome } from "@shared/lib/snapOutcome";
 import { askRecipe, askRequestKey, type AskResult } from "@shared/lib/supabase/askRecipe";
 import { extractRecipeFromText, textRequestKey, type ExtractResult } from "@shared/lib/supabase/extractRecipe";
@@ -34,6 +34,9 @@ export function useAskVisible(): boolean {
  * Ask Pinch from typing to the recipe page (PIN-65, PIN-211): read, maybe questions, then the recipe, saved straight
  * away as Snap does and opened. A link or a pasted recipe goes to the import instead. Credits are charged by the
  * server alone; the request id makes a retry safe.
+ *
+ * An ask takes about a minute, and the cook may go elsewhere meanwhile. The recipe then waits in the Library, and a toast
+ * offers to open it: a page they chose is never replaced.
  */
 export function useAsk() {
   const { t } = useTranslation();
@@ -41,11 +44,25 @@ export function useAsk() {
   const { language } = useLanguage();
   const { quota } = useCreditBalance();
   const [state, setState] = useState<AskState>({ phase: "idle" });
+  /** The ask under way, or the last one. */
+  const [asked, setAsked] = useState("");
   const ask = useRef("");
+  /** The answers to its questions, kept so trying again doesn't ask them again. */
+  const clarification = useRef<ClarificationReply | undefined>(undefined);
+  /** What "Try again" runs: the ask, or the import of a pasted recipe. */
+  const lastRun = useRef<"ask" | "import">("ask");
+  const onPage = useRef(true);
   /** The whole text, for the import: an ask is cut at 500 characters, a pasted recipe isn't. */
   const pasted = useRef("");
   const running = useRef(false);
   const started = useRef(0);
+
+  useEffect(() => {
+    onPage.current = true;
+    return () => {
+      onPage.current = false;
+    };
+  }, []);
 
   // The wait shows Pinch's steps by the time they usually take: the server doesn't stream (PIN-211).
   useEffect(() => {
@@ -66,25 +83,34 @@ export function useAsk() {
       await setSnapDraft(recipe, { kitchenFailed: false, pending: result.request_id ? { key, requestId: result.request_id } : undefined });
       // As Snap: saved straight away, and the preview keeps its Save button if that failed.
       const savedId = await autoSaveRecipe(recipe);
-      if (savedId) {
-        clearSnapDraft();
-        router.push(`/recipe/${savedId}?justSaved=1`);
-      } else {
-        router.push("/recipe/preview");
-      }
+      if (savedId) clearSnapDraft();
+      const href = savedId ? `/recipe/${savedId}?justSaved=1` : "/recipe/preview";
+      if (onPage.current) router.push(href);
+      else showToast(t("ask.ready", { title: recipe.title }), "success", { action: { label: t("ask.open"), onPress: () => router.push(href) } });
     },
-    [router],
+    [router, t],
+  );
+
+  /** A run that ended without a recipe. Once the cook has left the page, a toast says it failed. */
+  const stop = useCallback(
+    (next: AskState) => {
+      setState(next);
+      if (onPage.current || next.phase !== "stopped") return;
+      if (next.stop.kind === "failed" || next.stop.kind === "unsure") showToast(t(ASK_FAILURE_KEYS[next.stop.kind]), "error");
+    },
+    [t],
   );
 
   const send = useCallback(
-    async (clarification?: { answers: Clarification[]; skipped: boolean }) => {
+    async () => {
       if (running.current) return;
       running.current = true;
+      lastRun.current = "ask";
       started.current = Date.now();
       setState({ phase: "working", step: "read", importing: false });
       const key = askRequestKey(ask.current);
       try {
-        const result = await askRecipe(webExtractionContext, ask.current, language, clarification);
+        const result = await askRecipe(webExtractionContext, ask.current, language, clarification.current);
         const next = askAnswer(result);
         if (next === "recipe") {
           setState({ phase: "working", step: "draw", importing: false });
@@ -95,22 +121,26 @@ export function useAsk() {
         if (next.phase !== "questions" && result.request_id && requestSettledWithoutRecipe(result as ExtractResult)) {
           await acknowledgeRequest(key, result.request_id);
         }
-        setState(next);
+        stop(next);
       } catch {
-        setState({ phase: "stopped", stop: { kind: "failed" } });
+        // After the answer: it may have been a recipe that was paid for.
+        stop({ phase: "stopped", stop: { kind: "unsure" } });
       } finally {
         running.current = false;
       }
     },
-    [language, openRecipe],
+    [language, openRecipe, stop],
   );
 
   /** Starts an ask. A link alone goes to Snap's link import, before any call. */
   const start = useCallback(
     (text: string) => {
       const clean = cleanAsk(text);
-      if (!clean) return;
+      // One ask at a time: a second one would take over the first one's answers and request id.
+      if (!clean || running.current) return;
       ask.current = clean;
+      setAsked(clean);
+      clarification.current = undefined;
       pasted.current = text.trim();
       if (askIsLink(clean)) {
         setState({ phase: "stopped", stop: { kind: "link", url: clean } });
@@ -125,8 +155,14 @@ export function useAsk() {
     [quota?.totalCredits, send],
   );
 
-  /** The answers, or null for "Surprise me" before the end. */
-  const answer = useCallback((answers: Clarification[] | null) => void send({ answers: answers ?? [], skipped: answers === null }), [send]);
+  /** The answers so far, and whether "Surprise me" ended the questions early. */
+  const answer = useCallback(
+    (answers: Clarification[], skipped: boolean) => {
+      clarification.current = { answers, skipped };
+      void send();
+    },
+    [send],
+  );
 
   /** A link: Snap imports it. */
   const importLink = useCallback(
@@ -141,6 +177,7 @@ export function useAsk() {
   const importText = useCallback(async () => {
     if (running.current) return;
     running.current = true;
+    lastRun.current = "import";
     setState({ phase: "working", step: "write", importing: true });
     const key = textRequestKey(pasted.current || ask.current);
     try {
@@ -151,15 +188,14 @@ export function useAsk() {
         return;
       }
       if (result.request_id && requestSettledWithoutRecipe(result)) await acknowledgeRequest(key, result.request_id);
-      if (outcome.kind === "credits") setState({ phase: "stopped", stop: { kind: "credits" } });
-      else {
-        showToast(t("snap.notFound"), "error");
-        setState({ phase: "stopped", stop: { kind: "failed" } });
-      }
+      if (outcome.kind === "credits") stop({ phase: "stopped", stop: { kind: "credits" } });
+      else stop({ phase: "stopped", stop: askFailure(result.code) });
+    } catch {
+      stop({ phase: "stopped", stop: { kind: "unsure" } });
     } finally {
       running.current = false;
     }
-  }, [openRecipe, t]);
+  }, [openRecipe, stop]);
 
   const reset = useCallback(() => {
     if (!running.current) setState({ phase: "idle" });
@@ -168,15 +204,17 @@ export function useAsk() {
   /** Text over the ask's limit is a pasted recipe: it goes to the import whole, with no reading. */
   const importLong = useCallback(
     (text: string) => {
+      if (running.current) return;
       ask.current = cleanAsk(text);
+      setAsked(ask.current);
       pasted.current = text.trim();
       void importText();
     },
     [importText],
   );
 
-  /** The same ask again, with the same request id: never charged twice. */
-  const retry = useCallback(() => void send(), [send]);
+  /** The same again, with the same answers and request id: never charged twice. */
+  const retry = useCallback(() => void (lastRun.current === "import" ? importText() : send()), [importText, send]);
 
-  return { state, start, answer, importLink, importText, importLong, retry, reset };
+  return { state, asked, start, answer, importLink, importText, importLong, retry, reset };
 }

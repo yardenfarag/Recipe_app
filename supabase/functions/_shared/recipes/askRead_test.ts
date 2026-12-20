@@ -53,6 +53,14 @@ Deno.test('unknown eaters are people, and odd numbers are dropped', () => {
   assertEquals(r.brief.maxMinutes, null);
 });
 
+Deno.test("a baby's age is kept only for baby food, and only when the ask gives one", () => {
+  const age = (fields: Record<string, unknown>) => sanitizeReading({ verdict: 'recipe', ...fields }).brief.babyAgeMonths;
+  assertEquals(age({ eater: 'baby', baby_age_months: 18 }), 18);
+  assertEquals(age({ eater: 'baby', baby_age_months: 0 }), null);
+  assertEquals(age({ eater: 'baby' }), null);
+  assertEquals(age({ eater: 'people', baby_age_months: 18 }), null);
+});
+
 Deno.test('the second call quotes the answers as data and asks for one dish', () => {
   const message = readMessage({
     ask: 'something for Friday',

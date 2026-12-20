@@ -26,6 +26,8 @@ const ESTIMATE_TIMEOUT_MS = 25_000;
 /** No row starts after this; the slowest one then still ends well inside the 150 s limit. */
 const RUN_BUDGET_MS = 100_000;
 
+// A row this picks that turns out to lack nothing (tags the cook removed, or left out on purpose: tagsLeftOut) is marked
+// tried by the sweep, so it is picked once.
 // Under 20 kcal for a whole recipe is the extraction model's "can't tell" (MIN_ESTIMATED_TOTAL_CALORIES); 1 serving
 // of 1,500 kcal or more is its "the source didn't say" (SINGLE_PORTION_MAX_CALORIES).
 const NEEDS_ESTIMATES = 'calories.is.null,calories.lt.20,estimated_time_minutes.is.null,cost_estimate.is.null,' +
@@ -35,8 +37,8 @@ function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
   // The columns read and written exist on both tables; typed as recipes so one set of filters serves both.
   const from = () => admin.from(table as 'recipes');
   const isRecipes = table === 'recipes';
-  const columns = 'id, title, servings, ingredients, instructions, calories, estimated_time_minutes, cost_estimate, effort_level, tags' +
-    (isRecipes ? ', locked_fields, missing_fields' : '');
+  const columns = 'id, title, servings, ingredients, instructions, calories, estimated_time_minutes, cost_estimate, effort_level, tags, treat_for' +
+    (isRecipes ? ', locked_fields, missing_fields, inspired_by' : '');
   return {
     async fetchPending(limit) {
       let query = from()

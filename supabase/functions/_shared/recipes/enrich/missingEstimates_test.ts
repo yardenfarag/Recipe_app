@@ -31,6 +31,14 @@ Deno.test('no tags, or only blank ones, is missing, unless the cook locked them'
   assertEquals(estimatePatch({ tags: [] }), {});
 });
 
+Deno.test('a pet treat and an Ask recipe keep having no tags, and still get what else they lack', () => {
+  const filled = { servings: 4, calories: 500, estimated_time_minutes: 10, cost_estimate: '$', effort_level: 'Easy', tags: [] };
+  assertEquals(missingEstimates({ ...filled, treat_for: ['dog'] }), []);
+  assertEquals(missingEstimates({ ...filled, inspired_by: [] }), []);
+  assertEquals(missingEstimates({ ...filled, treat_for: [], inspired_by: null }), ['tags']);
+  assertEquals(missingEstimates({ ...filled, treat_for: ['cat'], calories: null }), ['calories']);
+});
+
 Deno.test("0 or 1 kcal, or 0 minutes, is the model's 'can't tell': missing, unless the cook locked it", () => {
   const zero = { servings: 4, calories: 0, estimated_time_minutes: 0, cost_estimate: '$', effort_level: 'Easy', tags: ['soup'] };
   assertEquals(missingEstimates(zero), ['calories', 'estimated_time_minutes']);

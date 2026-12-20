@@ -1,6 +1,5 @@
 import type { Db } from '../core/supabaseAdmin.ts';
 import {
-  allergyInstruction,
   type AvoidList,
   cleanAvoidItems,
   dislikeInstruction,
@@ -22,15 +21,12 @@ import {
  */
 export type AskKitchen = {
   avoid: AvoidList;
-  /** "I am allergic to …" for the writer, or null. */
-  allergies: string | null;
   /** The diets and swaps to write the recipe for, or null when there are none or adapting is off. */
   adapt: string | null;
 };
 
 export const EMPTY_ASK_KITCHEN: AskKitchen = {
   avoid: { allergies: [], otherAllergies: [], dislikes: [] },
-  allergies: null,
   adapt: null,
 };
 
@@ -55,8 +51,7 @@ export function askKitchenFrom(raw: unknown): AskKitchen {
     otherAllergies: cleanAvoidItems(profile.otherAllergies, MAX_OTHER_ALLERGIES),
     dislikes: cleanAvoidItems(profile.dislikes, MAX_DISLIKES),
   };
-  const allergies = allergyInstruction(avoid);
-  if (profile.autoApplyOnExtract !== true) return { avoid, allergies, adapt: null };
+  if (profile.autoApplyOnExtract !== true) return { avoid, adapt: null };
 
   const diets = list(profile.diets)
     .filter((d): d is string => typeof d === 'string' && DIET_KEY.test(d))
@@ -78,15 +73,15 @@ export function askKitchenFrom(raw: unknown): AskKitchen {
     dislikeInstruction(avoid.dislikes),
     ...tweaks.map((t) => `Use ${t.kind} ${t.food}`),
   ]);
-  return { avoid, allergies, adapt };
+  return { avoid, adapt };
 }
 
-/** The cook's profile for an ask. A failed read means an empty profile: the ask still runs, as an ask with no profile. */
+/**
+ * The cook's profile for an ask. Throws when it can't be read: an ask with the allergies silently missing is worse than
+ * a free "try again" (askPinch.ts).
+ */
 export async function loadAskKitchen(admin: Db, userId: string): Promise<AskKitchen> {
   const { data, error } = await admin.from('profiles').select('kitchen').eq('id', userId).maybeSingle();
-  if (error) {
-    console.error('[askKitchen] profile read failed', error.message);
-    return EMPTY_ASK_KITCHEN;
-  }
+  if (error) throw new Error(`kitchen profile read failed: ${error.message}`);
   return askKitchenFrom((data as { kitchen?: unknown } | null)?.kitchen);
 }

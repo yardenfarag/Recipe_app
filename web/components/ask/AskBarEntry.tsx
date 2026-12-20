@@ -31,6 +31,7 @@ export function AskBarEntry({ text }: { text: string }) {
         data-testid="ask-bar-entry"
         onClick={() => {
           setOpen(true);
+          // While one is being written this only opens it again: the hook runs one ask at a time.
           flow.start(ask);
         }}
         className="mt-2 flex min-h-13 w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 text-start transition-colors hover:bg-element"
@@ -52,7 +53,7 @@ export function AskBarEntry({ text }: { text: string }) {
           if (!next && !busy) flow.reset();
         }}
       >
-        <SheetContent title={t("ask.mode")} description={`“${ask.slice(0, 120)}”`}>
+        <SheetContent title={t("ask.mode")} description={`“${(flow.asked || ask).slice(0, 120)}”`}>
           <AskFlow flow={flow} />
         </SheetContent>
       </Sheet>

@@ -3023,6 +3023,9 @@ export default {
     "buyCredits": "Conseguir créditos",
     "dailyLimit": "Has pedido mucho hoy. Vuelve a intentarlo mañana.",
     "failed": "Pinch no pudo escribir esa receta. No se cobró nada. Prueba a pedirla de otra forma.",
+    "unsure": "No pudimos recibir tu receta de Pinch. Inténtalo de nuevo: el mismo pedido no gastará otro crédito.",
+    "ready": "Tu receta está lista: {{title}}",
+    "open": "Abrirla",
     "tryAgain": "Reintentar",
     "notEnabled": "Pídele a Pinch aún no está activado en tu cuenta."
   }

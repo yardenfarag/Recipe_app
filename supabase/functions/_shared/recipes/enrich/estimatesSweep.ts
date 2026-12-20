@@ -29,6 +29,9 @@ export interface EstimatesSweepRow extends EstimateSource {
   cost_estimate: string | null;
   effort_level: string | null;
   tags: string[] | null;
+  treat_for?: string[] | null;
+  /** Library recipes only. With `treat_for`, it says when no tags is on purpose (tagsLeftOut). */
+  inspired_by?: unknown;
   /** Library recipes only: fields the cook set by hand are never estimated. */
   locked_fields?: string[] | null;
   /** Library recipes only: filled fields come off it. */

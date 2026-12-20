@@ -6,6 +6,7 @@ import {
   CREDIT_REPLAY_WINDOW_MS,
   finalizeSignedInExtract,
   quotaFields,
+  requestHasCredit,
   reserveSignedInExtract,
 } from '../_shared/core/quotas.ts';
 import { compensateSignedIn } from '../_shared/extraction/inventCredit.ts';
@@ -43,7 +44,7 @@ handler(
     }
 
     // The credit pays for this ask only; a reused request id can't buy another.
-    const scope = `ask|${input.ask}`;
+    const credit = { scope: `ask|${input.ask}`, replayWindowMs: CREDIT_REPLAY_WINDOW_MS };
     const outcome = await runAsk(input, {
       dailyRead: () => reserveDailyAiUsage(admin, user.id, 'ask_read', ASK_READ_DAILY_LIMIT),
       kitchen: () => loadAskKitchen(admin, user.id),
@@ -54,9 +55,16 @@ handler(
           answers: request.clarification?.answers ?? [],
           skipped: request.clarification?.skipped ?? false,
         }),
-      canStart: () => canStartExtract(admin, user.id),
+      canStart: async () => {
+        const start = await canStartExtract(admin, user.id);
+        // The last credit may already be on this ask: its answer got lost, and the cook tries again.
+        if (!start.ok && start.code === 'insufficient_credits' && await requestHasCredit(admin, user.id, input.requestId, credit)) {
+          return { ok: true, snapshot: start.snapshot };
+        }
+        return start;
+      },
       reserve: async () => {
-        const reserved = await reserveSignedInExtract(admin, user.id, input.requestId, { scope, replayWindowMs: CREDIT_REPLAY_WINDOW_MS });
+        const reserved = await reserveSignedInExtract(admin, user.id, input.requestId, credit);
         return reserved.ok
           ? { ok: true as const, reservation: reserved.reservation }
           : { ok: false as const, code: reserved.code, snapshot: reserved.snapshot };
@@ -67,7 +75,7 @@ handler(
       search: searchRecipes,
       write: writeAskRecipe,
       // ADR 017: never throws; a failure saves as "not analysed" (null).
-      appliances: (recipe, usages) => appliancesForRecipe(recipe, usages),
+      appliances: (recipe, usages, timeoutMs) => appliancesForRecipe(recipe, usages, { timeoutMs }),
       draw: async (recipe, timeoutMs) => {
         const drawn = await drawRecipeImage(admin, recipe, { timeoutMs });
         return drawn.ok ? { url: drawn.url, usage: drawn.usage } : { url: null, usage: drawn.usage, error: drawn.error };

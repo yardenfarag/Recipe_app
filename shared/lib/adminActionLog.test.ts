@@ -28,6 +28,7 @@ describe('the admin log in words', () => {
   it('names AI runs as the dashboard does, and everything else in its own words', () => {
     expect(actionLabel('translate')).toBe('Translation');
     expect(actionLabel('purchase')).toBe('Bought credits');
+    expect(actionLabel('ask')).toBe('Ask Pinch');
     expect(actionLabel('something_new')).toBe('Something new');
   });
 
@@ -35,6 +36,8 @@ describe('the admin log in words', () => {
     expect(actionResult({ status: 'full' })).toEqual({ text: 'OK', tone: 'good' });
     expect(actionResult({ status: 'metering_error' })).toEqual({ text: 'Metering error', tone: 'bad' });
     expect(actionResult({ status: 'daily_limit' })).toEqual({ text: 'Daily limit', tone: undefined });
+    expect(actionResult({ status: 'read_ask' })).toEqual({ text: 'Asked questions first', tone: undefined });
+    expect(actionResult({ status: 'read_error' })).toEqual({ text: "Couldn't read the ask", tone: 'bad' });
   });
 
   it('puts what it was about on one line', () => {

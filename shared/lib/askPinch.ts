@@ -1,7 +1,7 @@
 import type { ClarifyingQuestion } from './clarifyingQuestions';
 import { snapOutcome } from './snapOutcome';
 import type { AskResult } from './supabase/askRecipe';
-import type { ExtractResult } from './supabase/extractRecipe';
+import { extractionOutcomeIsUncertain, type ExtractResult } from './supabase/extractRecipe';
 export { askSources, recipeIsAsked } from './askSources';
 
 /**
@@ -48,7 +48,10 @@ export function askStepAt(seconds: number): AskStep {
 /** How long the app waits for an answer: past the server's worst case (about 120 s), under its 150 s limit. */
 export const ASK_WAIT_MS = 150_000;
 
-/** Where an ask stopped without a recipe. Each one is free. */
+/**
+ * Where an ask stopped without a recipe. Each one is free, except `unsure`: the answer never arrived, so a credit may
+ * have been used. The same ask again keeps its request id, so it isn't charged twice.
+ */
 export type AskStop =
   | { kind: 'refused'; reason?: string }
   | { kind: 'link'; url: string }
@@ -56,7 +59,8 @@ export type AskStop =
   | { kind: 'credits' }
   | { kind: 'daily' }
   | { kind: 'notEnabled' }
-  | { kind: 'failed' };
+  | { kind: 'failed' }
+  | { kind: 'unsure' };
 
 export type AskState =
   | { phase: 'idle' }
@@ -74,8 +78,16 @@ export function askAnswer(result: AskResult): AskState | 'recipe' {
   const outcome = snapOutcome(result as ExtractResult, false);
   if (outcome.kind === 'credits') return { phase: 'stopped', stop: { kind: 'credits' } };
   if (outcome.kind === 'preview') return 'recipe';
-  return { phase: 'stopped', stop: { kind: 'failed' } };
+  return { phase: 'stopped', stop: askFailure(result.code) };
 }
+
+/** A failure the server settled (nothing was charged), or one it may have charged for. */
+export function askFailure(code: string | undefined): { kind: 'failed' } | { kind: 'unsure' } {
+  return extractionOutcomeIsUncertain(code) ? { kind: 'unsure' } : { kind: 'failed' };
+}
+
+/** The message key for a stop that can be tried again. */
+export const ASK_FAILURE_KEYS = { failed: 'ask.failed', unsure: 'ask.unsure' } as const;
 
 /** The message key for a refusal's reason. */
 export const ASK_REFUSED_KEYS: Record<string, string> = {
