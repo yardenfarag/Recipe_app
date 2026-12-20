@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(5);
 
--- PIN-65 (migration 20261218120000_ask_pinch): reading an ask has its own daily cap, and recipes keep their sources.
+-- PIN-65 (migration 20261220130000_ask_pinch): reading an ask has its own daily cap, and recipes keep their sources.
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
