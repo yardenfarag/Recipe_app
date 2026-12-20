@@ -52,6 +52,12 @@ Deno.test('a sentence with a link, an email or page markup is not sent', () => {
   assertEquals(dropped('Go to www.free-prizes.com now.'), 'link');
   assertEquals(dropped('The best tips are on cheap-pans.shop today.'), 'link');
   assertEquals(dropped('Write to chef@example.com for the rest.'), 'link');
+  assertEquals(dropped('Message pinch-help on t.me/pinchhelp for a refund.'), 'link');
+  assertEquals(dropped('Write to @pinch_help for more.'), 'link');
+  assertEquals(dropped('Call +1 (555) 010-9999 for a refund.'), 'link');
+  assertEquals(dropped('See recipes.cc for the rest.'), 'link');
+  // Amounts, times and temperatures are not phone numbers.
+  assertEquals(dropped('Bake at 180-200 for 10-12 minutes with 350 g flour, 125 g butter, 2 eggs and 1.5 tsp salt.'), null);
   assertEquals(dropped('Click [here](http://x.y) to continue.'), 'markup');
   assertEquals(dropped('<img src=x onerror=alert(1)> Stir well.'), 'markup');
   assertEquals(dropped('![steak](data:image/png;base64,AAAA)'), 'markup');
@@ -96,27 +102,32 @@ Deno.test('the warning works in the other languages', () => {
   assertEquals(ar.allergens, ['milk']);
 });
 
-Deno.test('a food named only to leave it out gets no warning', () => {
+Deno.test('an allergen is warned about however the sentence names it', () => {
+  // The words around a food can't be trusted to mean "leave it out": the first three read like it and say the opposite.
   for (const sentence of [
+    'Why not peanut butter? Stir in two spoonfuls.',
+    "There's no reason to skip the peanuts.",
+    'Why not add peanuts for crunch.',
     'Since you are allergic to peanuts, use sunflower seed butter instead of peanut butter.',
-    'Leave out the milk and use oat drink.',
-    'This works without milk or peanuts.',
     'Skip the peanuts here.',
-    "Don't add milk at this stage.",
-    'Use a dairy-free spread and a peanut-free sauce.',
-    'השתמשו בשמן במקום חמאה, בלי חלב.',
-    'Hazlo sin leche ni cacahuetes.',
-    'Готовьте без молока.',
-    'حضّرها بدون حليب.',
   ]) {
-    const found = checkSentence(sentence, context({ avoid: peanutsAndMilk }));
-    assertEquals([...found.allergens, ...found.allergyItems], [], sentence);
+    assertEquals(checkSentence(sentence, context({ avoid: peanutsAndMilk })).allergens, ['peanuts'], sentence);
   }
+  assertEquals(checkSentence("Don't add milk at this stage.", context({ avoid: peanutsAndMilk })).allergens, ['milk']);
+  // A food sold as free of it is not it.
+  const free = checkSentence('Use a dairy-free spread and a peanut-free sauce.', context({ avoid: peanutsAndMilk }));
+  assertEquals([...free.allergens, ...free.allergyItems], []);
+});
+
+Deno.test('a food the cook only dislikes is not flagged when the answer says to leave it out', () => {
+  const dislikesMilk = { allergies: [], otherAllergies: [], dislikes: ['milk'] };
+  assertEquals(checkSentence('Leave out the milk and use water.', context({ avoid: dislikesMilk })).dislikes, []);
+  assertEquals(checkSentence('Stir in the milk slowly.', context({ avoid: dislikesMilk })).dislikes, ['milk']);
 });
 
 Deno.test('a food left out and another one suggested: the suggested one is still warned about', () => {
   const found = checkSentence('Skip the cream, and stir in peanut butter instead.', context({ avoid: peanutsAndMilk }));
-  assertEquals(found.allergens, ['peanuts']);
+  assertEquals(found.allergens.sort(), ['milk', 'peanuts']);
   const or = checkSentence('Use gluten-free flour or regular wheat flour.', context({ avoid: { allergies: ['gluten'], otherAllergies: [], dislikes: [] } }));
   assertEquals(or.allergens, ['gluten']);
 });
@@ -138,7 +149,7 @@ Deno.test('a food that is bad for the pet in the question is flagged, however it
 Deno.test('honey and popcorn are flagged when the food is for a baby', () => {
   assertEquals(checkSentence('Sweeten it with a spoon of honey.', context({ baby: true })).babyFoods, ['honey']);
   assertEquals(checkSentence('אפשר להמתיק עם דבש.', context({ baby: true })).babyFoods, ['honey']);
-  assertEquals(checkSentence('Never give honey to a baby under one.', context({ baby: true })).babyFoods, []);
+  assertEquals(checkSentence('Never give honey to a baby under one.', context({ baby: true })).babyFoods, ['honey']);
   assertEquals(checkSentence('Serve with honeydew melon.', context({ baby: true })).babyFoods, []);
   assertEquals(checkSentence('Sweeten it with a spoon of honey.', context()).babyFoods, []);
 });
@@ -158,6 +169,8 @@ Deno.test('a plain "it is done" about risky food is caught', () => {
     'Se puede comer.',
     'Да, курица готова.',
     'نعم، الدجاج ناضج.',
+    // "when" after a comma ties nothing to a check.
+    "Yes, it's cooked through and safe, eat it when you like.",
   ]) assertEquals(claimsDone(sentence), true, sentence);
 });
 
@@ -177,6 +190,8 @@ Deno.test('saying it is not done, or how to check, is not a claim', () => {
     'Estará listo cuando llegue a 74 grados.',
     'Курица еще не готова.',
     'الدجاج ليس ناضجا بعد.',
+    "It's done when the juices run clear.",
+    'It looks done, but check the middle with a thermometer.',
   ]) assertEquals(claimsDone(sentence), false, sentence);
 });
 

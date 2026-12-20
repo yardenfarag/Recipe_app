@@ -3,9 +3,9 @@
  * write a few; they are kept and shown to everyone who opens the same recipe text in the same language.
  *
  * They are written from the recipe only, never from the cook's profile or note, because other cooks will see them.
- * They are kept under a key made of the recipe's text (recipe.ts, `recipeContentKey`), so a changed ingredient or step
- * gets new ones, and only someone who could load the recipe can work out the key. The table itself is closed to the
- * apps.
+ * They are kept under a key made of exactly the text the model is shown (`suggestionsKey`), so a changed ingredient or
+ * step gets new ones, only someone who could load the recipe can work out the key, and nobody can have questions
+ * written from one text and kept under another's key. The table itself is closed to the apps.
  */
 import { type Db, toJson } from '../core/supabaseAdmin.ts';
 import { generateLlmJson } from '../llm/llmClient.ts';
@@ -48,10 +48,22 @@ export function cleanSuggestions(raw: unknown, nonce = ''): string[] {
   return out.length >= MIN_SUGGESTIONS ? out : [];
 }
 
+/**
+ * The key the questions for this recipe are kept under: a hash of the whole text the model writes them from. Two
+ * recipes share questions only when that text is the same to the letter.
+ */
+export async function suggestionsKey(recipe: ChatRecipe): Promise<string> {
+  const shown = suggestParts('', recipe).map((part) => ('text' in part ? part.text : '')).join('\n');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(shown));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export async function writeSuggestions(recipe: ChatRecipe, language: ChatLanguage): Promise<{ questions: string[]; usage: LlmUsageSnapshot }> {
   const nonce = newNonce();
   const result = await generateLlmJson<unknown>({
     kind: 'recipe_chat_suggest',
+    // A Library recipe is the cook's own.
+    privateOutput: true,
     systemPrompt: suggestSystemPrompt(language),
     parts: suggestParts(nonce, recipe),
     responseSchema: SUGGEST_SCHEMA,

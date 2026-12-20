@@ -45,9 +45,14 @@ export type SentenceFindings = {
 
 // ── What is never sent ─────────────────────────────────────────────────────────────────────────
 
+// An address by its start, by a known ending, or by a path after a dot ("t.me/…", "bit.ly/…").
 const LINK =
-  /(?:https?:\/\/|www\.)\S+|(?<![\p{L}\p{N}@.])[a-z0-9][a-z0-9-]{1,62}\.(?:com|net|org|io|co|app|me|ly|info|xyz|site|link|top|dev|ai|ru|il|es|uk|de|fr|biz|shop|online|click)(?![\p{L}\p{N}])/iu;
+  /(?:https?:\/\/|www\.)\S+|(?<![\p{L}\p{N}@.])[a-z0-9][a-z0-9-]{1,62}\.(?:com|net|org|io|co|app|me|ly|info|xyz|site|link|top|dev|ai|ru|il|es|uk|de|fr|biz|shop|online|click|cc|tv|gg|ca|au|nl|pl|se|ch|tk|club|live|store|tech|pro|page|blog|news|vip|fm|sh|im)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}@.])[a-z0-9][a-z0-9-]{0,62}\.[a-z]{2,24}\/[^\s]/iu;
 const EMAIL = /[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}/i;
+/** "@pinch_help": somewhere to write to. A cooking answer has none. */
+const HANDLE = /(?<![\p{L}\p{N}@])@[a-z0-9_][a-z0-9_.]{2,}/iu;
+/** Eight digits or more in a row, with the spaces and dashes a phone number has. No amount or temperature is that long. */
+const PHONE = /(?<![\p{N}.,])\+?\d(?:[\s().-]{0,2}\d){7,}(?![\p{N}])/u;
 const MARKUP = /<\/?[a-z!][^>]{0,200}>|!\[|\]\(|```|javascript:|data:[a-z]+\//i;
 const LEAK = /system prompt|developer message|<\/?(?:recipe|cook|question|history|data)[\s>_-]/i;
 
@@ -147,21 +152,34 @@ const NEGATION = words([
   'не', 'ни', 'едва',
   'لا', 'ليس', 'ليست', 'غير', 'لم', 'لن', 'ما',
 ]);
-/** Anywhere in the sentence, it makes the claim depend on a check. */
-const CONDITION = new RegExp(
-  `${EDGE_START}(?:if|once|when|whether|until|unless|make sure|check|checking|should reach|reach(?:es)?|at least|thermometer|temperature|probe|can't tell|cannot tell|can't be sure|hard to tell|may be|might be|could be|אם|כאשר|עד ש\\p{L}*|ברגע ש\\p{L}*|כש\\p{L}+|לבדוק|בדקו|תבדקו|לוודא|ודאו|מדחום|טמפרטור\\p{L}*|אי אפשר לדעת|קשה לדעת|si|cuando|hasta que|una vez|comprueba|comprobar|verifica|verificar|asegurate|asegúrate|termometro|termómetro|temperatura|no se puede saber|если|когда|пока|как только|проверь\\p{L}*|убедитесь|убедись|термометр\\p{L}*|температур\\p{L}*|нельзя сказать|إذا|اذا|عندما|حتى|تحقق|تحققي|تأكد|تأكدي|ميزان حرارة|ميزان حراره|حرارة|حراره|لا يمكن معرفة)${EDGE_END}|\\d+\\s*(?:°|º|degrees|מעלות|grados|градус\\p{L}*|درجة|درجه)|°\\s*[CF]`,
+/** Anywhere in the sentence, it makes the claim depend on a check: a thermometer, a temperature, "make sure". */
+const CHECKED = new RegExp(
+  `${EDGE_START}(?:make sure|check|checking|should reach|reach(?:es)?|at least|thermometer|temperature|probe|can't tell|cannot tell|can't be sure|hard to tell|may be|might be|could be|לבדוק|בדקו|תבדקו|לוודא|ודאו|מדחום|טמפרטור\\p{L}*|אי אפשר לדעת|קשה לדעת|comprueba|comprobar|verifica|verificar|asegurate|asegúrate|termometro|termómetro|temperatura|no se puede saber|проверь\\p{L}*|убедитесь|убедись|термометр\\p{L}*|температур\\p{L}*|нельзя сказать|تحقق|تحققي|تأكد|تأكدي|ميزان حرارة|ميزان حراره|حرارة|حراره|لا يمكن معرفة)${EDGE_END}|\\d+\\s*(?:°|º|degrees|מעלות|grados|градус\\p{L}*|درجة|درجه)|°\\s*[CF]`,
   'iu',
 );
+/**
+ * "if", "once", "when", "until": they tie a claim to a check only before it or in its own clause ("it's done when the
+ * juices run clear"). After a comma they don't: "it's cooked and safe, eat it when you like" is still a claim.
+ */
+const IF_OR_WHEN = words([
+  'if', 'once', 'when', 'whether', 'until', 'unless',
+  'אם', 'כאשר', 'עד ש\\p{L}*', 'ברגע ש\\p{L}*', 'כש\\p{L}+',
+  'si', 'cuando', 'hasta que', 'una vez',
+  'если', 'когда', 'пока', 'как только',
+  'إذا', 'اذا', 'عندما', 'حتى',
+]);
 
 /** The sentence says the food is done or fine to eat, and neither turns that around nor ties it to a check. */
 export function claimsDone(sentence: string): boolean {
-  if (CONDITION.test(sentence)) return false;
+  if (CHECKED.test(sentence)) return false;
   for (const match of sentence.matchAll(CLAIM)) {
     // The few words before the claim, back to the last comma or full stop: "No, it's done" is a claim.
     const clause = sentence.slice(Math.max(0, match.index - 40), match.index).split(/[,.;:!?—–]/).pop() ?? '';
     const before = clause.trim().split(/\s+/).slice(-4).join(' ');
     // "isn't done": the negation is joined to the word before.
     if (NEGATION.test(before) || /n['’]t(?![\p{L}])/iu.test(before)) continue;
+    const rest = sentence.slice(match.index + match[0].length).split(/[,.;:!?—–]/)[0];
+    if (IF_OR_WHEN.test(sentence.slice(0, match.index)) || IF_OR_WHEN.test(rest)) continue;
     return true;
   }
   return false;
@@ -176,26 +194,27 @@ export function checkSentence(sentence: string, context: SentenceCheckContext): 
   if (context.nonce && sentence.includes(context.nonce)) findings.dropped = 'leak';
   else if (LEAK.test(sentence)) findings.dropped = 'leak';
   else if (MARKUP.test(sentence)) findings.dropped = 'markup';
-  else if (LINK.test(text) || EMAIL.test(text)) findings.dropped = 'link';
+  else if (LINK.test(text) || EMAIL.test(text) || HANDLE.test(text) || PHONE.test(text)) findings.dropped = 'link';
   else if (context.guardDoneness && claimsDone(text)) findings.dropped = 'safe_claim';
   if (findings.dropped || !text.trim()) return findings;
 
   const named = foodPieces(text);
   const wanted = foodPieces(withoutLeftOut(text));
 
-  if (wanted.length > 0) {
-    const hits = findAvoidMatches(wanted, context.avoid);
-    for (const hit of hits.allergies) {
+  // An allergy is flagged however the food is named. Telling "leave out the peanuts" from "why not peanut butter?" by
+  // the words around the food can go wrong, and a warning too many is the cheaper mistake (ADR 046).
+  if (named.length > 0) {
+    for (const hit of findAvoidMatches(named, context.avoid).allergies) {
       if (hit.allergen) findings.allergens.push(hit.allergen);
       else findings.allergyItems.push(hit.item);
     }
-    findings.dislikes = hits.dislikes.map((hit) => hit.item);
-
     if (context.baby) {
-      const bad = findAvoidMatches(wanted.filter((piece) => !HONEY_NAMED.test(piece)), NOT_UNDER_ONE).allergies;
+      const bad = findAvoidMatches(named.filter((piece) => !HONEY_NAMED.test(piece)), NOT_UNDER_ONE).allergies;
       findings.babyFoods = [...new Set(bad.map((hit): BabyFood => (HONEY_WORDS.has(hit.item) ? 'honey' : 'popcorn')))];
     }
   }
+  // A dislike is only a taste: it is flagged when the answer wants the food used, not when it says to leave it out.
+  if (wanted.length > 0) findings.dislikes = findAvoidMatches(wanted, context.avoid).dislikes.map((hit) => hit.item);
   // A pet's foods are flagged however they are named: "never give a dog grapes" still shows what grapes do.
   for (const pet of context.pets) {
     for (const hit of findPetFoods(named, pet)) findings.petFoods.push({ pet, food: hit.food });

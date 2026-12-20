@@ -32,6 +32,9 @@ export type Ticket = {
   at: number;
   question: string;
   answer: string;
+  /** Fingerprints of the recipe asked about and of the photo sent, so a report can't name another recipe or carry another photo. */
+  recipe: string;
+  photoPrint: string | null;
 };
 
 /** A ticket can be used for two days: the app keeps a conversation for one. */
@@ -41,9 +44,29 @@ const context = (userId: string) => `recipe-chat|${userId}`;
 
 /** A short fingerprint of a text, the same however its white space was kept. */
 export async function fingerprint(text: string): Promise<string> {
-  const plain = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  // Without the characters nobody sees (direction marks, joiners): a report's text arrives without them.
+  const plain = text.normalize('NFC').replace(/(?!\s)[\p{Cc}\p{Cf}\p{Co}\p{Cn}]+/gu, '').replace(/\s+/g, ' ').trim();
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
   return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The recipe a question was about, as a ticket holds it. A shared link is a key, so only its fingerprint is kept. */
+export function recipePrint(recipe: RecipeRef): Promise<string> {
+  return fingerprint(`${recipe.kind}:${recipe.kind === 'share' ? recipe.token : recipe.id}`);
+}
+
+/** The start of today, UTC. A vote is kept by day, so its time can't be matched with what a cook did at that moment. */
+function today(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+}
+
+/** A second id made from the answer's, so a report (which has a cook) can't be matched with a vote (which has none). */
+async function reportId(answerId: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`recipe-chat-report|${answerId}`))).slice(0, 16);
+  digest[6] = (digest[6] & 0x0f) | 0x40;
+  digest[8] = (digest[8] & 0x3f) | 0x80;
+  const hex = [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function sealTicket(ticket: Ticket, userId: string, secret: string): Promise<string> {
@@ -69,7 +92,8 @@ export async function recordVote(admin: Db, ticket: Ticket, vote: 'up' | 'down')
       outcome: ticket.outcome,
       language_code: ticket.language,
       recipe_kind: ticket.recipeKind,
-      updated_at: new Date().toISOString(),
+      created_at: today(),
+      updated_at: today(),
     },
     { onConflict: 'answer_id' },
   );
@@ -95,15 +119,18 @@ export async function recordReport(admin: Db, input: ReportInput): Promise<boole
   const fixed = ticket.outcome !== 'answered';
   const sameAnswer = fixed || (await fingerprint(input.answer)) === ticket.answer;
   const sameQuestion = (await fingerprint(input.question)) === ticket.question;
-  const photo = input.photo && ticket.photo ? photoBytes(input.photo.base64) : null;
+  // Only the recipe the question was about, and only the photo that was sent with it.
+  const sameRecipe = (await recipePrint(input.recipe)) === ticket.recipe;
+  const samePhoto = input.photo !== null && ticket.photoPrint !== null && (await fingerprint(input.photo.base64)) === ticket.photoPrint;
+  const photo = input.photo && samePhoto ? photoBytes(input.photo.base64) : null;
   const { error } = await admin.from('recipe_chat_reports').upsert(
     {
-      answer_id: ticket.id,
+      answer_id: await reportId(ticket.id),
       user_id: input.userId,
-      recipe_kind: input.recipe.kind,
+      recipe_kind: ticket.recipeKind,
       // A shared link is a key to the recipe, so it is not kept.
-      recipe_ref: input.recipe.kind === 'share' ? null : input.recipe.id,
-      recipe_title: input.recipeTitle,
+      recipe_ref: sameRecipe && input.recipe.kind !== 'share' ? input.recipe.id : null,
+      recipe_title: sameRecipe ? input.recipeTitle : null,
       question: input.question,
       answer: fixed ? `[${ticket.outcome}${ticket.topic ? `: ${ticket.topic}` : ''}]` : input.answer,
       note: input.note || null,

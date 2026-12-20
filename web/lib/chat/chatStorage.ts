@@ -1,4 +1,4 @@
-import { clearConversations, type ChatStorage } from "@shared/lib/recipeChat/store";
+import { clearConversations, sweepConversations, type ChatStorage } from "@shared/lib/recipeChat/store";
 
 /**
  * Pinchat conversations in the browser's own storage (PIN-245): on this device only, never sent anywhere. Where
@@ -10,6 +10,12 @@ export const webChatStorage: ChatStorage = {
   removeItem: (key) => window.localStorage.removeItem(key),
   keys: () => Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index)).filter((key): key is string => key != null),
 };
+
+/** When the app opens: conversations older than 24 hours go, also when Pinchat is never opened again. */
+export function tidyChats(): void {
+  if (typeof window === "undefined") return;
+  void sweepConversations(webChatStorage, Date.now());
+}
 
 /** Signing out removes every conversation kept in this browser. */
 export function forgetChats(): void {

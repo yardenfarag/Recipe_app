@@ -8,10 +8,10 @@ import { runCheck } from '../_shared/recipeChat/check.ts';
 import { openTicket, recordReport, recordVote, sealTicket } from '../_shared/recipeChat/feedback.ts';
 import { loadChatKitchen } from '../_shared/recipeChat/kitchen.ts';
 import { type ChatCounter, CHAT_LIMITS, leftToday, reserveQuestion, resetsAt, settleQuestion } from '../_shared/recipeChat/limits.ts';
-import { loadChatRecipe, recipeContentKey } from '../_shared/recipeChat/recipe.ts';
+import { loadChatRecipe } from '../_shared/recipeChat/recipe.ts';
 import { MAX_CHAT_BODY_BYTES, parseChatRequest } from '../_shared/recipeChat/request.ts';
 import { fixedTopicIn } from '../_shared/recipeChat/safetyWords.ts';
-import { loadSuggestions, saveSuggestions, writeSuggestions } from '../_shared/recipeChat/suggest.ts';
+import { loadSuggestions, saveSuggestions, suggestionsKey, writeSuggestions } from '../_shared/recipeChat/suggest.ts';
 
 /**
  * POST → Pinchat, the cooking assistant on a recipe (PIN-245, ADR 046). Signed-in cooks only.
@@ -77,7 +77,8 @@ function eventStream(events: AsyncGenerator<ChatEvent>, gone: AbortController, n
 handler(
   { name: 'recipe-chat', auth: 'user', maxBodyBytes: MAX_CHAT_BODY_BYTES, input: parseChatRequest },
   async ({ input, user, admin, authed, log, req }) => {
-    if (!(await mayUseChat(admin, user.id))) throw notEnabled;
+    // An anonymous session is not a cook with an account: each new one would get a full day's questions.
+    if (user.is_anonymous === true || !(await mayUseChat(admin, user.id))) throw notEnabled;
 
     const usageDate = currentUtcDate();
     const counter: ChatCounter = {
@@ -119,7 +120,7 @@ handler(
 
     if (input.action === 'open') {
       const left = await leftToday(counter);
-      const key = await recipeContentKey(recipe);
+      const key = await suggestionsKey(recipe);
       let suggestions = await loadSuggestions(admin, key, input.language);
       if (!suggestions) {
         const reserved = await counter.reserve('chat_suggest', CHAT_LIMITS.suggestions);
@@ -138,9 +139,12 @@ handler(
               await saveSuggestions(admin, key, input.language, suggestions);
             }
           } catch (err) {
-            // The app keeps its general questions.
+            // The app keeps its general questions. The try is not given back: a recipe written to make this call
+            // fail could otherwise be opened without end.
             console.warn('[recipe-chat] suggestions failed', err instanceof Error ? err.name : 'error');
-            await counter.refund('chat_suggest');
+            await log
+              .usage({ action: 'recipe_chat_suggest', platform: 'unknown', status: 'error', metadata: { recipe_kind: recipe.kind, language: input.language } })
+              .catch(() => null);
           }
         }
       }

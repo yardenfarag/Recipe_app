@@ -6,7 +6,7 @@
 --   * recipe_chat_votes: thumbs up and down. No cook and no text on a row.
 --   * recipe_chat_reports: "Report this answer": the one question and answer a cook chose to send. Deleted after 90 days.
 --   * Daily caps: 'chat_question', 'chat_photo', 'chat_rejected_photo', 'chat_attempt', 'chat_suggest', 'chat_vote',
---     'chat_report'.
+--     'chat_report', 'chat_fixed'.
 --
 -- Questions, answers and photos are stored nowhere else: not in these tables, not in ai_usage_events.
 -- Expand only: new tables and functions, and two functions redefined with one more entry each.
@@ -97,13 +97,14 @@ create table if not exists public.recipe_chat_votes (
   outcome text not null check (char_length(outcome) <= 40),
   language_code text not null check (char_length(language_code) <= 10),
   recipe_kind text not null check (recipe_kind in ('library', 'hub', 'share')),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  -- The day only: an exact time could be matched with what a cook did at that moment.
+  created_at timestamptz not null default date_trunc('day', now(), 'UTC'),
+  updated_at timestamptz not null default date_trunc('day', now(), 'UTC')
 );
 
 comment on table public.recipe_chat_votes is
-  'PIN-245: a thumb on one Pinchat answer. answer_id is made for the answer''s ticket and is stored nowhere else; a '
-  'row has no cook, no question and no answer. Server only.';
+  'PIN-245: a thumb on one Pinchat answer. answer_id is made for the answer''s ticket and is stored nowhere else (a '
+  'report keeps a different id made from it); a row has no cook, no question, no answer and only the day. Server only.';
 
 create index if not exists recipe_chat_votes_created_idx on public.recipe_chat_votes (created_at desc);
 
@@ -300,7 +301,7 @@ revoke all on function public.admin_delete_recipe_chat_report(uuid) from public,
 grant execute on function public.admin_delete_recipe_chat_report(uuid) to authenticated;
 
 -- ── Daily caps ─────────────────────────────────────────────────────────────
--- Same as 20261220130000_ask_pinch.sql plus the seven 'chat_*' actions.
+-- Same as 20261220130000_ask_pinch.sql plus the eight 'chat_*' actions.
 alter table public.ai_usage_daily
   drop constraint if exists ai_usage_daily_action_check;
 
@@ -309,7 +310,8 @@ alter table public.ai_usage_daily
   check (action in (
     'substitution', 'translation', 'fridge_match', 'content_gate', 'remix', 'extract_attempt',
     'recipe_edit', 'pantry_scan', 'recipe_diets', 'ask_read',
-    'chat_question', 'chat_photo', 'chat_rejected_photo', 'chat_attempt', 'chat_suggest', 'chat_vote', 'chat_report'
+    'chat_question', 'chat_photo', 'chat_rejected_photo', 'chat_attempt', 'chat_suggest', 'chat_vote', 'chat_report',
+    'chat_fixed'
   ));
 
 create or replace function public.reserve_daily_ai_usage(
@@ -343,7 +345,8 @@ begin
     'chat_attempt',
     'chat_suggest',
     'chat_vote',
-    'chat_report'
+    'chat_report',
+    'chat_fixed'
   ) then
     raise exception 'invalid_action';
   end if;

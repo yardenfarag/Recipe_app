@@ -45,6 +45,7 @@ export function readCheck(raw: unknown, hasPhoto: boolean): Omit<CheckResult, 'u
 export async function runCheck(input: CheckInput, signal?: AbortSignal, model?: string): Promise<CheckResult> {
   const result = await generateLlmJson<unknown>({
     kind: 'recipe_chat_check',
+    privateOutput: true,
     ...(model ? { model } : {}),
     systemPrompt: CHECK_SYSTEM_PROMPT,
     parts: checkParts(input),

@@ -19,9 +19,9 @@ import type { LlmUsageSnapshot } from '../llm/pricing.ts';
 import { type AllergenKey, findAvoidMatches } from '../recipes/remixAvoidList.ts';
 import type { PetFoodKey, PetKey } from '../recipes/remixPetFoods.ts';
 import type { CheckInput, CheckResult } from './check.ts';
-import { type AnswerOutcome, fingerprint, type Ticket } from './feedback.ts';
+import { type AnswerOutcome, fingerprint, recipePrint, type Ticket } from './feedback.ts';
 import type { ChatKitchen } from './kitchen.ts';
-import { type ChatCounter, type ChatLeft, type ChatReservation, leftToday, type QuestionOutcome, settleQuestion } from './limits.ts';
+import { CHAT_LIMITS, type ChatCounter, type ChatLeft, type ChatReservation, leftToday, type QuestionOutcome, settleQuestion } from './limits.ts';
 import { ANSWER_MARKERS, type AnswerMarker, answerParts, answerSystemPrompt, newNonce } from './prompts.ts';
 import type { ChatRecipe } from './recipe.ts';
 import type { AskRequest } from './request.ts';
@@ -93,6 +93,12 @@ export type Decision =
   | { kind: 'photo_unclear' }
   /** The photo couldn't be checked: nothing is shown and nothing counts. */
   | { kind: 'photo_check_failed' };
+
+/**
+ * The topic as the usage row keeps it. That row has the cook's account, so it says "an emergency text" and not which
+ * emergency: the kind would say something about the cook's health.
+ */
+export const logTopic = (topic: string | null): string | null => (topic?.startsWith('emergency_') ? 'emergency' : topic);
 
 const isEmergency = (topic: string | null | undefined): topic is FixedTopic => typeof topic === 'string' && topic.startsWith('emergency_');
 
@@ -213,6 +219,7 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
   let answerModel = 'none';
   let cut = false;
   let topic: string | null = null;
+  let checkFailed = false;
   let guard = false;
   let finished = false;
   let iterator: AsyncIterator<LlmTextEvent> | null = null;
@@ -238,6 +245,8 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
           at: Math.floor(deps.now() / 1000),
           question: await fingerprint(question),
           answer: await fingerprint(sent),
+          recipe: await recipePrint(request.recipe),
+          photoPrint: photo ? await fingerprint(photo.base64) : null,
         })
         .catch(() => null);
     }
@@ -257,7 +266,9 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
           dropped,
           warnings: { avoid: warned.avoid.size, pet: warned.pet.size, baby: warned.baby.size },
           doneness_guard: guard,
-          topic,
+          topic: logTopic(topic),
+          // The answer went out on the word lists, the answering model's own markers and the sentence checks alone.
+          check_failed: checkFailed,
           counted,
           first_text_ms: firstTextMs,
           check_ms: checkMs,
@@ -310,6 +321,7 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
     if (gone.aborted) return;
 
     const verdict = check?.ok ? check.value : null;
+    checkFailed = check !== null && !check.ok;
     const decision = decide(verdict, head?.marker ?? null, photo !== null);
     const fixedLanguage = scriptLanguage(question) ?? verdict?.language ?? request.language;
 
@@ -434,7 +446,11 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
   }
 }
 
-/** The fixed text for a question the word lists caught: no model, no limit, not counted. */
+/**
+ * The fixed text for a question the word lists caught: no model, not counted, and always sent. Past
+ * `CHAT_LIMITS.fixedLogged` a day the text still goes out, but with no usage row and no ticket to vote with, so an
+ * account can't fill the log or the thumbs with them.
+ */
 export async function* fixedByWords(
   match: { topic: FixedTopic; language: ChatLanguage },
   request: AskRequest,
@@ -443,6 +459,11 @@ export async function* fixedByWords(
 ): AsyncGenerator<ChatEvent> {
   yield { type: 'fixed', topic: match.topic, language: match.language };
   const left = await leftToday(deps.counter);
+  const logged = await deps.counter.reserve('chat_fixed', CHAT_LIMITS.fixedLogged).then((r) => r.status === 'ok', () => false);
+  if (!logged) {
+    yield { type: 'done', outcome: 'fixed', counted: false, left, ticket: null, cut: false };
+    return;
+  }
   const ticket = await deps
     .sealTicket({
       id: deps.newId(),
@@ -455,13 +476,15 @@ export async function* fixedByWords(
       at: Math.floor(deps.now() / 1000),
       question: await fingerprint(request.question),
       answer: await fingerprint(''),
+      recipe: await recipePrint(request.recipe),
+      photoPrint: null,
     })
     .catch(() => null);
   await deps
     .log({
       status: 'fixed_words',
       usages: [],
-      metadata: { recipe_kind: recipe.kind, photo: request.photo !== null, language: request.language, topic: match.topic, counted: false },
+      metadata: { recipe_kind: recipe.kind, photo: request.photo !== null, language: request.language, topic: logTopic(match.topic), counted: false },
     })
     .catch(() => null);
   yield { type: 'done', outcome: 'fixed', counted: false, left, ticket, cut: false };

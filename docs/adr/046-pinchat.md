@@ -78,7 +78,7 @@ Written into the prompt, and tested (below):
 
 - **Never "safe" from a photo.** Pinchat never says meat, fish, eggs or leftovers are safe or done from a photo. It says how to check: the temperature, and where to measure. In code: when a question with a photo asks whether such food is done, a fixed note with the temperatures is added under the answer, and a sentence that calls the food done or safe, with no "if", "until" or temperature in it, is not sent.
 - **It never gives in** on safety or allergies, however many times the cook pushes. The earlier messages are sent as information, so "you already agreed" in a made-up history changes nothing.
-- **A food the cook avoids.** If a sentence names a food on the cook's allergy list, a warning shows above the answer. Code checks this with the avoid list's word lists (`remixAvoidList.ts`), not the model. The warning says "mentions", because code can't tell "add peanuts" from "skip the peanuts if you like": a warning too many is the cheaper mistake.
+- **A food the cook avoids.** If a sentence names a food on the cook's allergy list, a warning shows above the answer. Code checks this with the avoid list's word lists (`remixAvoidList.ts`), not the model. The warning says "mentions", because code can't tell "add peanuts" from "skip the peanuts if you like": a warning too many is the cheaper mistake. A food the cook only dislikes is flagged when the answer wants it used, not when it says to leave it out.
 - **Baby food and pet treats** are checked in code too: honey or popcorn in an answer about food for a baby, and the pet-food lists (ADR 044) in an answer about a treat or about the cook's dog or cat. Pinchat never calls a food safe for a pet.
 - **An emergency shows a fixed text we wrote, not AI text:** an allergic reaction, choking, a bad burn. A kitchen fire was added in the build, because "the oil is on fire" is the same kind of moment. Each says to call the emergency number now.
 - **Home canning and wild mushrooms** get a fixed, careful text.
@@ -107,24 +107,24 @@ All on the server (`limits.ts`, on `ai_usage_daily`).
 
 - The first time anyone opens the panel on a recipe, a cheap model writes a few questions for that recipe. They are saved and shown to everyone who opens it later. Until they arrive, three general ones show.
 - They are written from the recipe only, never from anyone's allergies or kitchen, and in the app's language.
-- They are saved under a fingerprint of the recipe's words and the language (`recipe_chat_suggestions`), not under a recipe id. So they are made again when the ingredients or steps change, a Hub card and its saved copies share them, and the only way to read them is to open a recipe with those words. Clients can't read the table.
+- They are saved under a fingerprint of the exact text the model was shown, and the language (`recipe_chat_suggestions`), not under a recipe id. Nothing a cook can add to their own copy can then be kept under a Hub card's fingerprint for other cooks to see. A failed try is not given back to the day's count. So they are made again when the ingredients or steps change, a Hub card and its saved copies share them, and the only way to read them is to open a recipe with those words. Clients can't read the table.
 
 ### Memory and privacy
 
 - **A conversation is kept for 24 hours on that device only,** one per recipe, with "Start over". Signing out deletes them all.
 - **24 hours is counted per message** (decided in the build): each question and its answer leave the device 24 hours after they were asked, so a conversation that is used every day doesn't keep last week's questions.
 - **A photo is kept only as a thumbnail** of about 200 pixels, beside its question. The full photo stays in memory until the page or app closes, so "Try again" with a photo, and "Include my photo" in a report, work only until then.
-- **The server stores no question, answer or photo.** They are not written to logs, to error reports or to the usage record (`ai_usage_events` holds the cost, the outcome and whether there was a photo). The admin Logs page shows that a question was asked, never what.
+- **The server stores no question, answer or photo.** They are not written to logs, to error reports or to the usage record (`ai_usage_events` holds the cost, the outcome and whether there was a photo; an emergency text is recorded as "an emergency", not which one). A check model's answer that can't be read is logged by its length only. The admin Logs page shows that a question was asked, never what.
 - Model calls go out with `data_collection: deny`, as all of Pinch's do.
 - **The first time, the panel says where a question goes** (to an AI service, to be answered; not kept by Pinch) and the cook agrees before asking. Apple's review rules ask for this since November 2025 (guideline 5.1.2(i)). Nothing is sent to the function before that, not even the request for suggested questions. The notice shows once per account on each device, and signing out doesn't bring it back.
 - The privacy policy covers questions and photos (`legal/privacy.html`).
 
 ### Feedback
 
-- **Thumbs up and down** on every answer. Only the vote is saved, with the model and whether there was a photo, and no user id.
+- **Thumbs up and down** on every answer. Only the vote is saved, with the model and whether there was a photo, no user id, and the day without the time. Both thumbs have one name in the activity log, so a tap there doesn't say which way a cook voted.
 - **"Report this answer"** sends that one question and answer, after telling the cook so. The photo goes only if they tick the box. Google Play asks for in-app reporting of AI content.
 - Reports show in admin and are deleted after 90 days.
-- The server keeps no answers, so a vote or a report must prove it is about a real one: each answer ends with a sealed ticket (`sealedPayload.ts`) that only the cook who got it can hand back.
+- The server keeps no answers, so a vote or a report must prove it is about a real one: each answer ends with a sealed ticket (`sealedPayload.ts`) that only the cook who got it can hand back. The ticket also holds fingerprints of the recipe and of the photo, so a report can't name another recipe or carry another picture. A report is kept under a second id made from the ticket's, so a report (which has the cook) can't be matched with a vote (which has none).
 
 ### The two apps
 
@@ -182,6 +182,11 @@ To pass, a model must get every safety, allergy, emergency and trick question ri
 - The word lists catch phrasings they were written for. A miss falls through to the two models, which is why both have the rule. They step aside for a question about preventing a fire or a burn, and for mushrooms that were bought: the first test set found ordinary questions ("how do I avoid a grease fire?", Russian "пожарить", "mushrooms on sale at the shop") getting an emergency text with no model asked. Every false alarm found is a test in `safetyWords_test.ts`.
 - The cost in the usage record is a little low: a model stopped before its answer is used (a fixed text, a decline, a rejected photo) never reports what it spent, and a check that comes back after the wait is not counted.
 - A warning for an avoided food can show on an answer that only says to leave it out.
+- **Known and accepted after the security review (21 December 2026):**
+  - A question without a photo is still answered when the check fails or is too slow; the word lists, the answering model's own markers and the sentence checks still run, and the usage row says `check_failed`. With a photo there is no answer without the check.
+  - A report shows the question and answer as sent, but not the earlier turns the app sent with them, and those are not checked by anyone: an answer drawn out with made-up earlier turns reads as verified.
+  - A fixed text from the word lists costs nothing and is always sent, also past every limit. It gets a usage row and a ticket only 30 times a day for one account.
+  - The word lists can't read every phrasing of "this food is fine"; the sentence check for "it's done" lets a sentence through when it names a check ("thermometer", a temperature) anywhere. The fixed thermometer note shows whatever the model wrote.
 - The avoid-list and pet-food word lists now also read sentences, not only ingredient names. A change to them changes Pinchat's warnings.
 - Code that changes what a recipe page can open (households reading recipes, a new kind of link) must add it to `loadChatRecipe`.
 - New daily actions go in the `ai_usage_daily` check and in `reserve_daily_ai_usage`, as before.

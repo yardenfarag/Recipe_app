@@ -232,7 +232,7 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         held.release();
         held = null;
         await lastTurn().getByTestId("chat-allergy-warning").waitFor();
-        await lastTurn().locator('[data-track="recipe_chat.vote_up"]').waitFor();
+        await lastTurn().locator('[data-track="recipe_chat.vote"]').first().waitFor();
         await page.waitForTimeout(2_500);
         await page.screenshot({ path: name("05-answer") });
 

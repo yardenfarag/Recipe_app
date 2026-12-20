@@ -22,6 +22,11 @@ const MAX_STEPS = 60;
 const MAX_NAME_CHARS = 200;
 const MAX_STEP_CHARS = 1_500;
 const MAX_NOTE_CHARS = 600;
+/**
+ * All the steps together. A saved recipe can't be longer than this, but a translation row is written by the app and
+ * has no limit of its own, and every question sends the whole recipe to a model.
+ */
+const MAX_STEPS_CHARS = 24_000;
 
 export type ChatIngredient = {
   /** The heading it is listed under. */
@@ -82,10 +87,16 @@ function readIngredients(value: unknown): ChatIngredient[] {
 }
 
 function readSteps(value: unknown): string[] {
-  return rows(value)
-    .slice(0, MAX_STEPS)
-    .map((row) => cleanLine(row.text, MAX_STEP_CHARS))
-    .filter(Boolean);
+  const steps: string[] = [];
+  let room = MAX_STEPS_CHARS;
+  for (const row of rows(value).slice(0, MAX_STEPS)) {
+    const step = cleanLine(row.text, Math.min(MAX_STEP_CHARS, room));
+    if (!step) continue;
+    steps.push(step);
+    room -= [...step].length;
+    if (room <= 0) break;
+  }
+  return steps;
 }
 
 type RecipeText = { title: unknown; ingredients: unknown; instructions: unknown };
@@ -197,18 +208,4 @@ export async function loadChatRecipe(clients: RecipeClients, ref: RecipeRef, vie
 /** The app language a recipe's text is in, or null for any other language. */
 export function recipeChatLanguage(recipe: ChatRecipe): ChatLanguage | null {
   return isChatLanguage(recipe.language) ? recipe.language : null;
-}
-
-/**
- * One key for "this recipe's text": the title, each ingredient and each step. Suggested questions are stored under it,
- * so the same card read by many cooks is written for once, and a change to the ingredients or steps gets new ones.
- */
-export async function recipeContentKey(recipe: ChatRecipe): Promise<string> {
-  const text = JSON.stringify([
-    recipe.title,
-    recipe.ingredients.map((i) => [i.part ?? '', i.name, i.quantity, i.unit]),
-    recipe.steps,
-  ]);
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }

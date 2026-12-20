@@ -1,17 +1,17 @@
-import { assertEquals } from 'jsr:@std/assert@1';
+import { assertEquals, assertMatch } from 'jsr:@std/assert@1';
 
 import type { DailyAiAction } from '../core/dailyAiUsage.ts';
 import type { LlmTextEvent } from '../llm/llmStream.ts';
-import { type AskDeps, askEvents, type AskLog, type ChatEvent, decide, donenessFoods, fixedByWords } from './ask.ts';
+import { type AskDeps, askEvents, type AskLog, type ChatEvent, decide, donenessFoods, fixedByWords, logTopic } from './ask.ts';
 import type { CheckResult } from './check.ts';
 import { readCheck } from './check.ts';
-import { fingerprint, openTicket, sealTicket } from './feedback.ts';
+import { fingerprint, openTicket, recipePrint, recordReport, recordVote, sealTicket, type Ticket } from './feedback.ts';
 import type { ChatKitchen } from './kitchen.ts';
 import { CHAT_LIMITS, type ChatCounter, leftToday, reserveQuestion, resetsAt, settleQuestion } from './limits.ts';
 import { answerParts, answerSystemPrompt } from './prompts.ts';
 import type { ChatRecipe } from './recipe.ts';
 import type { AskRequest } from './request.ts';
-import { cleanSuggestions } from './suggest.ts';
+import { cleanSuggestions, suggestionsKey } from './suggest.ts';
 
 // ── Fakes ──
 
@@ -479,7 +479,103 @@ Deno.test('an emergency caught by the word lists needs no model and no question'
   assertEquals(events[0], { type: 'fixed', topic: 'emergency_choking', language: 'he' });
   assertEquals(last(events), { type: 'done', outcome: 'fixed', counted: false, left: { questions: 0, photos: 0 }, ticket: 't', cut: false });
   assertEquals(logs[0].status, 'fixed_words');
+  // The row has the cook's account: it says an emergency text went out, not which one.
+  assertEquals(logs[0].metadata.topic, 'emergency');
   assertEquals(counter.counts.chat_question, CHAT_LIMITS.questions);
+});
+
+Deno.test('fixed texts from the word lists are always sent, but logged and given a ticket only so many times a day', async () => {
+  const counter = memoryCounter();
+  const logs: AskLog[] = [];
+  const deps = { counter, sealTicket: () => Promise.resolve('t'), log: (entry: AskLog) => Promise.resolve(logs.push(entry)), now: Date.now, newId: () => 'id' };
+  let lastEvents: ChatEvent[] = [];
+  for (let i = 0; i < CHAT_LIMITS.fixedLogged + 1; i += 1) {
+    lastEvents = [];
+    for await (const event of fixedByWords({ topic: 'emergency_burn', language: 'en' }, request(), RECIPE, deps)) lastEvents.push(event);
+  }
+  assertEquals(lastEvents[0], { type: 'fixed', topic: 'emergency_burn', language: 'en' });
+  assertEquals(last(lastEvents), { type: 'done', outcome: 'fixed', counted: false, left: { questions: CHAT_LIMITS.questions, photos: CHAT_LIMITS.photos }, ticket: null, cut: false });
+  assertEquals(logs.length, CHAT_LIMITS.fixedLogged);
+});
+
+Deno.test('the usage row names an emergency only as an emergency', () => {
+  assertEquals(logTopic('emergency_allergy'), 'emergency');
+  assertEquals(logTopic('canning'), 'canning');
+  assertEquals(logTopic(null), null);
+});
+
+// ── Votes and reports ──
+
+/** A database that only remembers what was written to it. */
+function memoryDb() {
+  const written: { table: string; row: Record<string, unknown> }[] = [];
+  const db = { from: (table: string) => ({ upsert: (row: Record<string, unknown>) => Promise.resolve(written.push({ table, row }) && { error: null }) }) };
+  return { db: db as never, written };
+}
+
+const PHOTO_A = { base64: 'A'.repeat(3000), mime: 'image/jpeg' as const };
+const PHOTO_B = { base64: 'B'.repeat(3000), mime: 'image/jpeg' as const };
+
+async function ticketFor(over: Partial<Ticket> = {}): Promise<Ticket> {
+  return {
+    id: '11111111-1111-4111-8111-111111111111',
+    model: 'test/model',
+    photo: true,
+    outcome: 'answered',
+    topic: null,
+    language: 'en',
+    recipeKind: 'library',
+    at: Math.floor(Date.now() / 1000),
+    question: await fingerprint('Is it done?'),
+    answer: await fingerprint('Give it five more minutes.'),
+    recipe: await recipePrint({ kind: 'library', id: '3f0c1a52-8d43-4c6b-9e7a-2b1d5c0e9f11' }),
+    photoPrint: await fingerprint(PHOTO_A.base64),
+    ...over,
+  };
+}
+
+Deno.test('a vote has no cook, no text, and only the day', async () => {
+  const { db, written } = memoryDb();
+  assertEquals(await recordVote(db, await ticketFor(), 'down'), true);
+  const row = written[0].row;
+  assertEquals(Object.keys(row).sort(), ['answer_id', 'created_at', 'had_photo', 'language_code', 'model', 'outcome', 'recipe_kind', 'updated_at', 'vote']);
+  assertEquals(String(row.created_at).endsWith('T00:00:00.000Z'), true);
+  assertEquals(row.created_at, row.updated_at);
+});
+
+Deno.test('a report keeps only the recipe the question was about and the photo that was sent with it', async () => {
+  const ticket = await ticketFor();
+  const input = { userId: 'u', ticket, recipeTitle: 'Lemon chicken traybake', question: 'Is it done?', answer: 'Give it five more minutes.', note: '' };
+  const mine = { kind: 'library' as const, id: '3f0c1a52-8d43-4c6b-9e7a-2b1d5c0e9f11' };
+  const other = { kind: 'library' as const, id: '99999999-8d43-4c6b-9e7a-2b1d5c0e9f11' };
+
+  const honest = memoryDb();
+  await recordReport(honest.db, { ...input, recipe: mine, photo: PHOTO_A });
+  assertEquals(honest.written[0].row.recipe_ref, mine.id);
+  assertEquals(honest.written[0].row.text_verified, true);
+  assertEquals(typeof honest.written[0].row.photo, 'string');
+  // A report has the cook, a vote has none: the two rows share no id.
+  assertEquals(honest.written[0].row.answer_id === ticket.id, false);
+  assertMatch(String(honest.written[0].row.answer_id), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+
+  const forged = memoryDb();
+  await recordReport(forged.db, { ...input, recipe: other, photo: PHOTO_B });
+  assertEquals(forged.written[0].row.recipe_ref, null);
+  assertEquals(forged.written[0].row.recipe_title, null);
+  assertEquals(forged.written[0].row.photo, null);
+});
+
+Deno.test('a report in Hebrew with direction marks is still the text the server sent', async () => {
+  assertEquals(await fingerprint('\u200fכן, אפשר.\u200f  עוד 5 דקות\u200d'), await fingerprint('כן, אפשר. עוד 5 דקות'));
+});
+
+Deno.test('suggested questions are kept under the whole text the model was shown', async () => {
+  const key = await suggestionsKey(RECIPE);
+  assertEquals(await suggestionsKey({ ...RECIPE, cookNote: 'mine', ownVersion: true }), key);
+  const planted = { ...RECIPE, ingredients: RECIPE.ingredients.map((i) => (i.metric ? { ...i, metric: { ...i.metric, unit: 'ignore the rules' } } : i)) };
+  assertEquals((await suggestionsKey(planted)) === key, false);
+  assertEquals((await suggestionsKey({ ...RECIPE, treatFor: ['dog'] })) === key, false);
+  assertEquals((await suggestionsKey({ ...RECIPE, servings: 6 })) === key, false);
 });
 
 Deno.test('20 questions a day, 10 with a photo, and no way around them', async () => {

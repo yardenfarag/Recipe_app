@@ -25,7 +25,9 @@ export type DailyAiAction =
   /** Suggested questions written for a recipe, a vote on an answer, a reported answer. */
   | 'chat_suggest'
   | 'chat_vote'
-  | 'chat_report';
+  | 'chat_report'
+  /** A fixed safety text sent on the question's own words, as far as it is logged and can be voted on. */
+  | 'chat_fixed';
 
 export function currentUtcDate(date = new Date()): string {
   return date.toISOString().slice(0, 10);

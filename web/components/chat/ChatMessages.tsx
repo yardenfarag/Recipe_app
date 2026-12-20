@@ -297,10 +297,10 @@ export function ChatTurn({
             ) : null}
             {message.ticket ? (
               <>
-                <ToolButton label={t("recipeChat.voteUp")} pressed={message.vote === "up"} onClick={() => tools.onVote("up")} trackId="recipe_chat.vote_up">
+                <ToolButton label={t("recipeChat.voteUp")} pressed={message.vote === "up"} onClick={() => tools.onVote("up")} trackId="recipe_chat.vote">
                   <ThumbsUp aria-hidden className="h-[18px] w-[18px]" />
                 </ToolButton>
-                <ToolButton label={t("recipeChat.voteDown")} pressed={message.vote === "down"} onClick={() => tools.onVote("down")} trackId="recipe_chat.vote_down">
+                <ToolButton label={t("recipeChat.voteDown")} pressed={message.vote === "down"} onClick={() => tools.onVote("down")} trackId="recipe_chat.vote">
                   <ThumbsDown aria-hidden className="h-[18px] w-[18px]" />
                 </ToolButton>
                 {message.text ? (

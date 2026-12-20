@@ -203,6 +203,8 @@ export interface GenerateLlmJsonOptions {
   tier?: 'fast' | 'standard';
   /** Pin a model for this one call (tests / special cases). Fallbacks still apply. */
   model?: string;
+  /** The answer may repeat private text (Pinchat's question or photo): an answer that doesn't parse is logged by length only. */
+  privateOutput?: boolean;
   systemPrompt: string;
   parts: LlmPart[];
   responseSchema: Record<string, unknown>;
@@ -820,7 +822,8 @@ async function requestOpenRouterJsonWithin<T>(
       nativeFinishReason: choice?.native_finish_reason,
       completionTokens: payload.usage?.completion_tokens,
       costUsd: payload.usage?.cost,
-      ...describeInvalidJson(jsonText, err),
+      // `privateOutput`: the answer may repeat what a cook wrote or photographed, so only its length is logged.
+      ...(options.privateOutput ? { length: jsonText.length } : describeInvalidJson(jsonText, err)),
     });
     throw new InvalidLlmJsonError(options.context, usedModel);
   }

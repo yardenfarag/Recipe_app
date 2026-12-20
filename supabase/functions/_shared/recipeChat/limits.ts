@@ -23,6 +23,8 @@ export const CHAT_LIMITS = {
   suggestions: 30,
   votes: 100,
   reports: 10,
+  /** Fixed texts from the word lists that get a usage row and a ticket in a day. The text itself is always sent. */
+  fixedLogged: 30,
 } as const;
 
 /** What the limits module needs from the counter (core/dailyAiUsage.ts), so tests can count in memory. */

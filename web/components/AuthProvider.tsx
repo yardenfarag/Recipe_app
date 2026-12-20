@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { createAuthActivityTracker } from "@shared/lib/authActivity";
 
 import { logAuth, setActivityAuth } from "@/lib/activity/activityLog";
-import { forgetChats } from "@/lib/chat/chatStorage";
+import { forgetChats, tidyChats } from "@/lib/chat/chatStorage";
 import { getSupabase } from "@/lib/supabase";
 
 interface AuthState {
@@ -43,6 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(null);
         setLoading(false);
       });
+
+    tidyChats();
 
     // Also fires when another tab signs in or out.
     const { data } = supabase.auth.onAuthStateChange((event, next) => {

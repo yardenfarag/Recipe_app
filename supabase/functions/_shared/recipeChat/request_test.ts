@@ -40,6 +40,24 @@ Deno.test('a photo loses everything that says where or when it was taken, and ke
   assertEquals(clean.filter((b) => b === 0x55).length, 2_000);
 });
 
+Deno.test('what comes after the picture, and blocks that only look like a colour profile, are left behind', () => {
+  const segment = (marker: number, payload: number[]) => [0xff, marker, ((payload.length + 2) >> 8) & 0xff, (payload.length + 2) & 0xff, ...payload];
+  const text = (value: string) => [...new TextEncoder().encode(value)];
+  const head = [0xff, 0xd8, ...segment(0xe2, text('MPF\0second picture with its own GPS')), ...segment(0xc0, [8, 0, 16, 0, 16, 1, 1, 0x11, 0])];
+  // Picture data with a stuffed 0xFF and a restart mark in it, then the end, then a video a "motion photo" carries.
+  const scan = [...segment(0xda, [1, 1, 0, 0, 63, 0]), 0x55, 0xff, 0x00, 0x55, 0xff, 0xd3, 0x55];
+  const clean = stripJpegMetadata(new Uint8Array([...head, ...scan, 0xff, 0xd9, ...text('ftypmp4 a video, Exif GPS 32.08N')]))!;
+  const asText = new TextDecoder('latin1').decode(clean);
+  for (const gone of ['MPF', 'GPS', 'ftypmp4']) assertEquals(asText.includes(gone), false, gone);
+  assertEquals([...clean.slice(-9)], [0x55, 0xff, 0x00, 0x55, 0xff, 0xd3, 0x55, 0xff, 0xd9]);
+
+  // A file cut off inside the picture is kept and closed.
+  const cut = stripJpegMetadata(new Uint8Array([...head, ...scan]))!;
+  assertEquals([...cut.slice(-2)], [0xff, 0xd9]);
+  // A "scan" with no picture before it is not a photo, whatever follows.
+  assertEquals(stripJpegMetadata(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, ...new Array(500).fill(7)])), null);
+});
+
 Deno.test('only a well-formed JPEG is taken', () => {
   const good = bytesToBase64(jpeg(4_000));
   const parsed = parseChatPhoto(`data:image/jpeg;base64,${good}`);

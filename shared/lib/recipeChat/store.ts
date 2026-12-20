@@ -140,7 +140,7 @@ export async function saveConversation(storage: ChatStorage, userId: string, rec
   }
 }
 
-/** Removes conversations whose every message is older than 24 hours, whoever's they are. Run when the panel opens. */
+/** Removes conversations whose every message is older than 24 hours, whoever's they are. Run when the app opens and when the panel opens. */
 export async function sweepConversations(storage: ChatStorage, now: number): Promise<void> {
   try {
     for (const key of await storage.keys()) {
