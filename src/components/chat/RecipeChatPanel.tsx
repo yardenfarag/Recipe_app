@@ -261,12 +261,18 @@ export function RecipeChatPanel({ session, active, recipe, recipeTitle, view, se
   // ── Keeping the newest words in view, unless the cook scrolled up to read ────────────────────
   const scroll = useRef<ScrollView>(null);
   const stick = useRef(true);
+  const lastY = useRef(0);
   const toEnd = useCallback(() => {
     if (stick.current) scroll.current?.scrollToEnd({ animated: false });
   }, []);
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-    stick.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 96;
+    // Only the cook moving up lets go of the end: a block that arrives whole (an emergency text) makes the
+    // conversation longer before this event for our own scroll arrives, which is not the cook scrolling away.
+    const y = contentOffset.y;
+    if (contentSize.height - y - layoutMeasurement.height < 96) stick.current = true;
+    else if (y < lastY.current - 4) stick.current = false;
+    lastY.current = y;
   }, []);
 
   const send = async (question: string) => {

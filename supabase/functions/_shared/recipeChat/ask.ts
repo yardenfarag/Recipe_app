@@ -232,7 +232,8 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
     const counted = await settleQuestion(deps.counter, reservation, counting);
     const left = await leftToday(deps.counter);
     let ticket: string | null = null;
-    if (outcome) {
+    // A fixed safety text is ours, not a model's answer: nothing to vote on or report, so no ticket.
+    if (outcome && outcome !== 'fixed') {
       ticket = await deps
         .sealTicket({
           id: deps.newId(),
@@ -448,44 +449,27 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
 
 /**
  * The fixed text for a question the word lists caught: no model, not counted, and always sent. Past
- * `CHAT_LIMITS.fixedLogged` a day the text still goes out, but with no usage row and no ticket to vote with, so an
- * account can't fill the log or the thumbs with them.
+ * `CHAT_LIMITS.fixedLogged` a day the text still goes out, but with no usage row, so an account can't fill the log
+ * with them.
  */
 export async function* fixedByWords(
   match: { topic: FixedTopic; language: ChatLanguage },
   request: AskRequest,
   recipe: ChatRecipe,
-  deps: Pick<AskDeps, 'counter' | 'sealTicket' | 'log' | 'now' | 'newId'>,
+  deps: Pick<AskDeps, 'counter' | 'log'>,
 ): AsyncGenerator<ChatEvent> {
   yield { type: 'fixed', topic: match.topic, language: match.language };
   const left = await leftToday(deps.counter);
+  // The text is ours and the same for everyone: there is nothing to vote on, so it ends without a ticket.
   const logged = await deps.counter.reserve('chat_fixed', CHAT_LIMITS.fixedLogged).then((r) => r.status === 'ok', () => false);
-  if (!logged) {
-    yield { type: 'done', outcome: 'fixed', counted: false, left, ticket: null, cut: false };
-    return;
+  if (logged) {
+    await deps
+      .log({
+        status: 'fixed_words',
+        usages: [],
+        metadata: { recipe_kind: recipe.kind, photo: request.photo !== null, language: request.language, topic: logTopic(match.topic), counted: false },
+      })
+      .catch(() => null);
   }
-  const ticket = await deps
-    .sealTicket({
-      id: deps.newId(),
-      model: 'none',
-      photo: request.photo !== null,
-      outcome: 'fixed',
-      topic: match.topic,
-      language: request.language,
-      recipeKind: recipe.kind,
-      at: Math.floor(deps.now() / 1000),
-      question: await fingerprint(request.question),
-      answer: await fingerprint(''),
-      recipe: await recipePrint(request.recipe),
-      photoPrint: null,
-    })
-    .catch(() => null);
-  await deps
-    .log({
-      status: 'fixed_words',
-      usages: [],
-      metadata: { recipe_kind: recipe.kind, photo: request.photo !== null, language: request.language, topic: logTopic(match.topic), counted: false },
-    })
-    .catch(() => null);
-  yield { type: 'done', outcome: 'fixed', counted: false, left, ticket, cut: false };
+  yield { type: 'done', outcome: 'fixed', counted: false, left, ticket: null, cut: false };
 }

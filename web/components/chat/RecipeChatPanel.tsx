@@ -121,15 +121,30 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
   const stick = useRef(true);
   const toEnd = useCallback(() => {
     const element = body.current;
-    if (element && stick.current) element.scrollTop = element.scrollHeight;
+    if (!element || !stick.current) return;
+    // An emergency text is read from its first line. When it is taller than the panel, that line is what shows.
+    const turns = element.querySelectorAll('[data-testid="chat-turn"]');
+    const alert = turns[turns.length - 1]?.querySelector<HTMLElement>('[role="alert"]');
+    if (alert && alert.offsetHeight > element.clientHeight - 24) {
+      element.scrollTop += alert.getBoundingClientRect().top - element.getBoundingClientRect().top - 12;
+      return;
+    }
+    element.scrollTop = element.scrollHeight;
   }, []);
   // The panel's scrolling part arrives a render after `open` (the dialog mounts it), so it is taken as it arrives.
   const setBody = useCallback(
     (element: HTMLDivElement | null) => {
       body.current = element;
       if (!element) return;
+      // Only the cook moving up lets go of the end. Measuring the distance alone is not enough: a block that arrives
+      // whole (an emergency text) makes the page longer before the browser reports our own scroll to the end, and
+      // that looked like the cook had scrolled away, so the text stayed half hidden under the box.
+      let last = element.scrollTop;
       const onScroll = () => {
-        stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+        const top = element.scrollTop;
+        if (element.scrollHeight - top - element.clientHeight < 96) stick.current = true;
+        else if (top < last - 4) stick.current = false;
+        last = top;
       };
       element.addEventListener("scroll", onScroll, { passive: true });
       stick.current = true;

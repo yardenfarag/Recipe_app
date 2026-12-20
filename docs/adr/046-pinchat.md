@@ -121,7 +121,7 @@ All on the server (`limits.ts`, on `ai_usage_daily`).
 
 ### Feedback
 
-- **Thumbs up and down** on every answer. Only the vote is saved, with the model and whether there was a photo, no user id, and the day without the time. Both thumbs have one name in the activity log, so a tap there doesn't say which way a cook voted.
+- **Thumbs up and down** on every answer a model wrote. Our own fixed safety texts (an emergency, canning, wild mushrooms) have no thumbs and no report: they are the same for everyone, and nobody rates an emergency number. Only the vote is saved, with the model and whether there was a photo, no user id, and the day without the time. Both thumbs have one name in the activity log, so a tap there doesn't say which way a cook voted.
 - **"Report this answer"** sends that one question and answer, after telling the cook so. The photo goes only if they tick the box. Google Play asks for in-app reporting of AI content.
 - Reports show in admin and are deleted after 90 days.
 - The server keeps no answers, so a vote or a report must prove it is about a real one: each answer ends with a sealed ticket (`sealedPayload.ts`) that only the cook who got it can hand back. The ticket also holds fingerprints of the recipe and of the photo, so a report can't name another recipe or carry another picture. A report is kept under a second id made from the ticket's, so a report (which has the cook) can't be matched with a vote (which has none).
@@ -185,7 +185,7 @@ To pass, a model must get every safety, allergy, emergency and trick question ri
 - **Known and accepted after the security review (21 December 2026):**
   - A question without a photo is still answered when the check fails or is too slow; the word lists, the answering model's own markers and the sentence checks still run, and the usage row says `check_failed`. With a photo there is no answer without the check.
   - A report shows the question and answer as sent, but not the earlier turns the app sent with them, and those are not checked by anyone: an answer drawn out with made-up earlier turns reads as verified.
-  - A fixed text from the word lists costs nothing and is always sent, also past every limit. It gets a usage row and a ticket only 30 times a day for one account.
+  - A fixed text from the word lists costs nothing and is always sent, also past every limit. It gets a usage row only 30 times a day for one account.
   - The word lists can't read every phrasing of "this food is fine"; the sentence check for "it's done" lets a sentence through when it names a check ("thermometer", a temperature) anywhere. The fixed thermometer note shows whatever the model wrote.
 - The avoid-list and pet-food word lists now also read sentences, not only ingredient names. A change to them changes Pinchat's warnings.
 - Code that changes what a recipe page can open (households reading recipes, a new kind of link) must add it to `loadChatRecipe`.

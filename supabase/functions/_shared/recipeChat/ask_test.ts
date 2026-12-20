@@ -477,14 +477,15 @@ Deno.test('an emergency caught by the word lists needs no model and no question'
   const deps = { counter, sealTicket: () => Promise.resolve('t'), log: (entry: AskLog) => Promise.resolve(logs.push(entry)), now: Date.now, newId: () => 'id' };
   for await (const event of fixedByWords({ topic: 'emergency_choking', language: 'he' }, request(), RECIPE, deps)) events.push(event);
   assertEquals(events[0], { type: 'fixed', topic: 'emergency_choking', language: 'he' });
-  assertEquals(last(events), { type: 'done', outcome: 'fixed', counted: false, left: { questions: 0, photos: 0 }, ticket: 't', cut: false });
+  // The text is ours: nothing to vote on, so no ticket.
+  assertEquals(last(events), { type: 'done', outcome: 'fixed', counted: false, left: { questions: 0, photos: 0 }, ticket: null, cut: false });
   assertEquals(logs[0].status, 'fixed_words');
   // The row has the cook's account: it says an emergency text went out, not which one.
   assertEquals(logs[0].metadata.topic, 'emergency');
   assertEquals(counter.counts.chat_question, CHAT_LIMITS.questions);
 });
 
-Deno.test('fixed texts from the word lists are always sent, but logged and given a ticket only so many times a day', async () => {
+Deno.test('fixed texts from the word lists are always sent, but logged only so many times a day', async () => {
   const counter = memoryCounter();
   const logs: AskLog[] = [];
   const deps = { counter, sealTicket: () => Promise.resolve('t'), log: (entry: AskLog) => Promise.resolve(logs.push(entry)), now: Date.now, newId: () => 'id' };

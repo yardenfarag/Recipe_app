@@ -137,6 +137,8 @@ test("an allergy named in the answer is flagged above it, and an emergency gets 
   await expect(emergency).toHaveAttribute("role", "alert");
   await expect(emergency).toContainText("This may be an emergency");
   await expect(emergency).toContainText("call your local emergency number now");
+  // It arrives whole, and it is the one text that must not sit half hidden under the box.
+  await expect(emergency).toBeInViewport({ ratio: 0.99 });
   // A fixed text has no thumbs: nobody rates an emergency number.
   await expect(panel(page).getByTestId("chat-turn").nth(1).getByRole("button", { name: "Good answer" })).toHaveCount(0);
 });
