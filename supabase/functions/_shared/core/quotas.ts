@@ -223,6 +223,30 @@ export async function reserveSignedInExtract(
   return { ok: false, code: 'metering_error', snapshot: await getQuotaSnapshot(admin, userId) };
 }
 
+/**
+ * True when this request already holds or paid for a credit that `reserveSignedInExtract` would give back to it: a retry
+ * after the answer got lost. It costs nothing, so a cook whose last credit it was isn't told to buy more.
+ */
+export async function requestHasCredit(
+  admin: Db,
+  userId: string,
+  requestId: string,
+  opts: { scope: string; replayWindowMs: number },
+): Promise<boolean> {
+  const { data, error } = await admin
+    .from('credit_reservations')
+    .select('status, finalized_at')
+    .eq('user_id', userId)
+    .like('idempotency_key', `${await scopedIdempotencyKey(requestId, opts.scope)}%`)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) console.error('[quotas] requestHasCredit', error);
+  if (data?.status === 'reserved') return true;
+  const at = data?.status === 'finalized' && data.finalized_at ? Date.parse(data.finalized_at) : NaN;
+  return Date.now() - at < opts.replayWindowMs;
+}
+
 async function reservationFinalizedAt(
   admin: Db,
   userId: string,

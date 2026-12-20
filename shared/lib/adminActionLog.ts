@@ -53,7 +53,7 @@ export const ACTION_LOG_FILTERS: { key: ActionLogFilter; label: string; actions:
   {
     key: 'ai',
     label: 'Other AI',
-    actions: ['invent', 'substitution', 'fridge_match', 'pantry_scan', 'recipe_edit_check'],
+    actions: ['ask', 'invent', 'substitution', 'fridge_match', 'pantry_scan', 'recipe_edit_check'],
   },
   {
     key: 'sharing',
@@ -93,13 +93,20 @@ export function actionLabel(action: string): string {
 }
 
 const WORKED = new Set(['ok', 'full', 'committed', 'published', 'existing']);
-const BROKE = new Set(['error', 'failed', 'metering_error', 'compensation_pending', 'jev_failed']);
+const BROKE = new Set(['error', 'failed', 'metering_error', 'compensation_pending', 'jev_failed', 'read_error']);
+/** How Ask Pinch ended before writing anything (askPinch.ts). Each is free. */
+const ASK_RESULTS: Record<string, string> = {
+  read_ask: 'Asked questions first',
+  read_refuse: 'Refused',
+  read_import: 'Sent to import',
+  read_error: "Couldn't read the ask",
+};
 
 /** The result in a word or two. Green when it worked, red when it broke, grey for anything in between (a limit). */
 export function actionResult(row: Pick<ActionLogRow, 'status'>): { text: string; tone: 'good' | 'bad' | undefined } {
   const { status } = row;
   if (status === 'ok' || status === 'full' || status === 'committed') return { text: 'OK', tone: 'good' };
-  return { text: humanize(status), tone: WORKED.has(status) ? 'good' : BROKE.has(status) ? 'bad' : undefined };
+  return { text: ASK_RESULTS[status] ?? humanize(status), tone: WORKED.has(status) ? 'good' : BROKE.has(status) ? 'bad' : undefined };
 }
 
 function languageName(code: string): string {

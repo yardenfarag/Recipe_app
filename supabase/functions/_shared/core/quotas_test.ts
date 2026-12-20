@@ -4,6 +4,7 @@ import type { Db } from './supabaseAdmin.ts';
 import {
   CREDIT_REPLAY_WINDOW_MS,
   markSignedInExtractCompensationPending,
+  requestHasCredit,
   reserveSignedInExtract,
   scopedIdempotencyKey,
 } from './quotas.ts';
@@ -56,14 +57,22 @@ function fakeDb() {
           filters[column] = value;
           return builder;
         },
+        like: (column: string, value: string) => {
+          filters[column] = value.replace(/%$/, '');
+          return builder;
+        },
+        order: () => builder,
+        limit: () => builder,
         maybeSingle: () => {
           if (table === 'profiles') return Promise.resolve({ data: { token_balance: 0 }, error: null });
           if (table === 'extract_usage_monthly') {
             return Promise.resolve({ data: { extract_count: 1 }, error: null });
           }
           if (table === 'credit_reservations') {
-            const row = reservations.find((r) => r.id === filters.id);
-            return Promise.resolve({ data: row ? { finalized_at: row.finalized_at } : null, error: null });
+            const row = reservations.findLast((r) =>
+              filters.id ? r.id === filters.id : r.key.startsWith(String(filters.idempotency_key))
+            );
+            return Promise.resolve({ data: row ? { status: row.status, finalized_at: row.finalized_at } : null, error: null });
           }
           return Promise.resolve({ data: null, error: null });
         },
@@ -178,4 +187,21 @@ Deno.test('compensation for a spent credit goes only through the after-finalize-
     'mark_recipe_credit_compensation_pending',
     'mark_recipe_credit_compensation_after_finalize_failure',
   ]);
+});
+
+Deno.test('a retry of a request that holds or just paid a credit is free, and nothing else is', async () => {
+  const db = fakeDb();
+  const has = (requestId: string, scope = 'ask|soup') => requestHasCredit(db.admin, USER, requestId, opts(scope));
+  assertEquals(await has('request-123'), false);
+
+  const reserved = await reserveSignedInExtract(db.admin, USER, 'request-123', opts('ask|soup'));
+  assert(reserved.ok);
+  assertEquals(await has('request-123'), true);
+  assertEquals(await has('request-123', 'ask|cake'), false);
+  assertEquals(await has('request-456'), false);
+
+  db.finalize(reserved.reservation.reservationId, 1_000);
+  assertEquals(await has('request-123'), true);
+  db.finalize(reserved.reservation.reservationId, CREDIT_REPLAY_WINDOW_MS + 1_000);
+  assertEquals(await has('request-123'), false);
 });

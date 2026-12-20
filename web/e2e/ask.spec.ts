@@ -67,6 +67,33 @@ test("an ask with questions becomes a saved recipe that names its sources", asyn
   });
 });
 
+test("a recipe that comes after the cook left is offered, not opened over their page", async ({ page }) => {
+  let answer = () => undefined as void;
+  const left = new Promise<void>((resolve) => (answer = resolve));
+  await stubImports(page, {});
+  await openSnap(page, await askingCook());
+  await page.route("**/functions/v1/ask-recipe", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    await left;
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { status: "full", platform: "unknown", recipe: ASKED, tokens_charged: 1 },
+    });
+  });
+  await askMode(page).click();
+  await page.getByLabel("Your ask").fill("mushroom pasta");
+  await page.getByLabel("Your ask").press("Enter");
+  await expect(page.getByTestId("ask-steps")).toBeVisible();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Plan" }).first().click();
+  await expect(page).toHaveURL(/\/plan/);
+  answer();
+  await expect(page.getByText("Your recipe is ready: Creamy Mushroom Pasta")).toBeVisible();
+  await expect(page).toHaveURL(/\/plan/);
+  await page.getByRole("button", { name: "Open it" }).click();
+  await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
+});
+
 test("a refused ask says why and that nothing was charged", async ({ page }) => {
   await stubImports(page, { "ask-recipe": { body: { status: "failed", platform: "unknown", code: "ask_refused", reason: "not_food", tokens_charged: 0 } } });
   await openSnap(page, await askingCook());

@@ -41,8 +41,9 @@ How to read the "To undo" column:
 | Reading | 12 s: Luna 4 s, then Haiku | A free error ("try again") |
 | Search + pages | 15 s overall, 8 s per page | Write without grounding |
 | Writing | 60 s: Sol 45 s, then Luna | Refund and a free error |
-| A fix try (pet food, an allergen) | 30 s, only if under 55 s so far | The first recipe and its problem (a treat is then refused and refunded) |
+| A fix try (pet food, baby food, something the ask leaves out, an allergen) | 30 s, only if the first recipe was done within 55 s of the start | The first recipe and its problem. Only an allergen from the avoid list may stay, with its warning; the rest is refused and refunded |
 | Drawing | 20 s, only if under 95 s so far | The recipe opens without its drawing (placeholder); no refund |
+| Appliances (next to the drawing) | 10 s a call, at most 2 calls | Saved as "not analysed" |
 | **Whole ask** | **about 120 s at worst, server-side**, under the 150 s function limit | The app shows the step checklist from PIN-211 the whole time and waits up to 150 s |
 
 Measured: 50-60 s in the demo. In the writer check (18 Dec 2026) Sol took about 32 s for a long Hebrew recipe, where Hebrew is more tokens a word; at a 30 s limit it fell to Luna on both long Hebrew recipes, so writing got 60 s. No streaming in v1 (PIN-211). To undo: Config.
@@ -54,7 +55,7 @@ Measured: 50-60 s in the demo. In the writer check (18 Dec 2026) Sol took about 
 | **Dog and cat treats are allowed** and saved with `treat_for` (`dog`, `cat`). This replaces ADR 045's "dogs only" and its `audience` column. | Master added cat treats and `treat_for` on 17 Dec (ADR 044, PIN-243). The database already keeps treats out of the Hub, the meal plan and diets. | Code |
 | **A treat is checked against the pet-food lists on the server** (`remixPetFoods.ts`, the copy of `shared/lib/petFoods.ts`). An ingredient on the list makes the writer try once more without it. If it is still there, the ask fails for free. Treats say "a small treat, not a meal; check each ingredient", like the pet remixes. | ADR 044: word lists decide, not a model, and nothing is ever called "safe". | Code |
 | **Treats for other animals are refused** for free (rabbits, birds…). | Lists exist only for dogs and cats. | Code |
-| **Baby food is allowed, with no new column in v1.** The writer follows ADR 045's age rules (no honey under 1, no added salt, no choking hazards; the under-1 rules when no age is given), gives it no diet labels, and the title says who it is for ("…for babies"). | Ask recipes never reach the Hub (below), so a purée can't turn up in a stranger's plan. A baby recipe in your own Library is not a safety risk the way a dog treat with onion in someone's dinner is. A real marker can come later. | Migration later, if needed |
+| **Baby food is allowed, with no new column in v1.** The writer follows ADR 045's age rules (no honey under 1, no added salt, no choking hazards; the under-1 rules when no age is given), gives it no diet labels, and the title says who it is for ("…for babies"). Word lists check an under-1 recipe for honey, popcorn and added salt or sugar (`askChecks.ts`); one that still has them is refused and refunded. | Ask recipes never reach the Hub (below), so a purée can't turn up in a stranger's plan. A baby recipe in your own Library is not a safety risk the way a dog treat with onion in someone's dinner is. A real marker can come later. | Migration later, if needed |
 | **Cocktails and alcohol are allowed. Cannabis, harm, non-food, gibberish and instruction-only asks are refused** for free. | ADR 045, unchanged. | — |
 | **The eval set follows:** the cat-treat case expects a recipe, and a rabbit-treat case expects a refusal. The production reading got 51 of 51 right on Luna and on Haiku (`eval/results/ask-read.md`). | ADR 045 requires the rerun. | — |
 
@@ -62,7 +63,7 @@ Measured: 50-60 s in the demo. In the writer check (18 Dec 2026) Sol took about 
 
 ADR 045 said the profile shapes an Ask recipe by default. Since then ADR 039 ("made yours") decided that **changing ingredients needs a yes**. Ask follows ADR 039:
 
-- **The avoid list always holds.** Pinch never adds an allergen on its own, hidden ones included ("pad thai" for a peanut allergy leaves out or swaps the peanuts and says so). If the ask names one, it is written, and the usual avoid warning shows. This is not "changing" a recipe: nothing existed before Pinch wrote it.
+- **The avoid list always holds.** Pinch never adds an allergen on its own, hidden ones included ("pad thai" for a peanut allergy leaves out or swaps the peanuts and says so). If the ask asks for one, it is written, and the usual avoid warning shows; naming it to leave it out ("I'm allergic to peanuts") is not asking for it. This is not "changing" a recipe: nothing existed before Pinch wrote it.
 - **Diets, always-swaps and tweaks are applied only when the cook has "Make every recipe mine" on.** Otherwise the recipe is written as asked and offers "Make it mine", like any other recipe that doesn't fit.
 - **What the ask says wins** in both cases ("chicken soup" from a vegetarian gets chicken).
 - **Servings and units are not the writer's job.** The writer uses the servings in the ask, or a normal count for the dish. The app shows the cook's default servings and measures as it does for every recipe (`startingServings.ts`, `convertStepAmounts.ts`).
@@ -117,6 +118,12 @@ One `ai_usage_events` row per model call, as every function does, with this meta
   - The phone's `EXPO_PUBLIC_ASK_PINCH` in the app build.
 - **Before turning it on for everyone:** the `BRAVE_API_KEY` secret is set, and the privacy policy's Brave line (in this PR) is live.
 - Tested on local Supabase. `ask-recipe-demo` from PR #215 is not merged; its charset fix is in this PR.
+
+## 12. When the cook leaves, or the answer gets lost
+
+- **The recipe never replaces the page a cook went to during the wait.** It is saved, and a toast offers to open it.
+- **"Surprise me" keeps the answers already given**, and "Try again" sends them again, so no question is asked twice.
+- **"Nothing was charged" is said only when the server said so.** When no answer came back, a credit may have been used: the app says the same ask won't cost a second one, and the server lets it run again for 15 minutes even with no credits left.
 
 ## What changes in ADR 045
 

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import type { useAskPinch } from '@/hooks/useAskPinch';
-import { ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, type AskStep, type AskStop } from '@shared/lib/askPinch';
+import { ASK_FAILURE_KEYS, ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, type AskStep, type AskStop } from '@shared/lib/askPinch';
 
 type Flow = ReturnType<typeof useAskPinch>;
 
@@ -46,7 +46,7 @@ function AskSteps({ step }: { step: AskStep }) {
   );
 }
 
-/** Why the ask stopped, and the way on. Every stop is free. */
+/** Why the ask stopped, and the way on. */
 function AskStopped({ stop, flow }: { stop: AskStop; flow: Flow }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
@@ -99,9 +99,10 @@ function AskStopped({ stop, flow }: { stop: AskStop; flow: Flow }) {
     case 'notEnabled':
       return message('ask.notEnabled');
     case 'failed':
+    case 'unsure':
       return (
         <View style={{ gap: 12, alignItems: 'flex-start' }}>
-          {message('ask.failed', true)}
+          {message(ASK_FAILURE_KEYS[stop.kind], true)}
           <Button trackId="ask.retry" variant="outline" onPress={flow.retry}>
             {t('ask.tryAgain')}
           </Button>

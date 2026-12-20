@@ -16,8 +16,8 @@ export type AskQuestionsProps = {
   questions: ClarifyingQuestion[];
   /** "Surprise me" for Ask, "Just guess" for Guess (PIN-64), which can use this as it is. */
   skipLabel: string;
-  /** The answers given, or null when the cook skipped the rest. */
-  onDone: (answers: Clarification[] | null) => void;
+  /** The answers given so far, and whether the cook ended the questions early. */
+  onDone: (answers: Clarification[], skippedRest: boolean) => void;
 };
 
 /**
@@ -36,11 +36,13 @@ export function AskQuestions({ questions, skipLabel, onDone }: AskQuestionsProps
   const question = questions[index];
   const chosen = answers[index];
 
+  const given = (list: (Clarification | null)[]) => list.filter((a): a is Clarification => a !== null);
+
   const move = (next: (Clarification | null)[], to: number) => {
     setAnswers(next);
     setOtherOpen(false);
     setOtherText('');
-    if (to >= questions.length) onDone(next.filter((a): a is Clarification => a !== null));
+    if (to >= questions.length) onDone(given(next), false);
     else setIndex(to);
   };
 
@@ -124,7 +126,7 @@ export function AskQuestions({ questions, skipLabel, onDone }: AskQuestionsProps
           </Button>
         ) : null}
         <View style={{ flex: 1 }} />
-        <Button trackId="ask.question.surprise" variant="secondary" onPress={() => onDone(null)}>
+        <Button trackId="ask.question.surprise" variant="secondary" onPress={() => onDone(given(answers), true)}>
           {skipLabel}
         </Button>
       </View>

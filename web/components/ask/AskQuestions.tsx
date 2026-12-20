@@ -21,8 +21,8 @@ export function AskQuestions({
 }: {
   questions: ClarifyingQuestion[];
   skipLabel: string;
-  /** The answers given, or null when the cook skipped the rest. */
-  onDone: (answers: Clarification[] | null) => void;
+  /** The answers given so far, and whether the cook ended the questions early. */
+  onDone: (answers: Clarification[], skippedRest: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
@@ -32,11 +32,13 @@ export function AskQuestions({
   const question = questions[index];
   const chosen = answers[index];
 
+  const given = (list: (Clarification | null)[]) => list.filter((a): a is Clarification => a !== null);
+
   const move = (next: (Clarification | null)[], to: number) => {
     setAnswers(next);
     setOtherOpen(false);
     setOtherText("");
-    if (to >= questions.length) onDone(next.filter((a): a is Clarification => a !== null));
+    if (to >= questions.length) onDone(given(next), false);
     else setIndex(to);
   };
 
@@ -109,7 +111,7 @@ export function AskQuestions({
             {t("ask.skipOne")}
           </Button>
         ) : null}
-        <Button variant="secondary" trackId="ask.question.surprise" onClick={() => onDone(null)} className="ms-auto">
+        <Button variant="secondary" trackId="ask.question.surprise" onClick={() => onDone(given(answers), true)} className="ms-auto">
           {skipLabel}
         </Button>
       </div>

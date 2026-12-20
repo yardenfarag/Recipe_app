@@ -44,7 +44,9 @@ values
   ('40000000-0000-4000-8000-000000000007', null, 'install-log-guest', 'extract', 'full', 'youtube', 'captions',
    0.01, 0, 2000, null, '{}', now() - interval '30 minutes'),
   ('40000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-0000000000c9', null, 'invent', 'ok', null, null,
-   0.01, 0, 2000, null, '{}', now() - interval '5 minutes');
+   0.01, 0, 2000, null, '{}', now() - interval '5 minutes'),
+  ('40000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-0000000000c1', null, 'ask', 'ok', 'unknown', 'invented',
+   0.05, 1, 45000, null, '{}', now() - interval '15 minutes');
 
 insert into public.purchase_credit_grants (user_id, provider, event_id, transaction_id, product_id, credits, created_at) values
   ('10000000-0000-4000-8000-0000000000c1', 'polar', 'log-ev-1', 'log-tx-1', 'pinch_credits_10', 10, now() - interval '40 minutes');
@@ -76,7 +78,7 @@ select ord, r from jsonb_array_elements(public.admin_action_log(p_search => 'LOG
 
 select is(
   (select array_agg(r->>'action' order by ord) from cook),
-  array['extract', 'content_gate', 'translate', 'remix', 'purchase', 'extract', 'share_recipe', 'signup'],
+  array['extract', 'content_gate', 'ask', 'translate', 'remix', 'purchase', 'extract', 'share_recipe', 'signup'],
   'what the person did, newest first, without what the server did by itself'
 );
 select is((select r->>'status' from cook where r->>'action' = 'content_gate'), 'rejected', 'a food check that stopped an import is there');
@@ -93,7 +95,7 @@ select is((select r->>'detail' from cook where r->>'action' = 'purchase'), '10 c
 
 select is(
   (select count(*)::int from jsonb_array_elements(public.admin_action_log(p_search => 'log-cook@', p_background => true)->'rows')),
-  10, 'background steps are added when asked for'
+  11, 'background steps are added when asked for'
 );
 select is(
   (select array_agg(r->>'action') from jsonb_array_elements(public.admin_action_log(p_search => 'log-cook@', p_actions => array['remix', 'purchase'])->'rows') r),

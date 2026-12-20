@@ -2956,6 +2956,9 @@ export default {
     "buyCredits": "Get credits",
     "dailyLimit": "You've asked a lot today. Try again tomorrow.",
     "failed": "Pinch couldn't write that recipe. Nothing was charged. Try asking another way.",
+    "unsure": "Couldn't get your recipe back from Pinch. Try again: the same ask won't cost a second credit.",
+    "ready": "Your recipe is ready: {{title}}",
+    "open": "Open it",
     "tryAgain": "Try again",
     "notEnabled": "Ask Pinch isn't on for your account yet."
   }

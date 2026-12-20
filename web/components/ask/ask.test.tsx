@@ -27,6 +27,10 @@ describe("askAnswer", () => {
     expect(askAnswer({ ...base, status: "failed", code: "insufficient_credits" })).toEqual({ phase: "stopped", stop: { kind: "credits" } });
     expect(askAnswer({ ...base, status: "failed", code: "daily_limit" })).toEqual({ phase: "stopped", stop: { kind: "daily" } });
     expect(askAnswer({ ...base, status: "failed", code: "no_recipe" })).toEqual({ phase: "stopped", stop: { kind: "failed" } });
+    // The answer never came, so "nothing was charged" would be a guess.
+    for (const code of ["no_response", "compensation_pending", "metering_error"]) {
+      expect(askAnswer({ ...base, status: "failed", code })).toEqual({ phase: "stopped", stop: { kind: "unsure" } });
+    }
   });
 
   it("opens a whole recipe", () => {
@@ -48,7 +52,7 @@ describe("AskQuestions", () => {
     expect(onDone).toHaveBeenCalledWith([
       { question: "Meat or dairy?", answer: "Meat", other: false },
       { question: "Quick or slow?", answer: "Slow", other: false },
-    ]);
+    ], false);
   });
 
   it("goes back, skips one, and sends what was typed under Other with Enter", () => {
@@ -66,13 +70,21 @@ describe("AskQuestions", () => {
     expect(onDone).toHaveBeenCalledWith([
       { question: "Meat or dairy?", answer: "Fish", other: true },
       { question: "Quick or slow?", answer: "Quick", other: false },
-    ]);
+    ], false);
   });
 
-  it("Surprise me ends the questions with nothing more to ask", () => {
+  it("Surprise me keeps the answers given before it", () => {
+    const onDone = vi.fn();
+    wrap(<AskQuestions questions={QUESTIONS} skipLabel="Surprise me" onDone={onDone} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Dairy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Surprise me" }));
+    expect(onDone).toHaveBeenCalledWith([{ question: "Meat or dairy?", answer: "Dairy", other: false }], true);
+  });
+
+  it("Surprise me on the first question sends no answers", () => {
     const onDone = vi.fn();
     wrap(<AskQuestions questions={QUESTIONS} skipLabel="Surprise me" onDone={onDone} />);
     fireEvent.click(screen.getByRole("button", { name: "Surprise me" }));
-    expect(onDone).toHaveBeenCalledWith(null);
+    expect(onDone).toHaveBeenCalledWith([], true);
   });
 });

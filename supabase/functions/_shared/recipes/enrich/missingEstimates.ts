@@ -12,6 +12,7 @@
  * shows the whole pot (servingsLookUnstated).
  *
  * Tags too: the model sometimes returns none, and without them a recipe is in no tag-based list on pinch-app.io/recipes.
+ * Except where none is on purpose (tagsLeftOut).
  */
 
 import type { LlmUsageSnapshot } from '../../llm/pricing.ts';
@@ -38,6 +39,19 @@ export interface EstimatedRecipe {
   cost_estimate?: string | null;
   effort_level?: string | null;
   tags?: string[] | null;
+  /** Set on a treat for a dog or a cat (ADR 044). */
+  treat_for?: string[] | null;
+  /** Set, even to [], on a recipe Ask Pinch wrote (ADR 045). */
+  inspired_by?: unknown;
+}
+
+/**
+ * No tags on purpose, so none are filled in: a treat for a pet has no diets (ADR 044), and neither does the baby food
+ * Ask Pinch writes (ADR 045). Baby food has no marker of its own, so this goes by the Ask recipe: its writer is asked
+ * for tags, and only baby food and treats are saved without them.
+ */
+export function tagsLeftOut(recipe: EstimatedRecipe): boolean {
+  return Boolean(recipe.treat_for?.length) || recipe.inspired_by != null;
 }
 
 /** A total the model wrote instead of an estimate: 0 or 1 kcal for a whole recipe (MIN_ESTIMATED_TOTAL_CALORIES). */
@@ -53,7 +67,7 @@ export function isPlaceholderCalories(calories: unknown): boolean {
 export function missingEstimates(recipe: EstimatedRecipe, locked: readonly string[] = []): MissingEstimateField[] {
   const missing = ESTIMATE_FIELDS.filter((field) => {
     if (field === 'servings') return false;
-    if (field === 'tags') return normalizeRecipeTags(recipe.tags).length === 0;
+    if (field === 'tags') return normalizeRecipeTags(recipe.tags).length === 0 && !tagsLeftOut(recipe);
     const value = recipe[field];
     if (field === 'calories' && isPlaceholderCalories(value)) return true;
     return value == null || value === '' || (typeof value === 'number' && value <= 0);

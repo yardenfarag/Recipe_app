@@ -11,7 +11,7 @@ Deno.test('the avoid list always holds, and diets wait for "Make every recipe mi
     autoApplyOnExtract: false,
   });
   assertEquals(kitchen.avoid.allergies, ['peanuts']);
-  assertEquals(kitchen.allergies?.includes('kiwi'), true);
+  assertEquals(kitchen.avoid.otherAllergies, ['kiwi']);
   assertEquals(kitchen.adapt, null);
 });
 
@@ -33,7 +33,7 @@ Deno.test('with adapting on, diets, swaps, dislikes and tweaks shape the recipe'
 Deno.test('a missing or broken profile is an empty one', () => {
   for (const raw of [null, undefined, 'x', [], { allergies: 'milk' }]) {
     const kitchen = askKitchenFrom(raw);
-    assertEquals(kitchen.allergies, null);
+    assertEquals(kitchen.avoid, { allergies: [], otherAllergies: [], dislikes: [] });
     assertEquals(kitchen.adapt, null);
   }
 });

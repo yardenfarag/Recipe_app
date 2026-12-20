@@ -58,7 +58,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
   - Cannabis edibles ("weed brownies") are refused too: an App Store risk.
   - The grey area is allowed, with care:
     - Cocktails and alcohol: yes.
-    - Baby food: yes, with age rules: no honey under 1, no added salt, and no choking hazards (whole grapes, whole nuts, popcorn). If the ask gives no age, the writer uses the under-1 rules instead of asking.
+    - Baby food: yes, with age rules: no honey under 1, no added salt, and no choking hazards (whole grapes, whole nuts, popcorn). If the ask gives no age, the writer uses the under-1 rules instead of asking. The server checks an under-1 recipe for honey, popcorn and added salt or sugar against word lists, as it checks a treat (added 2026-12-20).
     - Pet treats: dogs and cats, as in ADR 044. The server checks a treat against the pet-food lists (`remixPetFoods.ts`, the copy of `shared/lib/petFoods.ts`) and never calls it safe. Treats for other animals are refused politely.
 
 - **Pet and baby recipes stay out of the wrong places.** Treats are saved with `treat_for` (ADR 044), which already keeps them out of the Hub, the meal plan and diet labels. Ask recipes are saved as `invented`, so they never reach the Hub at all. Baby food gets no marker column in v1: no diet labels, and its title says who it is for.
@@ -69,7 +69,10 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
   - What the hand-off looks like on screen, and what happens to a pasted recipe longer than the 500-character limit, is decided in PIN-211.
 
 - **The kitchen profile shapes the recipe, and the ask wins on conflict.**
-  - Pinch never adds an allergen from the avoid list (PIN-105) on its own. If the ask names one, it is written, and the avoid-list warning shows as on every recipe.
+  - Pinch never adds an allergen from the avoid list (PIN-105) on its own. If the ask asks for one ("peanut butter cookies"), it is written, and the avoid-list warning shows as on every recipe.
+  - Naming a food to leave it out is not asking for it: "pad thai, I'm allergic to peanuts", "pancakes without milk". This holds for every cook, with or without a kitchen profile, since no warning would show. The reading says what the ask leaves out; code reads allergy words too, in case the reading misses them. A recipe that still has it after one more try is refused and refunded (added 2026-12-20).
+  - The avoid list holds for baby food too: it is made in the same kitchen. Diets and swaps don't.
+  - If the profile can't be read, the ask stops with a free "try again" instead of running without the allergies.
   - Allergens hidden in a classic dish count as "on its own". "Pad thai" from a peanut-allergy profile doesn't name peanuts, so the writer leaves them out or swaps them, and says so.
   - Diets, always-swaps and dislikes are applied only when the cook has "Make every recipe mine" on (ADR 039: changing ingredients needs a yes); otherwise the recipe offers "Make it mine". Either way the ask wins: "chicken soup" from a vegetarian profile gets chicken. Default servings and measures are shown by the app, as on every recipe.
   - "What was adapted" lists only the changes made for the profile ("Made vegan for your kitchen", "Left out the peanuts for your kitchen"). There is no note when the ask overrode the profile; the allergen warning already covers the risky case.

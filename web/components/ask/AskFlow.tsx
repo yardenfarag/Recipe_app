@@ -4,7 +4,7 @@ import { Check, CircleDashed, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
-import { ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, type AskStep, type AskStop } from "@shared/lib/askPinch";
+import { ASK_FAILURE_KEYS, ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, type AskStep, type AskStop } from "@shared/lib/askPinch";
 
 import { AskQuestions } from "@/components/ask/AskQuestions";
 import { ErrorAlert } from "@/components/ui/Alert";
@@ -39,7 +39,7 @@ function AskSteps({ step }: { step: AskStep }) {
   );
 }
 
-/** Why the ask stopped, and the way on. Every stop is free. */
+/** Why the ask stopped, and the way on. */
 function AskStopped({ stop, flow }: { stop: AskStop; flow: ReturnType<typeof useAsk> }) {
   const { t } = useTranslation();
   switch (stop.kind) {
@@ -82,9 +82,10 @@ function AskStopped({ stop, flow }: { stop: AskStop; flow: ReturnType<typeof use
     case "notEnabled":
       return <p className="text-[15px] text-text">{t("ask.notEnabled")}</p>;
     case "failed":
+    case "unsure":
       return (
         <div className="flex flex-col items-start gap-3">
-          <ErrorAlert>{t("ask.failed")}</ErrorAlert>
+          <ErrorAlert>{t(ASK_FAILURE_KEYS[stop.kind])}</ErrorAlert>
           <Button variant="outline" trackId="ask.retry" onClick={flow.retry}>
             {t("ask.tryAgain")}
           </Button>

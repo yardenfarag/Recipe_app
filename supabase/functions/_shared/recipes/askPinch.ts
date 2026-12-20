@@ -4,6 +4,7 @@ import type { RecipeAppliance } from './enrich/appliances.ts';
 import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import { classifyLlmRecipe } from '../extraction/classifyRecipe.ts';
 import { inventedRecipe } from './inventedRecipe.ts';
+import { blockingProblem } from './askChecks.ts';
 import type { AskKitchen } from './askKitchen.ts';
 import type { AskReading } from './askRead.ts';
 import { isLinkOnly, type AskRequest } from './askRequest.ts';
@@ -32,7 +33,7 @@ export type AskDeps = {
   snapshot: () => Promise<QuotaSnapshot | null>;
   search: (query: string, language: string) => Promise<SearchOutcome>;
   write: (input: WriteAskInput) => Promise<WriteAskResult>;
-  appliances: (recipe: LlmRecipe, usages: LlmUsageSnapshot[]) => Promise<{ appliances: RecipeAppliance[] | null; metadata: Record<string, unknown> }>;
+  appliances: (recipe: LlmRecipe, usages: LlmUsageSnapshot[], timeoutMs: number) => Promise<{ appliances: RecipeAppliance[] | null; metadata: Record<string, unknown> }>;
   draw: (recipe: { title: string; ingredients: unknown; drink: boolean }, timeoutMs: number) => Promise<{ url: string | null; usage: LlmUsageSnapshot | null; error?: string }>;
   now: () => number;
 };
@@ -53,15 +54,18 @@ export type AskOutcome = {
 };
 
 /**
- * The whole ask at worst, server side (assumptions doc §3): read 12 s, search 15 s, write 60 s, draw 20 s, plus a fix
- * try only when there is time. Typically 40-60 s. Under the Edge Functions' 150 s wall clock.
+ * The whole ask at worst, server side (assumptions doc §3): read 12 s, search 15 s, write 60 s, then the drawing and the
+ * appliances side by side in 20 s. A fix try (30 s) runs only when the first recipe came early. Typically 40-60 s. Under
+ * the Edge Functions' 150 s wall clock.
  */
 export const ASK_BUDGET_MS = 120_000;
-/** No second try at the recipe once this much has gone, so the drawing still fits. */
+/** No second try at the recipe once this much has gone, so it and the drawing still fit. Asked after the first try. */
 const RETRY_BEFORE_MS = 55_000;
 /** No drawing after this: the recipe opens with the placeholder. */
 const DRAW_BEFORE_MS = 95_000;
 export const DRAW_TIMEOUT_MS = 20_000;
+/** Each appliance call, of at most two (the list, then a check of any tips). They run next to the drawing. */
+export const APPLIANCES_TIMEOUT_MS = 10_000;
 
 /** The sites an Ask recipe names, at most GROUNDING: [] when it was written without sources (never null). */
 export function inspiredBy(sources: Source[]): { site: string; url: string }[] {
@@ -111,7 +115,7 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
   try {
     [kitchen, read] = await Promise.all([deps.kitchen(), deps.read(request)]);
   } catch (err) {
-    // Both models failed or ran out of time. Nothing was charged.
+    // Both models failed or ran out of time, or the kitchen profile couldn't be read. Nothing was charged.
     meta.ms_read = deps.now() - started;
     const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
     return done(failed(502, 'try_again', "Pinch couldn't read that just now. Please try again."), 'read_error', 0, message);
@@ -180,7 +184,7 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       language: request.language,
       sources,
       kitchen,
-      noRetry: deps.now() - started > RETRY_BEFORE_MS,
+      mayRetry: () => deps.now() - started < RETRY_BEFORE_MS,
     });
     usages.push(...written.usages);
     meta.ms_write = deps.now() - writeStarted;
@@ -192,22 +196,23 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       if (!ok) return done(failed(500, 'compensation_pending', 'metering_error', { compensation_pending: true, tokens_charged: 1 }), 'failed');
       return done(failed(200, 'no_recipe', "Pinch couldn't write that recipe. Try asking another way."), 'failed');
     }
-    // A treat that still has food bad for its pet is never handed over (ADR 044).
-    if (written.problem && (brief.eater === 'dog' || brief.eater === 'cat')) {
-      meta.problem = 'pet_food';
-      const ok = await refund('pet_food_left');
+    // Still something a pet, a baby or this cook must not get (askChecks.ts): never handed over, and free.
+    const blocking = blockingProblem(written.problems);
+    if (blocking) {
+      meta.problem = blocking.kind;
+      const ok = await refund(`${blocking.kind}_left`);
       if (!ok) return done(failed(500, 'compensation_pending', 'metering_error', { compensation_pending: true, tokens_charged: 1 }), 'failed');
-      return done(failed(200, 'no_recipe', "Pinch couldn't write a treat it could check. Try asking another way."), 'failed');
+      return done(failed(200, 'no_recipe', "Pinch couldn't write that recipe without what it must leave out. Try asking another way."), 'failed');
     }
-    // An allergen the ask didn't name that survived the fix: kept, and the app's avoid warning shows it.
-    if (written.problem) meta.problem = 'avoid_kept';
+    // An allergen the ask didn't ask for that survived the fix: kept, and the app's avoid warning shows it.
+    if (written.problems.length) meta.problem = 'avoid_kept';
 
     meta.copy_overlap = copyOverlap(llmRecipe, sources);
     if ((meta.copy_overlap as number) > COPY_LOG_SHARE) meta.copy_flag = true;
 
     const { status, missingFields } = classifyLlmRecipe(llmRecipe);
     const [{ appliances, metadata: applianceMetadata }, drawn] = await Promise.all([
-      deps.appliances(llmRecipe, usages),
+      deps.appliances(llmRecipe, usages, APPLIANCES_TIMEOUT_MS),
       deps.now() - started < DRAW_BEFORE_MS
         ? deps.draw({ title: llmRecipe.title, ingredients: llmRecipe.ingredients, drink: brief.kind === 'drink' }, DRAW_TIMEOUT_MS)
         : Promise.resolve({ url: null, usage: null, error: 'out_of_time' }),
@@ -245,8 +250,10 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
     }
     meta.credit = 'finalized';
     meta.ms_total = deps.now() - started;
+    // Paid for by now: a failed look at the balance must not lose the recipe.
+    const snapshot = await deps.snapshot().catch(() => null);
     return done(
-      { httpStatus: 200, body: { status, platform: 'unknown', recipe, tokens_charged: 1 }, snapshot: await deps.snapshot() },
+      { httpStatus: 200, body: { status, platform: 'unknown', recipe, tokens_charged: 1 }, snapshot },
       'ok',
       1,
     );

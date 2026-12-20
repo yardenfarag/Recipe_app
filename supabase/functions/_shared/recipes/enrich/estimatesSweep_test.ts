@@ -60,6 +60,12 @@ Deno.test('asks only for the missing fields and saves what came back', async () 
   assertEquals(saved.map((s) => s.id), ['a', 'b']);
 });
 
+Deno.test('a pet treat with no tags is tried once, with no model call', async () => {
+  const { db, saved, tried } = fakeDb([row('a', { calories: 800, estimated_time_minutes: 25, tags: [], treat_for: ['dog'] })]);
+  const result = await run(db, () => Promise.reject(new Error('not asked')));
+  assertEquals([saved.length, tried, result.errors], [0, ['a'], []]);
+});
+
 Deno.test('a recipe with no tags gets some, unless the cook removed them', async () => {
   const filled = { calories: 800, estimated_time_minutes: 25, tags: [] };
   const { db, saved, tried } = fakeDb([row('a', filled), row('b', { ...filled, locked_fields: ['tags'] })]);
