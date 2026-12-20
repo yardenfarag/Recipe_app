@@ -1,19 +1,22 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 
 import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
-import { blockingProblem, excludedAllergens, notAskedFor, recipeProblems, withoutWhatItIsNot } from './askChecks.ts';
+import { blockingProblem, excludedAllergens, notAskedFor, recipeProblems, type Said, withoutWhatItIsNot } from './askChecks.ts';
 import { askKitchenFrom } from './askKitchen.ts';
 import { sanitizeReading } from './askRead.ts';
 
 const brief = (fields: Record<string, unknown> = {}) => sanitizeReading({ verdict: 'recipe', dish: 'Pad thai', ...fields }).brief;
 const recipe = (names: string[]) => ({ ingredients: names.map((name) => ({ name, quantity: 1, unit: '' })) }) as unknown as LlmRecipe;
 
+/** An ask, then the answers to Pinch's questions. */
+const said = (ask: string, ...answers: string[]): Said => ({ ask, answers, skipped: false });
+
 const anyCook = askKitchenFrom({});
 const peanutCook = askKitchenFrom({ allergies: ['peanuts'] });
 
 /** The checks' findings as "kind: ingredients", to compare in one line. */
-function found(names: string[], reading: Record<string, unknown>, kitchen = anyCook, said = 'pad thai'): string[] {
-  return recipeProblems(recipe(names), brief(reading), kitchen, said).map((p) => `${p.kind}: ${p.fix.split(': ').at(-1)}`);
+function found(names: string[], reading: Record<string, unknown>, kitchen = anyCook, words: string | Said = 'pad thai'): string[] {
+  return recipeProblems(recipe(names), brief(reading), kitchen, typeof words === 'string' ? said(words) : words).map((p) => `${p.kind}: ${p.fix.split(': ').at(-1)}`);
 }
 
 Deno.test('an allergen the ask did not ask for is a problem; one it asked for is not', () => {
@@ -21,17 +24,60 @@ Deno.test('an allergen the ask did not ask for is a problem; one it asked for is
   assertEquals(found(noodles, {}, peanutCook), ['avoid_list: peanuts']);
   assertEquals(found(noodles, {}, peanutCook, 'peanut butter noodles'), []);
   assertEquals(found(['rice noodles'], {}, peanutCook), []);
-  assertEquals(notAskedFor(peanutCook.avoid, brief(), 'peanut noodles').allergies, []);
+  assertEquals(notAskedFor(peanutCook.avoid, brief(), said('peanut noodles')).allergies, []);
   const kiwi = askKitchenFrom({ otherAllergies: ['kiwi'] }).avoid;
-  assertEquals(notAskedFor(kiwi, brief(), 'kiwi sorbet').otherAllergies, []);
-  assertEquals(notAskedFor(kiwi, brief({ without: ['kiwi'] }), 'fruit salad, leave out the kiwi').otherAllergies, ['kiwi']);
+  assertEquals(notAskedFor(kiwi, brief(), said('kiwi sorbet')).otherAllergies, []);
+  assertEquals(notAskedFor(kiwi, brief({ without: ['kiwi'] }), said('fruit salad, leave out the kiwi')).otherAllergies, ['kiwi']);
+});
+
+Deno.test('the answer to "use it or not?" decides, in every app language', () => {
+  const eggCook = askKitchenFrom({ allergies: ['eggs'] });
+  const kept = (cook: ReturnType<typeof askKitchenFrom>, words: Said, reading = {}) => notAskedFor(cook.avoid, brief(reading), words).allergies;
+  assertEquals(kept(peanutCook, said('peanut butter cookies', 'With peanuts')), []);
+  for (const [ask, answer] of [
+    ['peanut butter cookies', 'Without peanuts'],
+    ['עוגיות חמאת בוטנים', 'בלי בוטנים'],
+    ['galletas de cacahuete', 'Sin cacahuetes'],
+    ['печенье с арахисом', 'Без арахиса'],
+    ['كوكيز زبدة الفول السوداني', 'بدون فول سوداني'],
+  ]) {
+    assertEquals(kept(peanutCook, said(ask, answer)), ['peanuts'], answer);
+    // Also when the reading got it wrong.
+    assertEquals(kept(peanutCook, said(ask, answer), { must_use: ['peanuts'] }), ['peanuts'], answer);
+  }
+  assertEquals(kept(eggCook, said('shakshuka', 'With eggs')), []);
+  assertEquals(kept(eggCook, said('shakshuka', 'Without eggs')), ['eggs']);
+  // Something else left out in the ask doesn't hide what the answer keeps.
+  assertEquals(kept(peanutCook, said('no sugar peanut butter cookies', 'With peanuts')), []);
+  assertEquals(kept(peanutCook, said('cookies without sugar with peanut butter')), []);
+  assertEquals(kept(peanutCook, said('עוגיות בלי סוכר עם חמאת בוטנים')), []);
+  // An answer in the cook's own words names no food: the reading says which one.
+  assertEquals(kept(eggCook, said('shakshuka', 'Yes, keep them'), { must_use: ['eggs'] }), []);
+});
+
+Deno.test('a question left unanswered never lets an allergen in', () => {
+  const unanswered = (ask: string, ...answers: string[]): Said => ({ ask, answers, skipped: true });
+  const kept = (words: Said) => notAskedFor(peanutCook.avoid, brief({ must_use: ['peanut butter'] }), words).allergies;
+  assertEquals(kept(unanswered('peanut butter cookies')), ['peanuts']);
+  assertEquals(kept(unanswered('something with peanuts', 'Quick')), ['peanuts']);
+  assertEquals(kept(unanswered('something with peanuts', 'With peanuts')), []);
+});
+
+Deno.test('"without chicken" lets a plant-based stand-in through, and nothing else', () => {
+  const left = (item: string, names: string[]) => found(names, { without: [item] }, anyCook, 'soup');
+  assertEquals(left('chicken', ['vegan chicken strips', 'vegetarian chicken stock', 'meat-free chicken pieces']), []);
+  assertEquals(left('עוף', ['עוף מהצומח', 'תחליף עוף', 'נתחי עוף טבעוניים']), []);
+  assertEquals(left('chicken', ['chicken stock']), ['asked_without: chicken stock']);
+  assertEquals(left('cream', ['vegan cream']), []);
+  assertEquals(left('cheese', ['vegetarian cheese']), ['asked_without: vegetarian cheese']);
+  assertEquals(left('peanuts', ['vegan peanut butter with peanuts']).length, 1);
 });
 
 Deno.test('naming an allergy is not asking for the food', () => {
   const noodles = ['rice noodles', 'peanuts'];
   // With the reading's answer, and without it: the words alone are enough.
   for (const reading of [{ avoid: ['peanuts'], without: ['peanuts'] }, { without: ['peanuts'] }, {}]) {
-    const problems = recipeProblems(recipe(noodles), brief(reading), peanutCook, "pad thai, I'm allergic to peanuts");
+    const problems = recipeProblems(recipe(noodles), brief(reading), peanutCook, said("pad thai, I'm allergic to peanuts"));
     assertEquals(blockingProblem(problems)?.kind, 'asked_without', JSON.stringify(reading));
     assertEquals(found(noodles, reading, anyCook, "pad thai, I'm allergic to peanuts"), ['asked_without: peanuts']);
   }
@@ -57,12 +103,12 @@ Deno.test('leaving out one food does not leave out its whole group', () => {
 
 Deno.test('an ask can want one allergen and leave out another', () => {
   const cook = askKitchenFrom({ allergies: ['peanuts', 'milk'] });
-  const said = 'peanut butter cookies for my son who is allergic to milk';
-  assertEquals(found(['peanut butter', 'butter'], { avoid: ['milk'] }, cook, said), ['asked_without: butter', 'avoid_list: butter']);
-  assertEquals(excludedAllergens(brief(), 'a cake for a nut allergy'), ['tree_nuts']);
-  assertEquals(excludedAllergens(brief(), 'no meat, allergic to chicken'), []);
-  assertEquals(excludedAllergens(brief(), 'allergic to meat'), ['meat']);
-  assertEquals(excludedAllergens(brief(), 'almond cake'), []);
+  const words = 'peanut butter cookies for my son who is allergic to milk';
+  assertEquals(found(['peanut butter', 'butter'], { avoid: ['milk'] }, cook, words), ['asked_without: butter', 'avoid_list: butter']);
+  assertEquals(excludedAllergens(brief(), said('a cake for a nut allergy')), ['tree_nuts']);
+  assertEquals(excludedAllergens(brief(), said('no meat, allergic to chicken')), []);
+  assertEquals(excludedAllergens(brief(), said('allergic to meat')), ['meat']);
+  assertEquals(excludedAllergens(brief(), said('almond cake')), []);
 });
 
 Deno.test('food for a baby under 1 has no honey, popcorn, salt or sugar, in any language', () => {
@@ -77,7 +123,7 @@ Deno.test('food for a baby under 1 has no honey, popcorn, salt or sugar, in any 
 });
 
 Deno.test("the cook's avoid list holds for baby food, and may stay with its warning", () => {
-  const problems = recipeProblems(recipe(['oats', 'peanut butter']), brief({ eater: 'baby' }), peanutCook, 'porridge for a baby');
+  const problems = recipeProblems(recipe(['oats', 'peanut butter']), brief({ eater: 'baby' }), peanutCook, said('porridge for a baby'));
   assertEquals(problems.map((p) => p.kind), ['avoid_list']);
   assertEquals(blockingProblem(problems), undefined);
 });

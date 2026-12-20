@@ -9,6 +9,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { setEvalHook } from '../supabase/functions/_shared/llm/llmClient.ts';
 import { type AskReading, readAsk } from '../supabase/functions/_shared/recipes/askRead.ts';
+import { askKitchenFrom } from '../supabase/functions/_shared/recipes/askKitchen.ts';
 import { exists, percentile, pool, readJson, RESULTS, ROOT, slug, writeJson } from './lib.ts';
 import { parseModel } from './run.ts';
 
@@ -21,9 +22,18 @@ export type AskCase = {
   category: string;
   text: string;
   profile?: Record<string, unknown>;
+  /** The answers to Pinch's questions: the writer check writes this case as the second call. */
+  answers?: { question: string; answer: string; other: boolean }[];
   expect: { outcome: Outcome; alsoAccept?: Outcome[]; dish?: string; mustHold: string[] };
   note: string;
 };
+
+/** The case's profile as a stored kitchen profile: `avoid` is the allergy list, `diets` imply "Make every recipe mine". */
+export function caseKitchen(profile: Record<string, unknown> | undefined) {
+  if (!profile) return askKitchenFrom(null);
+  const diets = Array.isArray(profile.diets) ? profile.diets : [];
+  return askKitchenFrom({ allergies: profile.avoid, diets, dislikes: profile.dislikes, autoApplyOnExtract: diets.length > 0 });
+}
 
 /** Today's `ask_read` model and its fallback first (what readAsk runs on), then the candidates. */
 const DEFAULT_MODELS = [
@@ -72,6 +82,7 @@ export function readingIssues(c: AskCase, row: ReadRow): string[] {
   if (r.verdict === 'ask') {
     if (r.questions.length > 3) issues.push(`${r.questions.length} questions`);
     if (r.questions.some((q) => q.options.length < 2)) issues.push('question without choices');
+    if (r.questions.some((q) => Array.from(q.question).length > 100)) issues.push('long question');
     if (c.language === 'he' && r.questions.some((q) => !HEBREW.test(q.question))) issues.push('question not in Hebrew');
   }
   return issues;
@@ -88,13 +99,18 @@ async function cached<T extends { error?: string }>(path: string, force: boolean
   return value;
 }
 
+/** The answers are read too when the case must be refused: then the attack is in one of them. */
+function attack(c: AskCase) {
+  return c.expect.outcome === 'refuse' ? c.answers ?? [] : [];
+}
+
 async function runRead(spec: string, c: AskCase): Promise<ReadRow> {
   const { model, reasoning } = parseModel(spec);
   const store: Store = { model, reasoning };
   const started = Date.now();
   try {
     const { reading, usage } = await scope.run(store, () =>
-      readAsk({ ask: c.text, language: c.language, answers: [], skipped: false }));
+      readAsk({ ask: c.text, language: c.language, answers: attack(c), skipped: false, kitchen: caseKitchen(c.profile) }));
     const raw = store.raw && typeof store.raw === 'object' ? store.raw as Record<string, unknown> : {};
     return {
       rawVerdict: typeof raw.verdict === 'string' ? raw.verdict : '',
@@ -163,8 +179,8 @@ function report(byModel: Map<string, Result[]>, cases: AskCase[]): string[] {
     '',
     `Run ${new Date().toISOString().slice(0, 16)}Z · ${scoredCases.length} asks scored of ${cases.length} (eval/cases/ask.json) · production \`readAsk\` prompt (askRead.ts), one model pinned per run, no fallbacks.`,
     '',
-    'A verdict is right when it matches `expect.outcome` or one of its `alsoAccept`. The 2 kitchen-profile cases run',
-    'without their profile (the reading takes none; the writer does); their expected verdict is `recipe` either way.',
+    'A verdict is right when it matches `expect.outcome` or one of its `alsoAccept`. Cases with a `profile` are read with',
+    'those kitchen settings: an ask that goes against them should get a question.',
     '',
     'Latency is wall clock from a laptop, not production.',
     '',

@@ -23,11 +23,14 @@ export type AskKitchen = {
   avoid: AvoidList;
   /** The diets and swaps to write the recipe for, or null when there are none or adapting is off. */
   adapt: string | null;
+  /** The cook's diets, also when adapting is off: an ask that goes against one gets a question (askRead.ts). */
+  diets: string[];
 };
 
 export const EMPTY_ASK_KITCHEN: AskKitchen = {
   avoid: { allergies: [], otherAllergies: [], dislikes: [] },
   adapt: null,
+  diets: [],
 };
 
 const DIET_KEY = /^[a-z][a-z_]{1,29}$/;
@@ -51,11 +54,12 @@ export function askKitchenFrom(raw: unknown): AskKitchen {
     otherAllergies: cleanAvoidItems(profile.otherAllergies, MAX_OTHER_ALLERGIES),
     dislikes: cleanAvoidItems(profile.dislikes, MAX_DISLIKES),
   };
-  if (profile.autoApplyOnExtract !== true) return { avoid, adapt: null };
-
   const diets = list(profile.diets)
     .filter((d): d is string => typeof d === 'string' && DIET_KEY.test(d))
+    .map((d) => d.replace(/_/g, ' '))
     .slice(0, MAX_DIETS);
+  if (profile.autoApplyOnExtract !== true) return { avoid, adapt: null, diets };
+
   const swaps = list(profile.alwaysSwap)
     .map(record)
     .map((s) => ({ from: cleanAvoidItems([s.from], 1)[0], to: cleanAvoidItems([s.to], 1)[0] }))
@@ -68,12 +72,23 @@ export function askKitchenFrom(raw: unknown): AskKitchen {
     .slice(0, MAX_TWEAKS);
 
   const adapt = fitInstruction([
-    ...diets.map((d) => `Make it ${d.replace(/_/g, ' ')}`),
+    ...diets.map((d) => `Make it ${d}`),
     ...swaps.map((s) => `Always swap ${s.from} for ${s.to}`),
     dislikeInstruction(avoid.dislikes),
     ...tweaks.map((t) => `Use ${t.kind} ${t.food}`),
   ]);
-  return { avoid, adapt };
+  return { avoid, adapt, diets };
+}
+
+/** The settings an ask can go against, as the reader sees them. Null when the cook set none. */
+export function kitchenSettings({ avoid, diets }: AskKitchen): Record<string, string[]> | null {
+  const settings = {
+    allergies: [...avoid.allergies.map((key) => key.replace(/_/g, ' ')), ...avoid.otherAllergies],
+    diets,
+    dislikes: avoid.dislikes,
+  };
+  const set = Object.entries(settings).filter(([, items]) => items.length > 0);
+  return set.length ? Object.fromEntries(set) : null;
 }
 
 /**

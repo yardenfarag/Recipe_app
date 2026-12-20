@@ -29,7 +29,7 @@ import { compressImageFile } from "@/lib/compressImage";
 import { useCreditBalance } from "@/lib/credits/balance";
 import { isPdfFile, readPdfFile } from "@/lib/readPdfFile";
 import { getSnapDraft } from "@/lib/snap/draft";
-import { takeSnapHandoff } from "@/lib/snap/handoff";
+import { onSnapHandoff, takeSnapHandoff, type SnapHandoff } from "@/lib/snap/handoff";
 import { useSnap, type SnapIntent } from "@/lib/snap/useSnap";
 import { forgetWaitingLink, readWaitingLink, rememberWaitingLink } from "@/lib/snap/waitingLink";
 
@@ -65,6 +65,8 @@ export function SnapScreen() {
   const [intent, setIntent] = useState<SnapIntent>("extract");
   /** Snap's third mode, Ask Pinch (PIN-65): its own panel instead of the link and the photo. */
   const [asking, setAsking] = useState(false);
+  /** An ask to pick up again: Pinch had a question when its page was already closed. */
+  const [askAgain, setAskAgain] = useState<{ ask: string } | null>(null);
   const askVisible = useAskVisible();
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
@@ -154,7 +156,32 @@ export function SnapScreen() {
     [router, run, setBanner],
   );
 
-  // Sent here by the Snap bar (⌘K, or the one on the Library): start on what it handed over, as if entered here.
+  /** Starts on what was handed over, as if entered here. */
+  const takeHandoff = useCallback(
+    (handoff: SnapHandoff) => {
+      if ("ask" in handoff) {
+        setAskAgain(handoff);
+        setAsking(true);
+        return;
+      }
+      setAsking(false);
+      if ("file" in handoff) void importFile(handoff.file);
+      else startLink(handoff.url, "extract");
+    },
+    [importFile, startLink],
+  );
+
+  // A link from Ask Pinch on this very page.
+  useEffect(
+    () =>
+      onSnapHandoff(() => {
+        const handoff = takeSnapHandoff();
+        if (handoff) takeHandoff(handoff);
+      }),
+    [takeHandoff],
+  );
+
+  // Sent here by the Snap bar (⌘K, or the one on the Library) or by Ask Pinch.
   const handoffTaken = useRef(false);
   useEffect(() => {
     if (handoffTaken.current) return;
@@ -171,13 +198,9 @@ export function SnapScreen() {
       }
       return;
     }
-    if ("file" in handoff) {
-      void importFile(handoff.file);
-      return;
-    }
-    // Starting what the Snap bar handed over is the point of this effect; it runs once.
-    startLink(handoff.url, "extract");
-  }, [importFile, startLink, userId]);
+    // Starting what was handed over is the point of this effect; it runs once.
+    takeHandoff(handoff);
+  }, [takeHandoff, userId]);
 
   // With no credits the link is kept through the checkout (waitingLink.ts). With credits again, the field has it.
   const credits = quota?.totalCredits;
@@ -280,7 +303,7 @@ export function SnapScreen() {
   return (
     <>
       <PageHeader
-        title={asking ? t("ask.title") : invent ? t("snap.inventTitle") : t("snap.title")}
+        title={asking ? t("ask.mode") : invent ? t("snap.inventTitle") : t("snap.title")}
         subtitle={asking ? t("ask.subtitle") : invent ? t("snap.inventSubtitle") : t("snap.subtitle")}
         tabTitle={t("tabs.snap")}
       />
@@ -317,7 +340,7 @@ export function SnapScreen() {
               </div>
 
               {asking && askVisible ? (
-                <AskPanel />
+                <AskPanel key={askAgain?.ask} startWith={askAgain?.ask} />
               ) : (
                 <>
               {/* The link and its button. */}

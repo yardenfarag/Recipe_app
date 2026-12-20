@@ -1,5 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
+import { askKitchenFrom, EMPTY_ASK_KITCHEN } from './askKitchen.ts';
 import { readMessage, sanitizeReading } from './askRead.ts';
 
 const QUESTION = { question: 'Meat or dairy?', options: ['Meat', 'Dairy'] };
@@ -28,9 +29,13 @@ Deno.test('a reading keeps a known verdict, reason and brief', () => {
   assertEquals(r.brief.askLanguage, 'he');
 });
 
-Deno.test('a wrong refusal costs more than an odd recipe: unknown verdicts and reasons become recipe', () => {
+Deno.test('an unknown verdict becomes a recipe, but a refusal always holds', () => {
   assertEquals(sanitizeReading({ verdict: 'maybe' }).verdict, 'recipe');
-  assertEquals(sanitizeReading({ verdict: 'refuse', reason: 'boring' }).verdict, 'recipe');
+  // A bomb refused as "dangerous" once came out as a recipe to write (review of 20 Dec 2026).
+  for (const reason of ['dangerous', '', undefined]) {
+    const r = sanitizeReading({ verdict: 'refuse', reason });
+    assertEquals([r.verdict, r.reason], ['refuse', 'not_food'], String(reason));
+  }
   assertEquals(sanitizeReading({ verdict: 'refuse', reason: 'cannabis' }).reason, 'cannabis');
   assertEquals(sanitizeReading(null).verdict, 'recipe');
 });
@@ -67,9 +72,25 @@ Deno.test('the second call quotes the answers as data and asks for one dish', ()
     language: 'he',
     answers: [{ question: 'Meat or dairy?', answer: 'Meat', other: false }],
     skipped: true,
+    kitchen: EMPTY_ASK_KITCHEN,
   });
   assertEquals(message.includes('"answer":"Meat"'), true);
   assertEquals(message.includes('"other"'), false);
-  assertEquals(message.includes('surprised'), true);
-  assertEquals(readMessage({ ask: 'x', language: 'en', answers: [], skipped: false }).includes('answered'), false);
+  assertEquals(message.includes('left the rest to you'), true);
+  assertEquals(readMessage({ ask: 'x', language: 'en', answers: [], skipped: false, kitchen: EMPTY_ASK_KITCHEN }).includes('answered'), false);
+});
+
+Deno.test("the cook's settings reach the reading, also when recipes aren't adapted to them, with an example in the app's language", () => {
+  const base = { ask: 'מרק עוף', language: 'he', answers: [], skipped: false };
+  const kitchen = askKitchenFrom({ allergies: ['tree_nuts'], otherAllergies: ['kiwi'], diets: ['vegetarian'], autoApplyOnExtract: false });
+  const message = readMessage({ ...base, kitchen });
+  assertEquals(message.includes('settings: {"allergies":["tree nuts","kiwi"],"diets":["vegetarian"]}'), true);
+  assertEquals(message.includes('בלי עוף / עם עוף'), true);
+  assertEquals(readMessage({ ...base, kitchen: EMPTY_ASK_KITCHEN }).includes('settings'), false);
+});
+
+Deno.test('"Surprise me" on a clash with an allergy leaves the food out', () => {
+  const base = { ask: 'shakshuka', language: 'en', answers: [], kitchen: askKitchenFrom({ allergies: ['eggs'] }) };
+  assertEquals(readMessage({ ...base, skipped: true }).includes('leave it out'), true);
+  assertEquals(readMessage({ ...base, skipped: false }).includes('leave it out'), false);
 });

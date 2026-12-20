@@ -15,7 +15,7 @@ export const MAX_CLARIFYING_QUESTIONS = 3;
 /** A question needs at least two options to be a choice. "Other" and "Just guess" are added by the app. */
 export const MIN_QUESTION_OPTIONS = 2;
 export const MAX_QUESTION_OPTIONS = 4;
-export const MAX_QUESTION_LENGTH = 80;
+export const MAX_QUESTION_LENGTH = 120;
 export const MAX_OPTION_LENGTH = 40;
 /** Free-text "Other" answers are cut to this length before they reach a prompt. */
 export const MAX_ANSWER_LENGTH = 60;

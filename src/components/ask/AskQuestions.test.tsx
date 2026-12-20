@@ -69,8 +69,8 @@ describe('AskQuestions', () => {
     await fireEvent.press(screen.getByText('Skip'));
     await fireEvent.press(screen.getByText('Back'));
     await fireEvent.press(screen.getByLabelText('Other…'));
-    await fireEvent.changeText(screen.getByLabelText('Type your own'), 'Fish');
-    await fireEvent(screen.getByLabelText('Type your own'), 'submitEditing');
+    await fireEvent.changeText(screen.getByLabelText('Type your own answer'), 'Fish');
+    await fireEvent(screen.getByLabelText('Type your own answer'), 'submitEditing');
     await fireEvent.press(screen.getByLabelText('Slow'));
     expect(onDone).toHaveBeenCalledWith([
       { question: 'Meat or dairy?', answer: 'Fish', other: true },

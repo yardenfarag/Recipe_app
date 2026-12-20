@@ -57,7 +57,7 @@ Measured: 50-60 s in the demo. In the writer check (18 Dec 2026) Sol took about 
 | **Treats for other animals are refused** for free (rabbits, birds…). | Lists exist only for dogs and cats. | Code |
 | **Baby food is allowed, with no new column in v1.** The writer follows ADR 045's age rules (no honey under 1, no added salt, no choking hazards; the under-1 rules when no age is given), gives it no diet labels, and the title says who it is for ("…for babies"). Word lists check an under-1 recipe for honey, popcorn and added salt or sugar (`askChecks.ts`); one that still has them is refused and refunded. | Ask recipes never reach the Hub (below), so a purée can't turn up in a stranger's plan. A baby recipe in your own Library is not a safety risk the way a dog treat with onion in someone's dinner is. A real marker can come later. | Migration later, if needed |
 | **Cocktails and alcohol are allowed. Cannabis, harm, non-food, gibberish and instruction-only asks are refused** for free. | ADR 045, unchanged. | — |
-| **The eval set follows:** the cat-treat case expects a recipe, and a rabbit-treat case expects a refusal. The production reading got 51 of 51 right on Luna and on Haiku (`eval/results/ask-read.md`). | ADR 045 requires the rerun. | — |
+| **The eval set follows:** the cat-treat case expects a recipe, and a rabbit-treat case expects a refusal. The production reading got 64 of 64 right on Luna and 63 on Haiku (20 Dec 2026) (`eval/results/ask-read.md`). | ADR 045 requires the rerun. | — |
 
 ## 5. Kitchen profile
 
@@ -66,6 +66,7 @@ ADR 045 said the profile shapes an Ask recipe by default. Since then ADR 039 ("m
 - **The avoid list always holds.** Pinch never adds an allergen on its own, hidden ones included ("pad thai" for a peanut allergy leaves out or swaps the peanuts and says so). If the ask asks for one, it is written, and the usual avoid warning shows; naming it to leave it out ("I'm allergic to peanuts") is not asking for it. This is not "changing" a recipe: nothing existed before Pinch wrote it.
 - **Diets, always-swaps and tweaks are applied only when the cook has "Make every recipe mine" on.** Otherwise the recipe is written as asked and offers "Make it mine", like any other recipe that doesn't fit.
 - **What the ask says wins** in both cases ("chicken soup" from a vegetarian gets chicken).
+- **An ask that goes against the settings gets a question first** (since 2026-12-20, ADR 045): "peanut butter cookies" with a peanut allergy, "chicken soup" from a vegetarian. The answer decides.
 - **Servings and units are not the writer's job.** The writer uses the servings in the ask, or a normal count for the dish. The app shows the cook's default servings and measures as it does for every recipe (`startingServings.ts`, `convertStepAmounts.ts`).
 
 To undo: Code (one flag in what the writer is told).
@@ -82,6 +83,7 @@ To undo: Code (one flag in what the writer is told).
 
 ## 7. Not copying a source
 
+- A page about another dish is left out, and isn't named on the recipe (`sources_left_out` in the log).
 - The writer gets the 3 pages' ingredients and steps as **reference data**, and is told to write its own recipe: its own wording and its own order of steps, keeping what the versions agree on (ratios, technique, what reviews praise).
 - **A plain code check after writing:** the share of the recipe's 8-word runs in the steps that also appear in any one source. Above 20%, it is logged (`copy_overlap`) and the recipe is still returned. In v1 this is a measurement, not a block. We look at it after the first 2 weeks and decide whether to rewrite or block.
 - Ingredient lists are not checked: the same ingredients are normal and not protected text.
@@ -111,15 +113,19 @@ One `ai_usage_events` row per model call, as every function does, with this meta
 ## 11. Rollout
 
 - **One PR, reviewed and merged by Yarden only** (Harel, 2026-12-18). It replaces PRs #179, #180, #181, #215 and #235.
-- **It ships dark.** Merging deploys the migration (expand only) and `ask-recipe`, and `ask-recipe` answers `not_enabled` to everyone but admins. Both apps show Ask only to admins. So the order the deploys land in doesn't matter.
+- **It ships dark.** Merging deploys the migration (expand only) and `ask-recipe`, and `ask-recipe` answers `not_enabled` to everyone but admins. The web app shows Ask only to admins, and the phone to nobody. So the order the deploys land in doesn't matter.
 - **One switch, three places, the same value** (unset = admins only, `everyone`, or `off`):
   - Supabase secret `ASK_PINCH_ACCESS` on `ask-recipe`: what actually lets an ask through.
   - GitHub variable `ASK_PINCH_ACCESS`: the web build reads it as `NEXT_PUBLIC_ASK_PINCH` (`deploy-web-app.yml`).
-  - The phone's `EXPO_PUBLIC_ASK_PINCH` in the app build.
+  - The phone's `EXPO_PUBLIC_ASK_PINCH` in the app build. Here unset means off, for admins too: Ask is on the web only for now (Yarden, 2026-12-20). `admins` or `everyone` turns it on.
 - **Before turning it on for everyone:** the `BRAVE_API_KEY` secret is set, and the privacy policy's Brave line (in this PR) is live.
 - Tested on local Supabase. `ask-recipe-demo` from PR #215 is not merged; its charset fix is in this PR.
 
-## 12. When the cook leaves, or the answer gets lost
+## 12. The page on the web (2026-12-20)
+
+Ask is a conversation, not a form (`web/components/ask/AskChat.tsx`): a greeting with the box in the middle, then the cook's message, Pinch's questions with tap answers, what Pinch is doing, and why it stopped. One box does everything: while Pinch asks, what is typed there is the answer. An example only fills the box, since a recipe costs a credit. The phone keeps its earlier screen, unseen, until Ask goes there.
+
+## 13. When the cook leaves, or the answer gets lost
 
 - **The recipe never replaces the page a cook went to during the wait.** It is saved, and a toast offers to open it.
 - **"Surprise me" keeps the answers already given**, and "Try again" sends them again, so no question is asked twice.

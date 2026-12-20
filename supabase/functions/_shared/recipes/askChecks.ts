@@ -55,11 +55,15 @@ const NOT_UNDER_ONE: AvoidList = {
 /** Not honey, though the names start with it. */
 const HONEY_NAMED = /honeydew|honeynut|honeycrisp/i;
 
-/**
- * Everything the checks found in a written recipe, worst first; empty when it is fine. `said` is what the cook typed:
- * the ask and the answers.
- */
-export function recipeProblems(recipe: LlmRecipe, brief: AskBrief, kitchen: AskKitchen, said: string): RecipeProblem[] {
+/** What the cook said: the ask, the answers to Pinch's questions, and whether they left any question unanswered. */
+export type Said = { ask: string; answers: string[]; skipped: boolean };
+
+function allSaid(said: Said): string {
+  return [said.ask, ...said.answers].join('. ');
+}
+
+/** Everything the checks found in a written recipe, worst first; empty when it is fine. */
+export function recipeProblems(recipe: LlmRecipe, brief: AskBrief, kitchen: AskKitchen, said: Said): RecipeProblem[] {
   const names = recipe.ingredients.map((i) => i.name);
   const problems: RecipeProblem[] = [];
   const add = (kind: RecipeProblemKind, found: string[], why: string) => {
@@ -111,10 +115,26 @@ function allergyHits(names: string[], list: AvoidList): string[] {
  * whole allergen is `excludedAllergens`.
  */
 function namedHits(names: string[], item: string): string[] {
-  const hits = allergyHits(names, { allergies: [], otherAllergies: [item], dislikes: [] });
+  const hits = allergyHits(names, { allergies: [], otherAllergies: [item], dislikes: [] }).filter((name) => !standsInFor(name, item));
   if (!allergenFor(item) && !dislikeSuggestionFor(item)) return hits;
   const stems = normalizeFoodText(item).split(' ').map((word) => (word.length > 3 ? word.slice(0, -1) : word));
   return hits.filter((name) => stems.every((stem) => normalizeFoodText(name).includes(stem)));
+}
+
+const only = (...allergies: AllergenKey[]): AvoidList => ({ allergies, otherAllergies: [], dislikes: [] });
+
+/** Made from plants, in the five languages: stands in for any food from an animal. */
+const PLANT_NAMED = /vegan|plant[\s-]based|meat[\s-]?free|meatless|טבעונ|מהצומח|צמחי(?!ו)|веган|растительн|نباتي/iu;
+/** Says only that it has no meat or fish: a "vegetarian cheese" is still milk. */
+const MEATLESS_NAMED = /vegetarian|veggie|צמחוני|תחליף|вегетариан/iu;
+
+/**
+ * "Vegan chicken strips" for a cook who said "without chicken": what they asked for, not a miss. Only for food from an
+ * animal, so "vegan peanut butter" is still peanuts.
+ */
+function standsInFor(name: string, item: string): boolean {
+  if (allergyHits([item], only('meat', 'fish', 'shellfish')).length) return PLANT_NAMED.test(name) || MEATLESS_NAMED.test(name);
+  return allergyHits([item], only('milk', 'eggs')).length > 0 && PLANT_NAMED.test(name);
 }
 
 /**
@@ -145,16 +165,19 @@ export function withoutWhatItIsNot(name: string): string {
  */
 const ALLERGY_CLAUSE = /(?:\p{L}+[\s-]+allerg(?:y|ies)|allerg|alérg|alerg|аллерг|אלרג|حساسي|تحسس)[^,.;!?\n]*/giu;
 
+/** What an ask or an answer leaves out in so many words: "Without peanuts", "בלי ביצים". The group is the food. */
+const WITHOUT_CLAUSE = /(?<!\p{L})(?:without|with no|no|leave out|ללא|בלי|sin|без|بدون|بلا|من دون)((?:\s+(?!(?:with|but|con|с|со|но|עם|אבל|مع)\s)[^\s,.;!?]+){1,4})/giu;
+
 /**
  * The allergens the ask itself leaves out. The reading says which. When it says none, an allergy the cook typed is read
  * here in code, so a reading that missed it doesn't pass "pad thai, I'm allergic to peanuts" as an ask for peanuts.
  */
-export function excludedAllergens(brief: AskBrief, said: string): AllergenKey[] {
+export function excludedAllergens(brief: AskBrief, said: Said): AllergenKey[] {
   // "Without milk" is the whole group by its own name, also when the reading only listed it as an ingredient.
   const groups = brief.without.map((item) => normalizeFoodText(item).replace(/ /g, '_')).filter(isAllergenKey);
   const read = [...new Set([...brief.avoid, ...groups])];
   if (read.length) return read;
-  const named = (said.match(ALLERGY_CLAUSE) ?? []).flatMap((clause) => [
+  const named = (allSaid(said).match(ALLERGY_CLAUSE) ?? []).flatMap((clause) => [
     // "Allergic to chicken" is chicken, not all meat, so only the word "meat" itself counts (as on the avoid list).
     ...findAvoidMatches([clause], { allergies: ALLERGEN_KEYS.filter((key) => key !== 'meat'), otherAllergies: [], dislikes: [] })
       .allergies.flatMap((hit) => (hit.allergen ? [hit.allergen] : [])),
@@ -163,17 +186,39 @@ export function excludedAllergens(brief: AskBrief, said: string): AllergenKey[] 
   return [...new Set(named)];
 }
 
+/** What a text names without leaving it out, and what it leaves out. */
+function wantedIn(text: string): string {
+  return text.replace(ALLERGY_CLAUSE, ' ').replace(WITHOUT_CLAUSE, ' ');
+}
+function leftOutIn(text: string): string[] {
+  return [...text.matchAll(WITHOUT_CLAUSE)].map((match) => match[1].trim());
+}
+
 /**
- * The cook's allergies minus the ones the ask asks for ("peanut butter cookies" from a peanut allergy). Naming one to
- * leave it out isn't asking for it: those stay.
+ * The cook's allergies minus the ones the cook asks for ("peanut butter cookies" from a peanut allergy). Naming one to
+ * leave it out isn't asking for it: those stay. An answer decides over the ask. With a question left unanswered
+ * ("Skip", "Surprise me") only an answer can ask for one: the question may have been about the allergy (ADR 045).
  */
-export function notAskedFor(avoid: AvoidList, brief: AskBrief, said: string): AvoidList {
+export function notAskedFor(avoid: AvoidList, brief: AskBrief, said: Said): AvoidList {
   const excluded = excludedAllergens(brief, said);
-  const wanted = said.replace(ALLERGY_CLAUSE, ' ');
-  const asked = (list: AvoidList) => allergyHits([wanted], list).length > 0 && allergyHits(brief.without, list).length === 0;
+  const answers = said.answers.join('. ');
+  const asked = (list: AvoidList) => {
+    const has = (texts: string[]) => allergyHits(texts, list).length > 0;
+    if (has(brief.without) || has(leftOutIn(answers))) return false;
+    if (has([wantedIn(answers)])) return true;
+    if (said.skipped) return false;
+    // "Yes, keep them" names no food; the reading says which one it means.
+    if (has(brief.mustUse)) return true;
+    return has([wantedIn(said.ask)]) && !has(leftOutIn(said.ask));
+  };
   return {
-    allergies: avoid.allergies.filter((key) => excluded.includes(key) || !asked({ allergies: [key], otherAllergies: [], dislikes: [] })),
+    allergies: avoid.allergies.filter((key) => excluded.includes(key) || !asked(only(key))),
     otherAllergies: avoid.otherAllergies.filter((item) => !asked({ allergies: [], otherAllergies: [item], dislikes: [] })),
     dislikes: [],
   };
+}
+
+/** The foods to use that the avoid list doesn't rule out: the writer is never told to use one and to leave it out. */
+export function mayUse(mustUse: string[], avoid: AvoidList): string[] {
+  return mustUse.filter((item) => allergyHits([item], avoid).length === 0);
 }

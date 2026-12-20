@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   ask: vi.fn(),
   importText: vi.fn(),
   save: vi.fn(),
+  hand: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -21,7 +22,7 @@ vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language
 vi.mock("@/lib/credits/balance", () => ({ useCreditBalance: () => ({ quota: { totalCredits: 3 } }) }));
 vi.mock("@/lib/admin/useIsAdmin", () => ({ useIsAdmin: () => ({ isAdmin: true }) }));
 vi.mock("@/lib/analytics", () => ({ captureRecipeExtracted: vi.fn() }));
-vi.mock("@/lib/snap/handoff", () => ({ handToSnap: vi.fn() }));
+vi.mock("@/lib/snap/handoff", () => ({ handToSnap: mocks.hand }));
 vi.mock("@/lib/snap/autoSave", () => ({ autoSaveRecipe: mocks.save }));
 vi.mock("@/lib/snap/draft", () => ({ clearSnapDraft: vi.fn(), setSnapDraft: vi.fn() }));
 vi.mock("@/lib/snap/requestIds", () => ({ acknowledgeRequest: vi.fn(), webExtractionContext: {} }));
@@ -91,19 +92,66 @@ describe("useAsk", () => {
     act(() => result.current.start("shakshuka"));
     unmount();
     await answer(LOST);
-    expect(toasts.at(-1)).toMatchObject({ icon: "error", text: "Couldn't get your recipe back from Pinch. Try again: the same ask won't cost a second credit." });
+    expect(toasts.at(-1)).toMatchObject({ icon: "error", text: "Couldn't get your recipe back. Try again: you won't pay twice for the same recipe." });
+  });
+
+  it("tells a cook who left that Pinch has a question, and asks it again in Snap", async () => {
+    const answer = pending();
+    const { result, unmount } = renderHook(() => useAsk(), { wrapper });
+    act(() => result.current.start("something with chicken"));
+    unmount();
+    await answer(QUESTIONS);
+    expect(toasts.at(-1)).toMatchObject({ text: "Pinch has a question about your recipe.", action: { label: "Answer" } });
+    toasts.at(-1)?.action?.onPress();
+    expect(mocks.hand).toHaveBeenCalledWith({ ask: "something with chicken" });
+    expect(mocks.push).toHaveBeenCalledWith("/add");
+  });
+
+  it("a closed sheet is not looked at: its question is told in a toast and kept, its recipe is offered", async () => {
+    const reopen = vi.fn();
+    const done = vi.fn();
+    const { result, rerender } = renderHook(({ looking }) => useAsk({ looking, reopen, done }), { wrapper, initialProps: { looking: true } });
+    const question = pending();
+    act(() => result.current.start("something with chicken"));
+    rerender({ looking: false });
+    await question(QUESTIONS);
+    toasts.at(-1)?.action?.onPress();
+    expect(reopen).toHaveBeenCalledWith(true);
+    expect(mocks.hand).not.toHaveBeenCalled();
+    expect(result.current.state).toMatchObject({ phase: "questions" });
+
+    const recipe = pending();
+    act(() => result.current.answer(ANSWERS, { skipped: false, surprised: false }));
+    await recipe(RECIPE);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(toasts.at(-1)).toMatchObject({ action: { label: "Open it" } });
+    // The sheet is closed for good, and empty next time.
+    expect(done).toHaveBeenCalled();
+    expect([result.current.state, result.current.turn]).toEqual([{ phase: "idle" }, null]);
   });
 
   it("tries again with the answers already given, and forgets them for a new ask", async () => {
     mocks.ask.mockResolvedValueOnce(QUESTIONS).mockResolvedValueOnce(LOST).mockResolvedValue(QUESTIONS);
     const { result } = renderHook(() => useAsk(), { wrapper });
     await act(async () => result.current.start("dinner"));
-    await act(async () => result.current.answer(ANSWERS, true));
+    await act(async () => result.current.answer(ANSWERS, { skipped: true, surprised: true }));
     expect(result.current.state).toEqual({ phase: "stopped", stop: { kind: "unsure" } });
     await act(async () => result.current.retry());
     expect(mocks.ask.mock.calls.map((call) => call[3])).toEqual([undefined, { answers: ANSWERS, skipped: true }, { answers: ANSWERS, skipped: true }]);
     await act(async () => result.current.start("lunch"));
     expect(mocks.ask.mock.calls.at(-1)?.slice(1)).toEqual(["lunch", "en", undefined]);
+  });
+
+  it("keeps an ask that ended without a recipe in the conversation, with its answers, until it is closed", async () => {
+    mocks.ask.mockResolvedValueOnce(QUESTIONS).mockResolvedValueOnce(LOST).mockResolvedValue(LOST);
+    const { result } = renderHook(() => useAsk(), { wrapper });
+    await act(async () => result.current.start("dinner"));
+    await act(async () => result.current.answer(ANSWERS, { skipped: true, surprised: true }));
+    await act(async () => result.current.start("lunch"));
+    expect(result.current.past).toEqual([{ id: 1, ask: "dinner", typed: "dinner", answers: ANSWERS, surprised: true, stop: { kind: "unsure" } }]);
+    expect(result.current.turn).toEqual({ id: 2, ask: "lunch", typed: "lunch", answers: [], surprised: false });
+    act(() => result.current.reset());
+    expect([result.current.turn, result.current.past]).toEqual([null, []]);
   });
 
   it("runs one ask at a time: a second one leaves the first alone", async () => {
@@ -112,7 +160,7 @@ describe("useAsk", () => {
     act(() => result.current.start("shakshuka"));
     act(() => result.current.start("www.example.com/soup"));
     expect(result.current.state.phase).toBe("working");
-    expect(result.current.asked).toBe("shakshuka");
+    expect(result.current.turn?.ask).toBe("shakshuka");
     await answer(RECIPE);
     expect(mocks.ask).toHaveBeenCalledTimes(1);
   });

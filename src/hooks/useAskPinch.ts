@@ -17,12 +17,13 @@ import { extractRecipeFromText, textRequestKey, type ExtractResult } from '@shar
 import { showToast } from '@shared/lib/toast';
 
 /**
- * Whether this account sees Ask Pinch: admins until the build's EXPO_PUBLIC_ASK_PINCH is `everyone`, the same switch as
- * the server's ASK_PINCH_ACCESS (docs/plan/ask-pinch-v1-assumptions.md §11).
+ * Whether this account sees Ask Pinch. Web only for now (Yarden, 2026-12-20): without the build's EXPO_PUBLIC_ASK_PINCH
+ * nobody sees it on the phone, admins included. `admins` or `everyone` turns it on
+ * (docs/plan/ask-pinch-v1-assumptions.md §11).
  */
 export function useAskPinchVisible(): boolean {
   const { isAdmin } = useProfile();
-  return askPinchVisible({ isAdmin, access: process.env.EXPO_PUBLIC_ASK_PINCH });
+  return askPinchVisible({ isAdmin, access: process.env.EXPO_PUBLIC_ASK_PINCH || 'off' });
 }
 
 /**
@@ -152,7 +153,7 @@ export function useAskPinch() {
     [send, totalCredits],
   );
 
-  /** The answers so far, and whether "Surprise me" ended the questions early. */
+  /** The answers so far, and whether a question was left without one. */
   const answer = useCallback(
     (answers: Clarification[], skipped: boolean) => {
       clarification.current = { answers, skipped };

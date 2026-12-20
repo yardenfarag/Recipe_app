@@ -1,6 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
-import { askKitchenFrom } from './askKitchen.ts';
+import { askKitchenFrom, EMPTY_ASK_KITCHEN, kitchenSettings } from './askKitchen.ts';
 
 Deno.test('the avoid list always holds, and diets wait for "Make every recipe mine" (ADR 039)', () => {
   const kitchen = askKitchenFrom({
@@ -13,6 +13,10 @@ Deno.test('the avoid list always holds, and diets wait for "Make every recipe mi
   assertEquals(kitchen.avoid.allergies, ['peanuts']);
   assertEquals(kitchen.avoid.otherAllergies, ['kiwi']);
   assertEquals(kitchen.adapt, null);
+  // Known all the same, so an ask that goes against one can get a question.
+  assertEquals(kitchen.diets, ['vegan']);
+  assertEquals(kitchenSettings(kitchen), { allergies: ['peanuts', 'kiwi'], diets: ['vegan'], dislikes: ['cilantro'] });
+  assertEquals(kitchenSettings(EMPTY_ASK_KITCHEN), null);
 });
 
 Deno.test('with adapting on, diets, swaps, dislikes and tweaks shape the recipe', () => {

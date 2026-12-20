@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState } from "@shared/lib/askPinch";
+import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, ASK_REFUSED_KEYS, askPinchVisible, askStepAt, cleanAsk, type AskState, type AskStop } from "@shared/lib/askPinch";
 import type { Clarification, ClarificationReply } from "@shared/lib/clarifyingQuestions";
 import { requestSettledWithoutRecipe, snapOutcome } from "@shared/lib/snapOutcome";
 import { askRecipe, askRequestKey, type AskResult } from "@shared/lib/supabase/askRecipe";
@@ -30,22 +30,41 @@ export function useAskVisible(): boolean {
   return askPinchVisible({ isAdmin, access: process.env.NEXT_PUBLIC_ASK_PINCH });
 }
 
+/** One thing the cook asked for, and the answers they gave: what the conversation shows as theirs. */
+export type AskTurn = {
+  id: number;
+  ask: string;
+  /** All they typed, to edit: a pasted recipe is longer than an ask may be. */
+  typed: string;
+  answers: Clarification[];
+  /** They ended the questions with "Surprise me". */
+  surprised: boolean;
+};
+/** An earlier one that ended without a recipe, kept above the one under way. */
+export type PastAsk = AskTurn & { stop: AskStop };
+
+type AskPlace = { looking?: boolean; reopen?: (onPage: boolean) => void; done?: () => void };
+
 /**
  * Ask Pinch from typing to the recipe page (PIN-65, PIN-211): read, maybe questions, then the recipe, saved straight
  * away as Snap does and opened. A link or a pasted recipe goes to the import instead. Credits are charged by the
  * server alone; the request id makes a retry safe.
  *
  * An ask takes about a minute, and the cook may go elsewhere meanwhile. The recipe then waits in the Library, and a toast
- * offers to open it: a page they chose is never replaced.
+ * offers to open it: a page they chose is never replaced. A question or a failure is told the same way.
+ *
+ * The Library's sheet can be closed while its page is still there: `looking` is false then, `reopen` opens it again, and
+ * `done` closes it for good. Without them the conversation goes with its page, and a question is asked again in Snap.
  */
-export function useAsk() {
+export function useAsk({ looking = true, reopen, done }: AskPlace = {}) {
   const { t } = useTranslation();
   const router = useRouter();
   const { language } = useLanguage();
   const { quota } = useCreditBalance();
   const [state, setState] = useState<AskState>({ phase: "idle" });
-  /** The ask under way, or the last one. */
-  const [asked, setAsked] = useState("");
+  /** The ask under way, or the last one. Null before the first. */
+  const [turn, setTurn] = useState<AskTurn | null>(null);
+  const [past, setPast] = useState<PastAsk[]>([]);
   const ask = useRef("");
   /** The answers to its questions, kept so trying again doesn't ask them again. */
   const clarification = useRef<ClarificationReply | undefined>(undefined);
@@ -56,6 +75,13 @@ export function useAsk() {
   const pasted = useRef("");
   const running = useRef(false);
   const started = useRef(0);
+
+  const shown = useRef({ looking, reopen, done });
+  useEffect(() => {
+    shown.current = { looking, reopen, done };
+  }, [done, looking, reopen]);
+  /** Whether the cook has the conversation in front of them. */
+  const inFront = useCallback(() => onPage.current && shown.current.looking, []);
 
   useEffect(() => {
     onPage.current = true;
@@ -74,6 +100,15 @@ export function useAsk() {
     return () => clearInterval(timer);
   }, [state]);
 
+  /** The conversation ended: one that stays on its page is closed and starts empty next time. */
+  const finish = useCallback(() => {
+    if (!shown.current.done) return;
+    shown.current.done();
+    setState({ phase: "idle" });
+    setTurn(null);
+    setPast([]);
+  }, []);
+
   /** A recipe to open: kept as the preview's draft, saved, then its page. */
   const openRecipe = useCallback(
     async (result: AskResult | ExtractResult, key: string, mode: "ask" | "extract") => {
@@ -85,20 +120,37 @@ export function useAsk() {
       const savedId = await autoSaveRecipe(recipe);
       if (savedId) clearSnapDraft();
       const href = savedId ? `/recipe/${savedId}?justSaved=1` : "/recipe/preview";
-      if (onPage.current) router.push(href);
+      if (inFront()) router.push(href);
       else showToast(t("ask.ready", { title: recipe.title }), "success", { action: { label: t("ask.open"), onPress: () => router.push(href) } });
+      finish();
     },
-    [router, t],
+    [finish, inFront, router, t],
   );
 
-  /** A run that ended without a recipe. Once the cook has left the page, a toast says it failed. */
+  /** A run that ended without a recipe. A cook who isn't looking is told in a toast. */
   const stop = useCallback(
     (next: AskState) => {
       setState(next);
-      if (onPage.current || next.phase !== "stopped") return;
-      if (next.stop.kind === "failed" || next.stop.kind === "unsure") showToast(t(ASK_FAILURE_KEYS[next.stop.kind]), "error");
+      if (inFront()) return;
+      if (next.phase === "questions") {
+        const asked = ask.current;
+        const onPress = () => {
+          if (shown.current.reopen) {
+            shown.current.reopen(onPage.current);
+            return;
+          }
+          handToSnap({ ask: asked });
+          router.push("/add");
+        };
+        showToast(t("ask.hasQuestion"), "info", { action: { label: t("ask.answerIt"), onPress } });
+        return;
+      }
+      if (next.phase !== "stopped") return;
+      const { stop: end } = next;
+      if (end.kind === "failed" || end.kind === "unsure") showToast(t(ASK_FAILURE_KEYS[end.kind]), "error");
+      else if (end.kind === "refused") showToast(t(ASK_REFUSED_KEYS[end.reason ?? ""] ?? "ask.refusedNotFood"), "error");
     },
-    [t],
+    [inFront, router, t],
   );
 
   const send = useCallback(
@@ -132,6 +184,15 @@ export function useAsk() {
     [language, openRecipe, stop],
   );
 
+  /** A new message: the one before it, which ended without a recipe, stays in the conversation. */
+  const open = useCallback(
+    (text: string, typed: string) => {
+      if (turn && state.phase === "stopped") setPast((earlier) => [...earlier, { ...turn, stop: state.stop }]);
+      setTurn({ id: (turn?.id ?? 0) + 1, ask: text, typed, answers: [], surprised: false });
+    },
+    [state, turn],
+  );
+
   /** Starts an ask. A link alone goes to Snap's link import, before any call. */
   const start = useCallback(
     (text: string) => {
@@ -139,7 +200,7 @@ export function useAsk() {
       // One ask at a time: a second one would take over the first one's answers and request id.
       if (!clean || running.current) return;
       ask.current = clean;
-      setAsked(clean);
+      open(clean, text.trim());
       clarification.current = undefined;
       pasted.current = text.trim();
       if (askIsLink(clean)) {
@@ -152,13 +213,14 @@ export function useAsk() {
       }
       void send();
     },
-    [quota?.totalCredits, send],
+    [open, quota?.totalCredits, send],
   );
 
-  /** The answers so far, and whether "Surprise me" ended the questions early. */
+  /** The answers, whether a question was left without one, and whether "Surprise me" ended them. */
   const answer = useCallback(
-    (answers: Clarification[], skipped: boolean) => {
+    (answers: Clarification[], { skipped, surprised }: { skipped: boolean; surprised: boolean }) => {
       clarification.current = { answers, skipped };
+      setTurn((current) => (current ? { ...current, answers, surprised } : current));
       void send();
     },
     [send],
@@ -169,8 +231,9 @@ export function useAsk() {
     (url: string) => {
       handToSnap({ url });
       router.push("/add");
+      finish();
     },
-    [router],
+    [finish, router],
   );
 
   /** A pasted recipe: read as a written recipe (ADR 032), at an import's price. */
@@ -198,7 +261,10 @@ export function useAsk() {
   }, [openRecipe, stop]);
 
   const reset = useCallback(() => {
-    if (!running.current) setState({ phase: "idle" });
+    if (running.current) return;
+    setState({ phase: "idle" });
+    setTurn(null);
+    setPast([]);
   }, []);
 
   /** Text over the ask's limit is a pasted recipe: it goes to the import whole, with no reading. */
@@ -206,15 +272,15 @@ export function useAsk() {
     (text: string) => {
       if (running.current) return;
       ask.current = cleanAsk(text);
-      setAsked(ask.current);
+      open(ask.current, text.trim());
       pasted.current = text.trim();
       void importText();
     },
-    [importText],
+    [importText, open],
   );
 
   /** The same again, with the same answers and request id: never charged twice. */
   const retry = useCallback(() => void (lastRun.current === "import" ? importText() : send()), [importText, send]);
 
-  return { state, asked, start, answer, importLink, importText, importLong, retry, reset };
+  return { state, turn, past, start, answer, importLink, importText, importLong, retry, reset };
 }

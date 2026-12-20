@@ -5,7 +5,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAskPinch } from '@/hooks/useAskPinch';
+import { useAskPinch, useAskPinchVisible } from '@/hooks/useAskPinch';
 import { initI18n } from '@/i18n/config';
 import type { AskResult } from '@shared/lib/supabase/askRecipe';
 import { hideToast, subscribeToast, type ToastMessage } from '@shared/lib/toast';
@@ -55,6 +55,18 @@ const QUESTIONS = { status: 'needs_clarification', platform: 'unknown', question
 const LOST = { status: 'failed', platform: 'unknown', code: 'no_response' } as AskResult;
 const ANSWERS = [{ question: 'Meat or dairy?', answer: 'Dairy', other: false }];
 const OPENED = { pathname: '/recipe/[id]', params: { id: 'r1', justSaved: '1' } };
+
+describe('useAskPinchVisible', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is off on the phone, for admins too, until the build turns it on', async () => {
+    for (const [value, visible] of [['', false], ['off', false], ['admins', true], ['everyone', true]] as const) {
+      vi.stubEnv('EXPO_PUBLIC_ASK_PINCH', value);
+      const { result } = await renderHook(() => useAskPinchVisible());
+      expect(result.current, value).toBe(visible);
+    }
+  });
+});
 
 describe('useAskPinch', () => {
   let toasts: ToastMessage[] = [];

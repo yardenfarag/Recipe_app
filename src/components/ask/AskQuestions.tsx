@@ -16,12 +16,12 @@ export type AskQuestionsProps = {
   questions: ClarifyingQuestion[];
   /** "Surprise me" for Ask, "Just guess" for Guess (PIN-64), which can use this as it is. */
   skipLabel: string;
-  /** The answers given so far, and whether the cook ended the questions early. */
-  onDone: (answers: Clarification[], skippedRest: boolean) => void;
+  /** The answers given, and whether any question was left without one (Skip, or the skip label). */
+  onDone: (answers: Clarification[], skipped: boolean) => void;
 };
 
 /**
- * Pinch's short questions, one at a time (PIN-211), as on the web (web/components/ask/AskQuestions.tsx): chips,
+ * Pinch's short questions, one at a time (PIN-211), as on the web (web/components/ask/AskChat.tsx): chips,
  * "Other…" with its own words (the return key sends), Back, Skip, and the skip label that ends them early.
  */
 export function AskQuestions({ questions, skipLabel, onDone }: AskQuestionsProps) {
@@ -42,7 +42,7 @@ export function AskQuestions({ questions, skipLabel, onDone }: AskQuestionsProps
     setAnswers(next);
     setOtherOpen(false);
     setOtherText('');
-    if (to >= questions.length) onDone(given(next), false);
+    if (to >= questions.length) onDone(given(next), next.includes(null));
     else setIndex(to);
   };
 
