@@ -9,7 +9,6 @@ export type RecipeChatSession = { chat: ChatController; state: ChatState };
 
 const EMPTY: ChatState = {
   ready: false,
-  noticeSeen: false,
   messages: [],
   left: undefined,
   suggestions: null,

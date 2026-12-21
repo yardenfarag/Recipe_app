@@ -97,26 +97,16 @@ describe('createChatController', () => {
   const opens = (body: Record<string, unknown>) =>
     body.action === 'open' ? json({ status: 'ok', suggestions: ['Can I freeze it?'], left: { questions: 20, photos: 10 } }) : null;
 
-  it('sends nothing to the server until the notice was read', async () => {
+  it('asks the server what is left, and for questions to try, as the panel opens', async () => {
     const controller = controllerWith((body) => opens(body) ?? json({}));
     await controller.open(context);
-    expect(controller.getState()).toMatchObject({ ready: true, noticeSeen: false, suggestions: null });
-    expect(calls).toHaveLength(0);
-
-    await controller.acceptNotice(context);
     expect(calls.map((call) => call.body.action)).toEqual(['open']);
-    expect(controller.getState()).toMatchObject({ noticeSeen: true, suggestions: ['Can I freeze it?'], left: { questions: 20, photos: 10 } });
-
-    // The notice is remembered on this device: the next visit asks at once.
-    const again = controllerWith((body) => opens(body) ?? json({}));
-    await again.open(context);
-    expect(again.getState().noticeSeen).toBe(true);
-    expect(calls).toHaveLength(2);
+    expect(controller.getState()).toMatchObject({ ready: true, suggestions: ['Can I freeze it?'], left: { questions: 20, photos: 10 } });
   });
 
   it('asks, shows the answer as it arrives, and keeps it on the device', async () => {
     const controller = controllerWith((body) => opens(body) ?? { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Yes. ' }, { type: 'text', text: 'Same amount.' }, DONE]) });
-    await controller.acceptNotice(context);
+    await controller.open(context);
     const seen: string[] = [];
     controller.subscribe(() => seen.push(controller.getState().messages[0]?.text ?? ''));
     expect(await controller.ask('  Can I use butter?  ', null, { ...context, servings: 8, step: 3 })).toBe('sent');
@@ -134,7 +124,7 @@ describe('createChatController', () => {
 
   it('sends earlier answers as history, and a photo only with its own question', async () => {
     const controller = controllerWith((body) => opens(body) ?? { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Looks done.' }, DONE]) });
-    await controller.acceptNotice(context);
+    await controller.open(context);
     await controller.ask('Is it done?', { base64: 'PHOTO', thumbnail: 'data:image/jpeg;base64,AAAA' }, context);
     await controller.ask('And now?', null, context);
     expect(calls[1].body.photo).toBe('PHOTO');
@@ -148,7 +138,7 @@ describe('createChatController', () => {
   it('refuses a second question while one is on its way', async () => {
     let stream: ReturnType<typeof liveStream> | null = null;
     const controller = controllerWith((body, signal) => opens(body) ?? (stream = liveStream(signal)).response);
-    await controller.acceptNotice(context);
+    await controller.open(context);
     const first = controller.ask('One?', null, context);
     await flush();
     expect(await controller.ask('Two?', null, context)).toBe('busy');
@@ -161,7 +151,7 @@ describe('createChatController', () => {
   it('Stop before a word drops the question; after a word it keeps what was said', async () => {
     let stream: ReturnType<typeof liveStream> | null = null;
     const controller = controllerWith((body, signal) => opens(body) ?? (stream = liveStream(signal)).response);
-    await controller.acceptNotice(context);
+    await controller.open(context);
 
     const early = controller.ask('One?', null, context);
     await flush();
@@ -181,7 +171,7 @@ describe('createChatController', () => {
   it('a connection that drops mid-answer keeps the answer as cut short; with nothing back it failed', async () => {
     let stream: ReturnType<typeof liveStream> | null = null;
     const controller = controllerWith((body, signal) => opens(body) ?? (stream = liveStream(signal)).response);
-    await controller.acceptNotice(context);
+    await controller.open(context);
 
     const first = controller.ask('One?', null, context);
     await flush();
@@ -199,7 +189,7 @@ describe('createChatController', () => {
 
   it('fails a question the server is silent on', async () => {
     const controller = controllerWith((body, signal) => opens(body) ?? liveStream(signal).response, { silenceMs: 20 });
-    await controller.acceptNotice(context);
+    await controller.open(context);
     expect(await controller.ask('Hello?', null, context)).toBe('sent');
     expect(controller.getState().messages[0]).toMatchObject({ phase: 'failed', problem: 'failed' });
   });
@@ -208,7 +198,7 @@ describe('createChatController', () => {
     const controller = controllerWith(
       (body) => opens(body) ?? json({ status: 'failed', code: 'daily_limit', left: { questions: 0, photos: 0 }, resets_at: '2026-12-21T00:00:00.000Z' }, 429),
     );
-    await controller.acceptNotice(context);
+    await controller.open(context);
     await controller.ask('One more?', null, context);
     expect(controller.getState()).toMatchObject({ left: { questions: 0, photos: 0 }, resetsAt: '2026-12-21T00:00:00.000Z' });
     expect(controller.getState().messages[0]).toMatchObject({ phase: 'failed', problem: 'daily_limit' });
@@ -222,7 +212,7 @@ describe('createChatController', () => {
       if (fail) return { ok: true, status: 200, text: async () => sse([{ type: 'error', code: 'photo_check_failed', left: null }]) };
       return { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Golden.' }, DONE]) };
     });
-    await controller.acceptNotice(context);
+    await controller.open(context);
     await controller.ask('Done?', { base64: 'PHOTO', thumbnail: null }, context);
     const failed = controller.getState().messages[0];
     expect(failed).toMatchObject({ phase: 'failed', problem: 'photo_check_failed' });
@@ -241,7 +231,7 @@ describe('createChatController', () => {
       if (body.action === 'vote') return json({ status: voteOk ? 'ok' : 'failed' }, voteOk ? 200 : 500);
       return opens(body) ?? { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Yes.' }, DONE]) };
     });
-    await controller.acceptNotice(context);
+    await controller.open(context);
     await controller.ask('One?', null, context);
     const id = controller.getState().messages[0].id;
 
@@ -259,7 +249,7 @@ describe('createChatController', () => {
       if (body.action === 'report') return json({ status: 'ok' });
       return opens(body) ?? { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Looks raw.' }, DONE]) };
     });
-    await controller.acceptNotice(context);
+    await controller.open(context);
     await controller.ask('Earlier question', null, context);
     await controller.ask('Is it done?', { base64: 'PHOTO', thumbnail: null }, context);
     const id = controller.getState().messages[1].id;
@@ -276,7 +266,7 @@ describe('createChatController', () => {
 
   it('Start over clears the conversation here and on the device', async () => {
     const controller = controllerWith((body) => opens(body) ?? { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Yes.' }, DONE]) });
-    await controller.acceptNotice(context);
+    await controller.open(context);
     await controller.ask('One?', null, context);
     expect([...storage.data.keys()].some((key) => key.startsWith('pinch:chat:v1:'))).toBe(true);
     await controller.startOver();
@@ -286,7 +276,7 @@ describe('createChatController', () => {
 
   it('says so when Pinchat is not on for this cook', async () => {
     const controller = controllerWith(() => json({ status: 'failed', code: 'not_enabled' }, 404));
-    await controller.acceptNotice(context);
+    await controller.open(context);
     expect(controller.getState().blocked).toBe('not_enabled');
   });
 });

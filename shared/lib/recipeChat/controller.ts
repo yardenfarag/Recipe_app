@@ -8,14 +8,12 @@
 import { newId as randomId } from '../newId';
 import { askChat, type ChatFetch, type ChatRefusal, type OnRecipe, openChat, reportAnswer, voteOnAnswer } from './api';
 import { chatHistory, type ChatMessage, isBusy, leftAfter, newChatMessage, withChatEvent, withStreamEnded } from './conversation';
-import { type ChatStorage, hasSeenChatNotice, loadConversation, markChatNoticeSeen, saveConversation, sweepConversations } from './store';
+import { type ChatStorage, loadConversation, saveConversation, sweepConversations } from './store';
 import type { ChatLeft, RecipeRef } from './types';
 
 export type ChatState = {
   /** The conversation kept on the device has been read. Until then the panel shows its outline. */
   ready: boolean;
-  /** The cook has read "Before you ask" on this device. Nothing is sent to an AI before that. */
-  noticeSeen: boolean;
   messages: ChatMessage[];
   /** Questions left today. Undefined until the server has said; null for no limit. */
   left: ChatLeft | undefined;
@@ -37,9 +35,8 @@ export type AskOutcome = 'sent' | 'dropped' | 'busy';
 export interface ChatController {
   getState(): ChatState;
   subscribe(listener: () => void): () => void;
-  /** The panel opened: read the kept conversation, then (once the notice was read) ask the server what is left. */
+  /** The panel opened: read the kept conversation, then ask the server what is left and for questions to try. */
   open(context: OnRecipe): Promise<void>;
-  acceptNotice(context: OnRecipe): Promise<void>;
   ask(question: string, photo: ChatPhotoInput | null, context: AskContext): Promise<AskOutcome>;
   /** Stops the answer being written. What was already said stays. */
   stop(): void;
@@ -71,7 +68,7 @@ export function createChatController(options: {
   const newId = options.newId ?? randomId;
   const silenceMs = options.silenceMs ?? SILENCE_MS;
 
-  let state: ChatState = { ready: false, noticeSeen: false, messages: [], left: undefined, suggestions: null, blocked: null, resetsAt: null };
+  let state: ChatState = { ready: false, messages: [], left: undefined, suggestions: null, blocked: null, resetsAt: null };
   const listeners = new Set<() => void>();
   const photos = new Map<string, string>();
   let running: { id: string; abort: AbortController; stopped: boolean } | null = null;
@@ -170,17 +167,11 @@ export function createChatController(options: {
     open(context) {
       opening ??= (async () => {
         await sweepConversations(storage, now());
-        const [messages, noticeSeen] = await Promise.all([loadConversation(storage, userId, recipe, now()), hasSeenChatNotice(storage, userId)]);
+        const messages = await loadConversation(storage, userId, recipe, now());
         // A question asked while this was read stays in front.
-        set({ ready: true, noticeSeen, messages: state.messages.length > 0 ? state.messages : messages });
+        set({ ready: true, messages: state.messages.length > 0 ? state.messages : messages });
       })();
-      return opening.then(() => (state.noticeSeen ? greet(context) : undefined));
-    },
-
-    async acceptNotice(context) {
-      set({ noticeSeen: true });
-      await markChatNoticeSeen(storage, userId);
-      await greet(context);
+      return opening.then(() => greet(context));
     },
 
     ask(question, photo, context) {

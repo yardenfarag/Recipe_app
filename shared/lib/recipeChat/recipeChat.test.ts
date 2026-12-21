@@ -21,9 +21,7 @@ import {
   type ChatStorage,
   clearConversations,
   conversationKey,
-  hasSeenChatNotice,
   loadConversation,
-  markChatNoticeSeen,
   saveConversation,
   sweepConversations,
 } from './store';
@@ -308,17 +306,22 @@ describe('the conversation kept on the device', () => {
     expect([...storage.data.keys()].sort()).toEqual([conversationKey('u1', other), 'theme'].sort());
   });
 
-  it('signing out removes every conversation but not the notice or other keys', async () => {
+  it('signing out removes every conversation but no other key', async () => {
     const storage = memoryStorage();
     await saveConversation(storage, 'u1', recipe, [answered()], NOW);
     await saveConversation(storage, 'u2', recipe, [answered()], NOW);
-    await markChatNoticeSeen(storage, 'u1');
     storage.data.set('theme', 'dark');
     await clearConversations(storage);
     expect(await loadConversation(storage, 'u1', recipe, NOW)).toEqual([]);
-    expect(await hasSeenChatNotice(storage, 'u1')).toBe(true);
-    expect(await hasSeenChatNotice(storage, 'u2')).toBe(false);
     expect(storage.data.get('theme')).toBe('dark');
+  });
+
+  it('tidies away the flag of the old "Before you ask" page', async () => {
+    const storage = memoryStorage();
+    storage.data.set('pinch:chat-notice:v1:u1', '1');
+    storage.data.set('theme', 'dark');
+    await sweepConversations(storage, NOW);
+    expect([...storage.data.keys()]).toEqual(['theme']);
   });
 
   it('a storage that throws is an empty one', async () => {
@@ -340,7 +343,6 @@ describe('the conversation kept on the device', () => {
     await expect(loadConversation(broken, 'u1', recipe, NOW)).resolves.toEqual([]);
     await expect(clearConversations(broken)).resolves.toBeUndefined();
     await expect(sweepConversations(broken, NOW)).resolves.toBeUndefined();
-    await expect(hasSeenChatNotice(broken, 'u1')).resolves.toBe(false);
   });
 });
 

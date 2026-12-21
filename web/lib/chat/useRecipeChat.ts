@@ -12,7 +12,7 @@ import { getSupabase } from "@/lib/supabase";
 
 const browserFetch: ChatFetch = (url, init) => fetch(url, init);
 
-const EMPTY: ChatState = { ready: false, noticeSeen: false, messages: [], left: undefined, suggestions: null, blocked: null, resetsAt: null };
+const EMPTY: ChatState = { ready: false, messages: [], left: undefined, suggestions: null, blocked: null, resetsAt: null };
 const noSubscribe = () => () => undefined;
 const empty = () => EMPTY;
 

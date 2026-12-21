@@ -76,7 +76,7 @@ describe('useRecipeChat', () => {
     await act(async () => {
       await result.current?.chat.open({ recipe, language: 'en', view: null });
     });
-    expect(result.current?.state).toMatchObject({ ready: true, noticeSeen: false, messages: [] });
+    expect(result.current?.state).toMatchObject({ ready: true, messages: [] });
     expect(h.storage.has(conversationKey('user-1', recipe))).toBe(false);
   });
 

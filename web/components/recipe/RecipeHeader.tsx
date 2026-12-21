@@ -443,31 +443,49 @@ export function RecipeHeader({
           {actions && cooked ? <YourPhoto photo={actions.cookPhoto} /> : null}
 
           {cook?.onCookMode || extraActions || actions || onAskChat || (cook?.video && !hasPicture) ? (
-            <div data-testid="cook-bar" className="mt-auto flex flex-wrap gap-2.5 pt-1 empty:hidden">
+            // Start cooking, I cooked this, Ask: one row beside the picture. The row measures itself (`@container`):
+            // while it is narrow the buttons lose padding and "Ask Pinchat" is "Ask". Where they still don't fit (a
+            // small laptop, Russian), "Start cooking" keeps the first row and the other two share the second: they
+            // are one group, which wraps whole, and "Start cooking" takes the room left over when it doesn't.
+            <div data-testid="cook-bar" className="@container mt-auto flex flex-wrap gap-2 pt-1 empty:hidden @xl:gap-2.5">
               {extraActions}
               {cook?.onCookMode ? (
                 <StartCookingButton
                   onCookMode={cook.onCookMode}
                   emphasis={extraActions ? "quiet" : "primary"}
                   // On the phone's own recipe page "Start cooking" is fixed to the bottom of the screen instead.
-                  className={cn("flex-[1_1_12rem]", immersive && "max-md:hidden")}
+                  className={cn(
+                    "flex-[999_1_auto] @max-md:px-3.5 @max-md:text-[15px] @max-xl:gap-2 @max-xl:px-4 @max-xl:text-base @xl:flex-[999_1_12rem]",
+                    immersive && "max-md:hidden",
+                  )}
                 />
               ) : null}
               {cook?.video && !hasPicture ? (
                 <CookAlongButton video={cook.video} playerOpen={cook.playerOpen} playerId={cook.playerId} onTogglePlayer={cook.onTogglePlayer} variant="inline" />
               ) : null}
-              {onAskChat ? (
-                <AskChatButton
-                  onClick={onAskChat}
-                  // On the phone's own recipe page it sits in the bar fixed to the bottom, beside "Start cooking".
-                  className={cn("text-[15px] max-md:flex-1", immersive && "max-md:hidden")}
-                />
-              ) : null}
-              {actions ? (
-                <Button variant="outline" size="lg" trackId="recipe.cooked.toggle" onClick={() => actions.markCooked("recipe")} className="text-[15px] max-md:flex-1">
-                  <ChefHat aria-hidden className="h-[18px] w-[18px] text-primary-text" />
-                  {cooked ? t("recipe.cookedAgain") : t("recipe.cookedAction")}
-                </Button>
+              {actions || onAskChat ? (
+                <div className={cn("flex flex-auto gap-2 @xl:gap-2.5", immersive && !actions && "max-md:hidden")}>
+                  {actions ? (
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      trackId="recipe.cooked.toggle"
+                      onClick={() => actions.markCooked("recipe")}
+                      className="flex-1 text-[15px] @max-md:px-3 @max-xl:gap-1.5 @max-xl:px-3.5"
+                    >
+                      <ChefHat aria-hidden className="h-[18px] w-[18px] text-primary-text" />
+                      {cooked ? t("recipe.cookedAgain") : t("recipe.cookedAction")}
+                    </Button>
+                  ) : null}
+                  {onAskChat ? (
+                    <AskChatButton
+                      short="tight"
+                      onClick={onAskChat}
+                      // On the phone's own recipe page it sits in the bar fixed to the bottom, beside "Start cooking".
+                      className={cn("flex-1 text-[15px] @max-md:pe-3 @max-xl:gap-2 @max-xl:ps-2 @max-xl:pe-3.5", immersive && "max-md:hidden")}
+                    />
+                  ) : null}
+                </div>
               ) : null}
             </div>
           ) : null}

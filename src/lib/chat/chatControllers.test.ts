@@ -153,13 +153,10 @@ describe('when the app opens', () => {
     const recent = conversationKey('user-1', { kind: 'hub', id: 'c1' });
     h.storage.set(old, kept(now - 25 * 60 * 60 * 1000));
     h.storage.set(recent, kept(now - 60 * 60 * 1000));
-    h.storage.set('pinch:chat-notice:v1:user-1', '1');
 
     sweepOldChats();
     await vi.waitFor(() => expect(h.storage.has(old)).toBe(false));
     expect(h.storage.has(recent)).toBe(true);
-    // Having read "Before you ask" is not a conversation.
-    expect(h.storage.get('pinch:chat-notice:v1:user-1')).toBe('1');
   });
 
   it('never writes a conversation back after sign-out cleared it', async () => {

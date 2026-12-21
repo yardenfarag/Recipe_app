@@ -47,11 +47,9 @@ const askButton = (page: Page) => page.getByRole("button", { name: "Ask Pinchat 
 const panel = (page: Page) => page.getByTestId("recipe-chat");
 const box = (page: Page) => panel(page).getByLabel("Your question for Pinchat");
 
-/** Opens the panel and reads the notice, as a first-time cook does. */
 async function openPanel(page: Page) {
   await askButton(page).first().click();
   await expect(panel(page)).toBeVisible();
-  await panel(page).getByRole("button", { name: "Got it" }).click();
   await expect(box(page)).toBeVisible();
 }
 
@@ -60,28 +58,74 @@ async function ask(page: Page, question: string) {
   await box(page).press("Enter");
 }
 
-test("the first open says what is sent before anything is, once", async ({ page }) => {
+test("it opens straight to the box, and says what is sent and kept when asked", async ({ page }) => {
   const { chat } = await openRecipe(page, { suggestions: ["Can I use oat milk?", "Can I freeze the batter?"] });
   // The mark's sparks twinkle (globals.css); a browser asked for less motion leaves them still.
   await expect(askButton(page).first().locator(".chat-spark").first()).toHaveCSS("animation-name", "chat-spark");
   await askButton(page).first().click();
-  await expect(panel(page).getByTestId("chat-notice")).toContainText("are sent to the AI services that write the answer");
-  await expect(panel(page).getByRole("link", { name: "Privacy Policy" })).toBeVisible();
-  // Nothing has gone to the function yet, and there is no box to type in.
-  expect(chat.calls).toHaveLength(0);
-  await expect(box(page)).toHaveCount(0);
-
-  await panel(page).getByRole("button", { name: "Got it" }).click();
+  // No page to read first: the box is ready and the questions to try are there.
+  await expect(box(page)).toBeFocused();
   await expect(panel(page).getByTestId("chat-suggestion")).toHaveText(["Can I use oat milk?", "Can I freeze the batter?"]);
   expect(chat.calls.map((call) => call.action)).toEqual(["open"]);
   expect(chat.calls[0].recipe).toMatchObject({ kind: "library" });
 
-  // Closed and opened again: straight to the conversation.
-  await page.keyboard.press("Escape");
-  await expect(panel(page)).toHaveCount(0);
-  await askButton(page).first().click();
-  await expect(panel(page).getByTestId("chat-notice")).toHaveCount(0);
-  await expect(box(page)).toBeFocused();
+  // What is sent, what is kept and that it can be wrong: behind the "About" button…
+  const about = page.getByRole("dialog", { name: "About Pinchat" });
+  await panel(page).getByRole("button", { name: "About Pinchat" }).click();
+  await expect(about.getByTestId("chat-about")).toContainText("are sent to the AI services that write the answer");
+  await expect(about.getByTestId("chat-about")).toContainText("stays on this device for 24 hours");
+  await expect(about.getByTestId("chat-about")).toContainText("Pinchat can be wrong");
+  await expect(about.getByRole("link", { name: "Privacy Policy" })).toBeVisible();
+  await about.getByRole("button", { name: "Got it" }).click();
+  await expect(about).toHaveCount(0);
+  // Focus goes back to the button that opened it.
+  await expect(panel(page).getByRole("button", { name: "About Pinchat" })).toBeFocused();
+  // …and behind "What gets sent?", beside the line about what is kept. The panel stays open under both.
+  await panel(page).getByRole("button", { name: "What gets sent?" }).click();
+  await expect(about.getByTestId("chat-about")).toBeVisible();
+  await about.getByRole("button", { name: "Close" }).click();
+  await expect(about).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+});
+
+test("beside the picture, Start cooking, I cooked this and Ask share a row in that order, and wrap tidily when they can't", async ({ page }) => {
+  await stubChat(page, {});
+  const picture = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="hsl(12 70% 55%)"/></svg>')}`;
+  const [id] = await resetLibrary([{ ...PANCAKES, image_url: picture }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app/auth?mode=signin");
+  await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
+  await expect(page.locator("#main h1:visible")).toBeVisible();
+  await page.goto(`/app/recipe/${id}`);
+
+  const bar = page.getByTestId("cook-bar").filter({ visible: true });
+  const boxes = async () => {
+    const all = await Promise.all(
+      [bar.getByRole("button", { name: "Start cooking" }), bar.getByRole("button", { name: "I cooked this" }), bar.getByRole("button", { name: "Ask Pinchat about this recipe" })].map((button) =>
+        button.boundingBox(),
+      ),
+    );
+    return all.map((box) => box ?? { x: 0, y: 0, width: 0, height: 0 });
+  };
+
+  // The row is narrow here, so the name is left off; the button is still called "Ask Pinchat about this recipe".
+  await expect(bar.getByRole("button")).toHaveText(["Start cooking", "I cooked this", "Ask"], { useInnerText: true });
+  await expect
+    .poll(async () => {
+      const [start, cooked, ask] = await boxes();
+      return start.y === cooked.y && cooked.y === ask.y && start.x < cooked.x && cooked.x < ask.x;
+    })
+    .toBe(true);
+
+  // A narrower window leaves no room for three: "Start cooking" keeps the first row, the other two share the second.
+  await page.setViewportSize({ width: 1150, height: 900 });
+  await expect
+    .poll(async () => {
+      const [start, cooked, ask] = await boxes();
+      const width = (await bar.boundingBox())?.width ?? 0;
+      return start.y < cooked.y && cooked.y === ask.y && cooked.x < ask.x && Math.abs(start.width - width) < 1 && Math.abs(cooked.width + ask.width + 8 - width) < 1 && Math.abs(cooked.width - ask.width) < 12;
+    })
+    .toBe(true);
 });
 
 test("a question gets an answer, a suggestion sends at once, and the conversation is still there after a reload", async ({ page }) => {
@@ -231,7 +275,6 @@ test("in cook mode it opens over the step, sends the step, and leaves the step a
   await expect(cookMode.getByTestId("cook-timer")).toHaveCount(1);
 
   await cookMode.getByRole("button", { name: "Ask Pinchat about this recipe" }).click();
-  await panel(page).getByRole("button", { name: "Got it" }).click();
   await expect(panel(page)).toContainText("Step 2 of 3");
   // Typing does not turn the steps: the arrow keys and Space belong to the box.
   await box(page).fill("Can I skip the rest");
@@ -285,7 +328,6 @@ test("a guest on a Hub recipe signs in and comes back to the open panel", async 
 
   await expect(page).toHaveURL(new RegExp(`/app/hub/${card.id}$`));
   await expect(panel(page)).toBeVisible();
-  await panel(page).getByRole("button", { name: "Got it" }).click();
   await expect.poll(() => chat.calls[0]).toMatchObject({ action: "open", recipe: { kind: "hub", id: card.id } });
 });
 
