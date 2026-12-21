@@ -34,6 +34,17 @@ export const SPEECH_VOICES: Record<ChatLanguage, string> = {
  */
 export const MAX_SPOKEN_CHARS = 900;
 
+/**
+ * A reading is counted by its length, in units of this many characters: a sentence is one or two, a whole answer
+ * three or four. So the day's limit is a limit on what is read, however it is cut up.
+ */
+export const SPOKEN_UNIT_CHARS = 100;
+
+/** How many units reading this text takes from the day's limit. */
+export function speechUnits(text: string): number {
+  return Math.max(1, Math.ceil([...text].length / SPOKEN_UNIT_CHARS));
+}
+
 /** Whether `answer` is the text the server sent for this ticket. A fixed text or a decline has no answer to read. */
 export async function isAnswerOf(ticket: Ticket, answer: string): Promise<boolean> {
   return ticket.outcome === 'answered' && answer.trim().length > 0 && (await fingerprint(answer)) === ticket.answer;

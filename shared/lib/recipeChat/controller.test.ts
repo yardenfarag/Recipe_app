@@ -122,6 +122,41 @@ describe('createChatController', () => {
     expect(later.getState().messages.map((item) => item.text)).toEqual(['Yes. Same amount.']);
   });
 
+  it('whoever asked can watch each sentence arrive, with its pass, before the answer is whole', async () => {
+    let stream!: ReturnType<typeof liveStream>;
+    const controller = controllerWith((body, signal) => opens(body) ?? (stream = liveStream(signal)).response);
+    await controller.open(context);
+    const watched: { type: string; text?: string; say?: string | null; id: string; phase: string }[] = [];
+    const asking = controller.ask('Can I use butter?', null, context, (event, id) => {
+      const message = controller.getState().messages.find((item) => item.id === id);
+      watched.push({ type: event.type, ...(event.type === 'text' ? { text: event.text, say: event.say } : {}), id, phase: message?.phase ?? 'gone' });
+    });
+    await flush();
+    stream.send([{ type: 'text', text: 'Yes. ', say: 'pass-1' }]);
+    await flush();
+    // The first sentence is known while the answer is still being written, and the message already shows it.
+    const id = controller.getState().messages[0]!.id;
+    expect(watched).toEqual([{ type: 'text', text: 'Yes. ', say: 'pass-1', id, phase: 'answering' }]);
+
+    stream.send([{ type: 'text', text: 'Same amount.' }, DONE]);
+    stream.end();
+    expect(await asking).toBe('sent');
+    expect(watched.map((event) => [event.type, event.say])).toEqual([['text', 'pass-1'], ['text', undefined], ['done', undefined]]);
+    // A pass is for now: it is not kept with the conversation.
+    expect([...storage.data.values()].join('')).not.toContain('pass-1');
+  });
+
+  it('a watcher that throws does not break the answer', async () => {
+    const controller = controllerWith((body) => opens(body) ?? { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Yes.' }, DONE]) });
+    await controller.open(context);
+    expect(
+      await controller.ask('Can I use butter?', null, context, () => {
+        throw new Error('watcher broke');
+      }),
+    ).toBe('sent');
+    expect(controller.getState().messages[0]).toMatchObject({ text: 'Yes.', phase: 'done' });
+  });
+
   it('sends earlier answers as history, and a photo only with its own question', async () => {
     const controller = controllerWith((body) => opens(body) ?? { ok: true, status: 200, text: async () => sse([{ type: 'text', text: 'Looks done.' }, DONE]) });
     await controller.open(context);

@@ -7,7 +7,8 @@ import { estimateSpeechCostUsd, streamSpeech } from '../llm/speech.ts';
 import { fingerprint, type Ticket } from './feedback.ts';
 import { parseChatRequest } from './request.ts';
 import { CHAT_LANGUAGES } from './safetyWords.ts';
-import { isAnswerOf, MAX_SPOKEN_CHARS, SPEECH_MODEL, SPEECH_VOICES, speechCostUsd, spokenText } from './speak.ts';
+import { CHAT_LIMITS } from './limits.ts';
+import { isAnswerOf, MAX_SPOKEN_CHARS, SPEECH_MODEL, SPEECH_VOICES, speechCostUsd, speechUnits, SPOKEN_UNIT_CHARS, spokenText } from './speak.ts';
 
 const TICKET = `${'a'.repeat(20)}.${'b'.repeat(60)}`;
 const ANSWER = 'Cut into the thickest part and look.\nNo pink left, and clear juices.';
@@ -156,4 +157,19 @@ Deno.test('streamSpeech gives up when the cook has already gone', async () => {
   } finally {
     restore();
   }
+});
+
+// ── The day's limit counts what is read ──
+
+Deno.test('a reading is counted by its length: a sentence is one or two units, a long answer more', () => {
+  assertEquals(SPOKEN_UNIT_CHARS, 100);
+  assertEquals(speechUnits('Yes.'), 1);
+  assertEquals(speechUnits('a'.repeat(100)), 1);
+  assertEquals(speechUnits('a'.repeat(101)), 2);
+  assertEquals(speechUnits('א'.repeat(272)), 3);
+  assertEquals(speechUnits('a'.repeat(MAX_SPOKEN_CHARS)), 9);
+  // Nothing is free.
+  assertEquals(speechUnits(''), 1);
+  // The whole day's limit is 8,000 characters, about 32 cents.
+  assertEquals(CHAT_LIMITS.spoken * SPOKEN_UNIT_CHARS, 8000);
 });

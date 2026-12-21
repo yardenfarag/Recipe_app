@@ -5,7 +5,7 @@ import { createTalk, type HearingEnd, type TalkAsked, type TalkHands } from './t
 /** Ears, an asker and a reader that do nothing until the test says what happened. */
 function harness(options: { quietMs?: number } = {}) {
   const ears: { language: string; heard: (words: string) => void; said: (words: string) => void; ended: (why: HearingEnd) => void; stopped: boolean }[] = [];
-  const asked: { question: string; resolve: (outcome: TalkAsked) => void; reject: (error: unknown) => void }[] = [];
+  const asked: { question: string; reading: () => void; resolve: (outcome: TalkAsked) => void; reject: (error: unknown) => void }[] = [];
   const reads: (() => void)[] = [];
   const hush = vi.fn();
   let time = 0;
@@ -18,7 +18,7 @@ function harness(options: { quietMs?: number } = {}) {
       };
     },
     language: 'en-US',
-    ask: (question) => new Promise((resolve, reject) => asked.push({ question, resolve, reject })),
+    ask: (question, reading) => new Promise((resolve, reject) => asked.push({ question, reading, resolve, reject })),
     read: (done) => reads.push(done),
     hush,
   };
@@ -65,6 +65,87 @@ describe('createTalk', () => {
     h.reads[0]!();
     expect(h.talk.getState()).toEqual({ phase: 'listening', heard: '', ended: null });
     expect(h.ears).toHaveLength(2);
+  });
+
+  it('the answer can start being read while it is still written, and the cook can cut in from then on', async () => {
+    const h = harness();
+    h.talk.start();
+    h.ear().said('can I use oat milk');
+    expect(h.talk.getState().phase).toBe('thinking');
+
+    // The first sentence is being read; the rest is not here yet.
+    h.asked[0]!.reading();
+    expect(h.talk.getState()).toEqual({ phase: 'speaking', heard: '', ended: null });
+    expect(h.ears).toHaveLength(1);
+    h.asked[0]!.reading();
+
+    // The whole answer is here: the reading goes on to its end, then it listens.
+    h.asked[0]!.resolve('answered');
+    await h.settle();
+    expect(h.talk.getState().phase).toBe('speaking');
+    expect(h.reads).toHaveLength(1);
+    h.reads[0]!();
+    expect(h.talk.getState().phase).toBe('listening');
+
+    // Next question: the cook cuts in on the first sentence, before the answer is whole.
+    h.ear().said('and how long');
+    h.asked[1]!.reading();
+    h.talk.cutIn();
+    expect(h.hush).toHaveBeenCalledTimes(1);
+    expect(h.talk.getState().phase).toBe('listening');
+    expect(h.ears).toHaveLength(3);
+    // The answer finishing later starts no reading and no second round of listening.
+    h.asked[1]!.resolve('answered');
+    await h.settle();
+    expect(h.reads).toHaveLength(1);
+    expect(h.ears).toHaveLength(3);
+    expect(h.talk.getState().phase).toBe('listening');
+  });
+
+  it('an answer that fails after its first sentence was read is hushed, and it turns off', async () => {
+    const h = harness();
+    h.talk.start();
+    h.ear().said('can I use oat milk');
+    h.asked[0]!.reading();
+    h.asked[0]!.resolve('not_answered');
+    await h.settle();
+    expect(h.hush).toHaveBeenCalledTimes(1);
+    expect(h.talk.getState()).toEqual({ phase: 'off', heard: '', ended: 'not_answered' });
+    expect(h.reads).toHaveLength(0);
+  });
+
+  it('a reading reported by an old round changes nothing', async () => {
+    const h = harness();
+    h.talk.start();
+    h.ear().said('one');
+    h.talk.stop();
+    h.asked[0]!.reading();
+    expect(h.talk.getState().phase).toBe('off');
+  });
+
+  it('listens afresh in the new language when it changes while listening, and only then', async () => {
+    const h = harness();
+    // Off: nothing to restart.
+    h.talk.listenAgain();
+    expect(h.ears).toHaveLength(0);
+
+    h.talk.start();
+    h.ear().heard('shalom');
+    h.speak('he-IL');
+    h.talk.listenAgain();
+    expect(h.ears).toHaveLength(2);
+    expect(h.ears[0]!.stopped).toBe(true);
+    expect(h.ear().language).toBe('he-IL');
+    expect(h.talk.getState()).toEqual({ phase: 'listening', heard: '', ended: null });
+    // What the old ear reports afterwards is ignored.
+    h.ears[0]!.said('ignored');
+    expect(h.asked).toHaveLength(0);
+
+    // While it thinks or reads, the change waits for the next time it listens.
+    h.ear().said('אפשר');
+    h.talk.listenAgain();
+    expect(h.ears).toHaveLength(2);
+    expect(h.talk.getState().phase).toBe('thinking');
   });
 
   it('tells its listeners only when something changed', () => {

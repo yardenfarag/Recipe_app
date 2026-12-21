@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
-import { answer, fixed, stubChat, TICKET, type ChatStub } from "./chatSeed";
+import { answer, DONE, fixed, liveAnswers, pass, stubChat, TICKET, type ChatStub } from "./chatSeed";
 import { signInWithPassword } from "./helpers";
 import { clips, clipStops, ears, finishClip, finishSpeaking, hear, hearingError, speechCancels, spoken, stubSpeech } from "./speechStub";
 import { TEST_USER } from "./testUser";
@@ -217,6 +217,163 @@ test("in conversation mode the answer is read in Pinchat's own voice, and it lis
   await bar(page).getByRole("button", { name: "Stop reading and listen" }).click();
   await expect(bar(page)).toHaveAttribute("data-phase", "listening");
   expect(await clipStops(page)).toBe(1);
+});
+
+test("in conversation mode each sentence is fetched with its own pass and read in turn, then it listens again", async ({ page }) => {
+  const sentences = ["Yes, oat milk works here.", "Use the same amount.", "Unsweetened is best."];
+  const chat = await openPanel(page, { voice: "clip", replies: [answer(sentences, { passes: true })] });
+
+  await mic(page).click();
+  await hear(page, "Can I use oat milk");
+  await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  await expect.poll(() => clips(page)).toBe(1);
+  // One request per sentence, each with the pass that came with it. Never the whole answer on its ticket.
+  await expect.poll(() => chat.speaks().length).toBe(3);
+  expect(chat.speaks()).toEqual(sentences.map((text, index) => ({ action: "speak", ticket: pass(index), answer: text, language: "en" })));
+  expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(0);
+
+  // They are read one after another; it listens again only after the last.
+  await finishClip(page);
+  await expect.poll(() => clips(page)).toBe(2);
+  await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  await finishClip(page);
+  await expect.poll(() => clips(page)).toBe(3);
+  await finishClip(page);
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  expect(await spoken(page)).toEqual([]);
+
+  // The next question is read the same way: its own sentences, its own requests.
+  await hear(page, "And with almond milk");
+  await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  await expect.poll(() => clips(page)).toBe(4);
+  await expect.poll(() => chat.speaks().length).toBe(6);
+  await finishClip(page);
+  await finishClip(page);
+  await expect.poll(() => clips(page)).toBe(6);
+  await finishClip(page);
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+
+  // Heard again from its speaker button: the clips are still here, so the server is not asked again.
+  await bar(page).getByRole("button", { name: "Stop talking to Pinchat" }).click();
+  await readButton(page).first().click();
+  await expect.poll(() => clips(page)).toBe(7);
+  expect(chat.speaks()).toHaveLength(6);
+  expect(await spoken(page)).toEqual([]);
+});
+
+test("the first sentence is read while the rest of the answer is still being written", async ({ page }) => {
+  const live = await liveAnswers(page);
+  const chat = await openPanel(page, { voice: "clip" });
+  const sentence = (text: string, index: number) => ({ type: "text", text: `${text} `, say: pass(index) });
+
+  await mic(page).click();
+  await hear(page, "Can I use oat milk");
+  await expect(bar(page)).toHaveAttribute("data-phase", "thinking");
+
+  // One sentence has arrived, and nothing after it: it is already being read.
+  await live.send([sentence("Yes, oat milk works here.", 0)]);
+  await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  await expect.poll(() => clips(page)).toBe(1);
+  expect(chat.speaks()).toEqual([{ action: "speak", ticket: pass(0), answer: "Yes, oat milk works here.", language: "en" }]);
+
+  // The next sentence's sound is fetched while the first is read, and waits its turn.
+  await live.send([sentence("Use the same amount.", 1)]);
+  await expect.poll(() => chat.speaks().length).toBe(2);
+  expect(await clips(page)).toBe(1);
+  await finishClip(page);
+  await expect.poll(() => clips(page)).toBe(2);
+
+  // Read to the end of what has arrived, but the answer is not whole: it waits, and does not listen yet.
+  await finishClip(page);
+  await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(0);
+  await live.send([sentence("Unsweetened is best.", 2)]);
+  await expect.poll(() => clips(page)).toBe(3);
+  await live.send([DONE]);
+  await live.end();
+  await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  await finishClip(page);
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+
+  // The second question is read early too. The cook cuts in on its first sentence, while the rest is still written.
+  await hear(page, "And almond milk");
+  await live.send([sentence("Almond milk works too.", 0)]);
+  await expect.poll(() => clips(page)).toBe(4);
+  await bar(page).getByRole("button", { name: "Stop reading and listen" }).click();
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  expect(await clipStops(page)).toBe(1);
+  // A question asked while that answer is still being written waits for its text to finish, then goes out.
+  await hear(page, "And soy milk");
+  await expect(bar(page)).toHaveAttribute("data-phase", "thinking");
+  await expect(panel(page).getByTestId("chat-turn")).toHaveCount(2);
+  // The rest of the cut answer arrives as text and is not read.
+  await live.send([sentence("It is a little thinner.", 1), DONE]);
+  await live.end();
+  await expect(panel(page).getByTestId("chat-turn")).toHaveCount(3);
+  await expect(panel(page).getByTestId("chat-answer-text").nth(1)).toHaveText("Almond milk works too. It is a little thinner.");
+  expect(await clips(page)).toBe(4);
+  await live.send([sentence("Soy milk is the closest.", 0), DONE]);
+  await live.end();
+  await expect.poll(() => clips(page)).toBe(5);
+  await finishClip(page);
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  // The device's own voice never spoke.
+  expect(await spoken(page)).toEqual([]);
+});
+
+test("a typed question's answer is read sentence by sentence from its speaker button", async ({ page }) => {
+  const chat = await openPanel(page, { voice: "clip", replies: [answer(["Yes, oat milk works here.", "Use the same amount."], { passes: true })] });
+
+  await ask(page, "Can I use oat milk?");
+  await expect(panel(page).getByTestId("chat-answer-text")).toHaveText("Yes, oat milk works here. Use the same amount.");
+  // Nothing is read, and nothing is asked of the voice, until the cook taps.
+  expect(chat.speaks()).toHaveLength(0);
+  await readButton(page).click();
+  await expect.poll(() => clips(page)).toBe(1);
+  await expect.poll(() => chat.speaks().map((call) => call.ticket)).toEqual([pass(0), pass(1)]);
+  await finishClip(page);
+  await expect.poll(() => clips(page)).toBe(2);
+  await expect(stopButton(page)).toBeVisible();
+  await finishClip(page);
+  await expect(readButton(page)).toBeVisible();
+  await expect(stopButton(page)).toHaveCount(0);
+});
+
+test("the cook chooses the language it listens in, and the choice is kept on the device", async ({ page }) => {
+  await openPanel(page, { voice: "clip", replies: [answer(["כן, אפשר."], { passes: true })] });
+
+  await mic(page).click();
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  const choice = bar(page).getByLabel("Language to listen in");
+  // It starts in the app's language.
+  await expect(choice).toHaveValue("en");
+  expect((await ears(page)).at(-1)).toEqual({ lang: "en-US", state: "listening" });
+
+  // Hebrew: it listens afresh, in Hebrew, at once.
+  await choice.selectOption("he");
+  await expect.poll(async () => (await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
+  expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(1);
+  await hear(page, "אפשר להשתמש בחלב שיבולת שועל");
+  await expect(panel(page).getByTestId("chat-turn")).toHaveCount(1);
+  await expect.poll(() => clips(page)).toBe(1);
+  await finishClip(page);
+  await expect.poll(async () => (await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
+
+  // The next visit remembers it.
+  await page.reload();
+  await page.getByRole("button", { name: "Ask Pinchat about this recipe" }).filter({ visible: true }).first().click();
+  await mic(page).click();
+  await expect(bar(page).getByLabel("Language to listen in")).toHaveValue("he");
+  await expect.poll(async () => (await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
+});
+
+test("until the cook chooses, it listens in the language of their last question", async ({ page }) => {
+  await openPanel(page, { replies: [answer(["כן, אפשר."])] });
+  await ask(page, "אפשר להשתמש בחלב שיבולת שועל?");
+  await expect(panel(page).getByTestId("chat-answer-text")).toHaveText("כן, אפשר.");
+  await mic(page).click();
+  await expect(bar(page).getByLabel("Language to listen in")).toHaveValue("he");
+  expect((await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
 });
 
 test("a browser that can't listen has no microphone button and no word about talking", async ({ page }) => {

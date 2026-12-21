@@ -3126,6 +3126,7 @@ export default {
     "talkCutIn": "Dejar de leer y escuchar",
     "talkEnd": "Terminar",
     "talkEndLong": "Dejar de hablar con {{name}}",
+    "talkLanguage": "Idioma en el que escucha",
     "talkNoMic": "No se ha podido usar tu micrófono. Comprueba que está conectado y permitido para este sitio, e inténtalo de nuevo.",
     "talkQuiet": "Hubo silencio, así que {{name}} dejó de escuchar.",
     "noticeTalk": "Cuando hablas con {{name}}, tu navegador convierte tu voz en texto, y para ello puede enviar el sonido a su fabricante (Google, Apple o Microsoft). Pinch solo recibe el texto.",

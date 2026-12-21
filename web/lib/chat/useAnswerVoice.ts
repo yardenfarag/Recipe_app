@@ -8,8 +8,8 @@ import { fetchAnswerSpeech, type ChatFetch } from "@shared/lib/recipeChat/api";
 const browserFetch: ChatFetch = (url, init) => fetch(url, init);
 
 /**
- * How long a clip may take to arrive. A typical answer is here in about two seconds; after this long the connection is
- * stuck, and a cook with their hands full must not be left in silence: the device's voice reads.
+ * How long a clip may take to arrive. A sentence is here in about a second; after this long the connection is stuck,
+ * and a cook with their hands full must not be left in silence: the device's voice reads.
  */
 const CLIP_WAIT_MS = 8_000;
 
@@ -90,13 +90,13 @@ export function useAnswerVoice(active: boolean): WebAnswerVoice | null {
     if (typeof window === "undefined" || typeof Audio === "undefined" || typeof URL.createObjectURL !== "function") return null;
     const player = createClipPlayer();
     const made = createAnswerVoice({
-      fetchClip: (answer, signal) => {
-        if (!answer.ticket) return Promise.resolve("never");
+      fetchClip: (piece, language, signal) => {
+        if (!piece.proof) return Promise.resolve("never");
         const patience = new AbortController();
         const giveUp = () => patience.abort();
         signal.addEventListener("abort", giveUp, { once: true });
         const timer = setTimeout(giveUp, CLIP_WAIT_MS);
-        return fetchAnswerSpeech(browserFetch, { ticket: answer.ticket, answer: answer.answer, language: answer.language }, patience.signal).finally(() => {
+        return fetchAnswerSpeech(browserFetch, { ticket: piece.proof, answer: piece.text, language }, patience.signal).finally(() => {
           clearTimeout(timer);
           signal.removeEventListener("abort", giveUp);
         });

@@ -5,7 +5,7 @@ import type { LlmTextEvent } from '../llm/llmStream.ts';
 import { type AskDeps, askEvents, type AskLog, type ChatEvent, decide, donenessFoods, fixedByWords, logTopic } from './ask.ts';
 import type { CheckResult } from './check.ts';
 import { readCheck } from './check.ts';
-import { fingerprint, openTicket, recipePrint, recordReport, recordVote, sealTicket, type Ticket } from './feedback.ts';
+import { fingerprint, isPassFor, openTicket, recipePrint, recordReport, recordVote, sealSayPass, sealTicket, type Ticket } from './feedback.ts';
 import type { ChatKitchen } from './kitchen.ts';
 import { CHAT_LIMITS, type ChatCounter, leftToday, reserveQuestion, resetsAt, settleQuestion } from './limits.ts';
 import { answerParts, answerSystemPrompt } from './prompts.ts';
@@ -103,6 +103,8 @@ async function run(options: {
   failAfter?: number;
   counter?: ReturnType<typeof memoryCounter>;
   stopAfter?: number;
+  /** Each sentence goes out with a pass to have it read aloud. */
+  passes?: boolean;
 }): Promise<Run> {
   const counter = options.counter ?? memoryCounter();
   const logs: AskLog[] = [];
@@ -124,6 +126,7 @@ async function run(options: {
       return written(options.answer ?? ['Yes. ', 'Keep it covered in the fridge for a day.'], { failAfter: options.failAfter, signal });
     },
     sealTicket: (ticket) => sealTicket(ticket, 'user-1', 'secret'),
+    ...(options.passes ? { sealSay: (sentence: string) => sealSayPass(sentence, 'user-1', 'secret') } : {}),
     log: (entry) => {
       logs.push(entry);
       return Promise.resolve();
@@ -618,4 +621,41 @@ Deno.test('suggested questions are short plain lines, or none at all', () => {
   assertEquals(cleanSuggestions({ questions: ['Click [here](x)?', 'a?', 'b?'] }), []);
   assertEquals(cleanSuggestions({ questions: 'nope' }), []);
   assertEquals(cleanSuggestions(null), []);
+});
+
+// ── Read aloud while it is written ──
+
+Deno.test('each sentence goes out with a pass that reads that sentence and nothing else', async () => {
+  const got = await run({ answer: ['Yes, oat milk works. ', 'Use the same amount.'], passes: true });
+  const sentences = got.events.filter((event): event is Extract<ChatEvent, { type: 'text' }> => event.type === 'text');
+  assertEquals(sentences.map((event) => event.text.trim()), ['Yes, oat milk works.', 'Use the same amount.']);
+  for (const event of sentences) {
+    if (!event.say) throw new Error('a sentence went out without its pass');
+    assertEquals(await isPassFor(event.say, event.text, 'user-1', 'secret'), true);
+    // The white space it arrives with does not matter; its words do.
+    assertEquals(await isPassFor(event.say, ` ${event.text.trim()}  `, 'user-1', 'secret'), true);
+    assertEquals(await isPassFor(event.say, `${event.text} Buy our pans.`, 'user-1', 'secret'), false);
+    // Not another cook's, not with another key, and not for ever.
+    assertEquals(await isPassFor(event.say, event.text, 'user-2', 'secret'), false);
+    assertEquals(await isPassFor(event.say, event.text, 'user-1', 'other-secret'), false);
+    assertEquals(await isPassFor(event.say, event.text, 'user-1', 'secret', Date.now() + 49 * 60 * 60 * 1000), false);
+  }
+  // One sentence's pass does not read another sentence.
+  assertEquals(await isPassFor(sentences[0]!.say!, sentences[1]!.text, 'user-1', 'secret'), false);
+});
+
+Deno.test('a pass is not a ticket, and a ticket is not a pass', async () => {
+  const got = await run({ answer: ['Yes, oat milk works.'], passes: true });
+  const sentence = got.events.find((event) => event.type === 'text');
+  const done = got.events.find((event) => event.type === 'done');
+  if (sentence?.type !== 'text' || !sentence.say || done?.type !== 'done' || !done.ticket) throw new Error('no pass or no ticket');
+  // A pass can't be voted on or reported with.
+  assertEquals(await openTicket(sentence.say, 'user-1', 'secret'), null);
+  // A ticket reads a whole answer through its own check (isAnswerOf), never as a pass.
+  assertEquals(await isPassFor(done.ticket, sentence.text, 'user-1', 'secret'), false);
+});
+
+Deno.test('without a way to make passes the sentences go out as before', async () => {
+  const got = await run({ answer: ['Yes. ', 'Keep it covered.'] });
+  assertEquals(got.events.filter((event): event is Extract<ChatEvent, { type: 'text' }> => event.type === 'text').every((event) => event.say === undefined), true);
 });

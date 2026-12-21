@@ -42,8 +42,11 @@ import { SentenceBuffer } from './sentences.ts';
 export type FixedText = FixedTopic | 'off_topic' | 'photo_not_cooking' | 'photo_unclear';
 
 export type ChatEvent =
-  /** One checked sentence, with the white space after it. The app adds it to the answer. */
-  | { type: 'text'; text: string }
+  /**
+   * One checked sentence, with the white space after it. The app adds it to the answer. `say` is its pass: with it
+   * the app can have this sentence read aloud at once, while the rest is still being written.
+   */
+  | { type: 'text'; text: string; say?: string }
   /** The answer names a food on the cook's avoid list. Only what is new since the last such event. */
   | { type: 'warning'; kind: 'avoid'; allergens: AllergenKey[]; items: string[]; dislikes: string[] }
   | { type: 'warning'; kind: 'pet'; pet: PetKey; foods: PetFoodKey[] }
@@ -66,6 +69,8 @@ export interface AskDeps {
   check(input: CheckInput, signal: AbortSignal): Promise<CheckResult>;
   answer(options: { systemPrompt: string; parts: ReturnType<typeof answerParts>; photo: boolean; signal: AbortSignal }): AsyncIterable<LlmTextEvent>;
   sealTicket(ticket: Ticket): Promise<string>;
+  /** A pass to have one sentence read aloud (feedback.ts). Left out where nothing is read aloud. */
+  sealSay?(sentence: string): Promise<string>;
   log(entry: AskLog): Promise<unknown>;
   now(): number;
   newId(): string;
@@ -371,6 +376,17 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
 
     const buffer = new SentenceBuffer();
     const events: ChatEvent[] = [];
+    /** What is ready goes out. A sentence gets its pass on the way; without one it is simply not read early. */
+    const out = async function* (): AsyncGenerator<ChatEvent> {
+      for (const event of events.splice(0)) {
+        if (event.type !== 'text' || !deps.sealSay || !event.text.trim()) {
+          yield event;
+          continue;
+        }
+        const say = await deps.sealSay(event.text).catch(() => null);
+        yield say ? { ...event, say } : event;
+      }
+    };
     const take = (sentence: string) => {
       const found = checkSentence(sentence, context);
       if (found.dropped) {
@@ -404,7 +420,7 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
 
     let failed = false;
     for (const sentence of buffer.push(head.text)) take(sentence);
-    yield* events.splice(0);
+    yield* out();
     if (head.ended) end(head.ended);
     else {
       try {
@@ -416,7 +432,7 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
             break;
           }
           for (const sentence of buffer.push(value.text)) take(sentence);
-          yield* events.splice(0);
+          yield* out();
           if (gone.aborted) return;
         }
       } catch {
@@ -427,7 +443,7 @@ export async function* askEvents(input: AskInput, deps: AskDeps, gone: AbortSign
     if (!failed) {
       const rest = buffer.flush();
       if (rest) take(rest);
-      yield* events.splice(0);
+      yield* out();
     }
 
     // A broken answer isn't one, however much of it went out. Neither is one with nothing left after the checks,

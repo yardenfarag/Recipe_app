@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowUp, AudioLines, CloudUpload, ImagePlus, Info, Lock, Mic, RotateCcw, Square, TriangleAlert, Volume2, X } from "lucide-react";
+import { ArrowUp, AudioLines, ChevronDown, CloudUpload, ImagePlus, Info, Lock, Mic, RotateCcw, Square, TriangleAlert, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ASSISTANT_NAME } from "@shared/constants/assistant";
+import { APP_LANGUAGES } from "@shared/lib/appLanguages";
 import { speechLanguageTag, voiceAvailability } from "@shared/lib/readAloud";
-import type { AskContext, ChatPhotoInput } from "@shared/lib/recipeChat/controller";
+import type { Reading, SpokenPiece } from "@shared/lib/recipeChat/answerVoice";
+import type { AskContext, ChatPhotoInput, ChatWatch } from "@shared/lib/recipeChat/controller";
 import { answerLanguage, canAddPhoto, isBusy, leftNotice, nextChatReset, type ChatMessage } from "@shared/lib/recipeChat/conversation";
 import { fixedText } from "@shared/lib/recipeChat/fixedTexts";
 import {
@@ -31,6 +33,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Sheet, SheetContent } from "@/components/ui/Sheet";
 import { Skeleton, SkeletonGroup } from "@/components/ui/Skeleton";
 import { prepareChatPhoto } from "@/lib/chat/chatPhoto";
+import { keepListenLanguage, keptListenLanguage } from "@/lib/chat/listenLanguage";
 import { useRecipeChat } from "@/lib/chat/useRecipeChat";
 import { useAnswerVoice } from "@/lib/chat/useAnswerVoice";
 import { useTalk } from "@/lib/chat/useTalk";
@@ -71,7 +74,7 @@ function clockTime(at: Date, language: string): string | null {
  * while it is empty. What is sent and kept is one tap away, behind the "About" button and "What gets sent?".
  *
  * The microphone in the box turns on conversation mode, where the browser can listen: the cook asks out loud, the
- * answer is read out, and it listens again (shared/lib/recipeChat/talk.ts).
+ * answer is read out sentence by sentence as it is written, and it listens again (shared/lib/recipeChat/talk.ts).
  */
 export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view, servings, step }: RecipeChatPanelProps) {
   const { t } = useTranslation();
@@ -172,6 +175,18 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
     [toEnd],
   );
 
+  // ── The sentences of each answer, as they arrived ────────────────────────────────────────────
+  // Each has a pass from the server, which lets Pinchat's voice read it before the answer is whole. They are held for
+  // this visit only: after a reload an answer is read whole, on its ticket.
+  const sentences = useRef(new Map<string, SpokenPiece[]>());
+  const keepSentence = (event: Parameters<ChatWatch>[0], messageId: string): SpokenPiece | null => {
+    if (event.type !== "text" || !event.text.trim()) return null;
+    const arrived = sentences.current.get(messageId) ?? [];
+    const piece: SpokenPiece = { key: `${messageId}:${arrived.length}`, proof: event.say ?? null, text: event.text.trim() };
+    sentences.current.set(messageId, [...arrived, piece]);
+    return piece;
+  };
+
   const send = async (question: string) => {
     if (!chat || busy) return;
     const asked = question.trim();
@@ -181,7 +196,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
     setPhoto(null);
     setPhotoError(false);
     stick.current = true;
-    const outcome = await chat.ask(asked, sentPhoto, context);
+    const outcome = await chat.ask(asked, sentPhoto, context, (event, messageId) => void keepSentence(event, messageId));
     // Stopped before a word came: the question is back in the box, to change or send again.
     if (outcome === "dropped") {
       setText((current) => current || asked);
@@ -229,36 +244,61 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
     const words = [message.fixed ? fixedText(message.fixed.topic, message.fixed.language) : "", message.text].filter(Boolean).join(" ");
     const spoken = message.fixed?.language ?? answerLanguage(words, appLanguage);
     // Only an answer the AI wrote: a text of ours has no ticket for its words.
-    const answer = !message.fixed && message.outcome === "answered" ? { id: message.id, ticket: message.ticket, answer: message.text, language: spoken } : null;
-    return { words, spoken, voice: voiceAvailability(readAloud.voices, spoken), own: answer && ownVoice?.canRead(answer) ? answer : null };
+    const whole: SpokenPiece = { key: message.id, proof: !message.fixed && message.outcome === "answered" ? message.ticket : null, text: words };
+    return { words, spoken, voice: voiceAvailability(readAloud.voices, spoken), whole, own: ownVoice?.canRead(whole) === true };
   };
 
+  /** How the device's own voice reads one piece of text in `spoken`, for when Pinchat's voice can't. */
+  const deviceReader = (spoken: ChatLanguage) => {
+    const voice = voiceAvailability(readAloud.voices, spoken);
+    return (text: string, done: () => void) => {
+      // No voice on this device for the language: nothing is read, and whoever waits goes on.
+      if (!readAloud.supported || voice.status === "missing") done();
+      else queue.say(text, spoken, voice.status === "ready" ? voice.voice : null, done);
+    };
+  };
+
+  // The reading that began while its answer was still being written (conversation mode).
+  const early = useRef<{ id: string; reading: Reading; finished: boolean; whenDone: (() => void) | null } | null>(null);
+
   const hush = () => {
+    early.current = null;
     ownVoice?.stop();
     queue.stop();
   };
 
   /** Reads an answer: in Pinchat's voice, or in the device's when that can't be had. `onDone`: read to the end. */
   const sayAnswer = (message: ChatMessage, onDone?: () => void) => {
-    const { words, spoken, voice, own } = spokenOf(message);
-    const byDevice = (done: () => void) => {
-      // No voice on this device for the language: nothing is read, and whoever waits goes on.
-      if (!readAloud.supported || voice.status === "missing") done();
-      else queue.say(words, spoken, voice.status === "ready" ? voice.voice : null, done);
-    };
+    const { words, spoken, whole } = spokenOf(message);
+    const byDevice = deviceReader(spoken);
     hush();
-    if (own && ownVoice) ownVoice.say(own, { fallback: byDevice, onDone });
-    else byDevice(onDone ?? (() => undefined));
+    if (!ownVoice) {
+      byDevice(words, onDone ?? (() => undefined));
+      return;
+    }
+    // Sentence by sentence when each came with its pass, so the first is heard sooner; whole otherwise.
+    const arrived = message.fixed ? undefined : sentences.current.get(message.id);
+    const pieces = arrived && arrived.length > 0 && arrived.every((piece) => piece.proof !== null) ? arrived : [whole];
+    const reading = ownVoice.read({ language: spoken, fallback: byDevice, onDone });
+    for (const piece of pieces) reading.add(piece);
+    reading.end();
   };
 
   // ── Conversation mode: the cook asks out loud, the answer is read out, and it listens again ──
+  // A browser listens in one language at a time and can't tell which is spoken. It listens in the one the cook chose
+  // on the bar (kept on this device); until they choose, in the language of their last question, or the app's.
+  const [listenChoice, setListenChoice] = useState<ChatLanguage | null>(keptListenLanguage);
+  const lastQuestion = messages.findLast((message) => message.question.trim().length > 0)?.question;
+  const listenLanguage = listenChoice ?? (lastQuestion ? answerLanguage(lastQuestion, appLanguage) : appLanguage);
+
+
   const {
     supported: canHear,
     state: talkState,
     talk,
   } = useTalk(open, {
-    language: speechLanguageTag(appLanguage),
-    ask: async (question) => {
+    language: speechLanguageTag(listenLanguage),
+    ask: async (question, reading) => {
       if (!chat) return "not_answered";
       if (Array.from(question).length > MAX_CHAT_QUESTION_CHARS) {
         // Too long to send: it goes in the box, to shorten by hand.
@@ -266,7 +306,48 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
         return "too_long";
       }
       stick.current = true;
-      const outcome = await chat.ask(question, null, context);
+      const watch: ChatWatch = (event, messageId) => {
+        const piece = keepSentence(event, messageId);
+        if (!piece || !ownVoice) return;
+        const current = early.current;
+        if (current?.id === messageId) {
+          current.reading.add(piece);
+          return;
+        }
+        // The first sentence, in Pinchat's voice: it is read now, while the rest is written. (Not from a later one:
+        // when the first can't be read early, the answer is read whole at its end, in order.) A short first sentence
+        // ("No.") says little about its language, so the question's breaks the tie.
+        if (!ownVoice.canRead(piece) || (sentences.current.get(messageId)?.length ?? 0) > 1) return;
+        const spoken = answerLanguage(piece.text, answerLanguage(question, appLanguage));
+        hush();
+        setSpeakingId(messageId);
+        const begun: NonNullable<typeof early.current> = {
+          id: messageId,
+          finished: false,
+          whenDone: null,
+          reading: ownVoice.read({
+            language: spoken,
+            fallback: deviceReader(spoken),
+            onDone: () => {
+              begun.finished = true;
+              setSpeakingId(null);
+              begun.whenDone?.();
+            },
+          }),
+        };
+        early.current = begun;
+        begun.reading.add(piece);
+        reading();
+      };
+      let outcome = await chat.ask(question, null, context, watch);
+      // The cook cut in while the last answer was still being written: this question waits for that text to finish,
+      // for as long as the conversation is still waiting for it.
+      for (let waited = 0; outcome === "busy" && waited < 20_000 && talk.getState().phase === "thinking"; waited += 200) {
+        await new Promise((resolve) => window.setTimeout(resolve, 200));
+        outcome = await chat.ask(question, null, context, watch);
+      }
+      // Every sentence is here: the reading ends after the last one.
+      early.current?.reading.end();
       const all = chat.getState().messages;
       const last = all[all.length - 1];
       return outcome === "sent" && last?.phase === "done" && !last.problem ? "answered" : "not_answered";
@@ -274,6 +355,13 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
     read: (done) => {
       const all = chat?.getState().messages ?? [];
       const last = all[all.length - 1];
+      // Already being read since its first sentence: wait for its end.
+      const begun = early.current;
+      if (last && begun?.id === last.id) {
+        if (begun.finished) done();
+        else begun.whenDone = done;
+        return;
+      }
       const answer = last ? spokenOf(last) : null;
       // No voice for this language: the answer is on screen, and the conversation goes on.
       if (!last || !answer || (!answer.own && answer.voice.status === "missing")) {
@@ -293,6 +381,10 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
   });
   const talking = talkState.phase !== "off";
   const canTalk = canHear && (readAloud.supported || ownVoice !== null);
+  // A new language to listen in applies at once: what it was hearing in the old one is dropped.
+  useEffect(() => {
+    talk.listenAgain();
+  }, [listenLanguage, talk]);
   const startTalking = () => {
     hush();
     setSpeakingId(null);
@@ -375,7 +467,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
         )}
       >
         {talking ? (
-          <div className="flex items-center gap-3 p-1.5" data-testid="chat-talk" data-phase={talkState.phase}>
+          <div className="flex items-center gap-x-3 gap-y-1 p-1.5 max-sm:flex-wrap" data-testid="chat-talk" data-phase={talkState.phase}>
             {talkState.phase === "speaking" ? (
               <button
                 type="button"
@@ -396,14 +488,36 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                 )}
               </span>
             )}
-            <div className="min-w-0 flex-1">
-              <p role="status" className="text-sm leading-5 font-semibold text-text">
+            {/* On a phone what was heard gets a line of its own under the bar: beside the language and End there is no room for it. */}
+            <div className="min-w-0 flex-1 max-sm:contents">
+              <p role="status" className="text-sm leading-5 font-semibold text-text max-sm:min-w-0 max-sm:flex-1 max-sm:truncate">
                 {talkState.phase === "listening" ? t("recipeChat.talkListening") : talkState.phase === "thinking" ? t("recipeChat.waiting") : t("recipeChat.talkSpeaking")}
               </p>
-              <p dir="auto" className="truncate text-[15px] leading-6 text-muted" data-testid="chat-talk-heard">
+              <p dir="auto" className="truncate text-[15px] leading-6 text-muted max-sm:order-last max-sm:basis-full max-sm:px-2.5 max-sm:pb-1" data-testid="chat-talk-heard">
                 {talkState.phase === "speaking" ? t("recipeChat.talkSpeakingHint") : talkState.heard || t("recipeChat.talkListeningHint")}
               </p>
             </div>
+            <label className="relative inline-flex shrink-0 items-center">
+              <span className="sr-only">{t("recipeChat.talkLanguage")}</span>
+              <select
+                value={listenLanguage}
+                data-testid="chat-talk-language"
+                data-track="recipe_chat.talk.language"
+                onChange={(event) => {
+                  const chosen = chatLanguageOf(event.target.value);
+                  setListenChoice(chosen);
+                  keepListenLanguage(chosen);
+                }}
+                className="h-11 max-w-26 cursor-pointer appearance-none truncate rounded-full border border-border bg-surface ps-3 pe-6.5 text-sm font-semibold text-text transition-colors hover:bg-element focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {APP_LANGUAGES.filter((lang) => chatLanguageOf(lang.code) === lang.code).map((lang) => (
+                  <option key={lang.code} value={lang.code} lang={lang.code}>
+                    {lang.nativeLabel}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute end-2 h-4 w-4 text-muted" />
+            </label>
             <Button variant="secondary" trackId="recipe_chat.talk.end" aria-label={t("recipeChat.talkEndLong", { name })} onClick={talk.stop} className="h-11 rounded-full px-4">
               {t("recipeChat.talkEnd")}
             </Button>
@@ -611,6 +725,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
           talk.stop();
           hush();
           setSpeakingId(null);
+          sentences.current.clear();
           await chat.startOver();
           stick.current = true;
         }}

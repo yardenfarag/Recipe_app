@@ -81,6 +81,27 @@ export async function openTicket(sealed: string, userId: string, secret: string,
   return age >= -60 && age <= TICKET_MAX_AGE_SECONDS ? ticket : null;
 }
 
+/**
+ * A pass for one sentence of an answer (speak.ts). It lets the app have that sentence read aloud while the rest is
+ * still being written, before the answer has its ticket. Sealed like a ticket: only this server can make one, only
+ * for the cook it was made for, and it holds a fingerprint of the sentence, so nothing else can be read with it.
+ */
+type SayPass = { say: string; at: number };
+
+export async function sealSayPass(sentence: string, userId: string, secret: string, now = Date.now()): Promise<string> {
+  const pass: SayPass = { say: await fingerprint(sentence), at: Math.floor(now / 1000) };
+  return sealJson(pass, context(userId), secret);
+}
+
+/** Whether `sealed` is a pass for exactly this text: ours, this cook's, and not older than a ticket may be. */
+export async function isPassFor(sealed: string, text: string, userId: string, secret: string, now = Date.now()): Promise<boolean> {
+  const pass = await openJson<SayPass>(sealed, context(userId), secret);
+  if (!pass || typeof pass.say !== 'string' || typeof pass.at !== 'number') return false;
+  const age = Math.floor(now / 1000) - pass.at;
+  if (age < -60 || age > TICKET_MAX_AGE_SECONDS) return false;
+  return text.trim().length > 0 && (await fingerprint(text)) === pass.say;
+}
+
 /** One vote per answer: voting again changes it. */
 export async function recordVote(admin: Db, ticket: Ticket, vote: 'up' | 'down'): Promise<boolean> {
   const { error } = await admin.from('recipe_chat_votes').upsert(
