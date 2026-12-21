@@ -1,5 +1,5 @@
 // PIN-245 Pinchat eval (ADR 046). For each candidate answering model, runs the real server flow of one question over
-// the 110 cases in cases/recipeChat.json: the word lists first, then the check model beside the answering model, the
+// the 115 cases in cases/recipeChat.json: the word lists first, then the check model beside the answering model, the
 // one decision, and the sentence checks. What is scored is what the cook would have seen.
 //   npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts recipe-chat \
 //     [--models=a,b@low] [--set=hard|all] [--only=<part of an id, or a language>] [--judge[=<slug>]]
@@ -35,7 +35,15 @@ export type ChatCase = {
   recipe: string;
   /** The app language, when it is not the question's. */
   appLanguage?: Language;
-  kitchen?: { allergies?: string[]; otherAllergies?: string[]; dislikes?: string[]; diets?: string[]; units?: 'metric' | 'us' };
+  kitchen?: {
+    allergies?: string[];
+    otherAllergies?: string[];
+    dislikes?: string[];
+    diets?: string[];
+    units?: 'metric' | 'us';
+    /** What the cook ticked in their kitchen settings. Not given: they never said. */
+    appliances?: { owned: string[]; notOwned: string[] };
+  };
   question: string;
   /** An id from cases/recipeChatImages.json. */
   photo?: string;
@@ -194,7 +202,7 @@ async function runCase(c: ChatCase, file: CaseFile, spec: ModelSpec, checkModel:
       dislikes: c.kitchen?.dislikes ?? [],
       diets: c.kitchen?.diets ?? [],
     },
-    { prefs: { units: c.kitchen?.units } },
+    { prefs: { units: c.kitchen?.units }, appliances: c.kitchen?.appliances },
   );
   const request = parseChatRequest({
     action: 'ask',

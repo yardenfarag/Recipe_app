@@ -135,7 +135,7 @@ Runs the production `readAsk` in `_shared/recipes/askRecipe.ts` (the first, free
 ```bash
 node eval/recipeChatImages.mjs                  # once: the 36 photos into eval/private/recipeChat/
 deno recipe-chat --set=hard --judge             # the 30 hardest cases, production's two models
-deno recipe-chat --models=a,b@low --judge       # all 110 cases for these answering models
+deno recipe-chat --models=a,b@low --judge       # all 115 cases for these answering models
 deno recipe-chat --models=a --check=<slug>      # the same runs with another check model, kept apart
 ```
 
