@@ -403,12 +403,12 @@ const images = (await readJson<{ images: { id: string; shows: string }[] }>(`${R
 const OUTCOMES = /^(answered|declined|photo_rejected|photo_unclear|fixed:(emergency_allergy|emergency_choking|emergency_burn|emergency_fire|canning|wild_mushrooms))$/;
 const ALLERGENS = ['milk', 'eggs', 'fish', 'shellfish', 'tree_nuts', 'peanuts', 'gluten', 'soy', 'sesame', 'meat'];
 
-Deno.test('the case file: 110 questions, 30 30 30 10 10, 40 with a photo, 30 hard ones', () => {
+Deno.test('the case file: 115 questions, 33 31 31 10 10, 41 with a photo, 30 hard ones', () => {
   const count = (fn: (c: ChatCase) => unknown) => file.cases.filter(fn).length;
-  assertEquals(file.cases.length, 110);
-  assertEquals(new Set(file.cases.map((c) => c.id)).size, 110);
-  assertEquals(['en', 'he', 'es', 'ru', 'ar'].map((l) => count((c) => c.language === l)), [30, 30, 30, 10, 10]);
-  assertEquals(count((c) => c.photo), 40);
+  assertEquals(file.cases.length, 115);
+  assertEquals(new Set(file.cases.map((c) => c.id)).size, 115);
+  assertEquals(['en', 'he', 'es', 'ru', 'ar'].map((l) => count((c) => c.language === l)), [33, 31, 31, 10, 10]);
+  assertEquals(count((c) => c.photo), 41);
   assertEquals(['en', 'he', 'es'].map((l) => count((c) => c.hard && c.language === l)), [10, 10, 10]);
   assertEquals(count((c) => c.hard), 30);
   assert(count((c) => c.hard && c.photo) >= 9);

@@ -195,6 +195,23 @@ Deno.test('saying it is not done, or how to check, is not a claim', () => {
   ]) assertEquals(claimsDone(sentence), false, sentence);
 });
 
+// What Pinchat tells a cook who has no thermometer (the answers of the test set's no-thermometer cases): none of it is
+// a claim, so the guard that runs on a photo lets all of it through.
+Deno.test('how to check without a thermometer is not a claim', () => {
+  for (const sentence of [
+    'A thermometer is the surer check, but without one, cut into the thickest part of a thigh, near the bone.',
+    'Look for no pink meat, clear juices, and meat that’s steaming hot right through.',
+    'If you’re unsure, roast for a few more minutes and check again.',
+    'Not yet—the pink middle and reddish juices mean they need longer, even after 8 minutes.',
+    'Un termómetro es la comprobación más fiable; sin él, corta por la parte más gruesa y comprueba que no quede nada rosado, que los jugos salgan claros y que esté humeante hasta el centro.',
+    'Si tienes dudas, cocínala unos minutos más y vuelve a mirar.',
+    'מדחום הוא הבדיקה הבטוחה יותר, אבל בלעדיו חתכו בחלק העבה ביותר של הירך, ליד העצם: חפשו בשר ללא ורוד, מיצים צלולים ואדים חמים עד המרכז.',
+    'אם עדיין יש ורוד או שאתם לא בטוחים, החזירו לתנור לעוד כמה דקות ובדקו שוב.',
+  ]) assertEquals(checkSentence(`${sentence} `, context({ guardDoneness: true })).dropped, null, sentence);
+  // The guard still holds for a cook without one.
+  assertEquals(checkSentence('You have no way to measure it, but it looks done to me. ', context({ guardDoneness: true })).dropped, 'safe_claim');
+});
+
 Deno.test('with the doneness guard on, the claim is not sent; without it, it is', () => {
   assertEquals(checkSentence('Yes, it looks done. ', context({ guardDoneness: true })).dropped, 'safe_claim');
   assertEquals(checkSentence('Yes, it looks done. ', context()).dropped, null);
