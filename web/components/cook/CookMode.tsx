@@ -2,14 +2,14 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useDirection } from "@radix-ui/react-direction";
-import { ArrowLeft, ArrowRight, Check, Maximize, MessageCircleQuestion, Minimize, RotateCcw, Sun, Timer, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Maximize, Minimize, RotateCcw, Sun, Timer, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ASSISTANT_NAME } from "@shared/constants/assistant";
 import { stepSpeech, voiceAvailability } from "@shared/lib/readAloud";
 import { formatCountdown, parseStepTimers } from "@shared/lib/stepTimers";
 
+import { AskChatButton } from "@/components/chat/AskChatButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { cn } from "@/lib/cn";
@@ -217,18 +217,7 @@ export function CookMode({
               </span>
             ) : null}
             {onAskChat ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-haspopup="dialog"
-                aria-label={t("recipeChat.openLong", { name: ASSISTANT_NAME })}
-                trackId="recipe_chat.open_from_cook_mode"
-                onClick={onAskChat}
-                className="h-11 shrink-0 px-3.5"
-              >
-                <MessageCircleQuestion aria-hidden className="h-[18px] w-[18px]" />
-                {t("recipeChat.open", { name: ASSISTANT_NAME })}
-              </Button>
+              <AskChatButton short="narrow" size="sm" trackId="recipe_chat.open_from_cook_mode" onClick={onAskChat} className="h-11 shrink-0" />
             ) : null}
             {readAloud.supported ? (
               <IconButton

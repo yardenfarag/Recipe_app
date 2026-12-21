@@ -16,8 +16,8 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { ChatFace } from '@/components/chat/AskChat';
 import { ChatTurn, wordsDirection, type AnswerTools, type TurnNote } from '@/components/chat/ChatMessages';
-import { CookieMark } from '@/components/CookieMark';
 import { TextField, TextInput } from '@/components/text-input';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -478,20 +478,7 @@ export function RecipeChatPanel({ session, active, recipe, recipeTitle, view, se
         trackId="recipe_chat.close"
         onPress={onClose}
       />
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 12,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.primary,
-        }}
-      >
-        <CookieMark size={22} color={colors.onPrimary} holeColor={colors.primary} />
-      </View>
+      <ChatFace size="lg" />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="h3" numberOfLines={1} accessibilityLabel={t('recipeChat.panelLabel', { name })}>
           {name}

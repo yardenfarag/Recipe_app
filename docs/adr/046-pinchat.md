@@ -16,7 +16,7 @@ It is the first feature where a model's words reach the cook as they are written
 
 ### What it is
 
-- **One button** on the recipe page and one in cook mode: "Ask Pinchat about this recipe". Both open the same panel over the recipe. The step, the timers and the scroll position stay as they were. In cook mode Pinchat is told the current step.
+- **One button** on the recipe page and one in cook mode: "Ask Pinchat about this recipe". Both open the same panel over the recipe. The step, the timers and the scroll position stay as they were. In cook mode Pinchat is told the current step. The button is in the accent colour with Pinchat's face on it (a speech bubble with the Pinch cookie inside and two sparks at its open corner, on a tile that runs from the accent colour to the brand colour: the Pinch AI you talk to, not the bare logo; the sparks twinkle a few times when it appears, and not at all for someone who asked for less motion), so it is not lost between "Start cooking" and the quiet buttons beside it; the same face heads the panel and stands beside each answer.
 - **Typing and photos.** The cook can talk through the keyboard's own microphone. A speaker button reads an answer aloud, through the same path as cook mode's read aloud (`shared/lib/readAloud.ts`).
 - **It only answers.** It can't change, save, delete or share anything, and the function has no code path that writes to a recipe.
 - **Who can use it.** A signed-in cook, on any recipe they can open: their Library, the Hub and shared links. A guest sees the button, and tapping it goes to sign-in and back. A recipe that isn't saved anywhere (a Snap preview, a guest's recipe on the device) has no button: the server has nothing to load.

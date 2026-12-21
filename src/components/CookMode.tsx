@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, PanResponder, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AskChatButton } from '@/components/chat/AskChat';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
@@ -17,7 +18,6 @@ import { useTypography } from '@/hooks/useTypography';
 import { announce } from '@/lib/a11y';
 import { haptics } from '@/lib/haptics';
 import { logTap } from '@/lib/interactionLog';
-import { ASSISTANT_NAME } from '@shared/constants/assistant';
 import { stepSpeech, voiceAvailability } from '@shared/lib/readAloud';
 import { formatCountdown, parseStepTimers } from '@shared/lib/stepTimers';
 import type { Instruction } from '@shared/types/recipe';
@@ -294,17 +294,7 @@ export function CookMode({
             </Text>
             {chat ? (
               // Named, not only an icon: a new thing nobody would guess from a mark.
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="chatbubble-ellipses-outline"
-                trackId="recipe_chat.open_from_cook_mode"
-                accessibilityLabel={t('recipeChat.openLong', { name: ASSISTANT_NAME })}
-                onPress={chat.onOpen}
-                style={{ minHeight: MIN_TOUCH, paddingHorizontal: 14 }}
-              >
-                {t('recipeChat.openShort')}
-              </Button>
+              <AskChatButton short size="sm" trackId="recipe_chat.open_from_cook_mode" onPress={chat.onOpen} />
             ) : null}
             <Pressable
               trackId="cook_mode.read_aloud.toggle"

@@ -57,7 +57,8 @@ vi.mock('@expo/vector-icons/Ionicons', async () => {
 });
 vi.mock('react-native-svg', async () => {
   const { View } = await import('react-native');
-  return { default: View, Circle: () => null, Path: () => null };
+  const nothing = () => null;
+  return { default: View, Circle: nothing, Defs: nothing, LinearGradient: nothing, Path: nothing, Rect: nothing, Stop: nothing };
 });
 vi.mock('react-native-reanimated', async () => {
   const { View } = await import('react-native');

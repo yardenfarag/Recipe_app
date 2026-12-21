@@ -9,20 +9,18 @@ import { hasAnswer, hasWarnings, isolatedList, typedLength, type ChatMessage, ty
 import { fixedText } from "@shared/lib/recipeChat/fixedTexts";
 import { isEmergency } from "@shared/lib/recipeChat/types";
 
-import { CookieMark } from "@/components/CookieMark";
+import { ChatFace } from "@/components/chat/AskChatButton";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/cn";
 
 const RTL = new Set(["he", "ar"]);
 
-/** Pinchat's side: the cookie, and words straight on the panel. */
+/** Pinchat's side: its face, and words straight on the panel. */
 function Says({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
     <div className="flex animate-fade-in items-start gap-3" data-testid={testId}>
-      <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-primary text-on-primary">
-        <CookieMark size={18} />
-      </span>
+      <ChatFace />
       <div className="flex min-w-0 flex-1 flex-col items-stretch gap-3 pt-1 text-[15px] leading-relaxed text-text">{children}</div>
     </div>
   );

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Image, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { CookieMark } from '@/components/CookieMark';
+import { ChatFace } from '@/components/chat/AskChat';
 import { Button } from '@/components/ui/Button';
 import { Pressable } from '@/components/ui/Pressable';
 import { Text, textDirectionStyle } from '@/components/ui/Text';
@@ -28,25 +28,11 @@ export function wordsDirection(text: string, appLanguage: ChatLanguage) {
   return textDirectionStyle(RTL_LANGUAGES.has(answerLanguage(text, appLanguage)));
 }
 
-/** Pinchat's side: the cookie, and words straight on the panel. */
+/** Pinchat's side: its face, and words straight on the panel. */
 function Says({ children }: { children: ReactNode }) {
-  const { colors } = useThemePreference();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: 10,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.primary,
-        }}
-      >
-        <CookieMark size={18} color={colors.onPrimary} holeColor={colors.primary} />
-      </View>
+      <ChatFace />
       <View style={{ flex: 1, minWidth: 0, gap: 12, paddingTop: 4 }}>{children}</View>
     </View>
   );

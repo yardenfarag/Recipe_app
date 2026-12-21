@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowLeft, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, MessageCircleQuestion, PawPrint, Plus, Share } from "lucide-react";
+import { ArrowLeft, ChefHat, ChevronLeft, ExternalLink, Folder, Gauge, Heart, PawPrint, Plus, Share } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ASSISTANT_NAME } from "@shared/constants/assistant";
 import { aiLabelPlatform } from "@shared/lib/aiLabel";
 import { COST_I18N_KEYS, COST_TIER_COUNT, costFilledCount } from "@shared/lib/formatCostEstimate";
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
@@ -31,6 +30,7 @@ import { NutritionPanel } from "@/components/recipe/NutritionPanel";
 import { useRevealAttributes, useRevealing } from "@/components/recipe/SnapReveal";
 import type { RecipeDisplay } from "@/components/recipe/types";
 import { YourPhoto } from "@/components/recipe/YourPhoto";
+import { AskChatButton } from "@/components/chat/AskChatButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton, iconButtonClasses, type IconButtonVariant } from "@/components/ui/IconButton";
 import { AiImageMark } from "@/components/recipes/AiImageMark";
@@ -457,19 +457,11 @@ export function RecipeHeader({
                 <CookAlongButton video={cook.video} playerOpen={cook.playerOpen} playerId={cook.playerId} onTogglePlayer={cook.onTogglePlayer} variant="inline" />
               ) : null}
               {onAskChat ? (
-                <Button
-                  variant="outline"
-                  size="lg"
-                  aria-haspopup="dialog"
-                  aria-label={t("recipeChat.openLong", { name: ASSISTANT_NAME })}
-                  trackId="recipe_chat.open"
+                <AskChatButton
                   onClick={onAskChat}
                   // On the phone's own recipe page it sits in the bar fixed to the bottom, beside "Start cooking".
                   className={cn("text-[15px] max-md:flex-1", immersive && "max-md:hidden")}
-                >
-                  <MessageCircleQuestion aria-hidden className="h-[18px] w-[18px] text-primary-text" />
-                  {t("recipeChat.open", { name: ASSISTANT_NAME })}
-                </Button>
+                />
               ) : null}
               {actions ? (
                 <Button variant="outline" size="lg" trackId="recipe.cooked.toggle" onClick={() => actions.markCooked("recipe")} className="text-[15px] max-md:flex-1">

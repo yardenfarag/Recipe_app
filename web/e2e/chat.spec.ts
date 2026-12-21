@@ -62,6 +62,8 @@ async function ask(page: Page, question: string) {
 
 test("the first open says what is sent before anything is, once", async ({ page }) => {
   const { chat } = await openRecipe(page, { suggestions: ["Can I use oat milk?", "Can I freeze the batter?"] });
+  // The mark's sparks twinkle (globals.css); a browser asked for less motion leaves them still.
+  await expect(askButton(page).first().locator(".chat-spark").first()).toHaveCSS("animation-name", "chat-spark");
   await askButton(page).first().click();
   await expect(panel(page).getByTestId("chat-notice")).toContainText("are sent to the AI services that write the answer");
   await expect(panel(page).getByRole("link", { name: "Privacy Policy" })).toBeVisible();

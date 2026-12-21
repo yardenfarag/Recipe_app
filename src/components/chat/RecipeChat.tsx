@@ -1,16 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RecipeChatPanel } from '@/components/chat/RecipeChatPanel';
 import { Pressable } from '@/components/ui/Pressable';
-import { Text } from '@/components/ui/Text';
-import { HAIRLINE, KitIcon, Radii, usePhotoColors, withAlpha } from '@/components/ui/tokens';
+import { Radii, usePhotoColors, withAlpha } from '@/components/ui/tokens';
 import { useRecipeChat } from '@/hooks/useRecipeChat';
 import { useRtl } from '@/hooks/useRtl';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { ASSISTANT_NAME } from '@shared/constants/assistant';
 import type { ChatLanguage, RecipeRef } from '@shared/lib/recipeChat/types';
 
 export type RecipeChatProps = {
@@ -24,41 +21,6 @@ export type RecipeChatProps = {
   /** The servings set on the page, when they differ from the recipe's own. */
   servings: number | null;
 };
-
-/**
- * "Ask" in the bar at the bottom of a recipe's page, next to "Start cooking": a tile with the mark and the word under
- * it, like a tab. Named, because a new thing isn't guessed from an icon, and narrow, because "Start cooking" needs
- * the room in every language.
- */
-export function AskChatTile({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation();
-  const { colors } = useThemePreference();
-  return (
-    <Pressable
-      trackId="recipe_chat.open"
-      accessibilityRole="button"
-      accessibilityLabel={t('recipeChat.openLong', { name: ASSISTANT_NAME })}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        height: 56,
-        minWidth: 56,
-        paddingHorizontal: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 2,
-        borderRadius: 16,
-        borderWidth: HAIRLINE,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors.backgroundElement : colors.surface,
-      })}
-    >
-      <KitIcon icon="chatbubble-ellipses-outline" size={20} color={colors.primaryText} />
-      <Text variant="caption" weight="semibold" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontSize: 12, lineHeight: 15 }}>
-        {t('recipeChat.openShort')}
-      </Text>
-    </Pressable>
-  );
-}
 
 /** The small bar at the top of a sheet that says it is a sheet. */
 function Grabber() {

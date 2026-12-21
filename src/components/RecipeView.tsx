@@ -10,7 +10,8 @@ import { AddToCollectionModal } from '@/components/AddToCollectionModal';
 import { AddToPlanSheet } from '@/components/plan/AddToPlanSheet';
 import { AddToShoppingListModal } from '@/components/AddToShoppingListModal';
 import { CookAlongVideoModal } from '@/components/CookAlongVideoModal';
-import { AskChatTile, RecipeChatOverlay, RecipeChatSheet } from '@/components/chat/RecipeChat';
+import { AskChatButton, AskChatTile } from '@/components/chat/AskChat';
+import { RecipeChatOverlay, RecipeChatSheet } from '@/components/chat/RecipeChat';
 import { CookMode } from '@/components/CookMode';
 import { CookedNoteModal } from '@/components/CookedNoteModal';
 import { PantryUsedUpOffer } from '@/components/pantry/PantryUsedUpSheet';
@@ -124,7 +125,6 @@ import { cookCountAfter, cookCountOf } from '@shared/lib/cooks';
 import { isOwnVersion } from '@shared/lib/ownVersion';
 import { isChatLanguage, recipeRefKey, type RecipeRef } from '@shared/lib/recipeChat/types';
 import { recipeCover } from '@shared/lib/recipeCover';
-import { ASSISTANT_NAME } from '@shared/constants/assistant';
 import { isFirstCookEver } from '@shared/lib/supabase/recipes';
 import { COST_I18N_KEYS, costFilledCount } from '@shared/lib/formatCostEstimate';
 import { formatRecipeDuration } from '@shared/lib/formatRecipeDuration';
@@ -2104,16 +2104,7 @@ export function RecipeView({
                       </Button>
                     ) : null}
                     {!immersive && askChat ? (
-                      <Button
-                        variant="outline"
-                        icon="chatbubble-ellipses-outline"
-                        trackId="recipe_chat.open"
-                        accessibilityLabel={t('recipeChat.openLong', { name: ASSISTANT_NAME })}
-                        onPress={askChat}
-                        style={{ flexGrow: 1 }}
-                      >
-                        {t('recipeChat.open', { name: ASSISTANT_NAME })}
-                      </Button>
+                      <AskChatButton onPress={askChat} style={{ flexGrow: 1 }} />
                     ) : null}
                     {hasVideo && !hasPicture && !sideCookAlong ? (
                       <Button
@@ -2585,17 +2576,7 @@ export function RecipeView({
               // Named, not only an icon: a new thing nobody would guess from a mark.
               <AskChatTile onPress={askChat} />
             ) : (
-              <Button
-                variant="outline"
-                size="lg"
-                icon="chatbubble-ellipses-outline"
-                trackId="recipe_chat.open"
-                accessibilityLabel={t('recipeChat.openLong', { name: ASSISTANT_NAME })}
-                onPress={askChat}
-                style={{ flex: 1 }}
-              >
-                {t('recipeChat.open', { name: ASSISTANT_NAME })}
-              </Button>
+              <AskChatButton size="lg" onPress={askChat} style={{ flex: 1 }} />
             )
           ) : null}
           {hasIngredients ? (

@@ -207,6 +207,42 @@
   animation-delay: 320ms;
 }
 
+/* Pinchat's mark (components/chat/AskChatButton.tsx): its two sparks twinkle in turn, a few times when the mark
+   appears and for as long as its button is pointed at or focused. Still for anyone who asked for less motion. */
+@keyframes chat-spark {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.45) rotate(45deg);
+  }
+}
+/* The same again under a second name, so pointing at the button starts it afresh. */
+@keyframes chat-spark-again {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.45) rotate(45deg);
+  }
+}
+.chat-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-spark {
+    animation: chat-spark 1.5s ease-in-out 500ms 3;
+  }
+  .chat-spark-late {
+    animation-delay: 1250ms;
+  }
+  .ask-chat:hover .chat-spark,
+  .ask-chat:focus-visible .chat-spark {
+    animation: chat-spark-again 1.3s ease-in-out infinite;
+  }
+  .ask-chat:hover .chat-spark-late,
+  .ask-chat:focus-visible .chat-spark-late {
+    animation-delay: 650ms;
+  }
+}
+
 @keyframes indeterminate {
   from {
     transform: translateX(calc(-100% * var(--dir-sign, 1)));

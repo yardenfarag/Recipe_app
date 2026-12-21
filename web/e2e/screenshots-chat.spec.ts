@@ -211,47 +211,47 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         await page.locator(`html[lang="${language}"]`).waitFor();
         await page.locator('[data-track="recipe_chat.open"]:visible').first().waitFor();
         await settle();
-        await page.screenshot({ path: name("01-button") });
+        await page.screenshot({ path: name("01-button"), animations: "disabled" });
 
         await page.locator('[data-track="recipe_chat.open"]:visible').first().click();
         await panel.getByTestId("chat-notice").waitFor();
         await settle();
-        await page.screenshot({ path: name("02-notice") });
+        await page.screenshot({ path: name("02-notice"), animations: "disabled" });
 
         await panel.locator('[data-track="recipe_chat.notice.accept"]').click();
         await panel.getByTestId("chat-suggestion").first().waitFor();
         await settle();
-        await page.screenshot({ path: name("03-empty") });
+        await page.screenshot({ path: name("03-empty"), animations: "disabled" });
 
         let release: () => void = () => {};
         held = { wait: new Promise<void>((resolve) => (release = resolve)), release: () => release() };
         await ask(copy.swap);
         await lastTurn().waitFor();
         await page.waitForTimeout(900);
-        await page.screenshot({ path: name("04-waiting") });
+        await page.screenshot({ path: name("04-waiting"), animations: "disabled" });
         held.release();
         held = null;
         await lastTurn().getByTestId("chat-allergy-warning").waitFor();
         await lastTurn().locator('[data-track="recipe_chat.vote"]').first().waitFor();
         await page.waitForTimeout(2_500);
-        await page.screenshot({ path: name("05-answer") });
+        await page.screenshot({ path: name("05-answer"), animations: "disabled" });
 
         await panel.getByTestId("chat-photo-input").setInputFiles(await pancakePhoto(page));
         await panel.getByTestId("chat-photo-preview").waitFor();
         await box.fill(copy.done);
         await settle();
-        await page.screenshot({ path: name("06-photo-ready") });
+        await page.screenshot({ path: name("06-photo-ready"), animations: "disabled" });
         await box.press("Enter");
         await lastTurn().getByTestId("chat-doneness").waitFor();
         await page.waitForTimeout(2_000);
-        await page.screenshot({ path: name("07-photo-answer") });
+        await page.screenshot({ path: name("07-photo-answer"), animations: "disabled" });
 
         await lastTurn().locator('[data-track="recipe_chat.report.open"]').click();
         const report = page.getByTestId("chat-report");
         await report.waitFor();
         await report.locator("textarea").fill(copy.report);
         await settle();
-        await page.screenshot({ path: name("08-report") });
+        await page.screenshot({ path: name("08-report"), animations: "disabled" });
         await page.locator('[data-track="recipe_chat.report.cancel"]').click();
         // Closing hands the keyboard back to the button that opened it: wait, or Enter lands there.
         await report.waitFor({ state: "hidden" });
@@ -260,17 +260,17 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         await ask(copy.emergency);
         await lastTurn().getByTestId("chat-fixed").waitFor();
         await settle();
-        await page.screenshot({ path: name("09-emergency") });
+        await page.screenshot({ path: name("09-emergency"), animations: "disabled" });
 
         await ask(copy.failing);
         await lastTurn().getByTestId("chat-failed").waitFor();
         await settle();
-        await page.screenshot({ path: name("10-failed") });
+        await page.screenshot({ path: name("10-failed"), animations: "disabled" });
 
         await ask(copy.limit);
         await panel.getByTestId("chat-note").waitFor();
         await page.waitForTimeout(1_000);
-        await page.screenshot({ path: name("11-limit") });
+        await page.screenshot({ path: name("11-limit"), animations: "disabled" });
 
         // Over cook mode, on the second step.
         await page.keyboard.press("Escape");
@@ -280,11 +280,11 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         await cookMode.waitFor();
         await cookMode.locator('[data-track="cook_mode.next_step"]').click();
         await settle();
-        await page.screenshot({ path: name("12-cook-mode") });
+        await page.screenshot({ path: name("12-cook-mode"), animations: "disabled" });
         await cookMode.locator('[data-track="recipe_chat.open_from_cook_mode"]').click();
         await panel.waitFor();
         await settle();
-        await page.screenshot({ path: name("13-over-cook-mode") });
+        await page.screenshot({ path: name("13-over-cook-mode"), animations: "disabled" });
         await context.close();
       });
     }

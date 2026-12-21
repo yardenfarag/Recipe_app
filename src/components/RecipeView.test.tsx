@@ -91,8 +91,14 @@ vi.mock('@/components/plan/AddToPlanSheet', () => ({ AddToPlanSheet: h.standIn('
 vi.mock('@/components/AddToShoppingListModal', () => ({ AddToShoppingListModal: h.standIn('AddToShoppingListModal') }));
 vi.mock('@/components/CookAlongVideoModal', () => ({ CookAlongVideoModal: h.standIn('CookAlongVideoModal') }));
 vi.mock('@/components/CookMode', () => ({ CookMode: h.standIn('CookMode') }));
-vi.mock('@/components/chat/RecipeChat', () => ({
+vi.mock('@/components/chat/AskChat', () => ({
+  AskChatButton: (props: Record<string, any>) => {
+    h.buttons[props.trackId ?? 'recipe_chat.open'] = props.onPress;
+    return null;
+  },
   AskChatTile: h.standIn('AskChatTile'),
+}));
+vi.mock('@/components/chat/RecipeChat', () => ({
   RecipeChatOverlay: h.standIn('RecipeChatOverlay'),
   RecipeChatSheet: h.standIn('RecipeChatSheet'),
 }));

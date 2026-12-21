@@ -21,8 +21,8 @@ import {
 } from "@shared/lib/recipeChat/types";
 import { showToast } from "@shared/lib/toast";
 
+import { ChatFace } from "@/components/chat/AskChatButton";
 import { ChatTurn, type AnswerTools } from "@/components/chat/ChatMessages";
-import { CookieMark } from "@/components/CookieMark";
 import { useLanguage } from "@/components/LanguageProvider";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -380,11 +380,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
           testId="recipe-chat"
           title={name}
           description={description}
-          icon={
-            <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-on-primary">
-              <CookieMark size={22} />
-            </span>
-          }
+          icon={<ChatFace size="lg" />}
           headerActions={
             showChat && messages.length > 0 ? (
               <IconButton label={t("recipeChat.startOver")} trackId="recipe_chat.start_over" icon={<RotateCcw className="h-[18px] w-[18px]" />} onClick={() => setConfirmingStartOver(true)} />

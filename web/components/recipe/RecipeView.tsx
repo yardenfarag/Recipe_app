@@ -1,11 +1,9 @@
 "use client";
 
-import { MessageCircleQuestion, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-
-import { ASSISTANT_NAME } from "@shared/constants/assistant";
 
 import { findAvoidMatches } from "@shared/lib/avoidList";
 import { displayStepText } from "@shared/lib/displayStepText";
@@ -17,6 +15,7 @@ import { startingServings } from "@shared/lib/startingServings";
 import { showToast } from "@shared/lib/toast";
 
 import { useAuth } from "@/components/AuthProvider";
+import { AskChatButton } from "@/components/chat/AskChatButton";
 import { RecipeChatPanel } from "@/components/chat/RecipeChatPanel";
 import { CookAlongPlayer } from "@/components/cook/CookAlongPlayer";
 import { StartCookingButton } from "@/components/cook/CookBar";
@@ -31,7 +30,6 @@ import { RecipeNotices, type LanguageToggle } from "@/components/recipe/RecipeNo
 import { INGREDIENTS_HEAD, RevealHeadGroup, useRevealAttributes } from "@/components/recipe/SnapReveal";
 import { StepsPanel } from "@/components/recipe/StepsPanel";
 import type { RecipeDisplay } from "@/components/recipe/types";
-import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Stepper } from "@/components/ui/Stepper";
@@ -371,17 +369,7 @@ export function RecipeView({
           {openCookMode ? <StartCookingButton onCookMode={openCookMode} className="h-[54px] min-w-0 flex-1" /> : null}
           {askChat ? (
             // Named, not only an icon: a new thing nobody would guess from a mark.
-            <Button
-              variant="outline"
-              aria-label={t("recipeChat.openLong", { name: ASSISTANT_NAME })}
-              aria-haspopup="dialog"
-              trackId="recipe_chat.open"
-              onClick={askChat}
-              className="h-[54px] shrink-0 gap-2 rounded-2xl px-4 text-base"
-            >
-              <MessageCircleQuestion aria-hidden className="h-5 w-5 text-primary-text" />
-              {t("recipeChat.openShort")}
-            </Button>
+            <AskChatButton short onClick={askChat} className="h-[54px] shrink-0 ps-3 pe-4 text-base" />
           ) : null}
           {canChange && recipeActions && display.ingredients.length > 0 ? (
             <IconButton
