@@ -2,6 +2,7 @@ import { corsHeaders, jsonResponse } from '../_shared/core/cors.ts';
 import { hasNoDailyCaps, readDailyAiUsage, refundDailyAiUsage, reserveDailyAiUsageCount, currentUtcDate } from '../_shared/core/dailyAiUsage.ts';
 import { handler, HttpError } from '../_shared/core/handler.ts';
 import { streamLlmText } from '../_shared/llm/llmStream.ts';
+import { streamSpeech } from '../_shared/llm/speech.ts';
 import { mayUseChat } from '../_shared/recipeChat/access.ts';
 import { type AskDeps, askEvents, type ChatEvent, fixedByWords } from '../_shared/recipeChat/ask.ts';
 import { runCheck } from '../_shared/recipeChat/check.ts';
@@ -11,6 +12,7 @@ import { type ChatCounter, CHAT_LIMITS, leftToday, reserveQuestion, resetsAt, se
 import { loadChatRecipe } from '../_shared/recipeChat/recipe.ts';
 import { MAX_CHAT_BODY_BYTES, parseChatRequest } from '../_shared/recipeChat/request.ts';
 import { fixedTopicIn } from '../_shared/recipeChat/safetyWords.ts';
+import { isAnswerOf, SPEECH_MODEL, SPEECH_VOICES, speechCostUsd, spokenText } from '../_shared/recipeChat/speak.ts';
 import { loadSuggestions, saveSuggestions, suggestionsKey, writeSuggestions } from '../_shared/recipeChat/suggest.ts';
 
 /**
@@ -23,11 +25,16 @@ import { loadSuggestions, saveSuggestions, suggestionsKey, writeSuggestions } fr
  *       → or, before any stream: 429 { status: 'failed', code: 'daily_limit' | 'photo_limit', left, resets_at }
  *   { action: 'vote', ticket, vote: 'up' | 'down' }           → { status: 'ok' }
  *   { action: 'report', ticket, recipe, question, answer, note?, photo? }   → { status: 'ok' }
+ *   { action: 'speak', ticket, answer, language }
+ *       → the answer as MP3 sound, in Pinchat's voice for that language
+ *       → or 400 (not an answer Pinchat wrote, or too long), 429 { code: 'daily_limit' }, 503: the app then
+ *         reads with the device's own voice
  *
  * `recipe` is `{ kind: 'library', id }`, `{ kind: 'hub', id }` or `{ kind: 'share', token }`. The recipe's text is
  * loaded here, never taken from the app.
  *
- * Nothing a cook asks, nothing Pinchat answers and no photo is stored or logged, except a report the cook sends.
+ * Nothing a cook asks, nothing Pinchat answers, no photo and no sound is stored or logged, except a report the cook
+ * sends.
  * Off for everyone but admins until the switch on the admin page says `everyone`, so merging deploys it dark.
  */
 const notEnabled = new HttpError(404, 'not_enabled', 'Pinchat is not on yet.');
@@ -114,6 +121,39 @@ handler(
       });
       if (!kept) throw tryAgain;
       return { status: 'ok' };
+    }
+
+    if (input.action === 'speak') {
+      const ticket = await openTicket(input.ticket, user.id, secret);
+      // Only what Pinchat itself wrote for this cook is read: the ticket holds the answer's fingerprint.
+      if (!ticket || !(await isAnswerOf(ticket, input.answer))) throw new HttpError(400, 'invalid_request', 'Unknown answer.');
+      const reserved = await counter.reserve('chat_speak', CHAT_LIMITS.spoken);
+      if (reserved.status === 'limited') throw new HttpError(429, 'daily_limit', 'daily_limit');
+      if (reserved.status === 'error') throw tryAgain;
+      const text = spokenText(input.answer);
+      const metadata = { language: input.language, chars: [...text].length };
+      try {
+        const speech = await streamSpeech({
+          model: SPEECH_MODEL,
+          voice: SPEECH_VOICES[input.language],
+          text,
+          timeoutMs: 15_000,
+          signal: req.signal,
+          context: 'recipe-chat: speak',
+        });
+        await log
+          .usage({ action: 'recipe_chat_speak', platform: 'unknown', status: 'ok', pricedCall: { model: SPEECH_MODEL, costUsd: speechCostUsd(text), promptTokens: 0 }, metadata })
+          .catch(() => null);
+        return new Response(speech.audio, {
+          headers: { ...corsHeaders, 'Content-Type': speech.contentType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+        });
+      } catch (err) {
+        // Nothing was read, so nothing counts. Only the kind of error: its message never holds the text, and stays out anyway.
+        console.warn('[recipe-chat] speak failed', err instanceof Error ? err.name : 'error');
+        await counter.refund('chat_speak').catch(() => null);
+        await log.usage({ action: 'recipe_chat_speak', platform: 'unknown', status: 'error', metadata }).catch(() => null);
+        throw new HttpError(503, 'try_again', "Couldn't read that aloud. Try again.");
+      }
     }
 
     const recipe = await loadChatRecipe({ authed, admin }, input.recipe, input.view);

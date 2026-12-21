@@ -68,7 +68,9 @@ export interface UsageEventInput {
      */
     | 'recipe_chat'
     /** Suggested questions written for a recipe the first time Pinchat opens on it: ok or empty (PIN-245). */
-    | 'recipe_chat_suggest';
+    | 'recipe_chat_suggest'
+    /** One Pinchat answer read aloud by the voice model: ok or error, with its language and length (PIN-245). */
+    | 'recipe_chat_speak';
   platform?: string | null;
   status: string;
   extractionSource?: string | null;

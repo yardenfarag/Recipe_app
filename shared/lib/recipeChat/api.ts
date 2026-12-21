@@ -1,6 +1,6 @@
 /**
  * Calls to the `recipe-chat` function (PIN-245, ADR 046): open a recipe's conversation, ask a question and read the
- * answer as it is written, vote on an answer, report one.
+ * answer as it is written, vote on an answer, report one, and get an answer as sound.
  *
  * The answer is a stream, which supabase-js can't read on a phone, so these calls go straight to the function with
  * the cook's session. Each app passes its own `fetch`: the browser's on the web, `expo/fetch` on the phone.
@@ -13,6 +13,8 @@ export type ChatFetchResponse = {
   ok: boolean;
   status: number;
   text(): Promise<string>;
+  /** The whole answer as bytes: the sound of a spoken answer. */
+  arrayBuffer?(): Promise<ArrayBuffer>;
   body?: { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(reason?: unknown): Promise<unknown> | void } } | null;
 };
 
@@ -204,6 +206,29 @@ export async function askChat(
 export async function voteOnAnswer(fetchImpl: ChatFetch, ticket: string, vote: 'up' | 'down'): Promise<boolean> {
   const response = await post(fetchImpl, { action: 'vote', ticket, vote }, 'application/json');
   return !isFailure(response) && response.ok;
+}
+
+/**
+ * One answer as sound, in Pinchat's own voice (`action: 'speak'`). The server reads only an answer it wrote: the
+ * ticket proves it. `limit`: today's readings are used up. `never`: it won't read this one. Null: it failed this time.
+ */
+export async function fetchAnswerSpeech(
+  fetchImpl: ChatFetch,
+  input: { ticket: string; answer: string; language: ChatLanguage },
+  signal?: AbortSignal,
+): Promise<ArrayBuffer | 'limit' | 'never' | null> {
+  const response = await post(fetchImpl, { action: 'speak', ...input }, 'audio/mpeg', signal);
+  if (isFailure(response)) return null;
+  if (response.status === 429) return 'limit';
+  if (response.status === 400 || response.status === 404) return 'never';
+  if (!response.ok || !response.arrayBuffer) return null;
+  try {
+    const clip = await response.arrayBuffer();
+    return clip.byteLength > 0 ? clip : null;
+  } catch {
+    // The connection dropped, or the cook stopped it.
+    return null;
+  }
 }
 
 export type ReportInput = { ticket: string; recipe: RecipeRef; question: string; answer: string; note: string; photo: string | null };

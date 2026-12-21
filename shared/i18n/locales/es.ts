@@ -3129,6 +3129,7 @@ export default {
     "talkNoMic": "No se ha podido usar tu micrófono. Comprueba que está conectado y permitido para este sitio, e inténtalo de nuevo.",
     "talkQuiet": "Hubo silencio, así que {{name}} dejó de escuchar.",
     "noticeTalk": "Cuando hablas con {{name}}, tu navegador convierte tu voz en texto, y para ello puede enviar el sonido a su fabricante (Google, Apple o Microsoft). Pinch solo recibe el texto.",
+    "noticeVoice": "Cuando una respuesta se lee en voz alta con la voz de {{name}}, su texto se envía a un servicio de voz que lo convierte en sonido.",
     "fixedLabel": "Mensaje de seguridad de Pinch",
     "emergencyLabel": "Puede ser una emergencia",
     "warnings": {

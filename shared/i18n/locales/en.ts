@@ -3061,6 +3061,7 @@ export default {
     "talkNoMic": "Couldn’t use your microphone. Check it’s connected and allowed for this site, then try again.",
     "talkQuiet": "It went quiet, so {{name}} stopped listening.",
     "noticeTalk": "When you talk to {{name}}, your browser turns your voice into text, and may send the sound to its maker (Google, Apple or Microsoft) to do it. Pinch gets only the text.",
+    "noticeVoice": "When an answer is read aloud in {{name}}’s voice, its text is sent to a voice service that turns it into sound.",
     "fixedLabel": "Safety message from Pinch",
     "emergencyLabel": "This may be an emergency",
     "warnings": {

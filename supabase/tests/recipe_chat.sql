@@ -68,7 +68,7 @@ select is(public.reserve_daily_ai_usage('10000000-0000-4000-8000-0000000c4a01', 
           'so the cook can ask again');
 select lives_ok(
   $$ select public.reserve_daily_ai_usage('10000000-0000-4000-8000-0000000c4a01', a, current_date, 5)
-     from unnest(array['chat_photo', 'chat_rejected_photo', 'chat_attempt', 'chat_suggest', 'chat_vote', 'chat_report', 'chat_fixed']) a $$,
+     from unnest(array['chat_photo', 'chat_rejected_photo', 'chat_attempt', 'chat_suggest', 'chat_vote', 'chat_report', 'chat_fixed', 'chat_speak']) a $$,
   'the other Pinchat actions are capped too');
 
 -- ── Reports: kept 90 days, gone with the account ──

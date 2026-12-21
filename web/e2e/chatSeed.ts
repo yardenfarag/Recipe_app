@@ -19,6 +19,11 @@ export type ChatStub = {
   replies?: ChatReply[] | ((body: Record<string, unknown>) => ChatReply);
   /** Hold every answer until `release()` is called, to look at the wait. */
   hold?: boolean;
+  /**
+   * What `speak` (an answer read in Pinchat's own voice) gets. `clip`: a few bytes of "sound". `limit`: today's
+   * readings are used up. `fail` (the default): the voice can't be had, so the device's own voice reads, as before.
+   */
+  voice?: "clip" | "limit" | "fail";
 };
 
 export const TICKET = `${"t".repeat(20)}.${"s".repeat(60)}`;
@@ -68,6 +73,11 @@ export async function stubChat(page: Page, stub: ChatStub = {}) {
     const json = (payload: unknown, status = 200) => route.fulfill({ status, headers: CORS, contentType: "application/json", body: JSON.stringify(payload) });
     if (body.action === "open") return json({ status: "ok", suggestions: stub.suggestions ?? null, left: stub.left === undefined ? { questions: 20, photos: 10 } : stub.left });
     if (body.action === "vote" || body.action === "report") return json({ status: "ok" });
+    if (body.action === "speak") {
+      if (stub.voice === "clip") return route.fulfill({ status: 200, headers: CORS, contentType: "audio/mpeg", body: Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3]) });
+      if (stub.voice === "limit") return json({ status: "failed", code: "daily_limit", message: "daily_limit" }, 429);
+      return json({ status: "failed", code: "try_again", message: "Couldn't read that aloud. Try again." }, 503);
+    }
     if (held) await held;
     const replies = stub.replies ?? [answer(["Yes, that works."])];
     const reply = typeof replies === "function" ? replies(body) : replies[Math.min(asked, replies.length - 1)];
@@ -85,6 +95,8 @@ export async function stubChat(page: Page, stub: ChatStub = {}) {
     calls,
     /** The questions asked so far. */
     asks: () => calls.filter((call) => call.action === "ask"),
+    /** The answers asked for as sound so far. */
+    speaks: () => calls.filter((call) => call.action === "speak"),
     release: () => {
       release();
       held = null;

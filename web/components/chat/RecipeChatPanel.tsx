@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, AudioLines, CloudUpload, ImagePlus, Info, Lock, Mic, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowUp, AudioLines, CloudUpload, ImagePlus, Info, Lock, Mic, RotateCcw, Square, TriangleAlert, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -32,6 +32,7 @@ import { Sheet, SheetContent } from "@/components/ui/Sheet";
 import { Skeleton, SkeletonGroup } from "@/components/ui/Skeleton";
 import { prepareChatPhoto } from "@/lib/chat/chatPhoto";
 import { useRecipeChat } from "@/lib/chat/useRecipeChat";
+import { useAnswerVoice } from "@/lib/chat/useAnswerVoice";
 import { useTalk } from "@/lib/chat/useTalk";
 import { cn } from "@/lib/cn";
 import { primeSpeech, useReadAloud } from "@/lib/cook/useReadAloud";
@@ -211,21 +212,43 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
   const readAloud = useReadAloud(open);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const { queue } = readAloud;
+  // Pinchat's own voice, made by the server. The device's voice reads what it can't: a fixed text, a failure.
+  const ownVoice = useAnswerVoice(open);
   useEffect(() => {
     if (!speakingId) return;
     const timer = window.setInterval(() => {
-      if (!queue.isSpeaking()) setSpeakingId(null);
+      if (!queue.isSpeaking() && !ownVoice?.isSpeaking()) setSpeakingId(null);
     }, 400);
     return () => window.clearInterval(timer);
-  }, [speakingId, queue]);
+  }, [speakingId, queue, ownVoice]);
   // Closing the panel stops the voice (useReadAloud does); the button follows.
   const speaking = open ? speakingId : null;
 
-  /** What is read for an answer, and the voice that reads it. */
+  /** What is read for an answer, and the voices that can read it. `own`: Pinchat's own voice will. */
   const spokenOf = (message: ChatMessage) => {
     const words = [message.fixed ? fixedText(message.fixed.topic, message.fixed.language) : "", message.text].filter(Boolean).join(" ");
     const spoken = message.fixed?.language ?? answerLanguage(words, appLanguage);
-    return { words, spoken, voice: voiceAvailability(readAloud.voices, spoken) };
+    // Only an answer the AI wrote: a text of ours has no ticket for its words.
+    const answer = !message.fixed && message.outcome === "answered" ? { id: message.id, ticket: message.ticket, answer: message.text, language: spoken } : null;
+    return { words, spoken, voice: voiceAvailability(readAloud.voices, spoken), own: answer && ownVoice?.canRead(answer) ? answer : null };
+  };
+
+  const hush = () => {
+    ownVoice?.stop();
+    queue.stop();
+  };
+
+  /** Reads an answer: in Pinchat's voice, or in the device's when that can't be had. `onDone`: read to the end. */
+  const sayAnswer = (message: ChatMessage, onDone?: () => void) => {
+    const { words, spoken, voice, own } = spokenOf(message);
+    const byDevice = (done: () => void) => {
+      // No voice on this device for the language: nothing is read, and whoever waits goes on.
+      if (!readAloud.supported || voice.status === "missing") done();
+      else queue.say(words, spoken, voice.status === "ready" ? voice.voice : null, done);
+    };
+    hush();
+    if (own && ownVoice) ownVoice.say(own, { fallback: byDevice, onDone });
+    else byDevice(onDone ?? (() => undefined));
   };
 
   // ── Conversation mode: the cook asks out loud, the answer is read out, and it listens again ──
@@ -253,47 +276,51 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
       const last = all[all.length - 1];
       const answer = last ? spokenOf(last) : null;
       // No voice for this language: the answer is on screen, and the conversation goes on.
-      if (!last || !answer || answer.voice.status === "missing") {
+      if (!last || !answer || (!answer.own && answer.voice.status === "missing")) {
         done();
         return;
       }
       setSpeakingId(last.id);
-      queue.say(answer.words, answer.spoken, answer.voice.status === "ready" ? answer.voice.voice : null, () => {
+      sayAnswer(last, () => {
         setSpeakingId(null);
         done();
       });
     },
     hush: () => {
-      queue.stop();
+      hush();
       setSpeakingId(null);
     },
   });
   const talking = talkState.phase !== "off";
-  const canTalk = canHear && readAloud.supported;
+  const canTalk = canHear && (readAloud.supported || ownVoice !== null);
   const startTalking = () => {
-    queue.stop();
+    hush();
     setSpeakingId(null);
     setPhotoError(false);
-    // The tap is what lets Safari read the answer out later.
+    // The tap is what lets Safari read the answer out later, in either voice.
     primeSpeech();
+    ownVoice?.prime();
     talk.start();
   };
 
   const speechFor = (message: ChatMessage): AnswerTools["speech"] => {
-    if (!readAloud.supported) return null;
-    const { words, spoken, voice } = spokenOf(message);
+    const { spoken, voice, own } = spokenOf(message);
+    if (!readAloud.supported && !own) return null;
     return {
       speaking: speaking === message.id,
-      missingVoice: voice.status === "missing" ? t("recipeChat.noVoice", { language: t(`languages.${spoken}`) }) : null,
+      // Pinchat's own voice reads every language, whatever voices the device has.
+      missingVoice: !own && voice.status === "missing" ? t("recipeChat.noVoice", { language: t(`languages.${spoken}`) }) : null,
       toggle: () => {
         // Choosing what is read by hand ends conversation mode, which would otherwise wait for a reading that was cut.
         if (talking) talk.stop();
         if (speaking === message.id) {
-          queue.stop();
+          hush();
           setSpeakingId(null);
           return;
         }
-        queue.say(words, spoken, voice.status === "ready" ? voice.voice : null);
+        // From the tap, so Safari lets the clip play when it arrives a moment later.
+        if (own) ownVoice?.prime();
+        sayAnswer(message);
         setSpeakingId(message.id);
       },
     };
@@ -582,7 +609,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
         trackId="recipe_chat.start_over"
         onConfirm={async () => {
           talk.stop();
-          queue.stop();
+          hush();
           setSpeakingId(null);
           await chat.startOver();
           stick.current = true;
@@ -612,6 +639,12 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                 <li className="flex items-start gap-3">
                   <Mic aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
                   {t("recipeChat.noticeTalk", { name })}
+                </li>
+              ) : null}
+              {ownVoice ? (
+                <li className="flex items-start gap-3">
+                  <Volume2 aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
+                  {t("recipeChat.noticeVoice", { name })}
                 </li>
               ) : null}
               <li className="flex items-start gap-3">

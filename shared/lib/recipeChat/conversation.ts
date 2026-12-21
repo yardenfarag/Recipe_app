@@ -184,9 +184,14 @@ export function leftAfter(event: ChatEvent, before: ChatLeft | undefined): ChatL
   return before;
 }
 
+// The small words of each language: enough to tell a Spanish answer from an English one, which share their letters.
+const SPANISH_WORDS = /(?<![\p{L}])(?:el|la|los|las|de|del|que|y|en|un|una|con|por|para|es|se|lo|su|al|más|pero|si|sí|como|está|puedes|sin|muy|también|cuando|hasta)(?![\p{L}])|[¿¡ñáéíóú]/giu;
+const ENGLISH_WORDS = /(?<![\p{L}])(?:the|and|of|to|in|is|it|you|that|for|with|on|as|are|this|be|or|if|but|can|your|not|will|until|when|from|at)(?![\p{L}])/giu;
+
 /**
- * The language an answer is most likely in, for reading it aloud: by its letters, else the app's language (English
- * when the app is in a language with other letters, since the answer is in Latin ones).
+ * The language an answer is most likely in, for reading it aloud: by its letters, and between Spanish and English by
+ * their small words. When that says nothing, the app's language (English when the app is in a language with other
+ * letters, since the answer is in Latin ones).
  */
 export function answerLanguage(text: string, appLanguage: ChatLanguage): ChatLanguage {
   const count = (pattern: RegExp) => text.match(pattern)?.length ?? 0;
@@ -199,6 +204,11 @@ export function answerLanguage(text: string, appLanguage: ChatLanguage): ChatLan
   if (most === hebrew) return 'he';
   if (most === arabic) return 'ar';
   if (most === cyrillic) return 'ru';
+  // A cook can ask in Spanish in an English app, and the answer follows the question.
+  const spanish = count(SPANISH_WORDS);
+  const english = count(ENGLISH_WORDS);
+  if (spanish > english) return 'es';
+  if (english > spanish) return 'en';
   return appLanguage === 'en' || appLanguage === 'es' ? appLanguage : 'en';
 }
 
