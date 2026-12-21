@@ -47,8 +47,50 @@ describe('pickVoice', () => {
     expect(pickVoice(voices, 'he')?.id).toBe('he-android');
   });
 
-  it('prefers a voice on the device over one the browser streams from a server', () => {
+  it('prefers a voice on the device over one the browser streams from a server, when they sound alike', () => {
     expect(pickVoice(voices, 'es')?.id).toBe('es-mx-local');
+  });
+
+  it('takes the natural-sounding voice over the robotic one Windows ships, though it is streamed', () => {
+    const edge: ReadAloudVoice[] = [
+      { id: 'david', name: 'Microsoft David - English (United States)', language: 'en-US', local: true, isDefault: true },
+      { id: 'ana', name: 'Microsoft Ana Online (Natural) - English (United States)', language: 'en-US', local: false },
+      { id: 'aria', name: 'Microsoft Aria Online (Natural) - English (United States)', language: 'en-US', local: false },
+      { id: 'sonia', name: 'Microsoft Sonia Online (Natural) - English (United Kingdom)', language: 'en-GB', local: false },
+      { id: 'asaf', name: 'Microsoft Asaf - Hebrew (Israel)', language: 'he-IL', local: true },
+      { id: 'hila', name: 'Microsoft Hila Online (Natural) - Hebrew (Israel)', language: 'he-IL', local: false },
+    ];
+    // Among several natural voices: the warm one, not whichever the browser lists first.
+    expect(pickVoice(edge, 'en')?.id).toBe('aria');
+    expect(pickVoice(edge, 'he')?.id).toBe('hila');
+
+    const chrome: ReadAloudVoice[] = [
+      { id: 'zira', name: 'Microsoft Zira - English (United States)', language: 'en-US', local: true, isDefault: true },
+      { id: 'google-uk', name: 'Google UK English Female', language: 'en-GB', local: false },
+      { id: 'google-us', name: 'Google US English', language: 'en-US', local: false },
+    ];
+    expect(pickVoice(chrome, 'en')?.id).toBe('google-us');
+  });
+
+  it('never reads in a joke or robot voice while the device has another', () => {
+    const mac: ReadAloudVoice[] = [
+      { id: 'Albert', name: 'Albert', language: 'en-US', local: true },
+      { id: 'Bad News', name: 'Bad News', language: 'en-US', local: true },
+      { id: 'Eddy (English (US))', name: 'Eddy (English (US))', language: 'en-US', local: true },
+      { id: 'Samantha', name: 'Samantha', language: 'en-US', local: true },
+      { id: 'Zarvox', name: 'Zarvox', language: 'en-US', local: true },
+    ];
+    expect(pickVoice(mac, 'en')?.id).toBe('Samantha');
+    expect(pickVoice([...mac, { id: 'Ava (Premium)', name: 'Ava (Premium)', language: 'en-US', local: true }], 'en')?.id).toBe('Ava (Premium)');
+
+    const iphone: ReadAloudVoice[] = [
+      { id: 'com.apple.eloquence.en-US.Rocko', name: 'Rocko', language: 'en-US' },
+      { id: 'com.apple.voice.compact.en-GB.Daniel', name: 'Daniel', language: 'en-GB' },
+    ];
+    // A real voice from another region before a robot from the usual one.
+    expect(pickVoice(iphone, 'en')?.id).toBe('com.apple.voice.compact.en-GB.Daniel');
+    // With nothing else, a robot still beats silence.
+    expect(pickVoice(iphone.slice(0, 1), 'en')?.id).toBe('com.apple.eloquence.en-US.Rocko');
   });
 
   it('returns null when no voice speaks the language', () => {

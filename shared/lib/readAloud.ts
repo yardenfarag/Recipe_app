@@ -40,19 +40,46 @@ export function speechLanguageTag(code: string): string {
 }
 
 /**
- * The best voice for a language, or null when the device has none. Prefers the usual region ("he-IL" for
- * Hebrew), then voices on the device over network ones, then better quality, then the browser's default.
+ * Voices nobody wants a recipe read in: Apple's joke voices ("Bad News", "Zarvox"), its first robots ("Fred") and the
+ * "Eloquence" set made for screen readers at speed ("Eddy (English (US))"). Apple lists them beside the real ones.
+ */
+const NOVELTY_NAMES =
+  /^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|superstar|trinoids|whisper|wobble|zarvox)$|^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley) \(/i;
+
+/** Warm, unhurried voices, where a device has several of the same quality (Edge lists a dozen for English, one of them a child). */
+const WARM_NAMES =
+  /(^|[\s._-])(ava|aria|jenny|samantha|hila|carmit|elvira|m[oó]nica|paulina|svetlana|milena|zariyah|salma|katja|denise|am[eé]lie)([\s._-]|$)/i;
+
+/** 3: the new natural-sounding voices. 2: a better-than-basic voice. 1: the basic voice of the device. */
+function voiceQuality(voice: ReadAloudVoice): number {
+  const label = `${voice.name ?? ''} ${voice.id}`.toLowerCase();
+  if (/natural|neural|premium/.test(label)) return 3;
+  // Chrome's "Google …" voices come from Google's servers and sound far better than the ones Windows ships.
+  if (voice.enhanced || /enhanced|siri/.test(label) || /^google /i.test(voice.name ?? '')) return 2;
+  return 1;
+}
+
+/**
+ * The most pleasant voice for a language, or null when the device has none. Never a joke or robot voice while there
+ * is another. Then, in order: how natural it sounds, the usual region ("he-IL" for Hebrew), a voice known to be
+ * warm, a voice on the device over one streamed from a server, and the browser's default.
+ *
+ * Quality comes before "on the device" since 21 December 2026: Windows' own voices are the robotic ones, and the
+ * browsers' better voices are streamed. A streamed voice sends the words it reads to the browser's maker.
  */
 export function pickVoice(voices: readonly ReadAloudVoice[], code: string): ReadAloudVoice | null {
   const base = baseLanguage(code);
   const preferredTag = speechLanguageTag(code).toLowerCase();
   const score = (voice: ReadAloudVoice) => {
     const tag = voice.language.replace('_', '-').toLowerCase();
+    const name = voice.name ?? '';
     return (
-      (tag === preferredTag ? 8 : 0) +
-      (voice.local === false ? 0 : 4) +
-      (voice.enhanced ? 2 : 0) +
-      (voice.isDefault ? 1 : 0)
+      (NOVELTY_NAMES.test(name.trim()) || /eloquence/i.test(voice.id) ? -1000 : 0) +
+      voiceQuality(voice) * 100 +
+      (tag === preferredTag ? 40 : 0) +
+      (WARM_NAMES.test(name) ? 20 : 0) +
+      (voice.local === false ? 0 : 10) +
+      (voice.isDefault ? 5 : 0)
     );
   };
   let best: ReadAloudVoice | null = null;
