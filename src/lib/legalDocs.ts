@@ -75,7 +75,7 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
           [
             strong('Read aloud:'),
             text(
-              ' when you have a cooking step or an answer read aloud, your browser or phone speaks it with its own voices. Some browsers, such as Chrome and Edge, have voices that run on their maker’s servers (Google, Microsoft); when one of those reads, the browser sends it the text being read. Pinch sends them nothing else and gets nothing back.',
+              ' when you have a cooking step or an answer read aloud, your browser or phone speaks it with its own voices. Some browsers, such as Chrome and Edge, have voices that run on their maker’s servers (Google, Microsoft); when one of those reads, the browser sends it the text being read. Pinch sends them nothing else and gets nothing back. On the web, an answer from Pinchat is read in Pinchat’s own voice instead: the text of that answer is sent to a voice service (ElevenLabs, through OpenRouter) that turns it into sound. Only the text is sent, without your name or account, and Pinch keeps neither the text nor the sound. When that voice can’t be had, your browser’s voice reads the answer.',
             ),
           ],
           [
@@ -108,7 +108,7 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
           [
             strong('OpenRouter'),
             text(
-              ' — routes AI requests (reading recipes from posts, videos and photos, translation, remixes, substitutions, Pinchat’s answers) to the model providers OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen) and TypeSafe. We ask OpenRouter to use only providers that do not store or train on request data.',
+              ' — routes AI requests (reading recipes from posts, videos and photos, translation, remixes, substitutions, Pinchat’s answers and the voice that reads them aloud) to the model providers OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen), TypeSafe and ElevenLabs. We ask OpenRouter to use only providers that do not store or train on request data.',
             ),
           ],
           [strong('ScrapeCreators'), text(' — metadata for some Instagram/TikTok URLs.')],

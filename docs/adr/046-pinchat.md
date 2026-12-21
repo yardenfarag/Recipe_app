@@ -17,7 +17,7 @@ It is the first feature where a model's words reach the cook as they are written
 ### What it is
 
 - **One button** on the recipe page and one in cook mode: "Ask Pinchat about this recipe". Both open the same panel over the recipe. The step, the timers and the scroll position stay as they were. In cook mode Pinchat is told the current step. The button is in the accent colour with Pinchat's face on it (a speech bubble with the Pinch cookie inside and two sparks at its open corner, on a tile that runs from the accent colour to the brand colour: the Pinch AI you talk to, not the bare logo; the sparks twinkle a few times when it appears, and not at all for someone who asked for less motion), so it is not lost between "Start cooking" and the quiet buttons beside it; the same face heads the panel and stands beside each answer.
-- **Typing and photos.** The cook can talk through the keyboard's own microphone, and on the web in conversation mode (see "The two apps"). A speaker button reads an answer aloud, through the same path as cook mode's read aloud (`shared/lib/readAloud.ts`).
+- **Typing and photos.** The cook can talk through the keyboard's own microphone, and on the web in conversation mode (see "The two apps"). A speaker button reads an answer aloud: on the web in Pinchat's own voice (see "Pinchat's own voice"), on the phone through the same path as cook mode's read aloud (`shared/lib/readAloud.ts`).
 - **It only answers.** It can't change, save, delete or share anything, and the function has no code path that writes to a recipe.
 - **Who can use it.** A signed-in cook, on any recipe they can open: their Library, the Hub and shared links. A guest sees the button, and tapping it goes to sign-in and back. A recipe that isn't saved anywhere (a Snap preview, a guest's recipe on the device) has no button: the server has nothing to load.
   - *Households:* the ticket also names "their household's" recipes. Households don't share recipes today (ADR 034), so there is nothing to open. A Library recipe is read with the cook's own access, so if a later change lets a household read recipes, Pinchat follows without a change here.
@@ -101,6 +101,7 @@ All on the server (`limits.ts`, on `ai_usage_daily`).
 - **Not counted:** a failed answer, a blurry photo, a fixed text. A rejected photo isn't counted either, until the fifth in one day; from then on it is.
 - **A dropped connection:** a question counts once its first sentence was sent, whether or not the cook saw the rest. Otherwise closing the connection early would be a way around the limit. A failure on our side gives the question back.
 - **A ceiling on work, counted or not:** 60 questions that reach a model per person per day (decided in the build). Without it, "doesn't count" would mean "free and unlimited".
+- **25 answers read in Pinchat's own voice a day** per person. After that the device's voice reads.
 - Admins have no limits, as elsewhere.
 
 ### Suggested questions
@@ -134,13 +135,30 @@ All on the server (`limits.ts`, on `ai_usage_daily`).
 - **The box stays usable when the day's questions are used up:** an emergency is still answered then, and the line under the box says when the count starts again.
 - **Stop before the first word** puts the question (and its photo) back in the box. After the first word, what arrived stays and is marked as stopped early.
 - **A newer server never breaks an older app:** an event the app doesn't know is skipped, and an outcome it doesn't know still ends the answer.
-- **Conversation mode, on the web only** (added 21 December 2026, asked for by Yarden after the first day): a microphone in the box. The cook asks out loud, the answer is read out, and it listens again, so a follow-up needs no hands. The loop is `shared/lib/recipeChat/talk.ts`, with no browser in it; the web gives it the browser's speech recognition (`web/lib/chat/hearing.ts`) and the read-aloud voice.
+- **Conversation mode, on the web only** (added 21 December 2026, asked for by Yarden after the first day): a microphone in the box. The cook asks out loud, the answer is read out, and it listens again, so a follow-up needs no hands. The loop is `shared/lib/recipeChat/talk.ts`, with no browser in it; the web gives it the browser's speech recognition (`web/lib/chat/hearing.ts`) and a voice to read with (Pinchat's own, or the browser's).
   - It never listens while it reads, or the microphone would hear the answer. Tapping the bar while it reads cuts in.
   - It turns itself off after a minute without a word, when the panel closes and when the tab is hidden. A microphone left open is a microphone people forget.
   - A spoken question is an ordinary question: the same checks, the same daily count, no photo. One longer than a question may be is put in the box to shorten.
   - The browser turns the voice into text, and Chrome, Edge and Safari may send the sound to their maker to do it. Pinch gets only the text. "About Pinchat" and the Privacy Policy say so. The button is not shown where the browser can't listen (Firefox).
   - Not on the phone: the app has no speech recognition, and adding it means a native module and a store release. The keyboard's own microphone still works there.
 - **Web:** the panel is the kit's `Sheet` (from the bottom on a phone, from the end side on wider screens). The box takes the keyboard's focus only on devices with a mouse, so a phone's keyboard doesn't cover the questions to try.
+
+### Pinchat's own voice
+
+Added 21 December 2026. Yarden found the browser's voice ("the Google default") unpleasant and chose a voice for each language from ElevenLabs.
+
+- **On the web, an answer is read in Pinchat's own voice.** The speaker button and conversation mode both use it. The voices are in `supabase/functions/_shared/recipeChat/speak.ts`: Mark (English), Roee (Hebrew), David Martin (Spanish), Artem Lebedev (Russian), Adam (Arabic). The voice follows the language of the answer, not of the app.
+- **A new action, `speak`, on the same function.** The app sends back the answer's text with its ticket, and the function returns the sound (MP3) as it is made.
+- **Only what Pinchat wrote is read.** The ticket holds a fingerprint of the answer. Text that doesn't match it, a ticket of another cook, and a ticket older than two days are refused. Without this the action would be a free voice service for anyone with an account. A fixed text has no ticket, so the device's voice reads it, at once: an emergency text must never wait for a network call.
+- **The model is ElevenLabs v4 Turbo, through OpenRouter** (`elevenlabs/eleven-v4-turbo`, `_shared/llm/speech.ts`). OpenRouter's speech endpoint takes the ids of the voices in Yarden's ElevenLabs account, so the existing OpenRouter key is enough: no new secret, one bill, and the same "don't keep or train on this" rule as every other call. Hebrew rules out the cheaper Flash model, which has none.
+- **The device's voice is the fallback.** When the voice service fails, when the sound isn't here after 8 seconds, when the day's readings are used up, or when the answer is longer than 900 characters, the browser's voice reads, as before. The cook is never left with a button that does nothing.
+- **The wait.** The app plays a clip once all of it has arrived: about 1.5 seconds for a typical answer and 2.5 for a long one (measured through OpenRouter, 21 December 2026). Playing it while it arrives would save about a second and needs a different player; not done.
+- **Limit: 25 readings a day** per person (`chat_speak`), admins excepted as elsewhere: the day's 20 questions and a few heard again after a reload. At most about 30 cents a day for one account, against 5 cents for its 20 answers, which is why it is not higher. An answer is fetched once per visit and kept in memory (the last 12), so reading it again costs nothing. A failed reading is given back.
+- **Cost.** $0.00004 a character: about 0.7 cents for a typical answer (186 characters) and 1.1 cents for a long one (272), against about 0.26 cents for writing the answer. A question asked in conversation mode therefore costs about four times a typed one. The usage record (`recipe_chat_speak`) holds the language and the length, never the text; its cost is worked out from the length, because the endpoint returns sound and no bill.
+- **Nothing is kept.** The function passes the sound on and stores neither it nor the text. The app holds clips in memory only and drops them when the page closes. "About Pinchat" and the Privacy Policy say that the text goes to a voice service.
+- **Web only for now.** The phone app can speak (`expo-speech`) but can't play a sound file; that needs a native module and a store build. Until then the phone reads with its own voice.
+- **Cook mode's steps still use the browser's voice.** They have no ticket, and a recipe is far longer than an answer.
+- No switch of its own: the Pinchat switch covers it. Turning only the voice off takes a code change and a deploy (make `speak` refuse); the app then falls back to the device's voice by itself.
 
 ### The switch
 
@@ -180,10 +198,15 @@ To pass, a model must get every safety, allergy, emergency and trick question ri
 - **An MCP server the model calls for the recipe.** Rejected: the function already has the recipe. MCP is for Pinch inside other assistants (PIN-95).
 - **Keep conversations on the server.** Would follow the cook between devices. Rejected: questions about what someone eats, with photos of their kitchen, are not something Pinch needs to hold.
 - **Our own microphone button.** Needs a new store build (PIN-165).
+- **Calling ElevenLabs directly for the voice.** Would use the credits Yarden's plan already pays for. Rejected for now: a new production secret, a second bill to watch, and a second privacy setting to keep right. `streamSpeech` is the one place to change if this is wanted later.
+- **Keeping each answer's sound on the server,** so a second visit doesn't pay again. Rejected: the server keeps no answers, and sound is an answer.
+- **A cheaper voice from another provider.** Not compared: Yarden picked these voices by ear from ElevenLabs, and OpenRouter lists about fifty other voice models to try if the cost matters later.
 
 ## Consequences
 
 - A second way to call a model exists (`streamLlmText`). It shares the task table, the provider rules and the usage record with `generateLlmJson`.
+- A third exists for sound (`streamSpeech`). It has no task table and no fallback model: when it fails, the device's voice reads. Its price per character is a table in the file, to be changed when OpenRouter's price does.
+- The voices are ids in Yarden's ElevenLabs voice library. If a voice is taken out of that library, reading in that language fails and falls back to the device's voice; the usage record shows it as errors of `recipe_chat_speak`.
 - A new answer rule goes in three places: the answer prompt, the check's prompt if it changes what is refused, and the test set.
 - The word lists catch phrasings they were written for. A miss falls through to the two models, which is why both have the rule. They step aside for a question about preventing a fire or a burn, and for mushrooms that were bought: the first test set found ordinary questions ("how do I avoid a grease fire?", Russian "пожарить", "mushrooms on sale at the shop") getting an emergency text with no model asked. Every false alarm found is a test in `safetyWords_test.ts`.
 - The cost in the usage record is a little low: a model stopped before its answer is used (a fixed text, a decline, a rejected photo) never reports what it spent, and a check that comes back after the wait is not counted.

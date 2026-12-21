@@ -238,6 +238,10 @@ _Avoid_: Prompt suggestion, starter, quick reply
 The sealed value at the end of each answer that lets the cook who got it vote on it or report it. The server keeps no answers, so the ticket is the proof that there was one.
 _Avoid_: Token (that is a recipe credit's old name, and a share link's), answer id
 
+**Pinchat's voice**:
+The voice an answer is read in on the web: one chosen voice per language, made by a voice service from the answer's text. Not the **device's voice**, which is the browser's or phone's own and reads cook mode's steps, fixed texts, and answers when Pinchat's voice can't be had.
+_Avoid_: TTS, the AI voice, narrator
+
 **Report** (in Pinchat):
 One question and its answer that a cook sent us on purpose, with the photo only if they ticked the box. Shown on the admin Pinchat page and deleted after 90 days. The only way a question ever reaches our database.
 _Avoid_: Flag, feedback (that is the thumbs), complaint

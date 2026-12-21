@@ -222,6 +222,15 @@ describe('answerLanguage', () => {
     expect(answerLanguage('180 °C', 'ru')).toBe('en');
     expect(answerLanguage('…', 'ru')).toBe('ru');
   });
+
+  it('tells Spanish from English by their small words, whatever the app is in', () => {
+    expect(answerLanguage('Si, puedes usar aceite de oliva en lugar de mantequilla.', 'en')).toBe('es');
+    expect(answerLanguage('Un termómetro es la comprobación más fiable; sin él, corta por la parte más gruesa.', 'he')).toBe('es');
+    expect(answerLanguage('Yes, you can use olive oil in place of the butter.', 'es')).toBe('en');
+    expect(answerLanguage('Add the jalapeño and the crème fraîche to the pan.', 'en')).toBe('en');
+    // Nothing to go by: the app's language.
+    expect(answerLanguage('Mmm.', 'es')).toBe('es');
+  });
 });
 
 describe('typedLength', () => {

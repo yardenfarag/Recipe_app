@@ -1,14 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
-import { answer, stubChat, type ChatStub } from "./chatSeed";
+import { answer, fixed, stubChat, TICKET, type ChatStub } from "./chatSeed";
 import { signInWithPassword } from "./helpers";
-import { ears, finishSpeaking, hear, hearingError, speechCancels, spoken, stubSpeech } from "./speechStub";
+import { clips, clipStops, ears, finishClip, finishSpeaking, hear, hearingError, speechCancels, spoken, stubSpeech } from "./speechStub";
 import { TEST_USER } from "./testUser";
 
 /**
  * Pinchat's conversation mode (PIN-245): the cook asks out loud and the answer is read out. The browser's voice and
  * ears are replaced by ones the test drives (speechStub.ts), and the function is answered here (chatSeed.ts).
+ *
+ * Unless a test says `voice: "clip"`, Pinchat's own voice can't be had here, so the device's voice reads: the same
+ * path a cook is on when the voice service is down.
  */
 
 const PANCAKES: SeedRecipe = {
@@ -121,10 +124,99 @@ test("a refused microphone says so, and closing the panel lets the microphone go
   expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(0);
 });
 
-test("About says what talking sends", async ({ page }) => {
+test("About says what talking and reading aloud send", async ({ page }) => {
   await openPanel(page);
   await panel(page).getByRole("button", { name: "About Pinchat" }).click();
   await expect(page.getByTestId("chat-about")).toContainText("your browser turns your voice into text");
+  await expect(page.getByTestId("chat-about")).toContainText("its text is sent to a voice service");
+});
+
+const ask = async (page: Page, question: string) => {
+  await box(page).fill(question);
+  await box(page).press("Enter");
+};
+const readButton = (page: Page) => panel(page).getByRole("button", { name: "Read this answer aloud" });
+const stopButton = (page: Page) => panel(page).getByRole("button", { name: "Stop reading" });
+
+test("an answer is read in Pinchat's own voice, fetched once; a text of ours is read by the device", async ({ page }) => {
+  const chat = await openPanel(page, {
+    voice: "clip",
+    replies: (body) => (String(body.question).includes("fire") ? fixed("emergency_fire") : answer(["Sí, puedes usar leche de avena.", "Usa la misma cantidad."])),
+  });
+
+  await ask(page, "¿Puedo usar leche de avena?");
+  await expect(panel(page).getByTestId("chat-answer-text")).toHaveText("Sí, puedes usar leche de avena. Usa la misma cantidad.");
+  await readButton(page).click();
+  await expect.poll(() => clips(page)).toBe(1);
+  // The server is asked with the ticket that proves it wrote the answer, and the voice follows the answer's language.
+  expect(chat.speaks()).toEqual([{ action: "speak", ticket: TICKET, answer: "Sí, puedes usar leche de avena. Usa la misma cantidad.", language: "es" }]);
+  // The device's own voice stays quiet.
+  expect(await spoken(page)).toEqual([]);
+  await expect(stopButton(page)).toBeVisible();
+
+  // Read to its end: the button is back.
+  await finishClip(page);
+  await expect(readButton(page)).toBeVisible();
+  await expect(stopButton(page)).toHaveCount(0);
+
+  // Again: the clip is still here, so the server is not asked twice. Stop cuts it.
+  await readButton(page).click();
+  await expect.poll(() => clips(page)).toBe(2);
+  expect(chat.speaks()).toHaveLength(1);
+  await stopButton(page).click();
+  await expect(readButton(page)).toBeVisible();
+  expect(await clipStops(page)).toBe(1);
+
+  // A safety text we wrote has no ticket: the device reads it, at once.
+  await ask(page, "The pan is on fire");
+  // Its button is there once the text is whole.
+  await expect(readButton(page)).toHaveCount(2);
+  await readButton(page).last().click();
+  await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(0);
+  expect(chat.speaks()).toHaveLength(1);
+  expect(await clips(page)).toBe(2);
+});
+
+test("when today's readings are used up the device's voice reads, and the server is not asked again", async ({ page }) => {
+  const chat = await openPanel(page, { voice: "limit", replies: [answer(["Yes, oat milk works here."]), answer(["Up to two days."])] });
+
+  await ask(page, "Can I use oat milk?");
+  await expect(panel(page).getByTestId("chat-answer-text")).toHaveText("Yes, oat milk works here.");
+  await readButton(page).click();
+  await expect.poll(() => spoken(page)).toEqual(["Yes, oat milk works here."]);
+  expect(chat.speaks()).toHaveLength(1);
+  expect(await clips(page)).toBe(0);
+  await finishSpeaking(page);
+  await expect(readButton(page)).toBeVisible();
+
+  await ask(page, "How long does it keep?");
+  await expect(readButton(page)).toHaveCount(2);
+  await readButton(page).last().click();
+  await expect.poll(() => spoken(page)).toEqual(["Yes, oat milk works here.", "Up to two days."]);
+  expect(chat.speaks()).toHaveLength(1);
+});
+
+test("in conversation mode the answer is read in Pinchat's own voice, and it listens again when the clip ends", async ({ page }) => {
+  const chat = await openPanel(page, { voice: "clip", replies: [answer(["Yes, oat milk works here."])] });
+
+  await mic(page).click();
+  await hear(page, "Can I use oat milk");
+  await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  await expect.poll(() => clips(page)).toBe(1);
+  expect(chat.speaks()[0]).toMatchObject({ answer: "Yes, oat milk works here.", language: "en" });
+  // Nothing listens while it reads.
+  expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(0);
+
+  await finishClip(page);
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  expect(await spoken(page)).toEqual([]);
+
+  // Cutting in while a clip plays stops the clip.
+  await hear(page, "And again");
+  await expect.poll(() => clips(page)).toBe(2);
+  await bar(page).getByRole("button", { name: "Stop reading and listen" }).click();
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  expect(await clipStops(page)).toBe(1);
 });
 
 test("a browser that can't listen has no microphone button and no word about talking", async ({ page }) => {

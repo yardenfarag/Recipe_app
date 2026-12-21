@@ -53,7 +53,7 @@
           <strong>Questions to Pinchat:</strong> when you ask Pinchat about a recipe, your question, the recipe, the step you are on, your allergies, diets, pets, appliances and units, and any photo you add are sent to AI services that write the answer. Location and other hidden details are removed from a photo before it is sent. We do not store your questions, the answers or your photos: the conversation is kept only on your device for 24 hours, and is removed when you sign out. We keep how many questions you asked each day (for the daily limit) and figures such as how long an answer took and what it cost, with none of its words. A thumbs up or down is saved without your account. If you choose “Report this answer”, that one question and answer, your note, and your photo only if you tick the box, are sent to the Pinch team.
         </li>
         <li>
-          <strong>Read aloud:</strong> when you have a cooking step or an answer read aloud, your browser or phone speaks it with its own voices. Some browsers, such as Chrome and Edge, have voices that run on their maker’s servers (Google, Microsoft); when one of those reads, the browser sends it the text being read. Pinch sends them nothing else and gets nothing back.
+          <strong>Read aloud:</strong> when you have a cooking step or an answer read aloud, your browser or phone speaks it with its own voices. Some browsers, such as Chrome and Edge, have voices that run on their maker’s servers (Google, Microsoft); when one of those reads, the browser sends it the text being read. Pinch sends them nothing else and gets nothing back. On the web, an answer from Pinchat is read in Pinchat’s own voice instead: the text of that answer is sent to a voice service (ElevenLabs, through OpenRouter) that turns it into sound. Only the text is sent, without your name or account, and Pinch keeps neither the text nor the sound. When that voice can’t be had, your browser’s voice reads the answer.
         </li>
         <li>
           <strong>Talking to Pinchat:</strong> in the web app you can ask Pinchat out loud. Your browser turns your voice into text, and may send the sound to its maker (Google, Apple or Microsoft) to do it. Pinch receives only the text, which is then treated like a question you typed. The microphone is used only while conversation mode is on, and it turns itself off after a minute of quiet, when you close Pinchat or when you leave the tab.
@@ -80,8 +80,8 @@
         <li>
           <strong>OpenRouter</strong> — routes AI requests (reading recipes from posts,
           videos and photos, writing the recipes you ask Pinch for, translation, remixes,
-          substitutions, Pinchat’s answers) to the model providers
-          OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen) and TypeSafe. We ask
+          substitutions, Pinchat’s answers and the voice that reads them aloud) to the model providers
+          OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen), TypeSafe and ElevenLabs. We ask
           OpenRouter to use only providers that do not store or train on request data.
         </li>
         <li>

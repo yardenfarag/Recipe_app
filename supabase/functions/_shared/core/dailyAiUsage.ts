@@ -27,7 +27,9 @@ export type DailyAiAction =
   | 'chat_vote'
   | 'chat_report'
   /** A fixed safety text sent on the question's own words, as far as it is logged and can be voted on. */
-  | 'chat_fixed';
+  | 'chat_fixed'
+  /** An answer read aloud in Pinchat's voice. */
+  | 'chat_speak';
 
 export function currentUtcDate(date = new Date()): string {
   return date.toISOString().slice(0, 10);

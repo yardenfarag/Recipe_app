@@ -1,10 +1,11 @@
 /**
- * What recipe-chat accepts (PIN-245, ADR 046). One function, four actions:
+ * What recipe-chat accepts (PIN-245, ADR 046). One function, five actions:
  *
  *   open    the panel opened: suggested questions and how many questions are left today
  *   ask     one question, with or without a photo; the answer is a stream of events (events.ts)
  *   vote    thumbs up or down on one answer
  *   report  "Report this answer": the one question and answer, sent with the cook's say-so
+ *   speak   one answer read aloud in Pinchat's voice; the reply is sound (speak.ts)
  *
  * Everything from the app is checked here and nothing else is read from the body. The app names a recipe; it never
  * sends the recipe's text (recipe.ts loads it and checks the cook may open it).
@@ -12,6 +13,7 @@
 import { HttpError } from '../core/httpError.ts';
 import { type ChatLanguage, isChatLanguage } from './safetyWords.ts';
 import { type ChatPhoto, parseChatPhoto } from './photo.ts';
+import { MAX_SPOKEN_CHARS } from './speak.ts';
 
 export const MAX_QUESTION_CHARS = 500;
 /** Earlier questions and answers sent along as context. */
@@ -70,7 +72,10 @@ export type ReportRequest = {
   photo: ChatPhoto | null;
 };
 
-export type ChatRequest = OpenRequest | AskRequest | VoteRequest | ReportRequest;
+/** The answer to read, with the ticket that proves Pinchat wrote it. `language` picks the voice. */
+export type SpeakRequest = { action: 'speak'; ticket: string; answer: string; language: ChatLanguage };
+
+export type ChatRequest = OpenRequest | AskRequest | VoteRequest | ReportRequest | SpeakRequest;
 
 const invalid = (message: string) => new HttpError(400, 'invalid_request', message);
 
@@ -185,6 +190,13 @@ export function parseChatRequest(raw: unknown): ChatRequest {
         note: cleanText(body.note, MAX_REPORT_NOTE_CHARS),
         photo: body.photo == null ? null : parseChatPhoto(body.photo),
       };
+    }
+    case 'speak': {
+      const answer = cleanText(body.answer, MAX_SPOKEN_CHARS + 1);
+      if (!answer) throw invalid('Nothing to read.');
+      // Refused, not cut: the app reads a long answer with the device's voice.
+      if ([...answer].length > MAX_SPOKEN_CHARS) throw new HttpError(400, 'too_long', 'That answer is too long to read.');
+      return { action: 'speak', ticket: parseTicket(body.ticket), answer, language: isChatLanguage(body.language) ? body.language : 'en' };
     }
     default:
       throw invalid('Unknown action.');
