@@ -9,7 +9,7 @@ import { newId as randomId } from '../newId';
 import { askChat, type ChatFetch, type ChatRefusal, type OnRecipe, openChat, reportAnswer, voteOnAnswer } from './api';
 import { chatHistory, type ChatMessage, isBusy, leftAfter, newChatMessage, withChatEvent, withStreamEnded } from './conversation';
 import { type ChatStorage, loadConversation, saveConversation, sweepConversations } from './store';
-import type { ChatLeft, RecipeRef } from './types';
+import type { ChatEvent, ChatLeft, RecipeRef } from './types';
 
 export type ChatState = {
   /** The conversation kept on the device has been read. Until then the panel shows its outline. */
@@ -37,7 +37,8 @@ export interface ChatController {
   subscribe(listener: () => void): () => void;
   /** The panel opened: read the kept conversation, then ask the server what is left and for questions to try. */
   open(context: OnRecipe): Promise<void>;
-  ask(question: string, photo: ChatPhotoInput | null, context: AskContext): Promise<AskOutcome>;
+  /** `watch` sees each event as it arrives, with the id of the message it belongs to: for reading an answer aloud as it is written. */
+  ask(question: string, photo: ChatPhotoInput | null, context: AskContext, watch?: ChatWatch): Promise<AskOutcome>;
   /** Stops the answer being written. What was already said stays. */
   stop(): void;
   /** Asks a failed question again, with its photo if it had one. */
@@ -50,6 +51,8 @@ export interface ChatController {
   /** The page is going away: stop what is running. The kept conversation stays, and the controller can be used again. */
   dispose(): void;
 }
+
+export type ChatWatch = (event: ChatEvent, messageId: string) => void;
 
 /** With no word from the server for this long, the question failed. */
 const SILENCE_MS = 45_000;
@@ -98,7 +101,7 @@ export function createChatController(options: {
     }
   }
 
-  async function run(question: string, photo: ChatPhotoInput | null, context: AskContext): Promise<AskOutcome> {
+  async function run(question: string, photo: ChatPhotoInput | null, context: AskContext, watch?: ChatWatch): Promise<AskOutcome> {
     if (isBusy(state.messages) || running) return 'busy';
     const id = newId();
     const message = newChatMessage({ id, at: now(), question, thumbnail: photo?.thumbnail ?? null, hasPhoto: photo != null, step: context.step });
@@ -130,6 +133,11 @@ export function createChatController(options: {
           setMessage(id, (current) => withChatEvent(current, event));
           const left = leftAfter(event, state.left);
           if (left !== state.left) set({ left });
+          try {
+            watch?.(event, id);
+          } catch {
+            // Whoever watches can't break the answer.
+          }
         },
       },
     );
@@ -174,8 +182,8 @@ export function createChatController(options: {
       return opening.then(() => greet(context));
     },
 
-    ask(question, photo, context) {
-      return run(question.trim(), photo, context);
+    ask(question, photo, context, watch) {
+      return run(question.trim(), photo, context, watch);
     },
 
     stop() {

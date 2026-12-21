@@ -1,9 +1,10 @@
 /**
  * Conversation mode (PIN-245): the cook talks to Pinchat and it answers out loud, with hands in the dough.
  *
- * One loop: listen, send what was said, read the answer, listen again. It never listens while it is reading, or the
- * microphone would hear the answer. It turns itself off when it stays quiet for a while, when the microphone can't
- * be used, and when a question isn't answered, and says why.
+ * One loop: listen, send what was said, read the answer, listen again. The reading can begin while the answer is
+ * still being written, so the cook hears the first sentence as soon as it is there. It never listens while it is
+ * reading, or the microphone would hear the answer. It turns itself off when it stays quiet for a while, when the
+ * microphone can't be used, and when a question isn't answered, and says why.
  *
  * Framework-free: the platform gives it ears (the browser's speech recognition), a way to ask and a way to read.
  */
@@ -46,9 +47,15 @@ export type TalkHands = {
   listen: TalkEars;
   /** The language to listen in, as a tag ("he-IL"). */
   language: string;
-  /** Sends what was said. Resolves when the whole answer is here. */
-  ask: (question: string) => Promise<TalkAsked>;
-  /** Reads the answer that just came. `done` when it was read to its end, or at once when it can't be read. */
+  /**
+   * Sends what was said. Resolves when the whole answer is here. `reading` is called if the answer starts being read
+   * aloud before that: from then on the cook can cut in.
+   */
+  ask: (question: string, reading: () => void) => Promise<TalkAsked>;
+  /**
+   * Reads the answer that just came, or goes on with the reading that began while it was written. `done` when it was
+   * read to its end, or at once when it can't be read.
+   */
   read: (done: () => void) => void;
   /** Stops reading. */
   hush: () => void;
@@ -62,6 +69,8 @@ export type Talk = {
   start(): void;
   /** Stops the answer being read and listens at once. */
   cutIn(): void;
+  /** Starts listening afresh when it is listening now: the language to listen in has just changed. */
+  listenAgain(): void;
   stop(): void;
 };
 
@@ -142,13 +151,20 @@ export function createTalk(first: TalkHands, options: { now?: () => number; quie
   const answer = async (mine: number, question: string) => {
     set({ phase: 'thinking', heard: question, ended: null });
     let asked: TalkAsked;
+    let early = false;
     try {
-      asked = await hands.ask(question);
+      asked = await hands.ask(question, () => {
+        if (mine !== round || state.phase !== 'thinking') return;
+        early = true;
+        set({ phase: 'speaking', heard: '', ended: null });
+      });
     } catch {
       asked = 'not_answered';
     }
     if (mine !== round) return;
     if (asked !== 'answered') {
+      // Half an answer that then failed is not read to its end.
+      if (early) hands.hush();
       end(asked);
       return;
     }
@@ -187,6 +203,12 @@ export function createTalk(first: TalkHands, options: { now?: () => number; quie
       round += 1;
       hands.hush();
       quietSince = now();
+      listen(round);
+    },
+    listenAgain() {
+      if (state.phase !== 'listening') return;
+      round += 1;
+      deaf();
       listen(round);
     },
     stop() {

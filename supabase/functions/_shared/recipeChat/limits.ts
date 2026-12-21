@@ -26,11 +26,12 @@ export const CHAT_LIMITS = {
   /** Fixed texts from the word lists that get a usage row and a ticket in a day. The text itself is always sent. */
   fixedLogged: 30,
   /**
-   * Answers read aloud in Pinchat's voice in a day (speak.ts): every one of the day's 20 questions, and a few heard
-   * again after the page was reloaded (the app keeps a clip it has played, so that is rare). Not more: a reading costs
-   * about three times what writing the answer does. Past it, the device's own voice reads.
+   * What is read aloud in Pinchat's voice in a day, in units of 100 characters (speak.ts): 8,000 characters, which is
+   * every one of the day's 20 questions at twice the usual length, or all of them and a few heard again after the page
+   * was reloaded (the app keeps a clip it has played, so that is rare). Not more: a reading costs about three times
+   * what writing the answer does. Past it, the device's own voice reads.
    */
-  spoken: 25,
+  spoken: 80,
 } as const;
 
 /** What the limits module needs from the counter (core/dailyAiUsage.ts), so tests can count in memory. */

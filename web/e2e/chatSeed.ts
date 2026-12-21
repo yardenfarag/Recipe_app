@@ -28,15 +28,63 @@ export type ChatStub = {
 
 export const TICKET = `${"t".repeat(20)}.${"s".repeat(60)}`;
 
-/** A plain answer: sentences, then `done`. */
-export function answer(sentences: string[], extra: { left?: Left; before?: Record<string, unknown>[]; after?: Record<string, unknown>[] } = {}): ChatReply {
+/** The pass that lets sentence `index` of an answer be read aloud before the answer is whole. */
+export const pass = (index: number) => `${"p".repeat(19)}${index}.${"q".repeat(60)}`;
+
+/**
+ * A plain answer: sentences, then `done`. `passes`: each sentence comes with its pass, as the server sends them now;
+ * without, the answer can only be read whole, on its ticket (an older server, or a conversation kept from before).
+ */
+export function answer(sentences: string[], extra: { left?: Left; before?: Record<string, unknown>[]; after?: Record<string, unknown>[]; passes?: boolean } = {}): ChatReply {
   return {
     events: [
       ...(extra.before ?? []),
-      ...sentences.map((text) => ({ type: "text", text: `${text} ` })),
+      ...sentences.map((text, index) => ({ type: "text", text: `${text} `, ...(extra.passes ? { say: pass(index) } : {}) })),
       ...(extra.after ?? []),
       { type: "done", outcome: "answered", counted: true, left: extra.left === undefined ? { questions: 19, photos: 10 } : extra.left, ticket: TICKET, cut: false },
     ],
+  };
+}
+
+/** How an answered question ends. */
+export const DONE = { type: "done", outcome: "answered", counted: true, left: { questions: 19, photos: 10 }, ticket: TICKET, cut: false };
+
+/**
+ * Answers `ask` from inside the page with a stream the test feeds by hand, so a test can stand in the middle of an
+ * answer: `send` some events, look, send more, then `end`. Everything else still goes to `stubChat`. Call it before
+ * the page is opened.
+ */
+export async function liveAnswers(page: Page) {
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window);
+    const encoder = new TextEncoder();
+    let feed: ReadableStreamDefaultController<Uint8Array> | null = null;
+    Object.assign(window, {
+      __answer: {
+        send: (events: unknown[]) => feed?.enqueue(encoder.encode(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""))),
+        end: () => {
+          feed?.close();
+          feed = null;
+        },
+      },
+    });
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const body = typeof init?.body === "string" ? init.body : "";
+      if (!url.includes("/functions/v1/recipe-chat") || !body.includes('"action":"ask"')) return real(input, init);
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          feed = controller;
+          controller.enqueue(encoder.encode(": ok\n\n"));
+        },
+      });
+      return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+    };
+  });
+  type Live = { send: (events: unknown[]) => void; end: () => void };
+  return {
+    send: (events: Record<string, unknown>[]) => page.evaluate((sent) => (window as unknown as { __answer: Live }).__answer.send(sent), events),
+    end: () => page.evaluate(() => (window as unknown as { __answer: Live }).__answer.end()),
   };
 }
 

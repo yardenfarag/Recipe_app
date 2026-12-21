@@ -64,8 +64,11 @@ export type ChatWarningEvent =
   | { type: 'warning'; kind: 'baby'; foods: BabyFood[] };
 
 export type ChatEvent =
-  /** One checked sentence, with the white space after it. */
-  | { type: 'text'; text: string }
+  /**
+   * One checked sentence, with the white space after it. `say` is its pass: with it the sentence can be read aloud in
+   * Pinchat's voice at once, before the rest of the answer is here. An older server sends none.
+   */
+  | { type: 'text'; text: string; say?: string | null }
   | ChatWarningEvent
   /** "A photo can't tell you it's safe", with the temperatures for these foods. */
   | { type: 'note'; kind: 'doneness'; foods: DonenessFood[] }
@@ -97,7 +100,8 @@ export function readChatEvent(raw: unknown): ChatEvent | null {
   const event = raw as Record<string, unknown>;
   switch (event.type) {
     case 'text':
-      return typeof event.text === 'string' && event.text.length > 0 && event.text.length <= 2000 ? { type: 'text', text: event.text } : null;
+      if (typeof event.text !== 'string' || event.text.length === 0 || event.text.length > 2000) return null;
+      return typeof event.say === 'string' && event.say.length > 0 && event.say.length <= 700 ? { type: 'text', text: event.text, say: event.say } : { type: 'text', text: event.text };
     case 'warning': {
       if (event.kind === 'avoid') {
         const warning = { type: 'warning', kind: 'avoid', allergens: strings(event.allergens), items: strings(event.items), dislikes: strings(event.dislikes) } as const;

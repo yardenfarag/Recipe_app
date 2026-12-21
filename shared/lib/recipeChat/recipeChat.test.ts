@@ -51,6 +51,10 @@ function memoryStorage(): ChatStorage & { data: Map<string, string> } {
 describe('readChatEvent', () => {
   it('takes the events the server sends', () => {
     expect(readChatEvent({ type: 'text', text: 'Yes. ' })).toEqual({ type: 'text', text: 'Yes. ' });
+    // A sentence can come with its pass to be read aloud. Anything that isn't one is dropped, and the sentence stays.
+    expect(readChatEvent({ type: 'text', text: 'Yes. ', say: 'aaaa.bbbb' })).toEqual({ type: 'text', text: 'Yes. ', say: 'aaaa.bbbb' });
+    expect(readChatEvent({ type: 'text', text: 'Yes. ', say: 7 })).toEqual({ type: 'text', text: 'Yes. ' });
+    expect(readChatEvent({ type: 'text', text: 'Yes. ', say: 'x'.repeat(701) })).toEqual({ type: 'text', text: 'Yes. ' });
     expect(readChatEvent({ type: 'warning', kind: 'avoid', allergens: ['peanuts'], items: [], dislikes: [] })).toEqual({
       type: 'warning',
       kind: 'avoid',
