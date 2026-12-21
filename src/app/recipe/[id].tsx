@@ -619,6 +619,8 @@ export default function RecipeDetailScreen() {
         onTranslationPersist={persistTranslation}
         onTranslationShown={showManualTranslation}
         getCachedTranslation={loadCached}
+        // Pinchat reads the recipe from the server, so one kept only on this phone has no "Ask".
+        chat={user && !recipe.id.startsWith('guest-') ? { kind: 'library', id: recipe.id } : undefined}
       />
       {savedMoment === 'flight' ? (
         <SavedFlight

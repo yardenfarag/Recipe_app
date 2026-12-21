@@ -47,13 +47,13 @@ export function underOne(brief: AskBrief): boolean {
 }
 
 /** Honey (infant botulism) and popcorn (choking), in the five languages. Matched like a typed allergy. */
-const NOT_UNDER_ONE: AvoidList = {
+export const NOT_UNDER_ONE: AvoidList = {
   allergies: [],
   otherAllergies: ['honey', 'דבש', 'miel', 'мед', 'меда', 'медом', 'عسل', 'popcorn', 'פופקורן', 'palomitas', 'попкорн', 'فشار'],
   dislikes: [],
 };
 /** Not honey, though the names start with it. */
-const HONEY_NAMED = /honeydew|honeynut|honeycrisp/i;
+export const HONEY_NAMED = /honeydew|honeynut|honeycrisp/i;
 
 /** What the cook said: the ask, the answers to Pinch's questions, and whether they left any question unanswered. */
 export type Said = { ask: string; answers: string[]; skipped: boolean };

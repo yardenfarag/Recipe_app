@@ -1735,6 +1735,163 @@ export type Database = {
         }
         Relationships: []
       }
+      recipe_chat_reports: {
+        Row: {
+          answer: string
+          answer_id: string
+          answered_at: string | null
+          created_at: string
+          had_photo: boolean
+          id: string
+          language_code: string
+          model: string
+          note: string | null
+          outcome: string
+          photo: string | null
+          question: string
+          recipe_kind: string
+          recipe_ref: string | null
+          recipe_title: string | null
+          text_verified: boolean
+          user_id: string
+        }
+        Insert: {
+          answer: string
+          answer_id: string
+          answered_at?: string | null
+          created_at?: string
+          had_photo?: boolean
+          id?: string
+          language_code: string
+          model: string
+          note?: string | null
+          outcome: string
+          photo?: string | null
+          question?: string
+          recipe_kind: string
+          recipe_ref?: string | null
+          recipe_title?: string | null
+          text_verified?: boolean
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          answer_id?: string
+          answered_at?: string | null
+          created_at?: string
+          had_photo?: boolean
+          id?: string
+          language_code?: string
+          model?: string
+          note?: string | null
+          outcome?: string
+          photo?: string | null
+          question?: string
+          recipe_kind?: string
+          recipe_ref?: string | null
+          recipe_title?: string | null
+          text_verified?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_chat_reports_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recipe_chat_settings: {
+        Row: {
+          access: string
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          access?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          access?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_chat_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recipe_chat_suggestions: {
+        Row: {
+          content_key: string
+          created_at: string
+          language_code: string
+          questions: Json
+          version: number
+        }
+        Insert: {
+          content_key: string
+          created_at?: string
+          language_code: string
+          questions: Json
+          version?: number
+        }
+        Update: {
+          content_key?: string
+          created_at?: string
+          language_code?: string
+          questions?: Json
+          version?: number
+        }
+        Relationships: []
+      }
+      recipe_chat_votes: {
+        Row: {
+          answer_id: string
+          created_at: string
+          had_photo: boolean
+          language_code: string
+          model: string
+          outcome: string
+          recipe_kind: string
+          updated_at: string
+          vote: string
+        }
+        Insert: {
+          answer_id: string
+          created_at?: string
+          had_photo?: boolean
+          language_code: string
+          model: string
+          outcome: string
+          recipe_kind: string
+          updated_at?: string
+          vote: string
+        }
+        Update: {
+          answer_id?: string
+          created_at?: string
+          had_photo?: boolean
+          language_code?: string
+          model?: string
+          outcome?: string
+          recipe_kind?: string
+          updated_at?: string
+          vote?: string
+        }
+        Relationships: []
+      }
       recipe_cooks: {
         Row: {
           cooked_at: string
@@ -2439,6 +2596,10 @@ export type Database = {
         Args: { p_id: string }
         Returns: undefined
       }
+      admin_delete_recipe_chat_report: {
+        Args: { p_id: string }
+        Returns: boolean
+      }
       admin_delete_user: { Args: { p_user_id: string }; Returns: undefined }
       admin_grant_recipe_credits: {
         Args: { p_amount: number; p_reason?: string; p_user_id: string }
@@ -2524,6 +2685,15 @@ export type Database = {
           updated_at: string
         }[]
       }
+      admin_recipe_chat_overview: { Args: { p_days?: number }; Returns: Json }
+      admin_recipe_chat_report_photo: {
+        Args: { p_id: string }
+        Returns: string
+      }
+      admin_recipe_chat_reports: {
+        Args: { p_before?: string; p_limit?: number }
+        Returns: Json
+      }
       admin_save_in_app_message: { Args: { p_message: Json }; Returns: string }
       admin_set_in_app_message_status: {
         Args: { p_id: string; p_status: string }
@@ -2531,6 +2701,10 @@ export type Database = {
       }
       admin_set_recipe_card_hidden: {
         Args: { p_card: string; p_hidden?: boolean; p_reason?: string }
+        Returns: string
+      }
+      admin_set_recipe_chat_access: {
+        Args: { p_access: string }
         Returns: string
       }
       admin_share_steps: {
@@ -3041,6 +3215,7 @@ export type Database = {
         Args: { p_id: string; p_title: string }
         Returns: string
       }
+      recipe_chat_enabled: { Args: never; Returns: boolean }
       recipe_content_key: {
         Args: { p_ingredients: Json; p_instructions: Json; p_title: string }
         Returns: string

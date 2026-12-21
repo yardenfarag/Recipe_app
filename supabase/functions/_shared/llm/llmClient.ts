@@ -61,7 +61,10 @@ export type LlmTaskKind =
   | 'recipe_check'
   | 'pantry_scan'
   | 'ask_read'
-  | 'ask_write';
+  | 'ask_write'
+  | 'recipe_chat_answer'
+  | 'recipe_chat_check'
+  | 'recipe_chat_suggest';
 
 export interface TaskModelConfig {
   model: string;
@@ -177,6 +180,14 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // Ask Pinch's recipe, written from the best-rated web versions. Starts as invent_text, which wrote the demo's
   // recipes; no writer bake-off yet (docs/plan/ask-pinch-v1-assumptions.md §2).
   ask_write: { model: SOL, fallbacks: [LUNA], reasoning: 'low' },
+  // Pinchat (PIN-245, ADR 046). The answer is streamed (llmStream.ts). Terra is the only model that passed all 110
+  // cases (eval/results/recipe-chat.md); Luna missed two critical ones and is the closest that runs without
+  // reasoning. Haiku failed five critical cases, so it is not here.
+  recipe_chat_answer: { model: TERRA, fallbacks: [LUNA], reasoning: 'none' },
+  // Sorts the question and the photo beside the answer: the food check's model, which reads photos fast.
+  recipe_chat_check: { model: MISTRAL_SMALL, fallbacks: [INKLING_MINI], reasoning: 'none' },
+  // A few suggested questions per recipe, written once and kept.
+  recipe_chat_suggest: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
 };
 
 /** Models that must not reach a given OpenRouter provider. */
@@ -192,6 +203,8 @@ export interface GenerateLlmJsonOptions {
   tier?: 'fast' | 'standard';
   /** Pin a model for this one call (tests / special cases). Fallbacks still apply. */
   model?: string;
+  /** The answer may repeat private text (Pinchat's question or photo): an answer that doesn't parse is logged by length only. */
+  privateOutput?: boolean;
   systemPrompt: string;
   parts: LlmPart[];
   responseSchema: Record<string, unknown>;
@@ -243,6 +256,11 @@ export function setEvalHook(hook: LlmEvalHook | null): void {
 
 function evalModel(): string | null {
   return evalHook?.model() ?? null;
+}
+
+/** What an eval run pins for the current call, for the streaming client (llmStream.ts). Null outside an eval. */
+export function evalOverrides(): { model: string | null; reasoning: string | null } {
+  return { model: evalModel(), reasoning: evalHook?.reasoning?.() ?? null };
 }
 
 export function resolveOpenRouterApiKey(): string | undefined {
@@ -307,7 +325,7 @@ export function defaultModelSlugs(): string[] {
   return [...slugs].sort();
 }
 
-function providerIgnoreFor(models: string[]): string[] {
+export function providerIgnoreFor(models: string[]): string[] {
   const ignore = new Set<string>();
   for (const model of models) {
     for (const rule of PROVIDER_IGNORE) {
@@ -804,7 +822,8 @@ async function requestOpenRouterJsonWithin<T>(
       nativeFinishReason: choice?.native_finish_reason,
       completionTokens: payload.usage?.completion_tokens,
       costUsd: payload.usage?.cost,
-      ...describeInvalidJson(jsonText, err),
+      // `privateOutput`: the answer may repeat what a cook wrote or photographed, so only its length is logged.
+      ...(options.privateOutput ? { length: jsonText.length } : describeInvalidJson(jsonText, err)),
     });
     throw new InvalidLlmJsonError(options.context, usedModel);
   }

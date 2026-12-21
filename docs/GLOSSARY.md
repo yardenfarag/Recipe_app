@@ -199,3 +199,45 @@ _Avoid_: Impression, read state
 **Send to me only**:
 The composer's test button. It saves a separate live copy of the message that targets only the admin's own account, with no start or end time, so the admin sees it first. Stop it from the list afterwards.
 _Avoid_: Preview (the preview in the composer shows words only, not the real thing)
+
+## Pinchat
+
+**Pinchat**:
+The cooking assistant on a recipe (ADR 046, PIN-245). It knows the recipe, the cook's kitchen settings and the current step, answers questions and looks at photos. It only answers: it never changes anything. The name is a working name kept in one constant; in code the feature is "recipe chat" (`recipe-chat`, `recipe_chat_*`, `recipeChat`). Not **Ask Pinch**, which writes a new recipe from an ask.
+_Avoid_: Chatbot, AI chef, bot, "the AI"; "Pinch" alone for the assistant
+
+**Question**:
+What a cook sends Pinchat: up to 500 characters, with or without one photo. It is what the daily limit counts (20 a day, 10 with a photo). Not an **ask**, which is Ask Pinch's.
+_Avoid_: Prompt, message (the conversation has messages: questions and answers), query
+
+**Answer**:
+What Pinchat sends back, sentence by sentence. Every sentence is checked by code before it is sent.
+_Avoid_: Response, reply, completion
+
+**Fixed text**:
+A text we wrote, shown in place of an AI answer: an emergency (allergic reaction, choking, burn, kitchen fire), home canning, wild mushrooms, a photo that isn't cooking, a photo too dark or blurry, a question that isn't about cooking. It lives in the language files under `recipeChat.fixed`.
+_Avoid_: Canned response, template, refusal (only some of them refuse)
+
+**The check**:
+The small model that reads a question and its photo while the answer is being written, and decides whether a fixed text is shown instead. A second opinion that never sees the recipe's steps. Not the import's **food gate** (`contentGate.ts`), which asks whether something can become a recipe.
+_Avoid_: Gate, moderation, guardrail, filter
+
+**Sentence check**:
+The code that reads each sentence of an answer before it is sent: no links, no pieces of the prompt, no "it's safe to eat" about meat, fish, eggs or leftovers in a photo. It also finds the foods for the **avoid warning**.
+_Avoid_: Output filter, post-processing
+
+**Avoid warning** (in Pinchat):
+The line above an answer that mentions a food on the cook's allergy list. Found by the avoid list's word lists, not by the model. It says "mentions", never "contains" or "safe".
+_Avoid_: Allergen alert, "safe for you"
+
+**Suggested question**:
+One of a few questions written for a recipe by a cheap model, from the recipe alone, and shown to everyone who opens Pinchat on it. Until they arrive, three general ones show.
+_Avoid_: Prompt suggestion, starter, quick reply
+
+**Ticket**:
+The sealed value at the end of each answer that lets the cook who got it vote on it or report it. The server keeps no answers, so the ticket is the proof that there was one.
+_Avoid_: Token (that is a recipe credit's old name, and a share link's), answer id
+
+**Report** (in Pinchat):
+One question and its answer that a cook sent us on purpose, with the photo only if they ticked the box. Shown on the admin Pinchat page and deleted after 90 days. The only way a question ever reaches our database.
+_Avoid_: Flag, feedback (that is the thumbs), complaint

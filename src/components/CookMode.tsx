@@ -1,9 +1,10 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, PanResponder, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AskChatButton } from '@/components/chat/AskChat';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
@@ -30,6 +31,19 @@ type CookModeProps = {
   textDirection?: 'ltr' | 'rtl';
   /** The language the steps are shown in (after translation); read aloud picks its voice from it. */
   contentLanguage?: string | null;
+  /** Pinchat (PIN-245). Left out where this visitor doesn't have it. */
+  chat?: CookModeChat;
+};
+
+export type CookModeChat = {
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  /**
+   * The panel, drawn over cook mode inside its own window, so nothing here closes or resets. It is given the step
+   * the cook is on (null on the last screen).
+   */
+  render: (step: { current: number; total: number } | null) => ReactNode;
 };
 
 /**
@@ -38,6 +52,9 @@ type CookModeProps = {
  *
  * The speaker button reads each step aloud as it appears, in the recipe's language (expo-speech, see
  * useReadAloud). It is greyed out when the phone has no voice for that language; tapping it then says why.
+ *
+ * "Ask" (PIN-245) opens Pinchat over this view. Nothing here changes while it is open: the step stays, the timer
+ * runs. Only the reading aloud waits, so two voices never talk at once.
  */
 export function CookMode({
   visible,
@@ -47,6 +64,7 @@ export function CookMode({
   onCooked,
   textDirection = 'ltr',
   contentLanguage = null,
+  chat,
 }: CookModeProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useThemePreference();
@@ -101,7 +119,8 @@ export function CookMode({
   const stepVoice = voiceAvailability(voices, speechLanguage);
   const appVoice = voiceAvailability(voices, appLanguage);
   const voiceMissing = stepVoice.status === 'missing';
-  const reading = visible && readAloudOn && !voiceMissing;
+  const chatOpen = chat?.open === true;
+  const reading = visible && !chatOpen && readAloudOn && !voiceMissing;
   const stepLabel = t('recipe.cookModeStep', { current: index + 1, total: steps.length });
   const speech =
     done || steps.length === 0
@@ -235,13 +254,25 @@ export function CookMode({
   const startAlign = textDirection === 'rtl' ? ('right' as const) : ('left' as const);
 
   return (
-    <Modal visible={visible} animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      presentationStyle="fullScreen"
+      // Android's back button closes what is on top.
+      onRequestClose={chatOpen ? chat?.onClose : onClose}
+    >
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
       <SafeAreaView
         style={{ flex: 1, backgroundColor: colors.background }}
-        accessibilityViewIsModal
-        onAccessibilityEscape={onClose}
+        accessibilityViewIsModal={!chatOpen}
+        onAccessibilityEscape={chatOpen ? chat?.onClose : onClose}
       >
-        <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
+        <View
+          // Under the Pinchat panel, a screen reader doesn't wander into cook mode.
+          accessibilityElementsHidden={chatOpen}
+          importantForAccessibility={chatOpen ? 'no-hide-descendants' : 'auto'}
+          style={{ flex: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <IconButton
               variant="tile"
@@ -261,6 +292,10 @@ export function CookMode({
             >
               {title}
             </Text>
+            {chat ? (
+              // Named, not only an icon: a new thing nobody would guess from a mark.
+              <AskChatButton short size="sm" trackId="recipe_chat.open_from_cook_mode" onPress={chat.onOpen} />
+            ) : null}
             <Pressable
               trackId="cook_mode.read_aloud.toggle"
               onPress={() => {
@@ -495,6 +530,8 @@ export function CookMode({
           )}
         </View>
       </SafeAreaView>
+      {chat ? chat.render(finished ? null : { current: index + 1, total: steps.length }) : null}
+      </View>
     </Modal>
   );
 }

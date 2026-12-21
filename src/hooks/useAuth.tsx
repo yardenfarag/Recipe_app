@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { forgetChats, sweepOldChats } from '@/lib/chat/chatControllers';
 import { logAuth } from '@/lib/interactionLog';
 import { migrateGuestDataToSupabase } from '@/lib/migrateGuestData';
 import { clearPurchasesUser, configurePurchases } from '@/lib/purchases';
@@ -99,7 +100,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth
       .getSession()
       .then(async ({ data, error }) => {
-        if (!data.session && isNetworkError(error) && (await saved)) return;
+        if (!data.session && isNetworkError(error) && (await saved)) {
+          // Signed in, without a connection: old Pinchat conversations still go (see below).
+          sweepOldChats();
+          return;
+        }
         answered = true;
         setSession(data.session);
         setLoading(false);
@@ -107,8 +112,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setMigrationStatus('idle');
           // Nobody is signed in here any more: nor should their recipes be.
           void forgetSavedRecipes().catch(() => undefined);
+          // Nor their Pinchat conversations (PIN-245): the session may have ended while the app was closed.
+          forgetChats();
           return;
         }
+        // Signed in: Pinchat conversations older than 24 hours go, whether or not Pinchat is opened again.
+        sweepOldChats();
         // Cold start with an existing session never fires SIGNED_IN — still
         // retry guest→cloud sync (no-op when local stores are empty).
         const userId = data.session.user.id;
@@ -153,6 +162,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void forgetSavedRecipes().catch(() => undefined);
         // Nor what the screens keep of their list, pantry, collections and plan (PIN-199).
         forgetPerUser();
+        // Nor the Pinchat conversations kept on this phone (PIN-245).
+        forgetChats();
       }
 
       // What was asked for while the session couldn't be renewed.

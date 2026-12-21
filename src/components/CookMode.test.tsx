@@ -3,14 +3,14 @@
  * fireEvent are async, always await them.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getThemePackColors } from '@shared/constants/themes';
 import { initI18n } from '@/i18n/config';
 import type { Instruction } from '@shared/types/recipe';
 
-import { CookMode } from './CookMode';
+import { CookMode, type CookModeChat } from './CookMode';
 
 const mocks = vi.hoisted(() => ({
   storage: new Map<string, string>(),
@@ -195,6 +195,118 @@ describe('CookMode haptics', () => {
     vi.useFakeTimers();
     try {
       await fireEvent.press(screen.getByRole('button', { name: /timer/i }));
+      await act(async () => {
+        vi.advanceTimersByTime(61_000);
+      });
+      expect(mocks.haptics.timerDone).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('CookMode: Pinchat (PIN-245)', () => {
+  /** What the recipe page hands cook mode: whether the panel is open, and the panel itself. */
+  function chatProp(open: boolean) {
+    return {
+      open,
+      onOpen: vi.fn<() => void>(),
+      onClose: vi.fn<() => void>(),
+      render: (step) => <Text testID="chat-step">{step ? `${step.current}/${step.total}` : 'none'}</Text>,
+    } satisfies CookModeChat;
+  }
+  const askButton = () => screen.queryByRole('button', { name: 'Ask Pinchat about this recipe' });
+  // While the panel is closed, cook mode is the modal view and what sits beside it is hidden from screen readers.
+  const stepGiven = () => screen.getByTestId('chat-step', { includeHiddenElements: true }).props.children;
+
+  /** What the phone's back gesture and a screen reader's "escape" call: the nearest handler above the header. */
+  function escape() {
+    // Under an open panel cook mode is hidden from screen readers, so the title is looked up as a hidden element.
+    let node: ReturnType<typeof screen.getByText> | null = screen.getByText('Bread', { includeHiddenElements: true });
+    while (node && typeof node.props.onAccessibilityEscape !== 'function') node = node.parent;
+    return node?.props.onAccessibilityEscape as (() => void) | undefined;
+  }
+
+  it('has no Ask button where the visitor does not have Pinchat', async () => {
+    await renderCookMode();
+    expect(askButton()).toBeNull();
+  });
+
+  it('has a named Ask button that opens the panel, and tells it which step the cook is on', async () => {
+    const chat = chatProp(false);
+    await renderCookMode({ chat });
+    const button = askButton();
+    expect(button).toBeTruthy();
+    expect(screen.getByText('Ask')).toBeTruthy();
+    await fireEvent.press(button!);
+    expect(chat.onOpen).toHaveBeenCalledOnce();
+    expect(stepGiven()).toBe('1/2');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    expect(stepGiven()).toBe('2/2');
+    // After the last step there is no step to ask about.
+    await fireEvent.press(screen.getByRole('button', { name: 'That’s it' }));
+    expect(stepGiven()).toBe('none');
+  });
+
+  it('stops reading while the panel is open, and reads the same step again when it closes', async () => {
+    mocks.storage.set('pinch:cookReadAloud', 'on');
+    const view = await renderCookMode({ chat: chatProp(false) });
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    expect(texts().at(-1)).toBe('Step 2 of 2.');
+    const before = mocks.spoken.length;
+    mocks.stop.mockClear();
+
+    await view.rerender(
+      <CookMode visible title="Bread" instructions={steps} onClose={vi.fn()} contentLanguage="en" chat={chatProp(true)} />,
+    );
+    await act(async () => {});
+    expect(mocks.stop).toHaveBeenCalled();
+    expect(mocks.spoken).toHaveLength(before);
+    // The cook is still on step 2, and the speaker is still set to on.
+    expect(stepGiven()).toBe('2/2');
+    expect(mocks.storage.get('pinch:cookReadAloud')).toBe('on');
+
+    await view.rerender(
+      <CookMode visible title="Bread" instructions={steps} onClose={vi.fn()} contentLanguage="en" chat={chatProp(false)} />,
+    );
+    await act(async () => {});
+    expect(texts().at(-1)).toBe('Step 2 of 2.');
+    expect(mocks.spoken.length).toBeGreaterThan(before);
+  });
+
+  it('closes the panel first on back, and cook mode only when the panel is closed', async () => {
+    const onClose = vi.fn();
+    const open = chatProp(true);
+    const view = await renderCookMode({ chat: open, onClose });
+    await act(async () => escape()?.());
+    expect(open.onClose).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+
+    const closed = chatProp(false);
+    await view.rerender(
+      <CookMode visible title="Bread" instructions={steps} onClose={onClose} contentLanguage="en" chat={closed} />,
+    );
+    await act(async () => escape()?.());
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(closed.onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps a running timer while the panel is open', async () => {
+    const view = await renderCookMode({ instructions: [{ step: 1, text: 'Rest for 1 minute.' }], chat: chatProp(false) });
+    vi.useFakeTimers();
+    try {
+      await fireEvent.press(screen.getByRole('button', { name: /timer/i }));
+      await view.rerender(
+        <CookMode
+          visible
+          title="Bread"
+          instructions={[{ step: 1, text: 'Rest for 1 minute.' }]}
+          onClose={vi.fn()}
+          contentLanguage="en"
+          chat={chatProp(true)}
+        />,
+      );
       await act(async () => {
         vi.advanceTimersByTime(61_000);
       });

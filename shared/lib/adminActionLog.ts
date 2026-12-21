@@ -53,7 +53,7 @@ export const ACTION_LOG_FILTERS: { key: ActionLogFilter; label: string; actions:
   {
     key: 'ai',
     label: 'Other AI',
-    actions: ['ask', 'invent', 'substitution', 'fridge_match', 'pantry_scan', 'recipe_edit_check'],
+    actions: ['ask', 'recipe_chat', 'invent', 'substitution', 'fridge_match', 'pantry_scan', 'recipe_edit_check'],
   },
   {
     key: 'sharing',
@@ -102,11 +102,25 @@ const ASK_RESULTS: Record<string, string> = {
   read_error: "Couldn't read the ask",
 };
 
+/**
+ * How a Pinchat question ended when it wasn't a plain answer (recipeChat/ask.ts). The row says how it ended and what it
+ * cost, never what was asked.
+ */
+const CHAT_RESULTS: Record<string, string> = {
+  fixed_words: 'Fixed safety text (word list)',
+  fixed: 'Fixed safety text',
+  declined: 'Not about cooking',
+  photo_rejected: 'Photo not about cooking',
+  photo_unclear: 'Photo too dark or blurry',
+  photo_limit: 'Photo limit',
+  abandoned: 'Closed before the end',
+};
+
 /** The result in a word or two. Green when it worked, red when it broke, grey for anything in between (a limit). */
 export function actionResult(row: Pick<ActionLogRow, 'status'>): { text: string; tone: 'good' | 'bad' | undefined } {
   const { status } = row;
   if (status === 'ok' || status === 'full' || status === 'committed') return { text: 'OK', tone: 'good' };
-  return { text: ASK_RESULTS[status] ?? humanize(status), tone: WORKED.has(status) ? 'good' : BROKE.has(status) ? 'bad' : undefined };
+  return { text: ASK_RESULTS[status] ?? CHAT_RESULTS[status] ?? humanize(status), tone: WORKED.has(status) ? 'good' : BROKE.has(status) ? 'bad' : undefined };
 }
 
 function languageName(code: string): string {

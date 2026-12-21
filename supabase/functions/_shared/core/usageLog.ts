@@ -61,7 +61,14 @@ export interface UsageEventInput {
     /** One photo of a pantry scan: ok, not_kitchen, daily_limit or error (PIN-181). */
     | 'pantry_scan'
     /** One Ask Pinch request: read_<verdict>, ok, failed or error, with the steps in metadata (PIN-65). */
-    | 'ask';
+    | 'ask'
+    /**
+     * One Pinchat question: ok, fixed_words, fixed, declined, photo_rejected, photo_unclear, error, abandoned,
+     * daily_limit or photo_limit. Numbers and outcomes only: never the question, the answer or the photo (PIN-245).
+     */
+    | 'recipe_chat'
+    /** Suggested questions written for a recipe the first time Pinchat opens on it: ok or empty (PIN-245). */
+    | 'recipe_chat_suggest';
   platform?: string | null;
   status: string;
   extractionSource?: string | null;

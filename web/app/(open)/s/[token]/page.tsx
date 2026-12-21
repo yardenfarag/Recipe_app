@@ -138,5 +138,5 @@ export default function SharedRecipePage() {
     </Tile>
   );
 
-  return <RecipeView display={state.display} back={user ? undefined : null} actions={actions} readOnly />;
+  return <RecipeView display={state.display} back={user ? undefined : null} actions={actions} readOnly chat={token ? { kind: "share", token } : undefined} />;
 }

@@ -30,6 +30,7 @@ import { NutritionPanel } from "@/components/recipe/NutritionPanel";
 import { useRevealAttributes, useRevealing } from "@/components/recipe/SnapReveal";
 import type { RecipeDisplay } from "@/components/recipe/types";
 import { YourPhoto } from "@/components/recipe/YourPhoto";
+import { AskChatButton } from "@/components/chat/AskChatButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton, iconButtonClasses, type IconButtonVariant } from "@/components/ui/IconButton";
 import { AiImageMark } from "@/components/recipes/AiImageMark";
@@ -120,6 +121,7 @@ export function RecipeHeader({
   extraActions,
   onDelete,
   immersive = false,
+  onAskChat,
 }: {
   display: RecipeDisplay;
   servings: number;
@@ -135,6 +137,8 @@ export function RecipeHeader({
   /** "Delete" in the more menu. Only on a saved recipe's page. */
   onDelete?: () => void;
   immersive?: boolean;
+  /** "Ask Pinchat" (PIN-245). Left out where this visitor doesn't have it. */
+  onAskChat?: () => void;
 }) {
   const { t } = useTranslation();
   const actions = useRecipeActions();
@@ -438,7 +442,7 @@ export function RecipeHeader({
 
           {actions && cooked ? <YourPhoto photo={actions.cookPhoto} /> : null}
 
-          {cook?.onCookMode || extraActions || actions || (cook?.video && !hasPicture) ? (
+          {cook?.onCookMode || extraActions || actions || onAskChat || (cook?.video && !hasPicture) ? (
             <div data-testid="cook-bar" className="mt-auto flex flex-wrap gap-2.5 pt-1 empty:hidden">
               {extraActions}
               {cook?.onCookMode ? (
@@ -451,6 +455,13 @@ export function RecipeHeader({
               ) : null}
               {cook?.video && !hasPicture ? (
                 <CookAlongButton video={cook.video} playerOpen={cook.playerOpen} playerId={cook.playerId} onTogglePlayer={cook.onTogglePlayer} variant="inline" />
+              ) : null}
+              {onAskChat ? (
+                <AskChatButton
+                  onClick={onAskChat}
+                  // On the phone's own recipe page it sits in the bar fixed to the bottom, beside "Start cooking".
+                  className={cn("text-[15px] max-md:flex-1", immersive && "max-md:hidden")}
+                />
               ) : null}
               {actions ? (
                 <Button variant="outline" size="lg" trackId="recipe.cooked.toggle" onClick={() => actions.markCooked("recipe")} className="text-[15px] max-md:flex-1">
