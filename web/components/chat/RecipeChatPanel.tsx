@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowUp, AudioLines, ChevronDown, CloudUpload, ImagePlus, Info, Lock, Mic, RotateCcw, Square, TriangleAlert, Volume2, X } from "lucide-react";
+import { ArrowUp, AudioLines, CloudUpload, ImagePlus, Info, Lock, Mic, RotateCcw, Square, TriangleAlert, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ASSISTANT_NAME } from "@shared/constants/assistant";
-import { APP_LANGUAGES } from "@shared/lib/appLanguages";
 import { speechLanguageTag, voiceAvailability } from "@shared/lib/readAloud";
 import type { Reading, SpokenPiece } from "@shared/lib/recipeChat/answerVoice";
 import type { AskContext, ChatPhotoInput, ChatWatch } from "@shared/lib/recipeChat/controller";
@@ -25,6 +24,7 @@ import { showToast } from "@shared/lib/toast";
 
 import { ChatFace } from "@/components/chat/AskChatButton";
 import { ChatTurn, type AnswerTools } from "@/components/chat/ChatMessages";
+import { ListenLanguageMenu } from "@/components/chat/ListenLanguageMenu";
 import { useLanguage } from "@/components/LanguageProvider";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -517,30 +517,13 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                 {talkState.phase === "speaking" ? t("recipeChat.talkSpeakingHint") : talkState.heard || t("recipeChat.talkListeningHint")}
               </p>
             </div>
-            <label className="relative inline-flex shrink-0 items-center">
-              <span className="sr-only">{t("recipeChat.talkLanguage")}</span>
-              <select
-                value={listenLanguage}
-                data-testid="chat-talk-language"
-                data-track="recipe_chat.talk.language"
-                // A browser counts a list picked from with the mouse as keyboard focus and leaves a ring on it.
-                onPointerDown={(event) => event.currentTarget.setAttribute("data-by-pointer", "")}
-                onBlur={(event) => event.currentTarget.removeAttribute("data-by-pointer")}
-                onChange={(event) => {
-                  const chosen = chatLanguageOf(event.target.value);
-                  setListenChoice(chosen);
-                  keepListenLanguage(chosen);
-                }}
-                className="h-11 max-w-26 cursor-pointer appearance-none truncate rounded-full border border-border bg-surface ps-3 pe-6.5 text-sm font-semibold text-text transition-colors hover:bg-element data-by-pointer:outline-none"
-              >
-                {APP_LANGUAGES.filter((lang) => chatLanguageOf(lang.code) === lang.code).map((lang) => (
-                  <option key={lang.code} value={lang.code} lang={lang.code}>
-                    {lang.nativeLabel}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown aria-hidden className="pointer-events-none absolute end-2 h-4 w-4 text-muted" />
-            </label>
+            <ListenLanguageMenu
+              value={listenLanguage}
+              onChange={(chosen) => {
+                setListenChoice(chosen);
+                keepListenLanguage(chosen);
+              }}
+            />
             <Button variant="secondary" trackId="recipe_chat.talk.end" aria-label={t("recipeChat.talkEndLong", { name })} onClick={talk.stop} className="h-11 rounded-full px-4">
               {t("recipeChat.talkEnd")}
             </Button>
