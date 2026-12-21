@@ -345,6 +345,17 @@ export function RecipeNotices({
         }
       />,
     );
+  } else if (actions?.translateOffer && actions.busy.translate) {
+    notices.push(
+      <div key="translate" role="status">
+        <Notice
+          testId="translating"
+          tone="primary"
+          icon={<span className="block h-5 w-5 animate-spin rounded-full border-[2.5px] border-primary/25 border-t-primary" />}
+          title={t("recipe.translating")}
+        />
+      </div>,
+    );
   } else if (actions?.translateOffer) {
     const source = resolveRecipeSourceLanguage(recipe);
     const target = t(`languages.${actions.translateOffer}`);
@@ -356,7 +367,7 @@ export function RecipeNotices({
         icon={<Languages />}
         title={t("web.recipeActions.inOtherLanguage", { language: t(`languages.${source}`, { defaultValue: source }) })}
         action={
-          <NoticeButton icon={<Languages />} trackId="recipe.translate_to_app_language" busy={actions.busy.translate} onClick={actions.translateToAppLanguage}>
+          <NoticeButton icon={<Languages />} trackId="recipe.translate_to_app_language" onClick={actions.translateToAppLanguage}>
             {t("web.recipeActions.translateTo", { language: target })}
           </NoticeButton>
         }

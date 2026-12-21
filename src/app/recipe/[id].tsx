@@ -533,7 +533,7 @@ export default function RecipeDetailScreen() {
     );
   }
 
-  if (waitingForTranslation) return <RecipeTranslatingScreen back={backRow} />;
+  if (waitingForTranslation) return <RecipeTranslatingScreen back={backRow} recipe={recipe} />;
 
   return (
     <Screen edges={[]}>

@@ -551,6 +551,8 @@ export default {
     "translateDailyLimit": "وصلت إلى حد الترجمات اليوم. يمكنك المحاولة غدًا.",
     "translationSaveFailed": "الترجمة جاهزة لكن ما قدرنا نحفظها. جرّب مرة ثانية.",
     "translating": "جارٍ ترجمة الوصفة…",
+    "translatingIngredients": "جارٍ ترجمة المكونات…",
+    "translatingSteps": "جارٍ ترجمة الخطوات…",
     "showingLanguage": "{{language}}",
     "showOriginal": "عرض اللغة الأصلية",
     "translateTitle": "ترجمة الوصفة",

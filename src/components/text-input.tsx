@@ -23,9 +23,12 @@ export type { TextInputProps };
  * NativeWind `text-*` utilities include a lineHeight (e.g. text-base → 24)
  * that UITextField treats as extra leading, so the value sinks and clips.
  * Alignment styles come last so they win over className.
+ *
+ * A single line stays one line: long text ends in "…". Without `lineBreakModeIOS`, a text alignment, writing direction
+ * or line height makes iOS wrap it onto more lines, out of the box, whenever the field isn't being typed in.
  */
 export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput(
-  { style, multiline, textAlignVertical, ...rest },
+  { style, multiline, textAlignVertical, lineBreakModeIOS, ...rest },
   ref,
 ) {
   return (
@@ -33,6 +36,7 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
       ref={ref}
       {...rest}
       multiline={multiline}
+      lineBreakModeIOS={lineBreakModeIOS ?? (multiline ? undefined : 'tail')}
       textAlignVertical={textAlignVertical ?? (multiline ? 'top' : 'center')}
       style={[
         style,

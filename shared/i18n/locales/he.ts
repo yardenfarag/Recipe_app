@@ -524,6 +524,8 @@ export default {
     "translateDailyLimit": "הגעתם למכסת התרגומים להיום. מחר אפשר שוב.",
     "translationSaveFailed": "התרגום מוכן, אבל לא הצלחנו לשמור אותו. נסו שוב.",
     "translating": "מתרגמים את המתכון…",
+    "translatingIngredients": "מתרגמים את המצרכים…",
+    "translatingSteps": "מתרגמים את השלבים…",
     "showingLanguage": "מוצג ב{{language}}",
     "showOriginal": "הצגה בשפת המקור",
     "translateTitle": "תרגום המתכון",

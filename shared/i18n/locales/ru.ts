@@ -533,6 +533,8 @@ export default {
     "translateDailyLimit": "На сегодня лимит переводов закончился. Завтра можно снова.",
     "translationSaveFailed": "Перевод готов, но сохранить его не вышло. Попробуйте ещё раз.",
     "translating": "Переводим рецепт…",
+    "translatingIngredients": "Переводим ингредиенты…",
+    "translatingSteps": "Переводим шаги…",
     "showingLanguage": "На {{language}}",
     "showOriginal": "Показать оригинал",
     "translateTitle": "Перевести рецепт",

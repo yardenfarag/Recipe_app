@@ -515,6 +515,8 @@ export default {
     "translateDailyLimit": "You’ve reached today’s translation limit. Try again tomorrow.",
     "translationSaveFailed": "The translation is ready but couldn’t be saved. Try again.",
     "translating": "Translating recipe…",
+    "translatingIngredients": "Translating the ingredients…",
+    "translatingSteps": "Translating the steps…",
     "showingLanguage": "Showing {{language}}",
     "showOriginal": "Show original language",
     "translateTitle": "Translate recipe",

@@ -17,7 +17,9 @@ export type SnapTimingKind =
   | 'pdf'
   | 'invent'
   /** Remix 2.0 (PIN-204): a few takes made side by side, each checked against the remix's rules. */
-  | 'remix';
+  | 'remix'
+  /** A recipe opened in another language than the app's, translated while the cook waits. */
+  | 'translate';
 
 /**
  * Seconds. `usual` is about the median and `slow` about the 90th percentile of successful imports. The links come
@@ -39,6 +41,8 @@ export const SNAP_TIMINGS: Record<SnapTimingKind, { usual: number; slow: number 
   // PIN-204: a short planning call, then 3 takes on GPT-6.2 Sol in parallel, then the rule check. Production, 2–4 Dec
   // 2026: 17–25 s typical; the server stops waiting for late takes at 30 s.
   remix: { usual: 22, slow: 34 },
+  // PIN-205: 8.4 s on average over 56 real Hub recipes (12 Dec 2026). `slow` is an estimate until it is measured.
+  translate: { usual: 8, slow: 15 },
 };
 
 /** The progress when the countdown reaches zero. After that it only creeps, and never fills until the answer. */
@@ -166,5 +170,15 @@ export function remixStatusLines(): SnapStatusLine[] {
     { key: 'recipe.remixStatusSwapping', from: 0.3 },
     { key: 'recipe.remixStatusChecking', from: 0.72 },
     { key: 'recipe.remixStatusAlmost', from: 0.86 },
+  ];
+}
+
+/** What Pinch says while it translates a recipe that was just opened. Same rules as the Snap lines. */
+export function translateStatusLines(): SnapStatusLine[] {
+  return [
+    { key: 'recipe.translating', from: 0 },
+    { key: 'recipe.translatingIngredients', from: 0.3 },
+    { key: 'recipe.translatingSteps', from: 0.55 },
+    { key: 'recipe.remixStatusAlmost', from: 0.85 },
   ];
 }

@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { View, type ViewProps } from 'react-native';
+import { ActivityIndicator, View, type ViewProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { HAIRLINE, KitIcon, Radii, type IconName } from '@/components/ui/tokens';
@@ -14,6 +14,7 @@ export type RecipeNoticeTone = 'surface' | 'primary' | 'accent' | 'warning';
 export function RecipeNotice({
   tone = 'surface',
   icon,
+  busy = false,
   title,
   children,
   actions,
@@ -21,6 +22,8 @@ export function RecipeNotice({
 }: ViewProps & {
   tone?: RecipeNoticeTone;
   icon?: IconName;
+  /** Pinch is working on what the note says: a spinner in the icon's place. */
+  busy?: boolean;
   title?: ReactNode;
   children?: ReactNode;
   /** Buttons at the bottom (kit Buttons). */
@@ -51,7 +54,7 @@ export function RecipeNotice({
     >
       {title != null ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {icon ? <KitIcon icon={icon} color={fill.icon} size={18} /> : null}
+          {busy ? <ActivityIndicator size="small" color={fill.icon} /> : icon ? <KitIcon icon={icon} color={fill.icon} size={18} /> : null}
           <Text variant="bodySmall" weight="semibold" accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>
             {title}
           </Text>

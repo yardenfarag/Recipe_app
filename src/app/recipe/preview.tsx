@@ -232,7 +232,7 @@ export default function RecipePreviewScreen() {
     );
   }
 
-  if (waitingForTranslation) return <RecipeTranslatingScreen back={backRow} />;
+  if (waitingForTranslation) return <RecipeTranslatingScreen back={backRow} recipe={recipeToSave} />;
 
   async function handleDiscard() {
     const discard = await askConfirm({

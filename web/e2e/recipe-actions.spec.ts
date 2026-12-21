@@ -259,8 +259,22 @@ test("a recipe in another language opens translated into the app's, as on mobile
   await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
   await expect(page.locator("#main h1:visible")).toBeVisible();
 
+  // Slow enough to see the wait: it stands in for the recipe, which never shows in Hebrew first.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/functions/v1/translate-recipe", async (route) => {
+    await held;
+    await route.fallback();
+  });
   await page.goto(`/app/recipe/${id}`);
+  const wait = page.getByRole("progressbar", { name: /^Translating/ });
+  await expect(wait).toBeVisible();
+  await expect(page.locator("#main")).toContainText("Hebrew");
+  await expect(page.locator("#main h1:visible")).toHaveCount(0);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/translating.png` });
+  release();
   await expect(page.locator("#main h1:visible")).toHaveText("Shakshuka");
+  await expect(wait).toBeHidden();
   await expect(steps(page)).toContainText("Heat the oil and add the eggs.");
   await expect(page.getByText("Showing English")).toBeVisible();
   expect(calls).toHaveLength(1);
@@ -272,6 +286,19 @@ test("a recipe in another language opens translated into the app's, as on mobile
 
   await page.getByRole("button", { name: "Show original language" }).click();
   await expect(page.locator("#main h1:visible")).toHaveText("שקשוקה");
+});
+
+test("a translation that fails shows the recipe in its own words, with Translate to try again", async ({ page }) => {
+  await stubFunctions(page, { "translate-recipe": () => ({ body: { status: "failed", code: "translation_timeout", message: "Timed out." } }) });
+  const [id] = await resetLibrary([
+    { title: "שקשוקה", source_language: "he", ingredients: [{ name: "ביצים", quantity: 4, unit: "" }], instructions: [{ step: 1, text: "מוסיפים את הביצים." }] },
+  ]);
+  await page.goto("/app/auth?mode=signin");
+  await signInWithPassword(page, TEST_USER.email, TEST_USER.password);
+  await expect(page.locator("#main h1:visible")).toBeVisible();
+  await page.goto(`/app/recipe/${id}`);
+  await expect(page.locator("#main h1:visible")).toHaveText("שקשוקה");
+  await expect(page.getByRole("button", { name: "Translate to English" })).toBeEnabled();
 });
 
 test("repair a partial import: says what it found, and applies it", async ({ page }) => {

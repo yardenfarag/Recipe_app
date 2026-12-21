@@ -63,6 +63,7 @@ import { SwapDialog } from "@/components/recipe/actions/SwapDialog";
 import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
 import { TweakDialog } from "@/components/recipe/actions/TweakDialog";
 import { useRemixDoneNotice } from "@/components/recipe/remix/useRemixDoneNotice";
+import { TranslatingWait } from "@/components/recipe/TranslatingWait";
 import { captureRecipeCooked, captureRecipeShareStarted } from "@/lib/analytics";
 import { useRecipeRecalc } from "@/lib/editor/useRecipeRecalc";
 import { useHoldHubFit, useHubFitted } from "@/lib/hub/useHubFit";
@@ -145,6 +146,8 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   if (opened.id !== recipe.id) setOpened(recipe);
   const usedUpAfterNote = useRef<PantryItem[] | null>(null);
   const autoTranslated = useRef<string | null>(null);
+  /** The recipe and app language this page has already shown something for, so only opening it waits for a translation. */
+  const [shownFor, setShownFor] = useState<string | null>(null);
   // Whether the note or the first-cook celebration is still open (or about to be): the pantry may answer after it closes, and then asks straight away.
   const noteOpen = useRef(false);
 
@@ -421,6 +424,12 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       ? appLanguage
       : null;
 
+  const openedAs = `${recipe.id}:${appLanguage}`;
+  if (!translateOffer && shownFor !== openedAs) setShownFor(openedAs);
+  // Just opened, in another language: the page waits for the translation instead of changing under the reader. Text
+  // that needs translating again later (made theirs, say) keeps the recipe on screen, with a notice.
+  const waitingForTranslation = translateOffer !== null && shownFor !== openedAs;
+
   function translateToAppLanguage() {
     if (!translateOffer || busy.translate) return;
     setBusy((b) => ({ ...b, translate: true }));
@@ -429,7 +438,10 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
         if (outcome.status === "failed") showToast(translateFailure(outcome, t, appLanguage), "error");
       })
       .catch(() => showToast(t("web.recipeActions.translateFailed"), "error"))
-      .finally(() => setBusy((b) => ({ ...b, translate: false })));
+      .finally(() => {
+        setBusy((b) => ({ ...b, translate: false }));
+        setShownFor(openedAs);
+      });
   }
 
   // Opening a recipe written in another language shows it in the app's, as on mobile: a saved translation, else
@@ -440,12 +452,13 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     translateToAppLanguageLatest.current = translateToAppLanguage;
   });
   useEffect(() => {
-    if (!translateOffer) return;
+    // One at a time: a language picked while another translation is on its way starts when that one is done.
+    if (!translateOffer || busy.translate) return;
     const key = `${recipe.id}:${translateOffer}`;
     if (autoTranslated.current === key) return;
     autoTranslated.current = key;
     translateToAppLanguageLatest.current();
-  }, [recipe.id, translateOffer]);
+  }, [recipe.id, translateOffer, busy.translate]);
 
   const keptSummary = recipe.kitchen_adapted_summary?.trim() || null;
   const adaptation: Adaptation | null = session?.remix
@@ -485,7 +498,7 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
   const photoOffer = <CookPhotoOffer photo={cookPhoto.photo} done={cookPhoto.photo.url !== photoBefore} />;
   return (
     <RecipeActionsContext.Provider value={value}>
-      {children}
+      {waitingForTranslation ? <TranslatingWait from={resolveRecipeSourceLanguage(recipe)} to={appLanguage} immersive /> : children}
       <input {...cookPhoto.input} />
 
       <SwapDialog

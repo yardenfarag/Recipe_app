@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useShareIntentContext } from "expo-share-intent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, Keyboard, ScrollView, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -183,6 +183,8 @@ export default function AddRecipeScreen() {
   }, [banner]);
 
   function runSharedRecipe(share: PendingShare) {
+    // The app may come back with the keyboard still up in a field from before the share.
+    Keyboard.dismiss();
     if (share.kind === "image") {
       void handleSharedImage(share.path);
       return;
@@ -761,6 +763,13 @@ export default function AddRecipeScreen() {
           await promptGuestExtractLimit();
           return;
         }
+      }
+
+      // A share goes straight to the wait screen, so the form with the link in it doesn't flash up while the credits
+      // are looked up.
+      if (source === "share") {
+        setJobKind("extract");
+        setLoading(true);
       }
 
       if (await refusedForCredits(intent, target)) return;

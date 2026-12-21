@@ -2129,7 +2129,7 @@ export function RecipeView({
               ) : null}
 
               {translating ? (
-                <RecipeNotice icon="language-outline" title={t('recipe.translating')} accessibilityLiveRegion="polite" />
+                <RecipeNotice tone="primary" busy title={t('recipe.translating')} accessibilityLiveRegion="polite" />
               ) : null}
 
               {activeLanguage != null ? (

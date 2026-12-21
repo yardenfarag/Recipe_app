@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { DEFAULT_SOURCE_LANGUAGE } from "@shared/lib/appLanguages";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
+import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 import { upsertRecipeTranslation } from "@shared/lib/supabase/recipeTranslations";
 import { saveRecipeDraft } from "@shared/lib/supabase/saveRecipeDraft";
 import { showToast } from "@shared/lib/toast";
@@ -16,6 +17,7 @@ import type { ExtractedRecipe, Recipe } from "@shared/types/recipe";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import { RecipeView } from "@/components/recipe/RecipeView";
+import { TranslatingWait } from "@/components/recipe/TranslatingWait";
 import { navItem } from "@/components/shell/nav";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
@@ -65,7 +67,7 @@ export function SnapPreview() {
   }, [failure, t, language]);
 
   if (draft === undefined) return <LoadingState label={t("a11y.loading")} />;
-  if (draft && translating) return <LoadingState label={t("recipe.translating")} />;
+  if (recipe && translating) return <TranslatingWait from={resolveRecipeSourceLanguage(recipe)} to={language} />;
   if (!draft || !display) {
     const snap = navItem("snap");
     return (
