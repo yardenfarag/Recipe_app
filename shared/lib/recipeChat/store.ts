@@ -22,7 +22,8 @@ const MAX_KEPT_MESSAGES = 40;
 const MAX_KEPT_BYTES = 400_000;
 
 const CONVERSATION_PREFIX = 'pinch:chat:v1:';
-const CONSENT_PREFIX = 'pinch:chat-notice:v1:';
+/** Until 21 December 2026 a "Before you ask" page had to be read once. Its flag is no longer used, and is tidied away. */
+const OLD_NOTICE_PREFIX = 'pinch:chat-notice:v1:';
 
 export function conversationKey(userId: string, recipe: RecipeRef): string {
   return `${CONVERSATION_PREFIX}${userId}:${recipeRefKey(recipe)}`;
@@ -144,6 +145,7 @@ export async function saveConversation(storage: ChatStorage, userId: string, rec
 export async function sweepConversations(storage: ChatStorage, now: number): Promise<void> {
   try {
     for (const key of await storage.keys()) {
+      if (key.startsWith(OLD_NOTICE_PREFIX)) await storage.removeItem(key);
       if (!key.startsWith(CONVERSATION_PREFIX)) continue;
       const text = await storage.getItem(key);
       const kept = parseStored(text, now);
@@ -166,19 +168,3 @@ export async function clearConversations(storage: ChatStorage): Promise<void> {
   }
 }
 
-/** Whether this cook has read the "before you ask" notice on this device. */
-export async function hasSeenChatNotice(storage: ChatStorage, userId: string): Promise<boolean> {
-  try {
-    return (await storage.getItem(`${CONSENT_PREFIX}${userId}`)) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export async function markChatNoticeSeen(storage: ChatStorage, userId: string): Promise<void> {
-  try {
-    await storage.setItem(`${CONSENT_PREFIX}${userId}`, '1');
-  } catch {
-    // Asked again next time.
-  }
-}

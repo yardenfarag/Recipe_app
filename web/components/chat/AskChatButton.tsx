@@ -57,8 +57,11 @@ export function AskChatButton({
   onClick: () => void;
   trackId?: string;
   size?: "sm" | "lg";
-  /** "Ask", where there is no room for the name: always, or only on a narrow window. Screen readers still hear the whole of it. */
-  short?: boolean | "narrow";
+  /**
+   * "Ask", where there is no room for the name: always, only on a narrow window, or ("tight") only while the row it
+   * sits in is narrow; that row must be an `@container`. Screen readers still hear the whole of it.
+   */
+  short?: boolean | "narrow" | "tight";
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -73,8 +76,10 @@ export function AskChatButton({
       className={cn("ask-chat bg-accent-soft text-accent-text", size === "lg" ? "gap-2.5 ps-2.5 pe-5" : "gap-2 ps-2.5 pe-3.5", className)}
     >
       <ChatFace size={size === "lg" ? "button" : "sm"} />
-      {short ? <span className={cn(short === "narrow" && "sm:hidden")}>{t("recipeChat.openShort")}</span> : null}
-      {short === true ? null : <span className={cn(short === "narrow" && "max-sm:hidden")}>{t("recipeChat.open", { name: ASSISTANT_NAME })}</span>}
+      {short ? <span className={cn(short === "narrow" && "sm:hidden", short === "tight" && "@lg:hidden")}>{t("recipeChat.openShort")}</span> : null}
+      {short === true ? null : (
+        <span className={cn(short === "narrow" && "max-sm:hidden", short === "tight" && "@max-lg:hidden")}>{t("recipeChat.open", { name: ASSISTANT_NAME })}</span>
+      )}
     </Button>
   );
 }

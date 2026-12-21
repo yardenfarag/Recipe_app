@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CloudUpload, ImagePlus, Lock, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowUp, CloudUpload, ImagePlus, Info, Lock, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -65,8 +65,8 @@ function clockTime(at: Date, language: string): string | null {
  * Pinchat (PIN-245, ADR 046): questions about the recipe on screen, answered as text. A panel over the recipe and
  * over cook mode, which stays as it was underneath: the same step, the timers running.
  *
- * In order, the panel shows: its outline while the kept conversation is read; "Before you ask", once per device,
- * before anything is sent to an AI; then the conversation, with questions to try while it is empty.
+ * The panel shows its outline while the kept conversation is read, then the conversation, with questions to try
+ * while it is empty. What is sent and kept is one tap away, behind the "About" button and "What gets sent?".
  */
 export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view, servings, step }: RecipeChatPanelProps) {
   const { t } = useTranslation();
@@ -240,6 +240,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
   // ── Votes, reports, starting over ────────────────────────────────────────────────────────────
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [confirmingStartOver, setConfirmingStartOver] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const reporting = reportingId ? (messages.find((message) => message.id === reportingId) ?? null) : null;
 
   const vote = async (message: ChatMessage, next: "up" | "down") => {
@@ -268,16 +269,11 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
 
   if (!chat || !state) return null;
 
-  const showNotice = state.ready && !state.noticeSeen && !state.blocked;
-  const showChat = state.ready && state.noticeSeen && !state.blocked;
+  const showChat = state.ready && !state.blocked;
   const suggestions = state.suggestions && state.suggestions.length > 0 ? state.suggestions : GENERAL.map((key) => t(key));
   const description = step ? `${t("recipeChat.onStep", step)} · ${recipeTitle}` : recipeTitle;
 
-  const footer = showNotice ? (
-    <Button fullWidth trackId="recipe_chat.notice.accept" onClick={() => void chat.acceptNotice(context)}>
-      {t("recipeChat.noticeAccept")}
-    </Button>
-  ) : showChat ? (
+  const footer = showChat ? (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-2">
       <div
         className={cn(
@@ -382,14 +378,18 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
           description={description}
           icon={<ChatFace size="lg" />}
           headerActions={
-            showChat && messages.length > 0 ? (
-              <IconButton label={t("recipeChat.startOver")} trackId="recipe_chat.start_over" icon={<RotateCcw className="h-[18px] w-[18px]" />} onClick={() => setConfirmingStartOver(true)} />
-            ) : null
+            <>
+              {/* Start over comes and goes before "About", so nothing that stays moves. */}
+              {showChat && messages.length > 0 ? (
+                <IconButton label={t("recipeChat.startOver")} trackId="recipe_chat.start_over" icon={<RotateCcw className="h-[18px] w-[18px]" />} onClick={() => setConfirmingStartOver(true)} />
+              ) : null}
+              <IconButton label={t("recipeChat.about", { name })} trackId="recipe_chat.about" aria-haspopup="dialog" icon={<Info className="h-[18px] w-[18px]" />} onClick={() => setAboutOpen(true)} />
+            </>
           }
           bodyRef={setBody}
           bodyClassName="mt-4 border-t border-border px-5 sm:px-6"
           footer={footer}
-          footerClassName={cn("px-4 pt-2 pb-4 sm:px-5", showNotice && "border-t border-border pt-4")}
+          footerClassName="px-4 pt-2 pb-4 sm:px-5"
           // A phone keeps one height, so the panel doesn't jump as an answer grows.
           className="h-[88dvh] sm:h-auto"
         >
@@ -403,33 +403,6 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
             <p role="status" className="py-10 text-center text-[15px] leading-relaxed text-muted" data-testid="chat-blocked">
               {t(`recipeChat.problems.${state.blocked}`, { name })}
             </p>
-          ) : showNotice ? (
-            <div className="flex flex-col gap-5" data-testid="chat-notice">
-              <h3 className="font-display text-xl font-bold text-text">{t("recipeChat.noticeTitle")}</h3>
-              <ul className="flex flex-col gap-4 text-[15px] leading-relaxed text-text">
-                <li className="flex items-start gap-3">
-                  <CloudUpload aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
-                  {t("recipeChat.noticeSent")}
-                </li>
-                <li className="flex items-start gap-3">
-                  <Lock aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
-                  {t("recipeChat.noticeKept")}
-                </li>
-                <li className="flex items-start gap-3">
-                  <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
-                  {t("recipeChat.noticeWrong", { name })}
-                </li>
-              </ul>
-              <a
-                href={LEGAL_URLS.privacy}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-track="recipe_chat.notice.privacy"
-                className="self-start text-sm font-semibold text-primary-text underline-offset-4 hover:underline"
-              >
-                {t("settings.privacyPolicy")}
-              </a>
-            </div>
           ) : (
             <div ref={setLog} role="log" aria-label={t("recipeChat.panelLabel", { name })} className="flex min-h-full flex-col gap-6">
               {messages.length === 0 ? (
@@ -453,7 +426,18 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                       </button>
                     ))}
                   </div>
-                  <p className="text-xs text-muted">{t("recipeChat.keptNote")}</p>
+                  <p className="text-xs leading-relaxed text-muted">
+                    {t("recipeChat.keptNote")}{" "}
+                    <button
+                      type="button"
+                      data-track="recipe_chat.what_is_sent"
+                      aria-haspopup="dialog"
+                      onClick={() => setAboutOpen(true)}
+                      className="font-semibold text-primary-text underline-offset-4 hover:underline"
+                    >
+                      {t("recipeChat.whatIsSent")}
+                    </button>
+                  </p>
                 </div>
               ) : (
                 messages.map((message) => (
@@ -485,6 +469,43 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
           stick.current = true;
         }}
       />
+
+      <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
+        <DialogContent
+          title={t("recipeChat.about", { name })}
+          footer={
+            <DialogClose asChild>
+              <Button trackId="recipe_chat.about.close">{t("recipeChat.noticeAccept")}</Button>
+            </DialogClose>
+          }
+        >
+          <div className="flex flex-col gap-5" data-testid="chat-about">
+            <ul className="flex flex-col gap-4 text-[15px] leading-relaxed text-text">
+              <li className="flex items-start gap-3">
+                <CloudUpload aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
+                {t("recipeChat.noticeSent")}
+              </li>
+              <li className="flex items-start gap-3">
+                <Lock aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
+                {t("recipeChat.noticeKept")}
+              </li>
+              <li className="flex items-start gap-3">
+                <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
+                {t("recipeChat.noticeWrong", { name })}
+              </li>
+            </ul>
+            <a
+              href={LEGAL_URLS.privacy}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-track="recipe_chat.about.privacy"
+              className="self-start text-sm font-semibold text-primary-text underline-offset-4 hover:underline"
+            >
+              {t("settings.privacyPolicy")}
+            </a>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {reporting ? (
         <ReportDialog

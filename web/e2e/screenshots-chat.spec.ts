@@ -214,14 +214,16 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         await page.screenshot({ path: name("01-button"), animations: "disabled" });
 
         await page.locator('[data-track="recipe_chat.open"]:visible').first().click();
-        await panel.getByTestId("chat-notice").waitFor();
-        await settle();
-        await page.screenshot({ path: name("02-notice"), animations: "disabled" });
-
-        await panel.locator('[data-track="recipe_chat.notice.accept"]').click();
         await panel.getByTestId("chat-suggestion").first().waitFor();
         await settle();
         await page.screenshot({ path: name("03-empty"), animations: "disabled" });
+
+        await panel.locator('[data-track="recipe_chat.about"]').click();
+        await page.getByTestId("chat-about").waitFor();
+        await settle();
+        await page.screenshot({ path: name("02-about"), animations: "disabled" });
+        await page.keyboard.press("Escape");
+        await page.getByTestId("chat-about").waitFor({ state: "detached" });
 
         let release: () => void = () => {};
         held = { wait: new Promise<void>((resolve) => (release = resolve)), release: () => release() };

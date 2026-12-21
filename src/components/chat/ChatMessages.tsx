@@ -360,6 +360,11 @@ export function ChatTurn({
   const name = ASSISTANT_NAME;
   const waiting = message.phase === 'waiting';
   const answered = message.phase === 'done' && hasAnswer(message);
+  // Typed out only if this turn was on screen while its answer was still coming. The panel closed and opened again
+  // shows a finished answer as it is: typing it a second time looked like it was being written again.
+  const coming = message.phase === 'waiting' || message.phase === 'answering';
+  const [watched, setWatched] = useState(coming);
+  if (coming && !watched) setWatched(true);
   // A limit is not a failure of ours, so "this one didn't count" would only confuse.
   const free = message.problem !== 'daily_limit' && message.problem !== 'photo_limit';
   const canRetry =
@@ -438,7 +443,7 @@ export function ChatTurn({
         ) : null}
         {hasWarnings(message.warnings) ? <Warnings warnings={message.warnings} /> : null}
         {message.fixed ? <FixedAnswer fixed={message.fixed} /> : null}
-        {message.text ? <TypedText text={message.text} live={live} still={still} appLanguage={appLanguage} /> : null}
+        {message.text ? <TypedText text={message.text} live={live && watched} still={still} appLanguage={appLanguage} /> : null}
         {message.doneness ? (
           <Callout tone="warning" icon="thermometer-outline" title={t('recipeChat.doneness.title')} testID="chat-doneness">
             {message.doneness.length > 0 ? (

@@ -44,7 +44,7 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
   privacy: {
     id: 'privacy',
     title: 'Privacy Policy',
-    meta: 'Last updated: December 20, 2026',
+    meta: 'Last updated: December 21, 2026',
     blocks: [
       {
         kind: 'card',
@@ -70,6 +70,12 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
             strong('Questions to Pinchat:'),
             text(
               ' when you ask Pinchat about a recipe, your question, the recipe, the step you are on, your allergies, diets, pets, appliances and units, and any photo you add are sent to AI services that write the answer. Location and other hidden details are removed from a photo before it is sent. We do not store your questions, the answers or your photos: the conversation is kept only on your device for 24 hours, and is removed when you sign out. We keep how many questions you asked each day (for the daily limit) and figures such as how long an answer took and what it cost, with none of its words. A thumbs up or down is saved without your account. If you choose “Report this answer”, that one question and answer, your note, and your photo only if you tick the box, are sent to the Pinch team.',
+            ),
+          ],
+          [
+            strong('Read aloud:'),
+            text(
+              ' when you have a cooking step or an answer read aloud, your browser or phone speaks it with its own voices. Some browsers, such as Chrome and Edge, have voices that run on their maker’s servers (Google, Microsoft); when one of those reads, the browser sends it the text being read. Pinch sends them nothing else and gets nothing back.',
             ),
           ],
           [strong('Support & feedback:'), text(' messages you send us, your email, and device details (app version, OS, device model and language) so we can reply and fix problems.')],

@@ -76,7 +76,6 @@ vi.mock('react-native-reanimated', async () => {
 });
 
 const recipe = { kind: 'library', id: '0b0e7c7e-1111-4111-8111-111111111111' } as const;
-const NOTICE_KEY = 'pinch:chat-notice:v1:u1';
 const TICKET = 'aaaaaaaaaaaaaaaa.bbbb';
 const DONE = { type: 'done', outcome: 'answered', counted: true, left: { questions: 19, photos: 10 }, ticket: TICKET, cut: false };
 const PHOTO = { base64: 'QUJD', thumbnail: 'data:image/jpeg;base64,QUJD' };
@@ -179,9 +178,7 @@ const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve
 const calledActions = () => calls.map((call) => call.action);
 const asks = () => calls.filter((call) => call.action === 'ask');
 
-/** Opens the panel. `seen`: the notice was read on this phone before. */
-async function openPanel(options: { seen?: boolean; props?: Partial<RecipeChatPanelProps> } = {}) {
-  if (options.seen !== false) storage.data.set(NOTICE_KEY, '1');
+async function openPanel(options: { props?: Partial<RecipeChatPanelProps> } = {}) {
   const view = await render(<Harness {...options.props} />);
   await settle();
   return view;
@@ -226,22 +223,26 @@ beforeEach(() => {
 });
 
 describe('before the first question', () => {
-  it('says what is sent and kept, and sends nothing, not even a hello, until "Got it"', async () => {
-    await openPanel({ seen: false });
-    expect(screen.getByText('Before you ask')).toBeTruthy();
-    expect(screen.getByText(/are sent to the AI services/)).toBeTruthy();
-    expect(screen.getByText(/stays on this device for 24 hours/)).toBeTruthy();
-    expect(screen.queryByTestId('chat-input')).toBeNull();
-    expect(calls).toHaveLength(0);
-
-    await fireEvent.press(screen.getByRole('link', { name: 'Privacy Policy' }));
-    expect(h.openLegalUrl).toHaveBeenCalledWith('https://pinch-app.io/privacy.html');
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Got it' }));
-    await settle();
+  it('opens straight to the box, and says what is sent and kept when asked', async () => {
+    await openPanel();
     expect(calledActions()).toEqual(['open']);
-    expect(storage.data.get(NOTICE_KEY)).toBe('1');
     expect(screen.getByTestId('chat-input')).toBeTruthy();
+
+    h.askConfirm.mockResolvedValueOnce(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'About Pinchat' }));
+    await settle();
+    const asked = h.askConfirm.mock.calls[0][0] as { title: string; message: string };
+    expect(asked).toMatchObject({ title: 'About Pinchat', confirmLabel: 'Privacy Policy', cancelLabel: 'Got it' });
+    expect(asked.message).toMatch(/are sent to the AI services/);
+    expect(asked.message).toMatch(/stays on this device for 24 hours/);
+    expect(asked.message).toMatch(/Pinchat can be wrong/);
+    expect(h.openLegalUrl).not.toHaveBeenCalled();
+
+    // "What gets sent?", beside the line about what is kept, says the same. Its other button opens the policy.
+    await fireEvent.press(screen.getByText('What gets sent?'));
+    await settle();
+    expect(h.askConfirm).toHaveBeenCalledTimes(2);
+    expect(h.openLegalUrl).toHaveBeenCalledWith('https://pinch-app.io/privacy.html');
   });
 
   it('greets with the questions written for this recipe, and names the recipe', async () => {
@@ -249,7 +250,7 @@ describe('before the first question', () => {
     expect(screen.getByText('Lemon cake')).toBeTruthy();
     expect(screen.getByText('Stuck? Ask about this recipe')).toBeTruthy();
     expect(screen.getAllByTestId('chat-suggestion')).toHaveLength(2);
-    expect(screen.getByText('Kept on this device for 24 hours. Pinch doesn’t save it.')).toBeTruthy();
+    expect(screen.getByText(/Kept on this device for 24 hours\. Pinch doesn’t save it\./)).toBeTruthy();
     expect(screen.getByText('Pinchat is AI and can be wrong. Check anything important yourself.')).toBeTruthy();
     // No way to start over a conversation that hasn't started.
     expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();

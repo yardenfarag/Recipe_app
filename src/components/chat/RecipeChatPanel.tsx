@@ -24,7 +24,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
-import { HAIRLINE, KitIcon, MIN_TOUCH, Radii, type IconName } from '@/components/ui/tokens';
+import { HAIRLINE, KitIcon, MIN_TOUCH, Radii } from '@/components/ui/tokens';
 import { useLanguagePreference } from '@/hooks/useLanguagePreference';
 import { useReadAloud } from '@/hooks/useReadAloud';
 import type { RecipeChatSession } from '@/hooks/useRecipeChat';
@@ -389,6 +389,17 @@ export function RecipeChatPanel({ session, active, recipe, recipeTitle, view, se
     else if (first) flash(message.id, t('recipeChat.voteThanks', { name }), 'muted');
   };
 
+  /** What is sent, what is kept and that an answer can be wrong: asked for, not put in front of every first question. */
+  const about = async () => {
+    const policy = await askConfirm({
+      title: t('recipeChat.about', { name }),
+      message: [t('recipeChat.noticeSent'), t('recipeChat.noticeKept'), t('recipeChat.noticeWrong', { name })].join('\n\n'),
+      confirmLabel: t('settings.privacyPolicy'),
+      cancelLabel: t('recipeChat.noticeAccept'),
+    });
+    if (policy) void openLegalUrl(LEGAL_URLS.privacy).catch(() => undefined);
+  };
+
   const startOver = async () => {
     // The phone's own alert, as for every other "are you sure" in the app.
     const sure = await askConfirm({
@@ -451,8 +462,7 @@ export function RecipeChatPanel({ session, active, recipe, recipeTitle, view, se
             ? { tone: 'quiet', text: t('recipeChat.noPhotosLeft', { max: CHAT_DAILY_PHOTOS }) }
             : { tone: 'quiet', text: t('recipeChat.disclaimer', { name }) };
 
-  const showNotice = state.ready && !state.noticeSeen && !state.blocked;
-  const showChat = state.ready && state.noticeSeen && !state.blocked;
+  const showChat = state.ready && !state.blocked;
   const suggestions = state.suggestions && state.suggestions.length > 0 ? state.suggestions : GENERAL.map((key) => t(key));
   const description = step ? `${t('recipeChat.onStep', step)} · ${recipeTitle}` : recipeTitle;
   const direction = rtl ? ('rtl' as const) : ('ltr' as const);
@@ -495,17 +505,12 @@ export function RecipeChatPanel({ session, active, recipe, recipeTitle, view, se
           onPress={() => void startOver()}
         />
       ) : null}
-    </View>
-  );
-
-  const noticeRow = (icon: IconName, words: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-      <View style={{ paddingTop: 2 }}>
-        <KitIcon icon={icon} size={20} color={colors.primaryText} />
-      </View>
-      <Text variant="bodySmall" style={{ flex: 1, lineHeight: 24 }}>
-        {words}
-      </Text>
+      <IconButton
+        icon="information-circle-outline"
+        label={t('recipeChat.about', { name })}
+        trackId="recipe_chat.about"
+        onPress={() => void about()}
+      />
     </View>
   );
 
@@ -541,27 +546,6 @@ export function RecipeChatPanel({ session, active, recipe, recipeTitle, view, se
         <Text variant="bodySmall" tone="muted" align="center" style={{ lineHeight: 24 }}>
           {t(`recipeChat.problems.${state.blocked}`, { name })}
         </Text>
-      </View>
-    );
-  } else if (showNotice) {
-    body = (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 20 }} testID="chat-notice">
-        <Text variant="h2">{t('recipeChat.noticeTitle')}</Text>
-        <View style={{ gap: 16 }}>
-          {noticeRow('cloud-upload-outline', t('recipeChat.noticeSent'))}
-          {noticeRow('lock-closed-outline', t('recipeChat.noticeKept'))}
-          {noticeRow('warning-outline', t('recipeChat.noticeWrong', { name }))}
-        </View>
-        <Button variant="link" trackId="recipe_chat.notice.privacy" onPress={() => void openLegalUrl(LEGAL_URLS.privacy).catch(() => undefined)}>
-          {t('settings.privacyPolicy')}
-        </Button>
-      </ScrollView>
-    );
-    footer = (
-      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderTopWidth: HAIRLINE, borderTopColor: colors.border }}>
-        <Button size="lg" fullWidth trackId="recipe_chat.notice.accept" onPress={() => void chat.acceptNotice(context)}>
-          {t('recipeChat.noticeAccept')}
-        </Button>
       </View>
     );
   } else {
@@ -619,7 +603,16 @@ export function RecipeChatPanel({ session, active, recipe, recipeTitle, view, se
               ))}
             </View>
             <Text variant="caption" tone="muted">
-              {t('recipeChat.keptNote')}
+              {t('recipeChat.keptNote')}{' '}
+              <Text
+                variant="caption"
+                weight="semibold"
+                accessibilityRole="button"
+                onPress={() => void about()}
+                style={{ color: colors.primaryText }}
+              >
+                {t('recipeChat.whatIsSent')}
+              </Text>
             </Text>
           </View>
         ) : (
