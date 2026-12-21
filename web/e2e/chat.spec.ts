@@ -62,6 +62,8 @@ test("it opens straight to the box, and says what is sent and kept when asked", 
   const { chat } = await openRecipe(page, { suggestions: ["Can I use oat milk?", "Can I freeze the batter?"] });
   // The mark's sparks twinkle (globals.css); a browser asked for less motion leaves them still.
   await expect(askButton(page).first().locator(".chat-spark").first()).toHaveCSS("animation-name", "chat-spark");
+  // A button shows the hand, like every other button in the app (globals.css).
+  await expect(askButton(page).first()).toHaveCSS("cursor", "pointer");
   await askButton(page).first().click();
   // No page to read first: the box is ready and the questions to try are there.
   await expect(box(page)).toBeFocused();
@@ -145,6 +147,21 @@ test("a question gets an answer, a suggestion sends at once, and the conversatio
   expect(chat.asks()[1].history).toEqual([{ question: "Can I use oat milk?", answer: "Yes, oat milk works here. Use the same amount." }]);
   // Three left: the cook is told.
   await expect(panel(page).getByTestId("chat-note")).toHaveText("3 questions left today");
+
+  // Closed and opened again without leaving the page: the answers are simply there, not typed out a second time.
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await page.evaluate(() => {
+    const seen = window as unknown as { typedAgain: boolean };
+    seen.typedAgain = false;
+    // An answer being typed is hidden from screen readers until it is whole.
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="chat-answer-text"][aria-hidden="true"]')) seen.typedAgain = true;
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  await askButton(page).first().click();
+  await expect(panel(page).getByTestId("chat-answer-text").nth(1)).toHaveText("Up to two days in the fridge.");
+  expect(await page.evaluate(() => (window as unknown as { typedAgain: boolean }).typedAgain)).toBe(false);
 
   await page.reload();
   await askButton(page).first().click();

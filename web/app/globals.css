@@ -267,6 +267,13 @@
     font-family: var(--font-sans);
   }
 
+  /* Tailwind 4 leaves buttons with the arrow. Anything that can be pressed gets the hand; a disabled one doesn't. */
+  button:not(:disabled, [aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+
   /* Every heading is set in the display face, a touch tighter than body text. */
   h1,
   h2,
