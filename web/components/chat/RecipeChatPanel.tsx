@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowUp, CloudUpload, ImagePlus, Info, Lock, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowUp, AudioLines, CloudUpload, ImagePlus, Info, Lock, Mic, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ASSISTANT_NAME } from "@shared/constants/assistant";
-import { voiceAvailability } from "@shared/lib/readAloud";
+import { speechLanguageTag, voiceAvailability } from "@shared/lib/readAloud";
 import type { AskContext, ChatPhotoInput } from "@shared/lib/recipeChat/controller";
 import { answerLanguage, canAddPhoto, isBusy, leftNotice, nextChatReset, type ChatMessage } from "@shared/lib/recipeChat/conversation";
 import { fixedText } from "@shared/lib/recipeChat/fixedTexts";
@@ -32,8 +32,9 @@ import { Sheet, SheetContent } from "@/components/ui/Sheet";
 import { Skeleton, SkeletonGroup } from "@/components/ui/Skeleton";
 import { prepareChatPhoto } from "@/lib/chat/chatPhoto";
 import { useRecipeChat } from "@/lib/chat/useRecipeChat";
+import { useTalk } from "@/lib/chat/useTalk";
 import { cn } from "@/lib/cn";
-import { useReadAloud } from "@/lib/cook/useReadAloud";
+import { primeSpeech, useReadAloud } from "@/lib/cook/useReadAloud";
 import { LEGAL_URLS } from "@/lib/legal";
 
 const GENERAL = ["recipeChat.general1", "recipeChat.general2", "recipeChat.general3"] as const;
@@ -67,6 +68,9 @@ function clockTime(at: Date, language: string): string | null {
  *
  * The panel shows its outline while the kept conversation is read, then the conversation, with questions to try
  * while it is empty. What is sent and kept is one tap away, behind the "About" button and "What gets sent?".
+ *
+ * The microphone in the box turns on conversation mode, where the browser can listen: the cook asks out loud, the
+ * answer is read out, and it listens again (shared/lib/recipeChat/talk.ts).
  */
 export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view, servings, step }: RecipeChatPanelProps) {
   const { t } = useTranslation();
@@ -217,15 +221,73 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
   // Closing the panel stops the voice (useReadAloud does); the button follows.
   const speaking = open ? speakingId : null;
 
-  const speechFor = (message: ChatMessage): AnswerTools["speech"] => {
-    if (!readAloud.supported) return null;
+  /** What is read for an answer, and the voice that reads it. */
+  const spokenOf = (message: ChatMessage) => {
     const words = [message.fixed ? fixedText(message.fixed.topic, message.fixed.language) : "", message.text].filter(Boolean).join(" ");
     const spoken = message.fixed?.language ?? answerLanguage(words, appLanguage);
-    const voice = voiceAvailability(readAloud.voices, spoken);
+    return { words, spoken, voice: voiceAvailability(readAloud.voices, spoken) };
+  };
+
+  // ── Conversation mode: the cook asks out loud, the answer is read out, and it listens again ──
+  const {
+    supported: canHear,
+    state: talkState,
+    talk,
+  } = useTalk(open, {
+    language: speechLanguageTag(appLanguage),
+    ask: async (question) => {
+      if (!chat) return "not_answered";
+      if (Array.from(question).length > MAX_CHAT_QUESTION_CHARS) {
+        // Too long to send: it goes in the box, to shorten by hand.
+        setText(question);
+        return "too_long";
+      }
+      stick.current = true;
+      const outcome = await chat.ask(question, null, context);
+      const all = chat.getState().messages;
+      const last = all[all.length - 1];
+      return outcome === "sent" && last?.phase === "done" && !last.problem ? "answered" : "not_answered";
+    },
+    read: (done) => {
+      const all = chat?.getState().messages ?? [];
+      const last = all[all.length - 1];
+      const answer = last ? spokenOf(last) : null;
+      // No voice for this language: the answer is on screen, and the conversation goes on.
+      if (!last || !answer || answer.voice.status === "missing") {
+        done();
+        return;
+      }
+      setSpeakingId(last.id);
+      queue.say(answer.words, answer.spoken, answer.voice.status === "ready" ? answer.voice.voice : null, () => {
+        setSpeakingId(null);
+        done();
+      });
+    },
+    hush: () => {
+      queue.stop();
+      setSpeakingId(null);
+    },
+  });
+  const talking = talkState.phase !== "off";
+  const canTalk = canHear && readAloud.supported;
+  const startTalking = () => {
+    queue.stop();
+    setSpeakingId(null);
+    setPhotoError(false);
+    // The tap is what lets Safari read the answer out later.
+    primeSpeech();
+    talk.start();
+  };
+
+  const speechFor = (message: ChatMessage): AnswerTools["speech"] => {
+    if (!readAloud.supported) return null;
+    const { words, spoken, voice } = spokenOf(message);
     return {
       speaking: speaking === message.id,
       missingVoice: voice.status === "missing" ? t("recipeChat.noVoice", { language: t(`languages.${spoken}`) }) : null,
       toggle: () => {
+        // Choosing what is read by hand ends conversation mode, which would otherwise wait for a reading that was cut.
+        if (talking) talk.stop();
         if (speaking === message.id) {
           queue.stop();
           setSpeakingId(null);
@@ -259,13 +321,17 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
     ? { tone: "danger" as const, text: t("recipeChat.tooLong", { max: MAX_CHAT_QUESTION_CHARS }) }
     : photoError
       ? { tone: "danger" as const, text: t("recipeChat.photoUnreadable") }
-      : left?.kind === "none"
-        ? { tone: "strong" as const, text: resets ? t("recipeChat.noneLeft", { max: CHAT_DAILY_QUESTIONS, time: resets }) : t("recipeChat.noneLeftNoTime", { max: CHAT_DAILY_QUESTIONS }) }
-        : left?.kind === "few"
-          ? { tone: "strong" as const, text: t("recipeChat.left", { count: left.count }) }
-          : !photosAllowed
-            ? { tone: "quiet" as const, text: t("recipeChat.noPhotosLeft", { max: CHAT_DAILY_PHOTOS }) }
-            : { tone: "quiet" as const, text: t("recipeChat.disclaimer", { name }) };
+      : talkState.ended === "no_mic"
+        ? { tone: "danger" as const, text: t("recipeChat.talkNoMic") }
+        : talkState.ended === "quiet"
+          ? { tone: "strong" as const, text: t("recipeChat.talkQuiet", { name }) }
+          : left?.kind === "none"
+            ? { tone: "strong" as const, text: resets ? t("recipeChat.noneLeft", { max: CHAT_DAILY_QUESTIONS, time: resets }) : t("recipeChat.noneLeftNoTime", { max: CHAT_DAILY_QUESTIONS }) }
+            : left?.kind === "few"
+              ? { tone: "strong" as const, text: t("recipeChat.left", { count: left.count }) }
+              : !photosAllowed
+                ? { tone: "quiet" as const, text: t("recipeChat.noPhotosLeft", { max: CHAT_DAILY_PHOTOS }) }
+                : { tone: "quiet" as const, text: t("recipeChat.disclaimer", { name }) };
 
   if (!chat || !state) return null;
 
@@ -281,7 +347,42 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
           tooLong ? "border-danger focus-within:ring-danger/15" : "border-border focus-within:border-primary focus-within:ring-primary/15",
         )}
       >
-        {photo ? (
+        {talking ? (
+          <div className="flex items-center gap-3 p-1.5" data-testid="chat-talk" data-phase={talkState.phase}>
+            {talkState.phase === "speaking" ? (
+              <button
+                type="button"
+                aria-label={t("recipeChat.talkCutIn")}
+                data-track="recipe_chat.talk.cut_in"
+                onClick={talk.cutIn}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text transition-[filter] hover:brightness-95"
+              >
+                <AudioLines aria-hidden className="h-5 w-5" />
+              </button>
+            ) : (
+              <span aria-hidden className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text">
+                {talkState.phase === "listening" ? <span className="absolute inset-0 rounded-full bg-accent opacity-25 motion-safe:animate-ping" /> : null}
+                {talkState.phase === "thinking" ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                ) : (
+                  <Mic className="relative h-5 w-5" />
+                )}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p role="status" className="text-sm leading-5 font-semibold text-text">
+                {talkState.phase === "listening" ? t("recipeChat.talkListening") : talkState.phase === "thinking" ? t("recipeChat.waiting") : t("recipeChat.talkSpeaking")}
+              </p>
+              <p dir="auto" className="truncate text-[15px] leading-6 text-muted" data-testid="chat-talk-heard">
+                {talkState.phase === "speaking" ? t("recipeChat.talkSpeakingHint") : talkState.heard || t("recipeChat.talkListeningHint")}
+              </p>
+            </div>
+            <Button variant="secondary" trackId="recipe_chat.talk.end" aria-label={t("recipeChat.talkEndLong", { name })} onClick={talk.stop} className="h-11 rounded-full px-4">
+              {t("recipeChat.talkEnd")}
+            </Button>
+          </div>
+        ) : null}
+        {!talking && photo ? (
           <div className="relative ms-3 mt-3 w-fit" data-testid="chat-photo-preview">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo.thumbnail ?? ""} alt={t("recipeChat.photoAlt")} className="h-16 w-16 rounded-2xl border border-border object-cover" />
@@ -299,7 +400,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
             </button>
           </div>
         ) : null}
-        <div className="flex items-end gap-1 p-1.5">
+        <div className={cn("flex items-end gap-1 p-1.5", talking && "hidden")}>
           <input
             ref={file}
             type="file"
@@ -323,7 +424,11 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
             ref={setBox}
             id={id}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              // Typing puts away the note about why listening stopped.
+              if (talkState.ended) talk.stop();
+            }}
             onKeyDown={(event) => {
               // Enter sends; Shift+Enter is a new line. Not while a word is still being composed (Chinese, Japanese).
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -340,6 +445,15 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
             aria-describedby={noteId}
             className="field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-base leading-6 text-text outline-none placeholder:text-muted/80"
           />
+          {canTalk && !busy ? (
+            <IconButton
+              label={t("recipeChat.talk", { name })}
+              trackId="recipe_chat.talk.start"
+              onClick={startTalking}
+              className="rounded-full"
+              icon={<Mic aria-hidden className="h-5 w-5" />}
+            />
+          ) : null}
           {busy ? (
             <Button variant="secondary" trackId="recipe_chat.stop" aria-label={t("recipeChat.stop")} onClick={() => chat.stop()} className="h-11 w-11 rounded-full p-0">
               <Square aria-hidden className="h-4 w-4 fill-current" />
@@ -463,6 +577,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
         confirmLabel={t("recipeChat.startOver")}
         trackId="recipe_chat.start_over"
         onConfirm={async () => {
+          talk.stop();
           queue.stop();
           setSpeakingId(null);
           await chat.startOver();
@@ -489,6 +604,12 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                 <Lock aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
                 {t("recipeChat.noticeKept")}
               </li>
+              {canTalk ? (
+                <li className="flex items-start gap-3">
+                  <Mic aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
+                  {t("recipeChat.noticeTalk", { name })}
+                </li>
+              ) : null}
               <li className="flex items-start gap-3">
                 <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
                 {t("recipeChat.noticeWrong", { name })}

@@ -17,7 +17,7 @@ It is the first feature where a model's words reach the cook as they are written
 ### What it is
 
 - **One button** on the recipe page and one in cook mode: "Ask Pinchat about this recipe". Both open the same panel over the recipe. The step, the timers and the scroll position stay as they were. In cook mode Pinchat is told the current step. The button is in the accent colour with Pinchat's face on it (a speech bubble with the Pinch cookie inside and two sparks at its open corner, on a tile that runs from the accent colour to the brand colour: the Pinch AI you talk to, not the bare logo; the sparks twinkle a few times when it appears, and not at all for someone who asked for less motion), so it is not lost between "Start cooking" and the quiet buttons beside it; the same face heads the panel and stands beside each answer.
-- **Typing and photos.** The cook can talk through the keyboard's own microphone. A speaker button reads an answer aloud, through the same path as cook mode's read aloud (`shared/lib/readAloud.ts`).
+- **Typing and photos.** The cook can talk through the keyboard's own microphone, and on the web in conversation mode (see "The two apps"). A speaker button reads an answer aloud, through the same path as cook mode's read aloud (`shared/lib/readAloud.ts`).
 - **It only answers.** It can't change, save, delete or share anything, and the function has no code path that writes to a recipe.
 - **Who can use it.** A signed-in cook, on any recipe they can open: their Library, the Hub and shared links. A guest sees the button, and tapping it goes to sign-in and back. A recipe that isn't saved anywhere (a Snap preview, a guest's recipe on the device) has no button: the server has nothing to load.
   - *Households:* the ticket also names "their household's" recipes. Households don't share recipes today (ADR 034), so there is nothing to open. A Library recipe is read with the cook's own access, so if a later change lets a household read recipes, Pinchat follows without a change here.
@@ -134,6 +134,12 @@ All on the server (`limits.ts`, on `ai_usage_daily`).
 - **The box stays usable when the day's questions are used up:** an emergency is still answered then, and the line under the box says when the count starts again.
 - **Stop before the first word** puts the question (and its photo) back in the box. After the first word, what arrived stays and is marked as stopped early.
 - **A newer server never breaks an older app:** an event the app doesn't know is skipped, and an outcome it doesn't know still ends the answer.
+- **Conversation mode, on the web only** (added 21 December 2026, asked for by Yarden after the first day): a microphone in the box. The cook asks out loud, the answer is read out, and it listens again, so a follow-up needs no hands. The loop is `shared/lib/recipeChat/talk.ts`, with no browser in it; the web gives it the browser's speech recognition (`web/lib/chat/hearing.ts`) and the read-aloud voice.
+  - It never listens while it reads, or the microphone would hear the answer. Tapping the bar while it reads cuts in.
+  - It turns itself off after a minute without a word, when the panel closes and when the tab is hidden. A microphone left open is a microphone people forget.
+  - A spoken question is an ordinary question: the same checks, the same daily count, no photo. One longer than a question may be is put in the box to shorten.
+  - The browser turns the voice into text, and Chrome, Edge and Safari may send the sound to their maker to do it. Pinch gets only the text. "About Pinchat" and the Privacy Policy say so. The button is not shown where the browser can't listen (Firefox).
+  - Not on the phone: the app has no speech recognition, and adding it means a native module and a store release. The keyboard's own microphone still works there.
 - **Web:** the panel is the kit's `Sheet` (from the bottom on a phone, from the end side on wider screens). The box takes the keyboard's focus only on devices with a mouse, so a phone's keyboard doesn't cover the questions to try.
 
 ### The switch

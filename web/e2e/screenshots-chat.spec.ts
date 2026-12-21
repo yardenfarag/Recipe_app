@@ -2,6 +2,7 @@ import { test, type Browser, type Page } from "@playwright/test";
 
 import { resetLibrary, type SeedRecipe } from "./admin";
 import { answer, fixed, stubChat, type ChatReply } from "./chatSeed";
+import { hear, stubSpeech } from "./speechStub";
 import { signInWithPassword } from "./helpers";
 import { resetTestUserPrefs, writeAccountPrefs } from "./prefsSeed";
 import { TEST_USER } from "./testUser";
@@ -171,6 +172,8 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
           },
           [language, scheme] as [Language, Scheme],
         );
+        // A voice and ears that make no sound and need no microphone, so the microphone button is there.
+        await stubSpeech(context);
         const page = await context.newPage();
 
         let held: { release: () => void; wait: Promise<void> } | null = null;
@@ -224,6 +227,15 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         await page.screenshot({ path: name("02-about"), animations: "disabled" });
         await page.keyboard.press("Escape");
         await page.getByTestId("chat-about").waitFor({ state: "detached" });
+
+        // Conversation mode, listening, with the first words heard.
+        await panel.locator('[data-track="recipe_chat.talk.start"]').click();
+        await panel.getByTestId("chat-talk").waitFor();
+        await hear(page, copy.swap, false);
+        await settle();
+        await page.screenshot({ path: name("14-talk"), animations: "disabled" });
+        await panel.locator('[data-track="recipe_chat.talk.end"]').click();
+        await panel.getByTestId("chat-talk").waitFor({ state: "detached" });
 
         let release: () => void = () => {};
         held = { wait: new Promise<void>((resolve) => (release = resolve)), release: () => release() };

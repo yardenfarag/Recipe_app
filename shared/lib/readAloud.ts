@@ -191,8 +191,11 @@ export type SpeechEngine = {
 };
 
 export type SpeechQueue = {
-  /** Stops what is being read and reads this instead. */
-  say: (text: string, language: string, voice?: ReadAloudVoice | null) => void;
+  /**
+   * Stops what is being read and reads this instead. `onDone` is called once when it has all been read (or can't be
+   * read at all), and never when it was cut off by `stop` or by the next `say`.
+   */
+  say: (text: string, language: string, voice?: ReadAloudVoice | null, onDone?: () => void) => void;
   /** Reads this after whatever is being read now (a finished timer doesn't cut a step off). */
   append: (text: string, language: string, voice?: ReadAloudVoice | null) => void;
   stop: () => void;
@@ -209,6 +212,13 @@ export function createSpeechQueue(engine: SpeechEngine): SpeechQueue {
   let generation = 0;
   let pending: Piece[] = [];
   let speaking = false;
+  let whenDone: (() => void) | null = null;
+
+  const ranOut = () => {
+    const done = whenDone;
+    whenDone = null;
+    done?.();
+  };
 
   const toPieces = (text: string, language: string, voice?: ReadAloudVoice | null): Piece[] => {
     const tag = voice?.language ?? speechLanguageTag(language);
@@ -220,6 +230,7 @@ export function createSpeechQueue(engine: SpeechEngine): SpeechQueue {
     const piece = pending.shift();
     if (!piece) {
       speaking = false;
+      ranOut();
       return;
     }
     speaking = true;
@@ -229,12 +240,14 @@ export function createSpeechQueue(engine: SpeechEngine): SpeechQueue {
     } catch {
       pending = [];
       speaking = false;
+      ranOut();
     }
   };
 
   const stop = () => {
     generation += 1;
     pending = [];
+    whenDone = null;
     if (speaking) {
       speaking = false;
       try {
@@ -246,8 +259,9 @@ export function createSpeechQueue(engine: SpeechEngine): SpeechQueue {
   };
 
   return {
-    say(text, language, voice) {
+    say(text, language, voice, onDone) {
       stop();
+      whenDone = onDone ?? null;
       pending = toPieces(text, language, voice);
       next(generation);
     },

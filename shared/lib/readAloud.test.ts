@@ -228,6 +228,42 @@ describe('createSpeechQueue', () => {
     expect(queue.isSpeaking()).toBe(false);
   });
 
+  it('says when it has read everything, once, and not when it was cut off', () => {
+    const { engine, calls } = fakeEngine();
+    const queue = createSpeechQueue(engine);
+    const done = vi.fn();
+    queue.say('One. Two.', 'en', null, done);
+    calls[0]?.onDone();
+    expect(done).not.toHaveBeenCalled();
+    calls[1]?.onDone();
+    expect(done).toHaveBeenCalledTimes(1);
+
+    // Stopped, or replaced by the next thing to read: the first one never says it finished.
+    const stopped = vi.fn();
+    queue.say('Three. Four.', 'en', null, stopped);
+    queue.stop();
+    calls[2]?.onDone();
+    const replaced = vi.fn();
+    queue.say('Five.', 'en', null, replaced);
+    queue.say('Six.', 'en');
+    calls[4]?.onDone();
+    expect(stopped).not.toHaveBeenCalled();
+    expect(replaced).not.toHaveBeenCalled();
+
+    // Nothing to read, or an engine that can't: done at once, so whoever waits can go on.
+    const empty = vi.fn();
+    queue.say('   ', 'en', null, empty);
+    expect(empty).toHaveBeenCalledTimes(1);
+    const broken = vi.fn();
+    createSpeechQueue({
+      speak: () => {
+        throw new Error('no engine');
+      },
+      stop: vi.fn(),
+    }).say('Hi.', 'en', null, broken);
+    expect(broken).toHaveBeenCalledTimes(1);
+  });
+
   it('gives up quietly when the engine throws', () => {
     const queue = createSpeechQueue({
       speak: () => {

@@ -78,6 +78,12 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
               ' when you have a cooking step or an answer read aloud, your browser or phone speaks it with its own voices. Some browsers, such as Chrome and Edge, have voices that run on their maker’s servers (Google, Microsoft); when one of those reads, the browser sends it the text being read. Pinch sends them nothing else and gets nothing back.',
             ),
           ],
+          [
+            strong('Talking to Pinchat:'),
+            text(
+              ' in the web app you can ask Pinchat out loud. Your browser turns your voice into text, and may send the sound to its maker (Google, Apple or Microsoft) to do it. Pinch receives only the text, which is then treated like a question you typed. The microphone is used only while conversation mode is on, and it turns itself off after a minute of quiet, when you close Pinchat or when you leave the tab.',
+            ),
+          ],
           [strong('Support & feedback:'), text(' messages you send us, your email, and device details (app version, OS, device model and language) so we can reply and fix problems.')],
         ],
       },
