@@ -56,9 +56,10 @@ export type AnswerVoice = {
   canRead(piece: SpokenPiece): boolean;
   /**
    * Stops what is being read and starts a new reading, in the voice for `language`. `fallback` reads one piece with
-   * the device's voice and calls the function it is given when it has finished.
+   * the device's voice and calls the function it is given when it has finished. `onPiece` is called as the reading
+   * reaches each piece, in either voice, so the words on screen can keep step with it.
    */
-  read(options: { language: ChatLanguage; fallback(text: string, done: () => void): void; onDone?(): void }): Reading;
+  read(options: { language: ChatLanguage; fallback(text: string, done: () => void): void; onPiece?(piece: SpokenPiece): void; onDone?(): void }): Reading;
   stop(): void;
   /** A reading is under way: a clip is being fetched or played, the device's voice reads, or more pieces are awaited. */
   isSpeaking(): boolean;
@@ -148,6 +149,7 @@ export function createAnswerVoice(deps: { fetchClip: FetchClip; player: ClipPlay
         if (!live()) return;
         deviceOnly = true;
         playing = false;
+        options.onPiece?.(piece);
         try {
           options.fallback(piece.text, next);
         } catch {
@@ -174,6 +176,7 @@ export function createAnswerVoice(deps: { fetchClip: FetchClip; player: ClipPlay
             byDevice(waiting.piece);
             return;
           }
+          options.onPiece?.(waiting.piece);
           try {
             playing = true;
             // The clip came but the browser won't play it: the device's voice still can.

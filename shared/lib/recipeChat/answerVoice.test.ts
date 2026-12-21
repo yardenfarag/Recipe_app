@@ -50,6 +50,26 @@ describe('Pinchat\'s own voice', () => {
     expect(h.device).toHaveLength(0);
   });
 
+  it('says which piece it has reached, in either voice, so the words can keep step', async () => {
+    const h = harness();
+    const reached: string[] = [];
+    const reading = h.voice.read({ language: 'en', fallback: h.fallback, onPiece: ({ key }) => reached.push(key) });
+    reading.add(piece({ key: 'm1:0', text: 'One.' }));
+    reading.add(piece({ key: 'm1:1', text: 'Two.' }));
+    reading.end();
+    // Fetched is not heard yet.
+    expect(reached).toEqual([]);
+    h.asked[0]!.resolve(clipOf(1));
+    h.asked[1]!.resolve(null);
+    await h.settle();
+    expect(reached).toEqual(['m1:0']);
+    // The second can't be had in Pinchat's voice: the device reads it, and it counts all the same.
+    h.playing[0]!.onDone();
+    await h.settle();
+    expect(reached).toEqual(['m1:0', 'm1:1']);
+    expect(h.device.map((said) => said.text)).toEqual(['Two.']);
+  });
+
   it('reads the first sentence while the rest is still being written', async () => {
     const h = harness();
     const onDone = vi.fn();

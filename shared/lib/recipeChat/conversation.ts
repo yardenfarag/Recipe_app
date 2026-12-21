@@ -223,6 +223,15 @@ export function typedLength(shown: number, total: number, elapsedMs: number): nu
   return Math.min(total, shown + Math.max(1, Math.round((perSecond * elapsedMs) / 1000)));
 }
 
+/**
+ * Characters Pinchat's voice reads in a second, for typing an answer in step with it. Measured on real clips: 15 in
+ * English, 10 to 12 in Hebrew, which is written without most vowels, as Arabic is. An estimate is enough: the text
+ * catches up with the voice at every sentence.
+ */
+export function spokenCharsPerSecond(language: ChatLanguage): number {
+  return language === 'he' || language === 'ar' ? 11 : 15;
+}
+
 /** When today's count starts again: the next midnight UTC, which is how the server counts a day. */
 export function nextChatReset(now: number): Date {
   const date = new Date(now);

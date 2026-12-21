@@ -44,14 +44,21 @@ function prefersStill(): boolean {
  * An answer typed out as it arrives (the server sends it a checked sentence at a time). `live` is false for an answer
  * that was already there when the panel opened: it is simply shown. Someone who asked for less motion gets each
  * sentence whole.
+ *
+ * `pace` (characters a second) is set while Pinchat's voice reads the answer: `text` is then what the voice has
+ * reached, and it is typed no faster than it is said.
  */
-function TypedText({ text, live, direction }: { text: string; live: boolean; direction?: "rtl" | "ltr" }) {
+function TypedText({ text, live, pace, direction }: { text: string; live: boolean; pace?: number; direction?: "rtl" | "ltr" }) {
   const letters = Array.from(text);
   const [shown, setShown] = useState(() => (live && !prefersStill() ? 0 : letters.length));
   const shownRef = useRef(shown);
   const total = letters.length;
+  const reached = useRef(total);
 
   useEffect(() => {
+    // The voice went on to the next sentence: whatever was left to type of the one before is said, so it is shown.
+    if (pace && reached.current < total) shownRef.current = Math.max(shownRef.current, reached.current);
+    reached.current = total;
     if (shownRef.current >= total) return;
     if (!live || prefersStill()) {
       shownRef.current = total;
@@ -62,8 +69,12 @@ function TypedText({ text, live, direction }: { text: string; live: boolean; dir
     }
     let frame = 0;
     let last = performance.now();
+    const from = shownRef.current;
+    const began = last;
     const tick = (time: number) => {
-      const next = typedLength(shownRef.current, total, time - last);
+      const next = pace
+        ? Math.min(total, Math.max(shownRef.current, from + Math.ceil((pace * Math.max(0, time - began)) / 1000)))
+        : typedLength(shownRef.current, total, time - last);
       last = time;
       if (next !== shownRef.current) {
         shownRef.current = next;
@@ -73,7 +84,7 @@ function TypedText({ text, live, direction }: { text: string; live: boolean; dir
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
-  }, [total, live]);
+  }, [total, live, pace]);
 
   const typing = shown < total;
   return (
@@ -206,12 +217,18 @@ export type AnswerTools = {
 export function ChatTurn({
   message,
   live,
+  spoken,
   tools,
   onRetry,
 }: {
   message: ChatMessage;
   /** Asked while this panel was open, so its answer is typed out. */
   live: boolean;
+  /**
+   * While conversation mode reads this answer: how much of its text the voice has reached, and its pace. The rest
+   * waits, so the words and the voice go together. Never a warning or a text of ours: those show at once.
+   */
+  spoken?: { upTo: number; pace: number };
   tools: AnswerTools;
   /** Left out when the question can't be asked again as it was (its photo is gone). */
   onRetry?: () => void;
@@ -219,7 +236,9 @@ export function ChatTurn({
   const { t } = useTranslation();
   const name = ASSISTANT_NAME;
   const waiting = message.phase === "waiting";
-  const answered = message.phase === "done" && hasAnswer(message);
+  const following = message.fixed ? undefined : spoken;
+  // The votes and the rest come once the whole answer is on screen.
+  const answered = message.phase === "done" && hasAnswer(message) && !following;
   // Typed out only if this turn was on screen while its answer was still coming. The panel closed and opened again
   // shows a finished answer as it is: typing it a second time looked like it was being written again.
   const coming = message.phase === "waiting" || message.phase === "answering";
@@ -256,7 +275,7 @@ export function ChatTurn({
         ) : null}
         {hasWarnings(message.warnings) ? <Warnings warnings={message.warnings} /> : null}
         {message.fixed ? <FixedAnswer fixed={message.fixed} /> : null}
-        {message.text ? <TypedText text={message.text} live={live && watched} /> : null}
+        {message.text ? <TypedText text={following ? message.text.slice(0, following.upTo) : message.text} pace={following?.pace} live={live && watched} /> : null}
         {message.doneness ? (
           <Callout tone="warning" icon={<Thermometer />} title={t("recipeChat.doneness.title")} testId="chat-doneness">
             {message.doneness.length > 0 ? (
@@ -271,7 +290,7 @@ export function ChatTurn({
             ) : null}
           </Callout>
         ) : null}
-        {message.phase === "done" && message.cut ? <p className="text-sm text-muted">{t("recipeChat.cut")}</p> : null}
+        {message.phase === "done" && message.cut && !following ? <p className="text-sm text-muted">{t("recipeChat.cut")}</p> : null}
 
         {message.phase === "failed" && message.problem ? (
           <div className="flex flex-col items-start gap-2.5" data-testid="chat-failed" role="status">
