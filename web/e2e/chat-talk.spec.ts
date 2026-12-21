@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { resetLibrary, resetTestUserLanguage, type SeedRecipe } from "./admin";
 import { answer, DONE, fixed, liveAnswers, pass, stubChat, TICKET, type ChatStub } from "./chatSeed";
@@ -280,8 +280,14 @@ test("the first sentence is read while the rest of the answer is still being wri
   await live.send([sentence("Use the same amount.", 1)]);
   await expect.poll(() => chat.speaks().length).toBe(2);
   expect(await clips(page)).toBe(1);
+  // So do its words: the screen keeps step with the voice.
+  const words = panel(page).getByTestId("chat-answer-text");
+  await expect(words).toHaveText("Yes, oat milk works here.");
+  await page.waitForTimeout(500);
+  await expect(words).toHaveText("Yes, oat milk works here.");
   await finishClip(page);
   await expect.poll(() => clips(page)).toBe(2);
+  await expect(words).toHaveText("Yes, oat milk works here. Use the same amount.");
 
   // Read to the end of what has arrived, but the answer is not whole: it waits, and does not listen yet.
   await finishClip(page);
@@ -292,8 +298,12 @@ test("the first sentence is read while the rest of the answer is still being wri
   await live.send([DONE]);
   await live.end();
   await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
+  // The votes come when the answer has been read, not under a half of it.
+  await expect(panel(page).getByRole("button", { name: "Good answer" })).toHaveCount(0);
   await finishClip(page);
   await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  await expect(words).toHaveText("Yes, oat milk works here. Use the same amount. Unsweetened is best.");
+  await expect(panel(page).getByRole("button", { name: "Good answer" })).toHaveCount(1);
 
   // The second question is read early too. The cook cuts in on its first sentence, while the rest is still written.
   await hear(page, "And almond milk");
@@ -365,6 +375,54 @@ test("the cook chooses the language it listens in, and the choice is kept on the
   await mic(page).click();
   await expect(bar(page).getByLabel("Language to listen in")).toHaveValue("he");
   await expect.poll(async () => (await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
+});
+
+test("cutting in shows the whole answer at once, and so does End", async ({ page }) => {
+  const three = ["Yes, oat milk works here.", "Use the same amount.", "Unsweetened is best."];
+  await openPanel(page, { voice: "clip", replies: [answer(three, { passes: true }), answer(three, { passes: true })] });
+  const words = panel(page).getByTestId("chat-answer-text");
+
+  await mic(page).click();
+  await hear(page, "Can I use oat milk");
+  await expect.poll(() => clips(page)).toBe(1);
+  await expect(words).toHaveText(three[0]!);
+  await bar(page).getByRole("button", { name: "Stop reading and listen" }).click();
+  await expect(words).toHaveText(three.join(" "));
+
+  await hear(page, "And soy milk");
+  await expect.poll(() => clips(page)).toBe(2);
+  await expect(words.last()).toHaveText(three[0]!);
+  await bar(page).getByRole("button", { name: "Stop talking to Pinchat" }).click();
+  await expect(words.last()).toHaveText(three.join(" "));
+});
+
+test("the box and the language choice draw no ring for a mouse; a keyboard still gets one", async ({ page }) => {
+  await openPanel(page, { voice: "clip" });
+  // What is drawn around an element and around the box it sits in.
+  const look = (target: Locator) =>
+    target.evaluate((element) => {
+      const ring = getComputedStyle(element.closest("form > div")!).boxShadow.replace(/rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(, )?/g, "");
+      return { outline: getComputedStyle(element).outlineStyle, ring: ring || "none" };
+    });
+  const none = { outline: "none", ring: "none" };
+  const box = panel(page).getByRole("textbox");
+  await box.click();
+  await expect(box).toBeFocused();
+  expect(await look(box)).toEqual(none);
+
+  await mic(page).click();
+  const choice = page.getByTestId("chat-talk-language");
+  await choice.click();
+  await expect(choice).toBeFocused();
+  expect(await look(choice)).toEqual(none);
+  await choice.selectOption("he");
+  expect(await look(choice)).toEqual(none);
+
+  // Reached with the keyboard, it has its ring.
+  await bar(page).getByRole("button", { name: "Stop talking to Pinchat" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(choice).toBeFocused();
+  expect(await look(choice)).toEqual({ outline: "solid", ring: "none" });
 });
 
 test("until the cook chooses, it listens in the language of their last question", async ({ page }) => {

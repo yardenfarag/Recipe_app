@@ -11,6 +11,7 @@ import {
   leftAfter,
   leftNotice,
   newChatMessage,
+  spokenCharsPerSecond,
   typedLength,
   withChatEvent,
   withStreamEnded,
@@ -248,6 +249,13 @@ describe('typedLength', () => {
     const near = typedLength(0, 30, 100) - 0;
     const far = typedLength(0, 300, 100) - 0;
     expect(far).toBeGreaterThan(near);
+  });
+});
+
+describe('spokenCharsPerSecond', () => {
+  it('has a pace for every language, slower where most vowels are not written', () => {
+    for (const language of CHAT_LANGUAGES) expect(spokenCharsPerSecond(language)).toBeGreaterThan(5);
+    expect(spokenCharsPerSecond('he')).toBeLessThan(spokenCharsPerSecond('en'));
   });
 });
 

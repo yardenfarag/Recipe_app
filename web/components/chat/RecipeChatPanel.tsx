@@ -9,7 +9,7 @@ import { APP_LANGUAGES } from "@shared/lib/appLanguages";
 import { speechLanguageTag, voiceAvailability } from "@shared/lib/readAloud";
 import type { Reading, SpokenPiece } from "@shared/lib/recipeChat/answerVoice";
 import type { AskContext, ChatPhotoInput, ChatWatch } from "@shared/lib/recipeChat/controller";
-import { answerLanguage, canAddPhoto, isBusy, leftNotice, nextChatReset, type ChatMessage } from "@shared/lib/recipeChat/conversation";
+import { answerLanguage, canAddPhoto, isBusy, leftNotice, nextChatReset, spokenCharsPerSecond, type ChatMessage } from "@shared/lib/recipeChat/conversation";
 import { fixedText } from "@shared/lib/recipeChat/fixedTexts";
 import {
   CHAT_COUNTER_FROM,
@@ -42,6 +42,9 @@ import { primeSpeech, useReadAloud } from "@/lib/cook/useReadAloud";
 import { LEGAL_URLS } from "@/lib/legal";
 
 const GENERAL = ["recipeChat.general1", "recipeChat.general2", "recipeChat.general3"] as const;
+
+/** One sentence of an answer, and how far into the answer's text it ends. */
+type ArrivedPiece = SpokenPiece & { upTo: number };
 
 export type RecipeChatPanelProps = {
   open: boolean;
@@ -178,11 +181,13 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
   // ── The sentences of each answer, as they arrived ────────────────────────────────────────────
   // Each has a pass from the server, which lets Pinchat's voice read it before the answer is whole. They are held for
   // this visit only: after a reload an answer is read whole, on its ticket.
-  const sentences = useRef(new Map<string, SpokenPiece[]>());
-  const keepSentence = (event: Parameters<ChatWatch>[0], messageId: string): SpokenPiece | null => {
+  // `upTo`: how far into the answer's text the sentence ends.
+  const sentences = useRef(new Map<string, ArrivedPiece[]>());
+  const keepSentence = (event: Parameters<ChatWatch>[0], messageId: string): ArrivedPiece | null => {
     if (event.type !== "text" || !event.text.trim()) return null;
     const arrived = sentences.current.get(messageId) ?? [];
-    const piece: SpokenPiece = { key: `${messageId}:${arrived.length}`, proof: event.say ?? null, text: event.text.trim() };
+    const upTo = chat?.getState().messages.find((message) => message.id === messageId)?.text.length ?? 0;
+    const piece: ArrivedPiece = { key: `${messageId}:${arrived.length}`, proof: event.say ?? null, text: event.text.trim(), upTo };
     sentences.current.set(messageId, [...arrived, piece]);
     return piece;
   };
@@ -226,13 +231,17 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
   // ── Reading an answer aloud ──────────────────────────────────────────────────────────────────
   const readAloud = useReadAloud(open);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  // While conversation mode reads an answer that is new on screen, its words appear as the voice reaches them.
+  const [following, setFollowing] = useState<{ id: string; upTo: number; pace: number } | null>(null);
   const { queue } = readAloud;
   // Pinchat's own voice, made by the server. The device's voice reads what it can't: a fixed text, a failure.
   const ownVoice = useAnswerVoice(open);
   useEffect(() => {
     if (!speakingId) return;
     const timer = window.setInterval(() => {
-      if (!queue.isSpeaking() && !ownVoice?.isSpeaking()) setSpeakingId(null);
+      if (queue.isSpeaking() || ownVoice?.isSpeaking()) return;
+      setSpeakingId(null);
+      setFollowing(null);
     }, 400);
     return () => window.clearInterval(timer);
   }, [speakingId, queue, ownVoice]);
@@ -263,6 +272,8 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
 
   const hush = () => {
     early.current = null;
+    // Nothing is being said any more, so there is nothing to wait for: the whole answer shows.
+    setFollowing(null);
     ownVoice?.stop();
     queue.stop();
   };
@@ -321,6 +332,8 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
         const spoken = answerLanguage(piece.text, answerLanguage(question, appLanguage));
         hush();
         setSpeakingId(messageId);
+        // The first sentence shows at once, at the voice's pace; each one after it when the voice gets there.
+        setFollowing({ id: messageId, upTo: piece.upTo, pace: spokenCharsPerSecond(spoken) });
         const begun: NonNullable<typeof early.current> = {
           id: messageId,
           finished: false,
@@ -328,9 +341,14 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
           reading: ownVoice.read({
             language: spoken,
             fallback: deviceReader(spoken),
+            onPiece: ({ key }) => {
+              const upTo = sentences.current.get(messageId)?.find((arrived) => arrived.key === key)?.upTo;
+              if (upTo) setFollowing((current) => (current?.id === messageId ? { ...current, upTo: Math.max(current.upTo, upTo) } : current));
+            },
             onDone: () => {
               begun.finished = true;
               setSpeakingId(null);
+              setFollowing(null);
               begun.whenDone?.();
             },
           }),
@@ -462,8 +480,10 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-2">
       <div
         className={cn(
-          "flex flex-col rounded-3xl border bg-surface transition-colors focus-within:ring-4",
-          tooLong ? "border-danger focus-within:ring-danger/15" : "border-border focus-within:border-primary focus-within:ring-primary/15",
+          // No ring around the box: it has the focus nearly all the time, and the caret shows it. The buttons and the
+          // language choice inside draw their own for a keyboard.
+          "flex flex-col rounded-3xl border bg-surface transition-colors",
+          tooLong ? "border-danger" : "border-border",
         )}
       >
         {talking ? (
@@ -503,12 +523,15 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                 value={listenLanguage}
                 data-testid="chat-talk-language"
                 data-track="recipe_chat.talk.language"
+                // A browser counts a list picked from with the mouse as keyboard focus and leaves a ring on it.
+                onPointerDown={(event) => event.currentTarget.setAttribute("data-by-pointer", "")}
+                onBlur={(event) => event.currentTarget.removeAttribute("data-by-pointer")}
                 onChange={(event) => {
                   const chosen = chatLanguageOf(event.target.value);
                   setListenChoice(chosen);
                   keepListenLanguage(chosen);
                 }}
-                className="h-11 max-w-26 cursor-pointer appearance-none truncate rounded-full border border-border bg-surface ps-3 pe-6.5 text-sm font-semibold text-text transition-colors hover:bg-element focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-11 max-w-26 cursor-pointer appearance-none truncate rounded-full border border-border bg-surface ps-3 pe-6.5 text-sm font-semibold text-text transition-colors hover:bg-element data-by-pointer:outline-none"
               >
                 {APP_LANGUAGES.filter((lang) => chatLanguageOf(lang.code) === lang.code).map((lang) => (
                   <option key={lang.code} value={lang.code} lang={lang.code}>
@@ -704,6 +727,7 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                     key={message.id}
                     message={message}
                     live={message.at >= openedAt}
+                    spoken={following?.id === message.id ? following : undefined}
                     tools={{ speech: speechFor(message), onVote: (next) => void vote(message, next), onReport: () => setReportingId(message.id) }}
                     onRetry={message.photo && !chat.hasPhotoFor(message.id) ? undefined : () => void chat.retry(message.id, context)}
                   />
