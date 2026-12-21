@@ -63,7 +63,7 @@ const FADE = `linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.1) 26px, rgb
  */
 function PhotoShade({ url }: { url: string | null }) {
   return (
-    <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 block overflow-hidden" style={{ maskImage: FADE, WebkitMaskImage: FADE }}>
+    <span aria-hidden className="pointer-events-none relative -z-10 col-start-1 row-start-1 block overflow-hidden" style={{ maskImage: FADE, WebkitMaskImage: FADE }}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" loading="lazy" decoding="async" className="absolute -inset-10 h-[calc(100%+5rem)] w-[calc(100%+5rem)] max-w-none object-cover blur-[24px] saturate-150" />
@@ -284,14 +284,20 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
         <div className={cn("pointer-events-none absolute top-3", aiMark ? "start-11" : "start-3", corner ? "end-12" : "end-3")}>{marks}</div>
       ) : null}
       {corner}
-      <div className="relative px-3.5 pt-22 pb-1">
+      {/*
+        The words lie on the shade by sharing its grid cell. Nothing around the link may be positioned: the link
+        stretches to its nearest positioned parent, which has to be the card, or the photo stops being clickable.
+      */}
+      <div className="grid">
         <PhotoShade url={hasPicture && photoLoaded ? (cover.url ?? null) : null} />
-        <h3 title={title} className="line-clamp-2 text-base leading-5 font-semibold [overflow-wrap:anywhere] rtl:leading-[22px] md:text-[17px] md:leading-[22px]">
-          {link}
-        </h3>
-        <p className="flex h-9 items-center pe-8 text-[13px] font-medium text-on-scrim-muted">
-          <span className="truncate">{time}</span>
-        </p>
+        <div className="col-start-1 row-start-1 min-w-0 px-3.5 pt-22 pb-1">
+          <h3 title={title} className="line-clamp-2 text-base leading-5 font-semibold [overflow-wrap:anywhere] rtl:leading-[22px] md:text-[17px] md:leading-[22px]">
+            {link}
+          </h3>
+          <p className="flex h-9 items-center pe-8 text-[13px] font-medium text-on-scrim-muted">
+            <span className="truncate">{time}</span>
+          </p>
+        </div>
       </div>
       {more ? <div className="absolute end-0 bottom-0">{more}</div> : null}
       {/* Keeps a dark card apart from a dark page. */}

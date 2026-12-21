@@ -59,6 +59,14 @@ test("search narrows the list, '/' jumps to it, and opening a recipe goes to its
   await expect(cards(page)).toHaveCount(1);
 });
 
+test("a click anywhere on a card opens the recipe: on the photo as well as on the name", async ({ page }) => {
+  await openLibrary(page);
+  const box = (await card(page, "Lemon Pasta").boundingBox())!;
+  await card(page, "Lemon Pasta").click({ position: { x: box.width / 2, y: box.height * 0.2 } });
+  await expect(page).toHaveURL(/\/app\/recipe\/[0-9a-f-]{36}$/);
+  await expect(page.locator("#main h1:visible")).toHaveText("Lemon Pasta");
+});
+
 test("a search with no matches can be cleared, or carried on in the Hub", async ({ page }) => {
   await openLibrary(page);
   const search = page.getByRole("searchbox", { name: "Snap a recipe or search yours" });
