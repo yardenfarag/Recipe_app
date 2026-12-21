@@ -105,6 +105,15 @@ test("a refused microphone says so, and closing the panel lets the microphone go
   await box(page).fill("C");
   await expect(panel(page).getByTestId("chat-note")).toHaveText("Pinchat is AI and can be wrong. Check anything important yourself.");
 
+  // A question tapped while it listens is sent as it is, and the listening ends.
+  await box(page).fill("");
+  await mic(page).click();
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  await panel(page).getByTestId("chat-suggestion").first().click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(panel(page).getByTestId("chat-answer-text")).toHaveText("Yes, that works.");
+  expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(0);
+
   await mic(page).click();
   await expect(bar(page)).toHaveAttribute("data-phase", "listening");
   await page.keyboard.press("Escape");

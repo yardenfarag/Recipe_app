@@ -533,7 +533,11 @@ export function RecipeChatPanel({ open, onOpenChange, recipe, recipeTitle, view,
                         dir="auto"
                         data-track="recipe_chat.suggestion"
                         data-testid="chat-suggestion"
-                        onClick={() => void send(suggestion)}
+                        onClick={() => {
+                          // A tapped question while it listens: the tap wins, and the conversation by voice ends.
+                          if (talking) talk.stop();
+                          void send(suggestion);
+                        }}
                         className="max-w-full rounded-2xl border border-border px-4 py-2.5 text-start text-[15px] leading-snug font-semibold text-text transition-colors hover:bg-element active:bg-selected"
                       >
                         {suggestion}
