@@ -354,13 +354,24 @@ test("the cook chooses the language it listens in, and the choice is kept on the
 
   await mic(page).click();
   await expect(bar(page)).toHaveAttribute("data-phase", "listening");
-  const choice = bar(page).getByLabel("Language to listen in");
+  const choice = page.getByTestId("chat-talk-language");
+  const menu = page.getByRole("menu");
   // It starts in the app's language.
-  await expect(choice).toHaveValue("en");
+  await expect(choice).toHaveAccessibleName("Language to listen in: English");
   expect((await ears(page)).at(-1)).toEqual({ lang: "en-US", state: "listening" });
 
   // Hebrew: it listens afresh, in Hebrew, at once.
-  await choice.selectOption("he");
+  await choice.click();
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["English", "Español", "עברית", "Русский", "العربية"]);
+  await expect(menu.getByRole("menuitemradio", { name: "English" })).toBeChecked();
+  // Escape puts away the menu, not the conversation.
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(bar(page)).toHaveAttribute("data-phase", "listening");
+  await choice.click();
+  await menu.getByRole("menuitemradio", { name: "עברית" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(choice).toHaveText("עברית");
   await expect.poll(async () => (await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
   expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(1);
   await hear(page, "אפשר להשתמש בחלב שיבולת שועל");
@@ -373,7 +384,7 @@ test("the cook chooses the language it listens in, and the choice is kept on the
   await page.reload();
   await page.getByRole("button", { name: "Ask Pinchat about this recipe" }).filter({ visible: true }).first().click();
   await mic(page).click();
-  await expect(bar(page).getByLabel("Language to listen in")).toHaveValue("he");
+  await expect(page.getByTestId("chat-talk-language")).toHaveText("עברית");
   await expect.poll(async () => (await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
 });
 
@@ -413,9 +424,9 @@ test("the box and the language choice draw no ring for a mouse; a keyboard still
   await mic(page).click();
   const choice = page.getByTestId("chat-talk-language");
   await choice.click();
+  await page.getByRole("menuitemradio", { name: "עברית" }).click();
+  // The menu hands focus back to the button it came from.
   await expect(choice).toBeFocused();
-  expect(await look(choice)).toEqual(none);
-  await choice.selectOption("he");
   expect(await look(choice)).toEqual(none);
 
   // Reached with the keyboard, it has its ring.
@@ -430,7 +441,7 @@ test("until the cook chooses, it listens in the language of their last question"
   await ask(page, "אפשר להשתמש בחלב שיבולת שועל?");
   await expect(panel(page).getByTestId("chat-answer-text")).toHaveText("כן, אפשר.");
   await mic(page).click();
-  await expect(bar(page).getByLabel("Language to listen in")).toHaveValue("he");
+  await expect(page.getByTestId("chat-talk-language")).toHaveText("עברית");
   expect((await ears(page)).at(-1)).toEqual({ lang: "he-IL", state: "listening" });
 });
 

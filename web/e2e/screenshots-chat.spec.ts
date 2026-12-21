@@ -234,6 +234,12 @@ for (const viewport of Object.keys(VIEWPORTS) as Viewport[]) {
         await hear(page, copy.swap, false);
         await settle();
         await page.screenshot({ path: name("14-talk"), animations: "disabled" });
+        await page.getByTestId("chat-talk-language").click();
+        await page.getByTestId("chat-talk-language-menu").waitFor();
+        await settle();
+        await page.screenshot({ path: name("14-talk-language"), animations: "disabled" });
+        await page.keyboard.press("Escape");
+        await page.getByTestId("chat-talk-language-menu").waitFor({ state: "detached" });
         await panel.locator('[data-track="recipe_chat.talk.end"]').click();
         await panel.getByTestId("chat-talk").waitFor({ state: "detached" });
 
