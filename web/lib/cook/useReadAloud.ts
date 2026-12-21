@@ -54,6 +54,22 @@ const engine: SpeechEngine = {
 };
 
 /**
+ * Safari lets a page speak on its own only after it spoke once from a tap. Call this from the tap that turns on
+ * something that will speak later (Pinchat's conversation mode reads an answer when it arrives): it says nothing.
+ */
+export function primeSpeech(): void {
+  const speech = synth();
+  if (!speech || speech.speaking || speech.pending) return;
+  try {
+    const silent = new SpeechSynthesisUtterance(" ");
+    silent.volume = 0;
+    speech.speak(silent);
+  } catch {
+    // Nothing to unlock.
+  }
+}
+
+/**
  * Reads cook mode aloud with the browser's own voices (`speechSynthesis`). `voices` is null until the browser has
  * listed them (Chrome fills the list late and says so with `voiceschanged`). Speech stops when `active` turns off
  * (cook mode closed), when the tab is hidden, and on unmount.
