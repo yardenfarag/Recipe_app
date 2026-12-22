@@ -32,6 +32,8 @@ export type RecipeProblem = {
   kind: RecipeProblemKind;
   /** The instruction for one more try. It names the ingredients. */
   fix: string;
+  /** The ingredients it found, as the recipe names them: the app names them when the ask is refused (PIN-246). */
+  ingredients: string[];
 };
 
 /** The problem that keeps a recipe from the cook, or undefined when none does. */
@@ -67,7 +69,7 @@ export function recipeProblems(recipe: LlmRecipe, brief: AskBrief, kitchen: AskK
   const names = recipe.ingredients.map((i) => i.name);
   const problems: RecipeProblem[] = [];
   const add = (kind: RecipeProblemKind, found: string[], why: string) => {
-    if (found.length) problems.push({ kind, fix: `${why}: ${found.join(', ')}` });
+    if (found.length) problems.push({ kind, fix: `${why}: ${found.join(', ')}`, ingredients: found });
   };
   const { eater } = brief;
 

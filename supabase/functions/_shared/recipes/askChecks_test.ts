@@ -16,7 +16,7 @@ const peanutCook = askKitchenFrom({ allergies: ['peanuts'] });
 
 /** The checks' findings as "kind: ingredients", to compare in one line. */
 function found(names: string[], reading: Record<string, unknown>, kitchen = anyCook, words: string | Said = 'pad thai'): string[] {
-  return recipeProblems(recipe(names), brief(reading), kitchen, typeof words === 'string' ? said(words) : words).map((p) => `${p.kind}: ${p.fix.split(': ').at(-1)}`);
+  return recipeProblems(recipe(names), brief(reading), kitchen, typeof words === 'string' ? said(words) : words).map((p) => `${p.kind}: ${p.ingredients.join(', ')}`);
 }
 
 Deno.test('an allergen the ask did not ask for is a problem; one it asked for is not', () => {

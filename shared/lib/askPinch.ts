@@ -54,6 +54,7 @@ export const ASK_WAIT_MS = 150_000;
  */
 export type AskStop =
   | { kind: 'refused'; reason?: string }
+  | { kind: 'cantLeaveOut'; problem: LeftInProblem; ingredients: string[] }
   | { kind: 'link'; url: string }
   | { kind: 'pasted' }
   | { kind: 'credits' }
@@ -61,6 +62,28 @@ export type AskStop =
   | { kind: 'notEnabled' }
   | { kind: 'failed' }
   | { kind: 'unsure' };
+
+/** Why a written recipe was kept from the cook (askChecks.ts): food bad for a pet, not for a baby, or left out by the ask. */
+export const LEFT_IN_PROBLEMS = ['pet_food', 'baby_food', 'asked_without'] as const;
+export type LeftInProblem = (typeof LEFT_IN_PROBLEMS)[number];
+
+/** At most this many ingredients are named, as the server sends. */
+const MAX_LEFT_IN = 3;
+
+/**
+ * `ask_cant_leave_out` as a stop, or undefined when it names no ingredient (the generic failure says the rest). An
+ * unknown problem reads as left out by the ask, the one message that fits any cook.
+ */
+export function cantLeaveOutStop(result: Pick<AskResult, 'problem' | 'ingredients'>): AskStop | undefined {
+  const ingredients = (Array.isArray(result.ingredients) ? result.ingredients : [])
+    .filter((name): name is string => typeof name === 'string')
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .slice(0, MAX_LEFT_IN);
+  if (!ingredients.length) return undefined;
+  const problem = LEFT_IN_PROBLEMS.find((kind) => kind === result.problem) ?? 'asked_without';
+  return { kind: 'cantLeaveOut', problem, ingredients };
+}
 
 export type AskState =
   | { phase: 'idle' }
@@ -72,6 +95,10 @@ export type AskState =
 export function askAnswer(result: AskResult): AskState | 'recipe' {
   if (result.status === 'needs_clarification' && result.questions?.length) return { phase: 'questions', questions: result.questions };
   if (result.code === 'ask_refused') return { phase: 'stopped', stop: { kind: 'refused', reason: result.reason } };
+  if (result.code === 'ask_cant_leave_out') {
+    const stop = cantLeaveOutStop(result);
+    if (stop) return { phase: 'stopped', stop };
+  }
   if (result.code === 'ask_is_import') return { phase: 'stopped', stop: { kind: 'pasted' } };
   if (result.code === 'not_enabled') return { phase: 'stopped', stop: { kind: 'notEnabled' } };
   if (result.code === 'daily_limit') return { phase: 'stopped', stop: { kind: 'daily' } };
@@ -88,6 +115,13 @@ export function askFailure(code: string | undefined): { kind: 'failed' } | { kin
 
 /** The message key for a stop that can be tried again. */
 export const ASK_FAILURE_KEYS = { failed: 'ask.failed', unsure: 'ask.unsure' } as const;
+
+/** The message key for what couldn't be left out. It takes `{{items}}`. */
+export const ASK_LEFT_IN_KEYS: Record<LeftInProblem, string> = {
+  pet_food: 'ask.leftInPet',
+  baby_food: 'ask.leftInBaby',
+  asked_without: 'ask.leftInAsked',
+};
 
 /** The message key for a refusal's reason. */
 export const ASK_REFUSED_KEYS: Record<string, string> = {

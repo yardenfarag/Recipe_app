@@ -15,6 +15,10 @@ export type AskResult = Omit<ExtractResult, 'status'> & {
   reason?: string;
   /** `ask_is_import`: a pasted link or recipe, to hand to the import instead. */
   import?: 'link' | 'text';
+  /** `ask_cant_leave_out`: what kept the recipe from the cook (pet_food, baby_food, asked_without). Read by `askAnswer`. */
+  problem?: unknown;
+  /** `ask_cant_leave_out`: the ingredients it couldn't leave out, as the recipe named them. Read by `askAnswer`. */
+  ingredients?: unknown;
 };
 
 /** The request-id key for an ask: the same words keep one id, so a retry is never charged twice. */
@@ -23,7 +27,7 @@ export function askRequestKey(ask: string): string {
 }
 
 /** Codes only Ask Pinch sends. Each is free. */
-export const ASK_CODES = ['ask_refused', 'ask_is_import', 'not_enabled'] as const;
+export const ASK_CODES = ['ask_refused', 'ask_is_import', 'not_enabled', 'ask_cant_leave_out'] as const;
 
 /**
  * Sends an ask, or its answers on the second call (same ask, same request id). Never throws: a failure is a `failed`
