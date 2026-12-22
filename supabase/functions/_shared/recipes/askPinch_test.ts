@@ -8,7 +8,7 @@ import { APPLIANCES_TIMEOUT_MS, ASK_BUDGET_MS, type AskDeps, DRAW_TIMEOUT_MS, ru
 import { sanitizeReading } from './askRead.ts';
 import type { AskRequest } from './askRequest.ts';
 import type { Source } from './askSearch.ts';
-import { WRITE_TIMEOUT_MS } from './askWrite.ts';
+import { type WriteAskInput, WRITE_TIMEOUT_MS } from './askWrite.ts';
 
 const USAGE: LlmUsageSnapshot = { model: 'm', kind: 'k', promptTokenCount: 0, candidatesTokenCount: 0, thoughtsTokenCount: 0, totalTokenCount: 0 };
 const RESERVATION = { reservationId: 'r1', replayed: false } as unknown as CreditReservation;
@@ -34,10 +34,10 @@ const RECIPE = {
 const request = (fields: Partial<AskRequest> = {}): AskRequest =>
   ({ ask: 'shakshuka for 2', requestId: 'req-123456', language: 'en', clarification: null, ...fields });
 
-type Calls = { reserve: number; finalize: number; refund: string[]; search: number; write: number; draw: number; kept: unknown[]; given: string[] };
+type Calls = { reserve: number; finalize: number; refund: string[]; search: number; write: number; draw: number; tags: number; kept: unknown[]; given: string[] };
 
 function deps(overrides: Partial<AskDeps> = {}, reading: Record<string, unknown> = { verdict: 'recipe', dish: 'Shakshuka', query: 'shakshuka recipe' }) {
-  const calls: Calls = { reserve: 0, finalize: 0, refund: [], search: 0, write: 0, draw: 0, kept: [], given: [] };
+  const calls: Calls = { reserve: 0, finalize: 0, refund: [], search: 0, write: 0, draw: 0, tags: 0, kept: [], given: [] };
   let clock = 0;
   const d: AskDeps = {
     dailyRead: () => Promise.resolve('ok'),
@@ -57,6 +57,7 @@ function deps(overrides: Partial<AskDeps> = {}, reading: Record<string, unknown>
     write: (input) => (calls.write++, Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [], retried: false, sources: input.sources })),
     appliances: () => Promise.resolve({ appliances: null, metadata: {} }),
     draw: () => (calls.draw++, Promise.resolve({ url: 'https://img.example/a.jpg', usage: USAGE })),
+    tags: () => (calls.tags++, Promise.resolve({ tags: ['filled'], usage: USAGE })),
     now: () => (clock += 1_000),
     ...overrides,
   };
@@ -194,6 +195,32 @@ Deno.test('a checked treat is saved for its pet, with no diet tags', async () =>
   const recipe = (await runAsk(request({ ask: 'cat treats' }), d)).body.recipe as Record<string, unknown>;
   assertEquals(recipe.treat_for, ['cat']);
   assertEquals(recipe.tags, []);
+});
+
+Deno.test('a recipe for people the writer gave no tags gets them before it is saved; one with tags is left as it is', async () => {
+  const untagged = (input: WriteAskInput) =>
+    Promise.resolve({ recipe: { ...RECIPE, tags: [] }, refused: false, usages: [USAGE], problems: [], retried: false, sources: input.sources });
+  const filled = deps({ write: untagged });
+  const out = await runAsk(request(), filled.d);
+  assertEquals((out.body.recipe as Record<string, unknown>).tags, ['filled']);
+  assertEquals([filled.calls.tags, out.log.metadata.tags_filled], [1, 1]);
+
+  const tagged = deps();
+  assertEquals(((await runAsk(request(), tagged.d)).body.recipe as Record<string, unknown>).tags, ['israeli']);
+  assertEquals(tagged.calls.tags, 0);
+});
+
+Deno.test('baby food and treats get no tags filled, and a failed fill still saves the recipe', async () => {
+  const untagged = (input: WriteAskInput) =>
+    Promise.resolve({ recipe: { ...RECIPE, tags: [] }, refused: false, usages: [USAGE], problems: [], retried: false, sources: input.sources });
+  for (const eater of ['baby', 'dog'] as const) {
+    const { d, calls } = deps({ write: untagged }, { verdict: 'recipe', dish: 'Puree', eater, query: 'puree recipe' });
+    assertEquals(((await runAsk(request(), d)).body.recipe as Record<string, unknown>).tags, []);
+    assertEquals(calls.tags, 0);
+  }
+  const { d } = deps({ write: untagged, tags: () => Promise.reject(new Error('model down')) });
+  const out = await runAsk(request(), d);
+  assertEquals([out.httpStatus, out.body.tokens_charged, out.log.metadata.tags_error], [200, 1, 'model down']);
 });
 
 Deno.test('a finalize that fails is refunded as after-finalize', async () => {

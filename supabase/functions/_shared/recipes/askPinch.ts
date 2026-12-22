@@ -4,6 +4,7 @@ import type { RecipeAppliance } from './enrich/appliances.ts';
 import type { LlmRecipe } from '../extraction/recipeExtraction.ts';
 import { classifyLlmRecipe } from '../extraction/classifyRecipe.ts';
 import { inventedRecipe } from './inventedRecipe.ts';
+import { normalizeRecipeTags } from './tags.ts';
 import { blockingProblem, excludedAllergens } from './askChecks.ts';
 import type { AskKitchen } from './askKitchen.ts';
 import type { AskReading } from './askRead.ts';
@@ -43,6 +44,8 @@ export type AskDeps = {
   write: (input: WriteAskInput) => Promise<WriteAskResult>;
   appliances: (recipe: LlmRecipe, usages: LlmUsageSnapshot[], timeoutMs: number) => Promise<{ appliances: RecipeAppliance[] | null; metadata: Record<string, unknown> }>;
   draw: (recipe: { title: string; ingredients: unknown; drink: boolean }, timeoutMs: number) => Promise<{ url: string | null; usage: LlmUsageSnapshot | null; error?: string }>;
+  /** Tags for a recipe the writer gave none (PIN-247). Throws when the call fails; the recipe is saved without them. */
+  tags: (recipe: LlmRecipe, timeoutMs: number) => Promise<{ tags: string[]; usage: LlmUsageSnapshot | null }>;
   now: () => number;
 };
 
@@ -74,6 +77,21 @@ const DRAW_BEFORE_MS = 95_000;
 export const DRAW_TIMEOUT_MS = 20_000;
 /** Each appliance call, of at most two (the list, then a check of any tips). They run next to the drawing. */
 export const APPLIANCES_TIMEOUT_MS = 10_000;
+/** Runs beside the drawing, so it adds no wait. */
+export const TAGS_TIMEOUT_MS = 10_000;
+
+/**
+ * A recipe for people is saved with tags, or it is in no tag-based list on pinch-app.io/recipes. The writer is asked for
+ * them; when it gives none they are filled here, where who the recipe is for is known. The estimates filler can then
+ * leave every Ask recipe as it is (tagsLeftOut): one without tags is baby food or a treat (ADR 045, PIN-247).
+ */
+function tagsFor(recipe: LlmRecipe, eater: string, deps: AskDeps): Promise<{ tags: string[]; usage: LlmUsageSnapshot | null; error?: string }> {
+  if (eater !== 'people' || normalizeRecipeTags(recipe.tags).length > 0) return Promise.resolve({ tags: [], usage: null });
+  return deps.tags(recipe, TAGS_TIMEOUT_MS).then(
+    (filled) => ({ tags: normalizeRecipeTags(filled.tags), usage: filled.usage }),
+    (err) => ({ tags: [], usage: null, error: (err instanceof Error ? err.message : String(err)).slice(0, 200) }),
+  );
+}
 
 /** The sites an Ask recipe names, at most GROUNDING: [] when it was written without sources (never null). */
 export function inspiredBy(sources: Source[]): { site: string; url: string }[] {
@@ -279,14 +297,17 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
     if ((meta.copy_overlap as number) > COPY_LOG_SHARE) meta.copy_flag = true;
 
     const { status, missingFields } = classifyLlmRecipe(llmRecipe);
-    const [{ appliances, metadata: applianceMetadata }, drawn] = await Promise.all([
+    const [{ appliances, metadata: applianceMetadata }, drawn, filled] = await Promise.all([
       deps.appliances(llmRecipe, usages, APPLIANCES_TIMEOUT_MS),
       deps.now() - started < DRAW_BEFORE_MS
         ? deps.draw({ title: llmRecipe.title, ingredients: llmRecipe.ingredients, drink: brief.kind === 'drink' }, DRAW_TIMEOUT_MS)
         : Promise.resolve({ url: null, usage: null, error: 'out_of_time' }),
+      tagsFor(llmRecipe, brief.eater, deps),
     ]);
     if (drawn.usage) usages.push(drawn.usage);
+    if (filled.usage) usages.push(filled.usage);
     Object.assign(meta, applianceMetadata, { drawn: drawn.url !== null, draw_error: drawn.error ?? null });
+    if (filled.usage || filled.error) Object.assign(meta, { tags_filled: filled.tags.length, tags_error: filled.error ?? null });
 
     const pet = brief.eater === 'dog' || brief.eater === 'cat' ? brief.eater : null;
     const recipe = {
@@ -305,7 +326,7 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       inspired_by: inspiredBy(written.sources),
       treat_for: pet ? [pet] : null,
       // A treat or baby food has no diets (ADR 044, ADR 045).
-      ...(brief.eater === 'people' ? {} : { tags: [] as string[] }),
+      ...(brief.eater === 'people' ? (filled.tags.length ? { tags: filled.tags } : {}) : { tags: [] as string[] }),
     };
 
     // Only a whole recipe with its drawing, no open problem and its own wording is worth giving again.
