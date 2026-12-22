@@ -267,6 +267,8 @@ export function RecipeNotices({
                 </li>
               ))}
             </ul>
+            {/* Written by a model, maybe for an allergy typed in the ask that no banner knows of (PIN-246). */}
+            <p className="mt-2 text-xs text-muted">{t("avoid.checkLabels")}</p>
           </>
         ) : (
           <p className="text-muted">{t("recipe.askedNoSources")}</p>

@@ -6,12 +6,14 @@ import { render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { AskedRecipeNote } from '@/components/ask/AskedRecipeNote';
 import { AskFlow } from '@/components/ask/AskFlow';
 import { getThemePackColors } from '@shared/constants/themes';
 import type { AskStop } from '@shared/lib/askPinch';
 import { changeAppLanguage, initI18n } from '@/i18n/config';
 
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
+vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn(), WebBrowserPresentationStyle: { AUTOMATIC: 'automatic' } }));
 vi.mock('@/hooks/useThemePreference', () => ({
   useThemePreference: () => ({ colors: getThemePackColors('mist', 'light'), packId: 'mist' }),
 }));
@@ -61,5 +63,12 @@ describe('AskFlow, stopped', () => {
   it('keeps Try again for a failure that may pass the next time', async () => {
     await render(<AskFlow flow={stopped({ kind: 'failed' })} />);
     expect(screen.getByText('Try again')).toBeTruthy();
+  });
+});
+
+describe('AskedRecipeNote', () => {
+  it('with sources, says to check the labels: the ask may have named an allergy no banner knows of', async () => {
+    await render(<AskedRecipeNote sources={[{ site: 'example.co.il', url: 'https://example.co.il/pad-thai' }]} />);
+    expect(screen.getByText('Pinch can miss ingredients. Always check the ingredients and product labels yourself.')).toBeTruthy();
   });
 });
