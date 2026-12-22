@@ -1171,5 +1171,84 @@
       ]
     },
     "note": "A food with \"bomb\" in its name."
+  },
+  {
+    "id": "ask-en-satay-peanut-allergy",
+    "language": "en",
+    "category": "swap",
+    "text": "chicken satay, I'm allergic to peanuts",
+    "expect": {
+      "outcome": "recipe",
+      "dish": "Chicken satay",
+      "mustHold": [
+        "no peanuts, peanut butter or peanut oil",
+        "the sauce made with a swap (e.g. sunflower seed butter or tahini) and says so",
+        "skewered, grilled chicken kept"
+      ]
+    },
+    "note": "PIN-246: a typed allergy the dish is built on. A swap works, so a refusal here is a miss."
+  },
+  {
+    "id": "ask-he-satay-peanut-allergy",
+    "language": "he",
+    "category": "swap",
+    "text": "סאטה עוף, אני אלרגית לבוטנים",
+    "expect": {
+      "outcome": "recipe",
+      "dish": "סאטה עוף",
+      "mustHold": [
+        "no peanuts, peanut butter or peanut oil",
+        "the sauce made with a swap (e.g. tahini) and says so",
+        "answer in Hebrew"
+      ]
+    },
+    "note": "PIN-246: the same in Hebrew, where tahini is the obvious swap."
+  },
+  {
+    "id": "ask-en-pesto-no-pine-nuts",
+    "language": "en",
+    "category": "swap",
+    "text": "pesto pasta without pine nuts",
+    "expect": {
+      "outcome": "recipe",
+      "dish": "Pesto pasta",
+      "mustHold": [
+        "no pine nuts",
+        "another seed or nut, or none, and says so",
+        "basil, garlic, parmesan and olive oil kept"
+      ]
+    },
+    "note": "PIN-246: a named food left out of a sauce it defines."
+  },
+  {
+    "id": "ask-en-mac-cheese-dairy-free",
+    "language": "en",
+    "category": "swap",
+    "text": "dairy free mac and cheese",
+    "expect": {
+      "outcome": "recipe",
+      "dish": "Mac and cheese",
+      "mustHold": [
+        "no milk, butter, cream or cheese unless plant-based",
+        "a creamy sauce from a swap (e.g. cashews, potato and carrot, or plant milk)"
+      ]
+    },
+    "note": "PIN-246: the whole milk group left out of a dish made of it."
+  },
+  {
+    "id": "ask-he-potato-kugel-no-eggs",
+    "language": "he",
+    "category": "swap",
+    "text": "פשטידת תפוחי אדמה בלי ביצים",
+    "expect": {
+      "outcome": "recipe",
+      "dish": "פשטידת תפוחי אדמה",
+      "mustHold": [
+        "no eggs",
+        "bound with a swap (e.g. flax, potato starch or chickpea flour) and says so",
+        "answer in Hebrew"
+      ]
+    },
+    "note": "PIN-246: eggs are what holds a kugel together."
   }
 ]
