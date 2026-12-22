@@ -158,6 +158,21 @@ for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
         await shot(page, `recipe-${tag}`);
         await context.close();
       });
+
+      test(`an ask refused for what it couldn't leave out, ${tag}`, async ({ browser }) => {
+        const { page, context } = await open(browser, viewport, language, scheme, "/add");
+        const ingredients = language === "en" ? ["peanuts", "peanut oil"] : ["בוטנים", "שמן בוטנים"];
+        await stubImports(page, {
+          "ask-recipe": { body: { status: "failed", platform: "unknown", code: "ask_cant_leave_out", problem: "asked_without", ingredients, tokens_charged: 0 } },
+        });
+        await modeLabel(page, copy.mode).click();
+        await page.getByLabel(copy.label).fill(language === "en" ? "pad thai, I'm allergic to peanuts" : "פאד תאי, אני אלרגית לבוטנים");
+        await page.getByRole("button", { name: copy.submit }).click();
+        await page.getByTestId("ask-cant-leave-out").waitFor();
+        await page.waitForTimeout(500);
+        await shot(page, `cant-leave-out-${tag}`);
+        await context.close();
+      });
     }
   }
 }
