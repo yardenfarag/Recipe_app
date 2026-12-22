@@ -18,7 +18,9 @@ import { askAccess, parseAskRequest } from '../_shared/recipes/askRequest.ts';
 import { findAskRecipe, giveAskRecipe, keepAskRecipe } from '../_shared/recipes/askReuse.ts';
 import { searchRecipes } from '../_shared/recipes/askSearch.ts';
 import { writeAskRecipe } from '../_shared/recipes/askWrite.ts';
+import { estimateMissing } from '../_shared/recipes/enrich/missingEstimates.ts';
 import { appliancesForRecipe } from '../_shared/recipes/enrich/recipeAppliances.ts';
+import { estimateRecipeFields } from '../_shared/recipes/recipeEstimates.ts';
 import { drawRecipeImage } from '../_shared/recipes/recipeImage.ts';
 
 /**
@@ -86,6 +88,11 @@ handler(
       draw: async (recipe, timeoutMs) => {
         const drawn = await drawRecipeImage(admin, recipe, { timeoutMs });
         return drawn.ok ? { url: drawn.url, usage: drawn.usage } : { url: null, usage: drawn.usage, error: drawn.error };
+      },
+      // The estimates filler's own call, for tags only.
+      tags: async (recipe, timeoutMs) => {
+        const { patch, usage } = await estimateMissing(recipe, ['tags'], estimateRecipeFields, timeoutMs);
+        return { tags: patch.tags ?? [], usage };
       },
       now: Date.now,
     });

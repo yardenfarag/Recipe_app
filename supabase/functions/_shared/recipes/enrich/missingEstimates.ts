@@ -47,8 +47,9 @@ export interface EstimatedRecipe {
 
 /**
  * No tags on purpose, so none are filled in: a treat for a pet has no diets (ADR 044), and neither does the baby food
- * Ask Pinch writes (ADR 045). Baby food has no marker of its own, so this goes by the Ask recipe: its writer is asked
- * for tags, and only baby food and treats are saved without them.
+ * Ask Pinch writes (ADR 045). Baby food has no marker of its own, so this goes by the Ask recipe: ask-recipe saves one
+ * for people with tags, filling them when its writer gave none (askPinch.ts, PIN-247), so only baby food and treats are
+ * saved without them.
  */
 export function tagsLeftOut(recipe: EstimatedRecipe): boolean {
   return Boolean(recipe.treat_for?.length) || recipe.inspired_by != null;
