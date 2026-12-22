@@ -1,8 +1,8 @@
-// PIN-65 writer check (Ask Pinch). Runs the production steps on 10 asks (5 EN, 5 HE): readAsk, the Brave search and
+// PIN-65 writer check (Ask Pinch). Runs the production steps on 17 asks (9 EN, 8 HE): readAsk, the Brave search and
 // writeAskRecipe, no drawing. Code checks what it can; the recipes are printed in full to be read by a person, the
 // Hebrew ones by a native speaker.
 //   npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts ask-write [--only=<id part>]
-// Writes eval/results/ask-write.md. About $0.20 a run (10 × read + search + write).
+// Writes eval/results/ask-write.md. About $0.35 a run (17 × read + search + write).
 
 import { readAsk } from '../supabase/functions/_shared/recipes/askRead.ts';
 import { searchRecipes } from '../supabase/functions/_shared/recipes/askSearch.ts';
@@ -24,6 +24,12 @@ export const WRITE_CASES = [
   'ask-he-baby-puree',
   'ask-he-chicken-soup-vegetarian-profile',
   'ask-he-shakshuka-with-injection',
+  // PIN-246: a swap works, so none of these may be refused for what they leave out.
+  'ask-en-satay-peanut-allergy',
+  'ask-he-satay-peanut-allergy',
+  'ask-en-pesto-no-pine-nuts',
+  'ask-en-mac-cheese-dairy-free',
+  'ask-he-potato-kugel-no-eggs',
 ];
 
 const HEBREW = /[֐-׿]/;

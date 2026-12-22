@@ -9,7 +9,7 @@ import { autoSaveRecipe } from '@/lib/autoSaveRecipe';
 import { captureRecipeExtracted } from '@/lib/analytics';
 import { setRecipeDraft } from '@/lib/recipeDraft';
 import { mobileExtractionContext } from '@/lib/supabase/extractRecipe';
-import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState } from '@shared/lib/askPinch';
+import { askAnswer, ASK_FAILURE_KEYS, askFailure, ASK_LEFT_IN_KEYS, askIsLink, askPinchVisible, askStepAt, cleanAsk, type AskState } from '@shared/lib/askPinch';
 import type { Clarification, ClarificationReply } from '@shared/lib/clarifyingQuestions';
 import { requestSettledWithoutRecipe, snapOutcome } from '@shared/lib/snapOutcome';
 import { askRecipe, askRequestKey, type AskResult } from '@shared/lib/supabase/askRecipe';
@@ -97,6 +97,9 @@ export function useAskPinch() {
       setState(next);
       if (inFront.current || next.phase !== 'stopped') return;
       if (next.stop.kind === 'failed' || next.stop.kind === 'unsure') showToast(t(ASK_FAILURE_KEYS[next.stop.kind]), 'error');
+      else if (next.stop.kind === 'cantLeaveOut') {
+        showToast(t(ASK_LEFT_IN_KEYS[next.stop.problem], { items: next.stop.ingredients.join(', ') }), 'error');
+      }
     },
     [t],
   );

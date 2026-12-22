@@ -53,6 +53,7 @@ test("an ask with questions becomes a saved recipe that names its sources", asyn
   await expect(page.locator("#main h1:visible")).toHaveText("Creamy Mushroom Pasta");
   await expect(page.getByText("Asked Pinch", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "example.co.il" })).toHaveAttribute("href", "https://example.co.il/mushroom-pasta");
+  await expect(page.getByTestId("asked-note").first()).toContainText("Always check the ingredients and product labels yourself.");
   // Read back from the database, not from the answer: the label and sources come from recipes.inspired_by.
   await page.reload();
   await expect(page.getByText("Asked Pinch", { exact: true }).first()).toBeVisible();
@@ -107,6 +108,26 @@ test("a refused ask says why and that no credit was used, and the next message g
   await expect(page.getByTestId("ask-refused")).toHaveCount(2);
   await expect(page.getByText("a recipe for a chair", { exact: true })).toBeVisible();
 });
+
+for (const [locale, mode, label, says] of [
+  ["en", "Ask Pinch", "Message to Pinch", "I couldn't make this without peanuts, peanut oil."],
+  ["he", "לבקש מ-Pinch", "הודעה ל-Pinch", "לא הצלחנו להכין את זה בלי peanuts, peanut oil."],
+] as const) {
+  test(`an ask that couldn't leave out an allergen names it, with no Try again (${locale})`, async ({ page }) => {
+    await stubImports(page, {
+      "ask-recipe": {
+        body: { status: "failed", platform: "unknown", code: "ask_cant_leave_out", problem: "asked_without", ingredients: ["peanuts", "peanut oil"], tokens_charged: 0 },
+      },
+    });
+    await openSnap(page, await askingCook(locale));
+    await askMode(page, mode).click();
+    await page.getByLabel(label).fill("pad thai, I'm allergic to peanuts");
+    await page.getByLabel(label).press("Enter");
+    await expect(page.getByTestId("ask-cant-leave-out")).toContainText(says);
+    await expect(page.getByTestId("ask-cant-leave-out").getByRole("button")).toHaveCount(0);
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/ask-cant-leave-out-${locale}.png` });
+  });
+}
 
 test("the Library bar offers to ask for what is typed, but not for a link", async ({ page }) => {
   await stubImports(page, { "ask-recipe": { body: { status: "full", platform: "unknown", recipe: { ...ASKED, inspired_by: [] }, tokens_charged: 1 } } });

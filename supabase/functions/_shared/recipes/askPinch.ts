@@ -99,6 +99,9 @@ export function askTags(request: AskRequest, { brief }: AskReading): Record<stri
   };
 }
 
+/** At most this many ingredients are named when an ask is refused for what it can't leave out. */
+const MAX_NAMED = 3;
+
 type Answer = { httpStatus: number; body: Record<string, unknown>; snapshot?: QuotaSnapshot | null };
 
 function failed(httpStatus: number, code: string, message: string, extra: Record<string, unknown> = {}): Answer {
@@ -260,7 +263,14 @@ export async function runAsk(request: AskRequest, deps: AskDeps): Promise<AskOut
       meta.problem = blocking.kind;
       const ok = await refund(`${blocking.kind}_left`);
       if (!ok) return done(failed(500, 'compensation_pending', 'metering_error', { compensation_pending: true, tokens_charged: 1 }), 'failed');
-      return done(failed(200, 'no_recipe', "Pinch couldn't write that recipe without what it must leave out. Try asking another way."), 'failed');
+      // Old app builds don't know the code and show their usual "couldn't write that recipe".
+      return done(
+        failed(200, 'ask_cant_leave_out', "Pinch couldn't write that recipe without what it must leave out. Try asking another way.", {
+          problem: blocking.kind,
+          ingredients: blocking.ingredients.slice(0, MAX_NAMED),
+        }),
+        'failed',
+      );
     }
     // An allergen the ask didn't ask for that survived the fix: kept, and the app's avoid warning shows it.
     if (written.problems.length) meta.problem = 'avoid_kept';

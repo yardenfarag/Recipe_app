@@ -76,7 +76,7 @@ Decided in a grilling session for PIN-210, on the PIN-65 wayfinder map.
 
 - **The kitchen profile shapes the recipe, and the ask wins on conflict.**
   - Pinch never adds an allergen from the avoid list (PIN-105) on its own. If the ask asks for one ("peanut butter cookies"), it is written, and the avoid-list warning shows as on every recipe.
-  - Naming a food to leave it out is not asking for it: "pad thai, I'm allergic to peanuts", "pancakes without milk". This holds for every cook, with or without a kitchen profile, since no warning would show. The reading says what the ask leaves out; code reads allergy words too, in case the reading misses them. A recipe that still has it after one more try is refused and refunded (added 2026-12-20).
+  - Naming a food to leave it out is not asking for it: "pad thai, I'm allergic to peanuts", "pancakes without milk". This holds for every cook, with or without a kitchen profile, since no warning would show. The reading says what the ask leaves out; code reads allergy words too, in case the reading misses them. A recipe that still has it after one more try is refused and refunded (added 2026-12-20). The refusal names what it couldn't leave out, at most three ingredients, and offers no Try again, since the same words would be refused again: `ask_cant_leave_out`, with `problem` and `ingredients` (PIN-246, added 2026-12-22).
   - The avoid list holds for baby food too: it is made in the same kitchen. Diets and swaps don't.
   - If the profile can't be read, the ask stops with a free "try again" instead of running without the allergies.
   - Allergens hidden in a classic dish count as "on its own". "Pad thai" from a peanut-allergy profile doesn't name peanuts, so the writer leaves them out or swaps them, and says so.

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import type { useAskPinch } from '@/hooks/useAskPinch';
-import { ASK_FAILURE_KEYS, ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, type AskStep, type AskStop } from '@shared/lib/askPinch';
+import { ASK_FAILURE_KEYS, ASK_LEFT_IN_KEYS, ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, type AskStep, type AskStop } from '@shared/lib/askPinch';
 
 type Flow = ReturnType<typeof useAskPinch>;
 
@@ -50,10 +50,10 @@ function AskSteps({ step }: { step: AskStep }) {
 function AskStopped({ stop, flow }: { stop: AskStop; flow: Flow }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
-  const message = (key: string, danger = false) => (
+  const message = (key: string, danger = false, values?: Record<string, string>) => (
     <View style={danger ? { borderRadius: 16, backgroundColor: colors.dangerSoft, paddingHorizontal: 14, paddingVertical: 12 } : undefined}>
       <Text variant="body" accessibilityRole={danger ? 'alert' : undefined} style={danger ? { color: colors.danger } : undefined}>
-        {t(key)}
+        {t(key, values)}
       </Text>
     </View>
   );
@@ -62,6 +62,16 @@ function AskStopped({ stop, flow }: { stop: AskStop; flow: Flow }) {
       return (
         <View style={{ gap: 8 }} testID="ask-refused">
           {message(ASK_REFUSED_KEYS[stop.reason ?? ''] ?? 'ask.refusedNotFood', true)}
+          <Text variant="caption" tone="muted">
+            {t('ask.refusedFree')}
+          </Text>
+        </View>
+      );
+    // No Try again: the same words would be refused again.
+    case 'cantLeaveOut':
+      return (
+        <View style={{ gap: 8 }} testID="ask-cant-leave-out">
+          {message(ASK_LEFT_IN_KEYS[stop.problem], true, { items: stop.ingredients.join(', ') })}
           <Text variant="caption" tone="muted">
             {t('ask.refusedFree')}
           </Text>

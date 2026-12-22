@@ -10,7 +10,7 @@ import type { AskSource } from '@shared/types/recipe';
 
 /**
  * On an Ask Pinch recipe (PIN-65): Pinch wrote it, and from which sites. Each site opens in the in-app browser. With no
- * sources, it says to check the recipe, as a guessed one does.
+ * sources, it says to check the recipe, as a guessed one does; with them, to check the labels (PIN-246).
  */
 export function AskedRecipeNote({ sources }: { sources: AskSource[] }) {
   const { t } = useTranslation();
@@ -40,6 +40,12 @@ export function AskedRecipeNote({ sources }: { sources: AskSource[] }) {
               </Pressable>
             ))}
           </View>
+        ) : null}
+        {/* Written by a model, maybe for an allergy typed in the ask that no banner knows of (PIN-246). */}
+        {sources.length > 0 ? (
+          <Text variant="caption" tone="muted">
+            {t('avoid.checkLabels')}
+          </Text>
         ) : null}
       </View>
     </RecipeNotice>

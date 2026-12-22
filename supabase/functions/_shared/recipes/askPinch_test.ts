@@ -148,18 +148,30 @@ Deno.test('no recipe written, or an error while writing, gives the credit back',
 Deno.test('a recipe that still has what it must leave out is never handed over, and is refunded', async () => {
   for (const [eater, kind] of [['dog', 'pet_food'], ['baby', 'baby_food'], ['people', 'asked_without']] as const) {
     const { d, calls } = deps(
-      { write: () => Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [{ kind, fix: 'x' }], retried: true, sources: [SOURCE] }) },
+      {
+        write: () =>
+          Promise.resolve({
+            recipe: RECIPE,
+            refused: false,
+            usages: [USAGE],
+            problems: [{ kind, fix: 'x', ingredients: ['honey', 'salt', 'sugar', 'grapes'] }],
+            retried: true,
+            sources: [SOURCE],
+          }),
+      },
       { verdict: 'recipe', dish: 'Biscuits', eater, query: 'biscuits recipe' },
     );
     const out = await runAsk(request({ ask: 'biscuits' }), d);
-    assertEquals([out.body.code, out.body.tokens_charged, out.log.metadata.problem], ['no_recipe', 0, kind]);
+    assertEquals([out.body.code, out.body.status, out.body.tokens_charged, out.log.metadata.problem], ['ask_cant_leave_out', 'failed', 0, kind]);
+    // What the app names: what was found, at most three.
+    assertEquals([out.body.problem, out.body.ingredients], [kind, ['honey', 'salt', 'sugar']]);
     assertEquals([calls.refund, calls.finalize], [[`${kind}_left`], 0]);
   }
 });
 
 Deno.test("an allergen from the cook's list that survives the fix is kept, for the app's warning to show", async () => {
   const { d, calls } = deps({
-    write: () => Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [{ kind: 'avoid_list', fix: 'x' }], retried: true, sources: [SOURCE] }),
+    write: () => Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [{ kind: 'avoid_list', fix: 'x', ingredients: ['peanuts'] }], retried: true, sources: [SOURCE] }),
   });
   const out = await runAsk(request(), d);
   assertEquals([out.body.tokens_charged, out.log.metadata.problem, calls.refund.length], [1, 'avoid_kept', 0]);
@@ -285,7 +297,7 @@ Deno.test('a recipe others may get is written from the dish alone, and kept', as
 Deno.test('a recipe without its drawing, or with a problem left, is not kept for others', async () => {
   const undrawn = deps({ draw: () => Promise.resolve({ url: null, usage: null, error: 'timeout' }) }, PLAIN);
   await runAsk(request(), undrawn.d);
-  const flawed = deps({ write: () => Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [{ kind: 'avoid_list', fix: 'x' }], retried: true, sources: [] }) }, PLAIN);
+  const flawed = deps({ write: () => Promise.resolve({ recipe: RECIPE, refused: false, usages: [USAGE], problems: [{ kind: 'avoid_list', fix: 'x', ingredients: ['peanuts'] }], retried: true, sources: [] }) }, PLAIN);
   await runAsk(request(), flawed.d);
   assertEquals([undrawn.calls.kept, flawed.calls.kept], [[], []]);
 });

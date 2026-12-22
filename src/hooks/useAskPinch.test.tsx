@@ -124,6 +124,19 @@ describe('useAskPinch', () => {
     expect(toasts.at(-1)?.text).toBe('Your recipe is ready: Shakshuka');
   });
 
+  it("names what couldn't be left out, here and in a toast once the cook has left", async () => {
+    const LEFT_IN: AskResult = { status: 'failed', platform: 'unknown', code: 'ask_cant_leave_out', problem: 'asked_without', ingredients: ['peanuts'] };
+    const here = await startAsk();
+    await here.answer(LEFT_IN);
+    expect(here.hook.result.current.state).toEqual({ phase: 'stopped', stop: { kind: 'cantLeaveOut', problem: 'asked_without', ingredients: ['peanuts'] } });
+    expect(toasts).toEqual([]);
+    await here.hook.unmount();
+    const away = await startAsk();
+    mocks.blur();
+    await away.answer(LEFT_IN);
+    expect(toasts.at(-1)?.text).toBe("I couldn't make this without peanuts. Want to try a different dish?");
+  });
+
   it('tries again with the answers already given', async () => {
     mocks.ask.mockResolvedValueOnce(QUESTIONS).mockResolvedValueOnce(LOST).mockResolvedValueOnce(LOST);
     const { result } = await renderHook(() => useAskPinch());

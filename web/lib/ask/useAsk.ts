@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, ASK_REFUSED_KEYS, askPinchVisible, askStepAt, cleanAsk, type AskState, type AskStop } from "@shared/lib/askPinch";
+import { askAnswer, ASK_FAILURE_KEYS, askFailure, askIsLink, ASK_LEFT_IN_KEYS, ASK_REFUSED_KEYS, askPinchVisible, askStepAt, cleanAsk, type AskState, type AskStop } from "@shared/lib/askPinch";
 import type { Clarification, ClarificationReply } from "@shared/lib/clarifyingQuestions";
 import { requestSettledWithoutRecipe, snapOutcome } from "@shared/lib/snapOutcome";
 import { askRecipe, askRequestKey, type AskResult } from "@shared/lib/supabase/askRecipe";
@@ -149,6 +149,7 @@ export function useAsk({ looking = true, reopen, done }: AskPlace = {}) {
       const { stop: end } = next;
       if (end.kind === "failed" || end.kind === "unsure") showToast(t(ASK_FAILURE_KEYS[end.kind]), "error");
       else if (end.kind === "refused") showToast(t(ASK_REFUSED_KEYS[end.reason ?? ""] ?? "ask.refusedNotFood"), "error");
+      else if (end.kind === "cantLeaveOut") showToast(t(ASK_LEFT_IN_KEYS[end.problem], { items: end.ingredients.join(", ") }), "error");
     },
     [inFront, router, t],
   );

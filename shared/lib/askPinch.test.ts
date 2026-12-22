@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { askIsLink, askPinchVisible, askSources, askStepAt, cleanAsk, MAX_ASK_CHARS, recipeIsAsked } from './askPinch';
+import { askAnswer, askIsLink, askPinchVisible, askSources, askStepAt, cantLeaveOutStop, cleanAsk, MAX_ASK_CHARS, recipeIsAsked } from './askPinch';
+import type { AskResult } from './supabase/askRecipe';
 
 describe('askPinchVisible', () => {
   it('shows Ask to admins until it is on for everyone', () => {
@@ -49,5 +50,35 @@ describe('the ask itself', () => {
     expect(askStepAt(5)).toBe('search');
     expect(askStepAt(20)).toBe('write');
     expect(askStepAt(60)).toBe('draw');
+  });
+});
+
+describe('an ask refused for what it could not leave out', () => {
+  const refused = (fields: Partial<AskResult>): AskResult => ({
+    status: 'failed',
+    platform: 'unknown',
+    code: 'ask_cant_leave_out',
+    message: "Pinch couldn't write that recipe without what it must leave out.",
+    ...fields,
+  });
+
+  it('names what was found, so the cook knows why', () => {
+    expect(askAnswer(refused({ problem: 'baby_food', ingredients: ['honey', ' salt '] }))).toEqual({
+      phase: 'stopped',
+      stop: { kind: 'cantLeaveOut', problem: 'baby_food', ingredients: ['honey', 'salt'] },
+    });
+  });
+
+  it('keeps only names, at most three, and reads an unknown problem as left out by the ask', () => {
+    expect(cantLeaveOutStop({ problem: 'avoid_list', ingredients: ['peanuts', 3, '', null, 'peanut oil', 'satay', 'more'] })).toEqual({
+      kind: 'cantLeaveOut',
+      problem: 'asked_without',
+      ingredients: ['peanuts', 'peanut oil', 'satay'],
+    });
+  });
+
+  it('with no name it is the usual failure', () => {
+    expect(askAnswer(refused({ problem: 'pet_food', ingredients: 'onion' }))).toEqual({ phase: 'stopped', stop: { kind: 'failed' } });
+    expect(askAnswer(refused({ problem: 'pet_food' }))).toEqual({ phase: 'stopped', stop: { kind: 'failed' } });
   });
 });

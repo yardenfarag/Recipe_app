@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ASK_COUNTER_FROM, ASK_FAILURE_KEYS, ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, MAX_ASK_CHARS, type AskStep, type AskStop } from "@shared/lib/askPinch";
+import { ASK_COUNTER_FROM, ASK_FAILURE_KEYS, ASK_LEFT_IN_KEYS, ASK_REFUSED_KEYS, ASK_STEP_KEYS, ASK_STEPS, MAX_ASK_CHARS, type AskStep, type AskStop } from "@shared/lib/askPinch";
 import { MAX_ANSWER_LENGTH, type Clarification, type ClarifyingQuestion } from "@shared/lib/clarifyingQuestions";
 
 import { CookieMark } from "@/components/CookieMark";
@@ -95,6 +95,14 @@ function Stopped({ stop, flow }: { stop: AskStop; flow?: Flow }) {
       return (
         <PinchSays testId="ask-refused">
           <p>{t(ASK_REFUSED_KEYS[stop.reason ?? ""] ?? "ask.refusedNotFood")}</p>
+          <p className="text-sm text-muted">{t("ask.refusedFree")}</p>
+        </PinchSays>
+      );
+    // No Try again: the same words would be refused again.
+    case "cantLeaveOut":
+      return (
+        <PinchSays testId="ask-cant-leave-out">
+          <p>{t(ASK_LEFT_IN_KEYS[stop.problem], { items: stop.ingredients.join(", ") })}</p>
           <p className="text-sm text-muted">{t("ask.refusedFree")}</p>
         </PinchSays>
       );
