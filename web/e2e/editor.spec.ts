@@ -185,3 +185,16 @@ test("a step the content check blocks says so next to it, and nothing is lost", 
   await expect(field(page, "Step 2")).toBeFocused();
   await expect(field(page, "Step 2")).toHaveValue("Buy pancakes at spam.example");
 });
+
+test("a cook can say a block is wrong, and support gets it", async ({ page }) => {
+  const [id] = await resetLibrary([PANCAKES]);
+  await stubSaveRecipeEdit(page, { status: "blocked", reasons: [{ field: "instructions", index: 1, code: "unsafe" }] });
+  await signIn(page, `/recipe/edit?id=${id}`);
+  await field(page, "Step 2").fill("Add to crockpot");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Pinch read step 2 as something that could hurt someone.")).toBeVisible();
+  const sent = page.waitForRequest((request) => request.method() === "POST" && request.url().includes("/rest/v1/support_tickets"));
+  await page.getByRole("button", { name: "Pinch got this wrong" }).click();
+  expect((await sent).postData()).toContain("Add to crockpot");
+  await expect(page.getByText("Thanks, we'll take a look.")).toBeVisible();
+});

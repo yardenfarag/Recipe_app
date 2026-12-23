@@ -2,7 +2,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -46,7 +46,11 @@ values
   ('40000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-0000000000c9', null, 'invent', 'ok', null, null,
    0.01, 0, 2000, null, '{}', now() - interval '5 minutes'),
   ('40000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-0000000000c1', null, 'ask', 'ok', 'unknown', 'invented',
-   0.05, 1, 45000, null, '{}', now() - interval '15 minutes');
+   0.05, 1, 45000, null, '{}', now() - interval '15 minutes'),
+  ('40000000-0000-4000-8000-00000000000a', null, 'install-log-blocked', 'recipe_edit_check', 'blocked', 'unknown', null,
+   0, 0, 300, null,
+   '{"reasons":[{"field":"instructions","index":0,"code":"unsafe"}],"blocked_text":[{"field":"instructions","index":0,"text":"Add to crockpot"}]}',
+   now() - interval '35 minutes');
 
 insert into public.purchase_credit_grants (user_id, provider, event_id, transaction_id, product_id, credits, created_at) values
   ('10000000-0000-4000-8000-0000000000c1', 'polar', 'log-ev-1', 'log-tx-1', 'pinch_credits_10', 10, now() - interval '40 minutes');
@@ -105,6 +109,12 @@ select is(
   (select r->>'guest_install_id' from jsonb_array_elements(public.admin_action_log(p_search => 'install-log-guest')->'rows') r),
   'install-log-guest', 'a guest is found by install id'
 );
+select is(
+  (select r->'blocked' from jsonb_array_elements(public.admin_action_log(p_search => 'install-log-blocked')->'rows') r),
+  '{"reasons":[{"field":"instructions","index":0,"code":"unsafe"}],"text":[{"field":"instructions","index":0,"text":"Add to crockpot"}]}'::jsonb,
+  'a blocked save says why, and what the text was'
+);
+select is((select r->>'blocked' from cook where r->>'action' = 'remix'), null, 'nothing else has that');
 select is(
   jsonb_array_length(public.admin_action_log(p_search => 'log-admin@')->'rows'), 0, 'admins are left out'
 );

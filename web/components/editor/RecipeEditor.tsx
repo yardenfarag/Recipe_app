@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { blockedSaveReport } from "@shared/lib/blockedSave";
 import { COST_I18N_KEYS } from "@shared/lib/formatCostEstimate";
 import * as editor from "@shared/lib/recipeEditor";
 import type { EditorErrors, ErrorTarget, RecipeEditorState } from "@shared/lib/recipeEditor";
@@ -18,6 +19,7 @@ import { AppliancesField } from "@/components/editor/AppliancesField";
 import { CharCount, EditorCard, FieldLabel, FieldMessage, inputClasses, LockedNote, useEditorMessage } from "@/components/editor/parts";
 import { PhotoField } from "@/components/editor/PhotoField";
 import { ReorderableList } from "@/components/editor/ReorderableList";
+import { ReportBlockedSave } from "@/components/editor/ReportBlockedSave";
 import { HeadingRowEditor, IngredientRowEditor, StepRowEditor } from "@/components/editor/RowEditors";
 import { TagsField } from "@/components/editor/TagsField";
 import { Button } from "@/components/ui/Button";
@@ -36,7 +38,8 @@ import { useLeaveGuard } from "@/lib/editor/useLeaveGuard";
 import { firstErrorFieldId, visibleErrors } from "@/lib/editor/visibleErrors";
 import { useHubFit } from "@/lib/hub/useHubFit";
 
-type Banner = { tone: "error" | "info"; text: string };
+/** `body` and `report` are for a blocked save: what to do now, and what "Pinch got this wrong" sends. */
+type Banner = { tone: "error" | "info"; text: string; body?: string; report?: string };
 
 function sourceHost(url: string): string {
   try {
@@ -305,7 +308,12 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
       case "blocked": {
         const next = editor.errorsFromBlockReasons(result.reasons, built.rows, state);
         setServerErrors(next);
-        setBanner({ tone: "error", text: t("recipeEditor.blocked.title") });
+        setBanner({
+          tone: "error",
+          text: t("recipeEditor.blocked.title"),
+          body: t("recipeEditor.blocked.body"),
+          report: built.request.mode === "retry" ? undefined : blockedSaveReport(result.reasons, built.request.content),
+        });
         showFirstError(next);
         return;
       }
@@ -408,11 +416,13 @@ export function RecipeEditor({ initial }: { initial: RecipeEditorState }) {
           <CircleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="min-w-0">
             <p className="font-semibold">{banner.text}</p>
+            {banner.body ? <p className="mt-1 text-text">{banner.body}</p> : null}
             {errors.recipe.map((message) => (
               <p key={message.key} className="mt-1 text-text">
                 {format(message)}
               </p>
             ))}
+            {banner.report ? <ReportBlockedSave report={banner.report} /> : null}
           </div>
         </div>
       ) : null}

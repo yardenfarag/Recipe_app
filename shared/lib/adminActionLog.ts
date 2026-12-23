@@ -4,6 +4,8 @@
  */
 import { featureName, formatUsd, humanize, num } from './adminDashboard';
 import { platformName } from './adminDashboardView';
+import { blockedLines } from './blockedSave';
+import type { RecipeEditBlockReason } from './supabase/saveRecipeEdit';
 
 export type ActionLogRow = {
   key: string;
@@ -27,6 +29,11 @@ export type ActionLogRow = {
   credits: number | null;
   cost_usd: number | null;
   duration_ms: number | null;
+  /** A save the content check blocked. `text` is null for one from before 2026-12-23, and never has the spam rows. */
+  blocked?: {
+    reasons: RecipeEditBlockReason[] | null;
+    text: { field: string; index: number; text: string }[] | null;
+  } | null;
 };
 
 export type ActionLogPage = {
@@ -144,6 +151,13 @@ export function actionDetails(row: ActionLogRow): string {
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** Why a save was blocked, one line per place: `Step 1, unsafe: “Add to crockpot”`. */
+export function actionBlocked(row: Pick<ActionLogRow, 'blocked'>): string[] {
+  return blockedLines(row.blocked?.reasons ?? [], ({ field, index }) =>
+    row.blocked?.text?.find((blocked) => blocked.field === field && blocked.index === index)?.text,
+  );
 }
 
 /** Who did it: their email, else their id, else "Guest" and the start of the install id. */
