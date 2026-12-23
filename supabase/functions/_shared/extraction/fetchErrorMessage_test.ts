@@ -3,7 +3,7 @@
 import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
 
 import { FetchError } from '../core/errors.ts';
-import { mapScraperHttpError } from './sources/scrapecreators.ts';
+import { INSTAGRAM_AGE_RESTRICTED, mapScraperHttpError } from './sources/scrapecreators.ts';
 import { fetchErrorInfo, fetchErrorMessage } from './fetchErrorMessage.ts';
 
 function webError(status: number): FetchError {
@@ -67,6 +67,13 @@ Deno.test('an AI provider status is not read as a website status', () => {
 Deno.test('a private or deleted post', () => {
   const err = mapScraperHttpError(404, 'not found', '/v2/tiktok/video');
   assertEquals(fetchErrorMessage(err, 'tiktok'), "This post is private or was deleted, so Pinch can't read it.");
+});
+
+Deno.test('an age-restricted Instagram post says so and suggests a screenshot', () => {
+  const err = new FetchError('scrapecreators.ts', INSTAGRAM_AGE_RESTRICTED, { path: '/v1/instagram/post', status: 403 });
+  const info = fetchErrorInfo(err, 'instagram');
+  assertEquals(info.code, 'instagram_age_restricted');
+  assertStringIncludes(info.message, 'screenshot');
 });
 
 Deno.test('ScrapeCreators timeouts and rate limits', () => {

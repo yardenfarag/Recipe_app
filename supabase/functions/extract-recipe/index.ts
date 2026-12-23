@@ -1362,7 +1362,8 @@ async function extractRecipe(
       tokensCharged: 0,
       durationMs: Date.now() - started,
       errorMessage: errorMessage.slice(0, 500),
-      scrapecreatorsCredits: estimateScrapeCredits(platform, false),
+      // ScrapeCreators doesn't charge for a post behind an age limit.
+      scrapecreatorsCredits: fetchFailure?.code === 'instagram_age_restricted' ? 0 : estimateScrapeCredits(platform, false),
       metadata: {
         // site_blocked, source_timeout…: what the person was told, so refusals can be counted by site (PIN-230).
         ...(fetchFailure ? { failure_code: fetchFailure.code } : {}),

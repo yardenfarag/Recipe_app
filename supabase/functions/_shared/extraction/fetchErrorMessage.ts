@@ -12,6 +12,7 @@
  */
 
 import type { FetchError } from '../core/errors.ts';
+import { INSTAGRAM_AGE_RESTRICTED } from './sources/scrapecreators.ts';
 
 const SCREENSHOT_HINT = 'Take a screenshot of the recipe and add it as a photo instead.';
 
@@ -27,6 +28,7 @@ export type FetchErrorCode =
   | 'site_unreachable'
   | 'rate_limited'
   | 'post_private'
+  | 'instagram_age_restricted'
   | 'invalid_url'
   | 'page_unreadable'
   | 'source_unavailable';
@@ -85,6 +87,12 @@ export function fetchErrorInfo(err: FetchError, platform: string): FetchErrorInf
   }
   if (lower.includes('too many requests')) {
     return { code: 'rate_limited', message: 'Too many requests right now — try again in a minute.' };
+  }
+  if (err.message.includes(INSTAGRAM_AGE_RESTRICTED)) {
+    return {
+      code: 'instagram_age_restricted',
+      message: `Instagram limits this post by age, so Pinch can't open it. ${SCREENSHOT_HINT}`,
+    };
   }
   if (lower.includes('not publicly accessible')) {
     return { code: 'post_private', message: "This post is private or was deleted, so Pinch can't read it." };
