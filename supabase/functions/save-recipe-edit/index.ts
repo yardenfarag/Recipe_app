@@ -99,7 +99,7 @@ handler(
           : {}),
         appLanguage: request.app_language,
       });
-      await logRecipeEditCheck(admin, user.id, request.mode, plan, existing, started);
+      await logRecipeEditCheck(admin, user.id, request.mode, plan, content, existing, started);
 
       if (plan.outcome === 'invalid') throw HttpError.withBody(422, { status: 'invalid', errors: plan.errors });
       if (plan.outcome === 'blocked') return { status: 'blocked', reasons: plan.reasons };

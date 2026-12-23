@@ -3,7 +3,7 @@ import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import type { Db } from '../core/supabaseAdmin.ts';
 import { RECIPE_EDIT_DAILY_LIMIT } from '../llm/pricing.ts';
 import type { RecipeEditPlan } from './recipeEditPlan.ts';
-import type { RecipeEditContent } from './recipeEditTypes.ts';
+import type { RecipeEditBlockReason, RecipeEditContent } from './recipeEditTypes.ts';
 import {
   insertRecipe,
   loadOwnRecipe,
@@ -184,13 +184,18 @@ const savePlan = (overrides: Partial<Extract<RecipeEditPlan, { outcome: 'save' }
   ...overrides,
 });
 
+const checked = {
+  ingredients: [{ name: 'beans', quantity: 3, unit: 'cans' }],
+  instructions: [{ step: 1, text: ` Add to crockpot ${'x'.repeat(300)}` }],
+} as unknown as RecipeEditContent;
+
 function usageRows(calls: Call[]) {
   return calls.filter((call) => call.table === 'ai_usage_events' && call.op === 'insert').map((call) => call.args[0]);
 }
 
 Deno.test('logRecipeEditCheck logs a Jev call with its plan', async () => {
   const { db, calls } = stubDb(() => ok({ id: 'log1' }));
-  await logRecipeEditCheck(db, 'u1', 'edit', savePlan(), { id: 'r1', platform: 'tiktok' }, Date.now());
+  await logRecipeEditCheck(db, 'u1', 'edit', savePlan(), checked, { id: 'r1', platform: 'tiktok' }, Date.now());
   const [row] = usageRows(calls) as Record<string, unknown>[];
   assertEquals(row.user_id, 'u1');
   assertEquals(row.action, 'recipe_edit_check');
@@ -206,19 +211,37 @@ Deno.test('logRecipeEditCheck logs a Jev call with its plan', async () => {
 Deno.test('logRecipeEditCheck logs blocked saves and Jev failures, and skips saves with no Jev call', async () => {
   const blocked = stubDb(() => ok({ id: 'log1' }));
   const reasons = [{ field: 'title' }] as never;
-  await logRecipeEditCheck(blocked.db, 'u1', 'write', { outcome: 'blocked', reasons, jev }, null, Date.now());
+  await logRecipeEditCheck(blocked.db, 'u1', 'write', { outcome: 'blocked', reasons, jev }, checked, null, Date.now());
   const [blockedRow] = usageRows(blocked.calls) as Record<string, unknown>[];
   assertEquals([blockedRow.status, blockedRow.platform], ['blocked', 'unknown']);
   assertEquals((blockedRow.metadata as Record<string, unknown>).reasons, reasons);
 
   const failed = stubDb(() => ok({ id: 'log2' }));
   const failedPlan = savePlan({ jev: null, jevFailed: true, jevError: 'timeout' });
-  await logRecipeEditCheck(failed.db, 'u1', 'import', failedPlan, null, Date.now());
+  await logRecipeEditCheck(failed.db, 'u1', 'import', failedPlan, checked, null, Date.now());
   const [failedRow] = usageRows(failed.calls) as Record<string, unknown>[];
   assertEquals([failedRow.status, failedRow.error_message], ['jev_failed', 'timeout']);
 
   const none = stubDb(() => ok(null));
-  await logRecipeEditCheck(none.db, 'u1', 'write', savePlan({ jev: null }), null, Date.now());
-  await logRecipeEditCheck(none.db, 'u1', 'write', { outcome: 'invalid', errors: [] }, null, Date.now());
+  await logRecipeEditCheck(none.db, 'u1', 'write', savePlan({ jev: null }), checked, null, Date.now());
+  await logRecipeEditCheck(none.db, 'u1', 'write', { outcome: 'invalid', errors: [] }, checked, null, Date.now());
   assertEquals(none.calls, []);
+});
+
+Deno.test('logRecipeEditCheck keeps the blocked rows, shortened, and no spam or other recipe text', async () => {
+  const { db, calls } = stubDb(() => ok({ id: 'log1' }));
+  const reasons: RecipeEditBlockReason[] = [
+    { field: 'recipe', code: 'unsafe' },
+    { field: 'title', code: 'spam' },
+    { field: 'ingredients', index: 0, code: 'unsafe' },
+    { field: 'instructions', index: 0, code: 'unsafe' },
+    { field: 'instructions', index: 0, code: 'spam' },
+  ];
+  await logRecipeEditCheck(db, 'u1', 'import', { outcome: 'blocked', reasons, jev }, checked, null, Date.now());
+  const [row] = usageRows(calls) as Record<string, unknown>[];
+  const text = (row.metadata as { blocked_text: { field: string; index: number; text: string }[] }).blocked_text;
+  assertEquals(text.map(({ field, index }) => [field, index]), [['ingredients', 0], ['instructions', 0]]);
+  assertEquals(text[0].text, 'beans');
+  assertEquals(text[1].text.length, 200);
+  assertEquals(text[1].text.startsWith('Add to crockpot'), true);
 });

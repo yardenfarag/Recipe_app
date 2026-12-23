@@ -8,7 +8,7 @@ import { logUsageEvent } from '../core/usageLog.ts';
 import { persistUploadedPhoto } from '../extraction/persistThumbnail.ts';
 import { RECIPE_EDIT_DAILY_LIMIT } from '../llm/pricing.ts';
 import type { RecipeEditPlan } from './recipeEditPlan.ts';
-import type { RecipeEditContent } from './recipeEditTypes.ts';
+import type { RecipeEditBlockReason, RecipeEditContent } from './recipeEditTypes.ts';
 
 type Row = Record<string, unknown>;
 
@@ -86,12 +86,31 @@ export async function reserveRecipeEdit(admin: Db, userId: string): Promise<{ ok
   return { ok: reserved === 'ok', date };
 }
 
+const BLOCKED_TEXT_CHARS = 200;
+
+/**
+ * The ingredient names and steps that were blocked. A blocked save stores nothing else to tell a false alarm by.
+ * Not for spam: that text can hold contact details, and usage rows outlive a deleted account.
+ */
+function blockedText(reasons: RecipeEditBlockReason[], content: RecipeEditContent) {
+  return reasons.flatMap(({ field, index, code }) => {
+    if (index === undefined || code === 'spam') return [];
+    const text = field === 'instructions'
+      ? content.instructions[index]?.text
+      : field === 'ingredients'
+      ? content.ingredients[index]?.name
+      : undefined;
+    return text ? [{ field, index, text: Array.from(text.trim()).slice(0, BLOCKED_TEXT_CHARS).join('') }] : [];
+  });
+}
+
 /** Every Jev call is logged; blocked saves and saves that went through on a Jev failure always are. */
 export async function logRecipeEditCheck(
   admin: Db,
   userId: string,
   mode: 'edit' | 'write' | 'import',
   plan: RecipeEditPlan,
+  content: RecipeEditContent,
   existing: Row | null,
   started: number,
 ): Promise<void> {
@@ -112,7 +131,7 @@ export async function logRecipeEditCheck(
     metadata: {
       mode,
       recipe_id: existing?.id ?? null,
-      ...(plan.outcome === 'blocked' ? { reasons: plan.reasons } : {}),
+      ...(plan.outcome === 'blocked' ? { reasons: plan.reasons, blocked_text: blockedText(plan.reasons, content) } : {}),
       ...(plan.outcome === 'save' ? { recalculate: plan.recalculate, scores: plan.scores } : {}),
       ...(plan.jev ? { jev_ms: plan.jev.ms } : {}),
     },
