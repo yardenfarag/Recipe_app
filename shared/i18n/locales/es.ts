@@ -1831,16 +1831,21 @@ export default {
     },
     "blocked": {
       "title": "Pinch todavía no puede guardar esto",
+      "body": "Tu receta sigue aquí. Revisa las partes marcadas y vuelve a guardar.",
+      "report": "Pinch se equivoca",
+      "reportHint": "Así nos llega el texto bloqueado y podemos revisarlo.",
+      "reported": "Gracias, lo revisaremos.",
+      "reportFailed": "No se pudo enviar. Inténtalo de nuevo.",
       "notRecipe": {
-        "recipe": "Esto no parece una receta que se pueda cocinar.",
-        "title": "El título no parece el nombre de una receta.",
-        "ingredient": "El ingrediente {{n}} no parece algo con lo que se pueda cocinar.",
-        "step": "El paso {{n}} no parece un paso de cocina."
+        "recipe": "Pinch no encontró aquí una receta que se pueda cocinar. Comprueba que tenga los ingredientes y qué hacer con ellos.",
+        "title": "Pinch no entendió qué plato es. Prueba con un título que nombre la comida.",
+        "ingredient": "Pinch no reconoció el ingrediente {{n}} como comida. Revisa la ortografía o escribe el nombre completo.",
+        "step": "Pinch no entendió qué hay que hacer en el paso {{n}}. Escríbelo como una acción, por ejemplo \"Mezcla todo en un bol\"."
       },
       "unsafe": {
-        "recipe": "Esta receta no parece segura para comer.",
-        "ingredient": "El ingrediente {{n}} no parece seguro para comer.",
-        "step": "El paso {{n}} no parece seguro."
+        "recipe": "Pinch entendió que algo en esta receta no es seguro para comer. Revisa si en los ingredientes o los pasos hay una errata o falta una palabra.",
+        "ingredient": "Pinch entendió que el ingrediente {{n}} no es seguro para comer. Revisa la ortografía o escribe el nombre completo.",
+        "step": "Pinch entendió que el paso {{n}} podría hacer daño a alguien. Si no querías decir eso, añade unas palabras, como el tiempo, el fuego o la olla que usas."
       },
       "spam": {
         "recipe": "Quita los enlaces, anuncios o palabras ofensivas de esta receta.",

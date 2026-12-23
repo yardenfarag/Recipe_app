@@ -72,6 +72,15 @@ describe("LogsPage", () => {
     expect(screen.queryByText("Remix")).toBeNull();
   });
 
+  it("shows what was blocked, and why", async () => {
+    const blocked = {
+      reasons: [{ field: "instructions", index: 0, code: "unsafe" }],
+      text: [{ field: "instructions", index: 0, text: "Add to crockpot" }],
+    } as ActionLogRow["blocked"];
+    show(vi.fn().mockResolvedValue(page([row("ai:1", { action: "recipe_edit_check", status: "blocked", blocked })])));
+    expect(await screen.findByText("Step 1, unsafe: “Add to crockpot”")).toBeDefined();
+  });
+
   it("asks for background steps only with Everything, and opens a person", async () => {
     const load = vi.fn().mockResolvedValue(page([row("ai:1")]));
     show(load);

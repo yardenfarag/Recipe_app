@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 
 import {
   ACTION_LOG_FILTERS,
+  actionBlocked,
   actionCost,
   actionDetails,
   actionDuration,
@@ -199,6 +200,7 @@ function LogTable({
 function LogRow({ row, onOpenPerson }: { row: ActionLogRow; onOpenPerson: (id: string) => void }) {
   const result = actionResult(row);
   const who = actionWho(row);
+  const blocked = actionBlocked(row);
   const { user_id: userId } = row;
   return (
     <tr className="hover:bg-element">
@@ -226,8 +228,13 @@ function LogRow({ row, onOpenPerson }: { row: ActionLogRow; onOpenPerson: (id: s
         <Badge tone={result.tone}>{result.text}</Badge>
       </td>
       <td className={cn(tdClass, "min-w-48")}>
-        {actionDetails(row) || (row.message ? null : <span className="text-muted">—</span>)}
+        {actionDetails(row) || (row.message || blocked.length ? null : <span className="text-muted">—</span>)}
         {row.message ? <div className="text-xs break-words text-danger">{row.message}</div> : null}
+        {blocked.map((line) => (
+          <div key={line} dir="auto" className="text-xs break-words">
+            {line}
+          </div>
+        ))}
       </td>
       <td className={cn(tdClass, numClass, "whitespace-nowrap text-muted")}>{actionDuration(row.duration_ms)}</td>
       <td className={cn(tdClass, numClass, "text-muted")}>{actionCost(row.cost_usd)}</td>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionDetails, actionDuration, actionLabel, actionResult, actionWho, type ActionLogRow } from './adminActionLog';
+import { actionBlocked, actionDetails, actionDuration, actionLabel, actionResult, actionWho, type ActionLogRow } from './adminActionLog';
 
 const row: ActionLogRow = {
   key: 'ai:1',
@@ -48,6 +48,19 @@ describe('the admin log in words', () => {
     expect(actionDetails({ ...row, title: 'Soup', variant: 'high_protein', platform: 'unknown' })).toBe('“Soup” · High protein');
     expect(actionDetails({ ...row, language: 'he' })).toBe('to Hebrew');
     expect(actionDetails(row)).toBe('');
+  });
+
+  it('says why a save was blocked, with the text when it was kept', () => {
+    const reasons = [
+      { field: 'instructions', index: 0, code: 'unsafe' },
+      { field: 'instructions', index: 1, code: 'spam' },
+    ] as const;
+    expect(actionBlocked({ blocked: { reasons: [...reasons], text: [{ field: 'instructions', index: 0, text: 'Add to crockpot' }] } })).toEqual([
+      'Step 1, unsafe: “Add to crockpot”',
+      'Step 2, spam',
+    ]);
+    expect(actionBlocked({ blocked: { reasons: [reasons[0]], text: null } })).toEqual(['Step 1, unsafe']);
+    expect(actionBlocked(row)).toEqual([]);
   });
 
   it('says who did it, guests included', () => {

@@ -17,12 +17,14 @@ const mocks = vi.hoisted(() => ({
   back: vi.fn(),
   saveRecipeEdit: vi.fn(),
   showToast: vi.fn(),
+  submitSupportTicket: vi.fn(),
   compressImageFile: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace, back: mocks.back }) }));
 vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "en", setLanguage: vi.fn() }) }));
 vi.mock("@shared/lib/supabase/saveRecipeEdit", () => ({ saveRecipeEdit: mocks.saveRecipeEdit }));
+vi.mock("@shared/lib/supabase/supportTickets", () => ({ submitSupportTicket: mocks.submitSupportTicket }));
 vi.mock("@shared/lib/toast", () => ({ showToast: mocks.showToast }));
 vi.mock("@/lib/compressImage", () => ({ compressImageFile: mocks.compressImageFile }));
 
@@ -323,6 +325,30 @@ describe("RecipeEditor: editing a recipe", () => {
     expect(screen.getByText("Remove links, ads or offensive words from step 2.")).toBeDefined();
     expect(document.activeElement).toBe(field("Step 2"));
     expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it("lets the cook say a block is wrong, and sends only the blocked text", async () => {
+    mocks.saveRecipeEdit.mockResolvedValue({ status: "blocked", reasons: [{ field: "instructions", index: 1, code: "unsafe" }] });
+    mocks.submitSupportTicket.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
+    renderEditor(SOUP);
+    typeInto(field("Step 2"), "Add to crockpot");
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    const report = () => screen.getByRole("button", { name: "Pinch got this wrong" });
+    await act(async () => {
+      fireEvent.click(report());
+    });
+    expect(mocks.showToast).toHaveBeenCalledWith("Couldn't send it. Try again.", "error");
+    await act(async () => {
+      fireEvent.click(report());
+    });
+    const { category, message } = mocks.submitSupportTicket.mock.calls.at(-1)?.[0] as { category: string; message: string };
+    expect(category).toBe("bug");
+    expect(message).toContain("Step 2, unsafe: “Add to crockpot”");
+    expect(message).not.toContain("Chop the carrots");
+    expect(screen.getByText("Thanks, we'll take a look.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Pinch got this wrong" })).toBeNull();
   });
 
   it("keeps the changes and says so when saving fails", async () => {

@@ -1800,16 +1800,21 @@ export default {
     },
     "blocked": {
       "title": "Pinch can't save this yet",
+      "body": "Your recipe is still here. Check the marked parts, then save again.",
+      "report": "Pinch got this wrong",
+      "reportHint": "This sends us the text that was blocked, so we can check it.",
+      "reported": "Thanks, we'll take a look.",
+      "reportFailed": "Couldn't send it. Try again.",
       "notRecipe": {
-        "recipe": "This doesn't look like a recipe you can cook.",
-        "title": "The title doesn't look like a recipe name.",
-        "ingredient": "Ingredient {{n}} doesn't look like something you can cook with.",
-        "step": "Step {{n}} doesn't look like a cooking step."
+        "recipe": "Pinch couldn't find a recipe to cook in this. Check that it has the ingredients and what to do with them.",
+        "title": "Pinch couldn't tell what dish this is. Try a title that names the food.",
+        "ingredient": "Pinch didn't recognise ingredient {{n}} as food. Check the spelling, or write its full name.",
+        "step": "Pinch couldn't tell what to do in step {{n}}. Try writing it as an action, like \"Mix everything in a bowl\"."
       },
       "unsafe": {
-        "recipe": "This recipe doesn't look safe to eat.",
-        "ingredient": "Ingredient {{n}} doesn't look safe to eat.",
-        "step": "Step {{n}} doesn't look safe."
+        "recipe": "Pinch read something in this recipe as unsafe to eat. Check the ingredients and steps for a typo or a missing word.",
+        "ingredient": "Pinch read ingredient {{n}} as something that isn't safe to eat. Check the spelling, or write its full name.",
+        "step": "Pinch read step {{n}} as something that could hurt someone. If that's not what you meant, add a few words, like the time, the heat or the pot you use."
       },
       "spam": {
         "recipe": "Remove links, ads or offensive words from this recipe.",

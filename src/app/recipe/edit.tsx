@@ -6,7 +6,7 @@
  */
 import { type NavigationAction, usePreventRemove } from '@react-navigation/native';
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -36,6 +36,7 @@ import {
 } from '@/components/recipeEditor/EditorParts';
 import { PhotoField } from '@/components/recipeEditor/PhotoField';
 import { ReorderableList } from '@/components/recipeEditor/ReorderableList';
+import { ReportBlockedSave } from '@/components/recipeEditor/ReportBlockedSave';
 import { HeadingRowEditor, IngredientRowEditor, StepRowEditor } from '@/components/recipeEditor/RowEditors';
 import { TagsField } from '@/components/recipeEditor/TagsField';
 import { Screen } from '@/components/Screen';
@@ -50,6 +51,7 @@ import { goBackOrHome } from '@/lib/goBackOrHome';
 import { logTap } from '@/lib/interactionLog';
 import { rememberRecipe } from '@/lib/recipeCache';
 import { clearRecipeDraft, getRecipeDraft } from '@/lib/recipeDraft';
+import { blockedSaveReport } from '@shared/lib/blockedSave';
 import * as editor from '@shared/lib/recipeEditor';
 import type { EditorErrors, ErrorTarget, RecipeEditorState } from '@shared/lib/recipeEditor';
 import { fetchRecipeById } from '@shared/lib/supabase/recipes';
@@ -66,6 +68,9 @@ type Exit =
   | { kind: 'open'; recipeId: string }
   | { kind: 'action'; action: NavigationAction };
 
+/** `body` and `report` are for a blocked save: what to do now, and what "Pinch got this wrong" sends. */
+type Banner = { kind: 'error' | 'info'; text: string; body?: string; report?: string };
+
 function sourceHost(url: string): string {
   try {
     return new URL(url).host.replace(/^www\./, '') || url;
@@ -79,10 +84,12 @@ function Notice({
   tone,
   title,
   lines = [],
+  children,
 }: {
   tone: 'danger' | 'success' | 'warning';
   title: string;
   lines?: { key: string; text: string | null }[];
+  children?: ReactNode;
 }) {
   const { colors } = useThemePreference();
   const look = {
@@ -115,6 +122,7 @@ function Notice({
             {line.text}
           </Text>
         ))}
+        {children}
       </View>
     </View>
   );
@@ -263,7 +271,7 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
   const [state, setState] = useState(initial);
   const [attempted, setAttempted] = useState(false);
   const [serverErrors, setServerErrors] = useState<EditorErrors>(editor.noErrors);
-  const [banner, setBanner] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [banner, setBanner] = useState<Banner | null>(null);
   const [saving, setSaving] = useState(false);
   const [exit, setExit] = useState<Exit | null>(null);
   const [pendingLeave, setPendingLeave] = useState<Exit | null>(null);
@@ -352,8 +360,13 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
       }
       case 'blocked':
         setServerErrors(editor.errorsFromBlockReasons(result.reasons, built.rows, state));
-        setBanner({ kind: 'error', text: t('recipeEditor.blocked.title') });
-        announce(t('recipeEditor.blocked.title'));
+        setBanner({
+          kind: 'error',
+          text: t('recipeEditor.blocked.title'),
+          body: t('recipeEditor.blocked.body'),
+          report: built.request.mode === 'retry' ? undefined : blockedSaveReport(result.reasons, built.request.content),
+        });
+        announce(`${t('recipeEditor.blocked.title')}. ${t('recipeEditor.blocked.body')}`);
         scrollRef.current?.scrollTo({ y: 0, animated: true });
         return;
       case 'invalid':
@@ -446,8 +459,13 @@ function RecipeEditor({ initial, title }: { initial: RecipeEditorState; title: s
             <Notice
               tone={banner.kind === 'error' ? 'danger' : 'success'}
               title={banner.text}
-              lines={errors.recipe.map((message) => ({ key: message.key, text: format(message) }))}
-            />
+              lines={[
+                ...(banner.body ? [{ key: 'body', text: banner.body }] : []),
+                ...errors.recipe.map((message) => ({ key: message.key, text: format(message) })),
+              ]}
+            >
+              {banner.report ? <ReportBlockedSave report={banner.report} /> : null}
+            </Notice>
           ) : null}
 
           {state.mode === 'import' && initial.missing.length > 0 ? (
