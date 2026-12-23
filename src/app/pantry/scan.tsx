@@ -33,6 +33,7 @@ import { saveFailedText } from '@/lib/failureText';
 import { goBackOrHome } from '@/lib/goBackOrHome';
 import { logTap } from '@/lib/interactionLog';
 import { newScanId, readCurrentScanId, writeCurrentScanId } from '@/lib/pantryHelpers';
+import { takePantryScanHandoff } from '@/lib/pantryScanHandoff';
 import { logPhotoUnreadable } from '@/lib/photoPermission';
 import { compressPantryPhoto, pickPantryPhotoUris } from '@/lib/pickCompressedImage';
 import { groupByPlaceAndAisle, mergeScanPhotos, notSeenInScan } from '@shared/lib/pantry';
@@ -261,6 +262,10 @@ export default function PantryScanScreen() {
     const uris = await pickPantryPhotoUris(source);
     if (!uris || !mounted.current) return;
     logTap('pantry_scan.photos_picked', { source, count: uris.length });
+    await addUris(place, uris, source);
+  }
+
+  async function addUris(place: PantryPlace, uris: string[], source: 'camera' | 'library') {
     const added = uris.map((uri) => ({ key: nextKey(), place, uri, state: 'reading' as const }));
     setShots((current) => [...current, ...added]);
     shotsRef.current = [...shotsRef.current, ...added];
@@ -280,6 +285,15 @@ export default function PantryScanScreen() {
       pump();
     }
   }
+
+  // A photo Snap turned away because it shows a fridge or a cupboard. It waits until an unfinished scan is dealt with,
+  // because Start over clears every photo.
+  useEffect(() => {
+    if (phase !== 'capture' || !scanId) return;
+    const uri = takePantryScanHandoff();
+    if (uri) void addUris(activePlace, [uri], 'library');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, scanId]);
 
   function removeShot(shot: Shot) {
     base64s.current.delete(shot.key);

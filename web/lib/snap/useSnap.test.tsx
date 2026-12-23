@@ -72,6 +72,21 @@ describe("useSnap", () => {
     expect(getSnapDraft()).toBeNull();
   });
 
+  it("offers to scan a photo of a fridge, with the photo as it was picked", async () => {
+    mocks.extractRecipeFromImage.mockResolvedValue({ status: "failed", platform: "photo", code: "not_food", kitchen_place: "fridge" });
+    const { result } = renderHook(() => useSnap(), { wrapper });
+    const original = new File(["x"], "fridge.jpg", { type: "image/jpeg" });
+
+    await act(() => result.current.run({ intent: "extract", source: { type: "photo", base64: "QUJD", mimeType: "image/jpeg", original } }));
+
+    expect(result.current.banner).toMatchObject({ tone: "info", kitchenPhoto: { place: "fridge" } });
+    expect(result.current.banner?.kitchenPhoto?.photo).toBe(original);
+
+    // From the phone's camera there is only the base64: it becomes a file.
+    await act(() => result.current.run({ intent: "extract", source: { type: "photo", base64: "QUJD", mimeType: "image/jpeg" } }));
+    expect(result.current.banner?.kitchenPhoto?.photo.size).toBe(3);
+  });
+
   it("still saves when the kitchen preferences couldn't be applied, and says so", async () => {
     mocks.extractRecipe.mockResolvedValue({ status: "full", platform: "youtube", recipe, request_id: "req-1" });
     mocks.applyKitchen.mockImplementation(async (_user: string, input: typeof recipe) => ({ recipe: input, failed: true }));

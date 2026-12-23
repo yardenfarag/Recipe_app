@@ -85,6 +85,8 @@ export function useScan(language: string) {
   const [scanId, setScanId] = useState<string | null>(null);
   const [entries, setEntries] = useState<ScanEntry[]>([]);
   const [resumable, setResumable] = useState<ScanPhoto[] | null>(null);
+  /** The look for an unfinished scan is over: photos added from here on aren't mixed up with it. */
+  const [looked, setLooked] = useState(false);
   const queue = useRef<Array<() => Promise<void>>>([]);
   const running = useRef(0);
   const scanIdRef = useRef<string | null>(null);
@@ -101,6 +103,7 @@ export function useScan(language: string) {
     setScanId(id);
     if (!stored) {
       storeScanId(id);
+      setLooked(true);
       return;
     }
     fetchScanPhotos(id)
@@ -109,6 +112,9 @@ export function useScan(language: string) {
       })
       .catch(() => {
         // Nothing to resume.
+      })
+      .finally(() => {
+        if (!cancelled) setLooked(true);
       });
     return () => {
       cancelled = true;
@@ -252,5 +258,8 @@ export function useScan(language: string) {
     storeScanId(null);
   }, []);
 
-  return { scanId, entries, resumable, addFiles, retry, addAnyway, remove, sync, resume, startOver, finish };
+  /** Ready for photos: no unfinished scan is waiting for an answer. */
+  const ready = looked && resumable === null;
+
+  return { scanId, entries, resumable, ready, addFiles, retry, addAnyway, remove, sync, resume, startOver, finish };
 }

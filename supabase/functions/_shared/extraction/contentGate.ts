@@ -26,6 +26,10 @@ export { CONTENT_GATE_DAILY_LIMIT, GUEST_CONTENT_GATE_DAILY_LIMIT };
 
 export type ContentKind = 'written_recipe' | 'plated_dish' | 'mixed' | 'unrelated';
 
+/** Where food is kept, when a photo shows that instead of a dish: the pantry scan's places. */
+export const KITCHEN_PLACES = ['fridge', 'freezer', 'cupboard'] as const;
+export type KitchenPlace = (typeof KITCHEN_PLACES)[number];
+
 export type ClassifyContentInput = {
   imageBase64?: string | null;
   mimeType?: string;
@@ -55,6 +59,8 @@ export type DishClarification = {
 export type ClassifyContentOptions = {
   /** Also rate the dish guess and write clarifying questions, in this language code. */
   clarify?: { language: string };
+  /** Also ask, in a call of its own, if the photo shows the inside of a fridge, freezer or cupboard (classifyForGate). */
+  spotKitchen?: boolean;
   /** Ask this model instead of the task's own (the second opinion). */
   model?: string;
 };
@@ -67,6 +73,8 @@ export type ContentGateOk = {
   usages: LlmUsageSnapshot[];
   /** Only when `clarify` was asked for and the content is food. */
   clarification?: DishClarification;
+  /** Only with `spotKitchen`: the photo shows where food is kept, so it is turned away (`unrelated`). */
+  kitchenPlace?: KitchenPlace;
   /** Set when the first model said "unrelated" and another model was asked (see runContentGate). */
   secondOpinion?: SecondOpinion;
 };
@@ -145,6 +153,75 @@ const CLARIFY_SCHEMA = {
   },
   required: [...SCHEMA.required, 'confidence', 'candidates', 'questions'],
 };
+
+const KITCHEN_PROMPT = `You say whether a photo shows the place where someone keeps their food at home.
+
+kitchen_place:
+- fridge: inside an open refrigerator or its door. Signs: white or clear plastic walls, glass or wire shelves, a light or temperature dial, and cold food such as milk, juice, yogurt, cheese, eggs, sauces or leftovers in tubs
+- freezer: inside an open freezer. Signs: frost, frozen bags and boxes, ice
+- cupboard: groceries on the shelves or in the drawers of a kitchen cupboard or pantry. Signs: wood or painted shelves with dry food, cans, jars, spices or cereal, nothing chilled
+- none: anything else. A dish, a drink, a recipe or its page, a person, or ingredients on a table or counter is none, even in a kitchen. So are a shop or food stall, an empty kitchen, a closed fridge, tools and cleaning products
+
+Return ONLY data matching the schema.`;
+
+const KITCHEN_SCHEMA = {
+  type: 'object',
+  properties: { kitchen_place: { type: 'string', enum: ['none', ...KITCHEN_PLACES] } },
+  required: ['kitchen_place'],
+};
+
+/** It runs beside the food check, so it must not hold a Snap up when a model stalls. */
+const KITCHEN_TIMEOUT_MS = 8_000;
+
+export type KitchenAnswer = { place: KitchenPlace | null; usages: LlmUsageSnapshot[] };
+
+/**
+ * The fridge, freezer or cupboard a photo shows, or null. A call of its own because the food check calls about a third
+ * of these photos a dish or a recipe, and asking it both at once made it turn real dishes away (eval/kitchenPhoto.ts).
+ * Never throws: with no answer the food check stands alone.
+ */
+export async function askKitchenPlace(input: { imageBase64: string; mimeType?: string }): Promise<KitchenAnswer> {
+  try {
+    const { data, usage } = await generateLlmJson<Record<string, unknown>>({
+      systemPrompt: KITCHEN_PROMPT,
+      parts: [{ imageBase64: input.imageBase64, mimeType: input.mimeType ?? 'image/jpeg' }, { text: 'Where is this?' }],
+      responseSchema: KITCHEN_SCHEMA,
+      timeoutMs: KITCHEN_TIMEOUT_MS,
+      maxOutputTokens: 256,
+      kind: 'kitchen_photo',
+      context: 'contentGate.ts: askKitchenPlace',
+    });
+    return { place: KITCHEN_PLACES.find((p) => p === data.kitchen_place) ?? null, usages: usage ? [usage] : [] };
+  } catch (err) {
+    console.warn('[content-gate] kitchen question failed; the food check stands alone', {
+      error: err instanceof Error ? err.message.slice(0, 200) : String(err),
+    });
+    return { place: null, usages: [] };
+  }
+}
+
+/** The food check, and beside it the kitchen question for a photo when `spotKitchen` is on. */
+export async function classifyForGate(
+  input: ClassifyContentInput,
+  options: ClassifyContentOptions = {},
+  deps = { check: classifyWithSecondOpinion, spot: askKitchenPlace },
+): Promise<Omit<ContentGateOk, 'status'>> {
+  const imageBase64 = input.imageBase64?.trim();
+  if (!options.spotKitchen || !imageBase64) return deps.check(input, options);
+  const [food, kitchen] = await Promise.all([
+    deps.check(input, options),
+    deps.spot({ imageBase64, mimeType: input.mimeType }),
+  ]);
+  const usages = [...food.usages, ...kitchen.usages];
+  if (!kitchen.place) return { ...food, usages };
+  return {
+    kind: 'unrelated',
+    dishGuess: '',
+    usages,
+    kitchenPlace: kitchen.place,
+    ...(food.secondOpinion ? { secondOpinion: food.secondOpinion } : {}),
+  };
+}
 
 /** Reads the clarify fields of a gate answer. Never throws: missing or invalid parts come back empty. */
 export function parseDishClarification(data: Record<string, unknown>): DishClarification {
@@ -336,7 +413,13 @@ export function secondOpinionMetadata(opinion: SecondOpinion | undefined): Recor
  * Why a post was turned away, for the admin Logs: "not food", a web page's site (never whose page), and whether the
  * second model had no answer, so the first one stood alone.
  */
-export function gateRejectionReason(platform: string, url: string, opinion: SecondOpinion | undefined): string {
+export function gateRejectionReason(
+  platform: string,
+  url: string,
+  opinion: SecondOpinion | undefined,
+  kitchenPlace?: KitchenPlace,
+): string {
+  if (kitchenPlace) return `not a dish: ${kitchenPlace} photo`;
   const where = platform === 'web' ? `: ${linkShape(url)}` : '';
   return `not food${where}${opinion && opinion.kind === null ? ' (the second check gave no answer)' : ''}`;
 }
@@ -431,7 +514,7 @@ export async function runContentGate(opts: {
   if (reserved === 'limited') return { status: 'limited' };
 
   try {
-    const classified = await classifyWithSecondOpinion(input, options);
+    const classified = await classifyForGate(input, options);
     return { status: 'ok', ...classified };
   } catch (err) {
     if (userId) {

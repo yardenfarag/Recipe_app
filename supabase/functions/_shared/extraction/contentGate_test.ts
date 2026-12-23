@@ -5,9 +5,11 @@ import { assert, assertEquals, assertFalse } from 'jsr:@std/assert@1';
 import {
   type ClassifiedContent,
   classifyContent,
+  classifyForGate,
   classifyWithSecondOpinion,
   CLARIFY_CONFIDENCE_THRESHOLD,
   type ContentKind,
+  type KitchenPlace,
   type DishClarification,
   gateRejectionReason,
   inventGateLogStatus,
@@ -319,6 +321,30 @@ Deno.test('second opinion: a failed second call keeps the first answer', async (
   assertEquals(result.kind, 'unrelated');
   assertEquals(result.usages.length, 1);
   assertEquals(result.secondOpinion, { firstModel: MISTRAL, model: INKLING, kind: null });
+});
+
+const SNAP = { imageBase64: 'QUJD' };
+
+Deno.test('classifyForGate: a fridge overrules a "dish", and the kitchen is asked about only for photos', async () => {
+  let spotted = 0;
+  const deps = (place: KitchenPlace | null) => ({
+    check: () => Promise.resolve({ kind: 'plated_dish' as const, dishGuess: 'Salad', usages: [] }),
+    spot: () => {
+      spotted += 1;
+      return Promise.resolve({ place, usages: [] });
+    },
+  });
+  assertEquals(await classifyForGate(SNAP, { spotKitchen: true }, deps('fridge')), {
+    kind: 'unrelated',
+    dishGuess: '',
+    usages: [],
+    kitchenPlace: 'fridge',
+  });
+  assertEquals((await classifyForGate(SNAP, { spotKitchen: true }, deps(null))).kind, 'plated_dish');
+  assertEquals(spotted, 2);
+  assertEquals((await classifyForGate(TEXT_POST, { spotKitchen: true }, deps('fridge'))).kind, 'plated_dish');
+  assertEquals((await classifyForGate(SNAP, {}, deps('fridge'))).kind, 'plated_dish');
+  assertEquals(spotted, 2);
 });
 
 Deno.test('secondOpinionModel matches a model OpenRouter reports with a suffix', () => {

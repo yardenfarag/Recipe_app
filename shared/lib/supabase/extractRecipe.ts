@@ -62,6 +62,8 @@ export interface ExtractResult {
   total_credits?: number | null;
   /** Client-side idempotency key; acknowledged only after durable handling. */
   request_id?: string;
+  /** With `not_food` on a photo: it shows the inside of a fridge, freezer or cupboard, so offer the pantry scan. */
+  kitchen_place?: string;
   /** Food-gate dish name when extract should hand off to invent. */
   dish_guess?: string;
 }

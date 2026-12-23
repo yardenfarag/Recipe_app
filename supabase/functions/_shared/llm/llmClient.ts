@@ -51,6 +51,7 @@ export type LlmTaskKind =
   | 'substitution'
   | 'fridge_match'
   | 'content_gate'
+  | 'kitchen_photo'
   | 'remix_related'
   | 'appliances'
   | 'diets'
@@ -162,6 +163,10 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // ("Viral Cheesecake Yogurt Hack", a peanut-butter burger) 2 and 3 times in 5. Mistral passed both 10 times
   // in 10. A wrong "not food" stops an import outright, so Mistral is the primary again; Inkling only on errors.
   content_gate: { model: MISTRAL_SMALL, fallbacks: [INKLING_MINI], reasoning: 'none' },
+  // Is a snapped photo the inside of a fridge or cupboard? eval/kitchenPhoto.ts, 23 Dec 2026: Inkling named nearly
+  // every one and never mistook a dish for one. Mistral missed about half and called a loaf of bread a cupboard, which
+  // would turn a real Snap away, so it is no fallback: with no answer the food check decides alone.
+  kitchen_photo: { model: INKLING_MINI, fallbacks: [], reasoning: 'none' },
   // Bake-off: on uploaded clips (Instagram, TikTok, Facebook) Muse Ember matched Gemini 3.5 Flash's
   // ingredient recall (69%; 78% on Hebrew) at about 1/18 the cost. Gemini is the first fallback, and
   // the only model for YouTube, which goes as a URL (urlVideoModel).

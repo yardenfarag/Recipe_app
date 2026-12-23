@@ -24,6 +24,7 @@ import { importNeedsCredits } from "@shared/lib/supabase/importCredits";
 import { applyKitchenOnExtract } from "@shared/lib/supabase/kitchenAutoApply";
 import { type RecipeEntrySource, recipePlatformProperty } from "@shared/lib/productEvents";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
+import type { PantryPlace } from "@shared/types/pantry";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences } from "@shared/lib/translateAppError";
 
@@ -33,6 +34,7 @@ import { captureImportOutOfCredits, captureRecipeExtracted } from "@/lib/analyti
 import { useCreditBalance } from "@/lib/credits/balance";
 import { webSalesOn } from "@/lib/credits/salesSwitch";
 import { signInPathFor } from "@/lib/nextPath";
+import { photoFile } from "@/lib/pantry/scanHandoff";
 import { autoSaveRecipe } from "@/lib/snap/autoSave";
 import { clearSnapDraft, setSnapDraft } from "@/lib/snap/draft";
 import { setImportDraft } from "@/lib/editor/importDraft";
@@ -44,7 +46,7 @@ export type SnapIntent = "extract" | "invent";
 export type SnapSource =
   | { type: "url"; url: string }
   /** A photo, already shrunk to a JPEG (web/lib/compressImage.ts). */
-  | { type: "photo"; base64: string; mimeType: string }
+  | { type: "photo"; base64: string; mimeType: string; /** The photo as picked, sharper than `base64`: for the pantry scan. */ original?: File }
   /** A PDF, as is (PIN-72). Only ever a Snap: there is no Guess the recipe from a PDF. */
   | { type: "pdf"; base64: string; name: string };
 
@@ -62,6 +64,8 @@ export type SnapBanner = {
   failedUrl?: string;
   /** A partial import kept for the editor: the banner offers "Fill it in myself" (`/recipe/edit?from=import`). */
   fillIn?: boolean;
+  /** The photo shows a fridge, freezer or cupboard: the banner offers to scan it into the pantry. */
+  kitchenPhoto?: { place: PantryPlace; photo: File };
 } | null;
 
 /** Failures where another try, a screenshot or a guess may still get the recipe (not "not food" or a bad link). */
@@ -184,6 +188,16 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
               tone: outcome.tone,
               message: outcome.serverMessage ? importErrorText(result, t, language, outcome.messageKey) : t(outcome.messageKey),
               failedUrl: outcome.tone === "error" ? recoverableUrl(next, outcome.messageKey) : undefined,
+            });
+            break;
+          case "kitchen_photo":
+            setBanner({
+              tone: "info",
+              message: t("snap.kitchenPhoto"),
+              kitchenPhoto:
+                next.source.type === "photo"
+                  ? { place: outcome.place, photo: next.source.original ?? photoFile(next.source.base64, next.source.mimeType) }
+                  : undefined,
             });
             break;
           case "offer_invent":

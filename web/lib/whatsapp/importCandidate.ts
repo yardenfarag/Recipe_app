@@ -146,6 +146,8 @@ export function createChatImporter({
       }
       case "auth":
         return { status: "failed", code: "auth_required" };
+      case "kitchen_photo":
+        return { status: "failed", code: "not_food" };
       case "message":
         return { status: "failed", code: result.code ?? outcome.messageKey };
       case "offer_invent":
