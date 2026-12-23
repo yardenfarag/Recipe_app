@@ -385,6 +385,7 @@ export default {
     "siteUnreachable": "No pudimos llegar a ese sitio. Revisa el enlace e inténtalo de nuevo.",
     "rateLimited": "Hay demasiadas solicitudes ahora mismo. Inténtalo en un minuto.",
     "postPrivate": "Esta publicación es privada o se eliminó, así que Pinch no puede leerla.",
+    "instagramAgeRestricted": "Instagram limita esta publicación por edad, así que Pinch no puede abrirla. Haz una captura de la receta y añádela como foto.",
     "pageUnreadable": "No pudimos leer una receta en esta página. Haz una captura de la receta y añádela como foto.",
     "aiChatLink": "No podemos abrir chats de IA compartidos. Haz una captura de la receta y añádela como foto.",
     "sourceUnavailable": "No pudimos cargar este enlace. Inténtalo de nuevo.",

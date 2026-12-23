@@ -44,6 +44,7 @@ const SERVER_IMPORT_CODES = [
   'site_unreachable',
   'rate_limited',
   'post_private',
+  'instagram_age_restricted',
   'invalid_url',
   'page_unreadable',
   'source_unavailable',

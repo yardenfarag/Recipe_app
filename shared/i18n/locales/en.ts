@@ -379,6 +379,7 @@ export default {
     "siteUnreachable": "Couldn’t reach that site. Check the link and try again.",
     "rateLimited": "Too many requests right now. Try again in a minute.",
     "postPrivate": "This post is private or was deleted, so Pinch can’t read it.",
+    "instagramAgeRestricted": "Instagram limits this post by age, so Pinch can’t open it. Take a screenshot of the recipe and add it as a photo instead.",
     "pageUnreadable": "Couldn’t read a recipe on this page. Take a screenshot of the recipe and add it as a photo instead.",
     "aiChatLink": "We can’t open shared AI chats. Take a screenshot of the recipe and add it as a photo instead.",
     "sourceUnavailable": "Couldn’t load this link. Try again.",
