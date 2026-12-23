@@ -137,7 +137,7 @@ export interface Recipe {
   ingredients: Ingredient[];
   instructions: Instruction[];
   servings: number;
-  /** How many pieces it makes ("20–25 nuggets"). {} = it doesn't say; null or absent = not looked. Read it with `piecesText`. */
+  /** How many pieces it makes ("20–25 nuggets"). {} = it doesn't say; null or absent = not looked. Read it with `piecesLine`. */
   pieces?: RecipePieces | Record<string, never> | null;
   calories?: number;
   /** PIN-80. null or absent = not estimated, or calories set by hand. */

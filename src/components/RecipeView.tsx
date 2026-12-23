@@ -134,7 +134,7 @@ import { originalLink } from '@/lib/openOriginal';
 import { recordCookForReviewPrompt } from '@/lib/reviewPrompt';
 import { getCalorieDisplay } from '@shared/lib/recipeCalories';
 import { getNutritionDisplay } from '@shared/lib/recipeNutrition';
-import { piecesText } from '@shared/lib/pieces';
+import { piecesLine } from '@shared/lib/pieces';
 import { recipeNotesIn } from '@shared/lib/recipeNotes';
 import { askSources } from '@shared/lib/askSources';
 import { recipeHasSource, recipeIsInvented, recipeOriginChip } from '@shared/lib/recipeOrigin';
@@ -639,7 +639,7 @@ export function RecipeView({
   const recipeCollections = recipeId ? collectionsForRecipe(recipeId) : [];
 
   const scaledIngredients = scaleIngredients(baseIngredients, baseServings, servings);
-  const pieces = piecesText(recipe, servings, i18n.language);
+  const pieces = piecesLine(recipe, servings, i18n.language, t('cookbook.servings', { count: servings }));
   const partHeadings = ingredientHeadings(baseIngredients);
   const partsAlsoIn = alsoUsedIn(baseIngredients);
   const repeats = repeatsInPlainList(baseIngredients);
@@ -1761,7 +1761,7 @@ export function RecipeView({
       </View>
       {pieces ? (
         <Text weight="semibold" style={{ fontSize: 14, lineHeight: 20, fontVariant: ['tabular-nums'] }}>
-          {`${t('cookbook.servings', { count: servings })} · ${pieces}`}
+          {pieces}
         </Text>
       ) : null}
       {calorieDisplay != null ? (

@@ -8,7 +8,7 @@ import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { alsoUsedInLabel, groupByHeading, repeatAmount } from "@shared/lib/ingredientParts";
 import { isPetTreat } from "@shared/lib/petTreats";
-import { piecesText } from "@shared/lib/pieces";
+import { piecesLine } from "@shared/lib/pieces";
 import { getCalorieDisplay } from "@shared/lib/recipeCalories";
 import { getNutritionDisplay, recipeNutritionOf } from "@shared/lib/recipeNutrition";
 import { recipeHasSource } from "@shared/lib/recipeOrigin";
@@ -96,7 +96,7 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
   const calories = treat ? null : (getCalorieDisplay(recipe.calories, recipe.servings, choices.servings)?.total ?? null);
   const nutrition = isUpdating(actions, "calories") ? null : (getNutritionDisplay(recipeNutritionOf(recipe), recipe.servings, choices.servings)?.total ?? null);
 
-  const pieces = piecesText(recipe, choices.servings, i18n.language);
+  const pieces = piecesLine(recipe, choices.servings, i18n.language, servingsText(t, choices.servings));
 
   return (
     <Tile
@@ -135,7 +135,7 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
 
       {pieces ? (
         <p data-testid="servings-pieces" className="-mt-2 text-sm font-medium text-text tabular-nums">
-          <DotSeparated text={`${servingsText(t, choices.servings)} · ${pieces}`} />
+          <DotSeparated text={pieces} />
         </p>
       ) : null}
 

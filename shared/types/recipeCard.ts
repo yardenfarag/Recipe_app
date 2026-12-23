@@ -32,7 +32,7 @@ export interface RecipeCard {
   ingredients: Ingredient[];
   instructions: Instruction[];
   servings: number;
-  /** How many pieces it makes ("20–25 nuggets"). Read it with `piecesText`. */
+  /** How many pieces it makes ("20–25 nuggets"). Read it with `piecesLine`. */
   pieces?: RecipePieces | Record<string, never> | null;
   calories?: number | null;
   /** PIN-80. null or absent = not estimated. */

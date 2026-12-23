@@ -90,6 +90,12 @@ describe("IngredientsPanel", () => {
     expect(line()).toBeUndefined();
   });
 
+  it("says only the pieces when every serving is one piece", () => {
+    const pieces = { min: 4, max: 4, names: { en: "cookies" } };
+    renderPanel({ display: makeDisplay({}, { pieces }) });
+    expect(screen.getByTestId("servings-pieces").textContent).toBe("4 cookies");
+  });
+
   it("is a section headed Ingredients, with each amount and name in its own cell", () => {
     renderPanel();
     expect(screen.getByRole("region", { name: "Ingredients" })).toBeDefined();
