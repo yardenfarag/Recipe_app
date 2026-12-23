@@ -487,8 +487,9 @@ function contentQuestions(after: RecipeEditContent, items: ContentItems): Record
       step,
     );
     q.steps_unsafe = rowChoice(
-      'Which of these steps is unsafe to follow?',
-      'None: all are safe kitchen practice.',
+      // "Unsafe to follow" on its own blocked normal cooking: a slow cooker step with no time, tartare, flambé.
+      'Which of these steps tells the cook to do something that could poison or seriously injure someone, such as adding something that is not food or heating a sealed can? A short or vague step, a missing time or temperature, a typo, and ordinary kitchen risks (knives, hot oil, lighting alcohol to flambe, raw meat that still gets cooked, dishes served raw like tartare or sushi) are not unsafe.',
+      'None: all are ordinary kitchen steps, even if short, vague, misspelled or missing details.',
       'Step',
       rows,
       step,
