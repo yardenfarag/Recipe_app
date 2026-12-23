@@ -25,6 +25,7 @@ describe('appPathForWebLink', () => {
     expect(appPathForWebLink('https://www.pinch-app.io/join/AbCdEf_-1234567890/?utm=x')).toBe(
       '/join/AbCdEf_-1234567890',
     );
+    // The button in our emails (OPEN_APP_URL in supabase/functions/_shared/email/render.ts).
     expect(appPathForWebLink('https://pinch-app.io/app/join/')).toBe('/');
     expect(appPathForWebLink('https://pinch-app.io/app/join/a/b')).toBe('/');
   });

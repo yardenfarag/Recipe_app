@@ -7,6 +7,13 @@ import { NUDGE_COPY, type NudgeKind } from './nudgeCopy.ts';
 
 export const SITE_URL = 'https://pinch-app.io';
 export const APP_URL = `${SITE_URL}/app`;
+/**
+ * A button that opens the Library: in the phone app where it's installed, else on the web. Phones only hand over the
+ * addresses the app claims, and /app isn't one, so this is a household invite link with no invite: the app opens the
+ * Library for it (src/lib/appLinks.ts) and the web app sends it to /app (web/next.config.ts). Keep the last slash:
+ * without it the address isn't claimed.
+ */
+export const OPEN_APP_URL = `${APP_URL}/join/`;
 const LOGO_URL = `${SITE_URL}/icon-192.png`;
 
 const C = {
@@ -298,7 +305,7 @@ export function renderWelcomeEmail(input: { locale: EmailLocale; unsubscribe: Em
   <div style="font-size:17px;font-weight:800;color:${C.pink};margin-bottom:4px;">🍪 ${escapeHtml(c.welcomeFreeTitle)}</div>
   <div style="font-size:14px;line-height:1.5;color:${C.ink};">${escapeHtml(c.welcomeFreeBody)}</div>
 </td></tr></table>`,
-    button(c.welcomeButton, APP_URL),
+    button(c.welcomeButton, OPEN_APP_URL),
     p(c.welcomeSignoff),
   ].join('\n');
   const features = c.welcomeFeatures.map((f) => `${f.emoji} ${f.title}\n${f.body}`).join('\n\n');
@@ -317,7 +324,7 @@ export function renderWelcomeEmail(input: { locale: EmailLocale; unsubscribe: Em
       c.welcomeIntro,
       features,
       `${c.welcomeFreeTitle}\n${c.welcomeFreeBody}`,
-      `${c.welcomeButton}: ${APP_URL}`,
+      `${c.welcomeButton}: ${OPEN_APP_URL}`,
       c.welcomeSignoff,
       textUnsubscribe(input.locale, input.unsubscribe),
     ),
@@ -383,7 +390,7 @@ ${rows
     table,
     p(c.purchaseNever, { small: true }),
     p(fill(c.purchaseReceipt, { store: storeName }), { muted: true, small: true }),
-    button(c.purchaseButton, APP_URL),
+    button(c.purchaseButton, OPEN_APP_URL),
   ].join('\n');
   return {
     subject,

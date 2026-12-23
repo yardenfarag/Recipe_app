@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/", destination: "/app", basePath: false, permanent: false },
+      // The button in our emails (OPEN_APP_URL in supabase/functions/_shared/email/render.ts): opens the phone app where
+      // it is installed, and lands here everywhere else.
+      { source: "/join", destination: "/", permanent: false },
       // Addresses of the old Expo web app that this app has no page for, so old links and bookmarks still land
       // somewhere (PIN-146). Favorites became a Library filter; the legal pages are the static files on the main site.
       { source: "/favorites", destination: "/?favorites=1", permanent: true },

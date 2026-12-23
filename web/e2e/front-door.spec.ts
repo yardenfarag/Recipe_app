@@ -46,6 +46,12 @@ test("someone new at /app gets the welcome page straight away, with no loading p
   expect(await sawSpinner(page)).toBe(false);
 });
 
+test("the button in our emails, /app/join/ with no invite, opens the web app", async ({ page }) => {
+  await page.goto("/app/join/");
+  await expect(page).toHaveURL(/\/app\/welcome$/);
+  await expect(page.getByRole("heading", { level: 1, name: WELCOME_HEADING })).toBeVisible();
+});
+
 test("the welcome page is drawn by the server, so it shows before the app's scripts run", async ({ page }) => {
   // No scripts from the app at all: what shows is what the server sent.
   await page.route("**/_next/static/chunks/**", (route) => route.abort());
