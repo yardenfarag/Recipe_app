@@ -20,6 +20,7 @@ const IMPORT_ERROR_KEYS: Record<string, string> = {
   site_unreachable: 'serverErrors.siteUnreachable',
   rate_limited: 'serverErrors.rateLimited',
   post_private: 'serverErrors.postPrivate',
+  instagram_age_restricted: 'serverErrors.instagramAgeRestricted',
   page_unreadable: 'serverErrors.pageUnreadable',
   source_unavailable: 'serverErrors.sourceUnavailable',
   invalid_url: 'snap.invalidUrl',

@@ -83,6 +83,9 @@ export async function scrapeCreatorsGet<T>(
   }
 
   if (!res.ok) {
+    if (path.startsWith('/v1/instagram/') && saysAgeRestricted(data)) {
+      throw new FetchError('scrapecreators.ts', INSTAGRAM_AGE_RESTRICTED, { path, status: res.status });
+    }
     const message = extractErrorMessage(data) ?? `ScrapeCreators API error (${res.status})`;
     throw mapScraperHttpError(res.status, message, path);
   }
@@ -93,6 +96,15 @@ export async function scrapeCreatorsGet<T>(
 /** True when `scrapeCreatorsGet` gave up waiting, as opposed to ScrapeCreators answering with an error. */
 export function isScrapeCreatorsTimeout(err: unknown): boolean {
   return err instanceof FetchError && err.details?.timedOut === true;
+}
+
+/** The error for an Instagram post behind an age limit. Every try gets the same answer. */
+export const INSTAGRAM_AGE_RESTRICTED = 'This Instagram post is age-restricted';
+
+/** ScrapeCreators sends `error: "forbidden"` for these and gives the reason only in `message`. */
+function saysAgeRestricted(data: unknown): boolean {
+  const message = data && typeof data === 'object' ? (data as Record<string, unknown>).message : undefined;
+  return typeof message === 'string' && /\bage[- ]restricted\b/i.test(message);
 }
 
 function extractErrorMessage(data: unknown): string | undefined {
