@@ -100,6 +100,16 @@ Deno.test('every language has every string, and no placeholder is left unfilled'
   }
 });
 
+Deno.test('the welcome and receipt buttons open the phone app: an address it claims, last slash included', () => {
+  for (const locale of EMAIL_LOCALES) {
+    const [welcome, receipt] = allKinds(locale).slice(-2);
+    for (const email of [welcome, receipt]) {
+      assertStringIncludes(email.html, '<a href="https://pinch-app.io/app/join/"', `${locale}: ${email.subject}`);
+      assert(!email.html.includes('href="https://pinch-app.io/app"'), `${locale}: ${email.subject}`);
+    }
+  }
+});
+
 Deno.test('Hebrew and Arabic render right-to-left, codes stay left-to-right', () => {
   for (const locale of ['he', 'ar'] as const) {
     const email = renderCodeEmail({ locale, code: '123456', purpose: 'signin' });
