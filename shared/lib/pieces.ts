@@ -17,22 +17,28 @@ export function readPieces(value: unknown): RecipePieces | null {
 }
 
 /**
- * "20–25 nuggets" in the app's language, for the servings on screen. Null when the recipe doesn't say, has no name in
- * that language, when it comes down to one piece, or when every serving is one piece ("12 servings · 12 muffins" says nothing new).
+ * The line under the servings stepper, in the app's language and for the servings on screen: "4 servings · 20–25 nuggets".
+ * When every serving is one piece it is only "12 cookies": the stepper already says 12. Null when the recipe doesn't say,
+ * has no name in that language, or when it comes down to one piece. `servingsLabel` is the app's own "4 servings".
  */
-export function piecesText(recipe: Pick<Recipe, 'servings' | 'pieces'>, servings: number, language: string): string | null {
+export function piecesLine(
+  recipe: Pick<Recipe, 'servings' | 'pieces'>,
+  servings: number,
+  language: string,
+  servingsLabel: string,
+): string | null {
   const pieces = readPieces(recipe.pieces);
   const name = pieces?.names[language.slice(0, 2)];
   if (!pieces || !name) return null;
   const own = Math.max(1, recipe.servings);
-  if (pieces.min === own && pieces.max === own) return null;
   const scaled = (count: number) => Math.max(1, Math.round((count * servings) / own));
   const low = scaled(pieces.min);
   const high = scaled(pieces.max);
   if (high < 2) return null; // "1 nuggets"
   // Kept together left to right, so a range doesn't turn around in Hebrew and Arabic.
   const count = low === high ? low.toLocaleString() : `\u2066${low.toLocaleString()}–${high.toLocaleString()}\u2069`;
-  return `${count} ${name}`;
+  const onePieceEach = pieces.min === own && pieces.max === own;
+  return onePieceEach ? `${count} ${name}` : `${servingsLabel} · ${count} ${name}`;
 }
 
 /**
