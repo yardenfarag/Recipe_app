@@ -550,6 +550,7 @@ async function extractRecipe(
 
     let gateKind: import('../_shared/extraction/contentGate.ts').ContentKind = 'mixed';
     let dishGuess = '';
+    let kitchenPlace: import('../_shared/extraction/contentGate.ts').KitchenPlace | undefined;
 
     if (pdf) {
       const slot = await reserveDailyAiUsage(admin, userId, 'content_gate', CONTENT_GATE_DAILY_LIMIT);
@@ -594,6 +595,8 @@ async function extractRecipe(
             meta,
             youtubeThumbnailUrl: contentId ? youTubeThumbnail(contentId) : null,
           }),
+          // A cook's own photo may be of their fridge: then the app offers the pantry scan instead.
+          options: { spotKitchen: platform === 'photo' },
         }));
 
       if (gate.status === 'limited') {
@@ -636,6 +639,7 @@ async function extractRecipe(
       } else {
         gateKind = gate.kind;
         dishGuess = gate.dishGuess;
+        kitchenPlace = gate.kitchenPlace;
 
         // The import goes on while this row is written (afterResponse).
         await afterResponse(logUsageEvent(admin, {
@@ -647,11 +651,12 @@ async function extractRecipe(
           usages: gate.usages,
           tokensCharged: 0,
           durationMs: Date.now() - started,
-          errorMessage: gate.kind === 'unrelated' ? gateRejectionReason(platform, url, gate.secondOpinion) : null,
+          errorMessage: gate.kind === 'unrelated' ? gateRejectionReason(platform, url, gate.secondOpinion, kitchenPlace) : null,
           metadata: {
             kind: gate.kind,
             dish_guess: gate.dishGuess,
             job: 'extract',
+            ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
             ...secondOpinionMetadata(gate.secondOpinion),
             ...textMetadata(recipeText),
           },
@@ -703,6 +708,7 @@ async function extractRecipe(
         status: 'failed' as ExtractionStatus,
         platform,
         code: 'not_food',
+        ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
         message: imageBase64
           ? 'We can only Snap food, drinks, and recipes. Try a photo of the dish or a recipe card.'
           : "That doesn't look like food or a recipe. Try a cooking video, a food photo, or a recipe page.",

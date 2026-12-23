@@ -27,6 +27,7 @@ import { TextField } from "@/components/ui/TextField";
 import { Tile, TileLabel } from "@/components/ui/Tile";
 import { compressImageFile } from "@/lib/compressImage";
 import { useCreditBalance } from "@/lib/credits/balance";
+import { handToPantryScan } from "@/lib/pantry/scanHandoff";
 import { isPdfFile, readPdfFile } from "@/lib/readPdfFile";
 import { getSnapDraft } from "@/lib/snap/draft";
 import { onSnapHandoff, takeSnapHandoff, type SnapHandoff } from "@/lib/snap/handoff";
@@ -132,7 +133,7 @@ export function SnapScreen() {
         setBanner({ tone: "error", message: t("snap.photoTooLarge") });
         return;
       }
-      await run({ intent, source: { type: "photo", base64: image.base64, mimeType: image.mimeType } });
+      await run({ intent, source: { type: "photo", base64: image.base64, mimeType: image.mimeType, original: file } });
     },
     [busy, intent, invent, run, setBanner, t],
   );
@@ -388,6 +389,10 @@ export function SnapScreen() {
                     <SnapBannerView
                       banner={banner}
                       onDismiss={() => setBanner(null)}
+                      onScanKitchen={({ place, photo }) => {
+                        handToPantryScan(photo);
+                        router.push(`/pantry/scan?place=${place}`);
+                      }}
                       failedLink={{
                         onRetry: (link) => void run({ intent: "extract", source: { type: "url", url: link } }),
                         // Opens the photo picker: a screenshot of the caption or comments often has the recipe.

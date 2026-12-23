@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, ChefHat, CircleAlert, Coins, Info, PenLine, RotateCcw, X } from "lucide-react";
+import { Camera, ChefHat, CircleAlert, Coins, Info, PenLine, RotateCcw, ScanLine, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,11 +27,14 @@ export function SnapBannerView({
   banner,
   onDismiss,
   failedLink,
+  onScanKitchen,
 }: {
   banner: NonNullable<SnapBanner>;
   onDismiss: () => void;
   /** Ways on after a link couldn't be read (shown when the banner has `failedUrl`). */
   failedLink?: { onRetry: (url: string) => void; onScreenshot: () => void; onGuess: (url: string) => void };
+  /** Scans a photo of a fridge or cupboard into the pantry (shown when the banner has `kitchenPhoto`). */
+  onScanKitchen?: (kitchenPhoto: NonNullable<NonNullable<SnapBanner>["kitchenPhoto"]>) => void;
 }) {
   const { t } = useTranslation();
   const tone = tones[banner.tone];
@@ -58,6 +61,12 @@ export function SnapBannerView({
             <PenLine aria-hidden className="h-4 w-4" />
             {t("snap.partialFillIn")}
           </Link>
+        ) : null}
+        {banner.kitchenPhoto && onScanKitchen ? (
+          <Button size="sm" className="mt-3" trackId="snap.kitchen_photo.scan" onClick={() => onScanKitchen(banner.kitchenPhoto!)}>
+            <ScanLine aria-hidden className="h-4 w-4" />
+            {t("snap.kitchenPhotoScan")}
+          </Button>
         ) : null}
         {banner.failedUrl && failedLink ? (
           <FailedLinkActions url={banner.failedUrl} {...failedLink} />

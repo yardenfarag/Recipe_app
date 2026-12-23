@@ -49,6 +49,14 @@ npx -y deno run -A --no-lock --env-file=.env eval/nutrition.ts   # 6 recipes thr
 
 Calories, protein, carbs and fat per serving, scored in code against hand-worked references in `cases/nutrition.json` (no judge). Writes `results/nutrition.md`. One pass costs about $0.0004. Scorer tests: `npx -y deno test -A --no-lock eval/nutrition_test.ts`.
 
+## Fridge photos in Snap (ADR 033)
+
+```bash
+npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/kitchenPhoto.ts --runs=2
+```
+
+The food check with and without the kitchen question, on the gate, photo and pantry images. Scored in code; prints only. No dish may be turned away. Takes under a minute.
+
 ## Pantry scan (PIN-181)
 
 ```bash

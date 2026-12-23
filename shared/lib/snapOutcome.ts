@@ -1,3 +1,4 @@
+import { PANTRY_PLACES, type PantryPlace } from '../types/pantry';
 import type { ExtractedRecipe, Recipe } from '../types/recipe';
 import { isFoodGateReject, shouldOfferInvent } from './contentGate';
 import { recipeIsInvented } from './recipeOrigin';
@@ -16,6 +17,8 @@ export type SnapOutcome =
   /** A guest used up their free imports (mobile only). */
   | { kind: 'guest_limit' }
   | { kind: 'message'; tone: 'error' | 'info'; messageKey: SnapMessageKey; serverMessage?: string }
+  /** A photo of an open fridge, freezer or cupboard: not a dish, but the pantry scan can read it. */
+  | { kind: 'kitchen_photo'; place: PantryPlace }
   /** No written recipe, but a dish: offer Guess the recipe (and Extract anyway when it may be a recipe). */
   | { kind: 'offer_invent'; dishGuess?: string; allowExtract: boolean }
   /** Already in the library: open the saved one. No import ran. */
@@ -37,6 +40,12 @@ export type SnapMessageKey =
   | 'snap.notFound'
   | 'snap.genericError'
   | 'serverErrors.aiChatLink';
+
+/** Where the turned-away photo was taken, when it shows a fridge, freezer or cupboard instead of a dish; else null. */
+export function kitchenPhotoPlace(result: Pick<ExtractResult, 'code' | 'platform' | 'kitchen_place'>): PantryPlace | null {
+  if (!isFoodGateReject(result.code) || result.platform !== 'photo') return null;
+  return PANTRY_PLACES.find((place) => place === result.kitchen_place) ?? null;
+}
 
 /**
  * Sorts a result into one outcome. `canOfferInvent` is false for a Guess the recipe run, which has nothing to
@@ -61,6 +70,8 @@ export function snapOutcome(result: ExtractResult, canOfferInvent: boolean): Sna
   // own text.
   if (code === 'extraction_timeout') return { kind: 'message', tone: 'error', messageKey: 'snap.timedOut' };
   if (code === NO_RESPONSE_CODE) return { kind: 'message', tone: 'error', messageKey: 'snap.genericError' };
+  const place = kitchenPhotoPlace(result);
+  if (place) return { kind: 'kitchen_photo', place };
   if (isFoodGateReject(code)) {
     return { kind: 'message', tone: 'error', messageKey: result.platform === 'photo' ? 'snap.notFood' : 'snap.notFoodLink' };
   }

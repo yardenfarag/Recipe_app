@@ -51,6 +51,7 @@ import { openRecipeEditor } from "@/lib/openRecipeEditor";
 import {
   fileUriToBase64,
   pickCompressedRecipeImage,
+  type CompressedRecipeImage,
 } from "@/lib/pickCompressedImage";
 import {
   pickRecipePdf,
@@ -67,10 +68,13 @@ import {
   captureRecipeExtracted,
   type RecipeEntrySource,
 } from "@/lib/analytics";
+import { handToPantryScan } from "@/lib/pantryScanHandoff";
 import { autoSaveRecipe } from "@/lib/autoSaveRecipe";
 import { clearRecipeDraft, setRecipeDraft } from "@/lib/recipeDraft";
 import { resolveShareIntentAction } from "@/lib/shareIntentGate";
 import { whatsAppExportInShare } from "@/lib/whatsappImport/shareRouting";
+import { kitchenPhotoPlace } from "@shared/lib/snapOutcome";
+import type { PantryPlace } from "@shared/types/pantry";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { importErrorText } from "@shared/lib/serverErrors";
 import type {
@@ -99,6 +103,8 @@ type Banner = {
    * recipe, or Guess the recipe). A failed first try used to be where new people gave up.
    */
   failedUrl?: string;
+  /** The photo shows a fridge, freezer or cupboard: the banner offers to scan it into the pantry. */
+  kitchenPhoto?: { place: PantryPlace; uri: string };
 } | null;
 
 type InventFollowUp =
@@ -139,6 +145,8 @@ export default function AddRecipeScreen() {
     useShareIntentContext();
   const { user, loading: authLoading } = useAuth();
   const pendingShareRef = useRef<PendingShare | null>(null);
+  /** The photo being snapped, as picked: the pantry scan reads it sharper than Snap does. */
+  const photoUriRef = useRef<string | null>(null);
   const {
     freeExtractsRemaining,
     purchasedCredits,
@@ -404,6 +412,16 @@ export default function AddRecipeScreen() {
       return false;
     }
 
+    const kitchenPlace = kitchenPhotoPlace(result);
+    if (kitchenPlace && photoUriRef.current) {
+      setBanner({
+        kind: "info",
+        message: t("snap.kitchenPhoto"),
+        kitchenPhoto: { place: kitchenPlace, uri: photoUriRef.current },
+      });
+      return false;
+    }
+
     if (isFoodGateReject(result.code)) {
       setBanner({
         kind: "error",
@@ -574,12 +592,12 @@ export default function AddRecipeScreen() {
   }
 
   async function runPhotoExtract(
-    base64: string,
-    mimeType: string,
+    { base64, mimeType, originalUri }: CompressedRecipeImage,
     source: RecipeEntrySource,
     intent: SnapIntent = mode,
   ) {
     if (loading) return;
+    photoUriRef.current = originalUri;
     if (!requireAccount()) return;
     if (await refusedForCredits(intent, null)) return;
 
@@ -615,7 +633,7 @@ export default function AddRecipeScreen() {
       setBanner({ kind: "error", message: t("snap.invalidShareImage") });
       return;
     }
-    await runPhotoExtract(image.base64, image.mimeType, "share", "extract");
+    await runPhotoExtract(image, "share", "extract");
   }
 
   /** A PDF is always read as a recipe: there is no Guess the recipe from a PDF (PIN-72). */
@@ -680,7 +698,7 @@ export default function AddRecipeScreen() {
       readFailedBody: t("snap.photoTooLarge"),
     });
     if (!image) return;
-    await runPhotoExtract(image.base64, image.mimeType, source);
+    await runPhotoExtract(image, source);
   }
 
   function handlePhotoEntry() {
@@ -1019,6 +1037,11 @@ export default function AddRecipeScreen() {
               onBuy={() => setCreditsOpen(true)}
               onRetry={() => void handleGetRecipe(banner.failedUrl, "extract")}
               onScreenshot={handlePhotoEntry}
+              onScanKitchen={({ place, uri }) => {
+                setBanner(null);
+                handToPantryScan(uri);
+                router.push({ pathname: "/pantry/scan", params: { place } });
+              }}
               onGuess={() => {
                 // As on the web: the switch moves to Guess the recipe, so the screen says what's running.
                 setMode("invent");
@@ -1240,12 +1263,14 @@ function SnapBanner({
   onRetry,
   onScreenshot,
   onGuess,
+  onScanKitchen,
 }: {
   banner: NonNullable<Banner>;
   onBuy: () => void;
   onRetry: () => void;
   onScreenshot: () => void;
   onGuess: () => void;
+  onScanKitchen: (kitchenPhoto: { place: PantryPlace; uri: string }) => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
@@ -1281,6 +1306,17 @@ function SnapBanner({
         </Text>
         {banner.kind === "error" && banner.failedUrl ? (
           <FailedLinkActions onRetry={onRetry} onScreenshot={onScreenshot} onGuess={onGuess} />
+        ) : null}
+        {banner.kitchenPhoto ? (
+          <Button
+            size="sm"
+            icon="scan-outline"
+            trackId="snap.kitchen_photo.scan"
+            onPress={() => banner.kitchenPhoto && onScanKitchen(banner.kitchenPhoto)}
+            style={{ marginTop: 12, alignSelf: "flex-start" }}
+          >
+            {t("snap.kitchenPhotoScan")}
+          </Button>
         ) : null}
         {banner.kind === "credits" ? (
           <Button

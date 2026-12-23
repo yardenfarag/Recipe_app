@@ -12,6 +12,7 @@ import {
   gateRejectionReason,
   inventGateLogStatus,
   inventKindAfterGate,
+  type KitchenPlace,
   planInventGate,
   retriesPlainGateOnError,
   runContentGate,
@@ -83,6 +84,7 @@ export async function runInventGate(opts: {
   // The second call of a clarified photo skips the gate, so the app echoes the first call's guess.
   let dishGuess = echoedDishGuess;
   let clarification: DishClarification | undefined;
+  let kitchenPlace: KitchenPlace | undefined;
 
   if (gatePlan.runGate) {
     const gateInput = buildContentGateInput({
@@ -94,12 +96,15 @@ export async function runInventGate(opts: {
       youtubeThumbnailUrl: contentId ? youTubeThumbnail(contentId) : null,
     });
     let clarifyRan = gatePlan.clarify;
+    // A cook's own photo may be of their fridge: then the app offers the pantry scan instead. A re-check only to ask
+    // can't turn a photo away, so it doesn't look.
+    const spotKitchen = platform === 'photo' && !gatePlan.onlyToAsk;
     let gate = await runContentGate({
       admin,
       userId,
       guestInstallId,
       input: gateInput,
-      options: clarifyRan ? { clarify: { language } } : undefined,
+      options: { spotKitchen, ...(clarifyRan ? { clarify: { language } } : {}) },
     });
     // The clarify check is bigger and slower than the plain one. If it fails, run the plain food
     // check instead of failing a photo that would have been guessed before (PIN-64).
@@ -116,7 +121,7 @@ export async function runInventGate(opts: {
         metadata: { job: 'invent', clarify: true, asked: false, clarify_fallback: true },
       });
       clarifyRan = false;
-      gate = await runContentGate({ admin, userId, guestInstallId, input: gateInput });
+      gate = await runContentGate({ admin, userId, guestInstallId, input: gateInput, options: { spotKitchen } });
     }
     if (gate.status !== 'ok') keepPhoto();
 
@@ -177,6 +182,7 @@ export async function runInventGate(opts: {
       gateKind = inventKindAfterGate(gatePlan, gate.kind);
       dishGuess = gate.dishGuess || dishGuess;
       clarification = gate.clarification;
+      kitchenPlace = gate.kitchenPlace;
       const ask = shouldAskClarifyingQuestions(clarification);
       if (!ask) keepPhoto();
 
@@ -190,12 +196,13 @@ export async function runInventGate(opts: {
         tokensCharged: 0,
         durationMs: Date.now() - started,
         errorMessage: inventGateLogStatus(gatePlan, gate.kind) === 'rejected'
-          ? gateRejectionReason(platform, url, gate.secondOpinion)
+          ? gateRejectionReason(platform, url, gate.secondOpinion, kitchenPlace)
           : null,
         metadata: {
           kind: gate.kind,
           dish_guess: gate.dishGuess,
           job: 'invent',
+          ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
           ...secondOpinionMetadata(gate.secondOpinion),
           ...(clarifyRan
             ? {
@@ -216,6 +223,7 @@ export async function runInventGate(opts: {
       status: 'failed' as JobStatus,
       platform,
       code: 'not_food',
+      ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
       message: imageBase64
         ? 'We can only invent recipes from food, drinks, or recipe photos.'
         : "That doesn't look like food or a recipe.",

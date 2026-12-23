@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { resetTestUserLanguage } from "./admin";
 import { signInWithPassword } from "./helpers";
+import { stubImports } from "./snapSeed";
 import { PHOTO, PHOTOS, readPantry, resetPantry, stubScanPantry } from "./pantrySeed";
 import { TEST_USER } from "./testUser";
 
@@ -81,6 +82,21 @@ test("a scan reads each photo as it's added, then saves the checked list", async
   await expect
     .poll(async () => (await readPantry()).map((row) => row.name).sort())
     .toEqual(["Butter", "Eggs", "Milk", "Tahini"]);
+});
+
+test("a photo of a fridge in Snap goes on to the scan, with nothing to pick again", async ({ page }) => {
+  await resetPantry([]);
+  await signIn(page);
+  await stubImports(page, { "extract-recipe": { body: { status: "failed", platform: "photo", code: "not_food", kitchen_place: "fridge" } } });
+  await stubScanPantry(page, [{ items: [{ name: "Milk", aisle: "dairy" }, { name: "Eggs", aisle: "dairy" }] }]);
+  await page.goto("/app/add");
+  await page.locator('#main input[type="file"]').first().setInputFiles(PHOTO);
+
+  await expect(page.getByText(/That looks like the food in your kitchen/)).toBeVisible();
+  await page.getByRole("button", { name: "Scan this photo" }).click();
+  await expect(page).toHaveURL(/\/app\/pantry\/scan\?place=fridge$/);
+  await expect(page.getByRole("heading", { name: "2 items found" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Fridge/ })).toContainText("1 photo");
 });
 
 test("the same photo picked twice is read once", async ({ page }) => {

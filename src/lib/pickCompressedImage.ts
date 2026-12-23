@@ -13,6 +13,8 @@ import {
 export type CompressedRecipeImage = {
   base64: string;
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  /** The photo as picked or shared, sharper than `base64`: for the pantry scan. */
+  originalUri: string;
 };
 
 const MAX_BASE64_CHARS = 1_400_000;
@@ -42,7 +44,7 @@ async function compressImageUri(uri: string): Promise<CompressedRecipeImage | nu
       base64: true,
     });
     if (result.base64 && result.base64.length <= MAX_BASE64_CHARS) {
-      return { base64: result.base64, mimeType: 'image/jpeg' };
+      return { base64: result.base64, mimeType: 'image/jpeg', originalUri: uri };
     }
   }
   return null;

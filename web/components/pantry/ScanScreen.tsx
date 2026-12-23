@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingState } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
 import { safeNextPath } from "@/lib/nextPath";
+import { takePantryScanHandoff } from "@/lib/pantry/scanHandoff";
 import { usePantry } from "@/lib/pantry/usePantry";
 import { useScan } from "@/lib/pantry/useScan";
 import { shownPageHeading } from "@/lib/shownPageHeading";
@@ -48,6 +49,16 @@ export function ScanScreen() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const scan = useScan(language);
   const pantry = usePantry();
+
+  // A photo Snap turned away because it shows a fridge or a cupboard. It waits until an unfinished scan is dealt with,
+  // because Start over clears every photo.
+  const { ready, addFiles } = scan;
+  useEffect(() => {
+    if (!ready) return;
+    const photo = takePantryScanHandoff();
+    // Reading the photo that was handed over is the point of this effect; taking it clears it, so it runs once.
+    if (photo) addFiles([photo], place);
+  }, [addFiles, place, ready]);
 
   const done = useMemo(() => scan.entries.filter((entry) => entry.status === "done" && entry.photo).map((entry) => entry.photo as ScanPhoto), [scan.entries]);
   const itemCount = useMemo(() => mergeScanPhotos(done).length, [done]);

@@ -1208,6 +1208,8 @@ export default {
     "inventPhotoHint": "A plated meal, drink, dessert, or bakery case — not a random selfie.",
     "notFood": "We can only Snap food, drinks, and recipes. Try a photo of the dish or a recipe card.",
     "notFoodLink": "That doesn’t look like food or a recipe. Try a cooking video, a food photo, or a recipe page.",
+    "kitchenPhoto": "That looks like the food in your kitchen, not a dish. Scan the photo and Pinch lists what you have, so you can see what to cook.",
+    "kitchenPhotoScan": "Scan this photo",
     "gateDailyLimit": "You've reached today's limit. Try again tomorrow.",
     "gateFailed": "Couldn’t check if this is food. Try again.",
     "extractAnyway": "It has a recipe — read it",

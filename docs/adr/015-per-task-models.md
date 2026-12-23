@@ -21,6 +21,7 @@ Two production facts shaped the design. OpenRouter rejects the whole request whe
 | `photo`, `repair`, `invent_photo` | `anthropic/claude-sonnet-5.5` | `openai/gpt-6.1-sol` | low |
 | `translate`, `invent_text` | `openai/gpt-6.1-sol` | `openai/gpt-6-luna` | low |
 | `content_gate` | `mistralai/mistral-small-2603` | `openai/gpt-5.4-nano` | none |
+| `kitchen_photo` (is a snapped photo a fridge or cupboard, ADR 033) | `thinkingmachines/inkling-2-mini` | none | none |
 | `video`, `invent_video` | `google/gemini-3.5-flash` | `qwen/qwen3.8-omni-flash` | low |
 | `ask_read` (Ask Pinch reading, ADR 045) | `openai/gpt-6-luna` | `anthropic/claude-haiku-5.5` | none |
 | `ask_write` (Ask Pinch recipe, PIN-65) | `openai/gpt-6.1-sol` | `openai/gpt-6-luna` | low |

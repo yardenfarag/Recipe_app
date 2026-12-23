@@ -36,6 +36,11 @@ The shopping list, "what can I cook" and the meal planner (PIN-77) all need to k
 - A Snap or Guess photo waits in the handoff row until the computer takes it (then it's deleted), and the purge drops any left after 15 minutes. The computer then carries on as if the file had been picked there.
 - Polling, not Realtime: nothing else in the project uses Realtime, and a 2-second poll for a few minutes is cheap.
 
+**A fridge photo in Snap goes to the scan** (Dec 2026). People snap their fridge to ask what to cook; Snap called that "not food", or guessed a recipe from it. A photo in Snap or Guess the recipe now gets a second small question beside the food check: is this the inside of a fridge, freezer or cupboard? If so, nothing is charged, the answer is `not_food` with a `kitchen_place`, and the app offers "Scan this photo", which opens the scan with the same photo already in it. Older app builds ignore the new field and show the old message.
+- It is a call of its own (`kitchen_photo`, Inkling 2 Mini, `askKitchenPlace` in `contentGate.ts`). Asking inside the food check made that check turn real dishes away.
+- There is no fallback model: with no answer the food check decides alone, as before.
+- `eval/kitchenPhoto.ts` measures it. Run it after changing the question or its model.
+
 ## Considered options
 
 - **Keep the photos** (first plan): a private bucket, signed URLs, deletion on account removal. Dropped: nobody needs to see them again, and photos of homes often show faces, mail and medicine.

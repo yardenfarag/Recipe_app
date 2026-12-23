@@ -32,6 +32,13 @@ describe('snapOutcome', () => {
     expect(snapOutcome(result({ code: 'not_food' }), true)).toMatchObject({ messageKey: 'snap.notFoodLink' });
   });
 
+  it('a photo of a fridge offers the pantry scan; a place it does not know, or a link, is just not food', () => {
+    const fridge = { code: 'not_food', kitchen_place: 'fridge' };
+    expect(snapOutcome(result({ ...fridge, platform: 'photo' }), true)).toEqual({ kind: 'kitchen_photo', place: 'fridge' });
+    expect(snapOutcome(result({ ...fridge, platform: 'photo', kitchen_place: 'garage' }), true)).toMatchObject({ messageKey: 'snap.notFood' });
+    expect(snapOutcome(result(fridge), true)).toMatchObject({ messageKey: 'snap.notFoodLink' });
+  });
+
   it('the daily limit is information, not an error', () => {
     expect(snapOutcome(result({ code: 'daily_limit' }), true)).toMatchObject({ tone: 'info', messageKey: 'snap.gateDailyLimit' });
   });
