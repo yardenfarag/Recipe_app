@@ -60,9 +60,10 @@ export function TileBadge({ tone = "soft", className, ...props }: HTMLAttributes
 /**
  * Whether a photo has arrived, so it can fade in over a placeholder instead of popping in (PIN-176). A photo the
  * browser already has (the card's photo, opened as the recipe's) counts as arrived at once, with no fade.
+ * `shown`: it was on screen a moment ago, so it is there from the first frame (PIN-196).
  */
-export function usePhotoLoaded(src: string | null | undefined) {
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+export function usePhotoLoaded(src: string | null | undefined, shown = false) {
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(shown ? (src ?? null) : null);
   const ref = useCallback(
     (img: HTMLImageElement | null) => {
       if (img && src && img.complete && img.naturalWidth > 0) setLoadedSrc(src);
@@ -88,6 +89,7 @@ export function PhotoTile({
   fade = "bottom",
   onPhotoError,
   priority = false,
+  shown = false,
   children,
   className,
   contentClassName,
@@ -98,6 +100,8 @@ export function PhotoTile({
   onPhotoError?: () => void;
   /** The page's main photo: fetched before the others. */
   priority?: boolean;
+  /** The photo was on screen a moment ago (the card that was tapped): no placeholder and no fade. */
+  shown?: boolean;
   src?: string | null;
   alt?: string;
   /** Shown behind the content when there is no photo. */
@@ -114,7 +118,7 @@ export function PhotoTile({
 }) {
   const [failed, setFailed] = useState(false);
   const showPhoto = Boolean(src) && !failed;
-  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(src);
+  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(src, shown);
   return (
     <Component {...props} className={cn("relative isolate overflow-hidden rounded-tile bg-scrim text-on-scrim", className)}>
       {showPhoto ? (

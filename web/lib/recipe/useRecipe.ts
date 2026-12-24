@@ -15,6 +15,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import type { RecipeDisplay } from "@/components/recipe/types";
 import { changesSince, libraryClock, onLibraryChange, type LibraryChange } from "@/lib/library/libraryCache";
 import { recipeChanges } from "@/lib/library/recipeChanges";
+import { showLoadedRecipe } from "@/lib/recipe/openedPhoto";
 import { buildRecipeDisplay, needsTranslation } from "@/lib/recipe/recipeDisplay";
 
 /**
@@ -101,7 +102,9 @@ export function useRecipe(id: string): RecipeState {
     }
     if (requestId.current !== request) return;
     // With the changes that were still on their way when the recipe was asked for.
-    setLoaded(next.kind === "ready" ? { ...next, recipe: changed(next.recipe, (shown) => changesSince(asked, shown)) } : next);
+    showLoadedRecipe(id, () =>
+      setLoaded(next.kind === "ready" ? { ...next, recipe: changed(next.recipe, (shown) => changesSince(asked, shown)) } : next),
+    );
   }, [id, language, userId]);
 
   useEffect(() => {

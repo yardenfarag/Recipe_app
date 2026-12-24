@@ -34,11 +34,13 @@ import { AskChatButton } from "@/components/chat/AskChatButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton, iconButtonClasses, type IconButtonVariant } from "@/components/ui/IconButton";
 import { AiImageMark } from "@/components/recipes/AiImageMark";
+import { PagePhoto } from "@/components/recipes/GrowingPhoto";
 import { Spinner } from "@/components/ui/Spinner";
 import { PhotoTile, Tile, TileBadge } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import type { CookAlongVideo } from "@/lib/cook/cookAlongVideo";
 import { useCollections } from "@/lib/library/useCollections";
+import { useOpenedPhoto } from "@/lib/recipe/openedPhoto";
 
 const factBox = "flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-element px-2.5 py-2.5 md:rounded-2xl md:px-3.5 md:py-3";
 const factValue = "font-display text-[17px] leading-tight font-bold text-balance text-text md:text-[22px]";
@@ -146,6 +148,7 @@ export function RecipeHeader({
   const revealing = useRevealing();
   const { recipe, title } = display;
   const cover = recipeCover(recipe);
+  const opened = useOpenedPhoto(recipe.id);
   // By address, so "Use as cover" gets a fresh try.
   const [failedPicture, setFailedPicture] = useState<string | null>(null);
   const isFavorite = recipe.is_favorite === true;
@@ -254,58 +257,61 @@ export function RecipeHeader({
 
       <div className="flex flex-col gap-4 md:flex-row md:flex-wrap">
         {hasPicture ? (
-          <PhotoTile
-            {...reveal(SNAP_REVEAL.cover, 0)}
-            key={cover.url}
-            data-recipe-cover=""
-            src={cover.url}
-            priority
-            fade="none"
-            onPhotoError={() => setFailedPicture(cover.url ?? null)}
-            className={cn(
-              "min-h-[260px] md:min-h-[460px] md:flex-[7_1_520px]",
-              overPhoto && "max-md:-mx-4 max-md:-mt-5 max-md:h-[360px] max-md:rounded-none sm:max-md:-mx-6",
-            )}
-          >
-            {overPhoto ? (
-              <div className="absolute inset-x-4 top-[max(1rem,env(safe-area-inset-top))] flex gap-2 md:hidden">
-                {back === null ? null : (
-                  <Link href={backHref} data-track="recipe.back" aria-label={backLabel} className={iconButtonClasses("photo")}>
-                    <ArrowLeft aria-hidden className="h-5 w-5 rtl:rotate-180" />
-                  </Link>
-                )}
-                <span className="flex-1" />
-                {favoriteButton("photo")}
-                {actions ? (
-                  <RecipeMoreMenu actions={actions} onDelete={onDelete} variant="photo" />
-                ) : sourceUrl ? (
-                  <IconButton
+          <PagePhoto opened={opened}>
+            <PhotoTile
+              {...reveal(SNAP_REVEAL.cover, 0)}
+              key={cover.url}
+              data-recipe-cover=""
+              src={cover.url}
+              priority
+              shown={opened?.src === cover.url}
+              fade="none"
+              onPhotoError={() => setFailedPicture(cover.url ?? null)}
+              className={cn(
+                "min-h-[260px] md:min-h-[460px] md:flex-[7_1_520px]",
+                overPhoto && "max-md:-mx-4 max-md:-mt-5 max-md:h-[360px] max-md:rounded-none sm:max-md:-mx-6",
+              )}
+            >
+              {overPhoto ? (
+                <div className="absolute inset-x-4 top-[max(1rem,env(safe-area-inset-top))] flex gap-2 md:hidden">
+                  {back === null ? null : (
+                    <Link href={backHref} data-track="recipe.back" aria-label={backLabel} className={iconButtonClasses("photo")}>
+                      <ArrowLeft aria-hidden className="h-5 w-5 rtl:rotate-180" />
+                    </Link>
+                  )}
+                  <span className="flex-1" />
+                  {favoriteButton("photo")}
+                  {actions ? (
+                    <RecipeMoreMenu actions={actions} onDelete={onDelete} variant="photo" />
+                  ) : sourceUrl ? (
+                    <IconButton
+                      variant="photo"
+                      label={t("recipe.share")}
+                      trackId="recipe.share_source"
+                      icon={<Share aria-hidden className="h-5 w-5" />}
+                      onClick={() => void shareSource()}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+              {cook?.video ? (
+                <div className={cn("absolute inset-x-4 bottom-4 flex md:inset-x-5 md:bottom-5", overPhoto && "max-md:bottom-[60px]")}>
+                  <CookAlongButton
+                    video={cook.video}
+                    playerOpen={cook.playerOpen}
+                    playerId={cook.playerId}
+                    onTogglePlayer={cook.onTogglePlayer}
                     variant="photo"
-                    label={t("recipe.share")}
-                    trackId="recipe.share_source"
-                    icon={<Share aria-hidden className="h-5 w-5" />}
-                    onClick={() => void shareSource()}
+                    hint={cook.hasStepTimes ? t("web.recipe.cookAlongHint", { platform: cook.video.label }) : cook.video.label}
                   />
-                ) : null}
-              </div>
-            ) : null}
-            {cook?.video ? (
-              <div className={cn("absolute inset-x-4 bottom-4 flex md:inset-x-5 md:bottom-5", overPhoto && "max-md:bottom-[60px]")}>
-                <CookAlongButton
-                  video={cook.video}
-                  playerOpen={cook.playerOpen}
-                  playerId={cook.playerId}
-                  onTogglePlayer={cook.onTogglePlayer}
-                  variant="photo"
-                  hint={cook.hasStepTimes ? t("web.recipe.cookAlongHint", { platform: cook.video.label }) : cook.video.label}
-                />
-              </div>
-            ) : null}
-            {cover.generated ? (
-              // At the end corner, clear of the cook-along button and, on a phone, of the details sheet over the photo.
-              <AiImageMark className={cn("start-auto end-4 bottom-4 md:start-auto md:end-5 md:bottom-5", overPhoto && "max-md:bottom-[60px]")} />
-            ) : null}
-          </PhotoTile>
+                </div>
+              ) : null}
+              {cover.generated ? (
+                // At the end corner, clear of the cook-along button and, on a phone, of the details sheet over the photo.
+                <AiImageMark className={cn("start-auto end-4 bottom-4 md:start-auto md:end-5 md:bottom-5", overPhoto && "max-md:bottom-[60px]")} />
+              ) : null}
+            </PhotoTile>
+          </PagePhoto>
         ) : drawingPicture ? (
           <Tile
             {...reveal(SNAP_REVEAL.cover, 0)}
@@ -318,6 +324,8 @@ export function RecipeHeader({
 
         <Tile
           data-reveal-rest={revealing ? "" : undefined}
+          // On a phone the details lie over the photo, so they need a layer of their own above it while it moves.
+          style={opened ? { viewTransitionName: "recipe-details" } : undefined}
           className={cn(
             "flex min-w-0 flex-col gap-3.5 p-5 md:flex-[5_1_380px] md:gap-[18px] md:p-8",
             // On the phone the details are a sheet that slides up over the photo, on the page's own colour.
