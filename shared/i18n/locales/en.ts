@@ -2739,6 +2739,25 @@ export default {
     "openSaved": "{{name}} is in your Library. Open it",
     "saveFailed": "Couldn’t save the recipe. Try again."
   },
+  "cookMonth": {
+    "thisMonth": "This month: {{meals}}",
+    "recap": "{{month}}: {{meals}}",
+    "meals_one": "{{count}} meal cooked",
+    "meals_other": "{{count}} meals cooked",
+    "firstTime_one": "{{count}} for the first time",
+    "firstTime_other": "{{count}} for the first time",
+    "streak_one": "{{count}} week in a row",
+    "streak_other": "{{count}} weeks in a row",
+    "bestWeek": "Best week: {{range}}, {{meals}}",
+    "see": "See what you cooked",
+    "hide": "Close last month",
+    "sheetNow": "This month",
+    "mealsLabel": "Meals cooked",
+    "firstTimeLabel": "For the first time",
+    "streakLabel": "Weeks in a row",
+    "deleted": "Recipes you deleted",
+    "loadFailed": "Couldn’t load what you cooked"
+  },
   "events": {
     "title": "Cooking for guests",
     "subtitle": "A menu and one shopping list",
