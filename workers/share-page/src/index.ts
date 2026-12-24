@@ -1,8 +1,8 @@
-// Cloudflare Worker on pinch-app.io/s/*, /m/*, /r/* and /recipes*, the last two also under each language
+// Cloudflare Worker on pinch-app.io/s/*, /c/*, /m/*, /r/* and /recipes*, the last two also under each language
 // (/he/r/*, /he/recipes*), /sitemap-recipes* and /.well-known/* (PIN-9, PIN-110, PIN-124). GitHub
 // Pages can only answer these paths with 404.html, so this renders them with a 200: private share
-// pages (/s/, and /m/ for an event's menu, noindex), public Hub recipe pages (/r/, indexed), the collections that list them
-// (/recipes/) and the recipe sitemaps. It also serves the app-link verification files (appLinks.ts)
+// pages (/s/, /c/ for a collection and /m/ for an event's menu, noindex), public Hub recipe pages (/r/, indexed),
+// the collections that list them (/recipes/) and the recipe sitemaps. It also serves the app-link verification files (appLinks.ts)
 // and, once a day, sends changed Hub pages to IndexNow. Every other path goes to Pages untouched.
 
 import { handleAppLinkRequest } from './appLinks';
@@ -32,6 +32,7 @@ import {
   type SharedRecipe,
   type SharedVersion,
 } from './render';
+import { renderSharedCollectionNotice, renderSharedCollectionPage, type SharedCollection, sharedCollectionLanguage } from './sharedCollection';
 import { type PageLanguage, pickLanguage } from './strings';
 import { originalLanguage, originalPath, recipesPath, translatedPath } from './versions';
 
@@ -41,6 +42,7 @@ export type Env = SupabaseEnv;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 type ShareLookup = { status: 'ok'; recipe: SharedRecipe; version?: SharedVersion } | { status: 'not_found' } | { status: 'error' };
+type SharedCollectionLookup = { status: 'ok'; collection: SharedCollection } | { status: 'not_found' } | { status: 'error' };
 type MenuLookup = { status: 'ok'; menu: SharedMenu } | { status: 'not_found' } | { status: 'error' };
 
 /** Asks one of our functions. Null for "not there", undefined when it didn't answer properly. */
@@ -81,6 +83,13 @@ export async function fetchMenu(env: Env, token: string): Promise<MenuLookup> {
   if (data === null) return { status: 'not_found' };
   const menu = data?.event as SharedMenu | undefined;
   return typeof menu?.name === 'string' && Array.isArray(menu.dishes) ? { status: 'ok', menu } : { status: 'error' };
+}
+
+export async function fetchSharedCollection(env: Env, token: string): Promise<SharedCollectionLookup> {
+  const data = await ask(env, 'collection-share', { action: 'get', token });
+  if (data === null) return { status: 'not_found' };
+  const collection = data?.collection as SharedCollection | undefined;
+  return typeof collection?.name === 'string' && Array.isArray(collection.recipes) ? { status: 'ok', collection } : { status: 'error' };
 }
 
 function html(body: string, status: number, cacheControl: string): Response {
@@ -280,6 +289,28 @@ export async function handleMenuRequest(request: Request, env: Env): Promise<Res
   return html(renderMenuPage(menu, match[1], pickLanguage(acceptLanguage, menuLanguage(menu))), 200, 'public, max-age=60');
 }
 
+/** /c/<token> is a collection someone shared (PIN-220). Not the public lists at /recipes/. */
+export async function handleSharedCollectionRequest(request: Request, env: Env): Promise<Response | null> {
+  const match = /^\/c\/([^/]+)\/?$/.exec(new URL(request.url).pathname);
+  if (!match) return null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+
+  const acceptLanguage = request.headers.get('Accept-Language');
+  const lang = pickLanguage(acceptLanguage);
+  const token = match[1];
+  const lookup: SharedCollectionLookup = TOKEN_PATTERN.test(token) ? await fetchSharedCollection(env, token) : { status: 'not_found' };
+  if (lookup.status === 'not_found') return html(renderSharedCollectionNotice('gone', lang), 404, 'public, max-age=60');
+  if (lookup.status === 'error') {
+    const response = html(renderSharedCollectionNotice('failed', lang), 503, 'no-store');
+    response.headers.set('Retry-After', '60');
+    return response;
+  }
+  // Deleting the collection turns the link off: a minute in a cache at most.
+  const { collection } = lookup;
+  const shown = pickLanguage(acceptLanguage, sharedCollectionLanguage(collection));
+  return html(renderSharedCollectionPage(collection, token, shown), 200, 'public, max-age=60');
+}
+
 /** How far back the daily IndexNow run looks: a day plus slack for a late or failed run. */
 const INDEXNOW_WINDOW_MS = 26 * 60 * 60 * 1000;
 
@@ -288,6 +319,7 @@ export default {
     return (
       handleAppLinkRequest(request) ??
       (await handleShareRequest(request, env)) ??
+      (await handleSharedCollectionRequest(request, env)) ??
       (await handleMenuRequest(request, env)) ??
       (await handleHubRequest(request, env)) ??
       (await handleCollectionRequest(request, env)) ??

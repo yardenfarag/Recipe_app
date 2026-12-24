@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   dashboard: vi.fn(),
   insights: vi.fn(),
   shares: vi.fn(),
+  collectionShares: vi.fn(),
   detail: vi.fn(),
   flow: vi.fn().mockResolvedValue({ sessions: [], has_more: false }),
 }));
@@ -21,6 +22,7 @@ vi.mock("@shared/lib/supabase/adminDashboard", () => ({
   fetchAdminDashboard: mocks.dashboard,
   fetchAdminDashboardInsights: mocks.insights,
   fetchAdminShareSteps: mocks.shares,
+  fetchAdminCollectionShareSteps: mocks.collectionShares,
   fetchAdminUserDetail: mocks.detail,
   fetchAdminUserFlow: mocks.flow,
 }));
@@ -87,6 +89,7 @@ beforeEach(() => {
   mocks.dashboard.mockResolvedValue(dashboardOf());
   mocks.insights.mockResolvedValue(insightsOf());
   mocks.shares.mockReset().mockResolvedValue(STEPS);
+  mocks.collectionShares.mockReset().mockResolvedValue({ shared: 4, opened: 11, opened_people: 7, save_tapped_people: 3, saved_people: 2, recipes_added: 13 });
 });
 
 describe("Dashboard", () => {
@@ -193,6 +196,12 @@ describe("Dashboard", () => {
     expect(await within(card).findByText(/9 of them a picture/)).toBeDefined();
     expect(within(card).getByText(/25 visits, 6 recipes saved/)).toBeDefined();
     expect(within(card).getByText("With a new account")).toBeDefined();
+  });
+
+  it("shows how far shared collections got (PIN-220)", async () => {
+    renderDashboard();
+    const card = (await screen.findByText("Shared collections: how far they got")).closest("section") as HTMLElement;
+    expect(await within(card).findByText(/4 shares sent, 11 visits, 13 recipes saved/)).toBeDefined();
   });
 
   it("still shows the rest when the shares can't be read", async () => {

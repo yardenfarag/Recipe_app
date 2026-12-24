@@ -107,6 +107,7 @@ checks.push(
   check('/reset-password', ok(404, 'text/html', "'/app' + path")),
   // The share Worker. Unknown tokens and slugs get its own "not available" page.
   check('/s/not-a-real-token', ok(404, 'text/html', 'Pinch')),
+  check('/c/not-a-real-token', ok(404, 'text/html', 'Pinch')),
   check('/r/not-a-real-slug', ok(404, 'text/html', 'Pinch')),
   check('/he/r/not-a-real-slug', ok(404, 'text/html', 'lang="he"')),
   check('/recipes/', ok(200, 'text/html', '<h1')),

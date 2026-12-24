@@ -17,6 +17,9 @@ export function appPathForWebLink(path: string): string {
 
   const share = /^\/(?:app\/)?s\/([^/]+)\/?$/.exec(url.pathname);
   if (share) return `/s/${share[1]}`;
+  // A shared collection (PIN-220). Not claimed yet: that takes a store release (docs/adr/048-share-a-collection.md).
+  const collection = /^\/(?:app\/)?c\/([^/]+)(?:\/([^/]+))?\/?$/.exec(url.pathname);
+  if (collection) return `/c/${collection[1]}${collection[2] ? `/${collection[2]}` : ''}`;
   // Public Hub recipe page (PIN-124): the Hub screen loads a card by its public slug too.
   const hub = /^\/r\/([^/]+)\/?$/.exec(url.pathname);
   if (hub) return `/hub/${hub[1]}`;

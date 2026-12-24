@@ -656,11 +656,11 @@ function saveRoute(token: string): string {
 }
 
 /** Custom-scheme link: opens the app if installed. The script below adds store fallbacks. */
-function appLink(route: string): string {
+export function appLink(route: string): string {
   return `pinch://${route}`;
 }
 
-function webAppLink(route: string): string {
+export function webAppLink(route: string): string {
   return `/app/${route}`;
 }
 
@@ -672,7 +672,7 @@ function webAppLink(route: string): string {
  * Desktop has no app, so those buttons are hidden by CSS and the web app is offered instead.
  * Installed apps usually never see this page: universal links / App Links open them directly.
  */
-function openAppScript(route: string): string {
+export function openAppScript(route: string): string {
   const scheme = appLink(route);
   const intent = `intent://${route}#Intent;scheme=pinch;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(PLAY_STORE_URL)};end`;
   return `<script>
@@ -1060,6 +1060,9 @@ export type ListedRecipe = Pick<HubRecipe, 'public_slug' | 'title' | 'image_url'
   translation?: { title: string }[] | null;
 };
 
+/** A recipe drawn as a card: one in the Hub's lists, or in a collection someone shared. */
+export type CardRecipe = Pick<SharedRecipe, 'title' | 'image_url' | 'estimated_time_minutes' | 'treat_for'> & Pick<ListedRecipe, 'translation'>;
+
 /** Where a card goes: the version in the list's language. */
 export function listedPath(recipe: ListedRecipe, lang: PageLanguage): string {
   return recipe.translation?.length ? translatedPath(recipe, lang) : originalPath(recipe);
@@ -1067,13 +1070,18 @@ export function listedPath(recipe: ListedRecipe, lang: PageLanguage): string {
 
 /** A grid of recipe cards: photo, title, time, and on a treat which pet it is for. Used under a recipe and on the collection pages. */
 export function recipeCards(recipes: ListedRecipe[], lang: PageLanguage, heading: 'h2' | 'h3' = 'h3'): string {
+  return cardList(recipes, lang, heading, (recipe) => listedPath(recipe, lang));
+}
+
+/** The same grid, with each card leading to `pathOf`. */
+export function cardList<T extends CardRecipe>(recipes: T[], lang: PageLanguage, heading: 'h2' | 'h3', pathOf: (recipe: T) => string): string {
   const s = stringsFor(lang);
   return `<ul class="cards">${recipes
     .map((recipe) => {
       const photo = httpsUrl(recipe.image_url);
       const time = minutes(recipe);
       const facts = [treatLabel(recipe, s), time && formatRecipeDuration(time, s)].filter(Boolean).join(' · ');
-      return `<li><a class="tile card" href="${listedPath(recipe, lang)}"><span class="thumb">${logo()}${
+      return `<li><a class="tile card" href="${escapeHtml(pathOf(recipe))}"><span class="thumb">${logo()}${
         photo ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />` : ''
       }</span><${heading} dir="auto">${escapeHtml(recipe.translation?.[0]?.title ?? recipe.title)}</${heading}>${
         facts ? `<span class="time">${escapeHtml(facts)}</span>` : ''

@@ -87,6 +87,8 @@ const PLACES: Record<string, string> = {
   '/recipe/preview': 'Recipe preview',
   '/hub/[id]': 'Hub recipe',
   '/s/[token]': 'Shared recipe',
+  '/c/[token]': 'Shared collection',
+  '/c/[token]/[recipeId]': 'Recipe in a shared collection',
   '/welcome': 'Welcome',
   '/auth': 'Sign in',
   '/auth-callback': 'Sign in',

@@ -7,6 +7,8 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type AlertButton,
+  Platform,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -33,6 +35,7 @@ import { LibraryTabs } from '@/components/LibraryTabs';
 import { KitIcon, Radii, type IconName } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useCollections } from '@/hooks/useCollections';
+import { shareCollectionLink } from '@/lib/shareCollectionLink';
 import { useCookVerdict } from '@/hooks/useCookVerdict';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
 import { useHomeNames } from '@/hooks/useHomeNames';
@@ -296,8 +299,10 @@ export default function HomeScreen() {
       const collection = collections.find((c) => c.id === id);
       if (!collection) return;
 
-      Alert.alert(collection.name, undefined, [
-        { text: t('common.cancel'), style: 'cancel' },
+      // Android shows three buttons at most: there, a tap outside or Back is the way to cancel.
+      const buttons: AlertButton[] = [
+        ...(Platform.OS === 'ios' ? [{ text: t('common.cancel'), style: 'cancel' as const }] : []),
+        { text: t('sharedCollection.share'), onPress: () => void shareCollectionLink(collection, t) },
         {
           text: t('library.rename'),
           onPress: () => {
@@ -310,7 +315,8 @@ export default function HomeScreen() {
           style: 'destructive',
           onPress: () => setDeleteCollectionId(id),
         },
-      ]);
+      ];
+      Alert.alert(collection.name, undefined, buttons, { cancelable: true });
     },
     [collections, t],
   );

@@ -19,7 +19,10 @@ export type ProductEventName =
   | 'recipe_shared'
   | 'share_link_opened'
   | 'share_save_tapped'
-  | 'import_out_of_credits';
+  | 'import_out_of_credits'
+  | 'collection_shared'
+  | 'collection_link_opened'
+  | 'collection_save_tapped';
 
 /** Where "cooked" was marked: the button at the end of cook mode, or the one on the recipe. */
 export type RecipeCookedFrom = 'cook_mode' | 'recipe';

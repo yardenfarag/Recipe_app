@@ -243,6 +243,15 @@ Session lives in AsyncStorage via the Supabase client. Profile row is created by
 
 **Key files:** `shared/lib/events/`, `shared/lib/picture/`, `shared/lib/supabase/events.ts`, `src/app/events/`, `web/components/events/`, `supabase/functions/event-share/`, `workers/share-page/src/menu.ts`
 
+### 4.7c Share a collection
+
+1. In the Library, the cook opens a collection's menu and taps **Share collection**. `collection-share` stores a copy of its 50 newest recipes and answers with the link `https://pinch-app.io/c/<token>`. Sharing again updates the copy behind the same link.
+2. Anyone with the link sees the recipes, without an account. Notes, cooked photos and the owner's name are not in it.
+3. **Save all** (after signing in) puts the recipes in the Library, in a collection of the same name. One recipe can be saved on its own. A recipe the person already has is not saved twice.
+4. Deleting the collection turns the link off. Decisions: ADR 048.
+
+**Key files:** `supabase/functions/collection-share/`, `shared/lib/supabase/collectionShare.ts`, `src/app/c/`, `web/app/(open)/c/`, `workers/share-page/src/sharedCollection.ts`
+
 ---
 
 ### 4.7c Cooking around a dog or a cat
@@ -372,6 +381,7 @@ Guests use the same shape with ids like `guest-<timestamp>-…` and no `user_id`
 | `invent-recipe` | `{ url }` or `{ image_base64 }` | `{ status, platform, recipe?, code? }` | Guess the recipe — invent after food gate |
 | `suggest-substitution` | ingredient + recipe context | 2–3 alternatives + rationale | Per-ingredient Swap |
 | `transform-recipe` | `{ variant, recipe }` | remixed recipe + summary | Dietary / lifestyle remix |
+| `collection-share` | `{ action, collection_id? / token?, recipe_id? }` | the link, the shared collection, a recipe in it, or what was saved | Share a collection with a link and save from it (ADR 048) |
 | `event-share` | `{ token }` | `{ status, event }` | The menu behind an event's link, for guests without an account |
 | `backfill-thumbnails` | `{ videoIds, recipeIds }` | updated thumbnail URLs | Upgrade legacy YouTube images |
 

@@ -434,6 +434,7 @@ details>*:not(summary){margin-bottom:12px}
       <tr><td><code>recipe/preview</code></td><td>Unsaved extraction result, read from the draft in AsyncStorage</td></tr>
       <tr><td><code>recipe/[id]</code></td><td>Saved recipe</td></tr>
       <tr><td><code>onboarding</code>, <code>welcome</code>, <code>auth</code>, <code>auth-callback</code>, <code>reset-password</code></td><td>First run and sign-in (email, Apple on iOS, Google via browser)</td></tr>
+      <tr><td><code>c/[token]</code></td><td>Opens a shared collection, to save one recipe or all of them</td></tr>
       <tr><td><code>s/[token]</code></td><td>Opens a shared recipe and copies it into your library</td></tr>
       <tr><td><code>cookbook</code></td><td>PDF export of the library</td></tr>
       <tr><td><code>admin/insights</code>, <code>admin/users</code>, <code>admin/usage</code>, <code>admin/activity</code>, <code>admin/messages</code></td><td>Admin only (<code>profiles.is_admin</code> or email allowlist). <code>admin/messages</code> writes in-app messages (see below).</td></tr>
@@ -557,6 +558,7 @@ details>*:not(summary){margin-bottom:12px}
       <tr><td class="k">match-fridge</td><td>Fridge photo plus the user's recipe list (up to 80) → ranked "you can cook this".</td><td>Free, 8/day</td><td><code>matchFridge.ts</code></td></tr>
       <tr><td class="k">backfill-thumbnails</td><td>Replaces low-quality old YouTube thumbnails.</td><td>Free</td><td><code>backfillRecipeThumbnails.ts</code></td></tr>
       <tr><td class="k">recipe-share</td><td>Share links. Actions: <code>create</code> (token + snapshot), <code>get</code> (public read), <code>claim</code> (copy into your library).</td><td>Free</td><td><code>recipeShare.ts</code>, also the Cloudflare worker</td></tr>
+      <tr><td class="k">collection-share</td><td>Shares a collection with a link, shows it to anyone, and saves from it.</td><td>Free</td><td><code>shared/lib/supabase/collectionShare.ts</code>, also the Cloudflare worker</td></tr>
       <tr><td class="k">event-share</td><td>The menu behind an event's link, read as it is now. Never says who the guests are or what they can't eat.</td><td>Free</td><td><code>shared/lib/supabase/events.ts</code>, also the Cloudflare worker</td></tr>
       <tr><td class="k">delete-account</td><td>Revokes the Apple token, deletes avatars, deletes the auth user. Foreign keys cascade the rest.</td><td></td><td><code>auth.ts</code></td></tr>
       <tr><td class="k">revenuecat-webhook</td><td>Called by RevenueCat after a purchase. Checks a shared secret header, then grants credits once per event id.</td><td></td><td>Not called by the app</td></tr>
