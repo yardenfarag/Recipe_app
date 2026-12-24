@@ -13,7 +13,7 @@ import { RECIPE_LIMITS } from './recipeLimits.ts';
 export interface AmountGuess {
   /** g, kg, ml, liter, or a count. */
   metric: IngredientAmount;
-  /** cup, tbsp, tsp, pinch, or a count. */
+  /** cup, tbsp, tsp, pinch, or a count. Food that is weighed, like meat and pasta, has the metric amount here too. */
   spoons: IngredientAmount;
 }
 
@@ -35,12 +35,14 @@ function side(value: unknown, units: Set<string>): IngredientAmount | null {
   return quantity > 0 && quantity <= RECIPE_LIMITS.quantityMax && units.has(unit) ? { quantity, unit } : null;
 }
 
-/** A guess with both sides in units the apps can show, or null. */
+/**
+ * A guess with both sides in units the apps can show, or null. Without a usable `spoons` ("1 lb" of shrimp, "2 drops")
+ * the metric amount stands for both, as for an ingredient the source gave in grams only.
+ */
 export function readAmountGuess(value: unknown): AmountGuess | null {
   if (!isRecord(value)) return null;
   const metric = side(value.metric, METRIC_UNITS);
-  const spoons = side(value.spoons, SPOON_UNITS);
-  return metric && spoons ? { metric, spoons } : null;
+  return metric ? { metric, spoons: side(value.spoons, SPOON_UNITS) ?? metric } : null;
 }
 
 /** The source gave no amount: not a number, and not "to taste". */

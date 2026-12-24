@@ -5,12 +5,21 @@ import { blankAmountRows, readAmountGuess, withGuessesByRow, withGuessesFrom } f
 const guess = { metric: { quantity: 180, unit: 'ml' }, spoons: { quantity: 0.75, unit: 'cup' } };
 const milk = { name: 'Milk', quantity: 0, unit: '', guess };
 
-Deno.test('a guess needs both sides, in units the apps can show', () => {
+Deno.test('a guess needs a metric amount, in units the apps can show', () => {
   assertEquals(readAmountGuess(guess), guess);
   assertEquals(readAmountGuess({ ...guess, spoons: { quantity: 1, unit: 'cups' } })?.spoons.unit, 'cup');
   for (const metric of [undefined, { quantity: 0, unit: 'ml' }, { quantity: -5, unit: 'g' }, { quantity: 6, unit: 'oz' }, { quantity: 1e9, unit: 'g' }]) {
     assertEquals(readAmountGuess({ ...guess, metric }), null, JSON.stringify(metric));
   }
+});
+
+Deno.test('food that is weighed keeps its grams when the other side is no use', () => {
+  const metric = { quantity: 450, unit: 'g' };
+  for (const spoons of [{ quantity: 1, unit: 'lb' }, metric, { quantity: 2, unit: 'servings' }, undefined]) {
+    assertEquals(readAmountGuess({ metric, spoons }), { metric, spoons: metric }, JSON.stringify(spoons));
+  }
+  // And it is still a guess when it is read again from the recipe.
+  assertEquals(blankAmountRows([{ name: 'shrimp', quantity: 0, unit: '', guess: { metric, spoons: metric } }]), []);
 });
 
 Deno.test('blank rows: no amount of any kind, not "to taste", no guess yet', () => {

@@ -2,7 +2,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(26);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -47,10 +47,24 @@ select is((pg_temp.cocoa()).ingredients #>> '{0,guess,metric,quantity}', '180', 
 select is((pg_temp.cocoa()).ingredients #>> '{0,quantity}', '0', 'and the source''s amount stays blank');
 select is((pg_temp.cocoa()).ingredients -> 1, '{"name":"sugar","quantity":1,"unit":"tbsp"}'::jsonb, 'other rows are untouched');
 select is(
-  to_jsonb(pg_temp.cocoa()) - '{ingredients,amounts_tried_at,updated_at}'::text[],
-  (select to_jsonb(before) - '{ingredients,amounts_tried_at,updated_at}'::text[] from before),
+  to_jsonb(pg_temp.cocoa()) - '{ingredients,amounts_tried_at,amounts_tries,updated_at}'::text[],
+  (select to_jsonb(before) - '{ingredients,amounts_tried_at,amounts_tries,updated_at}'::text[] from before),
   'and so is everything else: not the cook''s own version, same labels');
 select is_empty($$ select 1 from public.recipes_with_blank_amounts('recipes', 100) where id = '20000000-0000-4000-8000-000000000f01' $$, 'no longer due');
+
+-- A row that keeps a blank: an hour later it is due again, until the third try.
+create function pg_temp.biscuit(tries integer, ago interval) returns bigint language plpgsql as $$
+begin
+  update public.recipes set amounts_tries = tries, amounts_tried_at = now() - ago where id = '20000000-0000-4000-8000-000000000f04';
+  return (select count(*) from public.recipes_with_blank_amounts('recipes', 100) where id = '20000000-0000-4000-8000-000000000f04');
+end $$;
+insert into public.recipes (id, user_id, title, platform, original_url, ingredients, instructions, servings, extraction_status, extraction_source)
+values ('20000000-0000-4000-8000-000000000f04', '10000000-0000-4000-8000-000000000f01', 'Biscuits', 'web', 'https://guess.test/4',
+  '[{"name":"flour","quantity":0,"unit":""}]', '[{"step":1,"text":"Bake"}]', 2, 'full', 'web');
+select is(pg_temp.biscuit(1, '10 minutes'), 0::bigint, 'not right after a try');
+select is(pg_temp.biscuit(1, '2 hours'), 1::bigint, 'an hour later');
+select is(pg_temp.biscuit(3, '2 hours'), 0::bigint, 'not after three tries');
+select is((pg_temp.cocoa()).amounts_tries, 1::smallint, 'a save counts as a try');
 
 -- As the cook, whose save runs the trigger.
 set local role authenticated;
@@ -61,6 +75,7 @@ select lives_ok($$ update public.recipes set title = 'Cocoa 2' where id = '20000
 select isnt((pg_temp.cocoa()).amounts_tried_at, null, 'a new title asks for nothing');
 update public.recipes set ingredients = ingredients || '[{"name":"cream","quantity":0,"unit":""}]' where id = '20000000-0000-4000-8000-000000000f01';
 select is((pg_temp.cocoa()).amounts_tried_at, null, 'a new blank ingredient makes it due again');
+select is((pg_temp.cocoa()).amounts_tries, 0::smallint, 'with its tries counted afresh');
 
 reset role;
 select throws_ok($$ select public.save_amount_guesses('profiles', gen_random_uuid(), 'x', '{}') $$, 'P0001', 'unknown_table', 'recipes and cards only');
