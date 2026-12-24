@@ -897,6 +897,7 @@ export default {
     "sort": {
       "newest": "Новые",
       "calories_asc": "Меньше калорий",
+      "protein_desc": "Больше белка",
       "cost_asc": "Дешевле",
       "title_asc": "А–Я",
       "effort_asc": "Проще",
@@ -2835,6 +2836,7 @@ export default {
       "close": "Закрыть фильтр",
       "under30": "Готово за 30 минут",
       "veggie": "Вегетарианское",
+      "highProtein": "От 30 г белка на порцию",
       "neverCooked": "Ещё не приготовлено",
       "atHome": "Почти всё есть дома",
       "ownVersion": "Ваши версии",

@@ -2961,6 +2961,7 @@ export type Database = {
         Args: {
           p_fits_diets?: string[]
           p_max_minutes?: number
+          p_min_protein?: number
           p_platform?: string
           p_search?: string
           p_tags?: string[]
@@ -2977,6 +2978,7 @@ export type Database = {
           p_fits_diets?: string[]
           p_limit?: number
           p_max_minutes?: number
+          p_min_protein?: number
           p_offset?: number
           p_platform?: string
           p_search?: string
@@ -3215,6 +3217,10 @@ export type Database = {
         }[]
       }
       preview_household_invite: { Args: { p_token: string }; Returns: Json }
+      protein_per_serving: {
+        Args: { p_calories: number; p_nutrition: Json; p_servings: number }
+        Returns: number
+      }
       purge_expired_personal_data: { Args: never; Returns: undefined }
       purge_pantry_scratch: { Args: never; Returns: undefined }
       recipe_amounts_version: {

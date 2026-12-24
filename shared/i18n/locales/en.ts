@@ -867,6 +867,7 @@ export default {
     "sort": {
       "newest": "Newest",
       "calories_asc": "Lowest cal",
+      "protein_desc": "Most protein",
       "cost_asc": "Cheapest",
       "title_asc": "A–Z",
       "effort_asc": "Easiest",
@@ -2721,6 +2722,7 @@ export default {
       "close": "Close filter",
       "under30": "Ready in 30 minutes",
       "veggie": "Vegetarian",
+      "highProtein": "30 g protein or more per serving",
       "neverCooked": "Not cooked yet",
       "atHome": "I have most of it at home",
       "ownVersion": "Your versions",

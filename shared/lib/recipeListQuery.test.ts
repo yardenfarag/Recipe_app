@@ -22,6 +22,25 @@ function mockRecipe(overrides: Partial<Recipe> & Pick<Recipe, 'id' | 'title'>): 
   };
 }
 
+describe('protein (PIN-166)', () => {
+  const grams = (protein_g: number) => ({ protein_g, carbs_g: 10, fat_g: 10 });
+  const soup = mockRecipe({ id: 'soup', title: 'Soup', calories: 900, servings: 10, nutrition: grams(100) });
+  const chicken = mockRecipe({ id: 'chicken', title: 'Chicken', calories: 900, servings: 2, nutrition: grams(59) });
+  const steak = mockRecipe({ id: 'steak', title: 'Steak', calories: 900, servings: 1, nutrition: grams(55) });
+  const unknown = mockRecipe({ id: 'unknown', title: 'A stew', calories: 900 });
+  const byHand = mockRecipe({ id: 'byHand', title: 'B stew', calories: 900, nutrition: grams(200), locked_fields: ['calories'] });
+  const all = [soup, unknown, chicken, byHand, steak];
+
+  it('sorts by protein in one serving, with recipes that have no estimate last', () => {
+    expect(filterAndSortRecipes(all, '', 'protein_desc').map((r) => r.id)).toEqual(['steak', 'chicken', 'soup', 'unknown', 'byHand']);
+  });
+
+  it('keeps recipes that show 30 g or more a serving', () => {
+    // Chicken is 29.5 g, which the recipe page shows as 30 g.
+    expect(applyQuickFilters(all, ['highProtein']).map((r) => r.id)).toEqual(['chicken', 'steak']);
+  });
+});
+
 describe('filterAndSortRecipes', () => {
   const recipes: Recipe[] = [
     mockRecipe({

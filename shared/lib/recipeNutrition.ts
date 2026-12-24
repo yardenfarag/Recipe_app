@@ -40,6 +40,17 @@ export interface NutritionDisplay {
   total: RecipeNutrition;
 }
 
+/** "High protein" means at least this many grams in one serving (PIN-166). The Hub asks the database for the same. */
+export const HIGH_PROTEIN_GRAMS = 30;
+
+/** Protein in one serving, rounded as the recipe page shows it, or null when Pinch has no estimate to show. */
+export function proteinPerServing(
+  recipe: Pick<Recipe, 'calories' | 'nutrition' | 'locked_fields' | 'servings'>,
+): number | null {
+  const nutrition = recipeNutritionOf(recipe);
+  return nutrition ? Math.round(nutrition.protein_g / Math.max(1, recipe.servings)) : null;
+}
+
 /** Calories in a gram of each macro (the Atwater factors). */
 const CALORIES_PER_GRAM: RecipeNutrition = { protein_g: 4, carbs_g: 4, fat_g: 9 };
 

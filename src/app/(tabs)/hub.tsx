@@ -36,6 +36,7 @@ import { logTap } from '@/lib/interactionLog';
 import { hubCardFlag, hubCardFlagLabel, hubCardFlagText } from '@shared/lib/hubAvoid';
 import { HUB_PLATFORMS, platformLabelKey } from '@shared/lib/hubCards';
 import { HUB_QUICK_FILTERS } from '@shared/lib/hubFilters';
+import { HUB_SORT_OPTIONS } from '@shared/lib/supabase/cookingHub';
 import { recipeCardToListRecipe } from '@shared/lib/recipeCardMap';
 
 /** Space between the columns of the grid, and half of it around each card. */
@@ -355,10 +356,7 @@ export default function CookingHubScreen() {
           onChange={setSort}
           trackPrefix="hub.sort"
           note={order}
-          options={[
-            { value: 'popular', label: t('hub.sortPopular') },
-            { value: 'newest', label: t('hub.sortNewest') },
-          ]}
+          options={HUB_SORT_OPTIONS.map((option) => ({ value: option.key, label: t(option.labelKey) }))}
         />
         <ShowAs layout={layout} onChange={setLayout} trackPrefix="hub.layout" />
         <FilterChoice

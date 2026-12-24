@@ -10,7 +10,14 @@ import type { HubPlatform, RecipeCard } from '../../types/recipeCard';
 
 const PAGE_SIZE = 40;
 
-export type HubSort = 'popular' | 'newest';
+export type HubSort = 'popular' | 'newest' | 'protein';
+
+/** The sorts the Filter panel offers, with the key of each one's name. */
+export const HUB_SORT_OPTIONS: { key: HubSort; labelKey: string }[] = [
+  { key: 'popular', labelKey: 'hub.sortPopular' },
+  { key: 'newest', labelKey: 'hub.sortNewest' },
+  { key: 'protein', labelKey: 'library.sort.protein_desc' },
+];
 
 export interface FetchHubCardsOptions {
   search?: string;
@@ -34,6 +41,8 @@ export interface FetchHubCardsOptions {
   maxMinutes?: number;
   /** Only cards checked to fit at least one of these diets (PIN-226). */
   fitsDiets?: string[];
+  /** Only cards with at least this many grams of protein in a serving (PIN-166). */
+  minProtein?: number;
 }
 
 function orNull<T>(list: T[] | undefined): T[] | null {
@@ -73,6 +82,7 @@ export async function fetchHubCards(
   const narrowing = {
     ...(options.maxMinutes != null ? { p_max_minutes: options.maxMinutes } : {}),
     ...(options.fitsDiets?.length ? { p_fits_diets: options.fitsDiets } : {}),
+    ...(options.minProtein != null ? { p_min_protein: options.minProtein } : {}),
   };
   const narrowed = Object.keys(narrowing).length > 0;
 
@@ -139,7 +149,7 @@ async function countHubCards(filters: {
   platform: HubPlatform | null;
   search: string;
   tags: string[] | null;
-  narrowing?: { p_max_minutes?: number; p_fits_diets?: string[] };
+  narrowing?: { p_max_minutes?: number; p_fits_diets?: string[]; p_min_protein?: number };
 }): Promise<number | null> {
   const counted = await supabase.rpc('hub_cards_count', {
     p_platform: sqlNullable(filters.platform),
