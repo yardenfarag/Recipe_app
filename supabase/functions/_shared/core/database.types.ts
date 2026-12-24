@@ -1619,6 +1619,7 @@ export type Database = {
         Row: {
           ai_label: string | null
           amounts_tried_at: string | null
+          amounts_tries: number
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -1659,6 +1660,7 @@ export type Database = {
         Insert: {
           ai_label?: string | null
           amounts_tried_at?: string | null
+          amounts_tries?: number
           appliances?: Json | null
           calories?: number | null
           canonical_key: string
@@ -1699,6 +1701,7 @@ export type Database = {
         Update: {
           ai_label?: string | null
           amounts_tried_at?: string | null
+          amounts_tries?: number
           appliances?: Json | null
           calories?: number | null
           canonical_key?: string
@@ -2181,6 +2184,7 @@ export type Database = {
         Row: {
           ai_label: string | null
           amounts_tried_at: string | null
+          amounts_tries: number
           appliances: Json | null
           calories: number | null
           calories_reasoning: string | null
@@ -2230,6 +2234,7 @@ export type Database = {
         Insert: {
           ai_label?: string | null
           amounts_tried_at?: string | null
+          amounts_tries?: number
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
@@ -2279,6 +2284,7 @@ export type Database = {
         Update: {
           ai_label?: string | null
           amounts_tried_at?: string | null
+          amounts_tries?: number
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
@@ -2906,6 +2912,7 @@ export type Database = {
         Returns: {
           ai_label: string | null
           amounts_tried_at: string | null
+          amounts_tries: number
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -2979,6 +2986,7 @@ export type Database = {
         Returns: {
           ai_label: string | null
           amounts_tried_at: string | null
+          amounts_tries: number
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -3034,6 +3042,7 @@ export type Database = {
         Returns: {
           ai_label: string | null
           amounts_tried_at: string | null
+          amounts_tries: number
           appliances: Json | null
           calories: number | null
           canonical_key: string

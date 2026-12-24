@@ -3,8 +3,8 @@
  * Dec 2026, imports that ran out of time, and ingredients that came in blank with a swap or an adaptation.
  * fill-recipe-estimates runs it after the estimates, because a guess is for the recipe's servings.
  *
- * Each row is tried once per set of ingredients (`amounts_tried_at`, cleared by the database when they change). The
- * database and the task are passed in, so this is tested without either (guessSweep_test.ts).
+ * A row that keeps a blank is tried up to three times, an hour apart, per set of ingredients (`amounts_tries`, cleared by
+ * the database when they change). The database and the task are passed in, so this is tested without either (guessSweep_test.ts).
  */
 
 import { AppError } from '../../core/errors.ts';
@@ -19,7 +19,7 @@ export interface GuessSweepRow extends GuessSource {
 }
 
 export interface GuessSweepDb {
-  /** Rows with blank amounts, not tried yet, newest first. */
+  /** Rows with blank amounts that are due: never tried first, newest first. */
   fetchPending(limit: number): Promise<GuessSweepRow[]>;
   /** Adds the guesses and marks the row tried, only while it is still the version we read. False when it changed. */
   save(row: GuessSweepRow, guesses: Map<number, AmountGuess>): Promise<boolean>;
