@@ -35,6 +35,7 @@
  */
 
 import { jevDecide, type JevChoiceAnswer, type JevQuestion, type JevResult } from '../llm/jev.ts';
+import { hasNoAmount } from './amountGuess.ts';
 import {
   APP_LANGUAGE_CODES,
   type Ingredient,
@@ -211,8 +212,9 @@ function cleanTagList(tags: readonly string[]): string[] {
 /**
  * An app from before headings sends its ingredients without `part`: each keeps the heading of the row it came from,
  * so an edit there doesn't flatten the list. `""` is an app that knows headings saying there is none.
+ * The same for Pinch's guess at a missing amount (ADR 047), while the row still names the same thing with no amount.
  */
-export function keepPartsUnknownToApp(
+export function keepFieldsUnknownToApp(
   after: RecipeEditContent,
   before: Pick<RecipeBeforeEdit, 'ingredients'>,
   ingredientSources: readonly (number | null)[],
@@ -220,8 +222,10 @@ export function keepPartsUnknownToApp(
   return {
     ...after,
     ingredients: after.ingredients.map((item, index) => {
-      const part = before.ingredients[ingredientSources[index] ?? -1]?.part;
-      return item.part === undefined && part ? { ...item, part } : item;
+      const old = before.ingredients[ingredientSources[index] ?? -1];
+      const part = item.part === undefined ? old?.part : undefined;
+      const guess = !item.guess && old?.guess && hasNoAmount(item) && same(old.name, item.name) ? old.guess : undefined;
+      return part || guess ? { ...item, ...(part ? { part } : {}), ...(guess ? { guess } : {}) } : item;
     }),
   };
 }

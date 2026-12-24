@@ -41,4 +41,10 @@ describe('eventShopping', () => {
     const [line] = shop([dish('מרק', [{ name: 'גזר', quantity: 2, unit: '' }], { ownNames: ['carrots'], recipeId: 'r1' })], ['carrot']);
     expect(line).toMatchObject({ name: 'גזר', aisle: 'produce', atHome: true, items: [{ name: 'גזר', quantity: 2, unit: null, sourceRecipeId: 'r1' }] });
   });
+
+  it('buys what Pinch guessed, together with what a recipe says', () => {
+    const guess = { metric: { quantity: 180, unit: 'ml' }, spoons: { quantity: 0.75, unit: 'cup' } };
+    const dishes = [dish('Cocoa', [{ name: 'milk', quantity: 0, unit: '', guess }], { times: 2 }), dish('Cake', [{ name: 'milk', quantity: 40, unit: 'ml' }])];
+    expect(read(dishes)).toEqual({ milk: '1⅔ cups' }); // 360 ml + 40 ml
+  });
 });

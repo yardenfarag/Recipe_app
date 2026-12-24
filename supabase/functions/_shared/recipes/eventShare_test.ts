@@ -103,3 +103,14 @@ Deno.test('the request: a token and nothing else', () => {
     }
   }
 });
+
+Deno.test('a translated recipe shows Pinch\'s guesses, which only the original row has', async () => {
+  const guess = { metric: { quantity: 180, unit: 'ml' }, spoons: { quantity: 0.75, unit: 'cup' } };
+  const { db } = fakeDb({
+    event_shares: share(true, [dish({ title: 'שוקו', recipe_id: 'r1' })]),
+    recipes: [{ ...recipe, title: 'Hot chocolate', ingredients: [{ name: 'milk', quantity: 0, unit: '', guess }] }],
+    recipe_translations: [{ recipe_id: 'r1', language_code: 'he', title: 'שוקו', ingredients: [{ name: 'חלב', quantity: 0, unit: '' }], instructions: recipe.instructions }],
+  });
+  const menu = await sharedMenu(db, 'token');
+  assertEquals(menu.dishes[0].recipe?.ingredients, [{ name: 'חלב', quantity: 0, unit: '', guess }]);
+});

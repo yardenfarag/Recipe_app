@@ -9,6 +9,7 @@
 
 import { type AiLabel, readAiLabel } from '../extraction/platformMeta.ts';
 import type { RecipeAppliance } from './enrich/appliances.ts';
+import { type AmountGuess, hasNoAmount, readAmountGuess } from './amountGuess.ts';
 import { cleanPart } from './ingredientAmounts.ts';
 
 export type { RecipeAppliance };
@@ -56,6 +57,8 @@ export interface Ingredient {
   unit: string;
   metric?: IngredientAmount;
   spoons?: IngredientAmount;
+  /** Pinch's guess where the source gave no amount (ADR 047). */
+  guess?: AmountGuess;
 }
 
 export interface Instruction {
@@ -225,6 +228,7 @@ function parseIngredient(value: unknown): Ingredient {
   const item = isRecord(value) ? value : {};
   const metric = amount(item.metric);
   const spoons = amount(item.spoons);
+  const guess = hasNoAmount(item) ? readAmountGuess(item.guess) : null;
   return {
     ...(typeof item.part === 'string' ? { part: cleanPart(item.part) ?? '' } : {}),
     name: str(item.name),
@@ -232,6 +236,7 @@ function parseIngredient(value: unknown): Ingredient {
     unit: str(item.unit).slice(0, 40),
     ...(metric ? { metric } : {}),
     ...(spoons ? { spoons } : {}),
+    ...(guess ? { guess } : {}),
   };
 }
 

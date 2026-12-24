@@ -68,7 +68,7 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
         return next;
       }));
 
-  const { rows, hasUnknownAmounts } = useMemo(
+  const { rows, hasUnknownAmounts, hasGuessedAmounts } = useMemo(
     () =>
       ingredientRows({
         ingredients: display.ingredients,
@@ -189,6 +189,7 @@ export function IngredientsPanel({ display, choices, avoid, have, onHaveChange, 
             </p>
           ) : null}
           <IngredientList rows={rows} direction={display.direction} unitLanguage={display.unitLanguage} onSwap={swap} ticked={ticked} onTick={setTicked} />
+          {hasGuessedAmounts ? <p data-testid="amounts-guessed" className="-mt-1 text-xs leading-5 text-muted">{t("recipe.amountsGuessedHint")}</p> : null}
           {hasUnknownAmounts && recipeHasSource(recipe) ? <p className="-mt-1 text-xs leading-5 text-muted">{t("recipe.amountsUnknownHint")}</p> : null}
           {actions ? (
             <Button

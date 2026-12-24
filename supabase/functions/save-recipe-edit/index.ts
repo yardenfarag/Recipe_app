@@ -16,7 +16,7 @@
 import { refundDailyAiUsage } from '../_shared/core/dailyAiUsage.ts';
 import { handler, HttpError } from '../_shared/core/handler.ts';
 import type { Db } from '../_shared/core/supabaseAdmin.ts';
-import { keepPartsUnknownToApp, planRecipeEdit } from '../_shared/recipes/recipeEditPlan.ts';
+import { keepFieldsUnknownToApp, planRecipeEdit } from '../_shared/recipes/recipeEditPlan.ts';
 import {
   beforeOf,
   contentColumns,
@@ -87,7 +87,7 @@ handler(
 
       const before = existing ? beforeOf(existing) : null;
       const content = before && request.mode === 'edit'
-        ? keepPartsUnknownToApp(request.content, before, request.ingredient_sources)
+        ? keepFieldsUnknownToApp(request.content, before, request.ingredient_sources)
         : request.content;
 
       const plan = await planRecipeEdit({

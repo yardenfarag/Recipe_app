@@ -1618,6 +1618,7 @@ export type Database = {
       recipe_cards: {
         Row: {
           ai_label: string | null
+          amounts_tried_at: string | null
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -1657,6 +1658,7 @@ export type Database = {
         }
         Insert: {
           ai_label?: string | null
+          amounts_tried_at?: string | null
           appliances?: Json | null
           calories?: number | null
           canonical_key: string
@@ -1696,6 +1698,7 @@ export type Database = {
         }
         Update: {
           ai_label?: string | null
+          amounts_tried_at?: string | null
           appliances?: Json | null
           calories?: number | null
           canonical_key?: string
@@ -2177,6 +2180,7 @@ export type Database = {
       recipes: {
         Row: {
           ai_label: string | null
+          amounts_tried_at: string | null
           appliances: Json | null
           calories: number | null
           calories_reasoning: string | null
@@ -2225,6 +2229,7 @@ export type Database = {
         }
         Insert: {
           ai_label?: string | null
+          amounts_tried_at?: string | null
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
@@ -2273,6 +2278,7 @@ export type Database = {
         }
         Update: {
           ai_label?: string | null
+          amounts_tried_at?: string | null
           appliances?: Json | null
           calories?: number | null
           calories_reasoning?: string | null
@@ -2899,6 +2905,7 @@ export type Database = {
         }
         Returns: {
           ai_label: string | null
+          amounts_tried_at: string | null
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -2971,6 +2978,7 @@ export type Database = {
         }
         Returns: {
           ai_label: string | null
+          amounts_tried_at: string | null
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -3025,6 +3033,7 @@ export type Database = {
         Args: { p_limit?: number; p_offset?: number; p_pet?: string }
         Returns: {
           ai_label: string | null
+          amounts_tried_at: string | null
           appliances: Json | null
           calories: number | null
           canonical_key: string
@@ -3199,6 +3208,10 @@ export type Database = {
       preview_household_invite: { Args: { p_token: string }; Returns: Json }
       purge_expired_personal_data: { Args: never; Returns: undefined }
       purge_pantry_scratch: { Args: never; Returns: undefined }
+      recipe_amounts_version: {
+        Args: { p_ingredients: Json; p_servings: number }
+        Returns: string
+      }
       recipe_card_canonical_key: {
         Args: { p_platform: string; p_url: string }
         Returns: string
@@ -3220,6 +3233,10 @@ export type Database = {
         Args: { p_ingredients: Json; p_instructions: Json; p_title: string }
         Returns: string
       }
+      recipe_has_blank_amounts: {
+        Args: { p_ingredients: Json }
+        Returns: boolean
+      }
       recipe_ingredient_key: { Args: { p_ingredients: Json }; Returns: string }
       recipe_ingredients_within_limits: {
         Args: { p_items: Json; p_require_one: boolean }
@@ -3238,6 +3255,17 @@ export type Database = {
       recipe_words: {
         Args: { p_ingredients: Json; p_instructions: Json }
         Returns: Json
+      }
+      recipes_with_blank_amounts: {
+        Args: { p_limit: number; p_table: string }
+        Returns: {
+          id: string
+          ingredients: Json
+          instructions: Json
+          servings: number
+          title: string
+          version: string
+        }[]
       }
       record_in_app_message_event: {
         Args: { p_button?: string; p_event: string; p_message_id: string }
@@ -3407,6 +3435,15 @@ export type Database = {
         }
         Returns: number
       }
+      save_amount_guesses: {
+        Args: {
+          p_guesses: Json
+          p_id: string
+          p_table: string
+          p_version: string
+        }
+        Returns: boolean
+      }
       set_household_staples: {
         Args: { p_previous?: string[]; p_staples: string[] }
         Returns: string[]
@@ -3467,6 +3504,18 @@ export type Database = {
           usual_name: string
         }[]
       }
+      wants_amount_guesses: {
+        Args: {
+          p_calories: number
+          p_estimated: string
+          p_ingredients: Json
+          p_servings: number
+          p_source: string
+          p_status: string
+          p_treat_for: string[]
+        }
+        Returns: boolean
+      }
       welcome_email_candidates: {
         Args: { p_limit?: number }
         Returns: {
@@ -3475,6 +3524,10 @@ export type Database = {
           unsubscribe_token: string
           user_id: string
         }[]
+      }
+      with_amount_guesses: {
+        Args: { p_guesses: Json; p_ingredients: Json }
+        Returns: Json
       }
     }
     Enums: {

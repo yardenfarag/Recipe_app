@@ -82,6 +82,8 @@ export interface PageStrings {
   /** Under the steps of a translated recipe, with a link to the recipe as it was written. */
   translatedNote: string;
   originalText: string;
+  /** Under a list with guessed amounts, in the apps' words (recipe.amountsGuessedHint). */
+  amountsGuessed: string;
   /** A treat for a pet (PIN-243), in the apps' words (petTreats): who it is for, how much of it, which peanut butter. */
   forDogs: string;
   forCats: string;
@@ -144,6 +146,7 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'Language',
     translatedNote: 'Pinch translated this recipe automatically.',
     originalText: 'Read it in the original language',
+    amountsGuessed: '“≈” means the source gave no amount, so this is Pinch’s guess. Taste and adjust as you cook.',
     forDogs: 'For dogs',
     forCats: 'For cats',
     forBoth: 'For dogs and cats',
@@ -203,6 +206,7 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'Idioma',
     translatedNote: 'Pinch tradujo esta receta automáticamente.',
     originalText: 'Leerla en el idioma original',
+    amountsGuessed: '«≈» significa que la fuente no daba la cantidad, así que es una estimación de Pinch. Prueba y ajusta mientras cocinas.',
     forDogs: 'Para perros',
     forCats: 'Para gatos',
     forBoth: 'Para perros y gatos',
@@ -262,6 +266,7 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'שפה',
     translatedNote: 'Pinch תרגמה את המתכון הזה אוטומטית.',
     originalText: 'למתכון בשפת המקור',
+    amountsGuessed: 'הסימן ≈ אומר שלא הייתה כמות במקור, אז זה הניחוש של Pinch. טעמו והתאימו תוך כדי בישול.',
     forDogs: 'לכלבים',
     forCats: 'לחתולים',
     forBoth: 'לכלבים ולחתולים',
@@ -321,6 +326,7 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'Язык',
     translatedNote: 'Pinch перевёл этот рецепт автоматически.',
     originalText: 'Читать на языке оригинала',
+    amountsGuessed: '«≈» значит, что в источнике не было количества и это оценка Pinch. Пробуйте и подстраивайте по ходу готовки.',
     forDogs: 'Для собак',
     forCats: 'Для кошек',
     forBoth: 'Для собак и кошек',
@@ -380,6 +386,7 @@ const STRINGS: Record<PageLanguage, PageStrings> = {
     language: 'اللغة',
     translatedNote: 'ترجم Pinch هذه الوصفة تلقائيًا.',
     originalText: 'اقرأها بلغتها الأصلية',
+    amountsGuessed: 'علامة ≈ يعني الكمية ما كانت بالمصدر، وهذا تقدير Pinch. ذوقوا وعدّلوا وإنتو عم تطبخوا.',
     forDogs: 'للكلاب',
     forCats: 'للقطط',
     forBoth: 'للكلاب والقطط',

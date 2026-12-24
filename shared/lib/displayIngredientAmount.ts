@@ -1,19 +1,15 @@
 import { CulinaryUnitLanguage } from './culinaryUnits';
-import { pickIngredientAmount } from './ingredientAmounts';
+import { type AmountFields, guessedAmount, isTasteUnit, pickIngredientAmount } from './ingredientAmounts';
 import { type MeasurementSystem } from './convertMeasurement';
 import { formatQuantity, quantityReadsAsPinch } from './formatQuantity';
-import type { Ingredient } from '../types/recipe';
 import type { UnitSystem } from './unitSystem';
 
-const TASTE_UNITS = /^(to taste|al gusto|au goût|nach Geschmack|לפי הטעם|по вкусу|حسب الذوق)$/i;
+/** In front of an amount Pinch guessed because the source gave none (ADR 047). The same in every language. */
+const GUESS_MARK = '≈';
 
-function isTasteUnit(unit: string): boolean {
-  return TASTE_UNITS.test(unit.trim());
-}
-
-/** True when the source never stated an amount — show a blank, not "0 tsp". */
+/** True when there is no amount to show, from the source or guessed — show a blank, not "0 tsp". */
 export function ingredientAmountIsUnknown(
-  ingredient: Pick<Ingredient, 'quantity' | 'unit' | 'metric' | 'spoons'>,
+  ingredient: AmountFields,
   system: MeasurementSystem = 'original',
 ): boolean {
   if (isTasteUnit(ingredient.unit)) return false;
@@ -23,15 +19,20 @@ export function ingredientAmountIsUnknown(
 }
 
 export function recipeHasUnknownAmounts(
-  ingredients: Pick<Ingredient, 'quantity' | 'unit' | 'metric' | 'spoons'>[],
+  ingredients: AmountFields[],
   system: MeasurementSystem = 'original',
 ): boolean {
   return ingredients.some((ingredient) => ingredientAmountIsUnknown(ingredient, system));
 }
 
-/** Renders an ingredient amount, preferring extracted grams/spoons when present. */
+/** Some amounts are Pinch's guesses, so the list needs the line that says what "≈" means. */
+export function recipeHasGuessedAmounts(ingredients: AmountFields[]): boolean {
+  return ingredients.some((ingredient) => guessedAmount(ingredient) !== null);
+}
+
+/** Renders an ingredient amount, preferring extracted grams/spoons when present. A guess reads "≈ 180 ml". */
 export function displayIngredientAmount(
-  ingredient: Pick<Ingredient, 'quantity' | 'unit' | 'metric' | 'spoons'>,
+  ingredient: AmountFields,
   options?: {
     system?: MeasurementSystem;
     language?: CulinaryUnitLanguage | null;
@@ -47,12 +48,13 @@ export function displayIngredientAmount(
   if (ingredientAmountIsUnknown(ingredient, system)) {
     return '';
   }
-  return formatQuantity(amount.quantity, amount.unit, options?.language);
+  const text = formatQuantity(amount.quantity, amount.unit, options?.language);
+  return text && guessedAmount(ingredient) ? `${GUESS_MARK} ${text}` : text;
 }
 
 /** True when the visible amount will be the word pinch (after scale / unit pick). */
 export function displayedAmountIsPinch(
-  ingredient: Pick<Ingredient, 'quantity' | 'unit' | 'metric' | 'spoons'>,
+  ingredient: AmountFields,
   options?: {
     system?: MeasurementSystem;
   },

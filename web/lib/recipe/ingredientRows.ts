@@ -2,7 +2,7 @@ import type { UnitSystem } from "@shared/lib/unitSystem";
 import type { AvoidMatches } from "@shared/lib/avoidList";
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
-import { displayedAmountIsPinch, displayIngredientAmount, recipeHasUnknownAmounts } from "@shared/lib/displayIngredientAmount";
+import { displayedAmountIsPinch, displayIngredientAmount, recipeHasGuessedAmounts, recipeHasUnknownAmounts } from "@shared/lib/displayIngredientAmount";
 import { scaleIngredients } from "@shared/lib/ingredientAmounts";
 import { alsoUsedIn, ingredientHeadings, repeatsInPlainList, type Repeat } from "@shared/lib/ingredientParts";
 import { isRtlRecipeLanguage } from "@shared/lib/recipeLanguages";
@@ -11,7 +11,7 @@ import type { Ingredient } from "@shared/types/recipe";
 export type IngredientRow = Repeat & {
   key: string;
   name: string;
-  /** The amount as the mobile app shows it ("1½ cups", "200 g", "a pinch"). Empty when the source never said. */
+  /** The amount as the mobile app shows it ("1½ cups", "200 g", "a pinch"), a guess with "≈". Empty when there is none. */
   amount: string;
   /** The amount reads as the word pinch, which mobile highlights. */
   isPinch: boolean;
@@ -42,6 +42,7 @@ export type IngredientRowsInput = {
 export function ingredientRows({ ingredients, recipeServings, servings, system, unitLanguage, avoid, units }: IngredientRowsInput): {
   rows: IngredientRow[];
   hasUnknownAmounts: boolean;
+  hasGuessedAmounts: boolean;
 } {
   const scaled = scaleIngredients(ingredients, recipeServings, servings);
   const headings = ingredientHeadings(ingredients);
@@ -57,7 +58,7 @@ export function ingredientRows({ ingredients, recipeServings, servings, system, 
     alsoIn: alsoIn[index],
     ...repeats[index],
   }));
-  return { rows, hasUnknownAmounts: recipeHasUnknownAmounts(scaled, system) };
+  return { rows, hasUnknownAmounts: recipeHasUnknownAmounts(scaled, system), hasGuessedAmounts: recipeHasGuessedAmounts(scaled) };
 }
 
 /**

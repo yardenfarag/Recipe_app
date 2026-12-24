@@ -713,6 +713,7 @@ export default {
     },
     "amountUnknown": "no estaba en la fuente",
     "amountsUnknownHint": "Algunas cantidades no estaban en la fuente — las dejamos en blanco.",
+    "amountsGuessedHint": "«≈» significa que la fuente no daba la cantidad, así que es una estimación de Pinch. Prueba y ajusta mientras cocinas.",
     "kitchenAdapted": "Adaptada a cómo cocinas",
     "kitchenAutoApplyFailedTitle": "No se pudo adaptar a tu cocina",
     "kitchenAutoApplyFailed": "Tu receta está lista. Usa Remix en la receta si todavía quieres esos cambios.",

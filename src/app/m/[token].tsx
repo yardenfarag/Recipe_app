@@ -20,7 +20,7 @@ import { useUnitSystemPreference } from '@/hooks/useUnitSystemPreference';
 import { openOriginal, originalLink } from '@/lib/openOriginal';
 import { isRtlAppLanguage } from '@shared/lib/appLanguages';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
-import { displayedAmountIsPinch, displayIngredientAmount } from '@shared/lib/displayIngredientAmount';
+import { displayedAmountIsPinch, displayIngredientAmount, recipeHasGuessedAmounts } from '@shared/lib/displayIngredientAmount';
 import { alsoUsedIn, ingredientHeadings, repeatsInPlainList } from '@shared/lib/ingredientParts';
 import { displayStepText } from '@shared/lib/displayStepText';
 import { courseName, eventDateText } from '@shared/lib/events/eventView';
@@ -185,6 +185,11 @@ function GuestRecipe({ recipe }: { recipe: NonNullable<GuestDish['recipe']> }) {
         rowDirection={rowDirection}
         updatingLabel=""
       />
+      {recipeHasGuessedAmounts(recipe.ingredients) ? (
+        <Text variant="caption" tone="muted">
+          {t('recipe.amountsGuessedHint')}
+        </Text>
+      ) : null}
       <Text variant="h3">{t('recipe.instructions')}</Text>
       <RecipeStepList
         steps={recipe.instructions.map((step) => ({ ...step, text: displayStepText(step.text, recipe.ingredients, system, unitLanguage, units) }))}

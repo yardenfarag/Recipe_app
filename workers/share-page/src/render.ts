@@ -8,10 +8,13 @@
 import { DEFAULT_THEME_PACK, ThemePacks, type ThemePackColors } from '../../../shared/constants/themes';
 
 import { formatRecipeDuration } from '../../../shared/lib/formatRecipeDuration';
+import { localizeCulinaryUnit, resolveCulinaryLanguage } from '../../../shared/lib/culinaryUnits';
+import { guessedAmount, withSourceAmounts } from '../../../shared/lib/ingredientAmounts';
 import { inPhrase } from '../../../shared/lib/ingredientSwaps';
 import { cleanPets } from '../../../shared/lib/pets';
 import type { PetKey } from '../../../shared/lib/petFoods';
 import { isPetTreat, needsXylitolCheck } from '../../../shared/lib/petTreats';
+import type { Ingredient } from '../../../shared/types/recipe';
 import { cleanShareName } from '../../../shared/lib/shareName';
 import { alsoUsedIn, alsoUsedInLabel, ingredientHeadings, repeatAmount, repeatsInPlainList } from '../../../shared/lib/ingredientParts';
 import { collectionPath, collectionsFor, PET_TREATS, textOf } from './collections';
@@ -108,6 +111,8 @@ interface IngredientParts {
   amount: string;
   /** "cups flour", or "salt (to taste)". */
   rest: string;
+  /** The source gave no amount, so this one is Pinch's guess (ADR 047). */
+  guessed?: boolean;
 }
 
 /**
@@ -138,13 +143,28 @@ export function formatIngredient(raw: unknown): string | null {
   return parts ? [parts.amount, parts.rest].filter(Boolean).join(' ') : null;
 }
 
-export function ingredientList(recipe: SharedRecipe): IngredientRow[] {
+/** An ingredient without an amount, with Pinch's guess in it: "≈ 180", "ml milk". Null when there is none to show. */
+function guessedParts(raw: unknown, recipe: SharedRecipe): (IngredientParts & { unit: string }) | null {
+  const row = raw as Ingredient;
+  const guess = guessedAmount({ ...row, unit: typeof row.unit === 'string' ? row.unit : '' });
+  if (!guess) return null;
+  const { quantity, unit } = guess.metric;
+  const language = resolveCulinaryLanguage(recipe.source_language);
+  const unitText = localizeCulinaryUnit(unit, language, quantity);
+  return { amount: `≈ ${formatQuantity(quantity)}`, rest: [unitText, row.name.trim()].filter(Boolean).join(' '), unit: unitText, guessed: true };
+}
+
+/** `guesses` shows Pinch's guesses; the page's data for search engines keeps to what the source said. */
+export function ingredientList(recipe: SharedRecipe, guesses = true): IngredientRow[] {
   if (!Array.isArray(recipe.ingredients)) return [];
   const rows = recipe.ingredients.flatMap((raw) => {
-    const parts = ingredientParts(raw);
-    if (!parts) return [];
+    const stated = ingredientParts(raw);
+    if (!stated) return [];
+    const guess = guesses ? guessedParts(raw, recipe) : null;
+    const parts = guess ?? stated;
     const { name, unit, part } = raw as { name: string; unit?: unknown; part?: unknown };
-    const amount = [parts.amount, typeof unit === 'string' ? unit.trim() : ''].filter(Boolean).join(' ');
+    const unitText = guess ? guess.unit : typeof unit === 'string' ? unit.trim() : '';
+    const amount = [parts.amount, unitText].filter(Boolean).join(' ');
     return [{ parts, amount, name, part: typeof part === 'string' ? part : undefined }];
   });
   const headings = ingredientHeadings(rows);
@@ -164,7 +184,7 @@ export function ingredientList(recipe: SharedRecipe): IngredientRow[] {
 }
 
 function ingredientLines(recipe: SharedRecipe): string[] {
-  return ingredientList(recipe).map((parts) => [parts.amount, parts.rest].filter(Boolean).join(' '));
+  return ingredientList(recipe, false).map((parts) => [parts.amount, parts.rest].filter(Boolean).join(' '));
 }
 
 /**
@@ -184,6 +204,11 @@ export function ingredientHtml(parts: IngredientRow, s: PageStrings): string {
   return `${heading}<li><label><input type="checkbox" /><span class="amount">${amount}</span>${
     under ? `<span class="cell">${name}${under}</span>` : name
   }</label></li>`;
+}
+
+/** Under a list with guessed amounts: what "≈" means. */
+export function guessNote(rows: IngredientRow[], s: PageStrings): string {
+  return rows.some((row) => row.guessed) ? `<p class="guessed">${escapeHtml(s.amountsGuessed)}</p>` : '';
 }
 
 export function instructionSteps(recipe: SharedRecipe): string[] {
@@ -469,6 +494,7 @@ h2{margin:0;font-size:22px;line-height:1.2}
 .steps li{counter-increment:step;display:flex;align-items:flex-start;gap:14px;padding:16px;border:1px solid var(--border);border-radius:24px;background:var(--surface)}
 .steps li::before{content:counter(step);flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--element);font:700 18px/1 var(--display);font-variant-numeric:tabular-nums}
 .steps li span{flex:1;min-width:0;max-width:65ch;padding-top:7px;text-wrap:pretty}
+.guessed{margin:12px 0 0;color:var(--muted);font-size:14px}
 .steps .credit{margin:12px 0 0;color:var(--muted);font-size:14px}
 .steps .credit a{color:var(--primary-text);font-weight:600;text-underline-offset:4px}
 .more,.group{margin-top:40px}
@@ -953,7 +979,7 @@ function recipeBody(
             ingredients.length
               ? `<section class="tile ingredients">
             <h2>${escapeHtml(s.ingredients)}</h2>
-            <ul>${ingredients.map((row) => ingredientHtml(row, s)).join('')}</ul>
+            <ul>${ingredients.map((row) => ingredientHtml(row, s)).join('')}</ul>${guessNote(ingredients, s)}
           </section>`
               : ''
           }
@@ -1160,7 +1186,15 @@ export function renderHubPage(
 ): string {
   const s = stringsFor(lang);
   const translation = card.translation?.[0];
-  const recipe: HubRecipe = translation ? { ...card, ...translation } : card;
+  const recipe: HubRecipe = translation
+    ? {
+        ...card,
+        ...translation,
+        source_language: lang,
+        // Guesses are kept on the card only.
+        ingredients: withSourceAmounts((translation.ingredients ?? []) as Ingredient[], (card.ingredients ?? []) as Ingredient[]),
+      }
+    : card;
   const originalUrl = hubPageUrl(card);
   const pageUrl = translation ? hubPageUrl(card, lang) : originalUrl;
   // A card's tags are in the language it was written in, so a translated page names its collections instead. So does a

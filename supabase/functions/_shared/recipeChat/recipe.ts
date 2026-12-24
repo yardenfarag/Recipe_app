@@ -12,6 +12,7 @@
  */
 import { HttpError } from '../core/httpError.ts';
 import type { Db } from '../core/supabaseAdmin.ts';
+import { hasNoAmount, readAmountGuess } from '../recipes/amountGuess.ts';
 import { type PetKey, readTreatFor } from '../recipes/petTreats.ts';
 import { resolveRecipeSourceLanguage } from '../recipes/recipeSourceLanguage.ts';
 import { cleanLine, type RecipeRef } from './request.ts';
@@ -37,6 +38,8 @@ export type ChatIngredient = {
   unit: string;
   /** The same amount in grams or millilitres, when the recipe has it. */
   metric: { quantity: number; unit: string } | null;
+  /** Pinch's guess in grams, millilitres or a count, when the recipe gives no amount (ADR 047). */
+  guess?: { quantity: number; unit: string };
 };
 
 export type ChatRecipe = {
@@ -68,10 +71,15 @@ function amount(value: unknown): number {
   return Number.isFinite(n) && n > 0 && n < 1_000_000 ? n : 0;
 }
 
-function readIngredients(value: unknown): ChatIngredient[] {
-  return rows(value)
+/** `own`: the recipe's own rows, which have the guesses a saved translation lacks. */
+function readIngredients(value: unknown, own: unknown): ChatIngredient[] {
+  const list = rows(value);
+  const ownRows = rows(own);
+  return list
     .slice(0, MAX_INGREDIENTS)
-    .map((row) => {
+    .map((row, index) => {
+      const source = ownRows.length === list.length ? ownRows[index] : row;
+      const guess = hasNoAmount(row) && hasNoAmount(source) ? readAmountGuess(source.guess) : null;
       const metric = record(row.metric);
       const metricQuantity = amount(metric.quantity);
       const metricUnit = cleanLine(metric.unit, 20);
@@ -81,6 +89,7 @@ function readIngredients(value: unknown): ChatIngredient[] {
         quantity: amount(row.quantity),
         unit: cleanLine(row.unit, 30),
         metric: metricQuantity && metricUnit ? { quantity: metricQuantity, unit: metricUnit } : null,
+        ...(guess ? { guess: guess.metric } : {}),
       };
     })
     .filter((ingredient) => ingredient.name);
@@ -113,7 +122,7 @@ function build(
     kind,
     title: cleanLine(text.title, 200),
     servings: servings >= 1 && servings <= 200 ? Math.round(servings) : 1,
-    ingredients: readIngredients(text.ingredients),
+    ingredients: readIngredients(text.ingredients, base.ingredients),
     steps: readSteps(text.instructions),
     cookNote: cleanLine(extra.cookNote, MAX_NOTE_CHARS) || null,
     treatFor: readTreatFor(base.treat_for) ?? [],

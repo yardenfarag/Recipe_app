@@ -1,6 +1,6 @@
 import { readAiLabel } from './aiLabel';
 import { askSources } from './askSources';
-import { readIngredientAmount } from './ingredientAmounts';
+import { readAmountGuess, readIngredientAmount } from './ingredientAmounts';
 import { RECIPE_LIMITS } from './recipeLimits';
 import { parseRecipeNutrition } from './recipeNutrition';
 import { cleanPets } from './pets';
@@ -148,6 +148,7 @@ function sanitizeIngredients(value: unknown): Recipe['ingredients'] | null {
     if (!name || unit === null || quantity === null) return null;
     const metric = readIngredientAmount(item.metric);
     const spoons = readIngredientAmount(item.spoons);
+    const guess = readAmountGuess(item.guess);
     const part = readString(item.part)?.slice(0, RECIPE_LIMITS.ingredientPartChars);
     ingredients.push({
       ...(part ? { part } : {}),
@@ -156,6 +157,7 @@ function sanitizeIngredients(value: unknown): Recipe['ingredients'] | null {
       quantity,
       ...(metric ? { metric } : {}),
       ...(spoons ? { spoons } : {}),
+      ...(guess ? { guess } : {}),
     });
   }
   return ingredients;

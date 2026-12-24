@@ -79,6 +79,16 @@ export interface Ingredient {
   metric?: IngredientAmount;
   /** Cups / tablespoons / teaspoons (or a count) — set at extraction. */
   spoons?: IngredientAmount;
+  /**
+   * Pinch's guess when the source gave no amount (ADR 047). `quantity` stays 0, so what the source said is never
+   * mixed up with a guess. Units are canonical English, as in metric and spoons. Shown with "≈".
+   */
+  guess?: AmountGuess;
+}
+
+export interface AmountGuess {
+  metric: IngredientAmount;
+  spoons: IngredientAmount;
 }
 
 /** Something in the recipe that looks wrong (PIN-231), as the server's check stores it. Read it with `recipeNotesIn`. */
