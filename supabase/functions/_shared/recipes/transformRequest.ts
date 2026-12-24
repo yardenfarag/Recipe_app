@@ -1,5 +1,6 @@
 import { HttpError } from '../core/httpError.ts';
 import { parseRecipeId, parseSourceUrl } from '../core/remixUsage.ts';
+import { type AmountGuess, hasNoAmount, readAmountGuess } from './amountGuess.ts';
 import { cleanPart } from './ingredientAmounts.ts';
 import { isRecipeVariantKey, type RecipeVariantKey } from './recipeVariant.ts';
 import { type AppLanguage, isAppLanguage } from './translationTargets.ts';
@@ -65,7 +66,7 @@ export interface TransformRequest {
   requestId: string | null;
   title: string;
   servings: number;
-  ingredients: { part?: string; name: string; quantity: number; unit: string }[];
+  ingredients: { part?: string; name: string; quantity: number; unit: string; guess?: AmountGuess }[];
   instructions: { step: number; text: string }[];
   calories?: number;
   /** The language the app says the recipe is written in; only used with `translateTo`. */
@@ -98,17 +99,20 @@ export function repairServings(value: unknown): number {
  * negative or huge becomes 0, which the prompt shows by name only ("oil for frying", PIN-202). A long name or unit is
  * cut, and a unit that isn't text is left empty.
  */
-export function repairIngredient(raw: unknown): { part?: string; name: string; quantity: number; unit: string } | null {
+export function repairIngredient(raw: unknown): TransformRequest['ingredients'][number] | null {
   if (!isRecord(raw) || typeof raw.name !== 'string') return null;
   const name = raw.name.trim().slice(0, MAX_INGREDIENT_NAME_CHARS).trim();
   if (!name) return null;
   const quantity = finiteNumber(raw.quantity);
   const part = cleanPart(raw.part);
+  // Not for the model, which reads the amount as missing: the takes get it back (withGuessesFrom).
+  const guess = hasNoAmount(raw) ? readAmountGuess(raw.guess) : null;
   return {
     ...(part ? { part } : {}),
     name,
     quantity: quantity !== null && quantity >= 0 && quantity <= MAX_QUANTITY ? quantity : 0,
     unit: typeof raw.unit === 'string' ? raw.unit.trim().slice(0, MAX_UNIT_CHARS).trim() : '',
+    ...(guess ? { guess } : {}),
   };
 }
 

@@ -58,6 +58,7 @@ export type LlmTaskKind =
   | 'courses'
   | 'hub_moderation'
   | 'recipe_estimates'
+  | 'amount_guesses'
   | 'ingredient_parts'
   | 'recipe_check'
   | 'pantry_scan'
@@ -129,6 +130,10 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   // a hand edit (PIN-79), and the PIN-80 macros backfill. Not in the PIN-44 eval; these fields came
   // from the text extract on Luna, so it follows text.
   recipe_estimates: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // An amount for each ingredient the source gave none for (ADR 047). eval/amounts.ts, 24 Dec 2026, 24 Hub recipes with
+  // every amount hidden: Luna's main ingredients were within 2x of the source's in 91%, Terra's in 89%, at $0.0002 and
+  // $0.0024 a recipe.
+  amount_guesses: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
   // Part headings for a recipe that lists an ingredient twice without any. Tried on all 214 such Hub cards of
   // 14 Dec 2026: Terra gave 208 of them sensible headings with every row placed, at $0.002 and 3.7 s a recipe. Luna
   // put a row in two parts or left one out.

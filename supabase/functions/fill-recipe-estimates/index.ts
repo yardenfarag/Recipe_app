@@ -8,16 +8,20 @@ import {
   remainingMissingFields,
   runEstimatesSweep,
 } from '../_shared/recipes/enrich/estimatesSweep.ts';
+import { guessAmounts } from '../_shared/recipes/enrich/guessAmounts.ts';
+import { type GuessSweepDb, type GuessSweepRow, runGuessSweep } from '../_shared/recipes/enrich/guessSweep.ts';
 import { estimateMissing } from '../_shared/recipes/enrich/missingEstimates.ts';
 import { estimateRecipeFields } from '../_shared/recipes/recipeEstimates.ts';
 
 /**
  * POST from the cron job (migration 20261208120000_fill_recipe_estimates: every 10 minutes, x-email-cron-secret)
- * -> { status: 'ok', recipe_cards: {...}, recipes: {...} }
+ * -> { status: 'ok', recipe_cards: {...}, recipes: {...}, amounts: { recipe_cards: {...}, recipes: {...} } }
  *
  * Gives full Hub cards and Library recipes the calories, cooking time, cost, effort and tags they lack, and servings when
  * the source didn't say (1 serving of 1,500 kcal or more), about 20 of each a run (estimatesSweep.ts). Cards first:
  * Hub saves copy them. About 0.0003 dollars a row (recipe_estimates).
+ *
+ * Then Pinch's guess for amounts the source left out, about 20 more of each (guessSweep.ts, ADR 047).
  */
 
 const PER_TABLE = 20;
@@ -86,6 +90,26 @@ function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
   };
 }
 
+function guessDb(admin: Db, table: EstimatesSweepTable): GuessSweepDb {
+  return {
+    async fetchPending(limit) {
+      const { data, error } = await admin.rpc('recipes_with_blank_amounts', { p_table: table, p_limit: limit });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as GuessSweepRow[];
+    },
+    async save(row, guesses) {
+      const { data, error } = await admin.rpc('save_amount_guesses', {
+        p_table: table,
+        p_id: row.id,
+        p_version: row.version,
+        p_guesses: toJson(Object.fromEntries(guesses)),
+      });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+  };
+}
+
 handler(
   {
     name: 'fill-recipe-estimates',
@@ -118,6 +142,28 @@ handler(
         });
       }
     }
-    return { status: 'ok', ...summary };
+    // After the estimates: a guess is for the recipe's servings, which they may have just filled in.
+    const amounts: Record<string, unknown> = {};
+    for (const table of ['recipe_cards', 'recipes'] as const) {
+      const amountsStarted = Date.now();
+      const { usages, errors, ...counts } = await runGuessSweep(guessDb(admin, table), guessAmounts, {
+        limit: PER_TABLE,
+        concurrency: CONCURRENCY,
+        stopAt,
+        timeoutMs: ESTIMATE_TIMEOUT_MS,
+      });
+      amounts[table] = { ...counts, errors: errors.slice(0, 5) };
+      if (counts.scanned > 0) {
+        await log.usage({
+          action: 'estimates_sweep',
+          status: errors.length > 0 ? 'partial' : 'ok',
+          usages,
+          tokensCharged: 0,
+          durationMs: Date.now() - amountsStarted,
+          metadata: { table, task: 'amount_guesses', ...counts, errors: errors.slice(0, 10) },
+        });
+      }
+    }
+    return { status: 'ok', ...summary, amounts };
   },
 );

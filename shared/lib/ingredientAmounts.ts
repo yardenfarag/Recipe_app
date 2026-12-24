@@ -1,7 +1,13 @@
 import { applyMeasurementSystem, isImperialWeight, type MeasurementSystem } from './convertMeasurement';
 import { roundForKitchen } from './kitchenRounding';
 import type { UnitSystem } from './unitSystem';
-import type { Ingredient, IngredientAmount } from '../types/recipe';
+import type { AmountGuess, Ingredient, IngredientAmount } from '../types/recipe';
+
+const TASTE_UNITS = /^(to taste|al gusto|au goût|nach Geschmack|לפי הטעם|по вкусу|حسب الذوق)$/i;
+
+export function isTasteUnit(unit: string): boolean {
+  return TASTE_UNITS.test(unit.trim());
+}
 
 export function isValidIngredientAmount(
   amount?: IngredientAmount | null,
@@ -25,15 +31,37 @@ export function readIngredientAmount(value: unknown): IngredientAmount | undefin
   return { quantity: record.quantity, unit: record.unit.trim() };
 }
 
+/** Reads a stored guess; undefined unless both sides are real amounts. */
+export function readAmountGuess(value: unknown): AmountGuess | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const metric = readIngredientAmount(record.metric);
+  const spoons = readIngredientAmount(record.spoons);
+  return metric && spoons && metric.quantity > 0 && spoons.quantity > 0 ? { metric, spoons } : undefined;
+}
+
+/** What amounts are read from. */
+export type AmountFields = Pick<Ingredient, 'quantity' | 'unit' | 'metric' | 'spoons' | 'guess'>;
+
+/** Pinch's guess for an ingredient the source gave no amount for (ADR 047); null when the source gave one. */
+export function guessedAmount(ingredient: AmountFields): AmountGuess | null {
+  const stated = [ingredient.quantity, ingredient.metric?.quantity, ingredient.spoons?.quantity].some((n) => (n ?? 0) > 0);
+  if (stated || isTasteUnit(ingredient.unit)) return null;
+  return readAmountGuess(ingredient.guess) ?? null;
+}
+
 /**
  * Amount to show for the grams/spoons toggle.
- * Prefers extracted dual amounts; falls back to unit conversion for older recipes.
+ * Prefers extracted dual amounts; falls back to unit conversion for older recipes. Where the source gave none, it is
+ * Pinch's guess, if there is one.
  */
 export function pickIngredientAmount(
-  ingredient: Pick<Ingredient, 'quantity' | 'unit' | 'metric' | 'spoons'>,
+  written: AmountFields,
   system: MeasurementSystem,
   units: UnitSystem = 'us',
 ): IngredientAmount {
+  const guess = guessedAmount(written);
+  const ingredient = guess ? { ...guess.spoons, ...guess } : written;
   if (system === 'metric' && isValidIngredientAmount(ingredient.metric)) {
     return ingredient.metric;
   }
@@ -58,7 +86,7 @@ export function pickIngredientAmount(
  */
 export function withSourceAmounts<T extends Ingredient>(
   translated: T[],
-  source: Pick<Ingredient, 'quantity' | 'metric' | 'spoons' | 'part'>[],
+  source: Pick<Ingredient, 'quantity' | 'metric' | 'spoons' | 'part' | 'guess'>[],
 ): T[] {
   if (translated.length !== source.length) return translated;
   return translated.map((ingredient, index) => {
@@ -68,12 +96,17 @@ export function withSourceAmounts<T extends Ingredient>(
     const metric = isValidIngredientAmount(ingredient.metric) ? ingredient.metric : original.metric;
     const spoons = isValidIngredientAmount(ingredient.spoons) ? ingredient.spoons : original.spoons;
     const part = ingredient.part ?? original.part;
-    if (metric === ingredient.metric && spoons === ingredient.spoons && part === ingredient.part) return ingredient;
+    // Always the recipe's own: a translation is saved without it, and guesses can come later.
+    const guess = original.guess ?? ingredient.guess;
+    if (metric === ingredient.metric && spoons === ingredient.spoons && part === ingredient.part && guess === ingredient.guess) {
+      return ingredient;
+    }
     return {
       ...ingredient,
       ...(part ? { part } : {}),
       ...(isValidIngredientAmount(metric) ? { metric } : {}),
       ...(isValidIngredientAmount(spoons) ? { spoons } : {}),
+      ...(guess ? { guess } : {}),
     };
   });
 }
@@ -90,6 +123,10 @@ function scaleOptionalAmount(
   return { quantity: scaleQuantity(amount.quantity, factor), unit: amount.unit };
 }
 
+function mapGuess(guess: AmountGuess | undefined, change: (amount: IngredientAmount) => IngredientAmount): { guess?: AmountGuess } {
+  return guess ? { guess: { metric: change(guess.metric), spoons: change(guess.spoons) } } : {};
+}
+
 /** Scales source + dual amounts together so the toggle stays consistent. */
 export function scaleIngredient<T extends Ingredient>(ingredient: T, factor: number): T {
   return {
@@ -97,6 +134,7 @@ export function scaleIngredient<T extends Ingredient>(ingredient: T, factor: num
     quantity: scaleQuantity(ingredient.quantity, factor),
     metric: scaleOptionalAmount(ingredient.metric, factor),
     spoons: scaleOptionalAmount(ingredient.spoons, factor),
+    ...mapGuess(ingredient.guess, (amount) => ({ quantity: scaleQuantity(amount.quantity, factor), unit: amount.unit })),
   };
 }
 
@@ -111,6 +149,10 @@ function roundIngredientForKitchen<T extends Ingredient>(ingredient: T): T {
     quantity: roundForKitchen(ingredient.quantity, ingredient.unit, ingredient.name),
     metric: roundAmountForKitchen(ingredient.metric, ingredient.name),
     spoons: roundAmountForKitchen(ingredient.spoons, ingredient.name),
+    ...mapGuess(ingredient.guess, (amount) => ({
+      quantity: roundForKitchen(amount.quantity, amount.unit, ingredient.name),
+      unit: amount.unit,
+    })),
   };
 }
 

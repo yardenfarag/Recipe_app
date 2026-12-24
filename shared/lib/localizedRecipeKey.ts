@@ -23,7 +23,7 @@ export function recipeTextKey(recipe: TextFields): string {
 
 /** The grams/spoons part of the ingredients, to know when merged amounts must refresh. */
 export function recipeAmountsKey(ingredients: Ingredient[] | undefined): string {
-  return JSON.stringify((ingredients ?? []).map((item) => [item.metric ?? null, item.spoons ?? null]));
+  return JSON.stringify((ingredients ?? []).map((item) => [item.metric ?? null, item.spoons ?? null, item.guess ?? null]));
 }
 
 /**
@@ -33,12 +33,13 @@ export function recipeAmountsKey(ingredients: Ingredient[] | undefined): string 
 export function withLiveAmounts(display: Ingredient[], live: Ingredient[] | undefined): Ingredient[] {
   if (!live || live.length !== display.length) return display;
   return display.map((item, index) => {
-    const { metric: _metric, spoons: _spoons, ...rest } = item;
+    const { metric: _metric, spoons: _spoons, guess: _guess, ...rest } = item;
     const source = live[index];
     return {
       ...rest,
       ...(source.metric ? { metric: source.metric } : {}),
       ...(source.spoons ? { spoons: source.spoons } : {}),
+      ...(source.guess ? { guess: source.guess } : {}),
     };
   });
 }

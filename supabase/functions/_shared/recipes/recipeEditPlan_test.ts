@@ -10,7 +10,7 @@ import { assert, assertEquals } from 'jsr:@std/assert@1';
 import {
   diffRecipeEdit,
   imageRecalc,
-  keepPartsUnknownToApp,
+  keepFieldsUnknownToApp,
   planRecipeEdit,
   type RecipeBeforeEdit,
   type RecipeEditPlanInput,
@@ -548,7 +548,7 @@ Deno.test('an edit from an app that has no headings keeps them', () => {
   const after = contentFrom(before);
   // The cook moved the stock to the top and added salt.
   after.ingredients = [after.ingredients[2], after.ingredients[0], after.ingredients[1], { name: 'salt', quantity: 1, unit: 'tsp' }];
-  const kept = keepPartsUnknownToApp(after, withHeadings, [2, 0, 1, null]);
+  const kept = keepFieldsUnknownToApp(after, withHeadings, [2, 0, 1, null]);
   assertEquals(partsIn(kept), ['For the stock', 'For the soup', 'For the soup', undefined]);
 });
 
@@ -556,7 +556,7 @@ Deno.test('an edit from an app with headings can change and clear them', () => {
   const after = contentFrom(withHeadings);
   after.ingredients[0].part = '';
   after.ingredients[1].part = 'Soup';
-  const kept = keepPartsUnknownToApp(after, withHeadings, [0, 1, 2]);
+  const kept = keepFieldsUnknownToApp(after, withHeadings, [0, 1, 2]);
   const stored = storedEditContent(kept);
   assertEquals(partsIn(stored), [undefined, 'Soup', 'For the stock']);
   assert(!('part' in stored.ingredients[0]));
@@ -568,4 +568,15 @@ Deno.test('a new heading on its own recalculates nothing', async () => {
   const diff = diffRecipeEdit(before, after, [1, 2, 3], [0, 1, 2]);
   assertEquals(diff.lines[0], 'Ingredient 1 heading: "" -> "For the soup"');
   assertEquals(await recalculated(edit((c) => (c.ingredients = after.ingredients))), []);
+});
+
+Deno.test('an edit from an app that knows no guesses keeps them, until the row gets an amount', () => {
+  const guess = { metric: { quantity: 180, unit: 'ml' }, spoons: { quantity: 0.75, unit: 'cup' } };
+  const stored = contentFrom(before);
+  stored.ingredients = stored.ingredients.map((item, index) => (index < 2 ? { name: item.name, quantity: 0, unit: '', guess } : item));
+  const after = contentFrom(stored);
+  after.ingredients = after.ingredients.map(({ guess: _guess, ...item }, index) => (index === 1 ? { ...item, quantity: 5, unit: 'g' } : item));
+  const kept = storedEditContent(keepFieldsUnknownToApp(after, stored, after.ingredients.map((_, index) => index)));
+  assertEquals(kept.ingredients[0].guess, guess);
+  assertEquals(kept.ingredients[1].quantity, 5);
 });

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Ingredient } from '../types/recipe';
 
-import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown } from './displayIngredientAmount';
+import {
+  displayIngredientAmount,
+  displayedAmountIsPinch,
+  ingredientAmountIsUnknown,
+  recipeHasGuessedAmounts,
+} from './displayIngredientAmount';
 import {
   pickIngredientAmount,
   readIngredientAmount,
@@ -152,5 +157,40 @@ describe('withSourceAmounts and headings', () => {
     expect(withSourceAmounts([translated], source)[0].part).toBe('For the dough');
     expect(withSourceAmounts([{ ...translated, part: 'לבצק' }], source)[0].part).toBe('לבצק');
     expect(withSourceAmounts([translated], [flour])[0]).not.toHaveProperty('part');
+  });
+});
+
+describe('an amount Pinch guessed (ADR 047)', () => {
+  const guess = { metric: { quantity: 180, unit: 'ml' }, spoons: { quantity: 0.75, unit: 'cup' } };
+  const guessed: Ingredient = { name: 'milk', quantity: 0, unit: '', guess };
+
+  it('shows with ≈ in either system, and is no longer unknown', () => {
+    expect(displayIngredientAmount(guessed, { system: 'metric' })).toBe('≈ 180 ml');
+    expect(displayIngredientAmount(guessed, { system: 'original' })).toMatch(/^≈ .*cup/);
+    expect(ingredientAmountIsUnknown(guessed, 'metric')).toBe(false);
+    expect(recipeHasGuessedAmounts([milk, guessed])).toBe(true);
+  });
+
+  it('never stands in for an amount from the source', () => {
+    const stated = { ...milk, guess };
+    expect(displayIngredientAmount(stated, { system: 'metric' })).toBe('240 ml');
+    expect(displayIngredientAmount({ ...guessed, unit: 'to taste' }, { system: 'metric' })).not.toContain('≈');
+    expect(recipeHasGuessedAmounts([stated, { ...guessed, unit: 'to taste' }])).toBe(false);
+  });
+
+  it('follows the servings, and the source stays blank', () => {
+    const [doubled] = scaleIngredients([guessed], 1, 2);
+    expect(displayIngredientAmount(doubled, { system: 'metric' })).toBe('≈ 360 ml');
+    expect(doubled.quantity).toBe(0);
+  });
+
+  it('goes onto a translation, which is saved without it', () => {
+    const [hebrew] = withSourceAmounts([{ name: 'חלב', quantity: 0, unit: '' }], [guessed]);
+    expect(hebrew).toMatchObject({ name: 'חלב', guess });
+  });
+
+  it('a broken guess shows as unknown', () => {
+    const broken = { ...guessed, guess: { metric: { quantity: 0, unit: 'g' } } } as unknown as Ingredient;
+    expect(displayIngredientAmount(broken, { system: 'metric' })).toBe('');
   });
 });

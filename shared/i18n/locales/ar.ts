@@ -749,6 +749,7 @@ export default {
     },
     "amountUnknown": "مش بالمصدر",
     "amountsUnknownHint": "بعض الكميات ما كانت بالمصدر — تركناها فاضية.",
+    "amountsGuessedHint": "علامة ≈ يعني الكمية ما كانت بالمصدر، وهذا تقدير Pinch. ذوقوا وعدّلوا وإنتو عم تطبخوا.",
     "kitchenAdapted": "معدّلة على طريقة طبخك",
     "kitchenAutoApplyFailedTitle": "ما قدرنا نعدّلها حسب مطبخك",
     "kitchenAutoApplyFailed": "وصفتك جاهزة. استخدم ريميكس على الوصفة إذا كنت ما زلت تريد هذه التغييرات.",

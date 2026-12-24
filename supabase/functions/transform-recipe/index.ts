@@ -5,6 +5,7 @@ import { type LlmUsageSnapshot, RECIPE_REMIX_LIMIT, REMIX_DAILY_LIMIT } from '..
 import { translateAdaptedRecipe } from '../_shared/recipes/enrich/recipeTranslationsOnSave.ts';
 import { remixInstructionIsRelated } from '../_shared/recipes/recipeVariant.ts';
 import { REMIX_DEADLINE_MS, type RemixTakePayload, runRemix } from '../_shared/recipes/remixTakes.ts';
+import { withGuessesFrom } from '../_shared/recipes/amountGuess.ts';
 import { MAX_TRANSFORM_BODY_BYTES, parseTransformRequest } from '../_shared/recipes/transformRequest.ts';
 import type { Db, Json } from '../_shared/core/supabaseAdmin.ts';
 
@@ -60,10 +61,18 @@ handler(
     if (kept) return kept;
     // PIN-206: with `stream`, each take is kept as it passes, so the app shows the first while the others are written.
     // The writes go one after another, and the whole answer only after the last of them.
+    // Ingredients a take kept keep Pinch's guess at their amount (ADR 047). New ones get theirs from the sweep.
+    const keepGuesses = (take: RemixTakePayload): RemixTakePayload => ({
+      ...take,
+      recipe: {
+        ...take.recipe,
+        ingredients: withGuessesFrom(take.recipe.ingredients, take.recipe.servings, { ingredients, servings }),
+      },
+    });
     let partialWrites: Promise<void> = Promise.resolve();
     const onTakes = input.stream && input.requestId
       ? (takes: RemixTakePayload[]) => {
-        partialWrites = partialWrites.then(() => keepPartialTakes(admin, user.id, input.requestId!, takes));
+        partialWrites = partialWrites.then(() => keepPartialTakes(admin, user.id, input.requestId!, takes.map(keepGuesses)));
       }
       : undefined;
     const keep = async (answer: Record<string, unknown>) => {
@@ -159,7 +168,8 @@ handler(
         tokensCharged: 0,
         metadata: runMetadata,
       });
-      const first = run.takes[0].recipe;
+      const takes = run.takes.map(keepGuesses);
+      const first = takes[0].recipe;
       if (kitchenAutoApply && input.translateTo) {
         // The app keeps the title and takes the adapted ingredients and steps, so this is the text it saves.
         const translating = translateAdaptedRecipe(
@@ -173,7 +183,7 @@ handler(
       if (input.takes === null) {
         return await keep({ status: 'ok', recipe: first, variant: variant ?? 'custom', tokens_charged: 0 });
       }
-      return await keep({ status: 'ok', variant: variant ?? 'custom', recipe: first, takes: run.takes, tokens_charged: 0 });
+      return await keep({ status: 'ok', variant: variant ?? 'custom', recipe: first, takes, tokens_charged: 0 });
     } catch (err) {
       console.error('transform-recipe error:', err);
       await refundAll();

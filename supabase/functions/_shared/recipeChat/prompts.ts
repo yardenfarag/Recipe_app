@@ -126,7 +126,11 @@ function recipeLines(recipe: ChatRecipe, servings: number | null): string[] {
     }
     const written = [amount(ingredient.quantity), ingredient.unit, ingredient.name].filter(Boolean).join(' ');
     const metric = ingredient.metric && ingredient.metric.unit !== ingredient.unit ? ` (${amount(ingredient.metric.quantity)} ${ingredient.metric.unit})` : '';
-    lines.push(`- ${written}${metric}`);
+    // The cook sees it as "≈ 180 ml", marked as Pinch's guess.
+    const guess = ingredient.guess
+      ? ` (the recipe gives no amount; Pinch's guess, shown to the cook as "≈": about ${[amount(ingredient.guess.quantity), ingredient.guess.unit].filter(Boolean).join(' ')})`
+      : '';
+    lines.push(`- ${written}${metric}${guess}`);
   }
   lines.push('Steps:');
   recipe.steps.forEach((step, index) => lines.push(`${index + 1}. ${step}`));

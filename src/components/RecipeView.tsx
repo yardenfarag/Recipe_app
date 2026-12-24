@@ -120,7 +120,7 @@ import { isRtlAppLanguage } from '@shared/lib/appLanguages';
 import { askConfirm, showNotice } from '@/lib/dialog';
 import { clearExtractionRequestId } from '@/lib/extractionRequestId';
 import { resolveCulinaryLanguage } from '@shared/lib/culinaryUnits';
-import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
+import { displayIngredientAmount, displayedAmountIsPinch, ingredientAmountIsUnknown, recipeHasGuessedAmounts, recipeHasUnknownAmounts } from '@shared/lib/displayIngredientAmount';
 import { cookCountAfter, cookCountOf } from '@shared/lib/cooks';
 import { isOwnVersion } from '@shared/lib/ownVersion';
 import { isChatLanguage, recipeRefKey, type RecipeRef } from '@shared/lib/recipeChat/types';
@@ -1805,6 +1805,11 @@ export function RecipeView({
         updatingLabel={updatingLabel}
         reveal={revealProgress}
       />
+      {recipeHasGuessedAmounts(scaledIngredients) ? (
+        <Text variant="caption" tone="muted">
+          {t('recipe.amountsGuessedHint')}
+        </Text>
+      ) : null}
       {hasUnknownAmounts && recipeHasSource(recipe) ? (
         <Text variant="caption" tone="muted">
           {t('recipe.amountsUnknownHint')}

@@ -8,7 +8,7 @@ import { keepMixedNumbers } from '../bidi';
 import type { MeasurementSystem } from '../convertMeasurement';
 import { canonicalUnitKey, isCountUnit, type CulinaryUnitLanguage } from '../culinaryUnits';
 import { displayIngredientAmount } from '../displayIngredientAmount';
-import { isValidIngredientAmount, pickIngredientAmount } from '../ingredientAmounts';
+import { guessedAmount, isValidIngredientAmount, pickIngredientAmount } from '../ingredientAmounts';
 import { roundForKitchen } from '../kitchenRounding';
 import { foodWords, homeCovers } from '../pantry';
 import { SHOPPING_AISLE_ORDER, shoppingAisleForName, type ShoppingAisle } from '../shoppingAisles';
@@ -109,10 +109,11 @@ export function eventShopping(
       if (!key || WATER.has(key) || WATER.has(sameFood(own))) return;
       const draft = drafts.get(key) ?? { name, own, rows: [], dishes: [], recipeIds: new Set(), names: new Set() };
       const amount = pickIngredientAmount(ingredient, options.system, options.units);
+      const metric = guessedAmount(ingredient)?.metric ?? ingredient.metric;
       const scale = (one: IngredientAmount): IngredientAmount => ({ quantity: one.quantity * dish.times, unit: one.unit });
       draft.rows.push({
         amount: scale(Number.isFinite(amount.quantity) ? amount : { quantity: 0, unit: amount.unit }),
-        metric: isValidIngredientAmount(ingredient.metric) && ingredient.metric.quantity > 0 ? scale(ingredient.metric) : null,
+        metric: isValidIngredientAmount(metric) && metric.quantity > 0 ? scale(metric) : null,
       });
       // The plainest name: "Garlic", not "Garlic cloves, minced".
       if (name.length < draft.name.length) Object.assign(draft, { name, own });

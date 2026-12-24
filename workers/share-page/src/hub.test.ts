@@ -355,3 +355,26 @@ describe('IndexNow', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('updated_at=gte.2026-11-18T04:17:00.000Z');
   });
 });
+
+describe('amounts Pinch guessed (ADR 047)', () => {
+  const guess = { metric: { quantity: 2, unit: 'g' }, spoons: { quantity: 0.25, unit: 'tsp' } };
+  const [cornmeal, honey, salt] = card.ingredients as object[];
+  const guessed: HubRecipe = { ...translated, ingredients: [cornmeal, honey, { ...salt, guess }] };
+
+  it('shows them with ≈ and a note, and keeps them out of the data for search engines', () => {
+    const html = renderHubPage({ ...guessed, translation: undefined }, 'en', true);
+    expect(html).toContain('<bdi dir="ltr">≈ 2</bdi></span><span class="name" dir="auto">g salt</span>');
+    expect(html).toContain('this is Pinch’s guess');
+    expect(html).toContain('"recipeIngredient":["200 g cornmeal","⅓ cup honey","salt"]');
+  });
+
+  it('shows them on a translated page, in its units', () => {
+    const html = renderHubPage(guessed, 'he', true);
+    expect(html).toMatch(/≈ 2<\/bdi><\/span><span class="name" dir="auto">[^<a-z]+מלח<\/span>/);
+    expect(html).toContain('הניחוש של Pinch');
+  });
+
+  it('has no note without a guess', () => {
+    expect(renderHubPage(card, 'en', true)).not.toContain('class="guessed"');
+  });
+});

@@ -701,6 +701,7 @@ export default {
     },
     "amountUnknown": "not in the source",
     "amountsUnknownHint": "Some amounts weren’t in the source — we left them blank.",
+    "amountsGuessedHint": "“≈” means the source gave no amount, so this is Pinch’s guess. Taste and adjust as you cook.",
     "kitchenAdapted": "Adapted to how you cook",
     "kitchenAutoApplyFailedTitle": "Couldn't adapt it to your kitchen",
     "kitchenAutoApplyFailed": "Your recipe is ready. Use Remix on the recipe if you still want those changes.",

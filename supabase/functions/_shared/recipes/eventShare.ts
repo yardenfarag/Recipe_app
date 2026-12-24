@@ -1,6 +1,7 @@
 /** The menu behind an event's link (PIN-223). Only what the guests may see leaves this module. */
 import { HttpError } from '../core/httpError.ts';
 import type { Db } from '../core/supabaseAdmin.ts';
+import { withGuessesByRow } from './amountGuess.ts';
 import { menuNotFound } from './eventShareRequest.ts';
 import { publicSnapshot, snapshotFromRecipe } from './recipeShareSnapshot.ts';
 
@@ -86,7 +87,7 @@ function collect(rows: unknown, translations: unknown, idColumn: string): Recipe
 function asTheHostSees(row: Row, title: string, translations: Translation[] | undefined): Row {
   const seen = row.title === title ? undefined : translations?.find((one) => one.title === title);
   return seen
-    ? { ...row, title: seen.title, ingredients: seen.ingredients, instructions: seen.instructions, source_language: seen.language_code }
+    ? { ...row, title: seen.title, ingredients: withGuessesByRow(seen.ingredients, row.ingredients), instructions: seen.instructions, source_language: seen.language_code }
     : row;
 }
 

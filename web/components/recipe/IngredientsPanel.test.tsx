@@ -337,3 +337,18 @@ describe("IngredientsPanel with recipe actions", () => {
     expect(screen.getByTestId("amounts-updating").textContent).toBe("Amount: Updating…");
   });
 });
+
+describe("amounts Pinch guessed", () => {
+  const milk = ing("milk", 0, "", { guess: { metric: { quantity: 180, unit: "ml" }, spoons: { quantity: 0.75, unit: "cup" } } });
+
+  it("shows them with ≈ and says what it means", () => {
+    renderPanel({ display: makeDisplay({ ingredients: [milk] }), system: "metric" });
+    expect(rowCells()).toEqual([["≈ 180 ml", "milk"]]);
+    expect(screen.getByTestId("amounts-guessed").textContent).toContain("Pinch’s guess");
+  });
+
+  it("says nothing when every amount is the source's", () => {
+    renderPanel();
+    expect(screen.queryByTestId("amounts-guessed")).toBeNull();
+  });
+});

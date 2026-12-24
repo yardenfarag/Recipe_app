@@ -23,6 +23,14 @@ Each step skips work that's already on disk. Pass `--force` to redo it. A full r
 
 `EVAL_SET=reasoning` swaps the photo, video and invent model lists for the reasoning sweep in `models.ts` (each production model at `@low`, `@medium`, `@high`). `run`, `judge` and `report` then cover only those tasks, rankings are saved as `<case>.<judge>.reasoning.rank.json`, the report goes to `results/summary-reasoning.md`, and invent cases marked `"sets": ["reasoning"]` in `cases/invent.json` (14 more food photos) join in. The bake-off files stay as they are. Findings: `results/reasoning-2026-12-07.md`.
 
+## Missing amounts (ADR 047)
+
+```bash
+npx deno run -A --no-lock --env-file=.env --config supabase/functions/deno.json eval/amounts.ts openai/gpt-6-luna
+```
+
+Hides every amount of 24 public Hub recipes, lets the model guess them, and compares grams and ml with the source's. Reads the Hub with the public key. Under a minute; $0.006 on Luna, $0.06 on Terra.
+
 ## Appliances (PIN-26)
 
 ```bash

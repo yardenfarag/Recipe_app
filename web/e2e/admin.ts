@@ -1,3 +1,4 @@
+import type { AmountGuess } from "@shared/types/recipe";
 import { localSupabase } from "./env.mjs";
 import { TEST_USER } from "./testUser";
 
@@ -66,7 +67,7 @@ export type SeedRecipe = {
   calories?: number;
   /** PIN-80: grams for all servings. */
   nutrition?: { protein_g: number; carbs_g: number; fat_g: number };
-  ingredients?: { name: string; quantity: number; unit: string; metric?: { quantity: number; unit: string }; spoons?: { quantity: number; unit: string } }[];
+  ingredients?: { name: string; quantity: number; unit: string; metric?: { quantity: number; unit: string }; spoons?: { quantity: number; unit: string }; guess?: AmountGuess }[];
   instructions?: { step: number; text: string }[];
   source_language?: string;
   extraction_status?: "full" | "partial";

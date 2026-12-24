@@ -713,6 +713,7 @@ export default {
     },
     "amountUnknown": "לא היה במקור",
     "amountsUnknownHint": "חלק מהכמויות לא היו במקור — השארנו אותן ריקות.",
+    "amountsGuessedHint": "הסימן ≈ אומר שלא הייתה כמות במקור, אז זה הניחוש של Pinch. טעמו והתאימו תוך כדי בישול.",
     "kitchenAdapted": "הותאם לאיך שאתם מבשלים",
     "kitchenAutoApplyFailedTitle": "לא הצלחנו להתאים את המתכון למטבח שלכם",
     "kitchenAutoApplyFailed": "המתכון מוכן. אם עדיין רוצים את השינויים, אפשר להשתמש ברימיקס במתכון.",

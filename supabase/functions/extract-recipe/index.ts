@@ -99,6 +99,8 @@ import {
   reserveSignedInExtract,
 } from '../_shared/core/quotas.ts';
 import { appliancesForRecipe } from '../_shared/recipes/enrich/recipeAppliances.ts';
+import { type AmountGuess, blankAmountRows } from '../_shared/recipes/amountGuess.ts';
+import { guessAmounts, withGuesses } from '../_shared/recipes/enrich/guessAmounts.ts';
 import {
   type EstimatePatch,
   estimateMissing,
@@ -1043,10 +1045,37 @@ async function extractRecipe(
               metadata: { parts_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
             };
           });
+    // An amount for what the source gave none for, marked as Pinch's guess (ADR 047). After the headings, which can
+    // reorder the rows, and after the servings when those are being estimated: a guess is for the servings. Out of time
+    // or a failed call, and fill-recipe-estimates guesses them in the saved recipe and the Hub card later.
+    const guessingAmounts = (async (): Promise<{ guesses: Map<number, AmountGuess>; metadata: Record<string, unknown> }> => {
+      const none = new Map<number, AmountGuess>();
+      if (isPartial || blankAmountRows(llmRecipe.ingredients).length === 0 || petsNamedInTreat(llmRecipe)) {
+        return { guesses: none, metadata: {} };
+      }
+      const { ingredients } = await workingOutParts;
+      let servings = llmRecipe.servings;
+      if (missingEstimateFields.includes('servings')) {
+        const { patch, metadata } = await estimating;
+        if (!('estimates_filled' in metadata)) return { guesses: none, metadata: { amounts_skipped: 'no_servings' } };
+        servings = patch.servings ?? servings;
+      }
+      const msLeft = deadlineAt - Date.now() - 3_000;
+      if (msLeft < MIN_APPLIANCES_MS) return { guesses: none, metadata: { amounts_skipped: 'out_of_time' } };
+      const { guesses, usage } = await guessAmounts({ ...llmRecipe, servings, ingredients }, { timeoutMs: Math.min(20_000, msLeft) });
+      if (usage) usages.push(usage);
+      return { guesses, metadata: { amounts_guessed: guesses.size } };
+    })().catch((error) => {
+      console.warn('[extract-recipe] amount guesses failed', error);
+      return {
+        guesses: new Map<number, AmountGuess>(),
+        metadata: { amounts_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
+      };
+    });
     // Does it make sense (PIN-231)? Runs next to the calls below, and nothing waits for it: notes found by the time the
     // answer goes out go with it, later ones are put on the saved recipe.
     const checking = isPartial ? null : startRecipeCheck(llmRecipe);
-    const [{ appliances, metadata: applianceMetadata }, estimates, withHeadings] = await timer.time('enrich_ms', () =>
+    const [{ appliances, metadata: applianceMetadata }, estimates, withHeadings, amounts] = await timer.time('enrich_ms', () =>
       Promise.all([
         isPartial
           ? { appliances: null, metadata: {} }
@@ -1057,6 +1086,7 @@ async function extractRecipe(
             }),
         estimating,
         workingOutParts,
+        guessingAmounts,
       ]));
     const estimatedFields: string[] = patchedFields(estimates.patch);
 
@@ -1079,7 +1109,7 @@ async function extractRecipe(
       ...(imageGenerated ? { image_generated: true } : {}),
       source_video_url: sourceVideoUrl,
       ai_label: meta?.aiLabel ?? null,
-      ingredients: withHeadings.ingredients,
+      ingredients: withGuesses(withHeadings.ingredients, amounts.guesses),
       instructions: llmRecipe.instructions,
       servings: llmRecipe.servings > 0 ? llmRecipe.servings : 1,
       pieces: piecesOf(llmRecipe),
@@ -1266,6 +1296,7 @@ async function extractRecipe(
         ...applianceMetadata,
         ...estimates.metadata,
         ...withHeadings.metadata,
+        ...amounts.metadata,
         ...coverMetadata,
         ...readMetadata,
         ...timer.metadata(),
