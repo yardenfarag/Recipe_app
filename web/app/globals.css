@@ -350,6 +350,49 @@
   }
 }
 
+/* A recipe card's photo grows into the recipe's page, and shrinks back (components/recipes/GrowingPhoto.tsx, PIN-196).
+   The two photos are cropped differently, so each fills the moving frame as object-cover does, and they cross over.
+   Browsers without view transitions just open the page. */
+::view-transition {
+  /* A click during the animation reaches the page. */
+  pointer-events: none;
+  /* React shrinks this layer to nothing once the page behind is in place. In a right-to-left page that would put it at
+     the right edge, with the photo off the screen, so it is held at the left. */
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  height: 100%;
+}
+::view-transition-group(.recipe-photo) {
+  overflow: clip;
+  border-radius: 26px;
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(.recipe-photo),
+::view-transition-new(.recipe-photo) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 200ms;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(recipe-details),
+::view-transition-new(recipe-details) {
+  animation-duration: 180ms;
+}
+/* Going back, the recipe is out of the way before the photo lands. */
+::view-transition-old(recipe-details) {
+  animation-duration: 90ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* A plain crossfade: nothing moves or changes size. */
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

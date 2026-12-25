@@ -10,8 +10,11 @@ import type { MealPlanEntry, PlanMeal } from "@shared/types/mealPlan";
 import type { Recipe } from "@shared/types/recipe";
 
 import { CookieMark } from "@/components/CookieMark";
+import { CardPhoto } from "@/components/recipes/GrowingPhoto";
 import { IconButton } from "@/components/ui/IconButton";
+import { usePhotoLoaded } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
+import { openPhoto } from "@/lib/recipe/openedPhoto";
 
 const menuItemClass =
   "relative flex h-10 cursor-pointer select-none items-center gap-3 rounded-xl px-3 text-[15px] text-text outline-none pointer-coarse:h-11 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-element";
@@ -42,6 +45,8 @@ export function MealCard(props: MealCardProps) {
   const { t } = useTranslation();
   const { entry, recipe, meal, layout } = props;
   const mealName = t(`plan.meals.${meal}`);
+  const cover = recipe ? recipeCover(recipe).url : undefined;
+  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(cover);
 
   if (!entry && props.readOnly) {
     // A day that has passed with nothing planned: a quiet gap, not a call to action.
@@ -77,26 +82,29 @@ export function MealCard(props: MealCardProps) {
   const cooked = entry.cookedAt != null;
   const title = recipe ? recipe.display_title?.trim() || recipe.title : "…";
   const minutes = recipe?.estimated_time_minutes;
-  const cover = recipe ? recipeCover(recipe).url : undefined;
   const editable = !props.readOnly && !cooked;
 
+  const card = `plan.meal ${entry.id} ${layout}`;
+  const open = () => openPhoto({ card, id: entry.recipeId, src: photoLoaded ? (cover ?? null) : null });
   const photo = (
-    <span
-      className={cn(
-        "relative block shrink-0 overflow-hidden bg-element",
-        layout === "week" ? "aspect-[16/10] w-full" : "h-20 w-20 rounded-2xl",
-        (cooked || leftover) && "opacity-55",
-      )}
-    >
-      {cover ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-      ) : (
-        <span className="grid h-full w-full place-items-center text-primary-text">
-          <CookieMark size={22} />
-        </span>
-      )}
-    </span>
+    <CardPhoto card={card}>
+      <span
+        className={cn(
+          "relative block shrink-0 overflow-hidden bg-element",
+          layout === "week" ? "aspect-[16/10] w-full" : "h-20 w-20 rounded-2xl",
+          (cooked || leftover) && "opacity-55",
+        )}
+      >
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img ref={photoRef} src={cover} alt="" onLoad={onPhotoLoad} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+        ) : (
+          <span className="grid h-full w-full place-items-center text-primary-text">
+            <CookieMark size={22} />
+          </span>
+        )}
+      </span>
+    </CardPhoto>
   );
 
   return (
@@ -108,7 +116,7 @@ export function MealCard(props: MealCardProps) {
         props.tonight ? "border-2 border-primary" : leftover ? "border-[1.5px] border-dashed border-border bg-element/40" : "border border-border",
       )}
     >
-      {layout === "week" ? photo : <Link href={`/recipe/${entry.recipeId}`} data-track="plan.meal.open_photo" tabIndex={-1} aria-hidden>{photo}</Link>}
+      {layout === "week" ? photo : <Link href={`/recipe/${entry.recipeId}`} data-track="plan.meal.open_photo" onClick={open} tabIndex={-1} aria-hidden>{photo}</Link>}
 
       <div className={cn("flex min-w-0 flex-1 flex-col gap-1", layout === "week" ? "p-2.5 pt-2" : "pe-24")}>
         {layout === "row" ? <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">{mealName}</span> : null}
@@ -116,6 +124,7 @@ export function MealCard(props: MealCardProps) {
         <Link
           href={`/recipe/${entry.recipeId}`}
           data-track="plan.meal.open"
+          onClick={open}
           className={cn("line-clamp-2 text-[13.5px] leading-snug font-semibold text-text hover:underline", cooked && "text-muted")}
         >
           {title}
@@ -177,7 +186,7 @@ export function MealCard(props: MealCardProps) {
             <Menu.Portal>
               <Menu.Content align="end" sideOffset={6} className="z-50 min-w-48 rounded-2xl border border-border bg-surface p-1.5 shadow-lift">
                 <Menu.Item asChild className={menuItemClass}>
-                  <Link href={`/recipe/${entry.recipeId}`} data-track="plan.meal.menu_open">
+                  <Link href={`/recipe/${entry.recipeId}`} data-track="plan.meal.menu_open" onClick={open}>
                     {t("plan.actions.open")}
                   </Link>
                 </Menu.Item>

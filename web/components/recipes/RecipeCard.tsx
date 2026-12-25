@@ -15,9 +15,11 @@ import type { Recipe } from "@shared/types/recipe";
 
 import { CookieMark } from "@/components/CookieMark";
 import { AiImageMark } from "@/components/recipes/AiImageMark";
+import { CardPhoto } from "@/components/recipes/GrowingPhoto";
 import { RecipeActionsMenu, type RecipeActions } from "@/components/recipes/RecipeActionsMenu";
 import { usePhotoLoaded } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
+import { openPhoto, useIsOpenedCard } from "@/lib/recipe/openedPhoto";
 
 export type RecipeCardProps = {
   recipe: Recipe;
@@ -190,9 +192,14 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
     />
   ) : null;
 
+  const page = href ?? `/recipe/${recipe.id}`;
+  const card = `${trackId} ${page}`;
+  // Coming back, its photo has to be drawn at once for the animation to land on it, not a frame later.
+  const isOpened = useIsOpenedCard(card);
   const link = (
     <Link
-      href={href ?? `/recipe/${recipe.id}`}
+      href={page}
+      onClick={() => openPhoto({ card, id: recipe.id, src: hasPicture && photoLoaded ? (cover.url ?? null) : null })}
       data-track={`${trackId}.open`}
       className={cn(
         "rounded-md outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']",
@@ -239,13 +246,15 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
         className={cn(
           "group relative isolate flex h-full min-h-[92px] items-center gap-1 rounded-[22px] border border-border bg-surface p-2.5 pe-1 transition-colors hover:bg-element/60",
           // The browser skips painting rows that are off screen, which keeps a library of hundreds smooth.
-          "[content-visibility:auto] [contain-intrinsic-size:auto_92px]",
+          isOpened ? undefined : "[content-visibility:auto] [contain-intrinsic-size:auto_92px]",
         )}
       >
-        <div className="relative h-18 w-18 shrink-0 overflow-hidden rounded-2xl bg-element">
-          {picture}
-          {aiMark}
-        </div>
+        <CardPhoto card={card}>
+          <div className="relative h-18 w-18 shrink-0 overflow-hidden rounded-2xl bg-element">
+            {picture}
+            {aiMark}
+          </div>
+        </CardPhoto>
         <div className="flex min-w-0 flex-1 flex-col gap-1 ps-2.5">
           <h3 className="line-clamp-2 text-base leading-snug font-bold text-text">{link}</h3>
           {time || ownMark ? (
@@ -265,44 +274,47 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
 
   const corner = heart ?? saveButton;
   const marks = treat ? ownMark : (flagMark ?? ownMark);
+  // The whole card moves, not only its photo, so its words and heart don't pop in when it lands.
   return (
-    <article
-      style={{ aspectRatio: CARD.ratio }}
-      className={cn(
-        "group relative isolate flex flex-col justify-end overflow-hidden rounded-[26px] bg-scrim text-on-scrim",
-        "outline-primary has-[h3_a:focus-visible]:outline-3 has-[h3_a:focus-visible]:outline-offset-2",
-        "[content-visibility:auto] [contain-intrinsic-size:auto_260px]",
-      )}
-    >
-      <div className="absolute inset-x-0 top-0 -z-20 overflow-hidden" style={{ height: `${CARD.photo * 100}%` }}>
-        {picture}
-      </div>
-      {/* Behind the heart and the marks, so they show on a pale photo. */}
-      {hasPicture ? <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-19 bg-linear-to-b from-scrim/50 via-scrim/20 to-transparent" /> : null}
-      {aiMark}
-      {marks ? (
-        <div className={cn("pointer-events-none absolute top-3", aiMark ? "start-11" : "start-3", corner ? "end-12" : "end-3")}>{marks}</div>
-      ) : null}
-      {corner}
-      {/*
-        The words lie on the shade by sharing its grid cell. Nothing around the link may be positioned: the link
-        stretches to its nearest positioned parent, which has to be the card, or the photo stops being clickable.
-      */}
-      <div className="grid">
-        <PhotoShade url={hasPicture && photoLoaded ? (cover.url ?? null) : null} />
-        <div className="col-start-1 row-start-1 min-w-0 px-3.5 pt-22 pb-1">
-          <h3 title={title} className="line-clamp-2 text-base leading-5 font-semibold [overflow-wrap:anywhere] rtl:leading-[22px] md:text-[17px] md:leading-[22px]">
-            {link}
-          </h3>
-          <p className="flex h-9 items-center pe-8 text-[13px] font-medium text-on-scrim-muted">
-            <span className="truncate">{time}</span>
-          </p>
+    <CardPhoto card={card}>
+      <article
+        style={{ aspectRatio: CARD.ratio }}
+        className={cn(
+          "group relative isolate flex flex-col justify-end overflow-hidden rounded-[26px] bg-scrim text-on-scrim",
+          "outline-primary has-[h3_a:focus-visible]:outline-3 has-[h3_a:focus-visible]:outline-offset-2",
+          isOpened ? undefined : "[content-visibility:auto] [contain-intrinsic-size:auto_260px]",
+        )}
+      >
+        <div className="absolute inset-x-0 top-0 -z-20 overflow-hidden" style={{ height: `${CARD.photo * 100}%` }}>
+          {picture}
         </div>
-      </div>
-      {more ? <div className="absolute end-0 bottom-0">{more}</div> : null}
-      {/* Keeps a dark card apart from a dark page. */}
-      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[26px] border border-on-scrim/10" />
-    </article>
+        {/* Behind the heart and the marks, so they show on a pale photo. */}
+        {hasPicture ? <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-19 bg-linear-to-b from-scrim/50 via-scrim/20 to-transparent" /> : null}
+        {aiMark}
+        {marks ? (
+          <div className={cn("pointer-events-none absolute top-3", aiMark ? "start-11" : "start-3", corner ? "end-12" : "end-3")}>{marks}</div>
+        ) : null}
+        {corner}
+        {/*
+          The words lie on the shade by sharing its grid cell. Nothing around the link may be positioned: the link
+          stretches to its nearest positioned parent, which has to be the card, or the photo stops being clickable.
+        */}
+        <div className="grid">
+          <PhotoShade url={hasPicture && photoLoaded ? (cover.url ?? null) : null} />
+          <div className="col-start-1 row-start-1 min-w-0 px-3.5 pt-22 pb-1">
+            <h3 title={title} className="line-clamp-2 text-base leading-5 font-semibold [overflow-wrap:anywhere] rtl:leading-[22px] md:text-[17px] md:leading-[22px]">
+              {link}
+            </h3>
+            <p className="flex h-9 items-center pe-8 text-[13px] font-medium text-on-scrim-muted">
+              <span className="truncate">{time}</span>
+            </p>
+          </div>
+        </div>
+        {more ? <div className="absolute end-0 bottom-0">{more}</div> : null}
+        {/* Keeps a dark card apart from a dark page. */}
+        <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[26px] border border-on-scrim/10" />
+      </article>
+    </CardPhoto>
   );
 }
 

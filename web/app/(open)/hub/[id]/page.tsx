@@ -22,6 +22,7 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { lastHubHref, lastTreatsHref } from "@/lib/hub/hubAddress";
 import { useHubRecipe } from "@/lib/hub/useHubRecipe";
+import { useOpenedPhoto } from "@/lib/recipe/openedPhoto";
 import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
 
 /** On a phone the button takes the whole row and may wrap: "Добавить в библиотеку" is wider than a 360 px screen allows. */
@@ -43,6 +44,7 @@ export default function HubRecipePage() {
   const signInHere = useSignInHere();
   const { id } = useParams<{ id: string }>();
   const state = useHubRecipe(id ?? "");
+  const opened = useOpenedPhoto(id);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   // Back to the list as it was left, filters and all. Signed-in pages render only in the browser.
@@ -69,7 +71,7 @@ export default function HubRecipePage() {
   // A guest who pressed "Add to library" signed in and came back: add it now.
   const { pending: savingAfterSignIn } = useSaveAfterSignIn({ ready, save: () => void add() });
 
-  if (state.status === "loading") return <RecipeSkeleton />;
+  if (state.status === "loading") return <RecipeSkeleton opened={opened} />;
   if (state.status === "missing") {
     return (
       <EmptyState

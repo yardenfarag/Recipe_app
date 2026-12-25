@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/components/ui/Dialog";
 import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { recipeChanges } from "@/lib/library/recipeChanges";
+import { useOpenedPhoto } from "@/lib/recipe/openedPhoto";
 import { useRecipe } from "@/lib/recipe/useRecipe";
 
 /**
@@ -32,6 +33,7 @@ export default function RecipePage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const state = useRecipe(id);
+  const opened = useOpenedPhoto(id);
   const display = state.status === "ready" ? state.display : null;
 
   usePageTitle(display?.title ?? (state.status === "missing" ? t("library.recipeNotFound") : t("tabs.library")));
@@ -42,7 +44,7 @@ export default function RecipePage() {
     </Link>
   );
 
-  if (state.status === "loading") return <RecipeSkeleton immersive />;
+  if (state.status === "loading") return <RecipeSkeleton immersive opened={opened} />;
   if (state.status === "missing") return <EmptyState icon={<SearchX aria-hidden />} title={t("library.recipeNotFound")} action={backToLibrary("primary")} />;
   if (state.status === "error" || !display) {
     return <ErrorState title={t("recipe.loadFailedTitle")} trackId="recipe.load_error" onRetry={state.reload} second={backToLibrary("ghost")} />;

@@ -4,10 +4,12 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
+import { PagePhoto } from "@/components/recipes/GrowingPhoto";
 import { iconButtonClasses } from "@/components/ui/IconButton";
 import { Skeleton, SkeletonGroup } from "@/components/ui/Skeleton";
-import { Tile } from "@/components/ui/Tile";
+import { PhotoTile, Tile } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
+import type { OpenedPhoto } from "@/lib/recipe/openedPhoto";
 
 /**
  * The outlines the pages show while they load (PIN-198). Each one has the shape of its page, so nothing jumps when
@@ -40,11 +42,16 @@ export function RecipeCardsSkeleton({ layout, label, className }: { layout: "gri
 /**
  * A recipe's page: the photo, the name with its facts, then the ingredients beside the steps. `immersive` is the
  * saved recipe's page, which on a phone has no app bars, so its way back to the Library is here from the start.
+ * `opened`: the photo of the card that was tapped, which is here from the start too (PIN-196).
  */
-export function RecipeSkeleton({ immersive = false, label }: { immersive?: boolean; label?: string }) {
+export function RecipeSkeleton({ immersive = false, label, opened = null }: { immersive?: boolean; label?: string; opened?: OpenedPhoto | null }) {
   const { t } = useTranslation();
+  const photoPlace = cn(
+    "h-[260px] rounded-tile md:h-[460px] md:flex-[7_1_520px]",
+    immersive && "max-md:-mx-4 max-md:-mt-5 max-md:h-[360px] max-md:rounded-none sm:max-md:-mx-6",
+  );
   return (
-    <div className="relative">
+    <div className={cn("relative", opened && !opened.src && "animate-[fade-in_180ms_ease-out]")}>
       {immersive ? (
         <Link
           href="/"
@@ -58,12 +65,9 @@ export function RecipeSkeleton({ immersive = false, label }: { immersive?: boole
       <SkeletonGroup label={label ?? t("a11y.loadingRecipe")} className="flex flex-col gap-5 md:gap-6">
         <Skeleton className={cn("h-11 w-36 rounded-btn", immersive && "max-md:hidden")} />
         <div className="flex flex-col gap-4 md:flex-row md:flex-wrap">
-          <Skeleton
-            className={cn(
-              "h-[260px] rounded-tile md:h-[460px] md:flex-[7_1_520px]",
-              immersive && "max-md:-mx-4 max-md:-mt-5 max-md:h-[360px] max-md:rounded-none sm:max-md:-mx-6",
-            )}
-          />
+          <PagePhoto opened={opened}>
+            {opened?.src ? <PhotoTile src={opened.src} shown priority fade="none" className={photoPlace} /> : <Skeleton className={photoPlace} />}
+          </PagePhoto>
           <Tile className="flex min-w-0 flex-col gap-4 p-5 md:flex-[5_1_380px] md:p-8">
             <Skeleton className="h-9 w-11/12 rounded-xl md:h-12" />
             <Skeleton className="h-9 w-3/5 rounded-xl md:h-12" />

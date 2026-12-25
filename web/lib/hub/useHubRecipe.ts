@@ -14,6 +14,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { RecipeDisplay } from "@/components/recipe/types";
 import "@/lib/hub/hubFitApp";
+import { showLoadedRecipe } from "@/lib/recipe/openedPhoto";
 import { buildRecipeDisplay } from "@/lib/recipe/recipeDisplay";
 
 export type HubRecipeState =
@@ -90,7 +91,7 @@ export function useHubRecipe(idOrSlug: string): HubRecipeState {
         next = { key, kind: "error" };
       }
     }
-    if (requestId.current === request) setLoaded(next);
+    if (requestId.current === request) showLoadedRecipe(key, () => setLoaded(next));
   }, [key, language, userId]);
 
   useEffect(() => {
