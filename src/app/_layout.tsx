@@ -139,6 +139,21 @@ function RootNavigator() {
               headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} />,
             }}
           />
+          {/* A collection someone shared, and a recipe in it (PIN-220): signed in or not. */}
+          <Stack.Screen
+            name="c/[token]/index"
+            options={{
+              title: t('nav.sharedCollection'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} />,
+            }}
+          />
+          <Stack.Screen
+            name="c/[token]/[recipeId]"
+            options={{
+              title: t('nav.sharedRecipe'),
+              headerLeft: (props) => <StackHeaderBackButton tintColor={props.tintColor} />,
+            }}
+          />
           <Stack.Screen
             name="hub/[id]"
             options={{

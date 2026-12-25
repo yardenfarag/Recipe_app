@@ -428,6 +428,7 @@ export default {
     "reasonOnboarding": "Tu cocina ya está lista. Crea una cuenta gratis para sacar tu primera receta. Comparte un enlace de TikTok, Instagram o YouTube y Pinch lo convierte en receta.",
     "reasonSave": "Crea una cuenta gratis para guardar esta receta y tener tus recetas en todos tus dispositivos.",
     "reasonSync": "Inicia sesión para tener las recetas en todos tus dispositivos.",
+    "reasonSharedCollection": "Crea una cuenta gratis para guardar estas recetas.",
     "reasonShared": "Crea una cuenta gratis para guardar esta receta compartida en tus recetas.",
     "reasonHub": "Crea una cuenta gratis para guardar recetas del Cooking Hub.",
     "reasonEdit": "Crea una cuenta gratis para editar tus recetas y escribir las tuyas.",
@@ -1601,6 +1602,7 @@ export default {
   "nav": {
     "recipe": "Receta",
     "preview": "Vista previa",
+    "sharedCollection": "Colección compartida",
     "sharedRecipe": "Receta compartida",
     "welcome": "Bienvenida",
     "resetPassword": "Cambiar contraseña",
@@ -2797,6 +2799,23 @@ export default {
     "save": "Guardar {{name}} en tus recetas",
     "openSaved": "{{name}} está en tus recetas. Ábrela",
     "saveFailed": "No se pudo guardar la receta. Inténtalo de nuevo."
+  },
+  "sharedCollection": {
+    "signUpToSave": "Inicia sesión o crea una cuenta gratis para guardarlas.",
+    "share": "Compartir colección",
+    "partial": "El enlace tiene las {{count}} recetas que añadiste al final, de {{total}}.",
+    "failed": "No se pudo compartir la colección. Inténtalo de nuevo.",
+    "empty": "Primero añade una receta a la colección.",
+    "sharedWithYou": "Han compartido esta colección contigo",
+    "own": "Esta es tu colección, tal como la ven quienes tienen el enlace. Compártela de nuevo para actualizarla.",
+    "saveAll": "Guardar todas",
+    "saveAllHint": "Se guardan en tus recetas, en su propia colección. Las que ya tienes no se guardan dos veces.",
+    "allSaved": "Guardadas en tus recetas",
+    "oneSaved": "Guardada en tus recetas",
+    "saveFailed": "No se pudieron guardar las recetas. Inténtalo de nuevo.",
+    "openOwn": "Abrir colección",
+    "goneBody": "Puede que quien te lo envió haya eliminado la colección. Pídele un enlace nuevo.",
+    "loadFailed": "No se pudo cargar la colección"
   },
   "cookMonth": {
     "thisMonth": "Este mes: {{meals}}",

@@ -157,3 +157,17 @@ export function captureShareLinkOpened(): void {
 export function captureShareSaveTapped(): void {
   capture('share_save_tapped', { at: 'app' satisfies SharedRecipePlace });
 }
+
+/** The link to a collection left Pinch, as far as the app can tell (PIN-220). */
+export function captureCollectionShared(outcome: 'shared' | 'copied'): void {
+  capture('collection_shared', { outcome });
+}
+
+/** A collection someone shared was opened here, straight from its link. */
+export function captureCollectionLinkOpened(): void {
+  capture('collection_link_opened', { at: 'app' satisfies SharedRecipePlace });
+}
+
+export function captureCollectionSaveTapped(what: 'all' | 'one'): void {
+  capture('collection_save_tapped', { at: 'app' satisfies SharedRecipePlace, what });
+}

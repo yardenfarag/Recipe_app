@@ -38,6 +38,7 @@ const REASON_SUBTITLES = {
   save_limit: "auth.reasonSave",
   sync: "auth.reasonSync",
   shared_recipe: "auth.reasonShared",
+  shared_collection: "auth.reasonSharedCollection",
   hub_recipe: "auth.reasonHub",
   edit: "auth.reasonEdit",
   // An invite link to a household (ADR 034): joining comes next.

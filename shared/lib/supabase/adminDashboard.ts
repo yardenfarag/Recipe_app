@@ -1,4 +1,4 @@
-import type { Dashboard, ShareSteps, UserDetail } from '../adminDashboard';
+import type { CollectionShareSteps, Dashboard, ShareSteps, UserDetail } from '../adminDashboard';
 import type { DashboardInsights } from '../adminHints';
 import type { UserFlowPage } from '../userFlow';
 import { supabase } from './client';
@@ -42,6 +42,17 @@ export async function fetchAdminShareSteps(days: number, includeAdmins: boolean)
   });
   if (error) throw error;
   return data as unknown as ShareSteps;
+}
+
+/** The same for shared collections (PIN-220). */
+export async function fetchAdminCollectionShareSteps(days: number, includeAdmins: boolean): Promise<CollectionShareSteps> {
+  const { data, error } = await supabase.rpc('admin_collection_share_steps', {
+    p_days: days,
+    p_tz: browserTimeZone(),
+    p_include_admins: includeAdmins,
+  });
+  if (error) throw error;
+  return data as unknown as CollectionShareSteps;
 }
 
 export async function fetchAdminUserDetail(userId: string): Promise<UserDetail> {

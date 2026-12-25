@@ -676,6 +676,17 @@ export function summarizeWebsiteVisitors(data: Pick<Dashboard, 'traffic' | 'web_
   };
 }
 
+/** How far shared collection links got, from admin_collection_share_steps (PIN-220). */
+export interface CollectionShareSteps {
+  shared: number;
+  opened: number;
+  opened_people: number;
+  save_tapped_people: number;
+  saved_people: number;
+  /** Recipes they didn't have before. */
+  recipes_added: number;
+}
+
 /** How far shared recipe links got, from admin_share_steps (PIN-219). The first four count taps, the rest people. */
 export interface ShareSteps {
   started: number;

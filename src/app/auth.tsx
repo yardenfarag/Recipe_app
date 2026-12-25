@@ -55,6 +55,7 @@ type AuthReason =
   | 'save_limit'
   | 'sync'
   | 'shared_recipe'
+  | 'shared_collection'
   | 'hub_recipe'
   | 'household_invite'
   | 'onboarding'
@@ -74,6 +75,7 @@ function parseReason(value: string | string[] | undefined): AuthReason {
     raw === 'save_limit' ||
     raw === 'sync' ||
     raw === 'shared_recipe' ||
+    raw === 'shared_collection' ||
     raw === 'hub_recipe' ||
     raw === 'household_invite' ||
     raw === 'onboarding' ||
@@ -422,6 +424,8 @@ export default function AuthScreen() {
           ? t('auth.reasonSync')
           :     reason === 'shared_recipe'
             ? t('auth.reasonShared')
+            : reason === 'shared_collection'
+            ? t('auth.reasonSharedCollection')
             : reason === 'hub_recipe'
               ? t('auth.reasonHub')
             : reason === 'household_invite'

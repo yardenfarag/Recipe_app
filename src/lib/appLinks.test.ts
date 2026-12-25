@@ -16,6 +16,11 @@ describe('appPathForWebLink', () => {
     expect(appPathForWebLink('https://pinch-app.io/r/c160897a0a21/?utm_source=x')).toBe('/hub/c160897a0a21');
   });
 
+  it('opens a shared collection, and a recipe in it', () => {
+    expect(appPathForWebLink('https://pinch-app.io/c/AbC_-123?utm=x')).toBe('/c/AbC_-123');
+    expect(appPathForWebLink('https://pinch-app.io/app/c/AbC_-123/1f0e-22')).toBe('/c/AbC_-123/1f0e-22');
+  });
+
   it('opens an event’s menu on its screen', () => {
     expect(appPathForWebLink('https://pinch-app.io/m/AbC_-123?x=1')).toBe('/m/AbC_-123');
   });

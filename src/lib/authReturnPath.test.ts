@@ -37,6 +37,9 @@ describe('saveAfterSignInPath', () => {
   it('asks the page to save once signed in', () => {
     expect(saveAfterSignInPath('s', ' token123 ')).toBe('/s/token123?save=1');
     expect(saveAfterSignInPath('hub', 'not a slug!')).toBeNull();
+    expect(saveAfterSignInPath('c', 'token123')).toBe('/c/token123?save=1');
+    expect(saveAfterSignInPath('c', 'token123', '1f0e-22')).toBe('/c/token123/1f0e-22?save=1');
+    expect(saveAfterSignInPath('c', 'token123', '../../settings')).toBeNull();
   });
 });
 
@@ -53,6 +56,8 @@ describe('isPublicRecipePath', () => {
     expect(isPublicRecipePath('/s/token123')).toBe(true);
     expect(isPublicRecipePath('/hub/abc')).toBe(true);
     expect(isPublicRecipePath('/m/token123')).toBe(true);
+    expect(isPublicRecipePath('/c/token123/1f0e-22')).toBe(true);
+    expect(isPublicRecipePath('/cookbook')).toBe(false);
     expect(isPublicRecipePath('/hub')).toBe(false);
     expect(isPublicRecipePath('/hub/treats')).toBe(false);
     expect(isPublicRecipePath('/settings')).toBe(false);

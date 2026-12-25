@@ -23,6 +23,8 @@ import {
 import { collectLibraryTags } from "@shared/lib/recipeTags";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
+import { shareAppInBrowser } from "@shared/lib/shareApp";
+import { CollectionShareError, shareCollection } from "@shared/lib/supabase/collectionShare";
 import { isCollectionNameTaken, isRecipeNameTaken } from "@shared/lib/uniqueNames";
 import type { Recipe } from "@shared/types/recipe";
 
@@ -48,6 +50,7 @@ import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
+import { captureCollectionShared } from "@/lib/analytics";
 import { useCollections } from "@/lib/library/useCollections";
 import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
@@ -318,6 +321,22 @@ export function LibraryScreen() {
     if (deleteTarget) recipeChanges.remove(deleteTarget.id).catch(failed(t("library.couldNotDelete")));
   }
 
+  async function shareCollectionLink(id: string) {
+    const collection = collections.find((c) => c.id === id);
+    if (!collection) return;
+    if (collection.recipeIds.length === 0) return showToast(t("sharedCollection.empty"), "error");
+    try {
+      const { count, total, url } = await shareCollection(id);
+      const outcome = await shareAppInBrowser({ title: collection.name, message: "", url });
+      if (outcome === "dismissed") return;
+      captureCollectionShared(outcome);
+      const partial = count < total ? t("sharedCollection.partial", { count, total }) : null;
+      if (outcome === "copied" || partial) showToast([outcome === "copied" ? t("recipe.linkCopied") : null, partial].filter(Boolean).join(". "));
+    } catch (caught) {
+      showToast(t(caught instanceof CollectionShareError && caught.code === "collection_empty" ? "sharedCollection.empty" : "sharedCollection.failed"), "error");
+    }
+  }
+
   function deleteSelectedCollection() {
     if (!deleteCollectionId) return;
     if (selectedCollectionId === deleteCollectionId) setSelectedCollectionId(null);
@@ -385,6 +404,7 @@ export function LibraryScreen() {
               setSelectedCollectionId(id);
             }}
             onCreateCollection={() => setCollectionDialog({ mode: "create" })}
+            onShareCollection={(id) => void shareCollectionLink(id)}
             onRenameCollection={(id) => {
               const collection = collections.find((c) => c.id === id);
               if (collection) setCollectionDialog({ mode: "rename", id, name: collection.name });
