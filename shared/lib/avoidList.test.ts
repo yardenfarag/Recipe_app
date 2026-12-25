@@ -372,3 +372,67 @@ describe('"X-free" ingredients (PIN-204)', () => {
     expect(withoutNegatedPhrases('sauce free of nuts')).toBe('sauce');
   });
 });
+
+describe('the chili dislike in Hebrew', () => {
+  it.each([
+    'פלפלים חריפים',
+    'גמבות חריפות',
+    'סריראצ׳ה',
+    "סרירצ'ה",
+    'רוטב טבסקו',
+    'פלפל קאיין',
+    'ממרח גוצ׳וג׳אנג',
+    'גוצ׳וגארו',
+    'פלפלי שיפקה',
+  ])('%s is chili', (name) => {
+    expect(dislikesIn(name, ['חריף'])).toEqual(['חריף']);
+  });
+
+  it.each(['פפריקה לא חריפה', 'רוטב לא חריף', 'פלפלים לא חריפים', 'פפריקה מתוקה'])('%s is not', (name) => {
+    expect(dislikesIn(name, ['חריף'])).toEqual([]);
+  });
+
+  it('still finds chili named next to "not spicy"', () => {
+    expect(dislikesIn('צ׳ילי לא חריף', ['חריף'])).toEqual(['חריף']);
+  });
+});
+
+describe('the chili dislike in every language', () => {
+  it.each(['spicy', 'spicy food', 'comida picante', 'острое', 'حار', 'אוכל חריף'])('a typed "%s" is chili', (typed) => {
+    expect(dislikeSuggestionFor(typed)).toBe('chili');
+  });
+
+  it.each(['spicy salsa', 'peri peri sauce', 'аджика', 'صلصة التاباسكو', 'فلفل أحمر حار', 'فلفل كايين'])(
+    '%s is chili',
+    (name) => {
+      expect(dislikesIn(name, ['chili'])).toEqual(['chili']);
+    },
+  );
+
+  it.each(['not spicy paprika', 'non-spicy sauce', 'salsa sin picante', 'не острый перец', 'فلفل غير حار', 'ماء حار'])(
+    '%s is not',
+    (name) => {
+      expect(dislikesIn(name, ['chili'])).toEqual([]);
+    },
+  );
+});
+
+describe('plurals and spellings the word lists missed', () => {
+  it.each<[string, string]>([
+    ['كسبرة خضراء', 'cilantro'],
+    ['שמפיניונים', 'mushrooms'],
+    ['репчатому луку', 'onion'],
+    ['بصلتين', 'onion'],
+    ['باذنجانة', 'eggplant'],
+  ])('%s is %s', (name, dislike) => {
+    expect(dislikesIn(name, [dislike])).toEqual([dislike]);
+  });
+
+  it.each<[string, AllergenKey]>([
+    ['بيضتين', 'eggs'],
+    ['שרימפסים', 'shellfish'],
+    ['לחמים', 'gluten'],
+  ])('%s is %s', (name, allergen) => {
+    expect(allergensIn(name)).toContain(allergen);
+  });
+});
