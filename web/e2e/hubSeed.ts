@@ -34,6 +34,8 @@ export type SeedCard = {
   appliances?: string[];
   /** Default: 2. */
   servings?: number;
+  /** Protein in grams for all servings (PIN-166). Left out: no estimate. */
+  protein?: number;
   /** The platform that labels the post as made with AI (PIN-227). */
   ai_label?: "youtube" | "instagram" | "tiktok";
   /** A TikTok video number: the card gets a real TikTok key and address, which a saved copy is matched to its card by. */
@@ -102,6 +104,8 @@ export async function resetHub(cards: SeedCard[]): Promise<SeededCard[]> {
         { step: 2, text: "Bake until golden." },
       ],
       servings: card.servings ?? 2,
+      calories: card.protein == null ? null : 1000,
+      nutrition: card.protein == null ? null : { protein_g: card.protein, carbs_g: 50, fat_g: 20 },
       estimated_time_minutes: card.minutes === undefined ? 25 : card.minutes,
       image_url: card.image_url ?? null,
       effort_level: "Easy",

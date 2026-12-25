@@ -927,6 +927,7 @@ export default {
     "sort": {
       "newest": "الأحدث",
       "calories_asc": "أقل سعرات",
+      "protein_desc": "الأكثر بروتينًا",
       "cost_asc": "الأرخص",
       "title_asc": "أ–ي",
       "effort_asc": "الأسهل",
@@ -2949,6 +2950,7 @@ export default {
       "close": "إغلاق التصفية",
       "under30": "جاهزة في 30 دقيقة",
       "veggie": "نباتية",
+      "highProtein": "30 غ بروتين أو أكثر للحصة",
       "neverCooked": "لم تُطبخ بعد",
       "atHome": "لديّ معظمها في البيت",
       "ownVersion": "نسخك",

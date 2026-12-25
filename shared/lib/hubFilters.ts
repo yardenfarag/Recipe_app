@@ -1,15 +1,17 @@
+import { HIGH_PROTEIN_GRAMS } from './recipeNutrition';
 import type { HubSort } from './supabase/cookingHub';
 
 /** The Hub's on-or-off filters (PIN-226). The database does the filtering (hub_cards_for_cook). */
-export type HubQuickFilter = 'under30' | 'veggie';
+export type HubQuickFilter = 'under30' | 'veggie' | 'highProtein';
 
-export const HUB_QUICK_FILTERS: HubQuickFilter[] = ['under30', 'veggie'];
+export const HUB_QUICK_FILTERS: HubQuickFilter[] = ['under30', 'veggie', 'highProtein'];
 
 /** What the filters ask the database for. */
-export function hubQuickQuery(quick: HubQuickFilter[]): { maxMinutes?: number; fitsDiets?: string[] } {
+export function hubQuickQuery(quick: HubQuickFilter[]): { maxMinutes?: number; fitsDiets?: string[]; minProtein?: number } {
   return {
     ...(quick.includes('under30') ? { maxMinutes: 30 } : {}),
     ...(quick.includes('veggie') ? { fitsDiets: ['vegetarian', 'vegan'] } : {}),
+    ...(quick.includes('highProtein') ? { minProtein: HIGH_PROTEIN_GRAMS } : {}),
   };
 }
 

@@ -882,6 +882,7 @@ export default {
     "sort": {
       "newest": "החדשים",
       "calories_asc": "פחות קלוריות",
+      "protein_desc": "הכי הרבה חלבון",
       "cost_asc": "הזולים",
       "title_asc": "א–ת",
       "effort_asc": "הקלים",
@@ -2778,6 +2779,7 @@ export default {
       "close": "סגירת הסינון",
       "under30": "מוכן תוך 30 דקות",
       "veggie": "צמחוני",
+      "highProtein": "30 גרם חלבון ומעלה למנה",
       "neverCooked": "עוד לא בישלתי",
       "atHome": "יש לי את הרוב בבית",
       "ownVersion": "הגרסאות שלכם",

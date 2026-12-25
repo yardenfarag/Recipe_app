@@ -882,6 +882,7 @@ export default {
     "sort": {
       "newest": "Más nuevas",
       "calories_asc": "Menos calorías",
+      "protein_desc": "Más proteína",
       "cost_asc": "Más baratas",
       "title_asc": "A–Z",
       "effort_asc": "Más fáciles",
@@ -2778,6 +2779,7 @@ export default {
       "close": "Cerrar filtros",
       "under30": "Listas en 30 minutos",
       "veggie": "Vegetarianas",
+      "highProtein": "30 g de proteína o más por ración",
       "neverCooked": "Aún sin cocinar",
       "atHome": "Tengo casi todo en casa",
       "ownVersion": "Tus versiones",

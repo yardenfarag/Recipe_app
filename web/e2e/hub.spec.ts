@@ -104,6 +104,23 @@ test("the chips: Quick and Vegetarian leave out what doesn't fit, or wasn't chec
   await expect(cardTitles(page)).toHaveCount(4);
 });
 
+test("protein: the filter goes by one serving, and the sort puts the most first (PIN-166)", async ({ page }) => {
+  await openHub(page, [
+    { name: "Soup", save_count: 4, protein: 100, servings: 10 },
+    { name: "Chicken", save_count: 3, protein: 80, servings: 2 },
+    { name: "Steak", save_count: 2, protein: 60, servings: 1 },
+    { name: "Stew", save_count: 1 },
+  ]);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page.getByRole("button", { name: "Most protein" }).click();
+  await expect(cardTitles(page)).toHaveText(titles(["Steak", "Chicken", "Soup", "Stew"]));
+  await expect(page).toHaveURL(/sort=protein/);
+  await page.getByRole("checkbox", { name: "30 g protein or more per serving" }).check();
+  await expect(cardTitles(page)).toHaveText(titles(["Steak", "Chicken"]));
+  await page.reload();
+  await expect(cardTitles(page)).toHaveText(titles(["Steak", "Chicken"]));
+});
+
 test("a recipe is saved from its card, free, and the card then opens it", async ({ page }) => {
   await openHub(page);
   const before = await creditState();

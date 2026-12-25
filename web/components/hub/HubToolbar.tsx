@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { HUB_CHIPS, HUB_QUICK_FILTERS, hubChipOf, type HubChip, type HubQuickFilter } from "@shared/lib/hubFilters";
 import { HUB_PLATFORMS, platformLabelKey } from "@shared/lib/hubCards";
-import type { HubSort } from "@shared/lib/supabase/cookingHub";
+import { HUB_SORT_OPTIONS, type HubSort } from "@shared/lib/supabase/cookingHub";
 import type { HubPlatform } from "@shared/types/recipeCard";
 
 import { FilterChoice, FilterToggle, ShowAs } from "@/components/library/HomeFilter";
@@ -127,10 +127,7 @@ export function HubFilterFields({
           value={sort}
           onChange={onSortChange}
           trackPrefix="hub.sort"
-          options={[
-            { value: "popular", label: t("hub.sortPopular") },
-            { value: "newest", label: t("hub.sortNewest") },
-          ]}
+          options={HUB_SORT_OPTIONS.map((option) => ({ value: option.key, label: t(option.labelKey) }))}
         />
         {order.length > 0 ? <p className="text-sm text-pretty text-muted">{order.join(" ")}</p> : null}
       </div>

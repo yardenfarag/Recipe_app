@@ -17,6 +17,7 @@ describe("hub address", () => {
   it("reads the filters, ignoring values it doesn't know", () => {
     const filters = hubFiltersFromAddress(new URLSearchParams("q=pasta&source=youtube&sort=newest&tag=vegan,quick&tag=quick&quick=veggie,nope"));
     expect(filters).toEqual({ search: "pasta", platform: "youtube", sort: "newest", tags: ["vegan", "quick"], quick: ["veggie"] });
+    expect(hubFiltersFromAddress(new URLSearchParams("sort=protein&quick=highProtein"))).toEqual({ ...DEFAULT_HUB_FILTERS, sort: "protein", quick: ["highProtein"] });
     expect(hubFiltersFromAddress(new URLSearchParams("source=myspace&sort=oldest"))).toEqual(DEFAULT_HUB_FILTERS);
   });
 
