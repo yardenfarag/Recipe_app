@@ -109,8 +109,8 @@ describe('fetchHubCards', () => {
   });
 
   it('sends the time and diet filters to the list and the count, only when asked for (PIN-226)', async () => {
-    await fetchHubCards({ maxMinutes: 30, fitsDiets: ['vegetarian', 'vegan'] });
-    const filters = { p_max_minutes: 30, p_fits_diets: ['vegetarian', 'vegan'] };
+    await fetchHubCards({ maxMinutes: 30, fitsDiets: ['vegetarian', 'vegan'], minProtein: 30 });
+    const filters = { p_max_minutes: 30, p_fits_diets: ['vegetarian', 'vegan'], p_min_protein: 30 };
     expect(mocks.rpc).toHaveBeenCalledWith('hub_cards_for_cook', expect.objectContaining(filters));
     expect(mocks.countRpc).toHaveBeenCalledWith(expect.objectContaining(filters));
   });

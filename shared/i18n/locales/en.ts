@@ -868,6 +868,7 @@ export default {
     "sort": {
       "newest": "Newest",
       "calories_asc": "Lowest cal",
+      "protein_desc": "Most protein",
       "cost_asc": "Cheapest",
       "title_asc": "A–Z",
       "effort_asc": "Easiest",
@@ -2723,6 +2724,7 @@ export default {
       "close": "Close filter",
       "under30": "Ready in 30 minutes",
       "veggie": "Vegetarian",
+      "highProtein": "30 g protein or more per serving",
       "neverCooked": "Not cooked yet",
       "atHome": "I have most of it at home",
       "ownVersion": "Your versions",
@@ -2757,6 +2759,25 @@ export default {
     "openOwn": "Open collection",
     "goneBody": "The person who sent it may have deleted the collection. Ask them for a new link.",
     "loadFailed": "Couldn’t load the collection"
+  },
+  "cookMonth": {
+    "thisMonth": "This month: {{meals}}",
+    "recap": "{{month}}: {{meals}}",
+    "meals_one": "{{count}} meal cooked",
+    "meals_other": "{{count}} meals cooked",
+    "firstTime_one": "{{count}} for the first time",
+    "firstTime_other": "{{count}} for the first time",
+    "streak_one": "{{count}} week in a row",
+    "streak_other": "{{count}} weeks in a row",
+    "bestWeek": "Best week: {{range}}, {{meals}}",
+    "see": "See what you cooked",
+    "hide": "Close last month",
+    "sheetNow": "This month",
+    "mealsLabel": "Meals cooked",
+    "firstTimeLabel": "For the first time",
+    "streakLabel": "Weeks in a row",
+    "deleted": "Recipes you deleted",
+    "loadFailed": "Couldn’t load what you cooked"
   },
   "events": {
     "title": "Cooking for guests",

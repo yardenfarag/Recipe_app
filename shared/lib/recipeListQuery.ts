@@ -1,15 +1,17 @@
 import { isOwnVersion } from './ownVersion';
 import { resolveRecipeCalories } from './recipeCalories';
+import { HIGH_PROTEIN_GRAMS, proteinPerServing } from './recipeNutrition';
 import { matchesRecipeSearch, parseRecipeSearch } from './recipeSearch';
 import { CostEstimate, EffortLevel, Recipe } from '../types/recipe';
 
-export type RecipeSortKey = 'newest' | 'time_asc' | 'calories_asc' | 'cost_asc' | 'title_asc' | 'effort_asc';
+export type RecipeSortKey = 'newest' | 'time_asc' | 'calories_asc' | 'protein_desc' | 'cost_asc' | 'title_asc' | 'effort_asc';
 
 export const RECIPE_SORT_OPTIONS: { key: RecipeSortKey; label: string; icon: string }[] = [
   { key: 'newest', label: 'Newest', icon: 'time-outline' },
   { key: 'time_asc', label: 'Quickest', icon: 'timer-outline' },
   { key: 'title_asc', label: 'A–Z', icon: 'text-outline' },
   { key: 'calories_asc', label: 'Lowest cal', icon: 'flame-outline' },
+  { key: 'protein_desc', label: 'Most protein', icon: 'barbell-outline' },
   { key: 'cost_asc', label: 'Cheapest', icon: 'pricetag-outline' },
   { key: 'effort_asc', label: 'Easiest', icon: 'fitness-outline' },
 ];
@@ -23,6 +25,7 @@ interface RecipeSortValues {
   tagSet: Set<string>;
   minutes: number | null;
   caloriesPerServing: number | null;
+  proteinPerServing: number | null;
   costRank: number | null;
   effortRank: number | null;
   createdAt: number;
@@ -51,6 +54,7 @@ function buildSortValues(recipe: Recipe): RecipeSortValues {
       recipe.calories != null
         ? resolveRecipeCalories(recipe.calories, recipe.servings).perServing
         : null,
+    proteinPerServing: proteinPerServing(recipe),
     costRank: recipe.cost_estimate != null ? COST_RANK[recipe.cost_estimate] : null,
     effortRank: recipe.effort_level != null ? EFFORT_RANK[recipe.effort_level] : null,
     createdAt: recipe.created_at ? Date.parse(recipe.created_at) || 0 : 0,
@@ -70,6 +74,12 @@ function compareRecipes(a: RecipeSortValues, b: RecipeSortValues, sort: RecipeSo
       return compareNullableAsc(a.minutes, b.minutes);
     case 'calories_asc':
       return compareNullableAsc(a.caloriesPerServing, b.caloriesPerServing);
+    case 'protein_desc':
+      // Most first, but a recipe with no estimate still goes last.
+      if (a.proteinPerServing == null || b.proteinPerServing == null) {
+        return compareNullableAsc(a.proteinPerServing, b.proteinPerServing);
+      }
+      return b.proteinPerServing - a.proteinPerServing;
     case 'cost_asc':
       return compareNullableAsc(a.costRank, b.costRank);
     case 'effort_asc':
@@ -158,9 +168,16 @@ export function getFavoriteRecipes(recipes: Recipe[]): Recipe[] {
 }
 
 /** The Library's on-or-off filters (PIN-226). Several on means a recipe must pass all of them. */
-export type RecipeQuickFilter = 'under30' | 'veggie' | 'neverCooked' | 'atHome' | 'ownVersion';
+export type RecipeQuickFilter = 'under30' | 'veggie' | 'highProtein' | 'neverCooked' | 'atHome' | 'ownVersion';
 
-export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = ['under30', 'veggie', 'neverCooked', 'atHome', 'ownVersion'];
+export const RECIPE_QUICK_FILTERS: RecipeQuickFilter[] = [
+  'under30',
+  'veggie',
+  'highProtein',
+  'neverCooked',
+  'atHome',
+  'ownVersion',
+];
 
 const VEGGIE_TAGS = new Set(['vegetarian', 'vegan', 'veggie']);
 
@@ -177,6 +194,9 @@ export function matchesQuickFilter(recipe: Recipe, filter: RecipeQuickFilter, is
       // The diet check reads the ingredients, so it wins; the tags are for recipes it hasn't reached.
       if (recipe.diets) return recipe.diets.some((diet) => VEGGIE_TAGS.has(diet));
       return (recipe.tags ?? []).some((tag) => VEGGIE_TAGS.has(tag.trim().toLowerCase()));
+    case 'highProtein':
+      // No estimate, or calories the cook set by hand: not promised, like a recipe with no time.
+      return (proteinPerServing(recipe) ?? 0) >= HIGH_PROTEIN_GRAMS;
     case 'neverCooked':
       return !recipe.last_cooked_at;
     case 'atHome':

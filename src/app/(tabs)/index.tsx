@@ -16,6 +16,7 @@ import { AddToCollectionModal } from '@/components/AddToCollectionModal';
 import { AddRecipesToCollectionModal } from '@/components/AddRecipesToCollectionModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CookieMark } from '@/components/CookieMark';
+import { CookMonthCard } from '@/components/CookMonthCard';
 import { CookVerdictCard } from '@/components/CookVerdictCard';
 import { EventsCard } from '@/components/events/EventsCard';
 import { FilterChoice, FilterSheet, FilterTags, FilterToggle, ShowAs } from '@/components/FilterSheet';
@@ -36,6 +37,7 @@ import { KitIcon, Radii, type IconName } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useCollections } from '@/hooks/useCollections';
 import { shareCollectionLink } from '@/lib/shareCollectionLink';
+import { useCookMonth } from '@/hooks/useCookMonth';
 import { useCookVerdict } from '@/hooks/useCookVerdict';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
 import { useHomeNames } from '@/hooks/useHomeNames';
@@ -83,7 +85,7 @@ type LibraryLine = { key: string; recipes: Recipe[] };
  * as photo cards. Everything else that narrows or sorts them is behind Filter.
  */
 export default function HomeScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     recipes,
     loading,
@@ -231,6 +233,7 @@ export default function HomeScreen() {
 
   // "How did it turn out?" about something cooked in the past few days (PIN-193).
   const verdict = useCookVerdict(user?.id ?? null);
+  const cookMonth = useCookMonth(user?.id ?? null, recipes, i18n.language);
   useEffect(() => {
     if (hasActiveFilters) void ensureAllLoaded();
   }, [ensureAllLoaded, hasActiveFilters]);
@@ -514,6 +517,8 @@ export default function HomeScreen() {
       {verdict.cook && !searching && !error ? (
         <CookVerdictCard cook={verdict.cook} recipes={recipes} onAnswer={verdict.answer} />
       ) : null}
+
+      <CookMonthCard card={cookMonth.card} recipes={recipes} visible={!searching && !error} onSeeRecap={cookMonth.seeRecap} />
 
       {atHomeOn && home.failed ? (
         <Notice

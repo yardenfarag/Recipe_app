@@ -1,7 +1,7 @@
 import { parseHubQuickFilters, type HubQuickFilter } from "@shared/lib/hubFilters";
 import { PET_KEYS, type PetKey } from "@shared/lib/petFoods";
 import { isHubPlatform } from "@shared/lib/recipeCardKey";
-import type { HubSort } from "@shared/lib/supabase/cookingHub";
+import { HUB_SORT_OPTIONS, type HubSort } from "@shared/lib/supabase/cookingHub";
 import type { HubPlatform } from "@shared/types/recipeCard";
 
 export type HubFilters = {
@@ -9,7 +9,7 @@ export type HubFilters = {
   tags: string[];
   sort: HubSort;
   platform: HubPlatform | "all";
-  /** Ready in 30 minutes, Vegetarian (PIN-226). */
+  /** Ready in 30 minutes, Vegetarian (PIN-226), High protein (PIN-166). */
   quick: HubQuickFilter[];
 };
 
@@ -20,7 +20,7 @@ export function hubFiltersFromAddress(params: URLSearchParams): HubFilters {
   const source = params.get("source");
   return {
     search: params.get("q") ?? "",
-    sort: params.get("sort") === "newest" ? "newest" : "popular",
+    sort: HUB_SORT_OPTIONS.find((option) => option.key === params.get("sort"))?.key ?? "popular",
     platform: isHubPlatform(source) ? source : "all",
     quick: parseHubQuickFilters(params.get("quick")),
     // Hub tags are stored as written, so they are kept as they come (unlike the Library's).

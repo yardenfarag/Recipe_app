@@ -32,6 +32,7 @@ import { EventsCard } from "@/components/events/EventsCard";
 import { AskBarEntry } from "@/components/ask/AskBarEntry";
 import { AddRecipesDialog } from "@/components/library/AddRecipesDialog";
 import { AddToCollectionDialog } from "@/components/library/AddToCollectionDialog";
+import { CookMonthCard } from "@/components/library/CookMonthCard";
 import { CookVerdictCard } from "@/components/library/CookVerdictCard";
 import { FilterButton, FilterPanel } from "@/components/library/HomeFilter";
 import { CARDS, HomeTop, ROWS } from "@/components/library/HomeTop";
@@ -417,6 +418,7 @@ export function LibraryScreen() {
         <>
           <EventsCard />
           <CookVerdictCard recipes={recipes} />
+          <CookMonthCard recipes={recipes} />
         </>
       )}
 
