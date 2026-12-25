@@ -194,7 +194,7 @@ const ALLERGEN_WORDS: Record<AllergenKey, RawDictionary> = {
       ביצה, ביצים, ביצת, ביצי, חלמון, חלמונים, חלבון, חלבונים, מיונז, איולי, מרנג,
       huevo, yema, claras, mayonesa, alioli, merengue,
       яйц*, яиц, яичн*, желток, желтка, желтки, желтков, майонез*, меринг*, безе, айоли,
-      بيض, بيضة, بيضات, صفار, مايونيز, ايولي
+      بيض, بيضة, بيضتين, بيضات, صفار, مايونيز, ايولي
     `,
     unless: `
       egg replacer, egg substitute, flax egg, chia egg,
@@ -236,7 +236,7 @@ const ALLERGEN_WORDS: Record<AllergenKey, RawDictionary> = {
       shellfish, seafood, shrimp, prawn, crab, crabmeat, lobster, crayfish, crawfish, langoustine,
       scampi, krill, clam, mussel, oyster, scallop, squid, calamari, octopus, cuttlefish, snail,
       escargot, abalone, belacan, conch, cockle, whelk, sea urchin,
-      שרימפס, שרימפ, חסילון, חסילונים, סרטן, סרטנים, לובסטר, קלמרי, תמנון, צדפה, צדפות, מולים,
+      שרימפס, שרימפסים, שרימפ, חסילון, חסילונים, סרטן, סרטנים, לובסטר, קלמרי, תמנון, צדפה, צדפות, מולים,
       פירות ים, סקאלופ, סקלופ, דיונון, אויסטר,
       marisco, gamba, camaron, langostino, langosta, cangrejo, bogavante, cigala, almeja, mejillon,
       ostra, ostion, vieira, calamar, pulpo, sepia, chipiron, berberecho, caracol, percebe, jaiba,
@@ -290,7 +290,7 @@ const ALLERGEN_WORDS: Record<AllergenKey, RawDictionary> = {
       pastry, phyllo, filo, pie crust, dough, wonton, wrapper, udon, ramen, soba, matzo, matzah,
       durum, kamut, einkorn, freekeh, triticale, oat, oatmeal, muesli, brioche, croissant, bagel,
       naan, ciabatta, sourdough, focaccia, pretzel, bran, gluten, tempura, roux, vermicelli,
-      קמח, חיטה, לחם, לחמני*, פסטה, ספגטי, אטריות, איטריות, נודלס, קוסקוס, בורגול, סולת, שעורה,
+      קמח, חיטה, לחם, לחמים, לחמני*, פסטה, ספגטי, אטריות, איטריות, נודלס, קוסקוס, בורגול, סולת, שעורה,
       שיפון, כוסמין, רוטב סויה, טריאקי, בירה, פיתה, פיתות, טורטיה, טורטיות, בצק, פתיתים, קרקר,
       קרקרים, קרוטונים, ביסקוויט, ביסקוויטים, פתי בר, מצה, מצות, גריס*, פנקו, סייטן, גלוטן,
       שיבולת שועל, קוואקר, לזניה, פנה, מקרוני, ניוקי, רביולי, חלה, בגט, עוגי*, לאפה, לאפות,
@@ -432,19 +432,20 @@ const MEAT_NAMES = `
 
 const DISLIKE_WORDS: Record<DislikeSuggestionKey, RawDictionary> = {
   cilantro: {
-    terms: `cilantro, coriander, culantro, כוסברה, кинз*, кориандр*, كزبرة`,
+    terms: `cilantro, coriander, culantro, כוסברה, кинз*, кориандр*, كزبرة, كسبرة`,
     unless: `
       coriander seed, ground coriander, coriander powder,
       זרעי כוסברה, כוסברה טחונה, כוסברה יבשה,
       semilla de cilantro, cilantro molido,
       молот* кориандр*, семен* кориандр*, зерн* кориандр*,
-      كزبرة ناشفة, كزبرة مطحونة, كزبرة جافة, بذور كزبرة
+      كزبرة ناشفة, كزبرة مطحونة, كزبرة جافة, بذور كزبرة,
+      كسبرة ناشفة, كسبرة مطحونة, كسبرة جافة, بذور كسبرة
     `,
   },
   mushrooms: {
     terms: `
-      mushroom, champignon, portobello, shiitake, porcini, cremini, chanterelle, enoki, morel,
-      פטרי*, שמפיניון, פורטובלו, שיטאקי,
+      mushroom, champignon, portobello, shiitake, porcini, cremini, chanterelle, enoki, morel, shimeji,
+      פטרי*, שמפיניון, שמפיניונים, פורטובלו, שיטאקי,
       champinon, champinones, seta, hongo,
       гриб*, шампиньон*, вешенк*, лисичк*, опят*,
       فطر, مشروم, عيش غراب, شامبينيون
@@ -459,19 +460,19 @@ const DISLIKE_WORDS: Record<DislikeSuggestionKey, RawDictionary> = {
       onion, shallot, scallion,
       בצל, בצלים, בצלצל*, שאלוט,
       cebolla, cebolleta, chalota,
-      лук, лука, луком, луковиц*, шалот*,
-      بصل, بصلة
+      лук, лука, луком, луку, луке, луковиц*, шалот*,
+      بصل, بصلة, بصلتين, بصلات
     `,
   },
   garlic: {
     terms: `garlic, שום, ajo, чесно*, ثوم`,
   },
   eggplant: {
-    terms: `eggplant, aubergine, brinjal, חציל, חצילים, berenjena, баклажан*, باذنجان`,
+    terms: `eggplant, aubergine, brinjal, חציל, חצילים, berenjena, баклажан*, باذنجان, باذنجانة`,
   },
   tomato: {
     terms: `
-      tomato, tomatoes, passata, עגבני*, tomate, jitomate, помидор*, томат*, طماطم, بندورة, طماطة
+      tomato, tomatoes, passata, עגבני*, tomate, jitomate, помидор*, томат*, طماطم, بندورة, بندورتين, طماطة
     `,
     // A spoon of paste cooks into the sauce: no pieces, no fresh tomato taste. Most people who skip
     // tomatoes eat it, and an alert for it made the warning easy to ignore. Sauce and passata still match.
@@ -487,13 +488,23 @@ const DISLIKE_WORDS: Record<DislikeSuggestionKey, RawDictionary> = {
     terms: `
       chili, chilli, chile, jalapeno, habanero, serrano, cayenne, red pepper flake,
       crushed red pepper, hot pepper, sriracha, tabasco, harissa, hot sauce, gochujang, gochugaru,
-      sambal, scotch bonnet, chipotle,
-      צ'ילי, צילי, פלפל חריף, חריף, חריפה, אריסה, סחוג, שאטה, חלפיניו,
-      aji, guindilla, cayena, picante,
-      чили, халапеньо, остр* пер*, кайенск*, харисс*, шрирач*, табаско, жгуч*,
-      فلفل حار, فليفلة حارة, صلصة حارة, صوص حار, شطة, هريسة, تشيلي, هالبينو
+      sambal, scotch bonnet, chipotle, spicy, spicy food, peperoncino, pepperoncini, piri piri, peri peri,
+      guajillo,
+      צ'ילי, צילי, פלפל חריף, חריף, חריפה, חריפים, חריפות, אריסה, סחוג, שאטה, חלפיניו,
+      סריראצ'ה, סריראצה, סרירצ'ה, סרירצה, טבסקו, קאיין, גוצ'וג'אנג, גוצ'וגארו, שיפקה,
+      אוכל חריף, הריסה, ציפוטלה, צ'יפוטלה, סמבל, סמבאל,
+      aji, guindilla, cayena, picante, comida picante,
+      чили, халапеньо, остр* пер*, кайенск*, харисс*, шрирач*, табаско, жгуч*, аджик*,
+      острый, острая, острое, острые, острого, острой, острую, острым, острых,
+      فلفل حار, فليفلة حارة, صلصة حارة, صوص حار, شطة, هريسة, تشيلي, هالبينو,
+      حار, حاره, حراق, اكل حار, تاباسكو, سريراتشا, سيراتشا, كايين, هالابينو, فلفل شيلي
     `,
-    unless: `jamon serrano`,
+    unless: `
+      jamon serrano,
+      not spicy, non spicy, לא חריף, לא חריפה, לא חריפים, לא חריפות,
+      не острый, не острая, не острое, не острые,
+      غير حار, غير حاره, مش حار, مش حاره, ماء حار, حليب حار
+    `,
   },
   coconut: {
     terms: `coconut, קוקוס, coco, кокос*, جوز هند, كوكونت`,
