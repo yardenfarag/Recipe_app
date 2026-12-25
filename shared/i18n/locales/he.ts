@@ -2798,6 +2798,28 @@ export default {
     "openSaved": "{{name}} כבר במתכונים שלכם. פתיחה",
     "saveFailed": "לא הצלחנו לשמור את המתכון. נסו שוב."
   },
+  "cookMonth": {
+    "thisMonth": "החודש: {{meals}}",
+    "recap": "{{month}}: {{meals}}",
+    "meals_one": "ארוחה אחת בושלה",
+    "meals_two": "2 ארוחות בושלו",
+    "meals_other": "{{count}} ארוחות בושלו",
+    "firstTime_one": "אחת בפעם הראשונה",
+    "firstTime_two": "2 בפעם הראשונה",
+    "firstTime_other": "{{count}} בפעם הראשונה",
+    "streak_one": "שבוע אחד",
+    "streak_two": "שבועיים ברצף",
+    "streak_other": "{{count}} שבועות ברצף",
+    "bestWeek": "השבוע הכי טוב: {{range}}, {{meals}}",
+    "see": "ראו מה בישלתם",
+    "hide": "סגירת הסיכום של החודש שעבר",
+    "sheetNow": "החודש",
+    "mealsLabel": "ארוחות שבישלתם",
+    "firstTimeLabel": "בפעם הראשונה",
+    "streakLabel": "שבועות ברצף",
+    "deleted": "מתכונים שמחקתם",
+    "loadFailed": "לא הצלחנו לטעון את מה שבישלתם"
+  },
   "events": {
     "title": "מבשלים לאורחים",
     "subtitle": "תפריט ורשימת קניות אחת",

@@ -249,7 +249,7 @@ test("how did it turn out: asked once, within three days of cooking (PIN-193)", 
   expect((await saved).ok()).toBe(true);
   expect((await saved).request().postDataJSON()).toEqual({ verdict: "up" });
 
-  const asked = page.waitForResponse((response) => response.request().method() === "GET" && response.url().includes("/recipe_cooks"));
+  const asked = page.waitForResponse((response) => response.request().method() === "GET" && response.url().includes("/recipe_cooks") && response.url().includes("verdict=is.null"));
   await page.reload();
   expect(await (await asked).json()).toEqual([]);
   await expect(cards(page)).toHaveCount(3);

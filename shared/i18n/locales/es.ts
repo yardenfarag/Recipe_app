@@ -2798,6 +2798,28 @@ export default {
     "openSaved": "{{name}} está en tus recetas. Ábrela",
     "saveFailed": "No se pudo guardar la receta. Inténtalo de nuevo."
   },
+  "cookMonth": {
+    "thisMonth": "Este mes: {{meals}}",
+    "recap": "{{month}}: {{meals}}",
+    "meals_one": "{{count}} comida cocinada",
+    "meals_many": "{{count}} comidas cocinadas",
+    "meals_other": "{{count}} comidas cocinadas",
+    "firstTime_one": "{{count}} por primera vez",
+    "firstTime_many": "{{count}} por primera vez",
+    "firstTime_other": "{{count}} por primera vez",
+    "streak_one": "{{count}} semana seguida",
+    "streak_many": "{{count}} semanas seguidas",
+    "streak_other": "{{count}} semanas seguidas",
+    "bestWeek": "Mejor semana: {{range}}, {{meals}}",
+    "see": "Mira lo que has cocinado",
+    "hide": "Cerrar el mes pasado",
+    "sheetNow": "Este mes",
+    "mealsLabel": "Comidas cocinadas",
+    "firstTimeLabel": "Por primera vez",
+    "streakLabel": "Semanas seguidas",
+    "deleted": "Recetas que borraste",
+    "loadFailed": "No pudimos cargar lo que has cocinado"
+  },
   "events": {
     "title": "Cocinar para invitados",
     "subtitle": "Un menú y una sola lista de compras",
