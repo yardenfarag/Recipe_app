@@ -9,6 +9,8 @@ workers_dev = false
 
 routes = [
   { pattern = "pinch-app.io/s/*", zone_name = "pinch-app.io" },
+  # A collection someone shared (PIN-220).
+  { pattern = "pinch-app.io/c/*", zone_name = "pinch-app.io" },
   # The menu of an event, for its guests (PIN-223).
   { pattern = "pinch-app.io/m/*", zone_name = "pinch-app.io" },
   # Public Hub recipe pages and their sitemap (PIN-124). robots.txt points crawlers at the sitemap.

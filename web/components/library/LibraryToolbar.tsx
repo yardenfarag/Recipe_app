@@ -1,7 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { MoreHorizontal, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Plus, Printer, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
@@ -23,7 +23,7 @@ const round = "grid h-10 w-10 shrink-0 place-items-center rounded-full border te
 
 /**
  * The one row of chips over the Library (PIN-226): All, Favorites, then the cook's collections, where exactly one is
- * on, and a button to make a collection. The chosen collection can be renamed, deleted or printed from its "…".
+ * on, and a button to make a collection. The chosen collection can be shared, printed, renamed or deleted from its "…".
  */
 export function LibraryChips({
   favoritesOnly,
@@ -33,6 +33,7 @@ export function LibraryChips({
   selectedCollectionId,
   onSelectCollection,
   onCreateCollection,
+  onShareCollection,
   onRenameCollection,
   onDeleteCollection,
 }: {
@@ -43,6 +44,7 @@ export function LibraryChips({
   selectedCollectionId: string | null;
   onSelectCollection: (id: string) => void;
   onCreateCollection: () => void;
+  onShareCollection: (id: string) => void;
   onRenameCollection: (id: string) => void;
   onDeleteCollection: (id: string) => void;
 }) {
@@ -78,6 +80,10 @@ export function LibraryChips({
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Content align="start" sideOffset={6} collisionPadding={12} className="z-50 min-w-52 animate-pop-in rounded-2xl border border-border bg-surface p-1.5 shadow-lift">
+              <Menu.Item className={menuItem} data-track="library.collection.share" onSelect={() => onShareCollection(selected.id)}>
+                <Share2 aria-hidden className="h-[18px] w-[18px] text-muted" />
+                {t("sharedCollection.share")}
+              </Menu.Item>
               <Menu.Item className={menuItem} asChild>
                 <Link href={`/cookbook?collection=${encodeURIComponent(selected.id)}`} data-track="library.collection.cookbook">
                   <Printer aria-hidden className="h-[18px] w-[18px] text-muted" />

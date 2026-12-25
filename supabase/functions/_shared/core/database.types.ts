@@ -217,6 +217,133 @@ export type Database = {
           },
         ]
       }
+      collection_share_recipes: {
+        Row: {
+          id: string
+          position: number
+          recipe_id: string
+          snapshot: Json
+          token: string
+        }
+        Insert: {
+          id?: string
+          position: number
+          recipe_id: string
+          snapshot: Json
+          token: string
+        }
+        Update: {
+          id?: string
+          position?: number
+          recipe_id?: string
+          snapshot?: Json
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_share_recipes_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_share_recipes_token_fkey"
+            columns: ["token"]
+            isOneToOne: false
+            referencedRelation: "collection_shares"
+            referencedColumns: ["token"]
+          },
+        ]
+      }
+      collection_share_saves: {
+        Row: {
+          collection_id: string | null
+          created_at: string
+          recipes_added: number
+          saved_by: string
+          token: string
+        }
+        Insert: {
+          collection_id?: string | null
+          created_at?: string
+          recipes_added?: number
+          saved_by: string
+          token: string
+        }
+        Update: {
+          collection_id?: string | null
+          created_at?: string
+          recipes_added?: number
+          saved_by?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_share_saves_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_share_saves_saved_by_fkey"
+            columns: ["saved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_share_saves_token_fkey"
+            columns: ["token"]
+            isOneToOne: false
+            referencedRelation: "collection_shares"
+            referencedColumns: ["token"]
+          },
+        ]
+      }
+      collection_shares: {
+        Row: {
+          collection_id: string
+          created_at: string
+          created_by: string
+          name: string
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          collection_id: string
+          created_at?: string
+          created_by: string
+          name: string
+          token: string
+          updated_at?: string
+        }
+        Update: {
+          collection_id?: string
+          created_at?: string
+          created_by?: string
+          name?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_shares_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: true
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_shares_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       collections: {
         Row: {
           created_at: string
@@ -2595,6 +2722,10 @@ export type Database = {
         Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }
         Returns: Json
       }
+      admin_collection_share_steps: {
+        Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }
+        Returns: Json
+      }
       admin_credit_health: { Args: never; Returns: Json }
       admin_dashboard: {
         Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }
@@ -2961,6 +3092,7 @@ export type Database = {
         Args: {
           p_fits_diets?: string[]
           p_max_minutes?: number
+          p_min_protein?: number
           p_platform?: string
           p_search?: string
           p_tags?: string[]
@@ -2977,6 +3109,7 @@ export type Database = {
           p_fits_diets?: string[]
           p_limit?: number
           p_max_minutes?: number
+          p_min_protein?: number
           p_offset?: number
           p_platform?: string
           p_search?: string
@@ -3215,6 +3348,10 @@ export type Database = {
         }[]
       }
       preview_household_invite: { Args: { p_token: string }; Returns: Json }
+      protein_per_serving: {
+        Args: { p_calories: number; p_nutrition: Json; p_servings: number }
+        Returns: number
+      }
       purge_expired_personal_data: { Args: never; Returns: undefined }
       purge_pantry_scratch: { Args: never; Returns: undefined }
       recipe_amounts_version: {
@@ -3464,6 +3601,14 @@ export type Database = {
       set_up_household: {
         Args: { p_avatar: string; p_display_name: string; p_name: string }
         Returns: Json
+      }
+      shared_collection_copies: {
+        Args: { p_token: string; p_user_id: string }
+        Returns: {
+          copy_id: string
+          id: string
+          owned_id: string
+        }[]
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }

@@ -17,6 +17,7 @@ describe('Hub quick filters', () => {
   it('say what to ask the database for', () => {
     expect(hubQuickQuery([])).toEqual({});
     expect(hubQuickQuery(['veggie', 'under30'])).toEqual({ maxMinutes: 30, fitsDiets: ['vegetarian', 'vegan'] });
+    expect(hubQuickQuery(['highProtein'])).toEqual({ minProtein: 30 });
   });
 
   it('come back from an address', () => {

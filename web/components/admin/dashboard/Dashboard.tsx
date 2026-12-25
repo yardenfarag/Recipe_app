@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { DASHBOARD_RANGES, formatDate, num, relativeTime, type Dashboard as DashboardData } from "@shared/lib/adminDashboard";
-import { fetchAdminDashboard, fetchAdminDashboardInsights, fetchAdminShareSteps } from "@shared/lib/supabase/adminDashboard";
+import { fetchAdminCollectionShareSteps, fetchAdminDashboard, fetchAdminDashboardInsights, fetchAdminShareSteps } from "@shared/lib/supabase/adminDashboard";
 
 import { CostsTab } from "@/components/admin/dashboard/CostsTab";
 import { FailuresTab } from "@/components/admin/dashboard/FailuresTab";
@@ -83,10 +83,13 @@ function DashboardBody({
   const insights = useAdminData(`${days}:${includeAdmins}`, readInsights, "Could not load the hints.");
   const readShares = useCallback(() => fetchAdminShareSteps(days, includeAdmins), [days, includeAdmins]);
   const shares = useAdminData(`${days}:${includeAdmins}`, readShares, "Could not load the shared recipes.");
+  const readCollectionShares = useCallback(() => fetchAdminCollectionShareSteps(days, includeAdmins), [days, includeAdmins]);
+  const collectionShares = useAdminData(`${days}:${includeAdmins}`, readCollectionShares, "Could not load the shared collections.");
   const refresh = () => {
     reload();
     insights.reload();
     shares.reload();
+    collectionShares.reload();
   };
 
   const failures = data ? num(data.kpis.current.extraction_failures) : 0;
@@ -183,6 +186,8 @@ function DashboardBody({
               insightsError={insights.error}
               shareSteps={shares.data}
               shareStepsError={shares.error}
+              collectionSteps={collectionShares.data}
+              collectionStepsError={collectionShares.error}
               onOpenPerson={setPersonId}
               onShowTab={setTab}
             />

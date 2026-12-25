@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCount, num, plural, type ShareSteps } from "@shared/lib/adminDashboard";
+import { type CollectionShareSteps, formatCount, num, plural, type ShareSteps } from "@shared/lib/adminDashboard";
 
 import { Funnel } from "@/components/admin/charts";
 import { Card, ErrorLine, Skeleton, SubHeading } from "@/components/admin/ui";
@@ -40,6 +40,31 @@ export function ShareStepsCard({ steps, error }: { steps: ShareSteps | null; err
               ]}
             />
           </div>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+/** The same for shared collections (PIN-220). */
+export function CollectionStepsCard({ steps, error }: { steps: CollectionShareSteps | null; error: string | null }) {
+  return (
+    <Card title="Shared collections: how far they got" subtitle="Links to a whole collection. People who saved took one recipe or all of them.">
+      {error ? <ErrorLine>{error}</ErrorLine> : null}
+      {!steps && !error ? <Skeleton className="h-32" /> : null}
+      {steps ? (
+        <div>
+          <SubHeading>
+            {plural(num(steps.shared), "share")} sent, {plural(num(steps.opened), "visit")}, {plural(num(steps.recipes_added), "recipe")} saved
+          </SubHeading>
+          <Funnel
+            empty="No one opened a shared collection in this period."
+            steps={[
+              { label: "Opened a link", count: num(steps.opened_people) },
+              { label: "Tapped Save", count: num(steps.save_tapped_people) },
+              { label: "Saved recipes", count: num(steps.saved_people) },
+            ]}
+          />
         </div>
       ) : null}
     </Card>

@@ -7,6 +7,8 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type AlertButton,
+  Platform,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -14,6 +16,7 @@ import { AddToCollectionModal } from '@/components/AddToCollectionModal';
 import { AddRecipesToCollectionModal } from '@/components/AddRecipesToCollectionModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CookieMark } from '@/components/CookieMark';
+import { CookMonthCard } from '@/components/CookMonthCard';
 import { CookVerdictCard } from '@/components/CookVerdictCard';
 import { EventsCard } from '@/components/events/EventsCard';
 import { FilterChoice, FilterSheet, FilterTags, FilterToggle, ShowAs } from '@/components/FilterSheet';
@@ -33,6 +36,8 @@ import { LibraryTabs } from '@/components/LibraryTabs';
 import { KitIcon, Radii, type IconName } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
 import { useCollections } from '@/hooks/useCollections';
+import { shareCollectionLink } from '@/lib/shareCollectionLink';
+import { useCookMonth } from '@/hooks/useCookMonth';
 import { useCookVerdict } from '@/hooks/useCookVerdict';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
 import { useHomeNames } from '@/hooks/useHomeNames';
@@ -80,7 +85,7 @@ type LibraryLine = { key: string; recipes: Recipe[] };
  * as photo cards. Everything else that narrows or sorts them is behind Filter.
  */
 export default function HomeScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     recipes,
     loading,
@@ -228,6 +233,7 @@ export default function HomeScreen() {
 
   // "How did it turn out?" about something cooked in the past few days (PIN-193).
   const verdict = useCookVerdict(user?.id ?? null);
+  const cookMonth = useCookMonth(user?.id ?? null, recipes, i18n.language);
   useEffect(() => {
     if (hasActiveFilters) void ensureAllLoaded();
   }, [ensureAllLoaded, hasActiveFilters]);
@@ -296,8 +302,10 @@ export default function HomeScreen() {
       const collection = collections.find((c) => c.id === id);
       if (!collection) return;
 
-      Alert.alert(collection.name, undefined, [
-        { text: t('common.cancel'), style: 'cancel' },
+      // Android shows three buttons at most: there, a tap outside or Back is the way to cancel.
+      const buttons: AlertButton[] = [
+        ...(Platform.OS === 'ios' ? [{ text: t('common.cancel'), style: 'cancel' as const }] : []),
+        { text: t('sharedCollection.share'), onPress: () => void shareCollectionLink(collection, t) },
         {
           text: t('library.rename'),
           onPress: () => {
@@ -310,7 +318,8 @@ export default function HomeScreen() {
           style: 'destructive',
           onPress: () => setDeleteCollectionId(id),
         },
-      ]);
+      ];
+      Alert.alert(collection.name, undefined, buttons, { cancelable: true });
     },
     [collections, t],
   );
@@ -508,6 +517,8 @@ export default function HomeScreen() {
       {verdict.cook && !searching && !error ? (
         <CookVerdictCard cook={verdict.cook} recipes={recipes} onAnswer={verdict.answer} />
       ) : null}
+
+      <CookMonthCard card={cookMonth.card} recipes={recipes} visible={!searching && !error} onSeeRecap={cookMonth.seeRecap} />
 
       {atHomeOn && home.failed ? (
         <Notice

@@ -3,7 +3,7 @@
  * what they came for isn't lost. Only those in-app pages are allowed: anything else (another site,
  * another screen) is dropped, so the parameter can't be used as an open redirect.
  */
-const ALLOWED = /^(?:\/(s|hub)\/[A-Za-z0-9_-]{1,128}(\?save=1)?|\/join\/[A-Za-z0-9_-]{16,128})$/;
+const ALLOWED = /^(?:\/(s|c|hub)\/[A-Za-z0-9_-]{1,128}(\?save=1)?|\/c\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9-]{1,64}(\?save=1)?|\/join\/[A-Za-z0-9_-]{16,128})$/;
 
 export function safeReturnPath(value: string | string[] | null | undefined): string | null {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -13,15 +13,15 @@ export function safeReturnPath(value: string | string[] | null | undefined): str
 }
 
 /** The page to come back to: the same recipe, saving it as soon as the visitor is signed in. */
-export function saveAfterSignInPath(kind: 's' | 'hub', id: string): string | null {
-  return safeReturnPath(`/${kind}/${id.trim()}?save=1`);
+export function saveAfterSignInPath(kind: 's' | 'c' | 'hub', id: string, recipeId?: string): string | null {
+  return safeReturnPath(`/${kind}/${id.trim()}${recipeId ? `/${recipeId}` : ''}?save=1`);
 }
 
-/** True for the pages a signed-out visitor may open without onboarding first: a shared or Hub recipe, an event's menu. */
+/** True for the pages a signed-out visitor may open without onboarding first: a shared or Hub recipe, a shared collection, an event's menu. */
 export function isPublicRecipePath(pathname: string): boolean {
   // The list of treats for pets is part of the Hub, not a recipe.
   if (pathname === '/hub/treats') return false;
-  return pathname.startsWith('/s/') || pathname.startsWith('/hub/') || pathname.startsWith('/m/');
+  return pathname.startsWith('/s/') || pathname.startsWith('/c/') || pathname.startsWith('/hub/') || pathname.startsWith('/m/');
 }
 
 /**

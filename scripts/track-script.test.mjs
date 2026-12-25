@@ -67,3 +67,14 @@ describe('track.js on the page of a shared recipe (PIN-219)', () => {
     expect(visit('/').names()).toEqual(['web_intro_viewed']);
   });
 });
+
+describe('track.js on the page of a shared collection (PIN-220)', () => {
+  it('counts one open and one tap on Save all, and sends nothing from the address', () => {
+    const { sent, buttons, names } = visit('/c/AbCdEfGhIjKlMnOpQrStUv_-');
+    buttons[0].tap();
+    buttons[1].tap();
+    expect(names()).toEqual(['collection_link_opened', 'collection_save_tapped']);
+    expect(sent.map(({ body }) => body.properties)).toEqual([{ at: 'page' }, { at: 'page', what: 'all' }]);
+    expect(JSON.stringify(sent)).not.toMatch(/AbCdEf|example\.com/);
+  });
+});
