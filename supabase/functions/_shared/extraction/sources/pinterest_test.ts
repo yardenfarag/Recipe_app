@@ -285,3 +285,20 @@ Deno.test('a Pinterest link that is not a pin is refused before any request', as
   );
   assertEquals(pageReads, 0);
 });
+
+Deno.test('a pin that links to a list of links is read itself', async () => {
+  for (const link of ['https://tr.ee/1zn8OxyvsA', 'https://linktr.ee/foodrecipestown', 'https://www.beacons.ai/someone']) {
+    let webReads = 0;
+    const meta = await fetchPinterestMeta('https://www.pinterest.com/pin/452611831329517145/', {}, {
+      fetchPage: () =>
+        Promise.resolve(RICH_LINK_PIN.replaceAll('https://pinchofyum.com/tortellini-soup?tp_image_id=57973', link)),
+      readWebPage: () => {
+        webReads++;
+        return Promise.resolve(SITE_PAGE);
+      },
+    });
+    assertEquals(webReads, 0, link);
+    assertEquals(meta.readAs, undefined, link);
+    assertEquals(meta.title, "Ang's Creamy Tortellini Soup", link);
+  }
+});

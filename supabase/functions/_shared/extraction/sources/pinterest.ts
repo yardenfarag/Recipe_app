@@ -3,7 +3,7 @@
  *
  * A pin usually links out to the recipe's own site. Then the pin only tells us where to go, and the
  * page is read by the normal web reader (`readAs: 'web'`). A pin with no usable link (a video idea
- * pin, say) is read itself: its caption, the ingredient list on rich recipe pins, the captions file
+ * pin, say, or one that links to the creator's list of links) is read itself: its caption, the ingredient list on rich recipe pins, the captions file
  * and the MP4, through the same ladder as any social post.
  *
  * The pin page is fetched directly: no sign-in, no API key. Everything useful sits after the first
@@ -31,6 +31,22 @@ const MAX_PAGE_BYTES = 3 * 1024 * 1024;
 const CAPTIONS_TIMEOUT_MS = 5_000;
 const MAX_CAPTIONS_BYTES = 200_000;
 const MAX_DESCRIPTION_CHARS = 6_000;
+
+/**
+ * Link-in-bio services, and their short domains. Such a page lists many links and is no recipe, so a pin
+ * that points at one is read itself: reading the list instead lost the pin's own caption and video.
+ */
+const LINK_IN_BIO_HOSTS = [
+  'linktr.ee',
+  'tr.ee',
+  'beacons.ai',
+  'bio.link',
+  'lnk.bio',
+  'linkin.bio',
+  'campsite.bio',
+  'msha.ke',
+  'solo.to',
+];
 
 /** Same honest User-Agent as the web reader. Pinterest served the full page to every client tried. */
 const USER_AGENT =
@@ -136,8 +152,10 @@ export async function fetchPinterestMeta(
     throw new FetchError('pinterest.ts: fetchPinterestMeta', 'Pinterest pin not found', { url: pinUrl });
   }
 
-  let followed: 'ok' | 'no_link' | 'failed' = 'no_link';
-  if (pin.link) {
+  let followed: Followed = 'no_link';
+  if (pin.link && isLinkInBio(pin.link)) {
+    followed = 'link_in_bio';
+  } else if (pin.link) {
     try {
       const web = await (deps.readWebPage ?? fetchWebRecipeMeta)(pin.link, options);
       if (web.description?.trim()) {
@@ -170,6 +188,13 @@ export async function fetchPinterestMeta(
   }
   logDone(pin, started, html.length, followed, meta);
   return meta;
+}
+
+type Followed = 'ok' | 'no_link' | 'link_in_bio' | 'failed';
+
+function isLinkInBio(url: string): boolean {
+  const host = safeHost(url)?.replace(/^www\./, '');
+  return host !== undefined && LINK_IN_BIO_HOSTS.includes(host);
 }
 
 /** The ladder input for a pin read on its own. */
@@ -538,7 +563,7 @@ function logDone(
   pin: PinterestPin,
   started: number,
   pageChars: number,
-  followed: 'ok' | 'no_link' | 'failed',
+  followed: Followed,
   meta: PlatformMeta,
 ): void {
   console.log('[pinterest] fetchMeta done', {
