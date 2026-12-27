@@ -21,6 +21,7 @@ import {
   secondOpinionModel,
   shouldAskClarifyingQuestions,
   stopsAtLooksLikeDish,
+  withGateImage,
 } from './contentGate.ts';
 import { hasWatchableVideo } from './videoLimits.ts';
 
@@ -321,6 +322,28 @@ Deno.test('second opinion: a failed second call keeps the first answer', async (
   assertEquals(result.kind, 'unrelated');
   assertEquals(result.usages.length, 1);
   assertEquals(result.secondOpinion, { firstModel: MISTRAL, model: INKLING, kind: null });
+});
+
+const HEARD = { description: 'a recitation '.repeat(30), thumbnailUrl: 'https://example.com/cake.jpg' };
+const fetchCover = () => Promise.resolve({ base64: 'QUJD', mimeType: 'image/jpeg' });
+
+Deno.test('gate image: long text leaves the cover out, unless it is asked for anyway', async () => {
+  assertEquals((await withGateImage(HEARD, { fetchImage: fetchCover })).imageBase64, undefined);
+  assertEquals((await withGateImage(HEARD, { fetchImage: fetchCover, longTextToo: true })).imageBase64, 'QUJD');
+});
+
+Deno.test('second opinion: sees the cover that long text left out', async () => {
+  const images: (string | null | undefined)[] = [];
+  const classify: typeof classifyContent = (input) => {
+    images.push(input.imageBase64);
+    const kind = input.imageBase64 ? 'plated_dish' : 'unrelated';
+    return Promise.resolve({ kind, dishGuess: '', usage: null, model: images.length === 1 ? MISTRAL : INKLING });
+  };
+  const addCover: typeof withGateImage = (input, options) =>
+    withGateImage(input, { ...options, fetchImage: fetchCover });
+  const result = await classifyWithSecondOpinion(HEARD, {}, classify, addCover);
+  assertEquals(images, [undefined, 'QUJD']);
+  assertEquals(result.kind, 'plated_dish');
 });
 
 const SNAP = { imageBase64: 'QUJD' };
