@@ -5,6 +5,7 @@
  * The answer is a stream, which supabase-js can't read on a phone, so these calls go straight to the function with
  * the cook's session. Each app passes its own `fetch`: the browser's on the web, `expo/fetch` on the phone.
  */
+import { createEventReader } from '../eventStream';
 import { supabase, supabaseEndpoint } from '../supabase/client';
 import { type ChatEvent, type ChatLanguage, type ChatLeft, readChatEvent, readChatLeft, type RecipeRef } from './types';
 
@@ -108,34 +109,7 @@ export async function openChat(fetchImpl: ChatFetch, on: OnRecipe, signal?: Abor
   return { ok: true, suggestions, left: readChatLeft(body.left) };
 }
 
-/** Cuts a stream of text into the `data:` messages in it. Lines that start with ":" are keep-alives. */
-export function createEventReader(): { push(chunk: string): unknown[] } {
-  let buffer = '';
-  return {
-    push(chunk) {
-      buffer += chunk.replace(/\r\n?/g, '\n');
-      const out: unknown[] = [];
-      for (;;) {
-        const end = buffer.indexOf('\n\n');
-        if (end === -1) break;
-        const block = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-        const data = block
-          .split('\n')
-          .filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).replace(/^ /, ''))
-          .join('\n');
-        if (!data) continue;
-        try {
-          out.push(JSON.parse(data));
-        } catch {
-          // A broken message is skipped; the end of the stream says whether the answer was whole.
-        }
-      }
-      return out;
-    },
-  };
-}
+export { createEventReader };
 
 export type AskChatInput = OnRecipe & {
   question: string;

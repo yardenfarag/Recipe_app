@@ -80,6 +80,7 @@ import { importErrorText } from "@shared/lib/serverErrors";
 import type {
   ExtractResult,
   ExtractedRecipe,
+  ImportProgress,
 } from "@/lib/supabase/extractRecipe";
 import {
   extractRecipe,
@@ -131,6 +132,8 @@ export default function AddRecipeScreen() {
   const [extractingPhoto, setExtractingPhoto] = useState(false);
   const [extractingPdf, setExtractingPdf] = useState(false);
   const [jobKind, setJobKind] = useState<"extract" | "invent">("extract");
+  /** Where the import says it is (PIN-200). Null until it says so, and for a guess, which doesn't. */
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [creditsOpen, setCreditsOpen] = useState(false);
   /** ADR 019: a partial import waits here for "Fill it in myself" or Cancel. */
   const [partialImport, setPartialImport] = useState<{
@@ -609,9 +612,10 @@ export default function AddRecipeScreen() {
     }
 
     setJobKind("extract");
+    setProgress(null);
     setLoading(true);
     try {
-      const result = await extractRecipeFromImage(base64, mimeType);
+      const result = await extractRecipeFromImage(base64, mimeType, { onProgress: setProgress });
       const key = `photo:${base64.length}:${base64.slice(0, 64)}`;
       await applyExtractResult(result, key, source, {
         kind: "photo",
@@ -645,9 +649,10 @@ export default function AddRecipeScreen() {
     setBanner(null);
     setExtractingPdf(true);
     setJobKind("extract");
+    setProgress(null);
     setLoading(true);
     try {
-      const result = await extractRecipeFromPdf(base64);
+      const result = await extractRecipeFromPdf(base64, { onProgress: setProgress });
       await applyExtractResult(result, pdfRequestKey(base64), source);
     } catch {
       setBanner({ kind: "error", message: t("snap.genericError") });
@@ -798,8 +803,9 @@ export default function AddRecipeScreen() {
       }
 
       setJobKind("extract");
+      setProgress(null);
       setLoading(true);
-      const result = await extractRecipe(target);
+      const result = await extractRecipe(target, { onProgress: setProgress });
       await applyExtractResult(result, target, source, {
         kind: "url",
         url: target,
@@ -838,6 +844,7 @@ export default function AddRecipeScreen() {
     setInventOffer(null);
     setBanner(null);
     setJobKind("extract");
+    setProgress(null);
     setLoading(true);
     if (offer.followUp.kind === "photo") setExtractingPhoto(true);
     try {
@@ -845,13 +852,14 @@ export default function AddRecipeScreen() {
         const result = await extractRecipeFromImage(
           offer.followUp.base64,
           offer.followUp.mimeType,
-          { forceExtract: true },
+          { forceExtract: true, onProgress: setProgress },
         );
         const key = `photo:${offer.followUp.base64.length}:${offer.followUp.base64.slice(0, 64)}`;
         await applyExtractResult(result, key, offer.followUp.source, offer.followUp);
       } else {
         const result = await extractRecipe(offer.followUp.url, {
           forceExtract: true,
+          onProgress: setProgress,
         });
         await applyExtractResult(
           result,
@@ -886,6 +894,7 @@ export default function AddRecipeScreen() {
           intent={jobKind}
           url={extractingPhoto || extractingPdf ? null : url}
           pdf={extractingPdf}
+          progress={jobKind === "extract" ? progress : null}
         />
       </Screen>
     );

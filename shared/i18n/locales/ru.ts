@@ -1223,6 +1223,8 @@ export default {
     "statusReadingPhoto": "Читаем фото…",
     "statusReadingVideo": "Смотрим видео…",
     "statusReadingPage": "Читаем страницу…",
+    "statusReadingPost": "Читаем пост…",
+    "statusChecking": "Проверяем, что это рецепт…",
     "statusIngredients": "Читаем ингредиенты…",
     "statusWritingSteps": "Пишем шаги…",
     "statusAlmost": "Почти готово…",

@@ -13,7 +13,8 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-type Reply = { status?: number; body: Record<string, unknown> };
+/** `events`: answered as a stream, these first and then the body as its `result` (PIN-200). */
+type Reply = { status?: number; body: Record<string, unknown>; events?: Record<string, unknown>[] };
 
 /**
  * Answers `extract-recipe` and `invent-recipe` with `reply` (one reply, or one per call in order, the last one
@@ -35,6 +36,15 @@ export async function stubImports(page: Page, replies: Partial<Record<"extract-r
     served[fn] = (served[fn] ?? 0) + 1;
     calls.push({ fn, body: request.postDataJSON() as Record<string, unknown> });
     const reply = list[index];
+    if (reply.events) {
+      const events = [...reply.events, { type: "result", http_status: reply.status ?? 200, body: reply.body }];
+      return route.fulfill({
+        status: 200,
+        headers: CORS,
+        contentType: "text/event-stream; charset=utf-8",
+        body: `: ok\n\n${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")}`,
+      });
+    }
     return route.fulfill({ status: reply.status ?? 200, headers: CORS, contentType: "application/json", body: JSON.stringify(reply.body) });
   });
   return calls;

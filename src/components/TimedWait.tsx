@@ -17,6 +17,8 @@ import Svg, { Circle } from 'react-native-svg';
 
 import {
   countdownSeconds,
+  NO_STAGE,
+  nextStageMark,
   PROGRESS_AT_COUNTDOWN_END,
   PROGRESS_CEILING,
   SNAP_TIMINGS,
@@ -24,6 +26,9 @@ import {
   snapEtaText,
   snapProgressAt,
   snapStatusKeyAt,
+  stageProgressAt,
+  stageTarget,
+  type ImportStage,
   type SnapStatusLine,
   type SnapTimingKind,
 } from '@shared/lib/snapProgress';
@@ -47,6 +52,8 @@ type TimedWaitProps = {
   kind: SnapTimingKind;
   /** What Pinch says it is doing, in order; the last one stays. */
   lines: SnapStatusLine[];
+  /** The stage the job reports and its line; left out, the ring and the lines follow the estimate (PIN-200). */
+  stage?: { stage: ImportStage; line: string };
   /**
    * When the wait began (ms since the epoch). Leave it out to start when this mounts, as a Snap does; a remix the
    * cook left and came back to passes its own start, so the ring carries on where it was (PIN-204).
@@ -60,21 +67,24 @@ type TimedWaitProps = {
 
 /**
  * The wait on one flat tile (Night Market, PIN-177; the web's SnapProgress): a ring in the brand colour filling around
- * the cookie, a line in Space Grotesk saying what Pinch is doing, and the time left. Nothing reports real progress,
- * so the ring and the countdown follow how long this kind of job usually takes. Used by the Snap wait and the remix
- * wait.
+ * the cookie, a line in Space Grotesk saying what Pinch is doing, and the time left. The ring follows the stages the job
+ * reports (`stage`), or else how long this kind of job usually takes, as the countdown always does. Used by the Snap
+ * wait and the remix wait.
  */
-export function TimedWait({ kind, lines, startedAt, style, children }: TimedWaitProps) {
+export function TimedWait({ kind, lines, stage, startedAt, style, children }: TimedWaitProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const [reduceMotion, setReduceMotion] = useState(false);
   const [started] = useState(() => startedAt ?? Date.now());
   const [elapsed, setElapsed] = useState(() => Math.max(0, (Date.now() - started) / 1000));
 
-  const progress = snapProgressAt(kind, elapsed);
-  const lineKey = snapStatusKeyAt(lines, progress);
+  const [mark, setMark] = useState(NO_STAGE);
+  if (stage && stage.stage !== mark.stage) setMark(nextStageMark(kind, mark, stage.stage, elapsed));
+
+  const progress = stageProgressAt(kind, mark, elapsed);
+  const lineKey = stage?.line ?? snapStatusKeyAt(lines, progress);
   const currentLine = t(lineKey);
-  const eta = snapEtaText(snapEtaAt(kind, elapsed), t);
+  const eta = snapEtaText(stage?.stage === 'finishing' ? { kind: 'fewSecondsLeft' } : snapEtaAt(kind, elapsed), t);
 
   const fill = useSharedValue(progress);
   const breath = useSharedValue(0);
@@ -99,6 +109,15 @@ export function TimedWait({ kind, lines, startedAt, style, children }: TimedWait
   // The ring is one animation on the UI thread, set once per wait: to the end of the countdown, then a slow creep. It
   // used to step every JS tick, and froze whenever React Native's timers stalled (iOS, 4 Dec 2026, PIN-204).
   useEffect(() => {
+    if (mark.stage !== null) {
+      // On to this stage's part of the ring, then easing towards its end and waiting there.
+      const { to, seconds } = stageTarget(kind, mark.stage);
+      fill.value = withSequence(
+        withTiming(mark.from, { duration: 250 }),
+        withTiming(Math.max(mark.from, to), { duration: seconds * 4000, easing: Easing.out(Easing.exp) }),
+      );
+      return;
+    }
     const elapsedNow = Math.max(0, (Date.now() - started) / 1000);
     const remainingMs = (countdownSeconds(kind) - elapsedNow) * 1000;
     const { usual, slow } = SNAP_TIMINGS[kind];
@@ -111,7 +130,7 @@ export function TimedWait({ kind, lines, startedAt, style, children }: TimedWait
             creep,
           )
         : creep;
-  }, [fill, kind, started]);
+  }, [fill, kind, mark, started]);
 
   useEffect(() => {
     if (reduceMotion) {

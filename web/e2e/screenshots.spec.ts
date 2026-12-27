@@ -575,6 +575,47 @@ test("snap, waiting for an import", async ({ browser }) => {
   }
 });
 
+test("snap, the stages an import reports", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const DRAFTS = {
+    en: { title: "One-pot lemon chicken and rice", ingredients: ["chicken thighs", "basmati rice", "lemon", "garlic", "chicken stock", "olive oil", "dried oregano", "parsley"] },
+    he: { title: "עוף ואורז בלימון בסיר אחד", ingredients: ["פרגיות", "אורז בסמטי", "לימון", "שום", "ציר עוף", "שמן זית", "אורגנו", "פטרוזיליה"] },
+  };
+  for (const viewport of ["phone", "desktop"] as const) {
+    for (const [language, scheme] of [["en", "light"], ["he", "light"], ["en", "dark"], ["he", "dark"]] as const) {
+      const { page, context } = await open(browser, viewport, { language, scheme }, "/app/add");
+      // The stream stays open where the page tells it to stop.
+      await page.evaluate((draft) => {
+        const real = window.fetch;
+        window.fetch = (input, init) => {
+          if (!String(input instanceof Request ? input.url : input).endsWith("/functions/v1/extract-recipe")) return real(input, init);
+          const encode = (event: unknown) => new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
+          const body = new ReadableStream({
+            start(controller) {
+              controller.enqueue(encode({ type: "stage", stage: "checking" }));
+              window.addEventListener("e2e-draft", () => {
+                controller.enqueue(encode({ type: "stage", stage: "finishing" }));
+                controller.enqueue(encode({ type: "draft", ...draft }));
+              });
+            },
+          });
+          return Promise.resolve(new Response(body, { headers: { "content-type": "text/event-stream" } }));
+        };
+      }, DRAFTS[language]);
+      await page.locator('#main input[type="url"]').fill("https://www.tiktok.com/@cook/video/7312345678901234567");
+      await page.locator('#main input[type="url"]').press("Enter");
+      await page.getByRole("progressbar").waitFor();
+      await page.waitForTimeout(1_200);
+      await page.screenshot({ path: `${OUT}/snap-stage-checking-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await page.evaluate(() => window.dispatchEvent(new Event("e2e-draft")));
+      await page.getByText(DRAFTS[language].title).waitFor();
+      await page.waitForTimeout(1_200);
+      await page.screenshot({ path: `${OUT}/snap-stage-draft-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await context.close();
+    }
+  }
+});
+
 test("hub recipe, as a guest", async ({ browser }) => {
   const [card] = await resetHub([{ name: "Guest gnocchi", platform: "web", save_count: 3 }]);
   for (const viewport of ["desktop", "phone"] as const) {

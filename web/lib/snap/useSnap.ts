@@ -18,6 +18,7 @@ import {
   pdfRequestKey,
   photoRequestKey,
   type ExtractResult,
+  type ImportProgress,
 } from "@shared/lib/supabase/extractRecipe";
 import { inventRecipe, inventRecipeFromImage } from "@shared/lib/supabase/inventRecipe";
 import { importNeedsCredits } from "@shared/lib/supabase/importCredits";
@@ -101,16 +102,21 @@ function requestKey({ intent, source }: SnapJob): string {
   return intent === "invent" ? inventPhotoRequestKey(source.base64) : photoRequestKey(source.base64);
 }
 
-function callImport({ intent, source }: SnapJob, language: string, options: RunOptions): Promise<ExtractResult> {
+function callImport(
+  { intent, source }: SnapJob,
+  language: string,
+  options: RunOptions,
+  onProgress: (progress: ImportProgress) => void,
+): Promise<ExtractResult> {
   const context = webExtractionContext;
-  if (source.type === "pdf") return extractRecipeFromPdf(context, source.base64);
+  if (source.type === "pdf") return extractRecipeFromPdf(context, source.base64, { onProgress });
   if (intent === "invent") {
     const gated = { alreadyGated: options.alreadyGated };
     return source.type === "url"
       ? inventRecipe(context, source.url, language, gated)
       : inventRecipeFromImage(context, source.base64, source.mimeType, language, gated);
   }
-  const force = { forceExtract: options.forceExtract };
+  const force = { forceExtract: options.forceExtract, onProgress };
   return source.type === "url"
     ? extractRecipe(context, source.url, force)
     : extractRecipeFromImage(context, source.base64, source.mimeType, force);
@@ -134,6 +140,8 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
   const [offer, setOffer] = useState<InventOffer | null>(null);
   /** The recipe is in and its page is opening: the progress shows as complete until it does. */
   const [finished, setFinished] = useState(false);
+  /** Where the import says it is (PIN-200). Null until it says so, and for a guess, which doesn't. */
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const running = useRef(false);
 
   /** One import, start to finish. Returns the guess to run next when a photo had no written recipe. */
@@ -144,6 +152,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
       setBanner(null);
       setOffer(null);
       setFinished(false);
+      setProgress(null);
       const outOfCredits = () =>
         setBanner({
           tone: "credits",
@@ -168,7 +177,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
       let guessPhoto: SnapSource | null = null;
       try {
         const key = requestKey(next);
-        const result = await callImport(next, language, options);
+        const result = await callImport(next, language, options, setProgress);
         if (result.request_id && requestSettledWithoutRecipe(result)) await acknowledgeRequest(key, result.request_id);
         onSettled?.();
 
@@ -291,6 +300,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
   return {
     job,
     finished,
+    progress,
     banner,
     setBanner,
     offer,

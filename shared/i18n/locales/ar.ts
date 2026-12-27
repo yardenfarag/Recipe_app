@@ -1257,6 +1257,8 @@ export default {
     "statusReadingPhoto": "نقرأ الصورة…",
     "statusReadingVideo": "نشاهد الفيديو…",
     "statusReadingPage": "نقرأ الصفحة…",
+    "statusReadingPost": "نقرأ المنشور…",
+    "statusChecking": "نتأكد من أنها وصفة…",
     "statusIngredients": "نقرأ المكونات…",
     "statusWritingSteps": "نكتب الخطوات…",
     "statusAlmost": "أوشكنا على الانتهاء…",

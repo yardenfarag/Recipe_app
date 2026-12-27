@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  IMPORT_STAGES,
+  NO_STAGE,
   PROGRESS_AT_COUNTDOWN_END,
+  PROGRESS_CEILING,
   SNAP_TIMINGS,
   countdownSeconds,
+  nextStageMark,
   snapEtaAt,
   snapEtaText,
   snapProgressAt,
   snapStatusKeyAt,
   snapStatusLines,
   snapTimingKind,
+  stageProgressAt,
+  stageStatusKey,
   type SnapTimingKind,
 } from './snapProgress';
 
@@ -141,6 +147,49 @@ describe('snapStatusLines', () => {
       'snap.statusReadingPhoto',
       'snap.statusFiguringDish',
       'snap.statusWritingHome',
+    ]);
+  });
+});
+
+describe('the ring when the import reports its stages', () => {
+  it('follows the estimate until a stage is reported', () => {
+    expect(stageProgressAt('tiktok', NO_STAGE, 6)).toBe(snapProgressAt('tiktok', 6));
+  });
+
+  it('never goes back and never fills, whatever the timing', () => {
+    for (const kind of KINDS) {
+      for (const gap of [0.2, 3, 40]) {
+        let mark = NO_STAGE;
+        let last = 0;
+        let now = 0;
+        for (const stage of IMPORT_STAGES) {
+          now += gap;
+          mark = nextStageMark(kind, mark, stage, now);
+          for (const after of [0, gap / 2, gap]) {
+            const progress = stageProgressAt(kind, mark, now + after);
+            expect(progress).toBeGreaterThanOrEqual(last);
+            expect(progress).toBeLessThanOrEqual(PROGRESS_CEILING);
+            last = progress;
+          }
+        }
+      }
+    }
+  });
+
+  it('waits at the end of a stage that takes long', () => {
+    const mark = nextStageMark('web', NO_STAGE, 'reading', 0);
+    expect(stageProgressAt('web', mark, 120)).toBeLessThanOrEqual(0.2);
+  });
+
+  it('names what is being read, then the stage', () => {
+    expect(stageStatusKey('reading', 'https://www.tiktok.com/@cook/video/7312345678901234567')).toBe('snap.statusReadingPost');
+    expect(stageStatusKey('reading', 'https://www.seriouseats.com/x')).toBe('snap.statusReadingPage');
+    expect(stageStatusKey('reading', null)).toBe('snap.statusReadingPhoto');
+    expect(stageStatusKey('reading', null, true)).toBe('snap.statusReadingPdf');
+    expect(IMPORT_STAGES.slice(1).map((stage) => stageStatusKey(stage, null))).toEqual([
+      'snap.statusChecking',
+      'snap.statusWritingHome',
+      'snap.statusAlmost',
     ]);
   });
 });

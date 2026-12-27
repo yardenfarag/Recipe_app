@@ -39,6 +39,7 @@ function requestIds(): ExtractionRequestIds {
 export const webExtractionContext: ExtractionRequestContext = {
   getOrCreateRequestId: (key) => requestIds().getOrCreate(key),
   getAppLanguage: () => i18n.language,
+  streamFetch: (url, init) => fetch(url, init),
 };
 
 /** Forgets a request id once its import's outcome is known and nothing is left to keep. */

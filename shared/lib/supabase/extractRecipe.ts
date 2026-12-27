@@ -1,9 +1,10 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { ExtractedRecipe, Recipe } from '../../types/recipe';
+import { readImportEvent, sendImportStream, type ImportProgress, type StreamFetch } from './importStream';
 import { supabase } from './client';
 
-export type { ExtractedRecipe };
+export type { ExtractedRecipe, ImportProgress };
 
 export type ExtractStatus = 'full' | 'partial' | 'failed' | 'coming_soon';
 
@@ -78,7 +79,15 @@ export interface ExtractionRequestContext {
   /** The app's language now: a recipe that isn't on the Hub is translated only into this one (PIN-205). */
   getAppLanguage: () => string | undefined;
   getGuestInstallId?: () => Promise<string>;
+  /** A fetch that hands an answer over as it arrives, for `onProgress`. Without one, imports answer once, at the end. */
+  streamFetch?: StreamFetch;
 }
+
+export type ExtractOptions = {
+  forceExtract?: boolean;
+  /** Called as the import moves on (PIN-200). It may never be called: the wait then follows an estimate. */
+  onProgress?: (progress: ImportProgress) => void;
+};
 
 /** The request-id key for a photo Snap. A photo has no URL, so its size and first characters stand in. */
 export function photoRequestKey(imageBase64: string): string {
@@ -154,26 +163,30 @@ export const NO_RESPONSE_CODE = 'no_response';
 export async function importErrorDetails(error: unknown, fallback: string): Promise<FunctionErrorDetails> {
   if (error instanceof FunctionsHttpError) {
     try {
-      const body = (await error.context.json()) as ExtractResult & { error?: string };
-      if (body.message || body.error) {
-        return {
-          message: body.message ?? body.error ?? 'Request failed',
-          code: body.code,
-          guest_extracts_remaining: body.guest_extracts_remaining,
-          extracts_remaining: body.extracts_remaining,
-          free_extracts_remaining: body.free_extracts_remaining,
-          monthly_extracts_remaining: body.monthly_extracts_remaining,
-          subscription_status: body.subscription_status,
-          purchased_credits: body.purchased_credits,
-          total_credits: body.total_credits,
-        };
-      }
+      return errorBodyDetails(await error.context.json(), fallback);
     } catch {
       // No JSON answer: fall through.
     }
   }
 
   return { message: fallback, code: NO_RESPONSE_CODE };
+}
+
+/** The same, from an error answer's JSON body. */
+function errorBodyDetails(answer: unknown, fallback: string): FunctionErrorDetails {
+  const body = (answer ?? {}) as ExtractResult & { error?: string };
+  if (!body.message && !body.error) return { message: fallback, code: NO_RESPONSE_CODE };
+  return {
+    message: body.message ?? body.error ?? 'Request failed',
+    code: body.code,
+    guest_extracts_remaining: body.guest_extracts_remaining,
+    extracts_remaining: body.extracts_remaining,
+    free_extracts_remaining: body.free_extracts_remaining,
+    monthly_extracts_remaining: body.monthly_extracts_remaining,
+    subscription_status: body.subscription_status,
+    purchased_credits: body.purchased_credits,
+    total_credits: body.total_credits,
+  };
 }
 
 /**
@@ -218,14 +231,14 @@ async function extractRequestFields(
 export async function extractRecipe(
   context: ExtractionRequestContext,
   url: string,
-  opts?: { forceExtract?: boolean },
+  opts?: ExtractOptions,
 ): Promise<ExtractResult> {
   const { requestId, ids } = await extractRequestFields(context, url);
   return invokeImport('extract-recipe', requestId, {
     url,
     ...ids,
     ...(opts?.forceExtract ? { force_extract: true } : {}),
-  });
+  }, progressOf(context, opts));
 }
 
 /**
@@ -235,7 +248,7 @@ export async function extractRecipeFromImage(
   context: ExtractionRequestContext,
   imageBase64: string,
   mimeType = 'image/jpeg',
-  opts?: { forceExtract?: boolean },
+  opts?: ExtractOptions,
 ): Promise<ExtractResult> {
   const { requestId, ids } = await extractRequestFields(context, photoRequestKey(imageBase64));
   return invokeImport('extract-recipe', requestId, {
@@ -243,7 +256,7 @@ export async function extractRecipeFromImage(
     image_mime: mimeType,
     ...ids,
     ...(opts?.forceExtract ? { force_extract: true } : {}),
-  });
+  }, progressOf(context, opts));
 }
 
 /**
@@ -253,9 +266,10 @@ export async function extractRecipeFromImage(
 export async function extractRecipeFromPdf(
   context: ExtractionRequestContext,
   pdfBase64: string,
+  opts?: Pick<ExtractOptions, 'onProgress'>,
 ): Promise<ExtractResult> {
   const { requestId, ids } = await extractRequestFields(context, pdfRequestKey(pdfBase64));
-  return invokeImport('extract-recipe', requestId, { pdf_base64: pdfBase64, ...ids });
+  return invokeImport('extract-recipe', requestId, { pdf_base64: pdfBase64, ...ids }, progressOf(context, opts));
 }
 
 /**
@@ -291,8 +305,17 @@ const NO_RESPONSE: Record<string, string> = {
   'invent-recipe': 'No response from the invent service.',
 };
 
+type Listener = (progress: ImportProgress) => void;
+type ProgressRequest = { streamFetch: StreamFetch; onProgress: Listener };
+
+function progressOf(context: ExtractionRequestContext, opts?: ExtractOptions): ProgressRequest | undefined {
+  return context.streamFetch && opts?.onProgress ? { streamFetch: context.streamFetch, onProgress: opts.onProgress } : undefined;
+}
+
+type InFlight = { answer: Promise<ExtractResult>; listeners: Set<Listener>; last: ImportProgress | null };
+
 /** Imports on their way to the server, by function, request id and whether the food check is skipped. */
-const inFlightImports = new Map<string, Promise<ExtractResult>>();
+const inFlightImports = new Map<string, InFlight>();
 
 /**
  * Calls `extract-recipe` or `invent-recipe` and turns any failure into a `failed` result that keeps the request id.
@@ -306,21 +329,58 @@ export function invokeImport(
   fn: 'extract-recipe' | 'invent-recipe',
   requestId: string,
   body: Record<string, unknown>,
+  progress?: ProgressRequest,
 ): Promise<ExtractResult> {
   const key = `${fn}|${requestId}|${body.force_extract === true}`;
   const running = inFlightImports.get(key);
-  if (running) return running;
+  if (running) {
+    // The second screen catches up with where the first one's import is.
+    if (progress) {
+      running.listeners.add(progress.onProgress);
+      if (running.last) progress.onProgress(running.last);
+    }
+    return running.answer;
+  }
 
-  const call = sendImport(fn, requestId, body).finally(() => inFlightImports.delete(key));
-  inFlightImports.set(key, call);
-  return call;
+  const listeners = new Set<Listener>(progress ? [progress.onProgress] : []);
+  const entry: InFlight = { answer: Promise.resolve(null as never), listeners, last: null };
+  const report: Listener = (now) => {
+    entry.last = now;
+    for (const listener of listeners) listener(now);
+  };
+  entry.answer = sendImport(fn, requestId, body, progress ? { ...progress, onProgress: report } : undefined).finally(() =>
+    inFlightImports.delete(key),
+  );
+  inFlightImports.set(key, entry);
+  return entry.answer;
+}
+
+/** An error answer as a `failed` result. The key is kept: a 5xx can mean the reservation is still charged. */
+function failedImport(details: FunctionErrorDetails, requestId: string): ExtractResult {
+  const { message, code, ...quota } = details;
+  return { status: 'failed', platform: 'unknown', message, code, request_id: requestId, ...quota };
 }
 
 async function sendImport(
   fn: 'extract-recipe' | 'invent-recipe',
   requestId: string,
   body: Record<string, unknown>,
+  progress?: ProgressRequest,
 ): Promise<ExtractResult> {
+  if (progress) {
+    let now: ImportProgress = { stage: null, draft: null };
+    const answer = await sendImportStream(progress.streamFetch, fn, body, (raw) => {
+      const next = readImportEvent(raw, now);
+      if (next) progress.onProgress((now = next));
+    });
+    // Null: nobody is signed in on this device, so the call goes the usual way and gets the usual refusal.
+    if (answer) {
+      return answer.ok
+        ? importAnswer(fn, answer.body as ExtractResult | null, requestId)
+        : failedImport(errorBodyDetails(answer.body, NO_REACH[fn]), requestId);
+    }
+  }
+
   const { data, error } = await supabase.functions.invoke<ExtractResult>(fn, {
     body,
   });
@@ -328,23 +388,14 @@ async function sendImport(
   if (error) {
     // Keep the key after HTTP and transport failures. A 5xx can mean the
     // reservation is still charged and waiting for compensation.
-    const details = await importErrorDetails(error, NO_REACH[fn]);
-    return {
-      status: 'failed',
-      platform: 'unknown',
-      message: details.message,
-      code: details.code,
-      request_id: requestId,
-      guest_extracts_remaining: details.guest_extracts_remaining,
-      extracts_remaining: details.extracts_remaining,
-      free_extracts_remaining: details.free_extracts_remaining,
-      monthly_extracts_remaining: details.monthly_extracts_remaining,
-      subscription_status: details.subscription_status,
-      purchased_credits: details.purchased_credits,
-      total_credits: details.total_credits,
-    };
+    return failedImport(await importErrorDetails(error, NO_REACH[fn]), requestId);
   }
 
+  return importAnswer(fn, data, requestId);
+}
+
+/** A 200 answer's body as the result, with the request id on it. */
+function importAnswer(fn: 'extract-recipe' | 'invent-recipe', data: ExtractResult | null, requestId: string): ExtractResult {
   if (data && typeof data === 'object' && 'error' in data) {
     const errBody = data as { error?: string };
     if (typeof errBody.error === 'string') {

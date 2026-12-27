@@ -57,6 +57,12 @@ import { keepUploadedPhoto, persistSocialThumbnail } from '../_shared/extraction
 import { resolvePhotoCover } from '../_shared/extraction/photoCover.ts';
 import { imageLinkAsPhoto } from '../_shared/extraction/imageLink.ts';
 import { createStepTimer } from '../_shared/extraction/stepTimings.ts';
+import {
+  draftEvent,
+  type ReportProgress,
+  streamImport,
+  wantsStages,
+} from '../_shared/extraction/importStream.ts';
 import type { VideoPrefetch } from '../_shared/extraction/videoInput.ts';
 import {
   type DecodedPdf,
@@ -191,17 +197,22 @@ function afterResponse(work: Promise<unknown>): Promise<void> {
  * 10 monthly credits and can spend non-expiring purchased credits after those.
  * Cached URL re-extract is free, and so is a partial result (ADR 019).
  *
+ * With `Accept: text/event-stream` the same import answers as a stream of stages, ending with that same answer
+ * (importStream.ts, PIN-200). Nobody gets a stream without asking for one.
+ *
  * The request is read and checked before sign-in, as it always was, so the wrapper does no auth: the sign-in code
  * stays below, where it was. A bad request keeps its old `{ error }` 400 (extractRequest.ts).
  */
 handler(
   { name: 'extract-recipe', auth: 'none', legacyErrorShape: true, input: parseExtractRequest },
-  extractRecipe,
+  (ctx) => wantsStages(ctx.req) ? streamImport((report) => extractRecipe(ctx, report)) : extractRecipe(ctx, () => {}),
 );
 
 async function extractRecipe(
   { req, input, admin, startedAt }: HandlerContext<'none', ExtractRequest>,
+  report: ReportProgress,
 ): Promise<Response> {
+  report({ type: 'stage', stage: 'reading' });
   const started = startedAt;
   const deadlineAt = started + RESPONSE_DEADLINE_MS;
   const ladderDeadlineAt = deadlineAt - AFTER_LADDER_MS;
@@ -488,6 +499,8 @@ async function extractRecipe(
         }
       }
     }
+
+    report({ type: 'stage', stage: 'checking' });
 
     // PIN-70: a pin that links to a recipe site came back as that page, so the ladder reads it as one.
     // Everything saved, logged and returned keeps the link's own platform.
@@ -781,6 +794,7 @@ async function extractRecipe(
     creditReservation = reserved.creditReservation;
     guestReservation = reserved.guestReservation;
     guestRemaining = reserved.guestRemaining;
+    report({ type: 'stage', stage: 'writing' });
 
     if (pdf && pdfText) {
       const fromPdf = await timer.time(
@@ -985,6 +999,11 @@ async function extractRecipe(
     // ADR 019: a partial import is free and goes to the editor, whose Save recalculates
     // appliances, so don't spend a model call on them here.
     const isPartial = status === 'partial';
+
+    // The recipe is read; only the last checks are left. A partial one goes to the editor, so it isn't shown early.
+    report({ type: 'stage', stage: 'finishing' });
+    const draft = isPartial ? null : draftEvent(llmRecipe);
+    if (draft) report(draft);
 
     // A Snapped photo's cover: the photo, the dish cut out of it, or a drawing (photoCover.ts).
     // A drawing takes ~10 s, so it runs alongside the appliance call.

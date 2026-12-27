@@ -1206,6 +1206,8 @@ export default {
     "statusReadingPhoto": "קוראים את התמונה…",
     "statusReadingVideo": "קוראים את הסרטון…",
     "statusReadingPage": "קוראים את הדף…",
+    "statusReadingPost": "קוראים את הפוסט…",
+    "statusChecking": "בודקים שזה מתכון…",
     "statusIngredients": "קוראים את המצרכים…",
     "statusWritingSteps": "כותבים את השלבים…",
     "statusAlmost": "כמעט מוכן…",

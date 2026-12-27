@@ -64,6 +64,34 @@ test("a link from each supported source imports, is saved, and opens", async ({ 
   }
 });
 
+test("an import that reports its stages ends like any other, recipe or refusal", async ({ page }) => {
+  await resetLibrary([]);
+  const events = [
+    { type: "stage", stage: "reading" },
+    { type: "stage", stage: "checking" },
+    { type: "stage", stage: "writing" },
+    { type: "stage", stage: "finishing" },
+    { type: "draft", title: "Leek Soup", ingredients: ["leek", "potato"] },
+  ];
+  await stubImports(page, {
+    "extract-recipe": [
+      { events: events.slice(0, 2), body: { status: "failed", platform: "web", code: "not_food", message: "Not food." } },
+      { events, body: { status: "full", platform: "web", recipe: importedRecipe("Leek Soup", { platform: "web" }) } },
+    ],
+  });
+  await openSnap(page);
+  const asked = page.waitForRequest("**/functions/v1/extract-recipe");
+  await linkField(page).fill("https://www.example-recipes.com/a-lamp");
+  await snapButton(page).click();
+  expect((await asked).headers().accept).toBe("text/event-stream");
+  await expect(page.getByRole("alert").filter({ hasText: "food" })).toBeVisible();
+
+  await linkField(page).fill("https://www.example-recipes.com/leek-soup");
+  await snapButton(page).click();
+  await expect(page).toHaveURL(JUST_SAVED);
+  await expect(page.locator("#main h1:visible")).toHaveText("Leek Soup");
+});
+
 test("a photo chosen from the computer imports and saves", async ({ page }) => {
   await resetLibrary([]);
   const calls = await stubImports(page, {

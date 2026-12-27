@@ -1,9 +1,10 @@
 import { detectPlatform } from './platformUrls';
 
 /**
- * The Snap wait: a progress ring and a countdown, both driven by elapsed time. The Edge Functions answer once, at
- * the end, so nothing reports real progress; instead each kind of source counts down from how long it usually
- * takes, measured from `ai_usage_events.duration_ms`.
+ * The Snap wait: a progress ring, a line and a countdown. A link, photo or PDF import says which stage it is in
+ * (PIN-200), and the ring and the line follow that. Everything else answers once, at the end, so the ring follows how
+ * long that kind of job usually takes, measured from `ai_usage_events.duration_ms`. The countdown is always that
+ * estimate.
  */
 
 export type SnapTimingKind =
@@ -122,6 +123,59 @@ export function snapEtaText(eta: SnapEta, t: Translate): string {
       return t('snap.etaFewMoreSeconds');
     case 'longerThanUsual':
       return t('snap.etaLongerThanUsual');
+  }
+}
+
+/** Where an import says it is (supabase/functions/_shared/extraction/importStream.ts). In this order. */
+export const IMPORT_STAGES = ['reading', 'checking', 'writing', 'finishing'] as const;
+export type ImportStage = (typeof IMPORT_STAGES)[number];
+
+/** The part of the ring each stage has, and about how many seconds it takes to fill most of that part. */
+const STAGE_RING: Record<ImportStage, { from: number; to: number; seconds: (kind: SnapTimingKind) => number }> = {
+  reading: { from: 0, to: 0.2, seconds: () => 3 },
+  checking: { from: 0.2, to: 0.35, seconds: () => 2 },
+  writing: { from: 0.35, to: 0.85, seconds: (kind) => SNAP_TIMINGS[kind].usual / 2 },
+  finishing: { from: 0.85, to: PROGRESS_CEILING, seconds: () => 3 },
+};
+
+/** The stage an import is in, when it got there and how full the ring was then. `stage` null: nothing heard yet. */
+export type StageMark = { stage: ImportStage | null; at: number; from: number };
+
+export const NO_STAGE: StageMark = { stage: null, at: 0, from: 0 };
+
+/** How full the ring is. Within a stage it eases towards that stage's end and waits there, however long it takes. */
+export function stageProgressAt(kind: SnapTimingKind, mark: StageMark, elapsedSeconds: number): number {
+  if (mark.stage === null) return snapProgressAt(kind, elapsedSeconds);
+  const { to, seconds } = STAGE_RING[mark.stage];
+  if (mark.from >= to) return mark.from;
+  const t = Math.max(0, elapsedSeconds - mark.at);
+  return mark.from + (to - mark.from) * (1 - Math.exp(-t / seconds(kind)));
+}
+
+/** The import moved on to `stage`: the ring goes to where that stage starts, and never back. */
+export function nextStageMark(kind: SnapTimingKind, mark: StageMark, stage: ImportStage, elapsedSeconds: number): StageMark {
+  const now = stageProgressAt(kind, mark, elapsedSeconds);
+  return { stage, at: elapsedSeconds, from: Math.min(PROGRESS_CEILING, Math.max(now, STAGE_RING[stage].from)) };
+}
+
+/** Where the ring is heading in this stage, and the seconds that takes, for a ring that animates by itself. */
+export function stageTarget(kind: SnapTimingKind, stage: ImportStage): { to: number; seconds: number } {
+  return { to: STAGE_RING[stage].to, seconds: STAGE_RING[stage].seconds(kind) };
+}
+
+/** What Pinch says in this stage. */
+export function stageStatusKey(stage: ImportStage, url: string | null | undefined, pdf = false): string {
+  switch (stage) {
+    case 'reading':
+      if (pdf) return 'snap.statusReadingPdf';
+      if (!url) return 'snap.statusReadingPhoto';
+      return detectPlatform(url) === 'web' ? 'snap.statusReadingPage' : 'snap.statusReadingPost';
+    case 'checking':
+      return 'snap.statusChecking';
+    case 'writing':
+      return 'snap.statusWritingHome';
+    case 'finishing':
+      return 'snap.statusAlmost';
   }
 }
 

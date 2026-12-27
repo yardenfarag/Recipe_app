@@ -1206,6 +1206,8 @@ export default {
     "statusReadingPhoto": "Leyendo la foto…",
     "statusReadingVideo": "Mirando el video…",
     "statusReadingPage": "Leyendo la página…",
+    "statusReadingPost": "Leyendo la publicación…",
+    "statusChecking": "Comprobando que sea una receta…",
     "statusIngredients": "Leyendo los ingredientes…",
     "statusWritingSteps": "Escribiendo los pasos…",
     "statusAlmost": "Ya casi…",
