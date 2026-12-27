@@ -1,4 +1,4 @@
-name: Deploy website to GitHub Pages
+name: Deploy website
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
       - '!shared/**'
       - '!supabase/**'
       - '!web/**'
-      - '!workers/**'
+      - '!workers/share-page/**'
       - '!docs/**'
       - '!eval/**'
       - '!.github/**'
@@ -24,12 +24,10 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy-website
+  cancel-in-progress: false
 
 jobs:
   quality:
@@ -38,7 +36,7 @@ jobs:
       skip-browser-tests: true
       skip-web-checks: true
 
-  build:
+  deploy:
     needs: quality
     runs-on: ubuntu-latest
     outputs:
@@ -82,31 +80,29 @@ jobs:
         continue-on-error: true
         run: echo "urls=$(node scripts/indexnow.mjs changed dist/sitemap.xml)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
+      - name: Deploy to Cloudflare (pinch-app.io)
+        uses: cloudflare/wrangler-action@v3
         with:
-          enablement: true
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          workingDirectory: workers/site
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      # Retries while a route change spreads across Cloudflare.
+      - name: Check pinch-app.io routing
+        env:
+          EXPECT_SITE_WORKER: 'true'
+        run: |
+          for i in $(seq 1 12); do
+            if node scripts/check-web-routing.mjs; then exit 0; fi
+            sleep 10
+          done
+          exit 1
 
   # Tells Bing and the other IndexNow engines which pages changed. A failure here doesn't undo the deploy.
   indexnow:
-    needs: [build, deploy]
-    if: needs.build.outputs.indexnow_urls != ''
+    needs: deploy
+    if: needs.deploy.outputs.indexnow_urls != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,5 +116,5 @@ jobs:
 
       - name: Submit changed pages to IndexNow
         env:
-          URLS: ${{ needs.build.outputs.indexnow_urls }}
+          URLS: ${{ needs.deploy.outputs.indexnow_urls }}
         run: node scripts/indexnow.mjs submit "$URLS"

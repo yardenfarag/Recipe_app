@@ -86,5 +86,3 @@ writeFileSync(join(dist, 'sitemap.xml'), buildSitemap(readFileSync(join(root, 'p
 writeFileSync(join(dist, 'llms.txt'), buildLlmsTxt(readFileSync(join(root, 'landing/llms.txt'), 'utf8'), site));
 writeFileSync(join(dist, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
 
-writeFileSync(join(dist, '.nojekyll'), '');
-writeFileSync(join(dist, 'CNAME'), 'pinch-app.io\n');

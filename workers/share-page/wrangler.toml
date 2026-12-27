@@ -1,6 +1,6 @@
 # Cloudflare Worker that renders shared-recipe pages at pinch-app.io/s/<token> (PIN-9) and public
 # Hub recipe pages at pinch-app.io/r/<slug> with their sitemap (PIN-124).
-# Only the routes below come here; everything else on pinch-app.io is served by GitHub Pages.
+# Only the routes below come here; /app is web/ and everything else is workers/site (ADR 049).
 # Requires the pinch-app.io DNS records to be proxied (orange cloud) in Cloudflare.
 name = "pinch-share-page"
 main = "src/index.ts"

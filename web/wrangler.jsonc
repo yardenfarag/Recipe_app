@@ -23,8 +23,8 @@
   // A preview link per PR on workers.dev (.github/workflows/web-preview.yml). It runs that PR's code
   // against the same production bindings. The app itself stays off workers.dev (workers_dev above).
   "preview_urls": true,
-  // pinch-app.io/app is this app. Everything else on pinch-app.io stays with GitHub Pages
-  // and the share Worker (ADR 027). Exactly these two patterns: /app* would also catch /apple-app-site-association,
+  // pinch-app.io/app is this app. Everything else on pinch-app.io belongs to workers/site
+  // and the share Worker (ADR 027, ADR 049). Exactly these two patterns: /app* would also catch /apple-app-site-association,
   // which the share Worker serves for universal links.
   "routes": [
     { "pattern": "pinch-app.io/app", "zone_name": "pinch-app.io" },

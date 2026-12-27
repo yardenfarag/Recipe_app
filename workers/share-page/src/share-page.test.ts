@@ -421,7 +421,7 @@ describe('handleAppLinkRequest', () => {
     }
   });
 
-  it('leaves other paths to GitHub Pages', () => {
+  it('leaves other paths alone', () => {
     expect(handleAppLinkRequest(new Request('https://pinch-app.io/.well-known/security.txt'))).toBeNull();
     expect(handleAppLinkRequest(new Request('https://pinch-app.io/'))).toBeNull();
   });

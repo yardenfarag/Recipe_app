@@ -58,8 +58,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm run deploy
 
-      # Every kind of address on pinch-app.io goes to the right place: /app to this app, the rest to GitHub Pages
-      # and the share Worker (ADR 027). Retries while a route change spreads across Cloudflare.
+      # Every kind of address on pinch-app.io goes to the right place: /app to this app, the rest to the site
+      # and the share Worker (ADR 027, ADR 049). Retries while a route change spreads across Cloudflare.
       - name: Check pinch-app.io routing
         working-directory: .
         run: |

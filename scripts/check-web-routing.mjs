@@ -1,8 +1,8 @@
 // Checks who answers each kind of address on pinch-app.io (ADR 027, PIN-147):
 //   /app and /app/*          the web app (pinch-web Worker)
-//   /, guides, legal, sitemaps   GitHub Pages
+//   /, guides, legal, sitemaps   the site (pinch-site Worker, ADR 049)
 //   /s/*, /r/*, app-link files   the share Worker
-//   old root links (/auth-callback…) GitHub Pages' 404.html, which forwards them to /app/…
+//   old root links (/auth-callback…) the site's 404.html, which forwards them to /app/…
 //
 //   node scripts/check-web-routing.mjs
 //
@@ -47,12 +47,12 @@ let passed = 0;
 
 // App pages follow redirects (Next takes the trailing slash off /app/); the rest don't.
 async function get(path, follow = false) {
-  const response = await fetch(origin + path, {
+  const response = await fetch(new URL(path, origin), {
     redirect: follow ? 'follow' : 'manual',
     headers: { 'User-Agent': 'pinch-routing-check' },
   });
   const body = response.status >= 300 && response.status < 400 ? '' : await response.text();
-  return { status: response.status, type: response.headers.get('content-type') ?? '', body, location: response.headers.get('location') };
+  return { status: response.status, type: response.headers.get('content-type') ?? '', body, location: response.headers.get('location'), site: response.headers.get('x-pinch-site') };
 }
 
 async function check(path, test, follow = false) {
@@ -93,7 +93,7 @@ const ok = (status, contentType, marker) => (r) => {
   return null;
 };
 checks.push(
-  // GitHub Pages
+  // The site
   check('/', ok(200, 'text/html', '<h1')),
   check('/he/', ok(200, 'text/html', '<h1')),
   check('/guides/save-tiktok-recipes/', ok(200, 'text/html', '<h1')),
@@ -118,6 +118,22 @@ checks.push(
   check('/.well-known/apple-app-site-association', ok(200, 'application/json', 'applinks')),
   check('/.well-known/assetlinks.json', ok(200, 'application/json', 'com.pinch.myapp')),
 );
+
+// Only the website's own deploy asks for these: the web app's deploy may run this before the site Worker is up.
+if (process.env.EXPECT_SITE_WORKER === 'true') {
+  const fromSiteWorker = (status, location) => (r) => {
+    if (r.status !== status) return `expected HTTP ${status}`;
+    if (r.site !== 'worker') return 'not answered by the site Worker';
+    return location && r.location !== location ? `redirects to ${r.location}` : null;
+  };
+  checks.push(
+    check('/', fromSiteWorker(200)),
+    check('/privacy.html', fromSiteWorker(200)),
+    check('/privacy', fromSiteWorker(200)),
+    check('/guides/save-tiktok-recipes', fromSiteWorker(301, `${origin}/guides/save-tiktok-recipes/`)),
+    check('https://www.pinch-app.io/privacy.html', fromSiteWorker(301, `${origin}/privacy.html`)),
+  );
+}
 
 await Promise.all(checks);
 
