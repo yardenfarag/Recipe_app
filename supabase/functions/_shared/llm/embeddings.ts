@@ -28,6 +28,18 @@ export interface EmbeddingModel {
   prefix?: Partial<Record<EmbeddingKind, string>>;
 }
 
+/**
+ * What recipe search uses (PIN-116, ADR 051), and the name its vectors are stored under. The name says everything a
+ * vector depends on: the model, the length, and the version of the text (recipeSearchText). Change any of them and
+ * the name changes too; the new vectors then need a backfill, and the Hub's an index of their own.
+ */
+export const RECIPE_EMBEDDING: EmbeddingModel = {
+  model: 'mongodb/voyage-4-large',
+  dimensions: 1024,
+  inputType: { query: 'query', document: 'document' },
+};
+export const RECIPE_EMBEDDING_NAME = 'voyage-4-large:1024:v1';
+
 export interface EmbedOptions {
   model: EmbeddingModel;
   kind: EmbeddingKind;
