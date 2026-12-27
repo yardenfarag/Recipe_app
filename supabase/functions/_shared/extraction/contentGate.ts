@@ -323,13 +323,17 @@ export function inventGateLogStatus(plan: InventGatePlan, kind: ContentKind): 'o
 /**
  * The input with its thumbnail downloaded into `imageBase64` when the gate will look at it, so a
  * second model call doesn't download it again. A caption or page already gives the classifier
- * enough to work with; downloading a thumbnail and sending it as vision adds a round trip.
+ * enough to work with; downloading a thumbnail and sending it as vision adds a round trip. `longTextToo`
+ * downloads it anyway, for the second opinion.
  */
-export async function withGateImage(input: ClassifyContentInput): Promise<ClassifyContentInput> {
+export async function withGateImage(
+  input: ClassifyContentInput,
+  { longTextToo = false, fetchImage = fetchImageAsBase64 } = {},
+): Promise<ClassifyContentInput> {
   if (input.imageBase64?.trim() || !input.thumbnailUrl?.trim()) return input;
   const textLen = (input.title?.trim().length ?? 0) + (input.description?.trim().length ?? 0);
-  if (textLen >= 280) return { ...input, thumbnailUrl: null };
-  const fetched = await fetchImageAsBase64({
+  if (textLen >= 280 && !longTextToo) return { ...input, thumbnailUrl: null };
+  const fetched = await fetchImage({
     sourceUrl: input.thumbnailUrl,
     referer: input.thumbnailReferer ?? undefined,
   });
@@ -381,7 +385,7 @@ export async function classifyContent(
     // Mistral answers in about 1 s (5 s at the slowest, Dec 2026); a call still waiting is stalled, so the
     // fallback gets the rest of the time (10 Dec 2026: a stalled call used all 20 s and the import failed).
     ...(options.model ? {} : { attemptTimeoutMs: clarify ? CLARIFY_ATTEMPT_TIMEOUT_MS : GATE_ATTEMPT_TIMEOUT_MS }),
-    maxOutputTokens: clarify ? 700 : 256,
+    maxOutputTokens: (clarify ? 700 : 256) + (options.model ? SECOND_OPINION_EXTRA_TOKENS : 0),
     kind: 'content_gate',
     context: 'contentGate.ts: classifyContent',
     ...(options.model ? { model: options.model } : {}),
@@ -426,6 +430,8 @@ export function gateRejectionReason(
 
 /** The second opinion is a short call; it must not double how long a rejection takes. */
 const SECOND_OPINION_TIMEOUT_MS = 12_000;
+/** Inkling writes before it answers: with a cover to look at, 256 tokens ran out and it answered nothing. */
+const SECOND_OPINION_EXTRA_TOKENS = 1024;
 
 /** How long the first gate model gets before its fallback is asked. Asking also writes questions: more time. */
 const GATE_ATTEMPT_TIMEOUT_MS = 8_000;
@@ -449,11 +455,16 @@ export function secondOpinionModel(answeredBy: string): string | null {
  * three. They never failed on the same post. So a rejection is checked once by the other model,
  * and the post is turned away only when both agree. This adds a call only to rejections (about 5%).
  * When the second call fails, the first answer stands, as before.
+ *
+ * The second model also sees the cover when the text was long enough to leave it out. A video's text
+ * includes what is heard, which may say nothing about the food: on 27 Dec 2026 a pecan cake over a
+ * Quran recitation was turned away by both models, neither having seen the cake.
  */
 export async function classifyWithSecondOpinion(
   input: ClassifyContentInput,
   options: ClassifyContentOptions = {},
   classify: typeof classifyContent = classifyContent,
+  addCover: typeof withGateImage = withGateImage,
 ): Promise<Omit<ContentGateOk, 'status'>> {
   const withImage = await withGateImage(input);
   const first = await classify(withImage, options);
@@ -470,7 +481,8 @@ export async function classifyWithSecondOpinion(
   if (!model) return firstResult;
   let second: ClassifiedContent;
   try {
-    second = await classify(withImage, { ...options, model });
+    const withCover = withImage.imageBase64 ? withImage : await addCover(input, { longTextToo: true });
+    second = await classify(withCover, { ...options, model });
   } catch (err) {
     console.warn('[content-gate] second opinion failed; the first answer stands', {
       model,
