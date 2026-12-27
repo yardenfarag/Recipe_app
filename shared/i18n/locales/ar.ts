@@ -706,7 +706,7 @@ export default {
     "cookModeReadAgain": "اقرأ مرة تانية",
     "cookModeNoVoice": "ما في صوت باللغة {{language}} على هالجهاز",
     "cookModeSilentHint": "ما عم تسمع؟ طفّي الوضع الصامت.",
-    "cookedAction": "طبخت هيدا",
+    "cookedAction": "طبخت هذا",
     "cookedAgain": "طبخت مرة تانية",
     "cookedOn": "آخر مرة، {{date}}",
     "cookedOnWithNote": "آخر مرة، {{date}} — {{note}}",
@@ -721,7 +721,7 @@ export default {
     "cookedNoteTitle": "ملاحظة للمرة الجاية",
     "cookedNotePlaceholder": "ثوم أقل، ليمون زيادة…",
     "cookedNoteHint": "اختياري. بتشوفها المرة الجاية لما تفتح الوصفة.",
-    "cookedSaveFailed": "ما قدرنا نحفظ إنك طبخت هيدا.",
+    "cookedSaveFailed": "ما قدرنا نحفظ إنك طبخت هذا.",
     "cookPhoto": {
       "add": "ضيفوا صورة لطبختكم",
       "yours": "صورتكم",
