@@ -1,0 +1,624 @@
+{
+ "about": "PIN-228. 30 public Hub recipes, labelled by hand (by the agent, from the steps, before any model ran; not by a cook). day_before: is the whole finished dish still good and safe the next day? \"either\" is not scored. Minutes are the range a fair reader could give; null is not scored, because the recipe leaves it open.",
+ "cases": [
+  {
+   "slug": "baked-trout-in-honey-mustard-sauce-f76aa5d92e33",
+   "lang": "en",
+   "title": "Baked Trout in Honey Mustard Sauce",
+   "day_before": "no",
+   "part_day_before": "either",
+   "serve": [
+    "hot"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    200
+   ],
+   "work_minutes": [
+    15,
+    30
+   ],
+   "wait_minutes": [
+    20,
+    35
+   ]
+  },
+  {
+   "slug": "tacos-de-gobernador-60951025aaef",
+   "lang": "en",
+   "title": "Tacos de Gobernador",
+   "day_before": "no",
+   "part_day_before": "either",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    25,
+    40
+   ],
+   "wait_minutes": [
+    0,
+    10
+   ]
+  },
+  {
+   "slug": "raisin-cane-style-chicken-tenders-with-homemade-254a5eddebeb",
+   "lang": "en",
+   "title": "Raisin Cane Style Chicken Tenders with Homemade Cane Sauce",
+   "day_before": "no",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    20,
+    45
+   ],
+   "wait_minutes": null
+  },
+  {
+   "slug": "dried-cherry-tomato-ricotta-pasta-6e104c929623",
+   "lang": "en",
+   "title": "Dried Cherry Tomato & Ricotta Pasta",
+   "day_before": "no",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": true,
+   "oven_celsius": [],
+   "work_minutes": [
+    15,
+    35
+   ],
+   "wait_minutes": [
+    60,
+    150
+   ]
+  },
+  {
+   "slug": "chicken-caesar-pasta-salad-8a1427777b37",
+   "lang": "en",
+   "title": "Chicken Caesar Pasta Salad",
+   "day_before": "no",
+   "part_day_before": "yes",
+   "serve": [
+    "cold",
+    "any"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    10,
+    30
+   ],
+   "wait_minutes": [
+    0,
+    20
+   ]
+  },
+  {
+   "slug": "cheesy-mayo-mussels-01ebdb972ff3",
+   "lang": "en",
+   "title": "Cheesy Mayo Mussels",
+   "day_before": "no",
+   "part_day_before": "either",
+   "serve": [
+    "hot"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    177
+   ],
+   "work_minutes": [
+    8,
+    20
+   ],
+   "wait_minutes": [
+    12,
+    15
+   ]
+  },
+  {
+   "slug": "banoffee-pie-0693d1570257",
+   "lang": "en",
+   "title": "Banoffee Pie",
+   "day_before": "either",
+   "part_day_before": "yes",
+   "serve": [
+    "cold"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    25,
+    55
+   ],
+   "wait_minutes": [
+    45,
+    240
+   ]
+  },
+  {
+   "slug": "keto-brownie-cheesecake-c103801d0054",
+   "lang": "en",
+   "title": "Keto Brownie Cheesecake",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "cold"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    163,
+    149
+   ],
+   "work_minutes": [
+    25,
+    50
+   ],
+   "wait_minutes": [
+    165,
+    230
+   ]
+  },
+  {
+   "slug": "creamy-banana-pudding-612af7f5699d",
+   "lang": "en",
+   "title": "Creamy Banana Pudding",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "cold"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    15,
+    30
+   ],
+   "wait_minutes": [
+    240,
+    480
+   ]
+  },
+  {
+   "slug": "bakery-style-chocolate-chip-cookies-dc4b1dac5de4",
+   "lang": "en",
+   "title": "Bakery-Style Chocolate Chip Cookies",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "any"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    185
+   ],
+   "work_minutes": [
+    15,
+    30
+   ],
+   "wait_minutes": [
+    40,
+    80
+   ]
+  },
+  {
+   "slug": "mango-mochi-with-rice-paper-209df2293bbe",
+   "lang": "en",
+   "title": "Mango Mochi with Rice Paper",
+   "day_before": "no",
+   "part_day_before": "either",
+   "serve": [
+    "cold"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    8,
+    20
+   ],
+   "wait_minutes": [
+    15,
+    20
+   ]
+  },
+  {
+   "slug": "tomato-and-egg-stir-fry-28405cedfc64",
+   "lang": "en",
+   "title": "Tomato And Egg Stir Fry (西红柿炒鸡蛋)",
+   "day_before": "no",
+   "part_day_before": "no",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    8,
+    15
+   ],
+   "wait_minutes": [
+    0,
+    2
+   ]
+  },
+  {
+   "slug": "keto-cauliflower-couscous-62f53744d80d",
+   "lang": "en",
+   "title": "Keto Cauliflower Couscous",
+   "day_before": "either",
+   "part_day_before": "either",
+   "serve": [
+    "hot",
+    "any"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    12,
+    25
+   ],
+   "wait_minutes": [
+    0,
+    10
+   ]
+  },
+  {
+   "slug": "jeera-dal-indian-cumin-spiced-lentil-soup-edb43212e61a",
+   "lang": "en",
+   "title": "Jeera Dal (Indian Cumin-Spiced Lentil Soup)",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    10,
+    25
+   ],
+   "wait_minutes": [
+    11,
+    25
+   ]
+  },
+  {
+   "slug": "deer-tenderloin-poppers-8f0dd49ea751",
+   "lang": "en",
+   "title": "Deer Tenderloin Poppers",
+   "day_before": "no",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    149
+   ],
+   "work_minutes": [
+    20,
+    50
+   ],
+   "wait_minutes": [
+    1470,
+    1500
+   ]
+  },
+  {
+   "slug": "crispy-garlic-parmesan-chicken-bites-a73aa5762011",
+   "lang": "en",
+   "title": "Crispy Garlic Parmesan Chicken Bites",
+   "day_before": "no",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    30,
+    65
+   ],
+   "wait_minutes": [
+    62,
+    80
+   ]
+  },
+  {
+   "slug": "paleo-ground-lamb-meatballs-gluten-free-995454d73ca7",
+   "lang": "en",
+   "title": "Paleo Ground Lamb Meatballs (Gluten Free)",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    13,
+    28
+   ],
+   "wait_minutes": [
+    12,
+    20
+   ]
+  },
+  {
+   "slug": "db899ecd161b",
+   "lang": "he",
+   "title": "תבשיל אצבעות אנטרקוט עם תפוחי אדמה ופטריות",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    160
+   ],
+   "work_minutes": [
+    20,
+    45
+   ],
+   "wait_minutes": [
+    145,
+    160
+   ]
+  },
+  {
+   "slug": "80c4d0653b40",
+   "lang": "he",
+   "title": "פתיתים עם פרגיות בסיר אחד",
+   "day_before": "either",
+   "part_day_before": "either",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    10,
+    20
+   ],
+   "wait_minutes": [
+    17,
+    30
+   ]
+  },
+  {
+   "slug": "3394efee9889",
+   "lang": "he",
+   "title": "פשטידה ירוקה",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "hot",
+    "any"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    170
+   ],
+   "work_minutes": [
+    10,
+    25
+   ],
+   "wait_minutes": [
+    28,
+    35
+   ]
+  },
+  {
+   "slug": "e3d9673427ae",
+   "lang": "he",
+   "title": "עוגת תפוזים וצנוברים טבעונית",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "any"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    180
+   ],
+   "work_minutes": [
+    12,
+    30
+   ],
+   "wait_minutes": [
+    45,
+    75
+   ]
+  },
+  {
+   "slug": "ef9da1384ccf",
+   "lang": "he",
+   "title": "עוגת שוקולד צ׳יפס בחושה",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "any"
+   ],
+   "oven": true,
+   "oven_celsius": [
+    170
+   ],
+   "work_minutes": [
+    8,
+    20
+   ],
+   "wait_minutes": [
+    28,
+    45
+   ]
+  },
+  {
+   "slug": "cauliflower-shawarma-890c99c2922f",
+   "lang": "he",
+   "title": "שווארמה כרובית (Cauliflower Shawarma)",
+   "day_before": "either",
+   "part_day_before": "either",
+   "serve": [
+    "hot",
+    "any"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    20,
+    35
+   ],
+   "wait_minutes": [
+    0,
+    15
+   ]
+  },
+  {
+   "slug": "69dd05d223b4",
+   "lang": "he",
+   "title": "קציצות בטטה וגבינות בתנור",
+   "day_before": "yes",
+   "part_day_before": "yes",
+   "serve": [
+    "hot",
+    "any"
+   ],
+   "oven": true,
+   "oven_celsius": [],
+   "work_minutes": [
+    15,
+    35
+   ],
+   "wait_minutes": [
+    30,
+    50
+   ]
+  },
+  {
+   "slug": "carrilleras-de-cerdo-ib-rico-al-vino-tinto-2fb83506c593",
+   "lang": "es",
+   "title": "Carrilleras de cerdo ibérico al vino tinto",
+   "day_before": "either",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": true,
+   "oven_celsius": [],
+   "work_minutes": [
+    45,
+    100
+   ],
+   "wait_minutes": [
+    150,
+    240
+   ]
+  },
+  {
+   "slug": "sushi-casero-96a3a9ca0701",
+   "lang": "es",
+   "title": "Sushi casero",
+   "day_before": "no",
+   "part_day_before": "no",
+   "serve": [
+    "cold",
+    "any"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    25,
+    70
+   ],
+   "wait_minutes": [
+    18,
+    45
+   ]
+  },
+  {
+   "slug": "fresas-con-crema-30d25b3b5091",
+   "lang": "es",
+   "title": "Fresas con Crema",
+   "day_before": "either",
+   "part_day_before": "yes",
+   "serve": [
+    "cold"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    10,
+    25
+   ],
+   "wait_minutes": null
+  },
+  {
+   "slug": "af9efb2e066a",
+   "lang": "ar",
+   "title": "أسياخ الدجاج المتبلة باللبن",
+   "day_before": "no",
+   "part_day_before": "yes",
+   "serve": [
+    "hot"
+   ],
+   "oven": true,
+   "oven_celsius": [],
+   "work_minutes": [
+    12,
+    25
+   ],
+   "wait_minutes": [
+    18,
+    45
+   ]
+  },
+  {
+   "slug": "70fd414abe17",
+   "lang": "ar",
+   "title": "لقيمات لذيذة لشخصين",
+   "day_before": "no",
+   "part_day_before": "either",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    18,
+    40
+   ],
+   "wait_minutes": [
+    60,
+    65
+   ]
+  },
+  {
+   "slug": "080db89956cf",
+   "lang": "ru",
+   "title": "Паста с брокколи и чеддером",
+   "day_before": "no",
+   "part_day_before": "either",
+   "serve": [
+    "hot"
+   ],
+   "oven": false,
+   "oven_celsius": [],
+   "work_minutes": [
+    15,
+    25
+   ],
+   "wait_minutes": [
+    0,
+    12
+   ]
+  }
+ ]
+}
