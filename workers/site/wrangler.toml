@@ -1,0 +1,24 @@
+# Cloudflare Worker that serves the public site: the landing page, guides, legal pages, sitemap and llms.txt,
+# as built into dist/ by `npm run build:site` (ADR 049).
+# These two routes catch everything on the domain that no other Worker asked for. Cloudflare picks the most
+# specific route, so /app (web/wrangler.jsonc) and the share Worker's paths still go to theirs.
+# Requires the pinch-app.io and www DNS records to stay proxied (orange cloud) in Cloudflare.
+name = "pinch-site"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "pinch-app.io/*", zone_name = "pinch-app.io" },
+  { pattern = "www.pinch-app.io/*", zone_name = "pinch-app.io" },
+]
+
+[assets]
+directory = "../../dist"
+binding = "ASSETS"
+# src/index.ts decides which file an address means, the way GitHub Pages did: /privacy.html stays as it is.
+html_handling = "none"
+not_found_handling = "404-page"
+# Or www and http addresses would be answered with the file instead of being sent on.
+run_worker_first = true

@@ -215,7 +215,7 @@ details>*:not(summary){margin-bottom:12px}
       <tr><td class="k">Where it ships</td><td><a href="https://apps.apple.com/us/app/pinch-recipe-library/id6796310453">App Store</a> and <a href="https://play.google.com/store/apps/details?id=com.pinch.myapp">Google Play</a> (both in production), plus the web app at <a href="https://pinch-app.io/app">pinch-app.io/app</a>.</td></tr>
       <tr><td class="k">Backend</td><td>Supabase: Postgres with Row Level Security, Auth, Storage, and 11 Edge Functions written in TypeScript for Deno.</td></tr>
       <tr><td class="k">AI</td><td>Every model call goes through OpenRouter, one model per task: GPT-6 Luna for text, Claude Sonnet 5.5 for photos, GPT-6.1 Sol for translation, Gemini 3.5 Flash for video, Jev for the gates. See <a href="#ai">section 6</a>.</td></tr>
-      <tr><td class="k">Website</td><td>pinch-app.io on GitHub Pages (static landing page, guides and legal pages), the web app on Cloudflare under <code>/app</code>, and a Cloudflare worker for shared-recipe pages.</td></tr>
+      <tr><td class="k">Website</td><td>pinch-app.io on Cloudflare: one worker for the static landing page, guides and legal pages, the web app under <code>/app</code>, and a worker for shared-recipe pages.</td></tr>
       <tr><td class="k">Work tracking</td><td>Linear workspace <code>pinch-recipe</code>, team key <code>PIN</code>. GitHub PRs into <code>master</code>. EAS for store builds.</td></tr>
       <tr><td class="k">Repo</td><td><a href="https://github.com/yardenfarag/Recipe_app">github.com/yardenfarag/Recipe_app</a> (public)</td></tr>
     </tbody>
@@ -350,7 +350,7 @@ details>*:not(summary){margin-bottom:12px}
       <rect class="box y" x="830" y="426" width="310" height="64"/>
       <text class="t" x="848" y="454">RevenueCat</text><text class="s" x="848" y="474">calls revenuecat-webhook, which grants credits</text>
       <rect class="box" x="830" y="508" width="310" height="74"/>
-      <text class="t" x="848" y="536">pinch-app.io</text><text class="s" x="848" y="556">GitHub Pages: landing + /app (auto on push to master)</text><text class="s" x="848" y="572">Cloudflare worker renders /s/&lt;token&gt; share pages</text>
+      <text class="t" x="848" y="536">pinch-app.io</text><text class="s" x="848" y="556">Cloudflare: landing + /app (auto on push to master)</text><text class="s" x="848" y="572">Cloudflare worker renders /s/&lt;token&gt; share pages</text>
       <path class="edge two" d="M250 100 C 300 100, 300 105, 350 105"/>
       <path class="edge two" d="M250 150 C 300 150, 300 240, 350 240"/><text class="s" x="262" y="232">CRUD via RLS</text>
       <path class="edge" d="M250 200 C 300 200, 300 420, 350 420"/><text class="s" x="262" y="405">functions.invoke</text>
@@ -1001,7 +1001,7 @@ npx supabase test db                                             <span class="c"
     <thead><tr><th>Thing</th><th>Automatic?</th><th>How</th></tr></thead>
     <tbody>
       <tr><td>Checks on every PR</td><td><span class="tag ok">yes</span></td><td><code>.github/workflows/quality.yml</code>: <code>npm test</code>, <code>typecheck</code>, <code>lint</code>, an Android and iOS bundle (<code>expo export</code>), the same checks for <code>web/</code>, and its Playwright browser tests split across four machines. Node 22. Deploys rerun the fast checks but not the browser tests, so changes reach <code>master</code> through a PR.</td></tr>
-      <tr><td>Website (landing page, guides, legal pages)</td><td><span class="tag ok">yes</span></td><td><code>deploy-web.yml</code> on push to <code>master</code> → GitHub Pages → pinch-app.io.</td></tr>
+      <tr><td>Website (landing page, guides, legal pages)</td><td><span class="tag ok">yes</span></td><td><code>deploy-web.yml</code> on push to <code>master</code> → Cloudflare (<code>workers/site</code>) → pinch-app.io.</td></tr>
       <tr><td>Web app</td><td><span class="tag ok">yes</span></td><td><code>deploy-web-app.yml</code> on push to <code>master</code> when <code>web/</code> or <code>shared/</code> changed → Cloudflare → pinch-app.io/app.</td></tr>
       <tr><td>Web app preview per PR</td><td><span class="tag ok">yes</span></td><td><code>web-preview.yml</code> comments a <code>workers.dev</code> link on every PR that changes <code>web/</code> or <code>shared/</code>. Production data, purchases off.</td></tr>
       <tr><td>Share-page worker</td><td><span class="tag ok">yes</span></td><td><code>deploy-share-worker.yml</code>, only when <code>workers/share-page/**</code> changed.</td></tr>

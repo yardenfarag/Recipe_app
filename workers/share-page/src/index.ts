@@ -1,9 +1,9 @@
 // Cloudflare Worker on pinch-app.io/s/*, /c/*, /m/*, /r/* and /recipes*, the last two also under each language
-// (/he/r/*, /he/recipes*), /sitemap-recipes* and /.well-known/* (PIN-9, PIN-110, PIN-124). GitHub
-// Pages can only answer these paths with 404.html, so this renders them with a 200: private share
-// pages (/s/, /c/ for a collection and /m/ for an event's menu, noindex), public Hub recipe pages (/r/, indexed),
+// (/he/r/*, /he/recipes*), /sitemap-recipes* and /.well-known/* (PIN-9, PIN-110, PIN-124). These are made on
+// request: private share pages (/s/, /c/ for a collection and /m/ for an event's menu, noindex), public Hub recipe pages (/r/, indexed),
 // the collections that list them (/recipes/) and the recipe sitemaps. It also serves the app-link verification files (appLinks.ts)
-// and, once a day, sends changed Hub pages to IndexNow. Every other path goes to Pages untouched.
+// and, once a day, sends changed Hub pages to IndexNow. Any other path under these routes is a 404: the rest of
+// the site is the pinch-site Worker (ADR 049), which a fetch from here wouldn't reach.
 
 import { handleAppLinkRequest } from './appLinks';
 import { renderCollectionPage, renderRecipesPage } from './collectionPages';
@@ -324,7 +324,7 @@ export default {
       (await handleHubRequest(request, env)) ??
       (await handleCollectionRequest(request, env)) ??
       (await handleSitemapRequest(request, env)) ??
-      fetch(request)
+      new Response('Not found', { status: 404 })
     );
   },
 

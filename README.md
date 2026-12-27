@@ -87,33 +87,23 @@ Code that the mobile app and the web app both use lives once, in [`shared/`](sha
 
 Nothing platform-specific may go in there: no React Native, Expo or Next.js imports, no `process.env`. `npm run lint` fails if it does. [`shared/README.md`](shared/README.md) has the rules, how to add a package, and how to move a module in.
 
-## Website deploy (GitHub Pages + pinch-app.io)
+## Website deploy (Cloudflare, pinch-app.io)
 
-The site root is a hand-written static landing page (`landing/index.html`), so crawlers get real HTML. The web app at `/app` is not part of this site: Cloudflare sends those addresses to the Worker above. GitHub builds the site. Visitors use `https://pinch-app.io`.
+The site root is a hand-written static landing page (`landing/index.html`), so crawlers get real HTML. The web app at `/app` is not part of this site: Cloudflare sends those addresses to the Worker above. GitHub Actions builds the site and deploys it to the `pinch-site` Worker ([`workers/site/`](workers/site/), [ADR 049](docs/adr/049-site-on-cloudflare.md)).
 
 Workflow: [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml) runs `npm run build:site` ([`scripts/build-web-site.mjs`](scripts/build-web-site.mjs)), which:
 
 - Builds the landing page and a page per guide, once per language (`/`, `/es/`, `/he/`, `/ru/`, `/ar/`), from `landing/index.html`, `landing/guide.html`, `landing/strings/<lang>.json` and `content/guides/` (see [ADR 022](docs/adr/022-website-languages.md)), filling in the Supabase URL and key for the `web_intro_*` analytics
 - Merges legal HTML (`privacy.html`, `terms.html`, `delete-account.html`, `delete-data.html`, `share.html`) into `dist/`
-- Adds `.nojekyll`, `404.html` ("Page not found"; it first forwards the app's old root links, like `/auth-callback` and `/reset-password`, to `/app/…`), and a `CNAME` for `pinch-app.io`
+- Adds `404.html` ("Page not found"; it first forwards the app's old root links, like `/auth-callback` and `/reset-password`, to `/app/…`)
 
 Run `npm run build:site` locally to produce the same `dist/`.
 
 Live URL: https://pinch-app.io
 
-### Custom domain (GoDaddy)
+### Domain
 
-In the GoDaddy DNS panel for `pinch-app.io`, point the apex at GitHub Pages:
-
-| Host | Type | Value |
-| --- | --- | --- |
-| `@` | A | `185.199.108.153` |
-| `@` | A | `185.199.109.153` |
-| `@` | A | `185.199.110.153` |
-| `@` | A | `185.199.111.153` |
-| `www` | CNAME | `yardenfarag.github.io` |
-
-Remove any GoDaddy parking records on `@` that conflict with those A records. After DNS propagates, GitHub Pages provisions HTTPS. Set those records before the next deploy so `pinch-app.io` is already answering when Pages starts serving it.
+`pinch-app.io` is registered at GoDaddy and its DNS is on Cloudflare. The records for `pinch-app.io` and `www` must stay **Proxied**: every page is served by a Worker, and a record set to "DNS only" takes them all down. Cloudflare issues and renews the certificate.
 
 ### Secrets & variables to configure
 
@@ -125,7 +115,7 @@ In the GitHub repo: **Settings → Secrets and variables → Actions**
 | `EXPO_PUBLIC_SUPABASE_KEY` | Secret | Yes | Publishable/anon key (public in the bundle; still don’t commit it) |
 | `EXPO_PUBLIC_CREDIT_PURCHASES_ENABLED` | Variable | No | `true` shows Buy in the web app (`deploy-web-app.yml`) |
 
-Also ensure **Settings → Pages → Source** is **GitHub Actions**.
+The deploy also uses the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
 
 Do **not** put Edge Function secrets (`OPENROUTER_*`, YouTube, ScrapeCreators, Apple revoke keys) in this workflow — those stay in Supabase. See [`supabase/README.md`](supabase/README.md).
 
