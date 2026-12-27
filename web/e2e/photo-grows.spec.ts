@@ -106,10 +106,12 @@ test("from far down the Library, the photo grows from its card, and Back returns
 test("the photo grows from a Hub card and from a planned meal too", async ({ page }) => {
   await resetHub([{ name: "Photo", image_url: "https://pictures.example/e2e-photo-hub.svg" }]);
   const [recipe] = await resetLibrary(RECIPES);
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  // A day in the week the plan opens on: on Saturday and Sunday that's next week, so next Monday.
+  const day = new Date();
+  day.setDate(day.getDate() + (day.getDay() === 6 ? 2 : day.getDay() === 0 ? 1 : 0));
+  const planned = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
   await resetMealPlan();
-  await addPlanMeals([{ plan_date: today, meal: "dinner", recipe_id: recipe }]);
+  await addPlanMeals([{ plan_date: planned, meal: "dinner", recipe_id: recipe }]);
   await openLibrary(page);
 
   await page.goto("/app/hub");
