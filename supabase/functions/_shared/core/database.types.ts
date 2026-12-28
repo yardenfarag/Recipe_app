@@ -658,6 +658,7 @@ export type Database = {
           agent_started_at: string | null
           agent_state: string
           alerted_at: string | null
+          bug_id: string | null
           closed_at: string | null
           closed_by: string | null
           email_if_unseen: boolean
@@ -688,6 +689,7 @@ export type Database = {
           agent_started_at?: string | null
           agent_state?: string
           alerted_at?: string | null
+          bug_id?: string | null
           closed_at?: string | null
           closed_by?: string | null
           email_if_unseen?: boolean
@@ -718,6 +720,7 @@ export type Database = {
           agent_started_at?: string | null
           agent_state?: string
           alerted_at?: string | null
+          bug_id?: string | null
           closed_at?: string | null
           closed_by?: string | null
           email_if_unseen?: boolean
@@ -741,6 +744,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "failed_imports_bug_id_fkey"
+            columns: ["bug_id"]
+            isOneToOne: false
+            referencedRelation: "import_bugs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "failed_imports_closed_by_fkey"
             columns: ["closed_by"]
@@ -1102,6 +1112,51 @@ export type Database = {
           pantry_changed_at?: string
           set_up_at?: string | null
           staples?: string[]
+        }
+        Relationships: []
+      }
+      import_bugs: {
+        Row: {
+          attempts: number
+          closed_at: string | null
+          fingerprint: string
+          first_seen_at: string
+          id: string
+          last_seen_at: string
+          note: string | null
+          pr_url: string | null
+          report: Json
+          seen: number
+          state: string
+          taken_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          closed_at?: string | null
+          fingerprint: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          note?: string | null
+          pr_url?: string | null
+          report: Json
+          seen?: number
+          state?: string
+          taken_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          closed_at?: string | null
+          fingerprint?: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          note?: string | null
+          pr_url?: string | null
+          report?: Json
+          seen?: number
+          state?: string
+          taken_at?: string | null
         }
         Relationships: []
       }
@@ -3139,6 +3194,15 @@ export type Database = {
         Args: { p_staples: string[] }
         Returns: string[]
       }
+      close_import_bug: {
+        Args: {
+          p_id: string
+          p_note?: string
+          p_outcome: string
+          p_pr_url?: string
+        }
+        Returns: boolean
+      }
       compare_app_versions: { Args: { a: string; b: string }; Returns: number }
       copy_card_translations_to_recipes: {
         Args: { p_recipe_ids: string[] }
@@ -3739,6 +3803,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_import_bug: {
+        Args: { p_case_id: string; p_fingerprint: string; p_report: Json }
+        Returns: string
+      }
       record_in_app_message_event: {
         Args: { p_button?: string; p_event: string; p_message_id: string }
         Returns: undefined
@@ -3972,6 +4040,14 @@ export type Database = {
       support_email_secret_matches: {
         Args: { p_secret: string }
         Returns: boolean
+      }
+      take_import_bug: {
+        Args: { p_daily: number }
+        Returns: {
+          id: string
+          report: Json
+          seen: number
+        }[]
       }
       take_rate_limit: {
         Args: {

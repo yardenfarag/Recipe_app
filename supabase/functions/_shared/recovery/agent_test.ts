@@ -42,9 +42,10 @@ Deno.test('an age-limited Instagram post is never opened: it needs screenshots',
 });
 
 Deno.test('a failure that may pass gets one more look, then goes to a person', async () => {
-  const pages = { [PAGE]: fails('try_again') };
+  const bug = { platform: 'web', kind: 'TypeError', message: null, frames: ['a (_shared/a.ts:1)'] };
+  const pages = { [PAGE]: { ...fails('try_again'), bug } as LinkRead };
   assertEquals((await look(blocked, pages)).outcome, { state: 'waiting' });
-  assertEquals((await look({ ...blocked, runs: 2 }, pages)).outcome, { state: 'needs_you', finding: 'bug' });
+  assertEquals((await look({ ...blocked, runs: 2 }, pages)).outcome, { state: 'needs_you', finding: 'bug', bug });
 });
 
 Deno.test('a page that opens without a whole recipe is not searched for elsewhere', async () => {

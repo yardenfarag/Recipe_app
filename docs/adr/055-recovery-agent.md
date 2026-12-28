@@ -44,4 +44,4 @@ ADR 054 keeps the links cooks couldn't import and gives an admin a page to send 
 - An email that Resend refuses is tried again every hour until the case is closed or deleted.
 - "Look again" on the page starts a case over, for instance after a bug is fixed. It sends no second email to the team.
 - The model hasn't been compared with others in an eval. There are too few cases to need it yet.
-- Left for later: an agent that fixes bugs in our code. It will get only a report from this one, never the text of a post, and every fix will wait for approval.
+- The agent that fixes bugs in our code is ADR 056. It gets only a report from this one, never the text of a post, and every fix waits for approval.

@@ -7,6 +7,9 @@ import { type LocalizedContent, MESSAGE_LIMITS } from './inAppMessages';
 
 export type AgentState = 'waiting' | 'working' | 'prepared' | 'needs_you';
 
+/** Where the bug-fixing agent is (`import_bugs`). */
+export type BugState = 'new' | 'working' | 'proposed' | 'cannot';
+
 /** The recipe the recovery agent prepared (ADR 055), as much of it as the page shows. */
 export type PreparedRecipe = {
   title: string;
@@ -42,6 +45,11 @@ export type FailedImport = {
   clicked_at: string | null;
   agent_state: AgentState;
   agent_finding: string | null;
+  /** The bug in our code behind it, when the agent could say where it broke (ADR 056). */
+  bug_state: BugState | null;
+  bug_pr_url: string | null;
+  /** Why there is no fix. */
+  bug_note: string | null;
   proposal: PreparedRecipe | null;
   /** The page it was read from, when that isn't the cook's link. */
   proposal_from: string | null;
@@ -90,6 +98,20 @@ export function agentStatus(row: Pick<FailedImport, 'agent_state' | 'agent_findi
   }
   if (row.agent_state === 'working') return { label: 'Looking now', text: 'Pinch is trying to get the recipe right now.' };
   return { label: 'Pinch will look', text: 'Pinch tries to get the recipe within the hour. You can also pick one yourself.' };
+}
+
+/** Where the fix is, for a case that broke on a bug of ours, or null. */
+export function bugFix(
+  row: Pick<FailedImport, 'agent_state' | 'agent_finding' | 'bug_state' | 'bug_pr_url' | 'bug_note'>,
+): { text: string; link: string | null; note: string | null } | null {
+  if (row.agent_state !== 'needs_you' || row.agent_finding !== 'bug') return null;
+  if (row.bug_state === 'proposed') {
+    return { text: 'A fix is ready to check. After you merge it, press Look again.', link: row.bug_pr_url, note: null };
+  }
+  if (row.bug_state === 'new') return { text: 'The bug-fixing agent will look at it soon.', link: null, note: null };
+  if (row.bug_state === 'working') return { text: 'The bug-fixing agent is working on it.', link: null, note: null };
+  if (!row.bug_state) return { text: "Pinch couldn't tell where in the code it broke. It needs a person.", link: null, note: null };
+  return { text: "The agent couldn't fix this one. It needs a person.", link: null, note: row.bug_note };
 }
 
 /** Said when several cooks hit the same problem, or null. */

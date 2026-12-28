@@ -23,7 +23,7 @@ const NOT_OUR_BUG = new Set(['instagram_age_restricted', 'post_private', 'page_g
 const FINDINGS: Record<string, string> = {
   needs_screenshots: 'Pinch could not get this one. If you can open the link, import screenshots of the recipe with your account and send it from the page.',
   incomplete: 'The link opens now, but Pinch found no whole recipe in it. Check whether there is one.',
-  bug: 'It broke on our side again when Pinch retried it. This looks like a bug to fix.',
+  bug: 'It broke on our side again when Pinch retried it. This looks like a bug to fix. If the bug-fixing agent finds a fix, you get a pull request to check.',
 };
 
 export function recoveryAlertRecipient(raw: string | null | undefined): string | null {

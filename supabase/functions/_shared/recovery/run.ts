@@ -9,6 +9,7 @@ import { sendOnce, teamCopy } from '../email/send.ts';
 import { unsubscribeLinks } from '../email/unsubscribe.ts';
 import { estimateLlmCostUsd, estimateScrapeCreatorsCostUsd } from '../llm/pricing.ts';
 import { type AgentDeps, recover } from './agent.ts';
+import { bugFingerprint, type BugReport } from './bugReport.ts';
 import type { Spend } from './readLink.ts';
 
 /** Raise these with care: a case can read several pages and videos. */
@@ -51,6 +52,7 @@ export async function recoverDueCases(admin: Db, deps: AgentDeps): Promise<Recor
       .eq('id', item.id)
       .eq('agent_state', 'working');
     if (saveError) throw new Error(`save failed: ${saveError.message}`);
+    if (outcome.state === 'needs_you' && outcome.bug) await fileBug(admin, item.id, outcome.bug);
     // No link and no cook: the case has both, and goes after 30 days.
     await logUsageEvent(admin, {
       action: 'import_recovery',
@@ -70,6 +72,16 @@ export async function recoverDueCases(admin: Db, deps: AgentDeps): Promise<Recor
     });
   }
   return counts;
+}
+
+/** For the agent that fixes bugs (ADR 056). The case itself is saved by now, and doesn't depend on it. */
+async function fileBug(admin: Db, caseId: string, bug: BugReport): Promise<void> {
+  const { error } = await admin.rpc('record_import_bug', {
+    p_case_id: caseId,
+    p_fingerprint: bugFingerprint(bug),
+    p_report: bug as unknown as Json,
+  });
+  if (error) console.error('[recovery] bug not filed', caseId, error);
 }
 
 /** One email to the team per case, once the agent is done with it. */

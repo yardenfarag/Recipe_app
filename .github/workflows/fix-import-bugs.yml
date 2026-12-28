@@ -1,0 +1,207 @@
+name: Fix import bugs
+
+# When importing a recipe breaks in our own code, a coding agent writes a fix and this opens a pull request
+# (PIN-251, ADR 056). It never merges: a person reads the fix, and merging deploys it like any other change.
+#
+# Each job has only what it needs. The one with the agent can read the code and call the model, and nothing else.
+# The ones that can write to the repository or talk to our server never run anything the agent wrote.
+#
+# Off until the secret BUG_FIX_OPENROUTER_KEY is set. The repository is public, so logs and reports are too.
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: fix-import-bugs
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  take:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write # Proves to our server which workflow this is.
+    outputs:
+      id: ${{ steps.take.outputs.id }}
+      report: ${{ steps.take.outputs.report }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: take
+        env:
+          HAS_MODEL_KEY: ${{ secrets.BUG_FIX_OPENROUTER_KEY != '' }}
+        run: node scripts/bug-fix.mjs take
+
+  fix:
+    needs: take
+    if: needs.take.outputs.id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      outcome: ${{ steps.answer.outputs.outcome }}
+      note: ${{ steps.answer.outputs.note }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+
+      - name: Write the fix
+        env:
+          REPORT: ${{ needs.take.outputs.report }}
+          ANTHROPIC_BASE_URL: https://openrouter.ai/api
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.BUG_FIX_OPENROUTER_KEY }}
+          ANTHROPIC_API_KEY: ''
+          ANTHROPIC_DEFAULT_HAIKU_MODEL: anthropic/claude-haiku-5.5
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: |
+          printf '%s' "$REPORT" > "$RUNNER_TEMP/report.json"
+          node scripts/bug-fix.mjs prompt "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/prompt.txt"
+          claude -p \
+            --model anthropic/claude-opus-5.6 \
+            --max-budget-usd 3 --max-turns 80 \
+            --permission-mode dontAsk \
+            --tools "Read,Glob,Grep,Edit,Write,Bash" \
+            --allowedTools "Read" "Glob" "Grep" "Edit(supabase/functions/**)" "Bash(deno test *)" "Bash(deno check *)" \
+            --strict-mcp-config --setting-sources project \
+            --output-format json --json-schema "$(node scripts/bug-fix.mjs schema)" \
+            < "$RUNNER_TEMP/prompt.txt" > "$RUNNER_TEMP/claude.json"
+
+      # From here on nothing needs the model key.
+      - name: Read the answer
+        id: answer
+        run: |
+          git checkout -- scripts
+          mkdir -p "$RUNNER_TEMP/fix"
+          node scripts/bug-fix.mjs answer "$RUNNER_TEMP/claude.json" "$RUNNER_TEMP/fix/answer.json"
+          git add -A supabase/functions
+          git diff --cached --binary --no-renames > "$RUNNER_TEMP/fix/fix.patch"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.answer.outputs.outcome == 'fixed'
+        with:
+          name: fix
+          path: ${{ runner.temp }}/fix/
+          retention-days: 14
+
+  # Runs what the agent wrote, so it has no secrets and can't write anywhere.
+  check:
+    needs: fix
+    if: needs.fix.outputs.outcome == 'fixed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fix
+          path: ${{ runner.temp }}/fix
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Only what the agent may change
+        run: |
+          git apply --index "$RUNNER_TEMP/fix/fix.patch"
+          node scripts/bug-fix.mjs check
+
+      - name: The new test fails without the fix
+        run: |
+          mkdir "$RUNNER_TEMP/aside"
+          # The fix out, the tests in.
+          while read -r file; do
+            [ -n "$file" ] || continue
+            mkdir -p "$RUNNER_TEMP/aside/$(dirname "$file")"
+            cp "$file" "$RUNNER_TEMP/aside/$file"
+            if git cat-file -e "HEAD:$file" 2>/dev/null; then git show "HEAD:$file" > "$file"; else rm "$file"; fi
+          done < changed-code.txt
+          if xargs deno test -A --no-lock --config supabase/functions/deno.json < changed-tests.txt; then
+            echo "::error::The new test passes without the fix, so it proves nothing."
+            exit 1
+          fi
+          cp -r "$RUNNER_TEMP/aside/." .
+
+      - name: Everything passes with the fix
+        run: |
+          deno check --no-lock --config supabase/functions/deno.json $(find supabase/functions -name '*.ts')
+          deno test -A --no-lock --config supabase/functions/deno.json supabase/functions/
+
+  propose:
+    needs: [take, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # Pushes the branch.
+      pull-requests: write
+      actions: write # Starts the checks: a pull request opened by a job doesn't start them itself.
+    outputs:
+      url: ${{ steps.pr.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fix
+          path: ${{ runner.temp }}/fix
+
+      - name: Open the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUG_ID: ${{ needs.take.outputs.id }}
+          REPORT: ${{ needs.take.outputs.report }}
+        run: |
+          branch="bug-fix/${BUG_ID:0:8}"
+          printf '%s' "$REPORT" > "$RUNNER_TEMP/report.json"
+          git switch -c "$branch"
+          git apply --index "$RUNNER_TEMP/fix/fix.patch"
+          node scripts/bug-fix.mjs check
+          node scripts/bug-fix.mjs pr "$RUNNER_TEMP/fix/answer.json" "$RUNNER_TEMP/report.json"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -F title.txt
+          git push --force origin "$branch"
+          url=$(gh pr list --head "$branch" --state open --json url --jq '.[0].url // empty')
+          if [ -n "$url" ]; then
+            gh pr edit "$url" --title "$(cat title.txt)" --body-file body.md
+          else
+            url=$(gh pr create --base master --head "$branch" --title "$(cat title.txt)" --body-file body.md --assignee yardenfarag)
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          gh workflow run quality.yml --ref "$branch"
+          gh workflow run backend-tests.yml --ref "$branch"
+
+  close:
+    needs: [take, fix, check, propose]
+    if: always() && needs.take.outputs.id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          BUG_ID: ${{ needs.take.outputs.id }}
+          ANSWER: ${{ needs.fix.outputs.outcome }}
+          NOTE: ${{ needs.fix.outputs.note }}
+          CHECK_RESULT: ${{ needs.check.result }}
+          PR_URL: ${{ needs.propose.outputs.url }}
+        run: node scripts/bug-fix.mjs close

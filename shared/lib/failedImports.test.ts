@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   agentStatus,
+  bugFix,
   checkMessage,
   defaultMessage,
   failedImportCause,
@@ -43,6 +44,21 @@ describe('checkMessage', () => {
     expect(ok.content).toEqual({ en: { title: 'Hi', body: 'B', primaryLabel: 'Go' } });
     expect(checkMessage({ en: { title: 'Hi', body: '  ', primaryLabel: 'Go' } }).error).toMatch(/Fill in/);
     expect(checkMessage({ en: { title: 'x'.repeat(121), body: 'B', primaryLabel: 'Go' } }).error).toMatch(/Too long/);
+  });
+});
+
+describe('bugFix', () => {
+  const bug = (over: Partial<FailedImport>) => bugFix(row({ agent_state: 'needs_you', agent_finding: 'bug', ...over }));
+
+  it('links the fix, and says who has to act when there is none', () => {
+    expect(bug({ bug_state: 'proposed', bug_pr_url: 'https://github.com/a/b/pull/1' })?.link).toContain('/pull/1');
+    expect(bug({ bug_state: 'working' })?.text).toContain('working');
+    expect(bug({ bug_state: 'cannot', bug_note: 'Why' })?.note).toBe('Why');
+    expect(bug({ bug_state: null })?.text).toContain('needs a person');
+  });
+
+  it('is silent about a case that is not a bug', () => {
+    expect(bug({ agent_finding: 'incomplete', bug_state: 'proposed' })).toBeNull();
   });
 });
 
