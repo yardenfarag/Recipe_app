@@ -6,6 +6,7 @@ import { jsonResponse } from '../_shared/core/cors.ts';
 import { FetchError } from '../_shared/core/errors.ts';
 import { type ExtractRequest, parseExtractRequest, pdfRejectBody } from '../_shared/extraction/extractRequest.ts';
 import { fetchErrorInfo } from '../_shared/extraction/fetchErrorMessage.ts';
+import { closeWorkedImport, type FailedLink, recordFailedImport } from '../_shared/extraction/failedImports.ts';
 import { classifyLlmRecipe } from '../_shared/extraction/classifyRecipe.ts';
 import {
   buildContentGateInput,
@@ -340,11 +341,13 @@ async function extractRecipe(
 
     const existing = await savedLookup;
     if (existing && userId && platform !== 'photo' && platform !== 'text') {
+      await afterResponse(closeWorkedImport(admin, { userId, platform, url, contentId }));
       return await savedRecipeResponse({ admin, existing, platform, userId, started });
     }
 
     const hubCard = await hubLookup;
     if (hubCard && platform !== 'photo' && platform !== 'text') {
+      await afterResponse(closeWorkedImport(admin, { userId, platform, url, contentId }));
       return await recipeCardHitResponse({
         admin,
         card: hubCard,
@@ -355,6 +358,8 @@ async function extractRecipe(
     }
   }
 
+  /** What a failure is kept under, and a success closes (failedImports.ts, PIN-251). */
+  const failedLink: FailedLink = { userId, platform, url, contentId };
   let guestRemaining: number | null = null;
   if (!userId) {
     throw HttpError.withBody(401, {
@@ -483,12 +488,14 @@ async function extractRecipe(
           resolvedId,
         );
         if (existing) {
+          await afterResponse(closeWorkedImport(admin, failedLink));
           return await savedRecipeResponse({ admin, existing, platform, userId, started });
         }
       }
       if (!forceExtract && resolvedId && resolvedId !== contentId) {
         const hubCard = await findRecipeCard(admin, platform, url, resolvedId);
         if (hubCard) {
+          await afterResponse(closeWorkedImport(admin, failedLink));
           return await recipeCardHitResponse({
             admin,
             card: hubCard,
@@ -1281,6 +1288,7 @@ async function extractRecipe(
     }
 
     const checkNotes = checking?.found() ?? null;
+    await afterResponse(closeWorkedImport(admin, failedLink));
 
     // Written after the answer has gone out (afterResponse): the row is complete here, and the app isn't waiting
     // on it.
@@ -1421,6 +1429,12 @@ async function extractRecipe(
         ...timer.metadata(),
       },
     });
+    // The link, kept 30 days so an admin can get the cook their recipe (PIN-251).
+    await afterResponse(recordFailedImport(admin, failedLink, {
+      code: fetchFailure?.code ?? 'try_again',
+      error: errorMessage,
+      language: appLanguage,
+    }));
 
     if (compensationPending) {
       return compensationPendingResponse(platform, guestRemaining, creditReservation);

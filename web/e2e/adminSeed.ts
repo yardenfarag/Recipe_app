@@ -168,6 +168,53 @@ export async function seedMemberAsks(member: SeedUser): Promise<void> {
   );
 }
 
+/** A reel the member tried three times, as extract-recipe records it, and a recipe of the admin's own to send them. */
+export async function seedFailedImport(users: AdminPagesUsers): Promise<void> {
+  const { url } = localSupabase();
+  for (let i = 0; i < 3; i++) {
+    await ok(
+      await fetch(`${url}/rest/v1/rpc/record_failed_import`, {
+        method: "POST",
+        headers: serviceHeaders(),
+        body: JSON.stringify({
+          p_user_id: users.member.id,
+          p_link_key: "instagram:DhMexample1",
+          p_url: "https://www.instagram.com/reel/DhMexample1/",
+          p_platform: "instagram",
+          p_failure_code: "instagram_age_restricted",
+          p_error_message: "forbidden",
+          p_language: "he",
+        }),
+      }),
+      "Seeding a failed import",
+    );
+  }
+  await ok(
+    await fetch(`${url}/rest/v1/recipes`, {
+      method: "POST",
+      headers: { ...serviceHeaders(), Prefer: "return=minimal" },
+      body: JSON.stringify({
+        user_id: users.admin.id,
+        title: "Honey cake",
+        ingredients: [
+          { name: "honey", quantity: 1, unit: "cup" },
+          { name: "flour", quantity: 2, unit: "cups" },
+          { name: "eggs", quantity: 3, unit: "" },
+        ],
+        instructions: [
+          { step: 1, text: "Whisk the eggs and honey." },
+          { step: 2, text: "Fold in the flour and bake for 40 minutes at 170°C." },
+        ],
+        servings: 8,
+        extraction_status: "full",
+        extraction_source: "photo",
+        platform: "photo",
+      }),
+    }),
+    "Seeding the admin's recipe",
+  );
+}
+
 /** Deletes both accounts (and with them the admin flag), so admins don't pile up in local Supabase. */
 export async function deleteAdminPagesUsers(users: AdminPagesUsers | undefined): Promise<void> {
   if (!users) return;
@@ -247,6 +294,9 @@ export function adminCalls(otherUserId: string): { name: string; args: Record<st
     { name: "admin_recipe_chat_report_photo", args: { p_id: crypto.randomUUID() } },
     { name: "admin_delete_recipe_chat_report", args: { p_id: crypto.randomUUID() } },
     { name: "admin_set_recipe_chat_access", args: { p_access: "everyone" } },
+    { name: "admin_failed_imports", args: { p_open: true, p_include_admins: true } },
+    { name: "admin_send_failed_import", args: { p_id: crypto.randomUUID(), p_recipe_id: crypto.randomUUID(), p_content: {} } },
+    { name: "admin_dismiss_failed_import", args: { p_id: crypto.randomUUID() } },
     { name: "admin_list_in_app_messages", args: {} },
     { name: "admin_set_in_app_message_status", args: { p_id: crypto.randomUUID(), p_status: "live" } },
     { name: "admin_delete_in_app_message", args: { p_id: crypto.randomUUID() } },
