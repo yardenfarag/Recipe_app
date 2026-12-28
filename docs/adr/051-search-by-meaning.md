@@ -1,8 +1,8 @@
 # ADR 051: Search vectors come from voyage-4-large
 
-**Status:** Proposed (PIN-116)
+**Status:** Accepted (PIN-116)
 **Date:** 2026-12-27
-**Deciders:** Yarden (to accept)
+**Deciders:** Yarden
 
 ## Context
 
