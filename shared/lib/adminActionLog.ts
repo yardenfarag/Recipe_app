@@ -60,7 +60,7 @@ export const ACTION_LOG_FILTERS: { key: ActionLogFilter; label: string; actions:
   {
     key: 'ai',
     label: 'Other AI',
-    actions: ['ask', 'recipe_chat', 'invent', 'substitution', 'fridge_match', 'pantry_scan', 'recipe_edit_check'],
+    actions: ['ask', 'recipe_chat', 'invent', 'substitution', 'fridge_match', 'pantry_scan', 'recipe_edit_check', 'library_search'],
   },
   {
     key: 'sharing',

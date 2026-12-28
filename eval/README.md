@@ -63,10 +63,11 @@ Work time, waiting time, oven, hot or cold, and whether a dish can be made the d
 ```bash
 deno search --hybrid --out=search.md                       # 16 embedding models × 3 texts; about a minute, about $0.05
 deno search --only=voyage-4-large --shapes=steps --misses  # one model, and what it gets wrong
-deno search-label                                          # marks the right recipes again, about $0.85. Replaces the labels in git
+deno search-label                                          # marks the right recipes for searches whose `relevant` is null
+deno search-library --sweep --misses                       # the Library's search as the app does it (PIN-118), and other cut-offs
 ```
 
-37 searches in five languages over 150 public Hub recipes, scored in code (recall@10 and MRR) against `cases/search.json`. The recipes are downloaded once from the public Hub into `private/search.json`, and vectors are kept in `private/search-vectors/`, so a rerun is free. Findings: `docs/research/15-search-embeddings.md`. Supabase's own model runs on the computer with `searchGteSmall.mjs`. Scorer tests: `npx -y deno test -A --no-lock eval/searchScore_test.ts`.
+61 searches in five languages (37 for PIN-116, 24 more for PIN-118) over 150 public Hub recipes, scored in code (recall@10 and MRR) against `cases/search.json`. The recipes are downloaded once from the public Hub into `private/search.json`, and vectors are kept in `private/search-vectors/`, so a rerun is free. Findings: `docs/research/15-search-embeddings.md`, and ADR 053 for the Library's search. Supabase's own model runs on the computer with `searchGteSmall.mjs`. Scorer tests: `npx -y deno test -A --no-lock eval/searchScore_test.ts`.
 
 ## Nutrition (PIN-80)
 

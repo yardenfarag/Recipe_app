@@ -1,7 +1,7 @@
+import { matchesByWords, parseLibrarySearch, pickByMeaning, type MeaningHit } from './librarySearch';
 import { isOwnVersion } from './ownVersion';
 import { resolveRecipeCalories } from './recipeCalories';
 import { HIGH_PROTEIN_GRAMS, proteinPerServing } from './recipeNutrition';
-import { matchesRecipeSearch, parseRecipeSearch } from './recipeSearch';
 import { CostEstimate, EffortLevel, Recipe } from '../types/recipe';
 
 export type RecipeSortKey = 'newest' | 'time_asc' | 'calories_asc' | 'protein_desc' | 'cost_asc' | 'title_asc' | 'effort_asc';
@@ -94,6 +94,8 @@ function compareRecipes(a: RecipeSortValues, b: RecipeSortValues, sort: RecipeSo
 
 export type LibraryFilterOptions = {
   searchQuery?: string;
+  /** What the search by meaning answered for this query (PIN-118). Shown under what the words find. */
+  meaning?: readonly MeaningHit[] | null;
   sort?: RecipeSortKey;
   /** OR filter — recipe matches if it has any selected tag. */
   selectedTags?: string[];
@@ -112,7 +114,7 @@ export function filterAndSortRecipes(
       ? { searchQuery: searchQueryOrOptions, sort: sortArg }
       : searchQueryOrOptions;
 
-  const search = parseRecipeSearch(options.searchQuery ?? '');
+  const search = parseLibrarySearch(options.searchQuery ?? '');
   const sort = options.sort ?? 'newest';
   const selectedTags = (options.selectedTags ?? [])
     .map((t) => t.trim().toLowerCase())
@@ -124,28 +126,44 @@ export function filterAndSortRecipes(
     values: buildSortValues(recipe),
   }));
 
-  const filtered = withValues.filter(({ recipe, values }) => {
+  const inScope = withValues.filter(({ recipe, values }) => {
     if (allowlist && !allowlist.has(recipe.id)) return false;
-    if (!matchesRecipeSearch(values.searchHaystack, search)) return false;
     if (selectedTags.length > 0) {
       const hit = selectedTags.some((tag) => values.tagSet.has(tag));
       if (!hit) return false;
     }
     return true;
   });
-
-  if (filtered.length <= 1) {
-    return filtered.map(({ recipe }) => recipe);
+  const byWords = inScope.filter(({ recipe, values }) => matchesByWords(search, recipe, values.searchHaystack, values.titleKey));
+  let byMeaning: typeof inScope = [];
+  if (options.meaning?.length) {
+    const found = new Set(byWords.map(({ recipe }) => recipe.id));
+    const inScopeById = new Map(inScope.map((item) => [item.recipe.id, item]));
+    byMeaning = pickByMeaning(search, options.meaning, (id) => inScopeById.get(id)?.recipe)
+      .filter((recipe) => !found.has(recipe.id))
+      .map((recipe) => inScopeById.get(recipe.id)!);
   }
+  // In the usual order the words' answers come first and the others follow by how near they are. A chosen order
+  // ("Quickest") is for the whole list.
+  const [toSort, after] = sort === 'newest' ? [byWords, byMeaning] : [[...byWords, ...byMeaning], []];
 
-  return filtered
-    .slice()
+  return toSort
     .sort((a, b) => {
       const primary = compareRecipes(a.values, b.values, sort);
       if (primary !== 0) return primary;
       return a.values.titleKey.localeCompare(b.values.titleKey);
     })
+    .concat(after)
     .map(({ recipe }) => recipe);
+}
+
+/** Whether the words typed find anything on their own. */
+export function wordsFindSomething(recipes: Recipe[], searchQuery: string): boolean {
+  const search = parseLibrarySearch(searchQuery);
+  return recipes.some((recipe) => {
+    const values = buildSortValues(recipe);
+    return matchesByWords(search, recipe, values.searchHaystack, values.titleKey);
+  });
 }
 
 export function isRecipeLibraryFiltered(

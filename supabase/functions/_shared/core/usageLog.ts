@@ -72,6 +72,8 @@ export interface UsageEventInput {
     /** Search vectors for saved and changed recipes and Hub cards, and the admin backfill of older ones (PIN-117). */
     | 'recipe_embeddings'
     | 'recipe_embeddings_backfill'
+    /** A search of a cook's Library by meaning that failed. The others are only counted, in ai_usage_daily (PIN-118). */
+    | 'library_search'
     /** One Pinchat answer read aloud by the voice model: ok or error, with its language and length (PIN-245). */
     | 'recipe_chat_speak';
   platform?: string | null;

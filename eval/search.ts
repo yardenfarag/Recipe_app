@@ -1,11 +1,12 @@
 // PIN-116 search eval. Which embedding model finds the right recipes for what a cook types, in five languages?
 //   npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts search [--only=voyage] [--shapes=tags,steps] [--lengths=1024,512] [--hybrid] [--misses] [--out=search.md]
 //   npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts search-label
-// 37 searches over 150 public Hub recipes (cases/search.json). Scored in code, no judge. The recipes are downloaded
+// 61 searches over 150 public Hub recipes (cases/search.json). Scored in code, no judge. The recipes are downloaded
 // once into eval/private/search.json (not in git), and the vectors are kept there too, so a rerun costs nothing.
 // Prints the table; --out=name.md also writes it to eval/results/. Supabase's own gte-small: eval/searchGteSmall.mjs.
 
 import { matchesRecipeSearch, parseRecipeSearch } from '../shared/lib/recipeSearch.ts';
+import type { ConditionRecipe } from '../shared/lib/searchConditions.ts';
 import { type EmbeddingModel, embedTexts } from '../supabase/functions/_shared/llm/embeddings.ts';
 import {
   recipeSearchText,
@@ -26,10 +27,10 @@ export type SearchCase = {
   /** Slugs the two labellers disagreed on. Left out of the ranking. */
   unsure: string[];
 };
-type CaseFile = { about: string; library: { slug: string; lang: string }[]; cases: SearchCase[] };
-type LibraryRecipe = SearchableRecipe & { public_slug: string; source_language: string };
+export type CaseFile = { about: string; library: { slug: string; lang: string }[]; cases: SearchCase[] };
+export type LibraryRecipe = SearchableRecipe & ConditionRecipe & { public_slug: string; source_language: string };
 
-const CASES = `${ROOT}cases/search.json`;
+export const CASES = `${ROOT}cases/search.json`;
 // ---- the models ----
 
 type Candidate = EmbeddingModel & { name: string };
@@ -85,7 +86,7 @@ async function keep<T>(depends: unknown[], make: () => Promise<T>): Promise<T> {
   return made;
 }
 
-const documentVectors = (candidate: Candidate, texts: string[]) =>
+export const documentVectors = (candidate: Candidate, texts: string[]) =>
   keep(['documents', candidate, texts], async () => {
     const batches = Array.from({ length: Math.ceil(texts.length / 25) }, (_, i) => texts.slice(i * 25, i * 25 + 25));
     const parts = await pool(batches, 3, (batch) => embed(candidate, 'document', batch));
@@ -93,11 +94,11 @@ const documentVectors = (candidate: Candidate, texts: string[]) =>
   });
 
 /** One at a time, as a cook's search would be, so the time is the time a cook waits. */
-const queryVectors = (candidate: Candidate, cases: SearchCase[]) =>
-  keep(['queries', candidate, cases.map((c) => c.query)], async () => {
+export const queryVectors = (candidate: Candidate, searches: string[]) =>
+  keep(['queries', candidate, searches], async () => {
     const queries: number[][] = [];
     const queryMs: number[] = [];
-    for (const { query } of cases) {
+    for (const query of searches) {
       const started = performance.now();
       queries.push((await embed(candidate, 'query', [query])).vectors[0]);
       queryMs.push(performance.now() - started);
@@ -108,7 +109,7 @@ const queryVectors = (candidate: Candidate, cases: SearchCase[]) =>
 // ---- the run ----
 
 /** The recipes, from the snapshot or from the public Hub (with the app's public key) when there is none. */
-async function loadLibrary(file: CaseFile): Promise<LibraryRecipe[]> {
+export async function loadLibrary(file: CaseFile): Promise<LibraryRecipe[]> {
   const path = `${PRIVATE}search.json`;
   let kept = await readJsonOr<LibraryRecipe[]>(path, []);
   const missing = file.library.map((r) => r.slug).filter((slug) => !kept.some((r) => r.public_slug === slug));
@@ -118,7 +119,7 @@ async function loadLibrary(file: CaseFile): Promise<LibraryRecipe[]> {
     if (!url || !key) throw new Error('EXPO_PUBLIC_SUPABASE_URL and _KEY are needed in .env');
     for (let i = 0; i < missing.length; i += 40) {
       const slugs = missing.slice(i, i + 40).join(',');
-      const select = 'public_slug,source_language,title,ingredients,instructions,tags,estimated_time_minutes,diets';
+      const select = 'public_slug,source_language,title,ingredients,instructions,tags,estimated_time_minutes,diets,appliances';
       const res = await fetch(`${url}/rest/v1/recipe_cards?select=${select}&public_slug=in.(${slugs})`, {
         headers: { apikey: key, authorization: `Bearer ${key}` },
       });
@@ -131,8 +132,8 @@ async function loadLibrary(file: CaseFile): Promise<LibraryRecipe[]> {
   return file.library.flatMap(({ slug }) => bySlug.get(slug) ?? []);
 }
 
-/** Today's search in the app: every word must be in the title, ingredients or tags. In library order, like the app. */
-function wordSearch(query: string, library: LibraryRecipe[]): string[] {
+/** The app's search before PIN-118: every word must be in the title, ingredients or tags. In library order, like the app. */
+export function wordSearch(query: string, library: LibraryRecipe[]): string[] {
   const search = parseRecipeSearch(query);
   return library
     .filter((recipe) => matchesRecipeSearch(recipeSearchText(recipe, 'tags').toLocaleLowerCase(), search))
@@ -200,7 +201,7 @@ export async function searchCommand(args: string[]): Promise<void> {
           const model = dimensions ? { ...candidate, dimensions } : candidate;
           const [documents, queries] = await Promise.all([
             documentVectors(model, library.map((recipe) => recipeSearchText(recipe, shape))),
-            queryVectors(model, cases),
+            queryVectors(model, cases.map((c) => c.query)),
           ]);
           const vectors: Vectors = { ...documents, ...queries };
           const near = byVector(vectors);
@@ -256,6 +257,9 @@ const LABELLERS = ['anthropic/claude-opus-5.6', 'openai/gpt-6.2-sol'];
 export async function searchLabelCommand(): Promise<void> {
   const file = await readJson<CaseFile>(CASES);
   const library = await loadLibrary(file);
+  // Only the new ones: a label that is there was read through by hand.
+  const unlabelled = file.cases.filter((c) => !c.relevant);
+  if (unlabelled.length === 0) return console.log('Every search has its labels. Set `relevant` to null to redo one.');
   const system = [
     'You label a test set for recipe search. You get recipes and a numbered list of searches. For each recipe, list the',
     'searches it is a right answer to: a cook who typed that search would be satisfied to see this recipe. Go by "what',
@@ -264,7 +268,7 @@ export async function searchLabelCommand(): Promise<void> {
     'and the search says no baking; it has butter and the search says vegan), it is not a right answer. Most recipes',
     'match none or a few.',
   ].join(' ');
-  const searches = file.cases.map((c) => `${c.id}: "${c.query}". What counts: ${c.intent}`).join('\n');
+  const searches = unlabelled.map((c) => `${c.id}: "${c.query}". What counts: ${c.intent}`).join('\n');
   const schema = {
     type: 'object',
     properties: {
@@ -308,7 +312,7 @@ export async function searchLabelCommand(): Promise<void> {
     });
     return yes;
   }));
-  for (const c of file.cases) {
+  for (const c of unlabelled) {
     const votes = library.map((r) => ({ slug: r.public_slug, yes: marks.filter((m) => m.has(`${c.id} ${r.public_slug}`)).length }));
     c.relevant = votes.filter((v) => v.yes === 2).map((v) => v.slug);
     c.unsure = votes.filter((v) => v.yes === 1).map((v) => v.slug);

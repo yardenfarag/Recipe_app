@@ -193,6 +193,37 @@ test("library", async ({ browser }) => {
   }
 });
 
+/** Searching by meaning (PIN-118): what it finds, while it looks, and when nothing fits. */
+test("search by meaning", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ids = await resetLibrary(LIBRARY.map((recipe, index) => ({ ...recipe, createdSecondsAgo: index + 1 })));
+  const at = (title: string) => ids[LIBRARY.findIndex((recipe) => recipe.title === title)];
+  const answers: Record<string, string[]> = {
+    "something warm for a cold evening": ["Miso soup", "Slow-cooked beef ragu", "Shakshuka"],
+    "dinner in under 40 minutes": ["Slow-cooked beef ragu", "Pad thai", "Creamy lemon pasta with garlic and parmesan", "Shakshuka"],
+    "משהו חם לערב קר": ["Miso soup", "Slow-cooked beef ragu", "Shakshuka"],
+  };
+  const shoot = async (viewport: keyof typeof VIEWPORTS, language: "en" | "he", scheme: "light" | "dark", query: string, name: string) => {
+    const { page, context } = await open(browser, viewport, { language, scheme });
+    await page.locator("#main article:visible").first().waitFor();
+    await page.route("**/functions/v1/search-library", async (route) => {
+      if (name === "searching") return;
+      const hits = (answers[query] ?? []).map((title, place) => ({ id: at(title), score: 0.5 - place * 0.02 }));
+      await route.fulfill({ json: { status: "ok", hits } });
+    });
+    await page.getByRole("searchbox").filter({ visible: true }).fill(query);
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${OUT}/meaning-${name}-${viewport}-${language}-${scheme}.png` });
+    await context.close();
+  };
+  await shoot("desktop", "en", "light", "something warm for a cold evening", "found");
+  await shoot("phone", "en", "dark", "something warm for a cold evening", "found");
+  await shoot("phone", "he", "light", "משהו חם לערב קר", "found");
+  await shoot("phone", "en", "light", "dinner in under 40 minutes", "condition");
+  await shoot("phone", "en", "light", "something warm for a cold evening", "searching");
+  await shoot("phone", "en", "light", "how to change a tire", "nothing");
+});
+
 const RECIPE: SeedRecipe = {
   title: "Creamy lemon pasta with garlic and parmesan",
   image_url: picture(5),

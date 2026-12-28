@@ -40,6 +40,12 @@ export const RECIPE_EMBEDDING: EmbeddingModel = {
 };
 export const RECIPE_EMBEDDING_NAME = 'voyage-4-large:1024:v1';
 
+/**
+ * How near a recipe has to be to what was searched for to be an answer (cosine; 1 is the same). It belongs to this model,
+ * and was set with `eval/cli.ts search-library --sweep` (ADR 053).
+ */
+export const SEARCH_FLOOR = 0.28;
+
 export interface EmbedOptions {
   model: EmbeddingModel;
   kind: EmbeddingKind;

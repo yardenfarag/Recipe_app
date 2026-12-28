@@ -1,5 +1,5 @@
 {
-  "about": "PIN-116. 37 searches over a fixed library of 150 public Hub recipes. Two strong models marked every recipe for every search on their own; both yes is relevant, a split is unsure and left out of the scoring. Then checked by hand. The recipes themselves are not in git.",
+  "about": "PIN-116 (37 searches) and PIN-118 (24 more, 11 with no right answer) over a fixed library of 150 public Hub recipes. Two strong models marked every recipe for every search on their own; both yes is relevant, a split is unsure and left out of the scoring. Then checked by hand. The recipes themselves are not in git.",
   "library": [
     {
       "slug": "peanut-chickpea-curry-with-coconut-rice-674880ffa46d",
@@ -1185,6 +1185,376 @@
         "979955df8fa6",
         "63ccc2edd74f"
       ],
+      "unsure": []
+    },
+    {
+      "id": "q38",
+      "lang": "he",
+      "query": "משהו קרמי עם פטריות",
+      "intent": "A creamy savoury dish in which mushrooms are a main ingredient.",
+      "relevant": [
+        "easy-chickpea-mushroom-curry-a503c16dbd88",
+        "9ba42a3329c9"
+      ],
+      "unsure": [
+        "creamy-shrimp-bisque-78eee75fc6cc"
+      ]
+    },
+    {
+      "id": "q39",
+      "lang": "he",
+      "query": "ארוחת בוקר בלי ביצים",
+      "intent": "A breakfast or brunch dish with no eggs in it.",
+      "relevant": [
+        "quick-grain-free-hot-cereal-paleo-whole30-vegan-ffa603cbf611",
+        "tofu-bhurji-recipe-indian-style-tofu-scramble-8d967476a9e1",
+        "vegan-chickpea-flour-omelette-42e48b584d24",
+        "roasted-garlic-italian-sourdough-bagels-1321effe0cd4",
+        "peaches-and-banana-cream-smoothie-1dae61aff88c",
+        "132ab36419da",
+        "7aa6ba1e8cd9",
+        "baf67fbefdb8",
+        "f67652d5565c"
+      ],
+      "unsure": [
+        "a76887169749",
+        "bollitos-de-pan-con-queso-y-nueces-07cded5f9714",
+        "labneh-casero-cea2871c2abf"
+      ]
+    },
+    {
+      "id": "q40",
+      "lang": "he",
+      "query": "פסטה לילדים",
+      "intent": "A mild pasta dish children would eat.",
+      "relevant": [
+        "vegan-pasta-primavera-with-roasted-veggies-f7200fe34627",
+        "080db89956cf",
+        "e1c511c08761"
+      ],
+      "unsure": [
+        "ensalada-de-pasta-fr-a-b10faa9d0fcf"
+      ]
+    },
+    {
+      "id": "q41",
+      "lang": "he",
+      "query": "סלט מרענן לקיץ",
+      "intent": "A fresh, light, cold salad.",
+      "relevant": [
+        "mediterranean-chickpea-salad-b299f741bd9a",
+        "whole30-fast-easy-fruity-chicken-chopped-salad-8718f73ab528",
+        "avocado-tuna-salad-ffcb6aed81a9",
+        "ensalada-de-pasta-fr-a-b10faa9d0fcf",
+        "9e71b5504625",
+        "16-c4b8d3caa2ad"
+      ],
+      "unsure": [
+        "caprese-skewers-with-balsamic-drizzle-46e7ccbd46ed"
+      ]
+    },
+    {
+      "id": "q42",
+      "lang": "he",
+      "query": "דג בתנור",
+      "intent": "Fish baked or roasted in an oven.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q43",
+      "lang": "he",
+      "query": "עוגיות טבעוניות",
+      "intent": "Cookies with no animal products.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q44",
+      "lang": "he",
+      "query": "ארוחה צמחונית עד 30 דקות",
+      "intent": "A savoury meal without meat or fish that takes 30 minutes or less in all.",
+      "relevant": [
+        "peanut-chickpea-curry-with-coconut-rice-674880ffa46d",
+        "mediterranean-chickpea-salad-b299f741bd9a",
+        "healthy-breakfast-909f59ecfe76",
+        "vegan-chickpea-flour-omelette-42e48b584d24",
+        "potato-cheese-melt-cdffe6fd15c4",
+        "easy-chickpea-mushroom-curry-a503c16dbd88",
+        "fb8e7134188c",
+        "3394efee9889",
+        "calabaza-frita-7718819ae253",
+        "080db89956cf"
+      ],
+      "unsure": [
+        "wagamama-bang-bang-cauliflower-copycat-air-fried-e9792dd60afe",
+        "a76887169749",
+        "9e71b5504625"
+      ]
+    },
+    {
+      "id": "q45",
+      "lang": "he",
+      "query": "לחם בלי גלוטן",
+      "intent": "Bread, rolls or flatbread made without wheat or gluten.",
+      "relevant": [
+        "easy-vegan-chickpea-wraps-f95a43f5e341",
+        "keto-almond-flour-biscuits-edbd4f66c599",
+        "93cabef49599",
+        "f17b684953fe"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q46",
+      "lang": "he",
+      "query": "חטיף בריא",
+      "intent": "A healthy snack.",
+      "relevant": [
+        "caprese-skewers-with-balsamic-drizzle-46e7ccbd46ed",
+        "smoked-salmon-cucumber-bites-808b4a8bf598",
+        "easy-gluten-free-seed-crackers-e2e3b002266c",
+        "peaches-and-banana-cream-smoothie-1dae61aff88c",
+        "simple-kale-chips-ea33cc818f08",
+        "49b2f18ca2c1",
+        "a76887169749",
+        "f0d5317f7a4e",
+        "bizcochito-proteico-de-chocolate-en-microondas-0a3fc6f428ef",
+        "labneh-casero-cea2871c2abf"
+      ],
+      "unsure": [
+        "wagamama-bang-bang-cauliflower-copycat-air-fried-e9792dd60afe"
+      ]
+    },
+    {
+      "id": "q47",
+      "lang": "he",
+      "query": "אוכל אסייתי",
+      "intent": "A savoury dish with East, South or Southeast Asian flavours.",
+      "relevant": [
+        "peanut-chickpea-curry-with-coconut-rice-674880ffa46d",
+        "chicken-lo-mein-d0d9eaf4ae5f",
+        "curried-butternut-squash-carrot-soup-300582db755d",
+        "tofu-bhurji-recipe-indian-style-tofu-scramble-8d967476a9e1",
+        "korean-beef-bulgogi-3cb73e52eb6a",
+        "sesame-chicken-recipe-9ea9ab4ec968",
+        "rajma-masala-kidney-beans-curry-instant-pot-f20f4a0f5974",
+        "cheesy-mayo-mussels-01ebdb972ff3",
+        "easy-chickpea-mushroom-curry-a503c16dbd88",
+        "bang-bang-chicken-skewers-767b0f132242",
+        "wagamama-bang-bang-cauliflower-copycat-air-fried-e9792dd60afe",
+        "spicy-steamed-chicken-with-chili-scallion-sauce-01f797705542",
+        "japanese-egg-sandwich-tamago-sando-1ae0ec612c87",
+        "pancake-coreano-de-gambas-con-papel-de-arroz-ce0acd8feaff"
+      ],
+      "unsure": [
+        "gluten-and-dairy-free-coconut-chicken-bake-b2998a7362c2",
+        "5-a4f28996f181",
+        "9e71b5504625"
+      ]
+    },
+    {
+      "id": "q48",
+      "lang": "en",
+      "query": "cookies without eggs",
+      "intent": "Cookies with no eggs in them.",
+      "relevant": [
+        "1b8b9ff37ffb"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q49",
+      "lang": "en",
+      "query": "weeknight dinner with ground beef",
+      "intent": "A savoury dish based on ground beef that takes about 45 minutes or less in all.",
+      "relevant": [
+        "beef-eggs-84cf99c18d20",
+        "pork-rind-nachos-3da968b6e582",
+        "keto-butter-burgers-1e77f26f4b2f"
+      ],
+      "unsure": [
+        "e1c511c08761"
+      ]
+    },
+    {
+      "id": "q50",
+      "lang": "es",
+      "query": "cena sin carne",
+      "intent": "A savoury main dish without meat, poultry or fish.",
+      "relevant": [
+        "peanut-chickpea-curry-with-coconut-rice-674880ffa46d",
+        "mediterranean-chickpea-salad-b299f741bd9a",
+        "curried-butternut-squash-carrot-soup-300582db755d",
+        "tofu-bhurji-recipe-indian-style-tofu-scramble-8d967476a9e1",
+        "keto-cauliflower-pizza-7fb92ed7b286",
+        "zucchini-noodles-with-fresh-tomato-sauce-6d2986ed8d51",
+        "vegan-chickpea-flour-omelette-42e48b584d24",
+        "vegan-pasta-primavera-with-roasted-veggies-f7200fe34627",
+        "potato-cheese-melt-cdffe6fd15c4",
+        "rajma-masala-kidney-beans-curry-instant-pot-f20f4a0f5974",
+        "easy-chickpea-mushroom-curry-a503c16dbd88",
+        "8ecdf3d07f84",
+        "1d0452fc221b",
+        "fb8e7134188c",
+        "43d603675620",
+        "da54f3829897",
+        "3394efee9889",
+        "cauliflower-shawarma-890c99c2922f",
+        "tortilla-de-patata-con-solo-3-cucharadas-de-aove-08a03ab2a087",
+        "ensalada-de-pasta-fr-a-b10faa9d0fcf",
+        "calabaza-frita-7718819ae253",
+        "080db89956cf"
+      ],
+      "unsure": [
+        "healthy-breakfast-909f59ecfe76",
+        "japanese-egg-sandwich-tamago-sando-1ae0ec612c87",
+        "calabacitas-rellenas-697670b0fcda",
+        "bb24b80df8ca"
+      ]
+    },
+    {
+      "id": "q51",
+      "lang": "ru",
+      "query": "выпечка без яиц",
+      "intent": "Something baked, sweet or savoury, with no eggs in it.",
+      "relevant": [
+        "easy-gluten-free-seed-crackers-e2e3b002266c",
+        "jalape-o-jelly-bites-36a5f72c6a4f",
+        "roasted-garlic-italian-sourdough-bagels-1321effe0cd4",
+        "3-ingredient-oreo-cake-with-cream-cheese-frostin-eb62c3cb1035",
+        "1d0452fc221b",
+        "93cabef49599",
+        "132ab36419da",
+        "297650c04d01",
+        "7aa6ba1e8cd9",
+        "f17b684953fe",
+        "e3d9673427ae",
+        "d3c712fe95fe",
+        "1b8b9ff37ffb",
+        "bollitos-de-pan-con-queso-y-nueces-07cded5f9714",
+        "piruletas-de-queso-pistacho-y-ar-ndanos-333759fdd191"
+      ],
+      "unsure": [
+        "creamy-shrimp-bisque-78eee75fc6cc",
+        "creamy-chicken-bacon-mash-pie-6458e1bb1234",
+        "easy-mediterranean-shrimp-b97318118c20",
+        "simple-kale-chips-ea33cc818f08",
+        "7a07bd0945dd",
+        "f7f7192e1312",
+        "f0e87d8fd807",
+        "9ba42a3329c9",
+        "5-a4f28996f181",
+        "263171385e52",
+        "af9efb2e066a",
+        "aae157cba99a",
+        "e1c511c08761"
+      ]
+    },
+    {
+      "id": "q52",
+      "lang": "ar",
+      "query": "حلى بالشوكولاتة",
+      "intent": "A dessert with chocolate.",
+      "relevant": [
+        "ooey-gooey-triple-chocolate-scoopable-cookie-pie-a3590643628c",
+        "fudgy-flourless-brownies-48b283b88608",
+        "3-ingredient-oreo-cake-with-cream-cheese-frostin-eb62c3cb1035",
+        "white-chocolate-chip-cookies-88ec02028f1b",
+        "fda3fd46640b",
+        "420d266010d5",
+        "f7564335461d",
+        "297650c04d01",
+        "3cdb152e218f",
+        "d3c712fe95fe",
+        "1b8b9ff37ffb",
+        "dd907612f891",
+        "c9bdd40a35d3",
+        "galletas-favoritas-a6267745d64b",
+        "bizcochito-proteico-de-chocolate-en-microondas-0a3fc6f428ef",
+        "galletas-de-chispas-de-chocolate-14d8d04241fd",
+        "brownie-sin-az-car-sin-gluten-y-keto-900a4aa77664",
+        "tronco-navide-o-269e9d3039f2",
+        "85a00208dbc3",
+        "9708d4075893",
+        "e8f0d32fb56d"
+      ],
+      "unsure": [
+        "da7c0a24ddad",
+        "bu-uelos-de-viento-a7452cab5e29",
+        "c36282ac3fa6"
+      ]
+    },
+    {
+      "id": "q53",
+      "lang": "en",
+      "query": "beef wellington",
+      "intent": "Beef Wellington.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q54",
+      "lang": "en",
+      "query": "lobster roll",
+      "intent": "A lobster roll, or a sandwich with lobster.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q55",
+      "lang": "he",
+      "query": "כבד קצוץ",
+      "intent": "Chopped liver.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q56",
+      "lang": "es",
+      "query": "paella de conejo",
+      "intent": "Paella, or a similar rice dish, with rabbit.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q57",
+      "lang": "ru",
+      "query": "окрошка",
+      "intent": "Okroshka, the cold kvass or kefir soup.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q58",
+      "lang": "ar",
+      "query": "ورق عنب",
+      "intent": "Stuffed vine leaves.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q59",
+      "lang": "en",
+      "query": "how to change a tire",
+      "intent": "Nothing here is about cars.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q60",
+      "lang": "he",
+      "query": "מזג האוויר מחר",
+      "intent": "Nothing here is about the weather.",
+      "relevant": [],
+      "unsure": []
+    },
+    {
+      "id": "q61",
+      "lang": "en",
+      "query": "asdf qwer",
+      "intent": "Not words. Nothing fits.",
+      "relevant": [],
       "unsure": []
     }
   ]

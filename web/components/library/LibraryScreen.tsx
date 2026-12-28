@@ -54,6 +54,7 @@ import { captureCollectionShared } from "@/lib/analytics";
 import { useCollections } from "@/lib/library/useCollections";
 import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useLibraryLayout } from "@/lib/library/useLibraryLayout";
+import { useMeaningSearch } from "@/lib/library/useMeaningSearch";
 import { useRecipes } from "@/lib/library/useRecipes";
 import { useHomeNames } from "@/lib/pantry/useHomeNames";
 import { isPhoneLayout } from "@/lib/usePhoneLayout";
@@ -248,14 +249,23 @@ export function LibraryScreen() {
     return (recipe: Recipe) => !isPetTreat(recipe) && (matches?.(recipe) ?? false);
   }, [home.names]);
 
+  // Longer searches are also looked up by meaning; the words' answers show at once and don't wait for it (PIN-118).
+  const meaning = useMeaningSearch(recipes, deferredSearch);
+
   const displayed = useMemo(() => {
     const filtered = applyQuickFilters(
-      filterAndSortRecipes(recipes, { searchQuery: deferredSearch, sort, selectedTags, recipeIdAllowlist: collectionAllowlist }),
+      filterAndSortRecipes(recipes, {
+        searchQuery: deferredSearch,
+        meaning: meaning.hits,
+        sort,
+        selectedTags,
+        recipeIdAllowlist: collectionAllowlist,
+      }),
       quick,
       isMostlyAtHome,
     );
     return favoritesOnly ? filtered.filter((recipe) => recipe.is_favorite === true) : filtered;
-  }, [recipes, deferredSearch, sort, selectedTags, collectionAllowlist, favoritesOnly, quick, isMostlyAtHome]);
+  }, [recipes, deferredSearch, meaning.hits, sort, selectedTags, collectionAllowlist, favoritesOnly, quick, isMostlyAtHome]);
 
   const filtered =
     isRecipeLibraryFiltered(deferredSearch, sort, selectedTags, selectedCollectionId) || favoritesOnly || quick.length > 0;
@@ -473,8 +483,8 @@ export function LibraryScreen() {
               <p aria-live="polite" className="sr-only">
                 {countText}
               </p>
-              {displayed.length === 0 && loadingMore ? (
-                // The rest of the Library is still on its way, and may have it.
+              {displayed.length === 0 && (loadingMore || meaning.searching) ? (
+                // The rest of the Library, or of the search, is still on its way, and may have it.
                 <RecipeCardsSkeleton layout={layout} label={t("library.title")} className={layout === "grid" ? CARDS : ROWS} />
               ) : displayed.length === 0 ? (
                 <NoResults
