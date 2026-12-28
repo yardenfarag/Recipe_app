@@ -65,19 +65,37 @@ export async function fetchSendableRecipe(id: string): Promise<OwnRecipeDetail> 
   };
 }
 
-/** Adds a copy of the recipe to the cook's Library and shows them the message. Once per case; returns the copy's id. */
+/**
+ * Adds a copy of the recipe to the cook's Library and shows them the message. Once per case; returns the copy's id.
+ * With `emailIfUnseen` the same words go by email when they haven't seen the message in a day.
+ */
 export async function sendFailedImport(
   caseId: string,
   recipeId: string,
   content: Record<string, LocalizedContent>,
+  emailIfUnseen: boolean,
 ): Promise<string> {
   const { data, error } = await supabase.rpc('admin_send_failed_import', {
     p_id: caseId,
     p_recipe_id: recipeId,
     p_content: toJson(content),
+    p_email_if_unseen: emailIfUnseen,
   });
   if (error) throw error;
   return data;
+}
+
+/** Saves the recipe the agent prepared to the admin's own Library, to check and send from there. Returns its id. */
+export async function takeProposal(caseId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('admin_take_failed_import_proposal', { p_id: caseId });
+  if (error) throw error;
+  return data;
+}
+
+/** Asks the agent to look again at its next hourly run. What it prepared before is dropped. */
+export async function retryFailedImport(caseId: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_retry_failed_import', { p_id: caseId });
+  if (error) throw error;
 }
 
 /** Sets an open case aside, or brings one back. */

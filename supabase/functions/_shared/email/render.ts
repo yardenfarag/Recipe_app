@@ -438,3 +438,29 @@ export function renderNudgeEmail(input: {
     unsubscribe: input.unsubscribe,
   };
 }
+
+// ── A recipe we got for the cook (PIN-251) ────────────────────────────────
+
+/** The in-app message an admin approved, word for word, for a cook who hasn't seen it. The email adds no words of its own. */
+export function renderRecoveredEmail(input: {
+  locale: EmailLocale;
+  title: string;
+  body: string;
+  button: string;
+  link: string;
+  unsubscribe: EmailUnsubscribe;
+}): OptionalEmail {
+  return {
+    subject: input.title,
+    html: layout({
+      locale: input.locale,
+      subject: input.title,
+      preheader: input.body,
+      title: input.title,
+      body: [p(input.body), button(input.button, input.link)].join('\n'),
+      unsubscribeUrl: input.unsubscribe.page,
+    }),
+    text: textBlock(input.title, input.body, `${input.button}: ${input.link}`, textUnsubscribe(input.locale, input.unsubscribe)),
+    unsubscribe: input.unsubscribe,
+  };
+}

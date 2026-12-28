@@ -281,9 +281,22 @@ npx supabase secrets set PURCHASE_ALERT_EMAIL=someone@example.com   # another ad
 npx supabase secrets set PURCHASE_ALERT_EMAIL=none                  # turn the alerts off
 ```
 
+## Failed imports and the recovery agent
+
+`recover-imports` runs every hour (PIN-251, ADR 054 and 055). It tries to get the recipe for links cooks couldn't import and
+leaves the result on the web admin's Failed imports page. It sends one email per case to support@pinch-app.io. Its limits
+(20 cases and $1 a day) are in `_shared/recovery/run.ts`. Optional:
+
+```bash
+npx supabase secrets set FAILED_IMPORT_ALERT_EMAIL=someone@example.com   # another address
+npx supabase secrets set FAILED_IMPORT_ALERT_EMAIL=none                  # turn the emails off
+```
+
+To stop the agent: `select cron.unschedule('pinch-recover-imports');`
+
 ## Team copies of customer emails
 
-Welcome emails, purchase receipts and the day-1 and day-3 reminders go out with a BCC to
+Welcome emails, purchase receipts, the day-1 and day-3 reminders and the follow-up about a failed import go out with a BCC to
 support@pinch-app.io (`teamCopy` in `_shared/email/send.ts`), so the team sees what customers
 get. Sign-in codes, password resets and email changes never get a copy: whoever reads one can
 open that account. A copy carries the customer's own unsubscribe link, so don't click

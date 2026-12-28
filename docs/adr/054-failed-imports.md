@@ -41,4 +41,4 @@ Part 1 (this ADR) is a page that does it. Part 2 will be an agent that prepares 
 
 - Failures from before this ships have no case.
 - A short link (`vt.tiktok.com/…`) and the full link to the same post are two cases, because the short one doesn't say which post it is until it is read.
-- Left for part 2: an email when the message isn't seen within a day, a note to the admin about a new case, and the agent.
+- Part 2 (the agent, the note to the admin and the follow-up email) is ADR 055.

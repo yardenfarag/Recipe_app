@@ -307,6 +307,7 @@ const FEATURE_NAMES: Record<string, string> = {
   recipe_chat: 'Pinchat question',
   recipe_chat_suggest: 'Pinchat suggested questions',
   recipe_chat_speak: 'Pinchat read aloud',
+  import_recovery: 'Recovery agent (failed imports)',
   invent: 'Invent a recipe',
   substitution: 'Ingredient swaps',
   fridge_match: 'Fridge match',

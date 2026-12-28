@@ -59,7 +59,7 @@ select ok(not has_table_privilege('authenticated', 'public.failed_imports', 'sel
 select ok(not has_table_privilege('anon', 'public.failed_imports', 'select'), 'nor can signed-out callers');
 select ok(not has_function_privilege('authenticated', 'public.record_failed_import(uuid,text,text,text,text,text,text)', 'execute'), 'users cannot write cases');
 select ok(not has_function_privilege('anon', 'public.admin_failed_imports(boolean,boolean)', 'execute'), 'signed-out callers cannot list');
-select ok(not has_function_privilege('anon', 'public.admin_send_failed_import(uuid,uuid,jsonb)', 'execute'), 'signed-out callers cannot send');
+select ok(not has_function_privilege('anon', 'public.admin_send_failed_import(uuid,uuid,jsonb,boolean)', 'execute'), 'signed-out callers cannot send');
 select ok(not has_function_privilege('anon', 'public.admin_dismiss_failed_import(uuid,boolean)', 'execute'), 'signed-out callers cannot dismiss');
 
 set local role authenticated;
