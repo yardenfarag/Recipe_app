@@ -58,6 +58,16 @@ deno timeline --spot=300 --models=openai/gpt-6-luna@low      # lists every "make
 
 Work time, waiting time, oven, hot or cold, and whether a dish can be made the day before, scored in code against hand labels in `cases/timeline.json`. A wrong "day before" is the number that matters. Nothing in the apps uses it yet. Findings: `docs/research/16-timeline-labels.md`. Scorer tests: `npx -y deno test -A --no-lock eval/timelineScore_test.ts`.
 
+## Search (PIN-116, ADR 051)
+
+```bash
+deno search --hybrid --out=search.md                       # 16 embedding models × 3 texts; about a minute, about $0.05
+deno search --only=voyage-4-large --shapes=steps --misses  # one model, and what it gets wrong
+deno search-label                                          # marks the right recipes again, about $0.85. Replaces the labels in git
+```
+
+37 searches in five languages over 150 public Hub recipes, scored in code (recall@10 and MRR) against `cases/search.json`. The recipes are downloaded once from the public Hub into `private/search.json`, and vectors are kept in `private/search-vectors/`, so a rerun is free. Findings: `docs/research/15-search-embeddings.md`. Supabase's own model runs on the computer with `searchGteSmall.mjs`. Scorer tests: `npx -y deno test -A --no-lock eval/searchScore_test.ts`.
+
 ## Nutrition (PIN-80)
 
 ```bash
@@ -186,6 +196,7 @@ Money: the run stops when OpenRouter's balance is under $35 (`--min-balance=<usd
 | `cases/invent.json` | yes | Invent prompts |
 | `cases/appliances.json` | yes | Appliances cases with hand labels (PIN-26) |
 | `cases/timeline.json` | yes | Hub recipes with hand-labelled times, oven and make-ahead (PIN-228) |
+| `cases/search.json` | yes | Searches and the Hub recipes that answer them, by address (PIN-116) |
 | `cases/courses.json` | yes | Hub recipes with hand-labelled courses (PIN-224) |
 | `cases/checks.json` | yes | Recipes with a known mistake and odd but right dishes, by Hub slug (PIN-231) |
 | `cases/translate.json` | yes | Translation cases with hand labels (PIN-53) |

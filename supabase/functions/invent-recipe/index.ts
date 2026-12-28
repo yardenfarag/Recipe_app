@@ -213,8 +213,8 @@ async function invent({ req, input, admin, startedAt }: HandlerContext<'none', I
       );
     }
 
-    // PIN-70: a pin that links to a recipe site came back as that page, and is read as one.
-    const ladderPlatform: Platform = meta?.readAs === 'web' ? 'web' : platform;
+    // PIN-70: a pin that links to a recipe site or a social post came back as that, and is read as one.
+    const ladderPlatform: Platform = meta?.readAs ?? platform;
 
     // A photo post with no caption, or a video too long to watch: the post picture is all there is.
     const postPictureOnly = inventsFromPostPicture(ladderPlatform, meta);

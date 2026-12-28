@@ -385,7 +385,7 @@ export async function classifyContent(
     // Mistral answers in about 1 s (5 s at the slowest, Dec 2026); a call still waiting is stalled, so the
     // fallback gets the rest of the time (10 Dec 2026: a stalled call used all 20 s and the import failed).
     ...(options.model ? {} : { attemptTimeoutMs: clarify ? CLARIFY_ATTEMPT_TIMEOUT_MS : GATE_ATTEMPT_TIMEOUT_MS }),
-    maxOutputTokens: (clarify ? 700 : 256) + (options.model ? SECOND_OPINION_EXTRA_TOKENS : 0),
+    maxOutputTokens: (clarify ? 700 : 256) + INKLING_EXTRA_TOKENS,
     kind: 'content_gate',
     context: 'contentGate.ts: classifyContent',
     ...(options.model ? { model: options.model } : {}),
@@ -430,8 +430,12 @@ export function gateRejectionReason(
 
 /** The second opinion is a short call; it must not double how long a rejection takes. */
 const SECOND_OPINION_TIMEOUT_MS = 12_000;
-/** Inkling writes before it answers: with a cover to look at, 256 tokens ran out and it answered nothing. */
-const SECOND_OPINION_EXTRA_TOKENS = 1024;
+/**
+ * Inkling writes before it answers: with a cover to look at, 256 tokens ran out and it answered nothing. Every
+ * check gets the room, not only a second opinion: Inkling also steps in when Mistral stalls, inside the same call
+ * (27 Dec 2026). Mistral stops when it has answered, so it costs nothing there.
+ */
+const INKLING_EXTRA_TOKENS = 1024;
 
 /** How long the first gate model gets before its fallback is asked. Asking also writes questions: more time. */
 const GATE_ATTEMPT_TIMEOUT_MS = 8_000;

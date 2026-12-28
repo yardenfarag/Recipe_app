@@ -40,6 +40,10 @@ verify_jwt = false
 [functions.fill-recipe-estimates]
 verify_jwt = false
 
+# Search vectors for saved and changed recipes. The cron job sends its own secret (x-email-cron-secret), not a JWT.
+[functions.embed-recipes]
+verify_jwt = false
+
 # "I'm going shopping": a signed-in member.
 [functions.household-going-shopping]
 verify_jwt = true

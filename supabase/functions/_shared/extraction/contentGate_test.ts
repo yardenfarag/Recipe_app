@@ -79,7 +79,7 @@ Deno.test('without clarify, the request and result are unchanged', async () => {
     assertFalse('clarification' in result);
 
     assertEquals(sent.length, 1);
-    assertEquals(sent[0].max_tokens, 256);
+    assertEquals(sent[0].max_tokens, 256 + 1024);
     assertEquals(sent[0].response_format.json_schema.schema.required, ['kind', 'dish_guess']);
     assertFalse(systemPrompt(sent[0]).includes('confidence'));
   });
@@ -94,7 +94,7 @@ Deno.test('with clarify, it asks for confidence, candidates and questions in the
       questions: [{ question: "What's the protein?", options: ['Chicken', 'Fish', 'Tofu'] }],
     });
 
-    assertEquals(sent[0].max_tokens, 700);
+    assertEquals(sent[0].max_tokens, 700 + 1024);
     assertEquals(sent[0].response_format.json_schema.schema.required, [
       'kind',
       'dish_guess',
@@ -415,9 +415,11 @@ Deno.test('a stalled gate model hands over to its fallback within the 20 s', asy
   const key = Deno.env.get('OPENROUTER_API_KEY');
   Deno.env.set('OPENROUTER_API_KEY', 'test-key');
   const models: string[] = [];
+  const room: number[] = [];
   globalThis.fetch = ((_url: string, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     models.push(body.model);
+    room.push(body.max_tokens);
     if (models.length === 1) {
       // Never answers; only the abort ends it.
       return new Promise<Response>((_resolve, reject) => {
@@ -438,6 +440,8 @@ Deno.test('a stalled gate model hands over to its fallback within the 20 s', asy
     assertEquals(result.kind, 'plated_dish');
     assertEquals(models.length, 2);
     assert(models[0] !== models[1], 'the second call goes to the fallback model');
+    // 27 Dec 2026: Inkling ran out at 256 tokens before it answered.
+    assert(room[1] >= 1024, `the fallback got ${room[1]} tokens`);
     const waited = Date.now() - started;
     assert(waited >= 7_500 && waited < 12_000, `handed over after ${waited} ms`);
   } finally {

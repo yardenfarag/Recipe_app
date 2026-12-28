@@ -1,0 +1,1191 @@
+{
+  "about": "PIN-116. 37 searches over a fixed library of 150 public Hub recipes. Two strong models marked every recipe for every search on their own; both yes is relevant, a split is unsure and left out of the scoring. Then checked by hand. The recipes themselves are not in git.",
+  "library": [
+    {
+      "slug": "peanut-chickpea-curry-with-coconut-rice-674880ffa46d",
+      "lang": "en"
+    },
+    {
+      "slug": "ooey-gooey-triple-chocolate-scoopable-cookie-pie-a3590643628c",
+      "lang": "en"
+    },
+    {
+      "slug": "simple-seared-salmon-with-baby-arugula-f0ed1a435bc6",
+      "lang": "en"
+    },
+    {
+      "slug": "mediterranean-chickpea-salad-b299f741bd9a",
+      "lang": "en"
+    },
+    {
+      "slug": "creamy-shrimp-bisque-78eee75fc6cc",
+      "lang": "en"
+    },
+    {
+      "slug": "italian-penicillin-soup-4d3299a288d1",
+      "lang": "en"
+    },
+    {
+      "slug": "quick-grain-free-hot-cereal-paleo-whole30-vegan-ffa603cbf611",
+      "lang": "en"
+    },
+    {
+      "slug": "healthy-breakfast-909f59ecfe76",
+      "lang": "en"
+    },
+    {
+      "slug": "sweetened-condensed-milk-rice-krispie-treats-76e58e0c9233",
+      "lang": "en"
+    },
+    {
+      "slug": "paleo-ground-lamb-meatballs-gluten-free-995454d73ca7",
+      "lang": "en"
+    },
+    {
+      "slug": "caprese-skewers-with-balsamic-drizzle-46e7ccbd46ed",
+      "lang": "en"
+    },
+    {
+      "slug": "chicken-lo-mein-d0d9eaf4ae5f",
+      "lang": "en"
+    },
+    {
+      "slug": "curried-butternut-squash-carrot-soup-300582db755d",
+      "lang": "en"
+    },
+    {
+      "slug": "beef-eggs-84cf99c18d20",
+      "lang": "en"
+    },
+    {
+      "slug": "mini-milk-baguettes-mini-pain-au-lait-2c4b29aae132",
+      "lang": "en"
+    },
+    {
+      "slug": "homemade-chipotle-bowls-015a0962f54f",
+      "lang": "en"
+    },
+    {
+      "slug": "deer-tenderloin-poppers-8f0dd49ea751",
+      "lang": "en"
+    },
+    {
+      "slug": "tofu-bhurji-recipe-indian-style-tofu-scramble-8d967476a9e1",
+      "lang": "en"
+    },
+    {
+      "slug": "creamy-chicken-bacon-mash-pie-6458e1bb1234",
+      "lang": "en"
+    },
+    {
+      "slug": "fudgy-flourless-brownies-48b283b88608",
+      "lang": "en"
+    },
+    {
+      "slug": "korean-beef-bulgogi-3cb73e52eb6a",
+      "lang": "en"
+    },
+    {
+      "slug": "keto-cauliflower-pizza-7fb92ed7b286",
+      "lang": "en"
+    },
+    {
+      "slug": "zucchini-noodles-with-fresh-tomato-sauce-6d2986ed8d51",
+      "lang": "en"
+    },
+    {
+      "slug": "sesame-chicken-recipe-9ea9ab4ec968",
+      "lang": "en"
+    },
+    {
+      "slug": "vegan-chickpea-flour-omelette-42e48b584d24",
+      "lang": "en"
+    },
+    {
+      "slug": "pickle-dip-grilled-cheese-on-king-s-hawaiian-rol-59fa9fc7d753",
+      "lang": "en"
+    },
+    {
+      "slug": "vegan-pasta-primavera-with-roasted-veggies-f7200fe34627",
+      "lang": "en"
+    },
+    {
+      "slug": "potato-cheese-melt-cdffe6fd15c4",
+      "lang": "en"
+    },
+    {
+      "slug": "rajma-masala-kidney-beans-curry-instant-pot-f20f4a0f5974",
+      "lang": "en"
+    },
+    {
+      "slug": "smoked-salmon-cucumber-bites-808b4a8bf598",
+      "lang": "en"
+    },
+    {
+      "slug": "french-lemon-cake-d645e74c7de2",
+      "lang": "en"
+    },
+    {
+      "slug": "cheesy-mayo-mussels-01ebdb972ff3",
+      "lang": "en"
+    },
+    {
+      "slug": "whole30-fast-easy-fruity-chicken-chopped-salad-8718f73ab528",
+      "lang": "en"
+    },
+    {
+      "slug": "pork-rind-nachos-3da968b6e582",
+      "lang": "en"
+    },
+    {
+      "slug": "chipotle-honey-chicken-with-cilantro-lime-rice-6c3a025ce6c3",
+      "lang": "en"
+    },
+    {
+      "slug": "avocado-tuna-salad-ffcb6aed81a9",
+      "lang": "en"
+    },
+    {
+      "slug": "easy-chickpea-mushroom-curry-a503c16dbd88",
+      "lang": "en"
+    },
+    {
+      "slug": "easy-gluten-free-seed-crackers-e2e3b002266c",
+      "lang": "en"
+    },
+    {
+      "slug": "paleo-sweet-potato-waffles-95a43a0e9e59",
+      "lang": "en"
+    },
+    {
+      "slug": "jalape-o-jelly-bites-36a5f72c6a4f",
+      "lang": "en"
+    },
+    {
+      "slug": "easy-vegan-flan-no-bake-ff93cd111ad4",
+      "lang": "en"
+    },
+    {
+      "slug": "fluffy-butter-rolls-a07540c97ee5",
+      "lang": "en"
+    },
+    {
+      "slug": "easy-mediterranean-shrimp-b97318118c20",
+      "lang": "en"
+    },
+    {
+      "slug": "easy-vegan-chickpea-wraps-f95a43f5e341",
+      "lang": "en"
+    },
+    {
+      "slug": "bang-bang-chicken-skewers-767b0f132242",
+      "lang": "en"
+    },
+    {
+      "slug": "easy-glace-icing-for-cookies-2f64f432e9a5",
+      "lang": "en"
+    },
+    {
+      "slug": "roasted-garlic-italian-sourdough-bagels-1321effe0cd4",
+      "lang": "en"
+    },
+    {
+      "slug": "wagamama-bang-bang-cauliflower-copycat-air-fried-e9792dd60afe",
+      "lang": "en"
+    },
+    {
+      "slug": "homemade-cookies-without-milk-and-butter-6b29d9c03905",
+      "lang": "en"
+    },
+    {
+      "slug": "spicy-steamed-chicken-with-chili-scallion-sauce-01f797705542",
+      "lang": "en"
+    },
+    {
+      "slug": "3-ingredient-oreo-cake-with-cream-cheese-frostin-eb62c3cb1035",
+      "lang": "en"
+    },
+    {
+      "slug": "gluten-and-dairy-free-coconut-chicken-bake-b2998a7362c2",
+      "lang": "en"
+    },
+    {
+      "slug": "peaches-and-banana-cream-smoothie-1dae61aff88c",
+      "lang": "en"
+    },
+    {
+      "slug": "japanese-egg-sandwich-tamago-sando-1ae0ec612c87",
+      "lang": "en"
+    },
+    {
+      "slug": "keto-butter-burgers-1e77f26f4b2f",
+      "lang": "en"
+    },
+    {
+      "slug": "white-chocolate-chip-cookies-88ec02028f1b",
+      "lang": "en"
+    },
+    {
+      "slug": "simple-kale-chips-ea33cc818f08",
+      "lang": "en"
+    },
+    {
+      "slug": "crispy-garlic-parmesan-chicken-bites-a73aa5762011",
+      "lang": "en"
+    },
+    {
+      "slug": "keto-almond-flour-biscuits-edbd4f66c599",
+      "lang": "en"
+    },
+    {
+      "slug": "mango-mochi-with-rice-paper-209df2293bbe",
+      "lang": "en"
+    },
+    {
+      "slug": "fda3fd46640b",
+      "lang": "he"
+    },
+    {
+      "slug": "8ecdf3d07f84",
+      "lang": "he"
+    },
+    {
+      "slug": "b007ec6a3586",
+      "lang": "he"
+    },
+    {
+      "slug": "2379937d9463",
+      "lang": "he"
+    },
+    {
+      "slug": "1d0452fc221b",
+      "lang": "he"
+    },
+    {
+      "slug": "7a07bd0945dd",
+      "lang": "he"
+    },
+    {
+      "slug": "a013052f439d",
+      "lang": "he"
+    },
+    {
+      "slug": "93cabef49599",
+      "lang": "he"
+    },
+    {
+      "slug": "aeeb58e0e532",
+      "lang": "he"
+    },
+    {
+      "slug": "420d266010d5",
+      "lang": "he"
+    },
+    {
+      "slug": "f7f7192e1312",
+      "lang": "he"
+    },
+    {
+      "slug": "f7564335461d",
+      "lang": "he"
+    },
+    {
+      "slug": "49b2f18ca2c1",
+      "lang": "he"
+    },
+    {
+      "slug": "fb8e7134188c",
+      "lang": "he"
+    },
+    {
+      "slug": "f0e87d8fd807",
+      "lang": "he"
+    },
+    {
+      "slug": "2364a20cebab",
+      "lang": "he"
+    },
+    {
+      "slug": "43d603675620",
+      "lang": "he"
+    },
+    {
+      "slug": "132ab36419da",
+      "lang": "he"
+    },
+    {
+      "slug": "297650c04d01",
+      "lang": "he"
+    },
+    {
+      "slug": "9ba42a3329c9",
+      "lang": "he"
+    },
+    {
+      "slug": "7aa6ba1e8cd9",
+      "lang": "he"
+    },
+    {
+      "slug": "5-a4f28996f181",
+      "lang": "he"
+    },
+    {
+      "slug": "f17b684953fe",
+      "lang": "he"
+    },
+    {
+      "slug": "3cdb152e218f",
+      "lang": "he"
+    },
+    {
+      "slug": "da54f3829897",
+      "lang": "he"
+    },
+    {
+      "slug": "979955df8fa6",
+      "lang": "he"
+    },
+    {
+      "slug": "bcce30ffc28b",
+      "lang": "he"
+    },
+    {
+      "slug": "e3d9673427ae",
+      "lang": "he"
+    },
+    {
+      "slug": "da7c0a24ddad",
+      "lang": "he"
+    },
+    {
+      "slug": "baf67fbefdb8",
+      "lang": "he"
+    },
+    {
+      "slug": "a76887169749",
+      "lang": "he"
+    },
+    {
+      "slug": "3394efee9889",
+      "lang": "he"
+    },
+    {
+      "slug": "cauliflower-shawarma-890c99c2922f",
+      "lang": "he"
+    },
+    {
+      "slug": "89841c4774b2",
+      "lang": "he"
+    },
+    {
+      "slug": "d3c712fe95fe",
+      "lang": "he"
+    },
+    {
+      "slug": "1b8b9ff37ffb",
+      "lang": "he"
+    },
+    {
+      "slug": "dd907612f891",
+      "lang": "he"
+    },
+    {
+      "slug": "63ccc2edd74f",
+      "lang": "he"
+    },
+    {
+      "slug": "f0d5317f7a4e",
+      "lang": "he"
+    },
+    {
+      "slug": "c9bdd40a35d3",
+      "lang": "he"
+    },
+    {
+      "slug": "tortilla-de-patata-con-solo-3-cucharadas-de-aove-08a03ab2a087",
+      "lang": "es"
+    },
+    {
+      "slug": "chayotes-capeados-ee9c058810c2",
+      "lang": "es"
+    },
+    {
+      "slug": "galletas-favoritas-a6267745d64b",
+      "lang": "es"
+    },
+    {
+      "slug": "mini-cheesecakes-fbae646b0451",
+      "lang": "es"
+    },
+    {
+      "slug": "fiambre-casero-de-pollo-ccad75301445",
+      "lang": "es"
+    },
+    {
+      "slug": "bu-uelos-de-viento-a7452cab5e29",
+      "lang": "es"
+    },
+    {
+      "slug": "steaktartar-de-tomate-seco-58b49fe6d83d",
+      "lang": "es"
+    },
+    {
+      "slug": "bizcochito-proteico-de-chocolate-en-microondas-0a3fc6f428ef",
+      "lang": "es"
+    },
+    {
+      "slug": "galletas-de-chispas-de-chocolate-14d8d04241fd",
+      "lang": "es"
+    },
+    {
+      "slug": "fresas-con-crema-30d25b3b5091",
+      "lang": "es"
+    },
+    {
+      "slug": "sopa-cremosa-de-pollo-con-huevo-pochado-de368ca6a637",
+      "lang": "es"
+    },
+    {
+      "slug": "brownie-sin-az-car-sin-gluten-y-keto-900a4aa77664",
+      "lang": "es"
+    },
+    {
+      "slug": "bollitos-de-pan-con-queso-y-nueces-07cded5f9714",
+      "lang": "es"
+    },
+    {
+      "slug": "ensalada-de-pasta-fr-a-b10faa9d0fcf",
+      "lang": "es"
+    },
+    {
+      "slug": "piruletas-de-queso-pistacho-y-ar-ndanos-333759fdd191",
+      "lang": "es"
+    },
+    {
+      "slug": "carrilleras-de-cerdo-ib-rico-al-vino-tinto-2fb83506c593",
+      "lang": "es"
+    },
+    {
+      "slug": "alb-ndigas-en-salsa-de-almendras-d4802403a47b",
+      "lang": "es"
+    },
+    {
+      "slug": "tronco-navide-o-269e9d3039f2",
+      "lang": "es"
+    },
+    {
+      "slug": "pancake-coreano-de-gambas-con-papel-de-arroz-ce0acd8feaff",
+      "lang": "es"
+    },
+    {
+      "slug": "pozole-rojo-a0a51c8ba6ca",
+      "lang": "es"
+    },
+    {
+      "slug": "enchiladas-suizas-cdabf445a0bc",
+      "lang": "es"
+    },
+    {
+      "slug": "calabaza-frita-7718819ae253",
+      "lang": "es"
+    },
+    {
+      "slug": "pollo-en-crema-poblana-con-elote-y-queso-chihuah-a35cd396c810",
+      "lang": "es"
+    },
+    {
+      "slug": "labneh-casero-cea2871c2abf",
+      "lang": "es"
+    },
+    {
+      "slug": "calabacitas-rellenas-697670b0fcda",
+      "lang": "es"
+    },
+    {
+      "slug": "rabo-de-toro-con-falso-risotto-de-pi-ones-3a3294d605c7",
+      "lang": "es"
+    },
+    {
+      "slug": "masa-choux-para-70-bombitas-1416afb10939",
+      "lang": "es"
+    },
+    {
+      "slug": "salm-n-curado-f26c7fe4f514",
+      "lang": "es"
+    },
+    {
+      "slug": "00f22264184d",
+      "lang": "ar"
+    },
+    {
+      "slug": "263171385e52",
+      "lang": "ar"
+    },
+    {
+      "slug": "8c07cd963ae3",
+      "lang": "ar"
+    },
+    {
+      "slug": "af9efb2e066a",
+      "lang": "ar"
+    },
+    {
+      "slug": "85a00208dbc3",
+      "lang": "ar"
+    },
+    {
+      "slug": "9708d4075893",
+      "lang": "ar"
+    },
+    {
+      "slug": "8cb74ad5c57b",
+      "lang": "ar"
+    },
+    {
+      "slug": "7e7cd5a1855a",
+      "lang": "ar"
+    },
+    {
+      "slug": "49d81eaa976b",
+      "lang": "ar"
+    },
+    {
+      "slug": "f67652d5565c",
+      "lang": "ar"
+    },
+    {
+      "slug": "bb24b80df8ca",
+      "lang": "ar"
+    },
+    {
+      "slug": "aae157cba99a",
+      "lang": "ar"
+    },
+    {
+      "slug": "a190da572304",
+      "lang": "ar"
+    },
+    {
+      "slug": "c36282ac3fa6",
+      "lang": "ar"
+    },
+    {
+      "slug": "70fd414abe17",
+      "lang": "ar"
+    },
+    {
+      "slug": "e8f0d32fb56d",
+      "lang": "ar"
+    },
+    {
+      "slug": "9e71b5504625",
+      "lang": "ru"
+    },
+    {
+      "slug": "b9b8aa3dd74e",
+      "lang": "ru"
+    },
+    {
+      "slug": "16-c4b8d3caa2ad",
+      "lang": "ru"
+    },
+    {
+      "slug": "080db89956cf",
+      "lang": "ru"
+    },
+    {
+      "slug": "10-a270ca8eef8f",
+      "lang": "ru"
+    },
+    {
+      "slug": "e1c511c08761",
+      "lang": "ru"
+    }
+  ],
+  "cases": [
+    {
+      "id": "q01",
+      "lang": "en",
+      "query": "creamy with chickpeas",
+      "intent": "A creamy dish (sauce, curry, soup, dip) in which chickpeas are a main ingredient.",
+      "relevant": [
+        "peanut-chickpea-curry-with-coconut-rice-674880ffa46d",
+        "easy-chickpea-mushroom-curry-a503c16dbd88"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q02",
+      "lang": "en",
+      "query": "vegan dessert without an oven",
+      "intent": "A sweet dish with no animal products that is not baked in an oven.",
+      "relevant": [
+        "easy-vegan-flan-no-bake-ff93cd111ad4"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q03",
+      "lang": "en",
+      "query": "no-cook lunch with tuna or salmon",
+      "intent": "A light meal with tuna or salmon that needs no cooking or almost none.",
+      "relevant": [
+        "smoked-salmon-cucumber-bites-808b4a8bf598",
+        "avocado-tuna-salad-ffcb6aed81a9"
+      ],
+      "unsure": [
+        "salm-n-curado-f26c7fe4f514"
+      ]
+    },
+    {
+      "id": "q04",
+      "lang": "en",
+      "query": "cozy soup for a cold night",
+      "intent": "Any warm soup, bisque or soup-like stew.",
+      "relevant": [
+        "creamy-shrimp-bisque-78eee75fc6cc",
+        "italian-penicillin-soup-4d3299a288d1",
+        "curried-butternut-squash-carrot-soup-300582db755d",
+        "8ecdf3d07f84",
+        "da54f3829897",
+        "sopa-cremosa-de-pollo-con-huevo-pochado-de368ca6a637",
+        "pozole-rojo-a0a51c8ba6ca"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q05",
+      "lang": "en",
+      "query": "low-carb pizza",
+      "intent": "Pizza, or a dish that eats like pizza, without a normal flour crust.",
+      "relevant": [
+        "keto-cauliflower-pizza-7fb92ed7b286"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q06",
+      "lang": "en",
+      "query": "chocolate chip cookies",
+      "intent": "Cookies with chocolate chips or chunks.",
+      "relevant": [
+        "ooey-gooey-triple-chocolate-scoopable-cookie-pie-a3590643628c",
+        "white-chocolate-chip-cookies-88ec02028f1b",
+        "420d266010d5",
+        "f7564335461d",
+        "dd907612f891",
+        "galletas-favoritas-a6267745d64b",
+        "galletas-de-chispas-de-chocolate-14d8d04241fd"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q07",
+      "lang": "en",
+      "query": "gluten-free bread",
+      "intent": "Bread, rolls, flatbread, crackers or savoury biscuits made without wheat flour.",
+      "relevant": [
+        "easy-gluten-free-seed-crackers-e2e3b002266c",
+        "easy-vegan-chickpea-wraps-f95a43f5e341",
+        "keto-almond-flour-biscuits-edbd4f66c599",
+        "93cabef49599",
+        "f17b684953fe"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q08",
+      "lang": "en",
+      "query": "spicy asian chicken",
+      "intent": "A chicken dish with East, South or Southeast Asian flavours and some heat.",
+      "relevant": [
+        "sesame-chicken-recipe-9ea9ab4ec968",
+        "bang-bang-chicken-skewers-767b0f132242",
+        "spicy-steamed-chicken-with-chili-scallion-sauce-01f797705542"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q09",
+      "lang": "en",
+      "query": "cheesy finger food for a party",
+      "intent": "Small savoury bites with cheese that guests can eat by hand.",
+      "relevant": [
+        "caprese-skewers-with-balsamic-drizzle-46e7ccbd46ed",
+        "deer-tenderloin-poppers-8f0dd49ea751",
+        "pickle-dip-grilled-cheese-on-king-s-hawaiian-rol-59fa9fc7d753",
+        "cheesy-mayo-mussels-01ebdb972ff3",
+        "pork-rind-nachos-3da968b6e582",
+        "jalape-o-jelly-bites-36a5f72c6a4f",
+        "crispy-garlic-parmesan-chicken-bites-a73aa5762011",
+        "1d0452fc221b",
+        "fb8e7134188c",
+        "a76887169749",
+        "piruletas-de-queso-pistacho-y-ar-ndanos-333759fdd191",
+        "labneh-casero-cea2871c2abf",
+        "a190da572304"
+      ],
+      "unsure": [
+        "b9b8aa3dd74e"
+      ]
+    },
+    {
+      "id": "q10",
+      "lang": "en",
+      "query": "breakfast with eggs",
+      "intent": "A breakfast or brunch dish in which eggs are a main ingredient.",
+      "relevant": [
+        "healthy-breakfast-909f59ecfe76",
+        "potato-cheese-melt-cdffe6fd15c4",
+        "japanese-egg-sandwich-tamago-sando-1ae0ec612c87",
+        "49b2f18ca2c1",
+        "tortilla-de-patata-con-solo-3-cucharadas-de-aove-08a03ab2a087",
+        "10-a270ca8eef8f"
+      ],
+      "unsure": [
+        "beef-eggs-84cf99c18d20",
+        "a013052f439d"
+      ]
+    },
+    {
+      "id": "q11",
+      "lang": "en",
+      "query": "slow-cooked beef",
+      "intent": "Beef cooked slowly until tender.",
+      "relevant": [
+        "b007ec6a3586",
+        "rabo-de-toro-con-falso-risotto-de-pi-ones-3a3294d605c7"
+      ],
+      "unsure": [
+        "bcce30ffc28b"
+      ]
+    },
+    {
+      "id": "q12",
+      "lang": "en",
+      "query": "seafood in under 30 minutes",
+      "intent": "A quick dish with fish, shrimp, mussels or other seafood.",
+      "relevant": [
+        "simple-seared-salmon-with-baby-arugula-f0ed1a435bc6",
+        "smoked-salmon-cucumber-bites-808b4a8bf598",
+        "cheesy-mayo-mussels-01ebdb972ff3",
+        "avocado-tuna-salad-ffcb6aed81a9",
+        "easy-mediterranean-shrimp-b97318118c20",
+        "pancake-coreano-de-gambas-con-papel-de-arroz-ce0acd8feaff"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q13",
+      "lang": "en",
+      "query": "something sweet for a kids' birthday without baking",
+      "intent": "A sweet treat children like that needs no baking.",
+      "relevant": [
+        "sweetened-condensed-milk-rice-krispie-treats-76e58e0c9233",
+        "mango-mochi-with-rice-paper-209df2293bbe",
+        "3cdb152e218f",
+        "f0d5317f7a4e",
+        "fresas-con-crema-30d25b3b5091",
+        "85a00208dbc3",
+        "9708d4075893",
+        "c36282ac3fa6"
+      ],
+      "unsure": [
+        "easy-vegan-flan-no-bake-ff93cd111ad4",
+        "da7c0a24ddad",
+        "bu-uelos-de-viento-a7452cab5e29",
+        "bizcochito-proteico-de-chocolate-en-microondas-0a3fc6f428ef",
+        "f67652d5565c",
+        "70fd414abe17"
+      ]
+    },
+    {
+      "id": "q14",
+      "lang": "he",
+      "query": "ארוחה מהירה עם עוף",
+      "intent": "A quick meal with chicken, about 35 minutes or less in all.",
+      "relevant": [
+        "creamy-chicken-bacon-mash-pie-6458e1bb1234",
+        "sesame-chicken-recipe-9ea9ab4ec968",
+        "whole30-fast-easy-fruity-chicken-chopped-salad-8718f73ab528",
+        "bang-bang-chicken-skewers-767b0f132242",
+        "spicy-steamed-chicken-with-chili-scallion-sauce-01f797705542",
+        "gluten-and-dairy-free-coconut-chicken-bake-b2998a7362c2",
+        "2379937d9463",
+        "89841c4774b2",
+        "sopa-cremosa-de-pollo-con-huevo-pochado-de368ca6a637",
+        "enchiladas-suizas-cdabf445a0bc",
+        "16-c4b8d3caa2ad"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q15",
+      "lang": "he",
+      "query": "קינוח בלי אפייה",
+      "intent": "A dessert that is not baked in an oven.",
+      "relevant": [
+        "sweetened-condensed-milk-rice-krispie-treats-76e58e0c9233",
+        "easy-vegan-flan-no-bake-ff93cd111ad4",
+        "mango-mochi-with-rice-paper-209df2293bbe",
+        "3cdb152e218f",
+        "da7c0a24ddad",
+        "f0d5317f7a4e",
+        "bu-uelos-de-viento-a7452cab5e29",
+        "bizcochito-proteico-de-chocolate-en-microondas-0a3fc6f428ef",
+        "fresas-con-crema-30d25b3b5091",
+        "85a00208dbc3",
+        "9708d4075893",
+        "f67652d5565c",
+        "c36282ac3fa6",
+        "70fd414abe17"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q16",
+      "lang": "he",
+      "query": "מרק סמיך ומחמם",
+      "intent": "A thick, warming soup.",
+      "relevant": [
+        "creamy-shrimp-bisque-78eee75fc6cc",
+        "curried-butternut-squash-carrot-soup-300582db755d",
+        "8ecdf3d07f84",
+        "da54f3829897",
+        "sopa-cremosa-de-pollo-con-huevo-pochado-de368ca6a637"
+      ],
+      "unsure": [
+        "pozole-rojo-a0a51c8ba6ca"
+      ]
+    },
+    {
+      "id": "q17",
+      "lang": "he",
+      "query": "עוגה עם פרי הדר",
+      "intent": "A cake in which orange, lemon or another citrus fruit is a main flavour.",
+      "relevant": [
+        "french-lemon-cake-d645e74c7de2",
+        "e3d9673427ae",
+        "63ccc2edd74f",
+        "49d81eaa976b"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q18",
+      "lang": "he",
+      "query": "כרובית בתנור",
+      "intent": "A cauliflower dish that is roasted, baked or air fried.",
+      "relevant": [
+        "keto-cauliflower-pizza-7fb92ed7b286",
+        "wagamama-bang-bang-cauliflower-copycat-air-fried-e9792dd60afe",
+        "f7f7192e1312",
+        "5-a4f28996f181"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q19",
+      "lang": "he",
+      "query": "מאפה בשרי לחג",
+      "intent": "A savoury pastry or dough dish filled with or containing meat.",
+      "relevant": [
+        "f0e87d8fd807",
+        "2364a20cebab"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q20",
+      "lang": "he",
+      "query": "ארוחת ערב טבעונית עם קטניות",
+      "intent": "A savoury vegan dish based on beans, lentils or chickpeas.",
+      "relevant": [
+        "peanut-chickpea-curry-with-coconut-rice-674880ffa46d",
+        "mediterranean-chickpea-salad-b299f741bd9a",
+        "vegan-chickpea-flour-omelette-42e48b584d24",
+        "rajma-masala-kidney-beans-curry-instant-pot-f20f4a0f5974",
+        "easy-chickpea-mushroom-curry-a503c16dbd88",
+        "easy-vegan-chickpea-wraps-f95a43f5e341",
+        "8ecdf3d07f84",
+        "da54f3829897"
+      ],
+      "unsure": [
+        "vegan-pasta-primavera-with-roasted-veggies-f7200fe34627"
+      ]
+    },
+    {
+      "id": "q21",
+      "lang": "he",
+      "query": "תבשיל בשר לשבת",
+      "intent": "A cooked meat dish fit for a festive family meal: stew, pulled meat, braise or meatballs in a pot.",
+      "relevant": [
+        "paleo-ground-lamb-meatballs-gluten-free-995454d73ca7",
+        "b007ec6a3586",
+        "aeeb58e0e532",
+        "2364a20cebab",
+        "bcce30ffc28b",
+        "carrilleras-de-cerdo-ib-rico-al-vino-tinto-2fb83506c593",
+        "alb-ndigas-en-salsa-de-almendras-d4802403a47b",
+        "rabo-de-toro-con-falso-risotto-de-pi-ones-3a3294d605c7",
+        "00f22264184d",
+        "8c07cd963ae3"
+      ],
+      "unsure": [
+        "979955df8fa6",
+        "pozole-rojo-a0a51c8ba6ca"
+      ]
+    },
+    {
+      "id": "q22",
+      "lang": "es",
+      "query": "postre con chocolate sin harina",
+      "intent": "A chocolate dessert made without wheat flour.",
+      "relevant": [
+        "fudgy-flourless-brownies-48b283b88608",
+        "brownie-sin-az-car-sin-gluten-y-keto-900a4aa77664"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q23",
+      "lang": "es",
+      "query": "cena ligera con verduras",
+      "intent": "A light savoury dish made mostly of vegetables.",
+      "relevant": [
+        "mediterranean-chickpea-salad-b299f741bd9a",
+        "curried-butternut-squash-carrot-soup-300582db755d",
+        "zucchini-noodles-with-fresh-tomato-sauce-6d2986ed8d51",
+        "wagamama-bang-bang-cauliflower-copycat-air-fried-e9792dd60afe",
+        "f7f7192e1312",
+        "9ba42a3329c9",
+        "5-a4f28996f181",
+        "3394efee9889",
+        "cauliflower-shawarma-890c99c2922f",
+        "steaktartar-de-tomate-seco-58b49fe6d83d",
+        "calabaza-frita-7718819ae253",
+        "9e71b5504625"
+      ],
+      "unsure": [
+        "vegan-pasta-primavera-with-roasted-veggies-f7200fe34627",
+        "whole30-fast-easy-fruity-chicken-chopped-salad-8718f73ab528",
+        "simple-kale-chips-ea33cc818f08",
+        "2379937d9463",
+        "da54f3829897",
+        "a76887169749"
+      ]
+    },
+    {
+      "id": "q24",
+      "lang": "es",
+      "query": "galletas",
+      "intent": "Sweet cookies.",
+      "relevant": [
+        "ooey-gooey-triple-chocolate-scoopable-cookie-pie-a3590643628c",
+        "homemade-cookies-without-milk-and-butter-6b29d9c03905",
+        "white-chocolate-chip-cookies-88ec02028f1b",
+        "420d266010d5",
+        "f7564335461d",
+        "1b8b9ff37ffb",
+        "dd907612f891",
+        "galletas-favoritas-a6267745d64b",
+        "galletas-de-chispas-de-chocolate-14d8d04241fd"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q25",
+      "lang": "es",
+      "query": "comida mexicana picante",
+      "intent": "A Mexican savoury dish with chili.",
+      "relevant": [
+        "homemade-chipotle-bowls-015a0962f54f",
+        "pork-rind-nachos-3da968b6e582",
+        "chipotle-honey-chicken-with-cilantro-lime-rice-6c3a025ce6c3",
+        "pozole-rojo-a0a51c8ba6ca",
+        "enchiladas-suizas-cdabf445a0bc",
+        "pollo-en-crema-poblana-con-elote-y-queso-chihuah-a35cd396c810",
+        "calabacitas-rellenas-697670b0fcda"
+      ],
+      "unsure": [
+        "chayotes-capeados-ee9c058810c2"
+      ]
+    },
+    {
+      "id": "q26",
+      "lang": "es",
+      "query": "pasta fría para llevar",
+      "intent": "Cold pasta or pasta salad to take along.",
+      "relevant": [
+        "ensalada-de-pasta-fr-a-b10faa9d0fcf",
+        "bb24b80df8ca"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q27",
+      "lang": "ar",
+      "query": "حلى سريع بدون فرن",
+      "intent": "A quick sweet dish that is not baked.",
+      "relevant": [
+        "sweetened-condensed-milk-rice-krispie-treats-76e58e0c9233",
+        "mango-mochi-with-rice-paper-209df2293bbe",
+        "bizcochito-proteico-de-chocolate-en-microondas-0a3fc6f428ef",
+        "fresas-con-crema-30d25b3b5091",
+        "9708d4075893",
+        "f67652d5565c",
+        "c36282ac3fa6"
+      ],
+      "unsure": [
+        "f0d5317f7a4e",
+        "bu-uelos-de-viento-a7452cab5e29"
+      ]
+    },
+    {
+      "id": "q28",
+      "lang": "ar",
+      "query": "عشاء دجاج مع الأرز",
+      "intent": "A chicken meal served or cooked with rice.",
+      "relevant": [
+        "homemade-chipotle-bowls-015a0962f54f",
+        "sesame-chicken-recipe-9ea9ab4ec968",
+        "chipotle-honey-chicken-with-cilantro-lime-rice-6c3a025ce6c3",
+        "bang-bang-chicken-skewers-767b0f132242",
+        "gluten-and-dairy-free-coconut-chicken-bake-b2998a7362c2",
+        "263171385e52",
+        "af9efb2e066a",
+        "7e7cd5a1855a"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q29",
+      "lang": "ar",
+      "query": "شوربة عدس",
+      "intent": "Lentil soup.",
+      "relevant": [
+        "8ecdf3d07f84",
+        "da54f3829897"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q30",
+      "lang": "ar",
+      "query": "فطور صحي",
+      "intent": "A healthy breakfast dish.",
+      "relevant": [
+        "quick-grain-free-hot-cereal-paleo-whole30-vegan-ffa603cbf611",
+        "healthy-breakfast-909f59ecfe76",
+        "tofu-bhurji-recipe-indian-style-tofu-scramble-8d967476a9e1",
+        "vegan-chickpea-flour-omelette-42e48b584d24",
+        "paleo-sweet-potato-waffles-95a43a0e9e59",
+        "peaches-and-banana-cream-smoothie-1dae61aff88c",
+        "a013052f439d",
+        "49b2f18ca2c1",
+        "bizcochito-proteico-de-chocolate-en-microondas-0a3fc6f428ef"
+      ],
+      "unsure": [
+        "tortilla-de-patata-con-solo-3-cucharadas-de-aove-08a03ab2a087"
+      ]
+    },
+    {
+      "id": "q31",
+      "lang": "ru",
+      "query": "быстрый ужин с пастой",
+      "intent": "A quick savoury pasta dish.",
+      "relevant": [
+        "vegan-pasta-primavera-with-roasted-veggies-f7200fe34627",
+        "080db89956cf"
+      ],
+      "unsure": [
+        "e1c511c08761"
+      ]
+    },
+    {
+      "id": "q32",
+      "lang": "ru",
+      "query": "десерт без муки",
+      "intent": "A dessert made without flour.",
+      "relevant": [
+        "fudgy-flourless-brownies-48b283b88608",
+        "easy-vegan-flan-no-bake-ff93cd111ad4",
+        "mango-mochi-with-rice-paper-209df2293bbe",
+        "f0d5317f7a4e",
+        "fresas-con-crema-30d25b3b5091"
+      ],
+      "unsure": [
+        "french-lemon-cake-d645e74c7de2",
+        "63ccc2edd74f"
+      ]
+    },
+    {
+      "id": "q33",
+      "lang": "ru",
+      "query": "салат с курицей",
+      "intent": "A salad with chicken.",
+      "relevant": [
+        "whole30-fast-easy-fruity-chicken-chopped-salad-8718f73ab528",
+        "16-c4b8d3caa2ad"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q34",
+      "lang": "ru",
+      "query": "домашний хлеб",
+      "intent": "Homemade bread, rolls, bagels, pitas or flatbread.",
+      "relevant": [
+        "mini-milk-baguettes-mini-pain-au-lait-2c4b29aae132",
+        "fluffy-butter-rolls-a07540c97ee5",
+        "easy-vegan-chickpea-wraps-f95a43f5e341",
+        "roasted-garlic-italian-sourdough-bagels-1321effe0cd4",
+        "7a07bd0945dd",
+        "93cabef49599",
+        "132ab36419da",
+        "f17b684953fe",
+        "bollitos-de-pan-con-queso-y-nueces-07cded5f9714"
+      ],
+      "unsure": [
+        "curried-butternut-squash-carrot-soup-300582db755d",
+        "7aa6ba1e8cd9"
+      ]
+    },
+    {
+      "id": "q35",
+      "lang": "en",
+      "query": "oreo",
+      "intent": "Oreo cookies are an ingredient.",
+      "relevant": [
+        "3-ingredient-oreo-cake-with-cream-cheese-frostin-eb62c3cb1035",
+        "9708d4075893"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q36",
+      "lang": "en",
+      "query": "sriracha",
+      "intent": "Sriracha is an ingredient.",
+      "relevant": [
+        "cheesy-mayo-mussels-01ebdb972ff3",
+        "bang-bang-chicken-skewers-767b0f132242"
+      ],
+      "unsure": []
+    },
+    {
+      "id": "q37",
+      "lang": "he",
+      "query": "סילאן",
+      "intent": "Silan (date syrup) is an ingredient.",
+      "relevant": [
+        "b007ec6a3586",
+        "f7f7192e1312",
+        "f0e87d8fd807",
+        "979955df8fa6",
+        "63ccc2edd74f"
+      ],
+      "unsure": []
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 // PIN-44 eval entry point. See eval/README.md.
-//   npx deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts <fetch|label|run|judge|report|appliances|translate|pantry|clarify|courses|checks|remix|ask-read|ask-write|recipe-chat|timeline> [flags]
+//   npx deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/cli.ts <fetch|label|run|judge|report|appliances|translate|pantry|clarify|courses|checks|remix|ask-read|ask-write|recipe-chat|search|search-label|timeline> [flags]
 // --unstable-sloppy-imports: translate.ts uses shared/, whose imports have no file extensions.
 
 import { appliancesCommand } from './appliances.ts';
@@ -16,6 +16,7 @@ import { recipeChatCommand } from './recipeChat.ts';
 import { remixCommand } from './remix.ts';
 import { reportCommand } from './report.ts';
 import { runCommand } from './run.ts';
+import { searchCommand, searchLabelCommand } from './search.ts';
 import { timelineCommand } from './timeline.ts';
 import { translateCommand } from './translate.ts';
 
@@ -37,6 +38,8 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
   'ask-write': askWriteCommand,
   'recipe-chat': recipeChatCommand,
   timeline: timelineCommand,
+  search: searchCommand,
+  'search-label': searchLabelCommand,
 };
 
 const fn = commands[command ?? ''];

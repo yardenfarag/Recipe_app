@@ -459,6 +459,27 @@ export type Database = {
         }
         Relationships: []
       }
+      embedding_queue: {
+        Row: {
+          attempts: number
+          next_try_at: string
+          row_id: string
+          source: string
+        }
+        Insert: {
+          attempts?: number
+          next_try_at?: string
+          row_id: string
+          source: string
+        }
+        Update: {
+          attempts?: number
+          next_try_at?: string
+          row_id?: string
+          source?: string
+        }
+        Relationships: []
+      }
       event_dishes: {
         Row: {
           added_by_host: boolean
@@ -1704,6 +1725,38 @@ export type Database = {
           },
         ]
       }
+      recipe_card_embeddings: {
+        Row: {
+          card_id: string
+          embedding: string
+          model: string
+          text_key: string
+          updated_at: string
+        }
+        Insert: {
+          card_id: string
+          embedding: string
+          model: string
+          text_key: string
+          updated_at?: string
+        }
+        Update: {
+          card_id?: string
+          embedding?: string
+          model?: string
+          text_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_card_embeddings_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "recipe_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recipe_card_translations: {
         Row: {
           card_id: string
@@ -2100,6 +2153,41 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recipe_embeddings: {
+        Row: {
+          embedding: string
+          model: string
+          recipe_id: string
+          text_key: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          embedding: string
+          model: string
+          recipe_id: string
+          text_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          embedding?: string
+          model?: string
+          recipe_id?: string
+          text_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_embeddings_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
             referencedColumns: ["id"]
           },
         ]
@@ -2872,6 +2960,18 @@ export type Database = {
       }
       can_moderate_recipe_cards: { Args: never; Returns: boolean }
       cancel_subscription: { Args: { p_user_id?: string }; Returns: string }
+      claim_embedding_queue: {
+        Args: { p_limit: number }
+        Returns: {
+          id: string
+          ingredients: Json
+          instructions: Json
+          source: string
+          tags: string[]
+          text_key: string
+          title: string
+        }[]
+      }
       claim_recipe_card: { Args: { p_card_id: string }; Returns: string }
       clean_household_staples: {
         Args: { p_staples: string[] }
@@ -3390,6 +3490,15 @@ export type Database = {
       }
       recipe_nutrition_valid: { Args: { p_nutrition: Json }; Returns: boolean }
       recipe_pieces_ok: { Args: { p_pieces: Json }; Returns: boolean }
+      recipe_search_key: {
+        Args: {
+          p_ingredients: Json
+          p_instructions: Json
+          p_tags: string[]
+          p_title: string
+        }
+        Returns: string
+      }
       recipe_steps_within_limits: {
         Args: { p_items: Json; p_require_one: boolean }
         Returns: boolean
@@ -3411,6 +3520,23 @@ export type Database = {
           servings: number
           title: string
           version: string
+        }[]
+      }
+      recipes_without_embedding: {
+        Args: {
+          p_after?: string
+          p_limit?: number
+          p_model: string
+          p_source: string
+        }
+        Returns: {
+          id: string
+          ingredients: Json
+          instructions: Json
+          source: string
+          tags: string[]
+          text_key: string
+          title: string
         }[]
       }
       record_in_app_message_event: {
@@ -3589,6 +3715,10 @@ export type Database = {
           p_version: string
         }
         Returns: boolean
+      }
+      save_recipe_embeddings: {
+        Args: { p_model: string; p_rows: Json }
+        Returns: number
       }
       set_household_staples: {
         Args: { p_previous?: string[]; p_staples: string[] }
