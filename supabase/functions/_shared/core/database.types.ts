@@ -649,6 +649,92 @@ export type Database = {
           },
         ]
       }
+      failed_imports: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          error_message: string | null
+          failure_code: string
+          first_failed_at: string
+          id: string
+          language: string | null
+          last_failed_at: string
+          link_key: string
+          message_id: string | null
+          platform: string
+          recipe_id: string | null
+          status: string
+          tries: number
+          url: string
+          user_id: string
+        }
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          error_message?: string | null
+          failure_code: string
+          first_failed_at?: string
+          id?: string
+          language?: string | null
+          last_failed_at?: string
+          link_key: string
+          message_id?: string | null
+          platform: string
+          recipe_id?: string | null
+          status?: string
+          tries?: number
+          url: string
+          user_id: string
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          error_message?: string | null
+          failure_code?: string
+          first_failed_at?: string
+          id?: string
+          language?: string | null
+          last_failed_at?: string
+          link_key?: string
+          message_id?: string | null
+          platform?: string
+          recipe_id?: string | null
+          status?: string
+          tries?: number
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "failed_imports_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "failed_imports_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "in_app_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "failed_imports_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "failed_imports_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feedback: {
         Row: {
           app_version: string | null
@@ -2832,6 +2918,14 @@ export type Database = {
         Returns: boolean
       }
       admin_delete_user: { Args: { p_user_id: string }; Returns: undefined }
+      admin_dismiss_failed_import: {
+        Args: { p_dismissed?: boolean; p_id: string }
+        Returns: undefined
+      }
+      admin_failed_imports: {
+        Args: { p_include_admins?: boolean; p_open?: boolean }
+        Returns: Json
+      }
       admin_grant_recipe_credits: {
         Args: { p_amount: number; p_reason?: string; p_user_id: string }
         Returns: number
@@ -2926,6 +3020,10 @@ export type Database = {
         Returns: Json
       }
       admin_save_in_app_message: { Args: { p_message: Json }; Returns: string }
+      admin_send_failed_import: {
+        Args: { p_content: Json; p_id: string; p_recipe_id: string }
+        Returns: string
+      }
       admin_set_in_app_message_status: {
         Args: { p_id: string; p_status: string }
         Returns: undefined
@@ -3538,6 +3636,18 @@ export type Database = {
           text_key: string
           title: string
         }[]
+      }
+      record_failed_import: {
+        Args: {
+          p_error_message?: string
+          p_failure_code: string
+          p_language?: string
+          p_link_key: string
+          p_platform: string
+          p_url: string
+          p_user_id: string
+        }
+        Returns: undefined
       }
       record_in_app_message_event: {
         Args: { p_button?: string; p_event: string; p_message_id: string }

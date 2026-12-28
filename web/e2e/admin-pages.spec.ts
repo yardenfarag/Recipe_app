@@ -8,6 +8,7 @@ import {
   deleteAdminPagesUsers,
   purchasedCredits,
   rpcAs,
+  seedFailedImport,
   seedMemberActions,
   seedMemberAsks,
   selectAs,
@@ -47,7 +48,7 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-const ADMIN_PATHS = ["dashboard", "insights", "ask", "pinchat", "users", "usage", "logs", "activity", "messages"];
+const ADMIN_PATHS = ["dashboard", "insights", "ask", "pinchat", "users", "usage", "imports", "logs", "activity", "messages"];
 
 test.describe("an admin", () => {
   test("finds the admin pages in the account menu, and the dashboard shows the database's numbers", async ({ page }) => {
@@ -170,6 +171,55 @@ test.describe("an admin", () => {
     await expect(main(page).getByRole("heading", { name })).toHaveCount(0);
   });
 
+  test("sends a cook the recipe their link failed to give, and the cook gets it with the message", async ({ page, browser }) => {
+    await seedFailedImport(users);
+    await signIn(page, users.admin);
+    await page.goto("/app/admin/imports");
+    const row = main(page).getByRole("row").filter({ hasText: users.member.email });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Instagram limits this post by age");
+    await expect(row.getByRole("cell").nth(4)).toHaveText("3");
+    await expectNoSidewaysScroll(page);
+    const shot = async (name: string) => {
+      if (!process.env.SCREENSHOTS) return;
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${process.env.SCREENSHOTS}/${name}.png` });
+    };
+    await shot("failed-imports-waiting");
+
+    await row.getByRole("button", { name: /^Send a recipe/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Send a recipe" });
+    await expect(sheet.getByRole("button", { name: /Honey cake/ })).toBeVisible();
+    await shot("failed-imports-pick");
+    await sheet.getByRole("button", { name: /Honey cake/ }).click();
+    await sheet.getByLabel("Title (Hebrew)").fill("מצאנו את המתכון");
+    await shot("failed-imports-message");
+    await sheet.getByRole("button", { name: "Add recipe and send message" }).click();
+    const confirm = page.getByRole("dialog", { name: "Add the recipe and send the message?" });
+    await expect(confirm).toBeVisible();
+    await shot("failed-imports-confirm");
+    await confirm.getByRole("button", { name: "Add and send" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+
+    // The cook, on their own device: the message, then their copy of the recipe.
+    const cook = await browser.newContext({ baseURL: test.info().project.use.baseURL, locale: "en-US" });
+    const cookPage = await cook.newPage();
+    await cookPage.goto("/app/auth?mode=signin");
+    await signInWithPassword(cookPage, users.member.email, users.member.password);
+    await expect(cookPage.getByText("Your recipe is here")).toBeVisible();
+    if (process.env.SCREENSHOTS) await cookPage.screenshot({ path: `${process.env.SCREENSHOTS}/failed-imports-cook.png` });
+    await cookPage.getByRole("link", { name: "Open the recipe" }).click();
+    await expect(cookPage.locator("#main h1:visible")).toHaveText("Honey cake");
+    await cook.close();
+
+    await main(page).getByRole("button", { name: "Closed" }).click();
+    await expect(row).toContainText("Honey cake");
+    await main(page).getByRole("button", { name: "Refresh" }).click();
+    await expect(row).toContainText("Sent, opened by the cook");
+    await shot("failed-imports-closed");
+  });
+
   test("the Logs page lists what people did, filters it and opens the person", async ({ page }) => {
     await seedMemberActions(users.member);
     await signIn(page, users.admin);
@@ -258,6 +308,7 @@ test.describe("an admin", () => {
       users: "People",
       usage: "Usage & support",
       logs: "Logs",
+      imports: "Failed imports",
       activity: "Activity",
       messages: "Messages",
     };

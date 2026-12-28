@@ -6,6 +6,7 @@ export const ADMIN_PAGES = [
   { id: "pinchat", href: "/admin/pinchat", label: "Pinchat" },
   { id: "users", href: "/admin/users", label: "People" },
   { id: "usage", href: "/admin/usage", label: "Cost & support" },
+  { id: "imports", href: "/admin/imports", label: "Failed imports" },
   { id: "logs", href: "/admin/logs", label: "Logs" },
   { id: "activity", href: "/admin/activity", label: "Activity log" },
   { id: "messages", href: "/admin/messages", label: "Messages" },
