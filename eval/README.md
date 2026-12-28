@@ -49,6 +49,15 @@ deno courses --set=tune             # tune or holdout; --only=he or a slug part;
 
 Scored in code against the hand labels in `cases/courses.json` (no judge). Writes `results/courses.md`. Targets: the answer agrees with the label on 95% of recipes for mains and desserts, 90% for starters and sides. The prompt was written against the `tune` recipes; don't change it to fix a `holdout` miss, or that number stops meaning anything. The recipes are downloaded once from the public Hub into `private/courses.json`. Two runs cost about $0.04. Scorer tests: `npx -y deno test -A --no-lock eval/courses_test.ts`.
 
+## Timeline labels (PIN-228)
+
+```bash
+deno timeline --runs=3 --out=timeline.md                     # 30 Hub recipes × 6 models; under a minute, about $1
+deno timeline --spot=300 --models=openai/gpt-6-luna@low      # lists every "make it the day before" among 300 Hub recipes, to read through
+```
+
+Work time, waiting time, oven, hot or cold, and whether a dish can be made the day before, scored in code against hand labels in `cases/timeline.json`. A wrong "day before" is the number that matters. Nothing in the apps uses it yet. Findings: `docs/research/16-timeline-labels.md`. Scorer tests: `npx -y deno test -A --no-lock eval/timelineScore_test.ts`.
+
 ## Search (PIN-116, ADR 051)
 
 ```bash
@@ -186,6 +195,7 @@ Money: the run stops when OpenRouter's balance is under $35 (`--min-balance=<usd
 | `cases/gate.json` | yes | Extract-gate cases: full post, description-only variant, or a hand-written non-recipe caption |
 | `cases/invent.json` | yes | Invent prompts |
 | `cases/appliances.json` | yes | Appliances cases with hand labels (PIN-26) |
+| `cases/timeline.json` | yes | Hub recipes with hand-labelled times, oven and make-ahead (PIN-228) |
 | `cases/search.json` | yes | Searches and the Hub recipes that answer them, by address (PIN-116) |
 | `cases/courses.json` | yes | Hub recipes with hand-labelled courses (PIN-224) |
 | `cases/checks.json` | yes | Recipes with a known mistake and odd but right dishes, by Hub slug (PIN-231) |
