@@ -209,6 +209,19 @@ doesn't say. Imports fill it. Recipes from before that are read from their title
 2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`. `found` in each answer lists
    what it read: check it. Do the Hub cards first, then the Library.
 
+## Search vectors
+
+`recipe_embeddings` (Library) and `recipe_card_embeddings` (Hub) hold one vector per recipe, for search by meaning
+(PIN-117, ADR 051 and 052). A new or changed recipe goes into `embedding_queue` by a trigger, and `embed-recipes` makes
+its vector once nobody has changed the recipe for two minutes. If `embedding_queue` keeps growing, look at that function's logs.
+
+Recipes from before PIN-117 are filled by the admin-only `backfill-embeddings` function, 100 at a time. It costs about
+$0.04 for 1,000 recipes.
+
+1. `POST /functions/v1/backfill-embeddings {"dry_run": true}` → `{"pending": N}`, with no model calls.
+2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`.
+3. The same with `"table": "recipes"` for the Library.
+
 ## Limits on free writes
 
 Migration `20261122101000`. Limits for visitors count per address (a keyed hash of it, kept one

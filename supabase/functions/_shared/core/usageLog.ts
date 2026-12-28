@@ -69,6 +69,9 @@ export interface UsageEventInput {
     | 'recipe_chat'
     /** Suggested questions written for a recipe the first time Pinchat opens on it: ok or empty (PIN-245). */
     | 'recipe_chat_suggest'
+    /** Search vectors for saved and changed recipes and Hub cards, and the admin backfill of older ones (PIN-117). */
+    | 'recipe_embeddings'
+    | 'recipe_embeddings_backfill'
     /** One Pinchat answer read aloud by the voice model: ok or error, with its language and length (PIN-245). */
     | 'recipe_chat_speak';
   platform?: string | null;
