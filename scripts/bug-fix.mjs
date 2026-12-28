@@ -56,7 +56,7 @@ How to work:
 1. Read the functions in the report and work out which input makes them fail like this. The error must be reachable with something a real page or provider could send.
 2. Add a test to the _test.ts file next to the code (make one if there is none). Run it and see it fail for that reason.
 3. Fix the cause with the smallest change that is right. An import that can still give the cook a recipe should. Don't hide the error with an empty catch, and don't loosen or remove an existing test.
-4. Run the tests of the files you touched, and deno check on them:
+4. Run the tests of the files you touched, and deno check on them. These two are the only shell commands that work; read and search with your other tools:
    deno test -A --no-lock --config supabase/functions/deno.json <file>
    deno check --no-lock --config supabase/functions/deno.json <file>
 

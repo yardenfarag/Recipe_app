@@ -169,7 +169,7 @@ function Row({ row, busy, onSend, onDismiss }: { row: FailedImport; busy: boolea
         {row.status === "open" ? (
           <span className="mt-1 block">
             <Badge tone={agent.tone}>{agent.label}</Badge>
-            {bugFix(row)?.link ? <span className="ms-1.5 text-xs text-muted">Fix ready to check</span> : null}
+            {bugFix(row)?.link ? <span className="mt-1 block text-xs text-muted">Fix ready to check</span> : null}
           </span>
         ) : null}
       </td>
