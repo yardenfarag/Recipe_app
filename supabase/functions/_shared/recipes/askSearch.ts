@@ -109,6 +109,34 @@ export function score(source: Source): number {
   return 2 + source.rating.value * Math.log10(10 + source.rating.count);
 }
 
+/** A plain web search, for the recovery agent (PIN-251). Empty when there is no key, or the search fails. */
+export async function searchWeb(query: string): Promise<{ url: string; title: string; description: string }[]> {
+  const key = Deno.env.get('BRAVE_API_KEY')?.trim();
+  if (!key || !query) return [];
+  try {
+    const language = /\p{Script=Hebrew}/u.test(query) ? 'he' : /\p{Script=Arabic}/u.test(query) ? 'ar'
+      : /\p{Script=Cyrillic}/u.test(query) ? 'ru' : 'en';
+    const res = await fetch(braveUrl(query, language), {
+      headers: { Accept: 'application/json', 'X-Subscription-Token': key },
+      signal: AbortSignal.timeout(BRAVE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      await res.body?.cancel();
+      console.error('[searchWeb] failed', res.status);
+      return [];
+    }
+    const body = await res.json();
+    const results = (body as { web?: { results?: { url?: unknown; description?: unknown }[] } })?.web?.results ?? [];
+    return braveHits(body).map((hit) => ({
+      ...hit,
+      description: text(results.find((r) => r?.url === hit.url)?.description),
+    }));
+  } catch (err) {
+    console.error('[searchWeb] failed', err);
+    return [];
+  }
+}
+
 async function readPage(url: string, title: string, timeoutMs: number): Promise<Source> {
   const host = hostOf(url);
   const base: Source = { url, host, israeli: /\.il$/.test(host), title, rating: null };

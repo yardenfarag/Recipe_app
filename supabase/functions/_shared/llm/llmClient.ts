@@ -66,7 +66,8 @@ export type LlmTaskKind =
   | 'ask_write'
   | 'recipe_chat_answer'
   | 'recipe_chat_check'
-  | 'recipe_chat_suggest';
+  | 'recipe_chat_suggest'
+  | 'recovery_agent';
 
 export interface TaskModelConfig {
   model: string;
@@ -198,6 +199,9 @@ export const TASK_MODELS: Record<LlmTaskKind, TaskModelConfig> = {
   recipe_chat_check: { model: MISTRAL_SMALL, fallbacks: [INKLING_MINI], reasoning: 'none' },
   // A few suggested questions per recipe, written once and kept.
   recipe_chat_suggest: { model: LUNA, fallbacks: [HAIKU], reasoning: 'none' },
+  // The recovery agent's next step (PIN-251, ADR 055): search, read, propose or stop. A few calls a week, and a wrong
+  // recipe costs more than the call, so it runs on a strong model. No eval yet.
+  recovery_agent: { model: SONNET, fallbacks: [SOL], reasoning: 'low' },
 };
 
 /** Models that must not reach a given OpenRouter provider. */

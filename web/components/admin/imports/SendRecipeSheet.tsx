@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { relativeTime } from "@shared/lib/adminDashboard";
 import { MESSAGE_LANGUAGES } from "@shared/lib/adminMessageForm";
 import { errorText } from "@shared/lib/errorText";
-import { checkMessage, defaultMessage, failedImportCause, failedImportError, messageLanguages, type FailedImport } from "@shared/lib/failedImports";
+import { agentStatus, checkMessage, defaultMessage, failedImportCause, failedImportError, messageLanguages, sameProblem, type FailedImport, type PreparedRecipe } from "@shared/lib/failedImports";
 import type { LocalizedContent } from "@shared/lib/inAppMessages";
 import {
   fetchSendableRecipe,
   fetchSendableRecipes,
+  retryFailedImport,
   sendFailedImport,
+  takeProposal,
   type OwnRecipeDetail,
 } from "@shared/lib/supabase/adminFailedImports";
 import { showToast } from "@shared/lib/toast";
@@ -24,33 +26,82 @@ import { Sheet, SheetContent } from "@/components/ui/Sheet";
 import { useAdminData } from "@/lib/admin/useAdminData";
 
 type Content = Record<string, LocalizedContent>;
-export type SendApi = { list: typeof fetchSendableRecipes; read: typeof fetchSendableRecipe; send: typeof sendFailedImport };
-const DEFAULT_API: SendApi = { list: fetchSendableRecipes, read: fetchSendableRecipe, send: sendFailedImport };
+export type SendApi = {
+  list: typeof fetchSendableRecipes;
+  read: typeof fetchSendableRecipe;
+  send: typeof sendFailedImport;
+  take: typeof takeProposal;
+  retry: typeof retryFailedImport;
+};
+const DEFAULT_API: SendApi = {
+  list: fetchSendableRecipes,
+  read: fetchSendableRecipe,
+  send: sendFailedImport,
+  take: takeProposal,
+  retry: retryFailedImport,
+};
 
 /** One failed import: pick the recipe, check the words, send both. */
 export function SendRecipeSheet({
   row,
   onClose,
   onSent,
+  onLookAgain,
   api = DEFAULT_API,
 }: {
   row: FailedImport | null;
   onClose: () => void;
   onSent: () => void;
+  /** The agent was asked to look again. */
+  onLookAgain: () => void;
   api?: SendApi;
 }) {
   return (
     <Sheet open={row != null} onOpenChange={(open) => !open && onClose()}>
-      {row ? <SendRecipe key={row.id} row={row} onSent={onSent} api={api} /> : null}
+      {row ? <SendRecipe key={row.id} row={row} onSent={onSent} onLookAgain={onLookAgain} api={api} /> : null}
     </Sheet>
   );
 }
 
-function SendRecipe({ row, onSent, api }: { row: FailedImport; onSent: () => void; api: SendApi }) {
+function SendRecipe({ row, onSent, onLookAgain, api }: { row: FailedImport; onSent: () => void; onLookAgain: () => void; api: SendApi }) {
   const [picked, setPicked] = useState<{ recipe: OwnRecipeDetail; content: Content } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toConfirm, setToConfirm] = useState<Content | null>(null);
+  const [emailIfUnseen, setEmailIfUnseen] = useState(true);
+  const [busy, setBusy] = useState<"take" | "retry" | null>(null);
+  const pattern = sameProblem(row);
   const who = row.email ?? "this cook";
+
+  function pick(recipe: OwnRecipeDetail) {
+    setError(null);
+    setPicked({ recipe, content: defaultMessage(row.language, recipe.title, recipe.titles) });
+  }
+
+  async function take() {
+    setError(null);
+    setBusy("take");
+    try {
+      pick(await api.read(await api.take(row.id)));
+    } catch (err) {
+      setError(failedImportError(err) ?? errorText(err, "Could not save the recipe to your Library."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function lookAgain() {
+    setError(null);
+    setBusy("retry");
+    try {
+      await api.retry(row.id);
+    } catch (err) {
+      setError(failedImportError(err) ?? errorText(err, "Could not ask for another look."));
+      setBusy(null);
+      return;
+    }
+    showToast("Pinch looks again within the hour.");
+    onLookAgain();
+  }
 
   function check() {
     if (!picked) return;
@@ -63,7 +114,7 @@ function SendRecipe({ row, onSent, api }: { row: FailedImport; onSent: () => voi
     if (!picked || !toConfirm) return;
     setError(null);
     try {
-      await api.send(row.id, picked.recipe.id, toConfirm);
+      await api.send(row.id, picked.recipe.id, toConfirm, emailIfUnseen);
     } catch (err) {
       setError(failedImportError(err) ?? errorText(err, "Could not send it. Nothing was added or sent."));
       return;
@@ -94,6 +145,7 @@ function SendRecipe({ row, onSent, api }: { row: FailedImport; onSent: () => voi
           <p className="mt-2 text-sm text-text">
             {failedImportCause(row.failure_code)}. {row.tries === 1 ? "Tried once" : `Tried ${row.tries} times`}, last {relativeTime(row.last_failed_at)}.
           </p>
+          {pattern ? <p className="mt-1 text-sm font-semibold text-danger">{pattern}</p> : null}
         </section>
         <section>
           <SubHeading>The recipe</SubHeading>
@@ -106,13 +158,21 @@ function SendRecipe({ row, onSent, api }: { row: FailedImport; onSent: () => voi
               }}
             />
           ) : (
-            <RecipePicker
-              api={api}
-              onPick={(recipe) => {
-                setError(null);
-                setPicked({ recipe, content: defaultMessage(row.language, recipe.title, recipe.titles) });
-              }}
-            />
+            <div className="flex flex-col gap-5">
+              <AgentResult row={row} busy={busy} onTake={() => void take()} onLookAgain={() => void lookAgain()} />
+              {row.proposal ? (
+                <details>
+                  <summary data-track="admin.imports.recipes.other" className="cursor-pointer rounded-sm text-sm font-semibold text-primary-text">
+                    Send another recipe instead
+                  </summary>
+                  <div className="mt-3">
+                    <RecipePicker api={api} onPick={pick} />
+                  </div>
+                </details>
+              ) : (
+                <RecipePicker api={api} onPick={pick} />
+              )}
+            </div>
           )}
         </section>
         {picked ? (
@@ -120,6 +180,8 @@ function SendRecipe({ row, onSent, api }: { row: FailedImport; onSent: () => voi
             language={row.language}
             content={picked.content}
             onChange={(content) => setPicked({ ...picked, content })}
+            emailIfUnseen={emailIfUnseen}
+            onEmailIfUnseen={setEmailIfUnseen}
           />
         ) : null}
       </div>
@@ -127,13 +189,51 @@ function SendRecipe({ row, onSent, api }: { row: FailedImport; onSent: () => voi
         open={toConfirm != null}
         onOpenChange={(open) => !open && setToConfirm(null)}
         title="Add the recipe and send the message?"
-        description={`“${picked?.recipe.title ?? ""}” goes to ${who}'s Library, and they get the message. You can't undo this here.`}
+        description={`“${picked?.recipe.title ?? ""}” goes to ${who}'s Library, and they get the message.${emailIfUnseen ? " If they haven't seen it in a day, the same words go to them by email." : ""} You can't undo this here.`}
         confirmLabel="Add and send"
         confirmVariant="primary"
         onConfirm={send}
         trackId="admin.imports.send"
       />
     </SheetContent>
+  );
+}
+
+/** What the recovery agent has for this case (ADR 055): the recipe it prepared, or why there is none. */
+function AgentResult({ row, busy, onTake, onLookAgain }: { row: FailedImport; busy: "take" | "retry" | null; onTake: () => void; onLookAgain: () => void }) {
+  const done = row.agent_state === "prepared" || row.agent_state === "needs_you";
+  const lookAgain = done ? (
+    <Button variant="outline" size="sm" trackId="admin.imports.agent.retry" busy={busy === "retry"} disabled={busy != null} onClick={onLookAgain}>
+      Look again
+    </Button>
+  ) : null;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm leading-relaxed text-text">{agentStatus(row).text}</p>
+      {row.proposal ? (
+        <>
+          {row.proposal_from ? (
+            <div className="rounded-2xl border border-danger p-4 text-sm text-text">
+              <p className="font-semibold">This comes from another page, not from the cook&apos;s link. Check that it is the same recipe.</p>
+              <div className="mt-2">
+                <FailedLink row={{ url: row.proposal_from, platform: "web" }} />
+              </div>
+              {row.proposal_reason ? <p dir="auto" className="mt-2 text-muted">Pinch&apos;s reason: {row.proposal_reason}</p> : null}
+            </div>
+          ) : null}
+          <RecipeCard recipe={row.proposal} open />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" trackId="admin.imports.agent.take" busy={busy === "take"} disabled={busy != null} onClick={onTake}>
+              Use this recipe
+            </Button>
+            {lookAgain}
+          </div>
+          <p className="text-xs text-muted">Using it saves it to your own Library first, so you can correct it there. Nothing is sent yet.</p>
+        </>
+      ) : (
+        lookAgain && <div>{lookAgain}</div>
+      )}
+    </div>
   );
 }
 
@@ -205,6 +305,20 @@ function RecipePicker({ api, onPick }: { api: SendApi; onPick: (recipe: OwnRecip
 
 function PickedRecipe({ recipe, onChange }: { recipe: OwnRecipeDetail; onChange: () => void }) {
   return (
+    <RecipeCard
+      recipe={recipe}
+      action={
+        <Button variant="outline" size="sm" trackId="admin.imports.recipes.change" onClick={onChange}>
+          Change
+        </Button>
+      }
+    />
+  );
+}
+
+/** A recipe in short, with the whole of it a click away. */
+function RecipeCard({ recipe, action, open }: { recipe: PreparedRecipe; action?: ReactNode; open?: boolean }) {
+  return (
     <div className="rounded-2xl border border-border p-4">
       <div className="flex items-center gap-3">
         <Thumb src={recipe.image_url} className="h-14 w-14" />
@@ -214,11 +328,9 @@ function PickedRecipe({ recipe, onChange }: { recipe: OwnRecipeDetail; onChange:
             {recipe.servings} servings · {recipe.ingredients.length} ingredients · {recipe.instructions.length} steps
           </p>
         </div>
-        <Button variant="outline" size="sm" trackId="admin.imports.recipes.change" onClick={onChange}>
-          Change
-        </Button>
+        {action}
       </div>
-      <details className="mt-3 text-sm">
+      <details className="mt-3 text-sm" open={open}>
         <summary data-track="admin.imports.recipes.read" className="cursor-pointer rounded-sm font-semibold text-primary-text">
           Read the whole recipe
         </summary>
@@ -237,7 +349,19 @@ function PickedRecipe({ recipe, onChange }: { recipe: OwnRecipeDetail; onChange:
   );
 }
 
-function MessageFields({ language, content, onChange }: { language: string | null; content: Content; onChange: (content: Content) => void }) {
+function MessageFields({
+  language,
+  content,
+  onChange,
+  emailIfUnseen,
+  onEmailIfUnseen,
+}: {
+  language: string | null;
+  content: Content;
+  onChange: (content: Content) => void;
+  emailIfUnseen: boolean;
+  onEmailIfUnseen: (value: boolean) => void;
+}) {
   return (
     <section>
       <SubHeading>The message</SubHeading>
@@ -261,6 +385,16 @@ function MessageFields({ language, content, onChange }: { language: string | nul
           );
         })}
       </div>
+      <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-text select-none">
+        <input
+          type="checkbox"
+          data-track="admin.imports.email.toggle"
+          className="h-5 w-5 shrink-0"
+          checked={emailIfUnseen}
+          onChange={(e) => onEmailIfUnseen(e.target.checked)}
+        />
+        Email the same words if they haven&apos;t seen it in a day (unless they turned such emails off)
+      </label>
     </section>
   );
 }

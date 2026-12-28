@@ -75,7 +75,9 @@ export interface UsageEventInput {
     /** A search of a cook's Library by meaning that failed. The others are only counted, in ai_usage_daily (PIN-118). */
     | 'library_search'
     /** One Pinchat answer read aloud by the voice model: ok or error, with its language and length (PIN-245). */
-    | 'recipe_chat_speak';
+    | 'recipe_chat_speak'
+    /** One failed import looked at by the recovery agent: prepared, needs_you or waiting. No cook and no link (PIN-251). */
+    | 'import_recovery';
   platform?: string | null;
   status: string;
   extractionSource?: string | null;

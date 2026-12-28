@@ -215,6 +215,48 @@ export async function seedFailedImport(users: AdminPagesUsers): Promise<void> {
   );
 }
 
+/** A page the member couldn't import, for which the recovery agent has prepared a recipe from another page. */
+export async function seedPreparedImport(users: AdminPagesUsers): Promise<void> {
+  const { url } = localSupabase();
+  await ok(
+    await fetch(`${url}/rest/v1/failed_imports`, {
+      method: "POST",
+      headers: { ...serviceHeaders(), Prefer: "return=minimal" },
+      body: JSON.stringify({
+        user_id: users.member.id,
+        link_key: "https://blocked.example/lemon-pasta",
+        url: "https://blocked.example/lemon-pasta",
+        platform: "web",
+        failure_code: "site_blocked",
+        language: "en",
+        agent_state: "prepared",
+        agent_runs: 1,
+        proposal_from: "https://author.example/lemon-pasta",
+        proposal_reason: "The page is the author's own copy, and names the blocked site.",
+        proposal: {
+          title: "Lemon pasta",
+          platform: "web",
+          image_url: null,
+          ingredients: [
+            { name: "spaghetti", quantity: 400, unit: "g" },
+            { name: "lemons", quantity: 2, unit: "" },
+          ],
+          instructions: [
+            { step: 1, text: "Boil the spaghetti." },
+            { step: 2, text: "Toss it with the lemon juice and zest." },
+          ],
+          servings: 4,
+          extraction_status: "full",
+          extraction_source: "web",
+          source_language: "en",
+          tags: ["pasta"],
+        },
+      }),
+    }),
+    "Seeding a prepared import",
+  );
+}
+
 /** Deletes both accounts (and with them the admin flag), so admins don't pile up in local Supabase. */
 export async function deleteAdminPagesUsers(users: AdminPagesUsers | undefined): Promise<void> {
   if (!users) return;

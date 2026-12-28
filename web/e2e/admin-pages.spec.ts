@@ -9,6 +9,7 @@ import {
   purchasedCredits,
   rpcAs,
   seedFailedImport,
+  seedPreparedImport,
   seedMemberActions,
   seedMemberAsks,
   selectAs,
@@ -218,6 +219,40 @@ test.describe("an admin", () => {
     await main(page).getByRole("button", { name: "Refresh" }).click();
     await expect(row).toContainText("Sent, opened by the cook");
     await shot("failed-imports-closed");
+  });
+
+  test("checks the recipe the agent prepared, and nothing is sent before the last step", async ({ page }) => {
+    await seedPreparedImport(users);
+    await signIn(page, users.admin);
+    await page.goto("/app/admin/imports");
+    const row = main(page).getByRole("row").filter({ hasText: users.member.email }).filter({ hasText: "blocked.example" });
+    await expect(row).toContainText("Recipe ready");
+    await expectNoSidewaysScroll(page);
+    const shot = async (name: string) => {
+      if (!process.env.SCREENSHOTS) return;
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${process.env.SCREENSHOTS}/${name}.png` });
+    };
+    await shot("agent-list");
+
+    await row.getByRole("button", { name: /^Check and send/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Send a recipe" });
+    await expect(sheet.getByText("This comes from another page")).toBeVisible();
+    await expect(sheet.getByText("Boil the spaghetti.")).toBeVisible();
+    await shot("agent-proposal");
+    await sheet.getByRole("button", { name: "Use this recipe" }).click();
+    await expect(sheet.getByLabel("Text (English)")).toHaveValue(/Lemon pasta/);
+    await sheet.getByRole("checkbox", { name: /Email the same words/ }).scrollIntoViewIfNeeded();
+    await shot("agent-message");
+    await sheet.getByRole("button", { name: "Add recipe and send message" }).click();
+    const confirm = page.getByRole("dialog", { name: "Add the recipe and send the message?" });
+    await expect(confirm).toContainText("by email");
+    await shot("agent-confirm");
+    // The test above sends for real. Here the case stays open, with nothing sent.
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(row).toContainText("Recipe ready");
   });
 
   test("the Logs page lists what people did, filters it and opens the person", async ({ page }) => {

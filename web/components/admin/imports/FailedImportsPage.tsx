@@ -7,7 +7,7 @@ import { relativeTime } from "@shared/lib/adminDashboard";
 import { platformName } from "@shared/lib/adminDashboardView";
 import { formatWhen } from "@shared/lib/adminFormat";
 import { errorText } from "@shared/lib/errorText";
-import { failedImportCause, failedImportError, failedImportOutcome, openableLink, type FailedImport } from "@shared/lib/failedImports";
+import { agentStatus, failedImportCause, failedImportError, failedImportOutcome, openableLink, sameProblem, type FailedImport } from "@shared/lib/failedImports";
 import { dismissFailedImport, fetchFailedImports } from "@shared/lib/supabase/adminFailedImports";
 import { showToast } from "@shared/lib/toast";
 
@@ -58,7 +58,7 @@ export function FailedImportsPage({
       <PageHeader
         title="Failed imports"
         tabTitle="Admin failed imports"
-        subtitle="Links cooks couldn't import. Get the recipe, add it to their Library and tell them. Links are deleted 30 days after the last try."
+        subtitle="Links cooks couldn't import. Pinch tries to get the recipe within the hour. Nothing reaches a cook until you send it. Links are deleted 30 days after the last try."
         actions={
           <Button variant="outline" size="sm" trackId="admin.imports.refresh" onClick={reload} busy={loading && data != null}>
             Refresh
@@ -136,6 +136,10 @@ export function FailedImportsPage({
           setSending(null);
           reload();
         }}
+        onLookAgain={() => {
+          setSending(null);
+          reload();
+        }}
       />
     </>
   );
@@ -143,6 +147,8 @@ export function FailedImportsPage({
 
 function Row({ row, busy, onSend, onDismiss }: { row: FailedImport; busy: boolean; onSend: () => void; onDismiss: (dismissed: boolean) => void }) {
   const outcome = failedImportOutcome(row);
+  const agent = agentStatus(row);
+  const pattern = row.status === "open" ? sameProblem(row) : null;
   const who = row.email ?? "No email";
   return (
     <tr className="hover:bg-element">
@@ -159,6 +165,12 @@ function Row({ row, busy, onSend, onDismiss }: { row: FailedImport; busy: boolea
       </td>
       <td className={cn(tdClass, "min-w-44")} title={row.error_message ?? undefined}>
         {failedImportCause(row.failure_code)}
+        {pattern ? <span className="mt-1 block text-xs font-semibold text-danger">{pattern}</span> : null}
+        {row.status === "open" ? (
+          <span className="mt-1 block">
+            <Badge tone={agent.tone}>{agent.label}</Badge>
+          </span>
+        ) : null}
       </td>
       <td className={cn(tdClass, numClass)}>{row.tries}</td>
       <td className={cn(tdClass, "whitespace-nowrap")}>
@@ -167,8 +179,8 @@ function Row({ row, busy, onSend, onDismiss }: { row: FailedImport; busy: boolea
             <Button variant="ghost" size="sm" trackId="admin.imports.dismiss" busy={busy} onClick={() => onDismiss(true)} aria-label={`Set aside, ${who}`}>
               Set aside
             </Button>
-            <Button variant="secondary" size="sm" trackId="admin.imports.open" disabled={busy} onClick={onSend} aria-label={`Send a recipe, ${who}`}>
-              Send a recipe
+            <Button variant="secondary" size="sm" trackId="admin.imports.open" disabled={busy} onClick={onSend} aria-label={`${row.agent_state === "prepared" ? "Check and send" : "Send a recipe"}, ${who}`}>
+              {row.agent_state === "prepared" ? "Check and send" : "Send a recipe"}
             </Button>
           </span>
         ) : (

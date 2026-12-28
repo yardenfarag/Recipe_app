@@ -472,5 +472,5 @@ Deno.test('sendOnce refuses an optional email without an unsubscribe link', asyn
 });
 
 Deno.test('every kind sent once is marked essential or optional', () => {
-  assertEquals(EMAIL_CATEGORY, { welcome: 'optional', purchase: 'essential', support: 'essential' });
+  assertEquals(EMAIL_CATEGORY, { welcome: 'optional', purchase: 'essential', support: 'essential', recovered: 'optional' });
 });

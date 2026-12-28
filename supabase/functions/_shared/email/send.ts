@@ -109,7 +109,7 @@ export async function sendEmail(
   return typeof body?.id === 'string' ? body.id : '';
 }
 
-export type OnceKind = 'welcome' | 'purchase' | 'support';
+export type OnceKind = 'welcome' | 'purchase' | 'support' | 'recovered';
 
 /**
  * Whether each kind of email is essential (about the account or a purchase: it always goes out) or optional
@@ -122,6 +122,8 @@ export const EMAIL_CATEGORY: Readonly<Record<OnceKind, 'essential' | 'optional'>
   welcome: 'optional',
   purchase: 'essential',
   support: 'essential',
+  // A recipe we got after an import failed (PIN-251). Nobody asked for the email, so it can be turned off.
+  recovered: 'optional',
 };
 
 /** True when the account turned non-essential email off. */

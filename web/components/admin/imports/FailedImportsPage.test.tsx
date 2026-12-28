@@ -31,6 +31,13 @@ const row: FailedImport = {
   message_id: null,
   seen_at: null,
   clicked_at: null,
+  agent_state: "needs_you",
+  agent_finding: "needs_screenshots",
+  proposal: null,
+  proposal_from: null,
+  proposal_reason: null,
+  same_cooks: 1,
+  emailed_at: null,
 };
 const recipe: OwnRecipeDetail = {
   id: "r1",
@@ -52,6 +59,7 @@ describe("FailedImportsPage", () => {
     wrap(<FailedImportsPage load={load} dismiss={dismiss} />);
     expect(await screen.findByText("cook@example.com")).toBeDefined();
     expect(screen.getByText("Instagram limits this post by age")).toBeDefined();
+    expect(screen.getByText("Needs you")).toBeDefined();
     expect(screen.getByRole("link").getAttribute("href")).toBe(row.url);
 
     fireEvent.click(screen.getByRole("button", { name: "Set aside, cook@example.com" }));
@@ -65,10 +73,16 @@ describe("FailedImportsPage", () => {
 });
 
 describe("SendRecipeSheet", () => {
+  const apiWith = (send: (...args: unknown[]) => Promise<string>) => ({
+    list: vi.fn(async () => [recipe]),
+    read: vi.fn(async () => recipe),
+    send: send as never,
+    take: vi.fn(async () => "r1"),
+    retry: vi.fn(async () => {}),
+  });
   function open(send: (...args: unknown[]) => Promise<string>) {
     const onSent = vi.fn();
-    const api = { list: vi.fn(async () => [recipe]), read: vi.fn(async () => recipe), send: send as never };
-    wrap(<SendRecipeSheet row={row} onClose={() => {}} onSent={onSent} api={api} />);
+    wrap(<SendRecipeSheet row={row} onClose={() => {}} onSent={onSent} onLookAgain={() => {}} api={apiWith(send)} />);
     return onSent;
   }
   async function pickAndEdit() {
@@ -89,7 +103,7 @@ describe("SendRecipeSheet", () => {
     fireEvent.click(confirm.getByRole("button", { name: "Add and send" }));
     await waitFor(() => expect(onSent).toHaveBeenCalled());
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith("case-1", "r1", expect.objectContaining({ en: expect.objectContaining({ title: "We found it" }) }));
+    expect(send).toHaveBeenCalledWith("case-1", "r1", expect.objectContaining({ en: expect.objectContaining({ title: "We found it" }) }), true);
   });
 
   it("says why it was refused and stays open", async () => {
@@ -99,5 +113,47 @@ describe("SendRecipeSheet", () => {
     fireEvent.click((await pickAndEdit()).getByRole("button", { name: "Add and send" }));
     expect(await screen.findByText(/already closed/)).toBeDefined();
     expect(onSent).not.toHaveBeenCalled();
+  });
+
+  const prepared: FailedImport = {
+    ...row,
+    platform: "web",
+    url: "https://blocked.example/honey-cake",
+    failure_code: "site_blocked",
+    agent_state: "prepared",
+    agent_finding: null,
+    proposal: recipe,
+    proposal_from: "https://author.example/honey-cake",
+    proposal_reason: "The author's own page.",
+    same_cooks: 3,
+  };
+
+  it("shows the prepared recipe and the page it came from, and using it sends nothing", async () => {
+    const send = vi.fn(async () => "copy");
+    const api = apiWith(send);
+    wrap(<SendRecipeSheet row={prepared} onClose={() => {}} onSent={() => {}} onLookAgain={() => {}} api={api} />);
+    expect(screen.getByText(/comes from another page/)).toBeDefined();
+    expect(screen.getByRole("link", { name: /author\.example/ })).toBeDefined();
+    expect(screen.getByText(/3 cooks hit this in the last 7 days/)).toBeDefined();
+    expect(screen.getByText("Mix it all.")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use this recipe" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Email the same words/ }));
+    expect(api.take).toHaveBeenCalledWith("case-1");
+    fireEvent.click(screen.getByRole("button", { name: "Add recipe and send message" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Add the recipe and send the message?" }));
+    expect(confirm.queryByText(/by email/)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(confirm.getByRole("button", { name: "Add and send" }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith("case-1", "r1", expect.anything(), false));
+  });
+
+  it("asks for another look", async () => {
+    const api = apiWith(async () => "copy");
+    const onLookAgain = vi.fn();
+    wrap(<SendRecipeSheet row={prepared} onClose={() => {}} onSent={() => {}} onLookAgain={onLookAgain} api={api} />);
+    fireEvent.click(screen.getByRole("button", { name: "Look again" }));
+    await waitFor(() => expect(onLookAgain).toHaveBeenCalled());
+    expect(api.retry).toHaveBeenCalledWith("case-1");
   });
 });

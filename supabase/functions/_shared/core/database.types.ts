@@ -651,8 +651,16 @@ export type Database = {
       }
       failed_imports: {
         Row: {
+          agent_cost_usd: number
+          agent_finding: string | null
+          agent_next_at: string
+          agent_runs: number
+          agent_started_at: string | null
+          agent_state: string
+          alerted_at: string | null
           closed_at: string | null
           closed_by: string | null
+          email_if_unseen: boolean
           error_message: string | null
           failure_code: string
           first_failed_at: string
@@ -662,6 +670,10 @@ export type Database = {
           link_key: string
           message_id: string | null
           platform: string
+          proposal: Json | null
+          proposal_from: string | null
+          proposal_reason: string | null
+          proposal_recipe_id: string | null
           recipe_id: string | null
           status: string
           tries: number
@@ -669,8 +681,16 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          agent_cost_usd?: number
+          agent_finding?: string | null
+          agent_next_at?: string
+          agent_runs?: number
+          agent_started_at?: string | null
+          agent_state?: string
+          alerted_at?: string | null
           closed_at?: string | null
           closed_by?: string | null
+          email_if_unseen?: boolean
           error_message?: string | null
           failure_code: string
           first_failed_at?: string
@@ -680,6 +700,10 @@ export type Database = {
           link_key: string
           message_id?: string | null
           platform: string
+          proposal?: Json | null
+          proposal_from?: string | null
+          proposal_reason?: string | null
+          proposal_recipe_id?: string | null
           recipe_id?: string | null
           status?: string
           tries?: number
@@ -687,8 +711,16 @@ export type Database = {
           user_id: string
         }
         Update: {
+          agent_cost_usd?: number
+          agent_finding?: string | null
+          agent_next_at?: string
+          agent_runs?: number
+          agent_started_at?: string | null
+          agent_state?: string
+          alerted_at?: string | null
           closed_at?: string | null
           closed_by?: string | null
+          email_if_unseen?: boolean
           error_message?: string | null
           failure_code?: string
           first_failed_at?: string
@@ -698,6 +730,10 @@ export type Database = {
           link_key?: string
           message_id?: string | null
           platform?: string
+          proposal?: Json | null
+          proposal_from?: string | null
+          proposal_reason?: string | null
+          proposal_recipe_id?: string | null
           recipe_id?: string | null
           status?: string
           tries?: number
@@ -717,6 +753,13 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "in_app_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "failed_imports_proposal_recipe_id_fkey"
+            columns: ["proposal_recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
             referencedColumns: ["id"]
           },
           {
@@ -3019,9 +3062,15 @@ export type Database = {
         Args: { p_before?: string; p_limit?: number }
         Returns: Json
       }
+      admin_retry_failed_import: { Args: { p_id: string }; Returns: undefined }
       admin_save_in_app_message: { Args: { p_message: Json }; Returns: string }
       admin_send_failed_import: {
-        Args: { p_content: Json; p_id: string; p_recipe_id: string }
+        Args: {
+          p_content: Json
+          p_email_if_unseen?: boolean
+          p_id: string
+          p_recipe_id: string
+        }
         Returns: string
       }
       admin_set_in_app_message_status: {
@@ -3039,6 +3088,10 @@ export type Database = {
       admin_share_steps: {
         Args: { p_days?: number; p_include_admins?: boolean; p_tz?: string }
         Returns: Json
+      }
+      admin_take_failed_import_proposal: {
+        Args: { p_id: string }
+        Returns: string
       }
       admin_user_detail: { Args: { p_user_id: string }; Returns: Json }
       admin_user_flow: {
@@ -3068,6 +3121,17 @@ export type Database = {
           tags: string[]
           text_key: string
           title: string
+        }[]
+      }
+      claim_failed_import: {
+        Args: { p_daily_cases: number; p_daily_usd: number }
+        Returns: {
+          cost_usd: number
+          failure_code: string
+          id: string
+          platform: string
+          runs: number
+          url: string
         }[]
       }
       claim_recipe_card: { Args: { p_card_id: string }; Returns: string }
@@ -3102,6 +3166,32 @@ export type Database = {
         Returns: {
           contains: string[]
           recipe_id: string
+        }[]
+      }
+      failed_import_followups: {
+        Args: { p_limit?: number }
+        Returns: {
+          content: Json
+          email: string
+          id: string
+          language: string
+          unsubscribe_token: string
+          user_id: string
+        }[]
+      }
+      failed_import_same_cooks: { Args: { p_id: string }; Returns: number }
+      failed_imports_to_alert: {
+        Args: { p_limit?: number }
+        Returns: {
+          agent_finding: string
+          agent_state: string
+          failure_code: string
+          id: string
+          platform: string
+          recipe_title: string
+          same_cooks: number
+          tries: number
+          url: string
         }[]
       }
       finalize_guest_extraction: {

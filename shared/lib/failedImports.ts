@@ -2,7 +2,19 @@
  * The admin page of failed imports (PIN-251, ADR 054): links a cook couldn't import, and what an admin sends to make it
  * good. The page is in English only, like every admin page; the words a cook reads are in the cook's own language.
  */
+import type { Ingredient, Instruction } from '../types/recipe';
 import { type LocalizedContent, MESSAGE_LIMITS } from './inAppMessages';
+
+export type AgentState = 'waiting' | 'working' | 'prepared' | 'needs_you';
+
+/** The recipe the recovery agent prepared (ADR 055), as much of it as the page shows. */
+export type PreparedRecipe = {
+  title: string;
+  image_url: string | null;
+  servings: number;
+  ingredients: Ingredient[];
+  instructions: Instruction[];
+};
 
 export type FailedImportStatus = 'open' | 'worked' | 'sent' | 'dismissed';
 
@@ -28,6 +40,17 @@ export type FailedImport = {
   message_id: string | null;
   seen_at: string | null;
   clicked_at: string | null;
+  agent_state: AgentState;
+  agent_finding: string | null;
+  proposal: PreparedRecipe | null;
+  /** The page it was read from, when that isn't the cook's link. */
+  proposal_from: string | null;
+  /** The agent's own words on why it is the same recipe. */
+  proposal_reason: string | null;
+  /** Cooks who hit the same problem in the last 7 days, this one included. Null on a closed case. */
+  same_cooks: number | null;
+  /** When the message also went by email. */
+  emailed_at: string | null;
 };
 
 const CAUSES: Record<string, string> = {
@@ -49,6 +72,32 @@ export function failedImportCause(code: string): string {
   return CAUSES[code] ?? code.replace(/_/g, ' ');
 }
 
+/** Reasons that lie with the post, so many cooks hitting them says nothing about Pinch. */
+const NOT_OUR_BUG = new Set(['instagram_age_restricted', 'post_private', 'page_gone', 'site_blocked']);
+
+const FINDINGS: Record<string, string> = {
+  needs_screenshots: "Pinch couldn't get this one. If you can open the link, import screenshots of it with your account, then pick the recipe below.",
+  incomplete: 'The link opens now, but Pinch found no whole recipe in it. Check whether there is one.',
+  bug: 'It broke on our side again when Pinch retried it. This looks like a bug to fix.',
+};
+
+/** Where the recovery agent is with an open case: a short label for the list, and a sentence for the panel. */
+export function agentStatus(row: Pick<FailedImport, 'agent_state' | 'agent_finding'>): { label: string; text: string; tone?: 'good' | 'bad' } {
+  if (row.agent_state === 'prepared') return { label: 'Recipe ready', text: 'Pinch got the recipe. Check it against the link.', tone: 'good' };
+  if (row.agent_state === 'needs_you') {
+    const text = FINDINGS[row.agent_finding ?? ''] ?? FINDINGS.needs_screenshots;
+    return row.agent_finding === 'bug' ? { label: 'Looks like a bug', text, tone: 'bad' } : { label: 'Needs you', text };
+  }
+  if (row.agent_state === 'working') return { label: 'Looking now', text: 'Pinch is trying to get the recipe right now.' };
+  return { label: 'Pinch will look', text: 'Pinch tries to get the recipe within the hour. You can also pick one yourself.' };
+}
+
+/** Said when several cooks hit the same problem, or null. */
+export function sameProblem(row: Pick<FailedImport, 'same_cooks' | 'failure_code'>): string | null {
+  if (!row.same_cooks || row.same_cooks < 2) return null;
+  return `${row.same_cooks} cooks hit this in the last 7 days.${NOT_OUR_BUG.has(row.failure_code) ? '' : ' It may be a bug in Pinch.'}`;
+}
+
 /** What became of a closed case, and whether the cook has seen the message. */
 export function failedImportOutcome(row: FailedImport): { text: string; tone?: 'good' } {
   if (row.status === 'worked') return { text: 'Worked on a later try', tone: 'good' };
@@ -56,7 +105,7 @@ export function failedImportOutcome(row: FailedImport): { text: string; tone?: '
   if (row.status !== 'sent') return { text: 'Waiting' };
   if (row.clicked_at) return { text: 'Sent, opened by the cook', tone: 'good' };
   if (row.seen_at) return { text: 'Sent, seen by the cook', tone: 'good' };
-  return { text: 'Sent, not seen yet' };
+  return { text: row.emailed_at ? 'Sent, not seen yet, emailed' : 'Sent, not seen yet' };
 }
 
 /** A link safe to open from the page. A cook typed it, so anything but a web address is shown as plain text. */

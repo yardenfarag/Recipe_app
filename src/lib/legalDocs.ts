@@ -108,10 +108,16 @@ const DOCS: Record<LegalDocId, LegalDoc> = {
           [
             strong('OpenRouter'),
             text(
-              ' — routes AI requests (reading recipes from posts, videos and photos, translation, remixes, substitutions, Pinchat’s answers and the voice that reads them aloud) to the model providers OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen), TypeSafe and ElevenLabs. We ask OpenRouter to use only providers that do not store or train on request data.',
+              ' — routes AI requests (reading recipes from posts, videos and photos, looking for a recipe whose page can’t be opened, translation, remixes, substitutions, Pinchat’s answers and the voice that reads them aloud) to the model providers OpenAI, Anthropic, Google, Mistral, Alibaba (Qwen), TypeSafe and ElevenLabs. We ask OpenRouter to use only providers that do not store or train on request data.',
             ),
           ],
           [strong('ScrapeCreators'), text(' — metadata for some Instagram/TikTok URLs.')],
+          [
+            strong('Brave Search'),
+            text(
+              ' — when a recipe page you share can’t be opened, it may receive the site’s name and the words in the page’s address, to find the same recipe elsewhere. It never receives your account, email or kitchen profile.',
+            ),
+          ],
           [strong('Apple / Google'), text(' — optional sign-in providers.')],
           [strong('YouTube Data API'), text(' — optional metadata for YouTube links.')],
           [strong('RevenueCat'), text(' — processes credit pack purchases made through Apple and Google; it receives your account id and purchase details.')],
