@@ -171,7 +171,7 @@ export interface InventedFromSource {
  */
 export async function inventFromSource(opts: {
   platform: Platform;
-  /** PIN-70: a pin that links to a recipe site is read as that page (`web`). */
+  /** PIN-70: a pin that links to a recipe site or a social post is read as that (`readAs`). */
   ladderPlatform: Platform;
   postPictureOnly: boolean;
   url: string;
@@ -219,14 +219,14 @@ export async function inventFromSource(opts: {
       const resolvedContentId = meta?.contentId ?? contentId;
       originalUrl = canonicalOriginalUrl(platform, resolvedContentId, url, meta?.canonicalUrl);
       imageUrl = await resolveThumbnail(platform, resolvedContentId, meta ?? { topComments: [] });
-      scrapeCredits = estimateScrapeCredits(platform, false) + (meta?.scrapeCredits ?? 0);
+      scrapeCredits = estimateScrapeCredits(ladderPlatform, false) + (meta?.scrapeCredits ?? 0);
       durationSeconds = meta?.durationSeconds;
     }
   } else {
     const ladder = await inventRecipeWithLadder(
       {
         platform: ladderPlatform,
-        sourceUrl: url,
+        sourceUrl: meta?.readUrl ?? url,
         videoUrl: ladderPlatform === 'web' ? undefined : meta?.videoUrl,
         durationSeconds: ladderPlatform === 'web' ? undefined : meta?.durationSeconds,
         slideUrls: ladderPlatform === 'web' ? undefined : meta?.slideUrls,
@@ -240,7 +240,7 @@ export async function inventFromSource(opts: {
     usages = ladder.usages;
     usedInstagramVideoDownload = ladder.usedInstagramVideoDownload === true;
     videoSkippedReason = ladder.videoSkippedReason;
-    scrapeCredits = estimateScrapeCredits(platform, usedInstagramVideoDownload) + (meta?.scrapeCredits ?? 0);
+    scrapeCredits = estimateScrapeCredits(ladderPlatform, usedInstagramVideoDownload) + (meta?.scrapeCredits ?? 0);
     const resolvedContentId = meta?.contentId ?? contentId;
     imageUrl = await resolveThumbnail(platform, resolvedContentId, meta ?? { topComments: [] });
     sourceVideoUrl = ladderPlatform === 'web' ? meta?.videoUrl ?? null : null;

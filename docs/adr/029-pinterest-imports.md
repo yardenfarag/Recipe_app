@@ -20,10 +20,11 @@ The research is in `docs/research/10-pinterest-import.md`. In short: a public pi
 - **A pin that links out hands off to the web reader.** The linked page is read by `fetchWebRecipeMeta`, Firecrawl fallback included, and the ladder runs as `web` (`PlatformMeta.readAs`). If that page can't be read, the pin itself is read instead. A link to a list of links (Linktree, `tr.ee`, Beacons and the like) is not followed: the page is no recipe, and reading it lost the pin's own video.
 - **A pin with no usable link is read as a post.** Its caption, the ingredient list of a rich recipe pin, its captions file and its MP4 go through the usual ladder, video step included. The MP4 isn't signed and doesn't expire.
 - **Identity.** The content id is the pin id. The saved URL is `https://www.pinterest.com/pin/<id>/`, which links the recipe back to its pin, also when the recipe came from the linked site.
-- **Credits.** One credit per successful import, as ADR 025 says for every import. Failed and partial imports are free. No ScrapeCreators credit is spent.
+- **Credits.** One credit per successful import, as ADR 025 says for every import. Failed and partial imports are free. No ScrapeCreators credit is spent, except to read a linked social post (the usual price of that platform).
 - **Not in the Hub.** Pinterest recipes are not published to the Cooking Hub and get no Hub cache hit. `recipe_cards_platform_check` is unchanged. Pinterest's developer guidelines ask apps not to "create new content from Pins that can be distributed", and a Hub card would be exactly that.
 - **In the app.** Recipes show "Pinterest" as their source. There is no video panel for pins yet. A pin's linked site that embeds a YouTube video keeps that video, as a web recipe does.
-- **Not followed in v1:** pins that link to YouTube, Instagram, TikTok or Facebook are read as pins. Image pins with no link are not sent to the photo reader.
+- **A pin that links to a social post** (Instagram, TikTok, Facebook, YouTube) never goes to the web reader. With a video of its own, the pin is read as a post. Without one, the linked post is read by its own platform's reader and the ladder runs as that platform; the pin stays the identity and gives the cover. If the post can't be read, the pin itself is read. (Added 2026-12-28. Until then such links did go to the web reader, and Instagram's empty page replaced the pin's own caption and video.)
+- **Not followed in v1:** image pins with no link are not sent to the photo reader.
 
 ## Considered options
 
