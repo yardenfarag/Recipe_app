@@ -1,8 +1,8 @@
 import { detectPlatform } from './platformUrls';
 
 /**
- * The Snap wait: a progress ring, a line and a countdown. A link, photo or PDF import says which stage it is in
- * (PIN-200), and the ring and the line follow that. Everything else answers once, at the end, so the ring follows how
+ * The Snap wait: a progress ring, what Pinch is doing and a countdown. A link, photo or PDF import says which stage it
+ * is in (PIN-200), and the ring and a list of steps follow that. Everything else answers once, at the end, so the ring follows how
  * long that kind of job usually takes, measured from `ai_usage_events.duration_ms`. The countdown is always that
  * estimate.
  */
@@ -163,49 +163,45 @@ export function stageTarget(kind: SnapTimingKind, stage: ImportStage): { to: num
   return { to: STAGE_RING[stage].to, seconds: STAGE_RING[stage].seconds(kind) };
 }
 
-/** What Pinch says in this stage. */
-export function stageStatusKey(stage: ImportStage, url: string | null | undefined, pdf = false): string {
-  switch (stage) {
-    case 'reading':
-      if (pdf) return 'snap.statusReadingPdf';
-      if (!url) return 'snap.statusReadingPhoto';
-      return detectPlatform(url) === 'web' ? 'snap.statusReadingPage' : 'snap.statusReadingPost';
-    case 'checking':
-      return 'snap.statusChecking';
-    case 'writing':
-      return 'snap.statusWritingHome';
-    case 'finishing':
-      return 'snap.statusAlmost';
-  }
+export type ImportStep = { key: string; state: 'done' | 'now' | 'next' };
+
+/**
+ * The import as the cook sees it: three steps, ticked off as they are done. Checking that it is a recipe is part of the
+ * first one: it is our worry, and saying it sounds like doubt. `null` is before the import said anything.
+ */
+export function importSteps(
+  stage: ImportStage | null | undefined,
+  url: string | null | undefined,
+  pdf = false,
+  finished = false,
+): ImportStep[] {
+  const reading = pdf
+    ? 'snap.stepReadingPdf'
+    : !url
+      ? 'snap.stepReadingPhoto'
+      : detectPlatform(url) === 'web'
+        ? 'snap.stepReadingPage'
+        : 'snap.stepReadingPost';
+  const now = finished ? 3 : stage === 'finishing' ? 2 : stage === 'writing' ? 1 : 0;
+  return [reading, 'snap.stepWriting', 'snap.stepFinishing'].map((key, index) => ({
+    key,
+    state: index < now ? 'done' : index === now ? 'now' : 'next',
+  }));
 }
 
 export type SnapStatusLine = { key: string; from: number };
 
-/** What Pinch says it is doing, and the progress at which each line starts. A photo or a PDF has no link. */
-export function snapStatusLines(
-  intent: 'extract' | 'invent',
-  url: string | null | undefined,
-  pdf = false,
-): SnapStatusLine[] {
-  const reading = pdf
-    ? 'snap.statusReadingPdf'
-    : !url
+/** What Pinch says during Guess the recipe, and the progress at which each line starts. A photo has no link. */
+export function guessStatusLines(url: string | null | undefined): SnapStatusLine[] {
+  const reading = !url
     ? 'snap.statusReadingPhoto'
     : detectPlatform(url) === 'web'
       ? 'snap.statusReadingPage'
       : 'snap.statusReadingVideo';
-  if (intent === 'invent') {
-    return [
-      { key: reading, from: 0 },
-      { key: 'snap.statusFiguringDish', from: 0.3 },
-      { key: 'snap.statusWritingHome', from: 0.62 },
-    ];
-  }
   return [
     { key: reading, from: 0 },
-    { key: 'snap.statusIngredients', from: 0.3 },
-    { key: 'snap.statusWritingSteps', from: 0.55 },
-    { key: 'snap.statusAlmost', from: 0.8 },
+    { key: 'snap.statusFiguringDish', from: 0.3 },
+    { key: 'snap.statusWritingHome', from: 0.62 },
   ];
 }
 

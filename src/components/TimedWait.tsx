@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
@@ -29,6 +30,7 @@ import {
   stageProgressAt,
   stageTarget,
   type ImportStage,
+  type ImportStep,
   type SnapStatusLine,
   type SnapTimingKind,
 } from '@shared/lib/snapProgress';
@@ -52,8 +54,11 @@ type TimedWaitProps = {
   kind: SnapTimingKind;
   /** What Pinch says it is doing, in order; the last one stays. */
   lines: SnapStatusLine[];
-  /** The stage the job reports and its line; left out, the ring and the lines follow the estimate (PIN-200). */
-  stage?: { stage: ImportStage; line: string };
+  /**
+   * The stage the job reports and its steps, shown instead of the lines (PIN-200). Left out, the wait follows the
+   * estimate.
+   */
+  steps?: { stage: ImportStage | null; list: ImportStep[] };
   /**
    * When the wait began (ms since the epoch). Leave it out to start when this mounts, as a Snap does; a remix the
    * cook left and came back to passes its own start, so the ring carries on where it was (PIN-204).
@@ -67,11 +72,11 @@ type TimedWaitProps = {
 
 /**
  * The wait on one flat tile (Night Market, PIN-177; the web's SnapProgress): a ring in the brand colour filling around
- * the cookie, a line in Space Grotesk saying what Pinch is doing, and the time left. The ring follows the stages the job
- * reports (`stage`), or else how long this kind of job usually takes, as the countdown always does. Used by the Snap
+ * the cookie, what Pinch is doing (a line, or steps ticked off one by one), and the time left. The ring follows the stages the job
+ * reports (`steps`), or else how long this kind of job usually takes, as the countdown always does. Used by the Snap
  * wait and the remix wait.
  */
-export function TimedWait({ kind, lines, stage, startedAt, style, children }: TimedWaitProps) {
+export function TimedWait({ kind, lines, steps, startedAt, style, children }: TimedWaitProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -79,12 +84,13 @@ export function TimedWait({ kind, lines, stage, startedAt, style, children }: Ti
   const [elapsed, setElapsed] = useState(() => Math.max(0, (Date.now() - started) / 1000));
 
   const [mark, setMark] = useState(NO_STAGE);
-  if (stage && stage.stage !== mark.stage) setMark(nextStageMark(kind, mark, stage.stage, elapsed));
+  const stage = steps?.stage;
+  if (stage && stage !== mark.stage) setMark(nextStageMark(kind, mark, stage, elapsed));
 
   const progress = stageProgressAt(kind, mark, elapsed);
-  const lineKey = stage?.line ?? snapStatusKeyAt(lines, progress);
+  const lineKey = steps?.list.find((step) => step.state === 'now')?.key ?? snapStatusKeyAt(lines, progress);
   const currentLine = t(lineKey);
-  const eta = snapEtaText(stage?.stage === 'finishing' ? { kind: 'fewSecondsLeft' } : snapEtaAt(kind, elapsed), t);
+  const eta = snapEtaText(stage === 'finishing' ? { kind: 'fewSecondsLeft' } : snapEtaAt(kind, elapsed), t);
 
   const fill = useSharedValue(progress);
   const breath = useSharedValue(0);
@@ -196,15 +202,19 @@ export function TimedWait({ kind, lines, stage, startedAt, style, children }: Ti
       </View>
 
       <View style={{ alignSelf: 'stretch', gap: 6 }}>
-        <Animated.View
-          key={lineKey}
-          entering={reduceMotion ? FadeIn.duration(160) : FadeInDown.springify().damping(18)}
-          exiting={FadeOut.duration(160)}
-        >
-          <Text variant="h2" align="center">
-            {currentLine}
-          </Text>
-        </Animated.View>
+        {steps ? (
+          <StepList steps={steps.list} />
+        ) : (
+          <Animated.View
+            key={lineKey}
+            entering={reduceMotion ? FadeIn.duration(160) : FadeInDown.springify().damping(18)}
+            exiting={FadeOut.duration(160)}
+          >
+            <Text variant="h2" align="center">
+              {currentLine}
+            </Text>
+          </Animated.View>
+        )}
         <Text
           variant="bodySmall"
           tone="muted"
@@ -217,5 +227,47 @@ export function TimedWait({ kind, lines, stage, startedAt, style, children }: Ti
 
       {children}
     </Tile>
+  );
+}
+
+/** The steps of an import: done ones ticked, the one under way in bold. The tile's label says it to screen readers. */
+function StepList({ steps }: { steps: ImportStep[] }) {
+  const { t } = useTranslation();
+  const { colors } = useThemePreference();
+  return (
+    <View style={{ alignSelf: 'center', maxWidth: '100%', gap: 12, marginBottom: 8 }}>
+      {steps.map(({ key, state }) => (
+        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 2,
+              borderColor: state === 'next' ? colors.border : colors.primary,
+              backgroundColor: state === 'done' ? colors.primary : 'transparent',
+            }}
+          >
+            {state === 'done' ? (
+              <Animated.View entering={FadeIn.duration(200)}>
+                <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
+              </Animated.View>
+            ) : state === 'now' ? (
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
+            ) : null}
+          </View>
+          <Text
+            variant="body"
+            weight={state === 'now' ? 'semibold' : undefined}
+            tone={state === 'now' ? undefined : 'muted'}
+            style={{ flexShrink: 1 }}
+          >
+            {t(key)}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }

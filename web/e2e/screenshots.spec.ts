@@ -592,7 +592,8 @@ test("snap, the stages an import reports", async ({ browser }) => {
           const encode = (event: unknown) => new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
           const body = new ReadableStream({
             start(controller) {
-              controller.enqueue(encode({ type: "stage", stage: "checking" }));
+              controller.enqueue(encode({ type: "stage", stage: "reading" }));
+              window.addEventListener("e2e-writing", () => controller.enqueue(encode({ type: "stage", stage: "writing" })));
               window.addEventListener("e2e-draft", () => {
                 controller.enqueue(encode({ type: "stage", stage: "finishing" }));
                 controller.enqueue(encode({ type: "draft", ...draft }));
@@ -606,7 +607,10 @@ test("snap, the stages an import reports", async ({ browser }) => {
       await page.locator('#main input[type="url"]').press("Enter");
       await page.getByRole("progressbar").waitFor();
       await page.waitForTimeout(1_200);
-      await page.screenshot({ path: `${OUT}/snap-stage-checking-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await page.screenshot({ path: `${OUT}/snap-stage-reading-${viewport}-${language}-${scheme}.png`, fullPage: true });
+      await page.evaluate(() => window.dispatchEvent(new Event("e2e-writing")));
+      await page.waitForTimeout(1_200);
+      await page.screenshot({ path: `${OUT}/snap-stage-writing-${viewport}-${language}-${scheme}.png`, fullPage: true });
       await page.evaluate(() => window.dispatchEvent(new Event("e2e-draft")));
       await page.getByText(DRAFTS[language].title).waitFor();
       await page.waitForTimeout(1_200);

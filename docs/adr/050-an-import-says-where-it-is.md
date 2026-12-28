@@ -17,6 +17,7 @@ The model's answer is not the end of the wait either: the appliance check, missi
 - **A `draft` event** carries the title and ingredient names once a whole recipe was read. A partial recipe sends none: it goes to the editor.
 - **The last event, `result`, is exactly the old answer:** its HTTP status and its body. The apps read it with the code that reads the JSON answer, so messages, credits and offers work as before.
 - **The import never depends on who is listening.** Credits are reserved and settled by the same code. If the app goes away, the import and its charge run to the end, and a retry with the same request id is not charged again.
+- **The cook sees three steps, not four stages,** ticked off as they are done: reading the post (or page, photo, PDF), writing the recipe, adding the finishing touches. `checking` counts as reading. Telling cooks that we check whether it is a recipe sounds like doubt; if it isn't one, the answer says so (Yarden, 2026-12-28).
 - **The ring follows the stages** (`shared/lib/snapProgress.ts`). Each stage owns a part of the ring, eases towards the end of it and waits there. It never goes back. The countdown text is still an estimate.
 - **The log line waits for the end.** A stream's HTTP status is 200 from its first byte, so `finishesLater` (`core/observe.ts`) logs, and reports to Sentry, how it really ended.
 

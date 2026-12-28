@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
-import { snapStatusLines, snapTimingKind, stageStatusKey } from '@shared/lib/snapProgress';
+import { guessStatusLines, importSteps, snapTimingKind } from '@shared/lib/snapProgress';
 
 import { TimedWait } from '@/components/TimedWait';
 import { Text } from '@/components/ui/Text';
@@ -26,15 +26,16 @@ const DRAFT_SHOWN = 12;
 
 /**
  * The Snap wait, on one flat tile (Night Market, PIN-177; the web's SnapProgress): a ring in the brand colour
- * filling around the cookie, a line in Space Grotesk saying what Pinch is doing, the time left, and what it is
- * reading. The ring and the line follow the stages the import reports (PIN-200), and until it reports one, how long this
- * kind of source usually takes, as the countdown always does (shared/lib/snapProgress.ts). The ring, the line and the countdown are `TimedWait`, shared with the remix wait.
+ * filling around the cookie, the import's steps ticked off one by one, the time left, and what it is reading. The ring
+ * and the steps follow the stages the import reports (PIN-200). Guess the recipe reports none: it has one line at a
+ * time, which follows how long a guess usually takes (shared/lib/snapProgress.ts). The ring, the steps and the
+ * countdown are `TimedWait`, shared with the remix wait.
  */
 export function SnapExtractingView({ intent, url, pdf = false, progress }: SnapExtractingViewProps) {
   const { colors } = useThemePreference();
   const kind = snapTimingKind(intent, url, pdf);
-  const lines = useMemo(() => snapStatusLines(intent, url, pdf), [intent, url, pdf]);
-  const stage = progress?.stage;
+  const lines = useMemo(() => guessStatusLines(url), [url]);
+  const stage = progress?.stage ?? null;
   const draft = progress?.draft;
 
   return (
@@ -42,7 +43,7 @@ export function SnapExtractingView({ intent, url, pdf = false, progress }: SnapE
       <TimedWait
         kind={kind}
         lines={lines}
-        stage={stage ? { stage, line: stageStatusKey(stage, url, pdf) } : undefined}
+        steps={intent === 'extract' ? { stage, list: importSteps(stage, url, pdf) } : undefined}
         style={{ flex: 1 }}
       >
         {draft ? (
