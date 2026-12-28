@@ -7,6 +7,7 @@
  * nothing here can save, send or write to a cook.
  */
 import { generateLlmJson } from '../llm/llmClient.ts';
+import type { BugReport } from './bugReport.ts';
 import type { LinkRead, PreparedRecipe, ReadLink, Spend } from './readLink.ts';
 
 export interface RecoveryCase {
@@ -27,7 +28,7 @@ export type Finding = 'needs_screenshots' | 'incomplete' | 'bug';
 
 export type Outcome =
   | { state: 'prepared'; recipe: PreparedRecipe; from: string | null; reason: string | null }
-  | { state: 'needs_you'; finding: Finding }
+  | { state: 'needs_you'; finding: Finding; bug?: BugReport | null }
   /** Looks again next hour: the site or a provider may be back. */
   | { state: 'waiting' };
 
@@ -73,7 +74,7 @@ export async function recover(item: RecoveryCase, deps: AgentDeps, spend: Spend,
   if (again.ok) return { state: 'prepared', recipe: again.recipe, from: null, reason: null };
   if (again.code === 'incomplete') return { state: 'needs_you', finding: 'incomplete' };
   if (MAY_PASS.has(again.code) && item.runs < MAX_LOOKS) return { state: 'waiting' };
-  if (again.code === 'try_again') return { state: 'needs_you', finding: 'bug' };
+  if (again.code === 'try_again') return { state: 'needs_you', finding: 'bug', bug: 'bug' in again ? again.bug : null };
 
   const words = item.platform === 'web' ? wordsInLink(item.url) : null;
   const found = words ? await lookElsewhere(item.url, words, deps, spend, deadlineAt) : null;

@@ -257,6 +257,39 @@ export async function seedPreparedImport(users: AdminPagesUsers): Promise<void> 
   );
 }
 
+/** A page that broke in our own code, for which the bug-fixing agent has opened a pull request. */
+export async function seedImportBug(users: AdminPagesUsers): Promise<void> {
+  const { url } = localSupabase();
+  const post = async (path: string, body: unknown, prefer = "return=representation") => {
+    const res = await fetch(`${url}/rest/v1/${path}`, {
+      method: "POST",
+      headers: { ...serviceHeaders(), Prefer: prefer },
+      body: JSON.stringify(body),
+    });
+    await ok(res, "Seeding a bug");
+    return res;
+  };
+  const bug = await post("import_bugs?on_conflict=fingerprint", {
+    fingerprint: "TypeError readSteps (_shared/extraction/example.ts)",
+    report: { platform: "web", kind: "TypeError", message: null, frames: ["readSteps (_shared/extraction/example.ts:1)"] },
+    state: "proposed",
+    pr_url: "https://github.com/example/example/pull/1",
+  }, "return=representation,resolution=merge-duplicates");
+  const [{ id }] = (await bug.json()) as { id: string }[];
+  await post("failed_imports", {
+    user_id: users.member.id,
+    link_key: "https://broken.example/soup",
+    url: "https://broken.example/soup",
+    platform: "web",
+    failure_code: "try_again",
+    language: "en",
+    agent_state: "needs_you",
+    agent_finding: "bug",
+    agent_runs: 2,
+    bug_id: id,
+  });
+}
+
 /** Deletes both accounts (and with them the admin flag), so admins don't pile up in local Supabase. */
 export async function deleteAdminPagesUsers(users: AdminPagesUsers | undefined): Promise<void> {
   if (!users) return;

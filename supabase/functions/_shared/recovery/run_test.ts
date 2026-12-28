@@ -12,8 +12,9 @@ type Update = { table: string; values: Record<string, unknown>; filters: Record<
 function fakeAdmin(rows: Record<string, unknown[][]>) {
   const updates: Update[] = [];
   const inserts: Record<string, unknown>[] = [];
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
   const admin = {
-    rpc: (name: string) => Promise.resolve({ data: rows[name]?.shift() ?? [], error: null }),
+    rpc: (name: string, args: Record<string, unknown>) => (calls.push({ name, args }), Promise.resolve({ data: rows[name]?.shift() ?? [], error: null })),
     from: (table: string) => ({
       update(values: Record<string, unknown>) {
         const entry: Update = { table, values, filters: {} };
@@ -31,7 +32,7 @@ function fakeAdmin(rows: Record<string, unknown[][]>) {
       },
     }),
   };
-  return { admin: admin as unknown as Db, updates, inserts };
+  return { admin: admin as unknown as Db, updates, inserts, calls };
 }
 function outbox(result = true) {
   const sent: Sent[] = [];
@@ -58,6 +59,18 @@ Deno.test('a case keeps its recipe, its cost and its state, and the log row name
   assertEquals(updates[0].values.agent_cost_usd, 0.015);
   assertEquals((updates[0].values.proposal as { title: string }).title, 'Cake');
   assertEquals(JSON.stringify(inserts).includes('x.example'), false);
+});
+
+Deno.test('a bug of ours is filed without the link', async () => {
+  const { admin, calls } = fakeAdmin({ claim_failed_import: [[{ ...claimed, runs: 2 }]] });
+  const bug = { platform: 'web', kind: 'TypeError', message: null, frames: ['a (_shared/a.ts:1)'] };
+  await recoverDueCases(admin, {
+    read: () => Promise.resolve({ ok: false, code: 'try_again', error: 'broke on https://x.example/a', bug }),
+    search: () => Promise.resolve([]),
+    decide: () => Promise.reject(new Error('unused')),
+  });
+  const filed = calls.filter((c) => c.name === 'record_import_bug');
+  assertEquals(filed.map((c) => c.args), [{ p_case_id: 'c1', p_fingerprint: 'TypeError a (_shared/a.ts)', p_report: bug }]);
 });
 
 const alertRow = {

@@ -23,6 +23,7 @@ import { piecesOf } from '../recipes/pieces.ts';
 import { estimateRecipeFields } from '../recipes/recipeEstimates.ts';
 import { fitRecipeToLimits } from '../recipes/recipeLimits.ts';
 import { normalizeRecipeTags } from '../recipes/tags.ts';
+import { type BugReport, bugReport } from './bugReport.ts';
 
 /** Left after the ladder for the picture and the missing details. */
 const AFTER_LADDER_MS = 20_000;
@@ -45,7 +46,7 @@ export type LinkRead =
   /** The link opened, with no whole recipe in it. */
   | { ok: false; code: 'incomplete' }
   /** The same codes the cook gets (fetchErrorMessage.ts); `try_again` when it broke on our side. */
-  | { ok: false; code: string; error: string };
+  | { ok: false; code: string; error: string; bug?: BugReport | null };
 
 export type ReadLink = (url: string, spend: Spend, deadlineAt: number) => Promise<LinkRead>;
 
@@ -124,6 +125,6 @@ export const readLink: ReadLink = async (url, spend, deadlineAt) => {
     return { ok: true, recipe: recipe as unknown as PreparedRecipe };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    return { ok: false, code: err instanceof FetchError ? fetchErrorInfo(err, platform).code : 'try_again', error };
+    return { ok: false, code: err instanceof FetchError ? fetchErrorInfo(err, platform).code : 'try_again', error, bug: bugReport(err, platform) };
   }
 };

@@ -48,6 +48,10 @@ verify_jwt = false
 [functions.recover-imports]
 verify_jwt = false
 
+# Bugs for the job on GitHub that fixes them. It sends a token signed by GitHub (x-github-token), not our JWT.
+[functions.import-bugs]
+verify_jwt = false
+
 # "I'm going shopping": a signed-in member.
 [functions.household-going-shopping]
 verify_jwt = true

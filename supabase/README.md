@@ -294,6 +294,17 @@ npx supabase secrets set FAILED_IMPORT_ALERT_EMAIL=none                  # turn 
 
 To stop the agent: `select cron.unschedule('pinch-recover-imports');`
 
+### The agent that fixes bugs (ADR 056)
+
+When an import breaks in our own code, `.github/workflows/fix-import-bugs.yml` lets a coding agent write a fix and opens a pull
+request. It never merges. It is off until both of these are done:
+
+1. The repository secret `BUG_FIX_OPENROUTER_KEY`: an OpenRouter key of its own, with a low monthly limit.
+2. GitHub: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+
+It looks for a bug every 6 hours. To look now: Actions → Fix import bugs → Run workflow. To stop it, delete the secret.
+Bugs and how they ended are in the table `import_bugs`.
+
 ## Team copies of customer emails
 
 Welcome emails, purchase receipts, the day-1 and day-3 reminders and the follow-up about a failed import go out with a BCC to

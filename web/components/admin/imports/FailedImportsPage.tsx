@@ -7,7 +7,7 @@ import { relativeTime } from "@shared/lib/adminDashboard";
 import { platformName } from "@shared/lib/adminDashboardView";
 import { formatWhen } from "@shared/lib/adminFormat";
 import { errorText } from "@shared/lib/errorText";
-import { agentStatus, failedImportCause, failedImportError, failedImportOutcome, openableLink, sameProblem, type FailedImport } from "@shared/lib/failedImports";
+import { agentStatus, bugFix, failedImportCause, failedImportError, failedImportOutcome, openableLink, sameProblem, type FailedImport } from "@shared/lib/failedImports";
 import { dismissFailedImport, fetchFailedImports } from "@shared/lib/supabase/adminFailedImports";
 import { showToast } from "@shared/lib/toast";
 
@@ -169,6 +169,7 @@ function Row({ row, busy, onSend, onDismiss }: { row: FailedImport; busy: boolea
         {row.status === "open" ? (
           <span className="mt-1 block">
             <Badge tone={agent.tone}>{agent.label}</Badge>
+            {bugFix(row)?.link ? <span className="ms-1.5 text-xs text-muted">Fix ready to check</span> : null}
           </span>
         ) : null}
       </td>

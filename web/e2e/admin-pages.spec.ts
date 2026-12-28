@@ -9,6 +9,7 @@ import {
   purchasedCredits,
   rpcAs,
   seedFailedImport,
+  seedImportBug,
   seedPreparedImport,
   seedMemberActions,
   seedMemberAsks,
@@ -253,6 +254,26 @@ test.describe("an admin", () => {
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(row).toContainText("Recipe ready");
+  });
+
+  test("links the fix for an import that broke in our own code", async ({ page }) => {
+    await seedImportBug(users);
+    await signIn(page, users.admin);
+    await page.goto("/app/admin/imports");
+    const row = main(page).getByRole("row").filter({ hasText: users.member.email }).filter({ hasText: "broken.example" });
+    await expect(row).toContainText("Looks like a bug");
+    await expect(row).toContainText("Fix ready to check");
+    await expectNoSidewaysScroll(page);
+    const shot = async (name: string) => {
+      if (!process.env.SCREENSHOTS) return;
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${process.env.SCREENSHOTS}/${name}.png` });
+    };
+    await shot("bug-list");
+    await row.getByRole("button", { name: /^Send a recipe/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Send a recipe" });
+    await expect(sheet.getByRole("link", { name: /See the fix/ })).toHaveAttribute("href", "https://github.com/example/example/pull/1");
+    await shot("bug-fix");
   });
 
   test("the Logs page lists what people did, filters it and opens the person", async ({ page }) => {

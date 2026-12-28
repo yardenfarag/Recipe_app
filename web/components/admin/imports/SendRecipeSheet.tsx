@@ -1,11 +1,12 @@
 "use client";
 
+import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { relativeTime } from "@shared/lib/adminDashboard";
 import { MESSAGE_LANGUAGES } from "@shared/lib/adminMessageForm";
 import { errorText } from "@shared/lib/errorText";
-import { agentStatus, checkMessage, defaultMessage, failedImportCause, failedImportError, messageLanguages, sameProblem, type FailedImport, type PreparedRecipe } from "@shared/lib/failedImports";
+import { agentStatus, bugFix, checkMessage, defaultMessage, failedImportCause, failedImportError, messageLanguages, sameProblem, type FailedImport, type PreparedRecipe } from "@shared/lib/failedImports";
 import type { LocalizedContent } from "@shared/lib/inAppMessages";
 import {
   fetchSendableRecipe,
@@ -201,6 +202,7 @@ function SendRecipe({ row, onSent, onLookAgain, api }: { row: FailedImport; onSe
 
 /** What the recovery agent has for this case (ADR 055): the recipe it prepared, or why there is none. */
 function AgentResult({ row, busy, onTake, onLookAgain }: { row: FailedImport; busy: "take" | "retry" | null; onTake: () => void; onLookAgain: () => void }) {
+  const fix = bugFix(row);
   const done = row.agent_state === "prepared" || row.agent_state === "needs_you";
   const lookAgain = done ? (
     <Button variant="outline" size="sm" trackId="admin.imports.agent.retry" busy={busy === "retry"} disabled={busy != null} onClick={onLookAgain}>
@@ -210,6 +212,25 @@ function AgentResult({ row, busy, onTake, onLookAgain }: { row: FailedImport; bu
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm leading-relaxed text-text">{agentStatus(row).text}</p>
+      {fix ? (
+        <div className="rounded-2xl border border-border p-4 text-sm leading-relaxed text-text">
+          <p>{fix.text}</p>
+          {fix.note ? <p className="mt-2 text-muted">Its reason: {fix.note}</p> : null}
+          {fix.link ? (
+            <a
+              href={fix.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-track="admin.imports.agent.fix"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-sm font-semibold text-primary-text hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              See the fix
+              <span className="sr-only"> (opens in a new tab)</span>
+              <ExternalLink aria-hidden className="h-3.5 w-3.5 shrink-0" />
+            </a>
+          ) : null}
+        </div>
+      ) : null}
       {row.proposal ? (
         <>
           {row.proposal_from ? (
