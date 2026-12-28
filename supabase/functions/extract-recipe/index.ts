@@ -502,14 +502,12 @@ async function extractRecipe(
 
     report({ type: 'stage', stage: 'checking' });
 
-    // PIN-70: a pin that links to a recipe site came back as that page, so the ladder reads it as one.
+    // PIN-70: a pin that links to a recipe site or a social post came back as that, so the ladder reads it as one.
     // Everything saved, logged and returned keeps the link's own platform.
     // A photo, a PDF or a written text has no link, so no ladder.
     const ladderPlatform: Platform | null = platform === 'photo' || platform === 'text'
       ? null
-      : meta?.readAs === 'web'
-      ? 'web'
-      : platform;
+      : meta?.readAs ?? platform;
 
     const tooLongNoText =
       ladderPlatform !== null &&
@@ -522,7 +520,7 @@ async function extractRecipe(
         ? null
         : {
             platform: ladderPlatform,
-            sourceUrl: url,
+            sourceUrl: meta?.readUrl ?? url,
             videoUrl: ladderPlatform === 'web' ? undefined : meta?.videoUrl,
             durationSeconds: ladderPlatform === 'web' ? undefined : meta?.durationSeconds,
             slideUrls: ladderPlatform === 'web' ? undefined : meta?.slideUrls,
@@ -872,7 +870,7 @@ async function extractRecipe(
       usages = ladder.usages;
       usedInstagramVideoDownload = ladder.usedInstagramVideoDownload === true;
       videoSkippedReason = ladder.videoSkippedReason;
-      scrapeCredits = estimateScrapeCredits(platform, usedInstagramVideoDownload) + (meta?.scrapeCredits ?? 0);
+      scrapeCredits = estimateScrapeCredits(ladderPlatform, usedInstagramVideoDownload) + (meta?.scrapeCredits ?? 0);
       imageUrl = (await beforeDeadline(thumbnailCopy, deadlineAt - THUMBNAIL_GIVE_UP_MS)) ??
         meta?.thumbnailUrl ??
         (platform === 'youtube' && resolvedContentId ? youTubeThumbnail(resolvedContentId) : null);

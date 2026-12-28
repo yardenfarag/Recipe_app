@@ -6,6 +6,10 @@
  * pin, say, or one that links to the creator's list of links) is read itself: its caption, the ingredient list on rich recipe pins, the captions file
  * and the MP4, through the same ladder as any social post.
  *
+ * A pin that links to a social post never goes to the web reader: Instagram answers it with an empty page that
+ * counted as read (28 Dec 2026, a tandoori chicken pin). Such a pin is read itself when it has a video, else
+ * the linked post is read by its own platform's reader.
+ *
  * The pin page is fetched directly: no sign-in, no API key. Everything useful sits after the first
  * ~1.2 MB of a ~1.4 MB page, so it is read with a higher cap than `fetchHtml` allows.
  */
@@ -14,14 +18,21 @@ import { FetchError } from '../../core/errors.ts';
 import { readBodyCapped, safeFetch } from '../../core/safeFetch.ts';
 import {
   canonicalPinterestUrl,
+  detectPlatform,
+  extractInstagramId,
   extractPinterestId,
+  extractYouTubeId,
   isPinterestHost,
   isPinterestShortLink,
 } from '../platform.ts';
-import { EMPTY_PLATFORM_META, type PlatformMeta } from '../platformMeta.ts';
+import { EMPTY_PLATFORM_META, type PlatformMeta, type SocialPostPlatform } from '../platformMeta.ts';
 import { parseDurationMilliseconds } from '../videoLimits.ts';
 import { fetchWebRecipeMeta, type WebFetchOptions, type WebRecipeMeta } from '../webRecipe.ts';
+import { fetchFacebookMeta } from './facebook.ts';
+import { fetchInstagramMeta } from './instagram.ts';
 import { webVttToPlainText } from './scrapecreators.ts';
+import { fetchTikTokMeta } from './tiktok.ts';
+import { fetchYouTubeMeta } from './youtube.ts';
 
 const SHORT_LINK_TIMEOUT_MS = 5_000;
 const MAX_SHORT_LINK_HOPS = 3;
@@ -126,6 +137,8 @@ export interface PinterestFetchDeps {
   fetchCaptions?: (url: string) => Promise<string | null>;
   /** The web reader, for the page the pin links to. */
   readWebPage?: (url: string, options: WebFetchOptions) => Promise<WebRecipeMeta>;
+  /** The reader for a social post the pin links to. */
+  readSocialPost?: (platform: SocialPostPlatform, url: string) => Promise<PlatformMeta>;
 }
 
 /**
@@ -153,8 +166,36 @@ export async function fetchPinterestMeta(
   }
 
   let followed: Followed = 'no_link';
+  const social = pin.link ? socialPlatformOf(pin.link) : null;
   if (pin.link && isLinkInBio(pin.link)) {
     followed = 'link_in_bio';
+  } else if (pin.link && social && pin.videoUrl) {
+    followed = 'social_link';
+  } else if (pin.link && social) {
+    try {
+      const post = await (deps.readSocialPost ?? fetchSocialPost)(social, pin.link);
+      if (hasSomethingToRead(post)) {
+        const meta: PlatformMeta = {
+          ...post,
+          title: post.title ?? pin.title,
+          // The pin's own picture: it is the one the cook saw, and its host needs no referer.
+          ...(pin.imageUrl ? { thumbnailUrl: pin.imageUrl, thumbnailCandidates: undefined } : {}),
+          contentId: pinId,
+          canonicalUrl: pinUrl,
+          readAs: social,
+          readUrl: pin.link,
+        };
+        logDone(pin, started, html.length, 'social_post', meta);
+        return meta;
+      }
+      followed = 'failed';
+    } catch (err) {
+      followed = 'failed';
+      console.warn('[pinterest] linked post not read, reading the pin itself', {
+        platform: social,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   } else if (pin.link) {
     try {
       const web = await (deps.readWebPage ?? fetchWebRecipeMeta)(pin.link, options);
@@ -190,7 +231,37 @@ export async function fetchPinterestMeta(
   return meta;
 }
 
-type Followed = 'ok' | 'no_link' | 'link_in_bio' | 'failed';
+type Followed = 'ok' | 'no_link' | 'link_in_bio' | 'social_link' | 'social_post' | 'failed';
+
+function socialPlatformOf(url: string): SocialPostPlatform | null {
+  const platform = detectPlatform(url);
+  return platform === 'instagram' || platform === 'tiktok' || platform === 'facebook' || platform === 'youtube'
+    ? platform
+    : null;
+}
+
+function fetchSocialPost(platform: SocialPostPlatform, url: string): Promise<PlatformMeta> {
+  switch (platform) {
+    case 'instagram':
+      // A profile link has no post to read, so nothing is asked for.
+      return extractInstagramId(url) ? fetchInstagramMeta(url) : Promise.resolve(EMPTY_PLATFORM_META);
+    case 'youtube': {
+      const videoId = extractYouTubeId(url);
+      return videoId ? fetchYouTubeMeta(videoId) : Promise.resolve(EMPTY_PLATFORM_META);
+    }
+    case 'tiktok':
+      return fetchTikTokMeta(url);
+    case 'facebook':
+      return fetchFacebookMeta(url);
+  }
+}
+
+function hasSomethingToRead(meta: PlatformMeta): boolean {
+  return Boolean(
+    meta.description?.trim() || meta.captions?.trim() || meta.videoUrl || meta.slideUrls?.length ||
+      meta.topComments.length,
+  );
+}
 
 function isLinkInBio(url: string): boolean {
   const host = safeHost(url)?.replace(/^www\./, '');

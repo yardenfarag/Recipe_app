@@ -12,6 +12,9 @@ export function readAiLabel(value: unknown): AiLabel | null {
   return value === 'youtube' || value === 'instagram' || value === 'tiktok' ? value : null;
 }
 
+/** Where a pin's link can lead to a post, which has its own reader. */
+export type SocialPostPlatform = 'instagram' | 'tiktok' | 'facebook' | 'youtube';
+
 export interface PlatformMeta {
   description?: string;
   /** Page or video title when the platform provides one. */
@@ -45,8 +48,11 @@ export interface PlatformMeta {
   /**
    * Set when the meta was read from another kind of source than the link's platform: a Pinterest pin
    * that links to a recipe site comes back as that web page, and the ladder then runs as `web` (PIN-70).
+   * A pin with no video that links to a social post comes back as that post.
    */
-  readAs?: 'web';
+  readAs?: 'web' | SocialPostPlatform;
+  /** The social post's own link when `readAs` names its platform; the ladder's `sourceUrl`. */
+  readUrl?: string;
 }
 
 export const EMPTY_PLATFORM_META: PlatformMeta = { topComments: [] };
