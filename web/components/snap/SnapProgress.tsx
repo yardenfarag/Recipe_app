@@ -5,15 +5,21 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  guessStatusLines,
+  importSteps,
+  NO_STAGE,
+  nextStageMark,
   snapEtaAt,
   snapEtaText,
-  snapProgressAt,
   snapStatusKeyAt,
-  snapStatusLines,
   snapTimingKind,
+  stageProgressAt,
+  type ImportStage,
+  type ImportStep,
   type SnapStatusLine,
   type SnapTimingKind,
 } from "@shared/lib/snapProgress";
+import type { ImportProgress } from "@shared/lib/supabase/extractRecipe";
 
 import { CookieMark } from "@/components/CookieMark";
 import { Tile } from "@/components/ui/Tile";
@@ -25,6 +31,9 @@ export const TICK_MS = 250;
 
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+/** The most ingredients shown before the recipe opens, so the tile doesn't jump. */
+const DRAFT_SHOWN = 12;
 
 /** What is being read (the link, the PDF's name): a block inside the tile. */
 const sourceLine = "flex max-w-full items-center gap-2 rounded-2xl bg-element px-4 py-2.5 text-sm text-muted";
@@ -44,19 +53,28 @@ function useElapsedSeconds(startedAt?: number): number {
 }
 
 /**
- * While Pinch reads the link or photo: a ring filling around the cookie, a line saying what it is doing, the time
- * left, and what it is reading. Nothing reports real progress, so the ring and the countdown follow how long this
- * kind of source usually takes (shared/lib/snapProgress.ts). `finished` fills the ring while the result opens.
+ * While Pinch reads the link or photo: a ring filling around the cookie, its steps ticked off one by one, the time
+ * left, and what it is reading. The ring and the steps follow `progress`, the stages the import reports (PIN-200).
+ * Guess the recipe reports none: it has one line at a time, which follows how long a guess usually takes, as the
+ * countdown always does (shared/lib/snapProgress.ts). `finished` fills the ring while the result opens.
  */
-export function SnapProgress({ job, finished = false }: { job: SnapJob; finished?: boolean }) {
+export function SnapProgress({ job, finished = false, progress }: { job: SnapJob; finished?: boolean; progress?: ImportProgress | null }) {
   const url = job.source.type === "url" ? job.source.url : null;
   const pdf = job.source.type === "pdf";
   const kind = snapTimingKind(job.intent, url, pdf);
-  const lines = useMemo(() => snapStatusLines(job.intent, url, pdf), [job.intent, url, pdf]);
+  const lines = useMemo(() => guessStatusLines(url), [url]);
+  const stage = progress?.stage ?? null;
 
   return (
-    <ProgressWait kind={kind} lines={lines} finished={finished}>
-      {job.source.type === "photo" ? (
+    <ProgressWait
+      kind={kind}
+      lines={lines}
+      finished={finished}
+      steps={job.intent === "extract" ? { stage, list: importSteps(stage, url, pdf, finished) } : undefined}
+    >
+      {progress?.draft ? (
+        <DraftPreview draft={progress.draft} />
+      ) : job.source.type === "photo" ? (
         // eslint-disable-next-line @next/next/no-img-element -- a local photo, already shrunk
         <img
           src={`data:${job.source.mimeType};base64,${job.source.base64}`}
@@ -80,6 +98,69 @@ export function SnapProgress({ job, finished = false }: { job: SnapJob; finished
   );
 }
 
+/** The recipe's title and ingredients, shown while the last checks run. In the recipe's own language and direction. */
+function DraftPreview({ draft }: { draft: NonNullable<ImportProgress["draft"]> }) {
+  return (
+    <div className="grid w-full max-w-md justify-items-center gap-3">
+      <p dir="auto" className="animate-fade-in font-display text-lg font-bold text-balance text-text">
+        {draft.title}
+      </p>
+      <ul className="flex flex-wrap justify-center gap-2">
+        {draft.ingredients.slice(0, DRAFT_SHOWN).map((name, index) => (
+          <li
+            key={`${index}-${name}`}
+            dir="auto"
+            className="max-w-full animate-fade-in truncate rounded-full bg-element px-3 py-1.5 text-sm text-text"
+            style={{ animationDelay: `${Math.min(index * 60, 700)}ms`, animationFillMode: "backwards" }}
+          >
+            {name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The check of a step that was just done. It pops, draws itself and sends out one ring (globals.css, `step-*`). */
+function StepTick() {
+  return (
+    <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+      <span className="step-ripple absolute inset-0 rounded-full bg-primary" />
+      <span className="step-pop relative grid h-6 w-6 place-items-center rounded-full bg-primary text-on-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+          <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} strokeDasharray="1" className="step-draw" />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
+/** The steps of an import: done ones ticked, the one under way in bold. Read out through the status line instead. */
+function StepList({ steps }: { steps: ImportStep[] }) {
+  const { t } = useTranslation();
+  return (
+    <ol aria-hidden className="mx-auto mb-2 grid gap-3 text-start">
+      {steps.map(({ key, state }) => (
+        <li key={key} data-state={state} className="flex items-center gap-3">
+          {state === "done" ? (
+            <StepTick />
+          ) : (
+            <span
+              className={cn(
+                "grid h-6 w-6 shrink-0 place-items-center rounded-full border-2",
+                state === "now" ? "border-primary" : "border-border",
+              )}
+            >
+              {state === "now" ? <span className="h-2 w-2 rounded-full bg-primary motion-safe:animate-pulse" /> : null}
+            </span>
+          )}
+          <span className={cn("text-base", state === "now" ? "font-semibold text-text" : "text-muted")}>{t(key)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /**
  * The Snap wait itself, for any AI job timed in shared/lib/snapProgress.ts: the ring around the cookie, the status
  * line and the time left, with `children` underneath (what is being read, a hint). Used by Snap and by Remix
@@ -90,6 +171,7 @@ export function ProgressWait({
   lines,
   startedAt,
   finished = false,
+  steps,
   children,
   className,
 }: {
@@ -97,15 +179,23 @@ export function ProgressWait({
   lines: SnapStatusLine[];
   startedAt?: number;
   finished?: boolean;
+  /** The stage the job reports and its steps, shown instead of the lines. Left out, the wait follows the estimate. */
+  steps?: { stage: ImportStage | null; list: ImportStep[] };
   children?: ReactNode;
   className?: string;
 }) {
   const { t } = useTranslation();
   const elapsed = useElapsedSeconds(startedAt);
 
-  const progress = finished ? 1 : snapProgressAt(kind, elapsed);
-  const line = t(snapStatusKeyAt(lines, progress));
-  const eta = finished ? "" : snapEtaText(snapEtaAt(kind, elapsed), t);
+  const [mark, setMark] = useState(NO_STAGE);
+  const stage = steps?.stage;
+  if (stage && stage !== mark.stage) setMark(nextStageMark(kind, mark, stage, elapsed));
+
+  const progress = finished ? 1 : stageProgressAt(kind, mark, elapsed);
+  const line = t(steps ? (steps.list.find((step) => step.state === "now") ?? steps.list[steps.list.length - 1]).key : snapStatusKeyAt(lines, progress));
+  const eta = finished
+    ? ""
+    : snapEtaText(stage === "finishing" ? { kind: "fewSecondsLeft" } : snapEtaAt(kind, elapsed), t);
 
   return (
     <Tile
@@ -142,8 +232,13 @@ export function ProgressWait({
       </div>
 
       <div className="grid gap-1.5">
-        {/* The lines go in order and never loop, so each one is read out once. */}
-        <p role="status" aria-live="polite" className="font-display text-xl font-bold text-balance text-text md:text-[26px] md:leading-tight">
+        {steps ? <StepList steps={steps.list} /> : null}
+        {/* The lines go in order and never loop, so each one is read out once. With steps, only screen readers need it. */}
+        <p
+          role="status"
+          aria-live="polite"
+          className={steps ? "sr-only" : "font-display text-xl font-bold text-balance text-text md:text-[26px] md:leading-tight"}
+        >
           <span key={line} className="inline-block animate-fade-in">
             {line}
           </span>

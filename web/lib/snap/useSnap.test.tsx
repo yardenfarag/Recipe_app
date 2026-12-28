@@ -115,7 +115,7 @@ describe("useSnap", () => {
 
     await act(() => result.current.run({ intent: "extract", source: url }));
 
-    expect(mocks.extractRecipe).toHaveBeenCalledWith(expect.anything(), url.url, { forceExtract: undefined });
+    expect(mocks.extractRecipe).toHaveBeenCalledWith(expect.anything(), url.url, { forceExtract: undefined, onProgress: expect.any(Function) });
     expect(getSnapDraft()?.recipe.title).toBe("Shakshuka");
     expect(mocks.push).toHaveBeenCalledWith("/recipe/preview");
     expect(onSettled).toHaveBeenCalled();
@@ -221,7 +221,7 @@ describe("useSnap", () => {
 
     await act(() => result.current.run({ intent: "extract", source: { type: "pdf", base64: "JVBERi0x", name: "cake.pdf" } }));
 
-    expect(mocks.extractRecipeFromPdf).toHaveBeenCalledWith(expect.anything(), "JVBERi0x");
+    expect(mocks.extractRecipeFromPdf).toHaveBeenCalledWith(expect.anything(), "JVBERi0x", { onProgress: expect.any(Function) });
     expect(mocks.extractRecipeFromImage).not.toHaveBeenCalled();
     expect(mocks.push).toHaveBeenCalledWith("/recipe/preview");
   });

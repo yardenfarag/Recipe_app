@@ -9,8 +9,9 @@ import { Platform } from 'react-native';
 
 import { createTrackedFetch } from '@/lib/network';
 import { isSignedIn } from '@/lib/signedInFlag';
+import { previewFunctions } from '@/lib/supabase/functionUrl';
 import { initSupabaseClient, normalizeSupabaseUrl } from '@shared/lib/supabase/client';
-import { createPreviewFetch, parsePreviewFunctions } from '@shared/lib/supabase/functionPreview';
+import { createPreviewFetch } from '@shared/lib/supabase/functionPreview';
 import { setRemixFetch, type RemixFetch } from '@shared/lib/supabase/transformRecipe';
 
 const supabaseUrl = normalizeSupabaseUrl(process.env.EXPO_PUBLIC_SUPABASE_URL);
@@ -25,9 +26,7 @@ if (!supabaseUrl || !supabaseKey) {
 }
 
 // Dev builds only: production builds always call the real functions.
-const previewFetch = __DEV__
-  ? createPreviewFetch(parsePreviewFunctions(process.env.EXPO_PUBLIC_FUNCTION_PREVIEWS))
-  : undefined;
+const previewFetch = createPreviewFetch(previewFunctions);
 
 export const supabase = initSupabaseClient({
   url: supabaseUrl,

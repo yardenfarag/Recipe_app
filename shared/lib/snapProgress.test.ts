@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  IMPORT_STAGES,
+  NO_STAGE,
   PROGRESS_AT_COUNTDOWN_END,
+  PROGRESS_CEILING,
   SNAP_TIMINGS,
   countdownSeconds,
+  guessStatusLines,
+  importSteps,
+  nextStageMark,
   snapEtaAt,
   snapEtaText,
   snapProgressAt,
   snapStatusKeyAt,
-  snapStatusLines,
   snapTimingKind,
+  stageProgressAt,
   type SnapTimingKind,
 } from './snapProgress';
 
@@ -113,34 +119,66 @@ describe('snapEtaText', () => {
   });
 });
 
-describe('snapStatusLines', () => {
+describe('guessStatusLines', () => {
+  it('names what is being read, goes on in order and keeps the last line', () => {
+    expect(guessStatusLines(null)[0].key).toBe('snap.statusReadingPhoto');
+    expect(guessStatusLines('https://www.seriouseats.com/x')[0].key).toBe('snap.statusReadingPage');
+    const lines = guessStatusLines('https://www.tiktok.com/@a/video/7312345678901234567');
+    expect(snapStatusKeyAt(lines, 0)).toBe('snap.statusReadingVideo');
+    expect(snapStatusKeyAt(lines, 0.3)).toBe('snap.statusFiguringDish');
+    expect(snapStatusKeyAt(lines, 0.97)).toBe('snap.statusWritingHome');
+  });
+});
+
+describe('the ring when the import reports its stages', () => {
+  it('follows the estimate until a stage is reported', () => {
+    expect(stageProgressAt('tiktok', NO_STAGE, 6)).toBe(snapProgressAt('tiktok', 6));
+  });
+
+  it('never goes back and never fills, whatever the timing', () => {
+    for (const kind of KINDS) {
+      for (const gap of [0.2, 3, 40]) {
+        let mark = NO_STAGE;
+        let last = 0;
+        let now = 0;
+        for (const stage of IMPORT_STAGES) {
+          now += gap;
+          mark = nextStageMark(kind, mark, stage, now);
+          for (const after of [0, gap / 2, gap]) {
+            const progress = stageProgressAt(kind, mark, now + after);
+            expect(progress).toBeGreaterThanOrEqual(last);
+            expect(progress).toBeLessThanOrEqual(PROGRESS_CEILING);
+            last = progress;
+          }
+        }
+      }
+    }
+  });
+
+  it('waits at the end of a stage that takes long', () => {
+    const mark = nextStageMark('web', NO_STAGE, 'reading', 0);
+    expect(stageProgressAt('web', mark, 120)).toBeLessThanOrEqual(0.2);
+  });
+});
+
+describe('importSteps', () => {
+  const states = (...args: Parameters<typeof importSteps>) => importSteps(...args).map((step) => step.state);
+
   it('names what is being read', () => {
-    expect(snapStatusLines('extract', null)[0].key).toBe('snap.statusReadingPhoto');
-    expect(snapStatusLines('extract', null, true)[0].key).toBe('snap.statusReadingPdf');
-    expect(snapStatusLines('extract', 'https://www.seriouseats.com/x')[0].key).toBe('snap.statusReadingPage');
-    expect(snapStatusLines('extract', 'https://www.tiktok.com/@a/video/7312345678901234567')[0].key).toBe(
-      'snap.statusReadingVideo',
-    );
-    expect(snapStatusLines('invent', 'https://www.tiktok.com/@a/video/7312345678901234567')[0].key).toBe(
-      'snap.statusReadingVideo',
-    );
+    const first = (url: string | null, pdf = false) => importSteps('reading', url, pdf)[0].key;
+    expect(first('https://www.tiktok.com/@cook/video/7312345678901234567')).toBe('snap.stepReadingPost');
+    expect(first('https://www.seriouseats.com/x')).toBe('snap.stepReadingPage');
+    expect(first(null)).toBe('snap.stepReadingPhoto');
+    expect(first(null, true)).toBe('snap.stepReadingPdf');
   });
 
-  it('goes through the lines in order and keeps the last one', () => {
-    const lines = snapStatusLines('extract', 'https://www.seriouseats.com/x');
-    expect(snapStatusKeyAt(lines, 0)).toBe('snap.statusReadingPage');
-    expect(snapStatusKeyAt(lines, 0.3)).toBe('snap.statusIngredients');
-    expect(snapStatusKeyAt(lines, 0.6)).toBe('snap.statusWritingSteps');
-    expect(snapStatusKeyAt(lines, 0.85)).toBe('snap.statusAlmost');
-    expect(snapStatusKeyAt(lines, 0.97)).toBe('snap.statusAlmost');
-  });
-
-  it('has three lines for Guess the recipe', () => {
-    const lines = snapStatusLines('invent', null);
-    expect(lines.map((line) => line.key)).toEqual([
-      'snap.statusReadingPhoto',
-      'snap.statusFiguringDish',
-      'snap.statusWritingHome',
-    ]);
+  it('ticks a step only once the import is past it', () => {
+    expect(states(null, null)).toEqual(['now', 'next', 'next']);
+    expect(states('reading', null)).toEqual(['now', 'next', 'next']);
+    // The recipe check is part of reading: the cook is not told about it.
+    expect(states('checking', null)).toEqual(['now', 'next', 'next']);
+    expect(states('writing', null)).toEqual(['done', 'now', 'next']);
+    expect(states('finishing', null)).toEqual(['done', 'done', 'now']);
+    expect(states('finishing', null, false, true)).toEqual(['done', 'done', 'done']);
   });
 });

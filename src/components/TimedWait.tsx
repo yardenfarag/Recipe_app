@@ -5,18 +5,23 @@ import Animated, {
   FadeIn,
   FadeInDown,
   FadeOut,
+  interpolate,
   useAnimatedProps,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import {
   countdownSeconds,
+  NO_STAGE,
+  nextStageMark,
   PROGRESS_AT_COUNTDOWN_END,
   PROGRESS_CEILING,
   SNAP_TIMINGS,
@@ -24,6 +29,10 @@ import {
   snapEtaText,
   snapProgressAt,
   snapStatusKeyAt,
+  stageProgressAt,
+  stageTarget,
+  type ImportStage,
+  type ImportStep,
   type SnapStatusLine,
   type SnapTimingKind,
 } from '@shared/lib/snapProgress';
@@ -40,13 +49,23 @@ const RING_SIZE = 168;
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
+const STEP_SIZE = 24;
+/** Longer than the check's line, which is about 20 units. */
+const CHECK_LENGTH = 22;
+
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 type TimedWaitProps = {
   /** Which timing the ring and the countdown follow (shared/lib/snapProgress.ts). */
   kind: SnapTimingKind;
   /** What Pinch says it is doing, in order; the last one stays. */
   lines: SnapStatusLine[];
+  /**
+   * The stage the job reports and its steps, shown instead of the lines (PIN-200). Left out, the wait follows the
+   * estimate.
+   */
+  steps?: { stage: ImportStage | null; list: ImportStep[] };
   /**
    * When the wait began (ms since the epoch). Leave it out to start when this mounts, as a Snap does; a remix the
    * cook left and came back to passes its own start, so the ring carries on where it was (PIN-204).
@@ -60,21 +79,25 @@ type TimedWaitProps = {
 
 /**
  * The wait on one flat tile (Night Market, PIN-177; the web's SnapProgress): a ring in the brand colour filling around
- * the cookie, a line in Space Grotesk saying what Pinch is doing, and the time left. Nothing reports real progress,
- * so the ring and the countdown follow how long this kind of job usually takes. Used by the Snap wait and the remix
- * wait.
+ * the cookie, what Pinch is doing (a line, or steps ticked off one by one), and the time left. The ring follows the stages the job
+ * reports (`steps`), or else how long this kind of job usually takes, as the countdown always does. Used by the Snap
+ * wait and the remix wait.
  */
-export function TimedWait({ kind, lines, startedAt, style, children }: TimedWaitProps) {
+export function TimedWait({ kind, lines, steps, startedAt, style, children }: TimedWaitProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const [reduceMotion, setReduceMotion] = useState(false);
   const [started] = useState(() => startedAt ?? Date.now());
   const [elapsed, setElapsed] = useState(() => Math.max(0, (Date.now() - started) / 1000));
 
-  const progress = snapProgressAt(kind, elapsed);
-  const lineKey = snapStatusKeyAt(lines, progress);
+  const [mark, setMark] = useState(NO_STAGE);
+  const stage = steps?.stage;
+  if (stage && stage !== mark.stage) setMark(nextStageMark(kind, mark, stage, elapsed));
+
+  const progress = stageProgressAt(kind, mark, elapsed);
+  const lineKey = steps?.list.find((step) => step.state === 'now')?.key ?? snapStatusKeyAt(lines, progress);
   const currentLine = t(lineKey);
-  const eta = snapEtaText(snapEtaAt(kind, elapsed), t);
+  const eta = snapEtaText(stage === 'finishing' ? { kind: 'fewSecondsLeft' } : snapEtaAt(kind, elapsed), t);
 
   const fill = useSharedValue(progress);
   const breath = useSharedValue(0);
@@ -99,6 +122,15 @@ export function TimedWait({ kind, lines, startedAt, style, children }: TimedWait
   // The ring is one animation on the UI thread, set once per wait: to the end of the countdown, then a slow creep. It
   // used to step every JS tick, and froze whenever React Native's timers stalled (iOS, 4 Dec 2026, PIN-204).
   useEffect(() => {
+    if (mark.stage !== null) {
+      // On to this stage's part of the ring, then easing towards its end and waiting there.
+      const { to, seconds } = stageTarget(kind, mark.stage);
+      fill.value = withSequence(
+        withTiming(mark.from, { duration: 250 }),
+        withTiming(Math.max(mark.from, to), { duration: seconds * 4000, easing: Easing.out(Easing.exp) }),
+      );
+      return;
+    }
     const elapsedNow = Math.max(0, (Date.now() - started) / 1000);
     const remainingMs = (countdownSeconds(kind) - elapsedNow) * 1000;
     const { usual, slow } = SNAP_TIMINGS[kind];
@@ -111,7 +143,7 @@ export function TimedWait({ kind, lines, startedAt, style, children }: TimedWait
             creep,
           )
         : creep;
-  }, [fill, kind, started]);
+  }, [fill, kind, mark, started]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -177,15 +209,19 @@ export function TimedWait({ kind, lines, startedAt, style, children }: TimedWait
       </View>
 
       <View style={{ alignSelf: 'stretch', gap: 6 }}>
-        <Animated.View
-          key={lineKey}
-          entering={reduceMotion ? FadeIn.duration(160) : FadeInDown.springify().damping(18)}
-          exiting={FadeOut.duration(160)}
-        >
-          <Text variant="h2" align="center">
-            {currentLine}
-          </Text>
-        </Animated.View>
+        {steps ? (
+          <StepList steps={steps.list} />
+        ) : (
+          <Animated.View
+            key={lineKey}
+            entering={reduceMotion ? FadeIn.duration(160) : FadeInDown.springify().damping(18)}
+            exiting={FadeOut.duration(160)}
+          >
+            <Text variant="h2" align="center">
+              {currentLine}
+            </Text>
+          </Animated.View>
+        )}
         <Text
           variant="bodySmall"
           tone="muted"
@@ -198,5 +234,97 @@ export function TimedWait({ kind, lines, startedAt, style, children }: TimedWait
 
       {children}
     </Tile>
+  );
+}
+
+/**
+ * The check of a step that was just done: the circle pops, the check draws itself and one ring spreads out. The same
+ * timing as the web's (`step-*` in web/app/globals.css). With reduced motion it is simply there.
+ */
+function StepTick() {
+  const { colors } = useThemePreference();
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(reduceMotion ? 1 : 0.4);
+  const drawn = useSharedValue(reduceMotion ? 1 : 0);
+  const ripple = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const out = Easing.out(Easing.quad);
+    scale.value = withSequence(
+      withTiming(1.22, { duration: 205, easing: out }),
+      withTiming(0.95, { duration: 125, easing: out }),
+      withTiming(1, { duration: 130, easing: out }),
+    );
+    drawn.value = withDelay(140, withTiming(1, { duration: 260, easing: out }));
+    ripple.value = withDelay(90, withTiming(1, { duration: 620, easing: out }));
+  }, [drawn, reduceMotion, ripple, scale]);
+
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const rippleStyle = useAnimatedStyle(() => ({
+    opacity: ripple.value === 0 ? 0 : interpolate(ripple.value, [0, 1], [0.45, 0]),
+    transform: [{ scale: interpolate(ripple.value, [0, 1], [1, 2.1]) }],
+  }));
+  const checkProps = useAnimatedProps(() => ({ strokeDashoffset: CHECK_LENGTH * (1 - drawn.value) }));
+  const circle = { width: STEP_SIZE, height: STEP_SIZE, borderRadius: STEP_SIZE / 2, backgroundColor: colors.primary };
+
+  return (
+    <View style={{ width: STEP_SIZE, height: STEP_SIZE }}>
+      <Animated.View style={[circle, { position: 'absolute' }, rippleStyle]} />
+      <Animated.View style={[circle, { alignItems: 'center', justifyContent: 'center' }, popStyle]}>
+        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+          <AnimatedPath
+            d="M5 12.5l4.5 4.5L19 7.5"
+            stroke={colors.onPrimary}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={`${CHECK_LENGTH} ${CHECK_LENGTH}`}
+            animatedProps={checkProps}
+          />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** The steps of an import: done ones ticked, the one under way in bold. The tile's label says it to screen readers. */
+function StepList({ steps }: { steps: ImportStep[] }) {
+  const { t } = useTranslation();
+  const { colors } = useThemePreference();
+  return (
+    <View style={{ alignSelf: 'center', maxWidth: '100%', gap: 12, marginBottom: 8 }}>
+      {steps.map(({ key, state }) => (
+        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {state === 'done' ? (
+            <StepTick />
+          ) : (
+            <View
+              style={{
+                width: STEP_SIZE,
+                height: STEP_SIZE,
+                borderRadius: STEP_SIZE / 2,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 2,
+                borderColor: state === 'now' ? colors.primary : colors.border,
+              }}
+            >
+              {state === 'now' ? (
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
+              ) : null}
+            </View>
+          )}
+          <Text
+            variant="body"
+            weight={state === 'now' ? 'semibold' : undefined}
+            tone={state === 'now' ? undefined : 'muted'}
+            style={{ flexShrink: 1 }}
+          >
+            {t(key)}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }

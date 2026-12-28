@@ -62,7 +62,7 @@ export function SnapScreen() {
   const userId = user?.id ?? null;
   const { quota, refresh } = useCreditBalance();
   const snap = useSnap({ onSettled: () => void refresh() });
-  const { job, finished, banner, setBanner, run } = snap;
+  const { job, finished, progress, banner, setBanner, run } = snap;
   const [intent, setIntent] = useState<SnapIntent>("extract");
   /** Snap's third mode, Ask Pinch (PIN-65): its own panel instead of the link and the photo. */
   const [asking, setAsking] = useState(false);
@@ -324,7 +324,7 @@ export function SnapScreen() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           {job ? (
-            <SnapProgress job={job} finished={finished} />
+            <SnapProgress job={job} finished={finished} progress={progress} />
           ) : (
             <>
               <div>

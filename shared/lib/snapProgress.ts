@@ -1,9 +1,10 @@
 import { detectPlatform } from './platformUrls';
 
 /**
- * The Snap wait: a progress ring and a countdown, both driven by elapsed time. The Edge Functions answer once, at
- * the end, so nothing reports real progress; instead each kind of source counts down from how long it usually
- * takes, measured from `ai_usage_events.duration_ms`.
+ * The Snap wait: a progress ring, what Pinch is doing and a countdown. A link, photo or PDF import says which stage it
+ * is in (PIN-200), and the ring and a list of steps follow that. Everything else answers once, at the end, so the ring follows how
+ * long that kind of job usually takes, measured from `ai_usage_events.duration_ms`. The countdown is always that
+ * estimate.
  */
 
 export type SnapTimingKind =
@@ -125,33 +126,82 @@ export function snapEtaText(eta: SnapEta, t: Translate): string {
   }
 }
 
-export type SnapStatusLine = { key: string; from: number };
+/** Where an import says it is (supabase/functions/_shared/extraction/importStream.ts). In this order. */
+export const IMPORT_STAGES = ['reading', 'checking', 'writing', 'finishing'] as const;
+export type ImportStage = (typeof IMPORT_STAGES)[number];
 
-/** What Pinch says it is doing, and the progress at which each line starts. A photo or a PDF has no link. */
-export function snapStatusLines(
-  intent: 'extract' | 'invent',
+/** The part of the ring each stage has, and about how many seconds it takes to fill most of that part. */
+const STAGE_RING: Record<ImportStage, { from: number; to: number; seconds: (kind: SnapTimingKind) => number }> = {
+  reading: { from: 0, to: 0.2, seconds: () => 3 },
+  checking: { from: 0.2, to: 0.35, seconds: () => 2 },
+  writing: { from: 0.35, to: 0.85, seconds: (kind) => SNAP_TIMINGS[kind].usual / 2 },
+  finishing: { from: 0.85, to: PROGRESS_CEILING, seconds: () => 3 },
+};
+
+/** The stage an import is in, when it got there and how full the ring was then. `stage` null: nothing heard yet. */
+export type StageMark = { stage: ImportStage | null; at: number; from: number };
+
+export const NO_STAGE: StageMark = { stage: null, at: 0, from: 0 };
+
+/** How full the ring is. Within a stage it eases towards that stage's end and waits there, however long it takes. */
+export function stageProgressAt(kind: SnapTimingKind, mark: StageMark, elapsedSeconds: number): number {
+  if (mark.stage === null) return snapProgressAt(kind, elapsedSeconds);
+  const { to, seconds } = STAGE_RING[mark.stage];
+  if (mark.from >= to) return mark.from;
+  const t = Math.max(0, elapsedSeconds - mark.at);
+  return mark.from + (to - mark.from) * (1 - Math.exp(-t / seconds(kind)));
+}
+
+/** The import moved on to `stage`: the ring goes to where that stage starts, and never back. */
+export function nextStageMark(kind: SnapTimingKind, mark: StageMark, stage: ImportStage, elapsedSeconds: number): StageMark {
+  const now = stageProgressAt(kind, mark, elapsedSeconds);
+  return { stage, at: elapsedSeconds, from: Math.min(PROGRESS_CEILING, Math.max(now, STAGE_RING[stage].from)) };
+}
+
+/** Where the ring is heading in this stage, and the seconds that takes, for a ring that animates by itself. */
+export function stageTarget(kind: SnapTimingKind, stage: ImportStage): { to: number; seconds: number } {
+  return { to: STAGE_RING[stage].to, seconds: STAGE_RING[stage].seconds(kind) };
+}
+
+export type ImportStep = { key: string; state: 'done' | 'now' | 'next' };
+
+/**
+ * The import as the cook sees it: three steps, ticked off as they are done. Checking that it is a recipe is part of the
+ * first one: it is our worry, and saying it sounds like doubt. `null` is before the import said anything.
+ */
+export function importSteps(
+  stage: ImportStage | null | undefined,
   url: string | null | undefined,
   pdf = false,
-): SnapStatusLine[] {
+  finished = false,
+): ImportStep[] {
   const reading = pdf
-    ? 'snap.statusReadingPdf'
+    ? 'snap.stepReadingPdf'
     : !url
+      ? 'snap.stepReadingPhoto'
+      : detectPlatform(url) === 'web'
+        ? 'snap.stepReadingPage'
+        : 'snap.stepReadingPost';
+  const now = finished ? 3 : stage === 'finishing' ? 2 : stage === 'writing' ? 1 : 0;
+  return [reading, 'snap.stepWriting', 'snap.stepFinishing'].map((key, index) => ({
+    key,
+    state: index < now ? 'done' : index === now ? 'now' : 'next',
+  }));
+}
+
+export type SnapStatusLine = { key: string; from: number };
+
+/** What Pinch says during Guess the recipe, and the progress at which each line starts. A photo has no link. */
+export function guessStatusLines(url: string | null | undefined): SnapStatusLine[] {
+  const reading = !url
     ? 'snap.statusReadingPhoto'
     : detectPlatform(url) === 'web'
       ? 'snap.statusReadingPage'
       : 'snap.statusReadingVideo';
-  if (intent === 'invent') {
-    return [
-      { key: reading, from: 0 },
-      { key: 'snap.statusFiguringDish', from: 0.3 },
-      { key: 'snap.statusWritingHome', from: 0.62 },
-    ];
-  }
   return [
     { key: reading, from: 0 },
-    { key: 'snap.statusIngredients', from: 0.3 },
-    { key: 'snap.statusWritingSteps', from: 0.55 },
-    { key: 'snap.statusAlmost', from: 0.8 },
+    { key: 'snap.statusFiguringDish', from: 0.3 },
+    { key: 'snap.statusWritingHome', from: 0.62 },
   ];
 }
 

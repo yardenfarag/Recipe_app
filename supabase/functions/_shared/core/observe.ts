@@ -40,6 +40,25 @@ export interface ObserveDeps {
 
 const requestStore = new AsyncLocalStorage<RequestContext>();
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
+
+/** How a streamed answer ended. Its HTTP status went out with the first byte, so it can't say. */
+export interface StreamOutcome {
+  status: number;
+  code: string | null;
+}
+
+const streamOutcomes = new WeakMap<Response, Promise<StreamOutcome>>();
+
+/**
+ * Marks a streamed response whose outcome is known only at its end (PIN-200): the log line, its status and duration,
+ * and the error report then wait for `outcome` instead of saying 200 when the first byte goes out.
+ */
+export function finishesLater(res: Response, outcome: Promise<StreamOutcome>): Response {
+  streamOutcomes.set(res, outcome);
+  return res;
+}
+
 /** The current request's context (fn, request id, user id), or undefined outside a request. */
 export function currentRequest(): RequestContext | undefined {
   return requestStore.getStore();
@@ -136,15 +155,34 @@ export function createRequestHandler(
         });
       }
 
-      deps.log({
-        fn,
-        request_id: ctx.requestId,
-        user_id: ctx.userId,
-        method: req.method,
-        status: res.status,
-        code,
-        duration_ms: Date.now() - started,
-      });
+      const logEnd = (status: number, endCode: string | null) =>
+        deps.log({
+          fn,
+          request_id: ctx.requestId,
+          user_id: ctx.userId,
+          method: req.method,
+          status,
+          code: endCode,
+          duration_ms: Date.now() - started,
+        });
+
+      const later = streamOutcomes.get(res);
+      if (later) {
+        const ending = later
+          .catch((): StreamOutcome => ({ status: 500, code: 'internal_error' }))
+          .then(async (end) => {
+            if (end.status >= 500 && !ctx.reported) {
+              deps.reportMessage(`${fn} ended ${end.status}${end.code ? ` (${end.code})` : ''}`, ctx);
+              ctx.reported = true;
+            }
+            logEnd(end.status, end.code);
+            if (ctx.reported) await deps.flush().catch(() => {});
+          });
+        if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(ending);
+        return withRequestId(res, ctx.requestId);
+      }
+
+      logEnd(res.status, code);
       // The instance can be frozen right after the response, so reports go out first.
       if (ctx.reported) await deps.flush().catch(() => {});
       return withRequestId(res, ctx.requestId);
