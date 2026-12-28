@@ -5,7 +5,7 @@ import { EMBED_BATCH, embedBatch, embedDeps, type EmbedResult } from '../_shared
 const RUN_BUDGET_MS = 60_000;
 
 /**
- * POST from the cron job (migration 20261228010000_recipe_embeddings: every minute while something is waiting,
+ * POST from the cron job (migration 20261228010000_recipe_embeddings: every minute while something is due,
  * x-email-cron-secret) -> { status: 'ok', scanned, stored, skipped, failed }
  *
  * Makes the search vectors of recipes and Hub cards that were saved or changed (PIN-117, ADR 052). About 0.00004

@@ -15,7 +15,8 @@ Recipes are written from many places: the phone and the web app write to the tab
 **A trigger notices, a job does the work.**
 
 - A trigger on `recipes` and `recipe_cards` puts the row in `embedding_queue` when it is new, or when its title, ingredient names, steps or tags change. Amounts, servings and hearts don't count. If the trigger fails, the save goes through anyway.
-- `embed-recipes` empties the queue, 20 recipes in one call to the model. A cron job calls it every minute while something is waiting.
+- **A recipe waits until nobody has changed it for two minutes**, and every change starts the two minutes again (Yarden's request). Ten edits in a row make one vector, not ten. It also covers our own jobs, which often add tags right after a save.
+- `embed-recipes` empties the queue, 20 recipes in one call to the model. A cron job calls it every minute while something is due.
 - A row that fails is tried again after 10 minutes, then less and less often, up to every two hours.
 - A vector is stored only if the recipe still has the text it was made from.
 
@@ -44,8 +45,9 @@ Locally, with the real model, on all 1,191 public Hub recipes and nine test ones
 
 ## Consequences
 
-- A new recipe can be searched by meaning about a minute after it is saved. A feature that shows results has to accept that.
+- A new recipe can be searched by meaning two to three minutes after its last change. A feature that shows results has to accept that.
 - Translations get no vector of their own. The model finds a recipe across languages (ADR 051), and a translation is the same dish.
 - Hidden Hub cards have vectors too. The search has to leave them out.
 - Changing the model, the length or the text means a new name (`RECIPE_EMBEDDING_NAME`), a new index for the Hub, and a backfill.
 - A query on the Hub has to repeat the model's name and the cast to `vector(1024)`, or the index isn't used. PIN-118 should put that in one SQL function.
+- Searching costs a request too: each search text is turned into a vector. The search box must wait until the cook stops typing, as the Hub's does today (250 ms), before it asks. That is part of PIN-118; nothing calls the model while typing yet.

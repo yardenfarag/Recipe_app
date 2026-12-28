@@ -213,7 +213,7 @@ doesn't say. Imports fill it. Recipes from before that are read from their title
 
 `recipe_embeddings` (Library) and `recipe_card_embeddings` (Hub) hold one vector per recipe, for search by meaning
 (PIN-117, ADR 051 and 052). A new or changed recipe goes into `embedding_queue` by a trigger, and `embed-recipes` makes
-its vector within about a minute. If `embedding_queue` keeps growing, look at that function's logs.
+its vector once nobody has changed the recipe for two minutes. If `embedding_queue` keeps growing, look at that function's logs.
 
 Recipes from before PIN-117 are filled by the admin-only `backfill-embeddings` function, 100 at a time. It costs about
 $0.04 for 1,000 recipes.

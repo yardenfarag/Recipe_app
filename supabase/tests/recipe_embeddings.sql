@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(27);
 
 -- PIN-117: search vectors of recipes and Hub cards, and the queue that keeps them up to date.
 
@@ -21,6 +21,8 @@ create function pg_temp.item(p_id uuid, p_first numeric default 1) returns jsonb
     'text_key', public.recipe_search_key(r.title, r.ingredients, r.instructions, r.tags))
   from public.recipes r where r.id = p_id;
 $$;
+-- The two minutes without a change are over. (now() stands still inside a test.)
+create function pg_temp.settle() returns void language sql as $$ update public.embedding_queue set next_try_at = now(); $$;
 
 -- Saving a recipe, as the app does it.
 set local role authenticated;
@@ -33,7 +35,16 @@ reset role;
 select is((select count(*) from public.embedding_queue where row_id = '20000000-0000-4000-8000-000000001171'),
   1::bigint, 'a saved recipe is queued');
 
+-- It waits until the recipe is left alone.
+select is((select count(*) from public.claim_embedding_queue(20)), 0::bigint, 'but not handed out while it may still be changing');
+update public.embedding_queue set next_try_at = now() + interval '5 seconds', attempts = 3;
+update public.recipes set tags = '{dinner}' where id = '20000000-0000-4000-8000-000000001171';
+select is((select count(*) from public.embedding_queue), 1::bigint, 'another change doesn''t queue it twice');
+select ok((select next_try_at = now() + interval '2 minutes' and attempts = 0 from public.embedding_queue),
+  'and starts the wait again');
+
 -- The function takes it, and stores its vector.
+select pg_temp.settle();
 create temp table claimed as select * from public.claim_embedding_queue(20);
 select is((select title from claimed), 'Lentil soup', 'the queue hands out the recipe');
 select is((select count(*) from public.claim_embedding_queue(20)), 0::bigint, 'and holds it, so two runs don''t both do it');
@@ -64,6 +75,7 @@ select is(public.save_recipe_embeddings('voyage-4-large:1024:v1', (select jsonb_
 select is((select count(*) from public.embedding_queue), 1::bigint, 'and the recipe stays queued');
 
 -- A failed try waits longer each time.
+select pg_temp.settle();
 update public.embedding_queue set attempts = 4;
 select public.claim_embedding_queue(20);
 select ok((select next_try_at > now() + interval '45 minutes' and attempts = 5 from public.embedding_queue),
@@ -79,6 +91,7 @@ select is((select count(*) from public.recipe_embeddings), 2::bigint, 'a second 
 insert into public.recipe_cards (id, canonical_key, canonical_url, title, platform, original_url, ingredients, instructions)
 values ('30000000-0000-4000-8000-000000001171', 'embed-test', 'https://example.com/embed-test', 'Hub soup', 'web', 'https://example.com/embed-test',
   '[{"name":"carrot","quantity":1,"unit":""}]', '[{"step":1,"text":"Boil"}]');
+select pg_temp.settle();
 select is((select source from public.claim_embedding_queue(20)), 'recipe_cards', 'a new Hub card is queued too');
 select is(public.save_recipe_embeddings('voyage-4-large:1024:v1', (
     select jsonb_build_array(jsonb_build_object('source', 'recipe_cards', 'id', c.id, 'embedding', pg_temp.vec(1),

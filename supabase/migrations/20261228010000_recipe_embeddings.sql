@@ -6,7 +6,8 @@
 --   * A trigger on recipes and recipe_cards puts a row in embedding_queue when it is saved, or when its title,
 --     ingredient names, steps or tags change, whoever saved it: a phone, the web app or a function. It never fails
 --     a save.
---   * The embed-recipes function empties the queue; a job calls it every minute while something is waiting.
+--   * A recipe waits until nobody has changed it for two minutes, so ten edits in a row make one vector, not ten.
+--   * The embed-recipes function empties the queue; a job calls it every minute while something is due.
 --   * Recipes from before this migration are NOT queued. The admin-only backfill-embeddings function fills them.
 --
 -- Expand only.
@@ -66,7 +67,7 @@ create table if not exists public.embedding_queue (
   source text not null check (source in ('recipes', 'recipe_cards')),
   row_id uuid not null,
   attempts integer not null default 0,
-  -- Not before this time: a claimed row comes back by itself if the run dies.
+  -- Not before this time. Every change moves it, and a claimed row comes back by itself if the run dies.
   next_try_at timestamptz not null default now(),
   primary key (source, row_id)
 );
@@ -107,9 +108,10 @@ begin
     = public.recipe_search_key(old.title, old.ingredients, old.instructions, old.tags) then
     return null;
   end if;
-  insert into public.embedding_queue as waiting (source, row_id)
-  values (tg_table_name, new.id)
-  on conflict (source, row_id) do update set attempts = 0, next_try_at = now();
+  -- The debounce: every change starts the two minutes again.
+  insert into public.embedding_queue as waiting (source, row_id, next_try_at)
+  values (tg_table_name, new.id, now() + interval '2 minutes')
+  on conflict (source, row_id) do update set attempts = 0, next_try_at = excluded.next_try_at;
   return null;
 exception when others then
   -- A search vector is never worth a lost recipe. The backfill finds what was missed.
