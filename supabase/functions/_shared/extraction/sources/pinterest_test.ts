@@ -302,3 +302,89 @@ Deno.test('a pin that links to a list of links is read itself', async () => {
     assertEquals(meta.title, "Ang's Creamy Tortellini Soup", link);
   }
 });
+
+// --- Pins that link to a social post --------------------------------------------------------------
+
+const PIN_LINK = 'https://pinchofyum.com/tortellini-soup?tp_image_id=57973';
+const REEL = 'https://www.instagram.com/reel/DWIClH7ifVU/';
+const noWebRead = () => Promise.reject(new Error('the web reader must not be asked'));
+
+// 28 Dec 2026: Instagram's empty page counted as read, and replaced the pin's own caption and video.
+Deno.test('a video pin that links to a reel is read itself', async () => {
+  const pinId = '521713938098528836';
+  const html = `${VIDEO_PIN}<meta property="og:see_also" content="${REEL}">`;
+  assertEquals(parsePinterestPage(html, pinId)!.link, REEL);
+  let postReads = 0;
+  const meta = await fetchPinterestMeta(`https://www.pinterest.com/pin/${pinId}/`, {}, {
+    fetchPage: () => Promise.resolve(html),
+    fetchCaptions: () => Promise.resolve(null),
+    readWebPage: noWebRead,
+    readSocialPost: () => {
+      postReads++;
+      return Promise.resolve({ topComments: [] });
+    },
+  });
+  assertEquals(postReads, 0);
+  assertEquals(meta.readAs, undefined);
+  assert(meta.videoUrl!.includes('pinimg.com'));
+  assert(meta.description);
+});
+
+Deno.test('a picture pin that links to a social post is read as that post, and stays the pin', async () => {
+  const links = [
+    ['instagram', REEL],
+    ['tiktok', 'https://www.tiktok.com/@cook/video/7705162514413210886'],
+    ['facebook', 'https://www.facebook.com/reel/123456'],
+    ['youtube', 'https://youtu.be/dQw4w9WgXcQ'],
+  ];
+  for (const [platform, link] of links) {
+    const asked: string[][] = [];
+    const meta = await fetchPinterestMeta('https://www.pinterest.com/pin/452611831329517145/', {}, {
+      fetchPage: () => Promise.resolve(RICH_LINK_PIN.replaceAll(PIN_LINK, link)),
+      readWebPage: noWebRead,
+      readSocialPost: (p, url) => {
+        asked.push([p, url]);
+        return Promise.resolve({
+          topComments: [],
+          description: 'The post caption',
+          videoUrl: 'https://cdn.example/v.mp4',
+          thumbnailUrl: 'https://cdn.example/t.jpg',
+          thumbnailCandidates: ['https://cdn.example/t.jpg'],
+          contentId: 'post-id',
+        });
+      },
+    });
+    assertEquals(asked, [[platform, link]]);
+    assertEquals(meta.readAs as string, platform);
+    assertEquals(meta.readUrl, link);
+    assertEquals(meta.description, 'The post caption');
+    assertEquals(meta.videoUrl, 'https://cdn.example/v.mp4');
+    assertEquals(new URL(meta.thumbnailUrl!).hostname, 'i.pinimg.com');
+    assertEquals(meta.thumbnailCandidates, undefined);
+    assertEquals(meta.contentId, '452611831329517145');
+    assertEquals(meta.canonicalUrl, 'https://www.pinterest.com/pin/452611831329517145/');
+  }
+});
+
+Deno.test('when the linked post fails or says nothing, the pin itself is read', async () => {
+  const answers = [() => Promise.reject(new Error('private post')), () => Promise.resolve({ topComments: [] })];
+  for (const readSocialPost of answers) {
+    const meta = await fetchPinterestMeta('https://www.pinterest.com/pin/452611831329517145/', {}, {
+      fetchPage: () => Promise.resolve(RICH_LINK_PIN.replaceAll(PIN_LINK, REEL)),
+      readWebPage: noWebRead,
+      readSocialPost,
+    });
+    assertEquals(meta.readAs, undefined);
+    assertEquals(meta.readUrl, undefined);
+    assert(meta.description!.includes('Ingredients:'));
+  }
+});
+
+Deno.test('a link to an Instagram profile has no post, so the pin is read without asking for one', async () => {
+  const meta = await fetchPinterestMeta('https://www.pinterest.com/pin/452611831329517145/', {}, {
+    fetchPage: () => Promise.resolve(RICH_LINK_PIN.replaceAll(PIN_LINK, 'https://www.instagram.com/somecook/')),
+    readWebPage: noWebRead,
+  });
+  assertEquals(meta.readAs, undefined);
+  assert(meta.description!.includes('Ingredients:'));
+});
