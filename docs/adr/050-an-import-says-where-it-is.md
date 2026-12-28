@@ -1,6 +1,6 @@
 # ADR 050: An import says where it is
 
-**Status:** Proposed
+**Status:** Accepted (PIN-200)
 **Date:** 2026-12-27
 **Deciders:** Yarden (PIN-200, step 1)
 
@@ -25,7 +25,7 @@ The model's answer is not the end of the wait either: the appliance check, missi
 
 - **Realtime.** Rejected: it needs a table, access rules and a subscription, and its one gain is surviving a dropped connection.
 - **Sending the call again without a stream when it breaks.** Rejected: whether the first one was charged is unknown. It ends as `no_response`, which keeps the request id, as today.
-- **Showing the recipe while the model writes it** (step 2). Not decided. It needs a streaming model client and an answer to what happens to half a recipe when the model is retried.
+- **Showing the recipe while the model writes it** (step 2). Rejected for now (Yarden, 2026-12-28). With step 1 live, a link's title and ingredients come about 1 second before its recipe (0.7 to 1.3 s in five imports), so only photos would gain, about 10 s in the one tried. It needs a streaming model client and an answer to what happens to half a recipe when the model is retried.
 
 ## Consequences
 
