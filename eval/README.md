@@ -49,6 +49,16 @@ deno courses --set=tune             # tune or holdout; --only=he or a slug part;
 
 Scored in code against the hand labels in `cases/courses.json` (no judge). Writes `results/courses.md`. Targets: the answer agrees with the label on 95% of recipes for mains and desserts, 90% for starters and sides. The prompt was written against the `tune` recipes; don't change it to fix a `holdout` miss, or that number stops meaning anything. The recipes are downloaded once from the public Hub into `private/courses.json`. Two runs cost about $0.04. Scorer tests: `npx -y deno test -A --no-lock eval/courses_test.ts`.
 
+## Search (PIN-116, ADR 051)
+
+```bash
+deno search --hybrid --out=search.md                       # 16 embedding models × 3 texts; about a minute, about $0.05
+deno search --only=voyage-4-large --shapes=steps --misses  # one model, and what it gets wrong
+deno search-label                                          # marks the right recipes again, about $0.85. Replaces the labels in git
+```
+
+37 searches in five languages over 150 public Hub recipes, scored in code (recall@10 and MRR) against `cases/search.json`. The recipes are downloaded once from the public Hub into `private/search.json`, and vectors are kept in `private/search-vectors/`, so a rerun is free. Findings: `docs/research/15-search-embeddings.md`. Supabase's own model runs on the computer with `searchGteSmall.mjs`. Scorer tests: `npx -y deno test -A --no-lock eval/searchScore_test.ts`.
+
 ## Nutrition (PIN-80)
 
 ```bash
@@ -176,6 +186,7 @@ Money: the run stops when OpenRouter's balance is under $35 (`--min-balance=<usd
 | `cases/gate.json` | yes | Extract-gate cases: full post, description-only variant, or a hand-written non-recipe caption |
 | `cases/invent.json` | yes | Invent prompts |
 | `cases/appliances.json` | yes | Appliances cases with hand labels (PIN-26) |
+| `cases/search.json` | yes | Searches and the Hub recipes that answer them, by address (PIN-116) |
 | `cases/courses.json` | yes | Hub recipes with hand-labelled courses (PIN-224) |
 | `cases/checks.json` | yes | Recipes with a known mistake and odd but right dishes, by Hub slug (PIN-231) |
 | `cases/translate.json` | yes | Translation cases with hand labels (PIN-53) |
