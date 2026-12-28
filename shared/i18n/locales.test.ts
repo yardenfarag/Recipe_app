@@ -53,6 +53,14 @@ describe('locale contracts', () => {
     expect(unknown).toEqual([]);
   });
 
+  it.each(Object.entries(locales))('%s has no letters of another language’s alphabet', (name, locale) => {
+    // Lookalikes slip in unseen: an Arabic label once ended in two Hebrew letters.
+    const alphabets: Record<string, RegExp> = { he: /\p{Script=Hebrew}/u, ar: /\p{Script=Arabic}/u, ru: /\p{Script=Cyrillic}/u };
+    const others = Object.entries(alphabets).filter(([language]) => language !== name);
+    const mixed = Object.keys(locale).filter((key) => others.some(([, letters]) => letters.test(locale[key])));
+    expect(mixed).toEqual([]);
+  });
+
   it.each(Object.entries(locales))('%s keeps interpolation variables aligned', (name, locale) => {
     const mismatches: string[] = [];
     for (const [key, englishValue] of Object.entries(english)) {
