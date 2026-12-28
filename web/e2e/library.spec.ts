@@ -81,6 +81,52 @@ test("a search with no matches can be cleared, or carried on in the Hub", async 
   await expect(page.getByRole("searchbox").filter({ visible: true })).toHaveValue("zz top");
 });
 
+/** `search-library` answering with these recipes, nearest first. Returns what was asked. */
+async function stubMeaning(page: Page, ids: string[], answer: Record<string, number[]>) {
+  const asked: string[] = [];
+  await page.route("**/functions/v1/search-library", async (route) => {
+    const { query } = route.request().postDataJSON() as { query: string };
+    asked.push(query);
+    const hits = (answer[query] ?? []).map((recipe, place) => ({ id: ids[recipe], score: 0.6 - place * 0.02 }));
+    await route.fulfill({ json: { status: "ok", hits } });
+  });
+  return asked;
+}
+
+test("a longer search also finds recipes by what they mean, once the cook stops typing", async ({ page }) => {
+  const ids = await openLibrary(page);
+  const asked = await stubMeaning(page, ids, { "something fresh and light": [2, 0], "pasta or something like it": [1] });
+  const search = page.getByRole("searchbox", { name: "Snap a recipe or search yours" });
+  await search.pressSequentially("something fresh and light", { delay: 20 });
+  await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page).first()).toContainText("Green Salad");
+  expect(asked).toEqual(["something fresh and light"]);
+
+  // One word that finds something is answered on the page, without asking.
+  await search.fill("pasta");
+  await expect(cards(page)).toHaveCount(1);
+  await page.waitForTimeout(700);
+  expect(asked).toHaveLength(1);
+});
+
+test("a condition is kept in both searches: under 30 minutes, no matter what the meaning finds", async ({ page }) => {
+  const ids = await openLibrary(page);
+  await stubMeaning(page, ids, { "something nice under 30 minutes": [1, 0, 2] });
+  await page.getByRole("searchbox", { name: "Snap a recipe or search yours" }).fill("something nice under 30 minutes");
+  await expect(cards(page)).toHaveCount(2);
+  await expect(card(page, "Chocolate Cake")).toHaveCount(0);
+});
+
+test("when the search by meaning fails, the words still answer", async ({ page }) => {
+  await openLibrary(page);
+  await page.route("**/functions/v1/search-library", (route) => route.fulfill({ status: 429, json: { status: "failed", code: "daily_limit" } }));
+  const search = page.getByRole("searchbox", { name: "Snap a recipe or search yours" });
+  await search.fill("green salad");
+  await expect(cards(page)).toHaveCount(1);
+  await search.fill("purple soup");
+  await expect(page.getByRole("heading", { name: "No “purple soup” in your Library" })).toBeVisible();
+});
+
 test("an empty collection is filled right where it is", async ({ page }) => {
   await openLibrary(page);
   const group = page.getByRole("group", { name: "Favorites and collections" });

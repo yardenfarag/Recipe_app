@@ -319,6 +319,7 @@ const FEATURE_NAMES: Record<string, string> = {
   pieces_backfill: 'Piece count backfill',
   recipe_embeddings: 'Recipe search data',
   recipe_embeddings_backfill: 'Recipe search data backfill',
+  library_search: 'Library search by meaning',
   hub_moderation: 'Hub publishing check',
   hub_publish: 'Hub publish decision',
   recipe_edit_check: 'Edit check',

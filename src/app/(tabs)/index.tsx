@@ -41,6 +41,7 @@ import { useCookMonth } from '@/hooks/useCookMonth';
 import { useCookVerdict } from '@/hooks/useCookVerdict';
 import { useLibraryLayout } from '@/hooks/useLibraryLayout';
 import { useHomeNames } from '@/hooks/useHomeNames';
+import { useMeaningSearch } from '@/hooks/useMeaningSearch';
 import { useRecipes } from '@/hooks/useRecipes';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
@@ -211,10 +212,14 @@ export default function HomeScreen() {
     [home.names],
   );
 
+  // Longer searches are also looked up by meaning; the words' answers show at once and don't wait for it (PIN-118).
+  const meaning = useMeaningSearch(recipes, deferredSearch);
+
   const displayedRecipes = useMemo(() => {
     const filtered = applyQuickFilters(
       filterAndSortRecipes(recipes, {
         searchQuery: deferredSearch,
+        meaning: meaning.hits,
         sort,
         selectedTags,
         recipeIdAllowlist: collectionAllowlist,
@@ -224,7 +229,7 @@ export default function HomeScreen() {
     );
     if (!favoritesOnly) return filtered;
     return filtered.filter((r) => r.is_favorite === true);
-  }, [recipes, deferredSearch, sort, selectedTags, collectionAllowlist, favoritesOnly, quick, isMostlyAtHome]);
+  }, [recipes, deferredSearch, meaning.hits, sort, selectedTags, collectionAllowlist, favoritesOnly, quick, isMostlyAtHome]);
 
   const hasActiveFilters =
     isRecipeLibraryFiltered(deferredSearch, sort, selectedTags, selectedCollectionId) ||
@@ -747,8 +752,8 @@ export default function HomeScreen() {
         }
         ListEmptyComponent={
           hasActiveFilters ? (
-            // The rest of the Library is still on its way, and may have it.
-            loadingMore || (atHomeOn && home.names == null && !home.failed) ? (
+            // The rest of the Library, or of the search, is still on its way, and may have it.
+            loadingMore || meaning.searching || (atHomeOn && home.names == null && !home.failed) ? (
               <RecipeCardsSkeleton columns={numColumns} />
             ) : (
               <View accessibilityLiveRegion="polite">{noResults()}</View>

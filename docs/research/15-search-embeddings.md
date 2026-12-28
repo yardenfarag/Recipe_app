@@ -50,6 +50,8 @@ Each row is the model's best text, and steps unless it says tags.
 - **Hebrew is the weakest language** at 77%, mostly because of the point above.
 - **It always answers.** A vector search returns the ten nearest recipes even when none fit. A search feature needs a cut-off, which this eval does not set.
 
+Two of these were taken up in PIN-118: conditions are read from the text and checked against the labels, and there is a cut-off (ADR 053).
+
 ## How far to trust this
 
 - 37 searches are enough to tell 88% from 69%, not 88% from 86%.

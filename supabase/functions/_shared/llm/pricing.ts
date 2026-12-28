@@ -43,6 +43,11 @@ export const PANTRY_SCAN_DAILY_LIMIT = 25;
 export const CONTENT_GATE_DAILY_LIMIT = 40;
 /** Readings of an Ask Pinch ask per user per day, apart from the photo gate's (ADR 045). */
 export const ASK_READ_DAILY_LIMIT = 40;
+/**
+ * Library searches by meaning per user per UTC day (PIN-118). Free: 300 cost less than a tenth of a cent. It is there
+ * for a script gone wild, not for a cook; past it the app's word search still works.
+ */
+export const LIBRARY_SEARCH_DAILY_LIMIT = 300;
 /** Cheap food-gate classifies per UTC day (guest install). */
 export const GUEST_CONTENT_GATE_DAILY_LIMIT = 12;
 export interface LlmUsageSnapshot {

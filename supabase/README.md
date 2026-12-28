@@ -222,6 +222,9 @@ $0.04 for 1,000 recipes.
 2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`.
 3. The same with `"table": "recipes"` for the Library.
 
+`search-library` (PIN-118, ADR 053) searches a cook's own Library with them. How often it is used is in `ai_usage_daily`
+(`library_search`); only failures get a row in `ai_usage_events`.
+
 ## Limits on free writes
 
 Migration `20261122101000`. Limits for visitors count per address (a keyed hash of it, kept one

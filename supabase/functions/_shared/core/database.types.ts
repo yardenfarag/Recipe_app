@@ -3720,6 +3720,18 @@ export type Database = {
         Args: { p_model: string; p_rows: Json }
         Returns: number
       }
+      search_recipes: {
+        Args: {
+          p_embedding: string
+          p_limit: number
+          p_min_score: number
+          p_model: string
+        }
+        Returns: {
+          recipe_id: string
+          score: number
+        }[]
+      }
       set_household_staples: {
         Args: { p_previous?: string[]; p_staples: string[] }
         Returns: string[]
