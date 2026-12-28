@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
@@ -6,15 +5,18 @@ import Animated, {
   FadeIn,
   FadeInDown,
   FadeOut,
+  interpolate,
   useAnimatedProps,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import {
   countdownSeconds,
@@ -47,7 +49,12 @@ const RING_SIZE = 168;
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
+const STEP_SIZE = 24;
+/** Longer than the check's line, which is about 20 units. */
+const CHECK_LENGTH = 22;
+
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 type TimedWaitProps = {
   /** Which timing the ring and the countdown follow (shared/lib/snapProgress.ts). */
@@ -230,6 +237,57 @@ export function TimedWait({ kind, lines, steps, startedAt, style, children }: Ti
   );
 }
 
+/**
+ * The check of a step that was just done: the circle pops, the check draws itself and one ring spreads out. The same
+ * timing as the web's (`step-*` in web/app/globals.css). With reduced motion it is simply there.
+ */
+function StepTick() {
+  const { colors } = useThemePreference();
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(reduceMotion ? 1 : 0.4);
+  const drawn = useSharedValue(reduceMotion ? 1 : 0);
+  const ripple = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const out = Easing.out(Easing.quad);
+    scale.value = withSequence(
+      withTiming(1.22, { duration: 205, easing: out }),
+      withTiming(0.95, { duration: 125, easing: out }),
+      withTiming(1, { duration: 130, easing: out }),
+    );
+    drawn.value = withDelay(140, withTiming(1, { duration: 260, easing: out }));
+    ripple.value = withDelay(90, withTiming(1, { duration: 620, easing: out }));
+  }, [drawn, reduceMotion, ripple, scale]);
+
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const rippleStyle = useAnimatedStyle(() => ({
+    opacity: ripple.value === 0 ? 0 : interpolate(ripple.value, [0, 1], [0.45, 0]),
+    transform: [{ scale: interpolate(ripple.value, [0, 1], [1, 2.1]) }],
+  }));
+  const checkProps = useAnimatedProps(() => ({ strokeDashoffset: CHECK_LENGTH * (1 - drawn.value) }));
+  const circle = { width: STEP_SIZE, height: STEP_SIZE, borderRadius: STEP_SIZE / 2, backgroundColor: colors.primary };
+
+  return (
+    <View style={{ width: STEP_SIZE, height: STEP_SIZE }}>
+      <Animated.View style={[circle, { position: 'absolute' }, rippleStyle]} />
+      <Animated.View style={[circle, { alignItems: 'center', justifyContent: 'center' }, popStyle]}>
+        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+          <AnimatedPath
+            d="M5 12.5l4.5 4.5L19 7.5"
+            stroke={colors.onPrimary}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={`${CHECK_LENGTH} ${CHECK_LENGTH}`}
+            animatedProps={checkProps}
+          />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
 /** The steps of an import: done ones ticked, the one under way in bold. The tile's label says it to screen readers. */
 function StepList({ steps }: { steps: ImportStep[] }) {
   const { t } = useTranslation();
@@ -238,26 +296,25 @@ function StepList({ steps }: { steps: ImportStep[] }) {
     <View style={{ alignSelf: 'center', maxWidth: '100%', gap: 12, marginBottom: 8 }}>
       {steps.map(({ key, state }) => (
         <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: 12,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderWidth: 2,
-              borderColor: state === 'next' ? colors.border : colors.primary,
-              backgroundColor: state === 'done' ? colors.primary : 'transparent',
-            }}
-          >
-            {state === 'done' ? (
-              <Animated.View entering={FadeIn.duration(200)}>
-                <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
-              </Animated.View>
-            ) : state === 'now' ? (
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
-            ) : null}
-          </View>
+          {state === 'done' ? (
+            <StepTick />
+          ) : (
+            <View
+              style={{
+                width: STEP_SIZE,
+                height: STEP_SIZE,
+                borderRadius: STEP_SIZE / 2,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 2,
+                borderColor: state === 'now' ? colors.primary : colors.border,
+              }}
+            >
+              {state === 'now' ? (
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
+              ) : null}
+            </View>
+          )}
           <Text
             variant="body"
             weight={state === 'now' ? 'semibold' : undefined}

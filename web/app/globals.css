@@ -190,6 +190,49 @@
 }
 
 /* Pinch is working on an answer (components/ask/AskChat.tsx): three dots that rise in turn. */
+@keyframes step-ripple {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+@keyframes step-pop {
+  from {
+    transform: scale(0.4);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  72% {
+    transform: scale(0.95);
+  }
+}
+@keyframes step-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+/* A finished step of the Snap wait (components/snap/SnapProgress.tsx): the circle pops, the check draws itself and a ring
+   spreads once. The ring rests invisible. */
+.step-ripple {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step-pop {
+    animation: step-pop 460ms ease-out;
+  }
+  .step-draw {
+    animation: step-draw 260ms 140ms ease-out backwards;
+  }
+  .step-ripple {
+    animation: step-ripple 620ms 90ms ease-out;
+  }
+}
+
 @keyframes typing-dot {
   30% {
     opacity: 1;

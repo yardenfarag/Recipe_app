@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, FileText, Link2 } from "lucide-react";
+import { FileText, Link2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -121,6 +121,20 @@ function DraftPreview({ draft }: { draft: NonNullable<ImportProgress["draft"]> }
   );
 }
 
+/** The check of a step that was just done. It pops, draws itself and sends out one ring (globals.css, `step-*`). */
+function StepTick() {
+  return (
+    <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+      <span className="step-ripple absolute inset-0 rounded-full bg-primary" />
+      <span className="step-pop relative grid h-6 w-6 place-items-center rounded-full bg-primary text-on-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+          <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} strokeDasharray="1" className="step-draw" />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
 /** The steps of an import: done ones ticked, the one under way in bold. Read out through the status line instead. */
 function StepList({ steps }: { steps: ImportStep[] }) {
   const { t } = useTranslation();
@@ -128,17 +142,18 @@ function StepList({ steps }: { steps: ImportStep[] }) {
     <ol aria-hidden className="mx-auto mb-2 grid gap-3 text-start">
       {steps.map(({ key, state }) => (
         <li key={key} data-state={state} className="flex items-center gap-3">
-          <span
-            className={cn(
-              "grid h-6 w-6 shrink-0 place-items-center rounded-full",
-              state === "done" ? "bg-primary text-on-primary" : "border-2",
-              state === "now" && "border-primary",
-              state === "next" && "border-border",
-            )}
-          >
-            {state === "done" ? <Check className="h-3.5 w-3.5 animate-fade-in" strokeWidth={3} /> : null}
-            {state === "now" ? <span className="h-2 w-2 rounded-full bg-primary motion-safe:animate-pulse" /> : null}
-          </span>
+          {state === "done" ? (
+            <StepTick />
+          ) : (
+            <span
+              className={cn(
+                "grid h-6 w-6 shrink-0 place-items-center rounded-full border-2",
+                state === "now" ? "border-primary" : "border-border",
+              )}
+            >
+              {state === "now" ? <span className="h-2 w-2 rounded-full bg-primary motion-safe:animate-pulse" /> : null}
+            </span>
+          )}
           <span className={cn("text-base", state === "now" ? "font-semibold text-text" : "text-muted")}>{t(key)}</span>
         </li>
       ))}
