@@ -1428,7 +1428,7 @@ export default {
       "spices": "بهارات",
       "other": "أخرى"
     },
-    "editItem": "تعدיל",
+    "editItem": "تعديل",
     "keepThis": "هيدا عندي",
     "keepThisLabel": "خلّي {{name}} بالمؤونة — ما تنزّله المرة الجاية",
     "pantrySkippedNamed": "تخطينا {{name}} — موجود بالمؤونة.",
