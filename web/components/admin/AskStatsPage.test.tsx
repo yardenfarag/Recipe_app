@@ -44,15 +44,17 @@ describe("the Ask Pinch statistics page", () => {
     expect(card("Why asks were refused").getByText("Harmful")).toBeDefined();
   });
 
-  it("counts admins until told not to, and asks again for another range", async () => {
+  it("leaves admins out until told to count them, and asks again for another range", async () => {
     const load = vi.fn(async () => STATS);
     page(load);
     await screen.findByRole("group", { name: "Asks: 12" });
-    expect(load).toHaveBeenLastCalledWith(30, true);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Include admin accounts" }));
     expect(load).toHaveBeenLastCalledWith(30, false);
+    const admins = screen.getByRole("checkbox", { name: "Include admin accounts" }) as HTMLInputElement;
+    expect(admins.checked).toBe(false);
+    fireEvent.click(admins);
+    expect(load).toHaveBeenLastCalledWith(30, true);
     fireEvent.click(screen.getByRole("button", { name: "7 days" }));
-    expect(load).toHaveBeenLastCalledWith(7, false);
+    expect(load).toHaveBeenLastCalledWith(7, true);
     await screen.findByRole("group", { name: "Asks: 12" });
   });
 

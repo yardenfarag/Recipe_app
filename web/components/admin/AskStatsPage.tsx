@@ -30,8 +30,9 @@ import { cn } from "@/lib/cn";
 /** What people ask Pinch for, how asks end and how often a kept recipe is given again (`admin_ask_stats`). */
 export function AskStatsPage({ load = fetchAdminAskStats }: { load?: typeof fetchAdminAskStats }) {
   const [range, setRange] = useState<AskStatsRange>(30);
-  // On, unlike the other admin pages: only admins can use Ask for now, so the page would be empty without them.
-  const [includeAdmins, setIncludeAdmins] = useState(true);
+  // Off, like the other admin pages: Ask is open to every cook on the web (30 December 2026), and the team's own
+  // test asks would be mixed into what cooks ask for.
+  const [includeAdmins, setIncludeAdmins] = useState(false);
   const read = useCallback(() => load(range, includeAdmins), [load, range, includeAdmins]);
   const { data, error, loading, reload } = useAdminData(`${range}:${includeAdmins}`, read, "Could not load the Ask Pinch statistics.");
 
