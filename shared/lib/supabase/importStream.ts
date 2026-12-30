@@ -9,10 +9,14 @@ import { createEventReader } from '../eventStream';
 import { IMPORT_STAGES, type ImportStage } from '../snapProgress';
 import { supabase, supabaseEndpoint } from './client';
 
-/** What the wait can show. `draft`: a whole recipe was read, and only the last checks are left. */
+/**
+ * What the wait can show. `draft`: a whole recipe was read, and only the last checks are left. `translation`: it is
+ * written in `from` and is being translated into `to`, the app's language, before the answer (PIN-252).
+ */
 export type ImportProgress = {
   stage: ImportStage | null;
   draft: { title: string; ingredients: string[] } | null;
+  translation?: { from: string; to: string };
 };
 
 type StreamResponse = {
@@ -43,6 +47,9 @@ export function readImportEvent(raw: unknown, now: ImportProgress): ImportProgre
   if (raw.type === 'draft' && typeof raw.title === 'string' && Array.isArray(raw.ingredients)) {
     const ingredients = raw.ingredients.filter((name): name is string => typeof name === 'string');
     return { ...now, draft: { title: raw.title, ingredients } };
+  }
+  if (raw.type === 'translation' && typeof raw.from === 'string' && typeof raw.to === 'string') {
+    return { ...now, translation: { from: raw.from, to: raw.to } };
   }
   return null;
 }

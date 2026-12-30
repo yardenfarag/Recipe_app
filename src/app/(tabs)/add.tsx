@@ -69,14 +69,14 @@ import {
   type RecipeEntrySource,
 } from "@/lib/analytics";
 import { handToPantryScan } from "@/lib/pantryScanHandoff";
-import { autoSaveRecipe } from "@/lib/autoSaveRecipe";
+import { autoSaveImported } from "@/lib/autoSaveRecipe";
 import { clearRecipeDraft, setRecipeDraft } from "@/lib/recipeDraft";
 import { resolveShareIntentAction } from "@/lib/shareIntentGate";
 import { whatsAppExportInShare } from "@/lib/whatsappImport/shareRouting";
 import { kitchenPhotoPlace } from "@shared/lib/snapOutcome";
 import type { PantryPlace } from "@shared/types/pantry";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
-import { importErrorText } from "@shared/lib/serverErrors";
+import { importErrorText, serverErrorText, TRANSLATE_ERROR_KEYS } from "@shared/lib/serverErrors";
 import type {
   ExtractResult,
   ExtractedRecipe,
@@ -95,6 +95,11 @@ import {
 } from "@/lib/supabase/inventRecipe";
 import { importNeedsCredits } from "@shared/lib/supabase/importCredits";
 import { applyKitchenOnExtract } from "@shared/lib/supabase/kitchenAutoApply";
+import { adaptsNewRecipes } from "@shared/lib/kitchenProfile";
+import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
+import { translateImported } from "@shared/lib/translateImported";
+import { useKitchenProfile } from "@/hooks/useKitchenProfile";
+import { rememberTranslation } from "@/lib/recipeCache";
 
 type Banner = {
   kind: "error" | "info" | "limit" | "credits";
@@ -134,6 +139,10 @@ export default function AddRecipeScreen() {
   const [jobKind, setJobKind] = useState<"extract" | "invent">("extract");
   /** Where the import says it is (PIN-200). Null until it says so, and for a guess, which doesn't. */
   const [progress, setProgress] = useState<ImportProgress | null>(null);
+  // A recipe in another language comes translated, on the same wait (PIN-252). Not when the cook's kitchen is applied
+  // to new recipes: that changes the words after the import, and they are translated then.
+  const kitchen = useKitchenProfile();
+  const waitForTranslation = !(kitchen.known && adaptsNewRecipes(kitchen.profile));
   const [creditsOpen, setCreditsOpen] = useState(false);
   /** ADR 019: a partial import waits here for "Fill it in myself" or Cancel. */
   const [partialImport, setPartialImport] = useState<{
@@ -503,6 +512,7 @@ export default function AddRecipeScreen() {
     }
 
     let recipeToPreview: ExtractedRecipe = result.recipe;
+    const asImported = recipeToPreview;
     captureRecipeExtracted({
       source,
       mode: recipeIsInvented(recipeToPreview) ? "invent" : "extract",
@@ -532,12 +542,48 @@ export default function AddRecipeScreen() {
     }
     // Saved straight away: many people closed the preview without saving and lost the recipe.
     // If the save fails, the preview still has the draft and its Save button.
-    const savedId = user ? await autoSaveRecipe(recipeToPreview) : null;
+    const saved = user ? await autoSaveImported(recipeToPreview) : null;
+    // The last step of the wait (PIN-252): the recipe in the app's language, so the page that opens has no wait of its
+    // own. Usually the import has done it. It translated the words as they came, so not a recipe adapted since.
+    const translated = await translateImported({
+      recipe: recipeToPreview,
+      language,
+      recipeId: saved?.id,
+      made: recipeToPreview === asImported ? result.translation : null,
+      onTranslating: (from, to) =>
+        setProgress((now) => ({ draft: now?.draft ?? null, stage: "translating", translation: { from, to } })),
+    });
+    if (translated.status === "failed") {
+      // The recipe opens in its own words; its Translate button still works.
+      await showNotice({
+        title: t("recipe.translateFailedTitle"),
+        message:
+          translated.code === "save_failed"
+            ? t("recipe.translationSaveFailed")
+            : serverErrorText(translated, t, language, "serverErrors.translateFailed", TRANSLATE_ERROR_KEYS),
+      });
+    }
     announce(t("a11y.recipeReady"));
-    if (savedId) {
+    if (saved) {
+      // Kept on the phone with the recipe, so its page shows it from the first frame.
+      if (user && translated.status === "ok") rememberTranslation(user.id, saved, language, translated.content);
       // The recipe page plays the reveal, then the saved haptic as the card lands (PIN-192).
-      router.push({ pathname: "/recipe/[id]", params: { id: savedId, justSaved: "1" } });
+      router.push({
+        pathname: "/recipe/[id]",
+        params: { id: saved.id, justSaved: "1", ...(translated.status === "failed" ? { untranslated: "1" } : {}) },
+      });
     } else {
+      if (translated.status === "ok") {
+        try {
+          // The preview finds the translation with its draft.
+          await setRecipeDraft(
+            { ...recipeToPreview, translations: { ...recipeToPreview.translations, [language]: translated.content } },
+            result.request_id ? { url: requestKey, requestId: result.request_id } : undefined,
+          );
+        } catch (error) {
+          console.warn("[recipe-draft] persistence failed", error);
+        }
+      }
       router.push("/recipe/preview");
     }
     setUrl("");
@@ -615,7 +661,7 @@ export default function AddRecipeScreen() {
     setProgress(null);
     setLoading(true);
     try {
-      const result = await extractRecipeFromImage(base64, mimeType, { onProgress: setProgress });
+      const result = await extractRecipeFromImage(base64, mimeType, { onProgress: setProgress, waitForTranslation });
       const key = `photo:${base64.length}:${base64.slice(0, 64)}`;
       await applyExtractResult(result, key, source, {
         kind: "photo",
@@ -652,7 +698,7 @@ export default function AddRecipeScreen() {
     setProgress(null);
     setLoading(true);
     try {
-      const result = await extractRecipeFromPdf(base64, { onProgress: setProgress });
+      const result = await extractRecipeFromPdf(base64, { onProgress: setProgress, waitForTranslation });
       await applyExtractResult(result, pdfRequestKey(base64), source);
     } catch {
       setBanner({ kind: "error", message: t("snap.genericError") });
@@ -805,7 +851,7 @@ export default function AddRecipeScreen() {
       setJobKind("extract");
       setProgress(null);
       setLoading(true);
-      const result = await extractRecipe(target, { onProgress: setProgress });
+      const result = await extractRecipe(target, { onProgress: setProgress, waitForTranslation });
       await applyExtractResult(result, target, source, {
         kind: "url",
         url: target,
@@ -852,7 +898,7 @@ export default function AddRecipeScreen() {
         const result = await extractRecipeFromImage(
           offer.followUp.base64,
           offer.followUp.mimeType,
-          { forceExtract: true, onProgress: setProgress },
+          { forceExtract: true, onProgress: setProgress, waitForTranslation },
         );
         const key = `photo:${offer.followUp.base64.length}:${offer.followUp.base64.slice(0, 64)}`;
         await applyExtractResult(result, key, offer.followUp.source, offer.followUp);
@@ -860,6 +906,7 @@ export default function AddRecipeScreen() {
         const result = await extractRecipe(offer.followUp.url, {
           forceExtract: true,
           onProgress: setProgress,
+          waitForTranslation,
         });
         await applyExtractResult(
           result,

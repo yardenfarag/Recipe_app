@@ -201,3 +201,35 @@ Deno.test('PIN-205, a Hub card with the same text still gets every app language,
   assertEquals(cardSaves.length, 4);
   assertEquals(Object.keys(remembered[0]).sort(), ['ar', 'es', 'he', 'ru']);
 });
+
+Deno.test("PIN-252, the cook's language was made before the answer: it is kept, not made again", async () => {
+  const { deps, calls, remembered } = fake(null);
+  const outcome = await translationsAfterExtract(skipped, recipe, hebrewApp, deps, { he: content('מרק עדשים') });
+  assertEquals(calls, []);
+  assertEquals(remembered[0].he?.title, 'מרק עדשים');
+  assertEquals(outcome.cookLanguages, ['he']);
+  assertEquals(outcome.madeBefore, ['he']);
+  assertEquals(outcome.calls, 0);
+});
+
+Deno.test('PIN-252, a card with the same text takes it too, and only the other languages are made', async () => {
+  const { deps, calls, cardSaves, remembered } = fake(sameCard());
+  const outcome = await translationsAfterExtract(published, recipe, hebrewApp, deps, { he: content('מרק עדשים') });
+  assertEquals(calls.filter((c) => c.startsWith('translate')).map((c) => c.split(':').at(-1)).sort(), ['ar', 'es', 'ru']);
+  assertEquals(cardSaves.includes('c1/he:מרק עדשים'), true);
+  assertEquals(remembered[0].he?.title, 'מרק עדשים');
+  assertEquals(outcome.madeBefore, ['he']);
+  assertEquals(outcome.calls, 3);
+});
+
+Deno.test("PIN-252, a card with other text is translated from its own words, not from the recipe's", async () => {
+  const { deps, calls, cardSaves, remembered } = fake({
+    id: 'c1',
+    text: { ...recipe, title: 'Red lentil soup' },
+    translations: { ar: content('شوربة'), ru: content('Суп'), es: content('Sopa') },
+  });
+  await translationsAfterExtract(existing, recipe, hebrewApp, deps, { he: content('מרק עדשים') });
+  assertEquals(calls.filter((c) => c.startsWith('translate')), ['translate:Red lentil soup:he']);
+  assertEquals(cardSaves, ['c1/he:Red lentil soup (he)']);
+  assertEquals(remembered[0].he?.title, 'מרק עדשים');
+});

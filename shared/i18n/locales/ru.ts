@@ -1229,6 +1229,7 @@ export default {
     "stepReadingPdf": "Читаем PDF",
     "stepWriting": "Пишем рецепт",
     "stepFinishing": "Добавляем последние штрихи",
+    "stepTranslating": "Переводим рецепт",
     "etaSecondsLeft_one": "Осталось около {{count}} секунды",
     "etaSecondsLeft_few": "Осталось около {{count}} секунд",
     "etaSecondsLeft_many": "Осталось около {{count}} секунд",

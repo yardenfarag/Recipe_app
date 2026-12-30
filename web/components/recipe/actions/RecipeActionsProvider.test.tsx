@@ -10,11 +10,13 @@ import { RecipeActionsProvider } from "@/components/recipe/actions/RecipeActions
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import i18n from "@/lib/i18n";
 import type { ReadyRecipe } from "@/lib/recipe/useRecipe";
+import { forgetLeftUntranslated, markLeftUntranslated } from "@/lib/snap/leftUntranslated";
 
-const calls = vi.hoisted(() => ({ shareRecipeLink: vi.fn(), getShareVersion: vi.fn(), hold: vi.fn(), setRecipeCooked: vi.fn(), transformRecipe: vi.fn(), saveRecipeContent: vi.fn() }));
+const calls = vi.hoisted(() => ({ shareRecipeLink: vi.fn(), getShareVersion: vi.fn(), hold: vi.fn(), setRecipeCooked: vi.fn(), transformRecipe: vi.fn(), saveRecipeContent: vi.fn(), translateRecipeTo: vi.fn() }));
 let profile: KitchenProfile = EMPTY_KITCHEN_PROFILE;
 vi.mock("@/lib/hub/useHubFit", () => ({ useHoldHubFit: calls.hold, useHubFitted: () => ({ fits: null, fitting: null, fitted: false }) }));
 vi.mock("@/lib/recipe/actions/share", () => ({ shareRecipeLink: calls.shareRecipeLink }));
+vi.mock("@/lib/recipe/actions/translate", async (original) => ({ ...(await original<object>()), translateRecipeTo: calls.translateRecipeTo }));
 vi.mock("@shared/lib/supabase/recipeShare", () => ({ getShareVersion: calls.getShareVersion }));
 vi.mock("@shared/lib/supabase/transformRecipe", async (original) => ({ ...(await original<object>()), transformRecipe: calls.transformRecipe }));
 vi.mock("@/lib/recipe/actions/saveContent", () => ({ saveRecipeContent: calls.saveRecipeContent }));
@@ -74,6 +76,36 @@ beforeEach(() => {
   profile = EMPTY_KITCHEN_PROFILE;
   calls.shareRecipeLink.mockReset().mockResolvedValue("shared");
   calls.getShareVersion.mockReset().mockResolvedValue({ status: "ok", version: { swaps: [{ from: "Cream", to: null }], choice: null } });
+});
+
+describe("a recipe in another language than the app's, when it opens", () => {
+  const hebrew = {
+    title: "מרק עדשים",
+    source_language: "he",
+    ingredients: [{ name: "עדשים כתומות", quantity: 1, unit: "כוס" }],
+    instructions: [{ step: 1, text: "מבשלים את העדשים עד שהן רכות." }],
+  } as Partial<Recipe>;
+
+  beforeEach(() => {
+    forgetLeftUntranslated();
+    // Still translating.
+    calls.translateRecipeTo.mockReset().mockReturnValue(new Promise(() => undefined));
+  });
+
+  it("waits for its translation instead of showing it and then changing it", async () => {
+    draw(hebrew);
+    expect(screen.queryByRole("button", { name: "share it" })).toBeNull();
+    await waitFor(() => expect(calls.translateRecipeTo).toHaveBeenCalledTimes(1));
+  });
+
+  it("opens at once, as it is, when the Snap that brought it already tried and said so (PIN-252)", async () => {
+    markLeftUntranslated("r1", "en");
+    draw(hebrew);
+    expect(screen.getByRole("button", { name: "share it" })).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(calls.translateRecipeTo).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "share it" })).toBeTruthy();
+  });
 });
 
 describe("Share (PIN-238)", () => {

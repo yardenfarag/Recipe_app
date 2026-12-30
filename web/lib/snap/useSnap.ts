@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { adaptsNewRecipes } from "@shared/lib/kitchenProfile";
 import { FREE_MONTHLY_EXTRACT_LIMIT } from "@shared/lib/quotas";
 import { detectPlatform } from "@shared/lib/platformUrls";
 import { importErrorText } from "@shared/lib/serverErrors";
@@ -25,9 +26,11 @@ import { importNeedsCredits } from "@shared/lib/supabase/importCredits";
 import { applyKitchenOnExtract } from "@shared/lib/supabase/kitchenAutoApply";
 import { type RecipeEntrySource, recipePlatformProperty } from "@shared/lib/productEvents";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
+import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
 import type { PantryPlace } from "@shared/types/pantry";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences } from "@shared/lib/translateAppError";
+import { translateImported } from "@shared/lib/translateImported";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -36,8 +39,11 @@ import { useCreditBalance } from "@/lib/credits/balance";
 import { webSalesOn } from "@/lib/credits/salesSwitch";
 import { signInPathFor } from "@/lib/nextPath";
 import { photoFile } from "@/lib/pantry/scanHandoff";
+import { translateFailure } from "@/lib/recipe/actions/translate";
+import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { autoSaveRecipe } from "@/lib/snap/autoSave";
 import { clearSnapDraft, setSnapDraft } from "@/lib/snap/draft";
+import { markLeftUntranslated } from "@/lib/snap/leftUntranslated";
 import { setImportDraft } from "@/lib/editor/importDraft";
 import { acknowledgeRequest, webExtractionContext } from "@/lib/snap/requestIds";
 
@@ -90,6 +96,9 @@ export type InventOffer = { source: SnapSource; dishGuess?: string; allowExtract
 
 type RunOptions = { forceExtract?: boolean; alreadyGated?: boolean };
 
+/** `waitForTranslation`: a recipe in another language comes translated, on the same wait (PIN-252). */
+type ImportOptions = RunOptions & { waitForTranslation: boolean };
+
 /** How the Snap started, as the product event names it: a photo on the web is always a picked or dropped file. */
 function entrySource(source: SnapSource): RecipeEntrySource {
   return source.type === "photo" ? "library" : source.type;
@@ -105,18 +114,19 @@ function requestKey({ intent, source }: SnapJob): string {
 function callImport(
   { intent, source }: SnapJob,
   language: string,
-  options: RunOptions,
+  options: ImportOptions,
   onProgress: (progress: ImportProgress) => void,
 ): Promise<ExtractResult> {
   const context = webExtractionContext;
-  if (source.type === "pdf") return extractRecipeFromPdf(context, source.base64, { onProgress });
+  const { waitForTranslation } = options;
+  if (source.type === "pdf") return extractRecipeFromPdf(context, source.base64, { onProgress, waitForTranslation });
   if (intent === "invent") {
     const gated = { alreadyGated: options.alreadyGated };
     return source.type === "url"
       ? inventRecipe(context, source.url, language, gated)
       : inventRecipeFromImage(context, source.base64, source.mimeType, language, gated);
   }
-  const force = { forceExtract: options.forceExtract, onProgress };
+  const force = { forceExtract: options.forceExtract, onProgress, waitForTranslation };
   return source.type === "url"
     ? extractRecipe(context, source.url, force)
     : extractRecipeFromImage(context, source.base64, source.mimeType, force);
@@ -135,6 +145,8 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
   const { language } = useLanguage();
   const { quota } = useCreditBalance();
   const knownCredits = quota?.totalCredits ?? null;
+  // A kitchen applied to new recipes changes the words after the import, so the import doesn't translate them.
+  const adapts = adaptsNewRecipes(useKitchenProfile().profile);
   const [job, setJob] = useState<SnapJob | null>(null);
   const [banner, setBanner] = useState<SnapBanner>(null);
   const [offer, setOffer] = useState<InventOffer | null>(null);
@@ -177,7 +189,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
       let guessPhoto: SnapSource | null = null;
       try {
         const key = requestKey(next);
-        const result = await callImport(next, language, options, setProgress);
+        const result = await callImport(next, language, { ...options, waitForTranslation: !adapts }, setProgress);
         if (result.request_id && requestSettledWithoutRecipe(result)) await acknowledgeRequest(key, result.request_id);
         onSettled?.();
 
@@ -236,27 +248,47 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
             });
             break;
           case "preview": {
-            setFinished(true);
+            // In another language than the app's, the wait isn't over until the recipe is in it (PIN-252).
+            const translates = resolveRecipeSourceLanguage(outcome.recipe) !== language;
+            if (!translates) setFinished(true);
             captureRecipeExtracted({
               source: entrySource(next.source),
               mode: recipeIsInvented(outcome.recipe) ? "invent" : "extract",
               recipe_platform: recipePlatformProperty(outcome.recipe.platform),
             });
             const kitchen = user ? await applyKitchenOnExtract(user.id, outcome.recipe) : { recipe: outcome.recipe, failed: false };
-            await setSnapDraft(kitchen.recipe, {
-              kitchenFailed: kitchen.failed,
-              pending: result.request_id ? { key, requestId: result.request_id } : undefined,
-            });
+            // The import translated the words as they came: a recipe adapted to the kitchen has others.
+            const made = kitchen.recipe === outcome.recipe ? result.translation : null;
+            const draft = { kitchenFailed: kitchen.failed, pending: result.request_id ? { key, requestId: result.request_id } : undefined };
+            await setSnapDraft(kitchen.recipe, draft);
             leaving = true;
             // Saved straight away: many people left the preview without saving and lost the recipe. If the save
             // fails, the draft is still stored and the preview keeps its Save button.
             const savedId = await autoSaveRecipe(kitchen.recipe);
+            // The last step of the wait, so the page that opens has no wait of its own. Usually the import has done it.
+            const translated = translates
+              ? await translateImported({
+                  recipe: kitchen.recipe,
+                  language,
+                  recipeId: savedId ?? undefined,
+                  made,
+                  onTranslating: (from, to) => setProgress((now) => ({ draft: now?.draft ?? null, stage: "translating", translation: { from, to } })),
+                })
+              : null;
+            setFinished(true);
+            if (translated?.status === "failed") showToast(translateFailure(translated, t, language), "error");
             if (savedId) {
               clearSnapDraft();
+              // The page opens in the recipe's own words, and keeps its Translate button.
+              if (translated?.status === "failed") markLeftUntranslated(savedId, language);
               // As on mobile: the recipe is kept as written, and the cook is told their kitchen wasn't applied.
               if (kitchen.failed) showToast(joinErrorSentences(t("recipe.kitchenAutoApplyFailedTitle"), t("recipe.kitchenAutoApplyFailed")), "error");
               router.push(`/recipe/${savedId}?justSaved=1`);
             } else {
+              // The preview finds the translation with its draft, and stores it when the cook saves.
+              if (translated?.status === "ok") {
+                await setSnapDraft({ ...kitchen.recipe, translations: { ...kitchen.recipe.translations, [language]: translated.content } }, { kitchenFailed: kitchen.failed });
+              }
               router.push("/recipe/preview");
             }
             break;
@@ -275,7 +307,7 @@ export function useSnap({ onSettled }: { onSettled?: () => void } = {}) {
       }
       return guessPhoto ? { intent: "invent", source: guessPhoto } : null;
     },
-    [knownCredits, language, onSettled, router, t, user],
+    [adapts, knownCredits, language, onSettled, router, t, user],
   );
 
   const run = useCallback(

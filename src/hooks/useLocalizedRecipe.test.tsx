@@ -99,6 +99,33 @@ describe('useLocalizedRecipe', () => {
     expect(result.current.translating).toBe(false);
   });
 
+  describe("opened by a Snap that couldn't translate it during its wait (PIN-252)", () => {
+    const open = (recipe: ExtractedRecipe) =>
+      renderHook(({ shown }: { shown: ExtractedRecipe }) => useLocalizedRecipe(shown, 'r1', undefined, { leftUntranslated: true }), {
+        initialProps: { shown: recipe },
+      });
+
+    it("shows the recipe's own words at once: no second wait, no second try, no error of its own", async () => {
+      const { result } = await open(hebrew);
+      expect(result.current.waitingForTranslation).toBe(false);
+      expect(result.current.displayContent?.title).toBe('שקשוקה');
+      expect(result.current.activeLanguage).toBeNull();
+      expect(result.current.translationError).toBeNull();
+      expect(mocks.ensure).not.toHaveBeenCalled();
+      expect(mocks.fetchCached).not.toHaveBeenCalled();
+    });
+
+    it('translates a change to it as usual', async () => {
+      const { result, rerender } = await open(hebrew);
+      const finish = pendingTranslation();
+      await rerender({ shown: { ...hebrew, ingredients: [{ name: 'ביצי שליו', quantity: 4, unit: '' }] } as ExtractedRecipe });
+      expect(result.current.translating).toBe(true);
+      expect(result.current.waitingForTranslation).toBe(false);
+      await finish({ status: 'ok', content: english, fromCache: false });
+      expect(result.current.displayContent?.title).toBe('Shakshuka');
+    });
+  });
+
   describe('with a translation kept on this phone', () => {
     const kept = { read: vi.fn(() => english), keep: vi.fn() };
 

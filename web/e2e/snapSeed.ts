@@ -20,7 +20,10 @@ type Reply = { status?: number; body: Record<string, unknown>; events?: Record<s
  * Answers `extract-recipe` and `invent-recipe` with `reply` (one reply, or one per call in order, the last one
  * repeating), and records each call. Returns the calls made so far.
  */
-export async function stubImports(page: Page, replies: Partial<Record<"extract-recipe" | "invent-recipe" | "ask-recipe", Reply | Reply[]>>) {
+export async function stubImports(
+  page: Page,
+  replies: Partial<Record<"extract-recipe" | "invent-recipe" | "ask-recipe" | "translate-recipe", Reply | Reply[]>>,
+) {
   const calls: ImportCall[] = [];
   const served: Record<string, number> = {};
   await page.route("**/functions/v1/**", async (route: Route) => {

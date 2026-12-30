@@ -15,6 +15,8 @@
  * - `read_ms`: how long the answer waited for the ladder (or the photo, PDF or text read) once the credit was reserved.
  * - `thumbnail_ms`: the cover's copy to Storage, alongside the ladder.
  * - `enrich_ms`: appliances and missing estimates, after the ladder.
+ * - `translate_ms`: how much longer the answer waited for the recipe in the app's language, once all the rest was
+ *   done (PIN-252). The translation itself starts earlier, next to the enrich step; its own row has its full time.
  */
 
 /** Step name (`scrape_ms`, `text_ms`…) to milliseconds. */

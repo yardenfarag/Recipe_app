@@ -20,6 +20,7 @@ The model's answer is not the end of the wait either: the appliance check, missi
 - **The cook sees three steps, not four stages,** ticked off as they are done: reading the post (or page, photo, PDF), writing the recipe, adding the finishing touches. `checking` counts as reading. Telling cooks that we check whether it is a recipe sounds like doubt; if it isn't one, the answer says so (Yarden, 2026-12-28).
 - **The ring follows the stages** (`shared/lib/snapProgress.ts`). Each stage owns a part of the ring, eases towards the end of it and waits there. It never goes back. The countdown text is still an estimate.
 - **The log line waits for the end.** A stream's HTTP status is 200 from its first byte, so `finishesLater` (`core/observe.ts`) logs, and reports to Sentry, how it really ended.
+- **A recipe that is translated on the same wait gets a fifth stage and a fourth step** (PIN-252, ADR 012 "When we translate", 7). With the draft comes a `translation` event, `{ from, to }`, and the cook sees a fourth step, "Translating the recipe", with the two languages. The translation runs alongside the finishing touches; `translating` is sent only when it is all that is left. The finishing touches then stop at 90% of the ring and the translation has the rest, with its own countdown. Only an app that sent `wait_for_translation` gets either; an older one ignores both.
 
 ## Alternatives
 

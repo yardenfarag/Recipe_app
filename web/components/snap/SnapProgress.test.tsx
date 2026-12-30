@@ -86,4 +86,39 @@ describe("SnapProgress", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["leek", "potato"]);
     expect(Number(screen.getByRole("progressbar").getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(85);
   });
+
+  it("translates on the same wait: a fourth step, its two languages and its own countdown (PIN-252)", () => {
+    const screenFor = (progress: ImportProgress, finished = false) => (
+      <I18nextProvider i18n={i18n}>
+        <SnapProgress job={tiktok} progress={progress} finished={finished} />
+      </I18nextProvider>
+    );
+    const draft = { title: "Leek soup", ingredients: ["leek"] };
+    const translation = { from: "en", to: "he" };
+    const { container, rerender } = render(screenFor({ stage: "writing", draft: null }));
+    const steps = () => [...container.querySelectorAll("li[data-state]")].map((step) => step.getAttribute("data-state"));
+    const ring = () => Number(screen.getByRole("progressbar").getAttribute("aria-valuenow"));
+    expect(screen.queryByText("Translating the recipe")).toBeNull();
+    wait(4);
+
+    rerender(screenFor({ stage: "finishing", draft, translation }));
+    expect(steps()).toEqual(["done", "done", "now", "next"]);
+    expect(screen.getByTestId("snap-translation").textContent).toBe("EnglishHebrew");
+    expect(screen.getByText("About 15 seconds left")).toBeTruthy();
+    wait(30);
+    // The finishing touches leave the last part of the ring to the translation.
+    expect(ring()).toBeLessThanOrEqual(90);
+
+    const before = ring();
+    rerender(screenFor({ stage: "translating", draft, translation }));
+    expect(steps()).toEqual(["done", "done", "done", "now"]);
+    expect(screen.getByRole("status").textContent).toBe("Translating the recipe");
+    wait(5);
+    expect(ring()).toBeGreaterThan(before);
+    expect(ring()).toBeLessThan(100);
+
+    rerender(screenFor({ stage: "translating", draft, translation }, true));
+    expect(steps()).toEqual(["done", "done", "done", "done"]);
+    expect(ring()).toBe(100);
+  });
 });

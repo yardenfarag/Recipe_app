@@ -64,6 +64,7 @@ import { TranslateDialog } from "@/components/recipe/actions/TranslateDialog";
 import { TweakDialog } from "@/components/recipe/actions/TweakDialog";
 import { useRemixDoneNotice } from "@/components/recipe/remix/useRemixDoneNotice";
 import { TranslatingWait } from "@/components/recipe/TranslatingWait";
+import { wasLeftUntranslated } from "@/lib/snap/leftUntranslated";
 import { captureRecipeCooked, captureRecipeShareStarted } from "@/lib/analytics";
 import { useRecipeRecalc } from "@/lib/editor/useRecipeRecalc";
 import { useHoldHubFit, useHubFitted } from "@/lib/hub/useHubFit";
@@ -425,7 +426,9 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
       : null;
 
   const openedAs = `${recipe.id}:${appLanguage}`;
-  if (!translateOffer && shownFor !== openedAs) setShownFor(openedAs);
+  // A Snap that couldn't translate it during its own wait opened it as it is, and said so (PIN-252): no second wait.
+  const triedInSnap = translateOffer !== null && wasLeftUntranslated(recipe.id, translateOffer);
+  if ((!translateOffer || triedInSnap) && shownFor !== openedAs) setShownFor(openedAs);
   // Just opened, in another language: the page waits for the translation instead of changing under the reader. Text
   // that needs translating again later (made theirs, say) keeps the recipe on screen, with a notice.
   const waitingForTranslation = translateOffer !== null && shownFor !== openedAs;
@@ -457,8 +460,10 @@ export function RecipeActionsProvider({ state, children }: { state: ReadyRecipe;
     const key = `${recipe.id}:${translateOffer}`;
     if (autoTranslated.current === key) return;
     autoTranslated.current = key;
+    // The notice keeps its Translate button for the cook to try again.
+    if (triedInSnap) return;
     translateToAppLanguageLatest.current();
-  }, [recipe.id, translateOffer, busy.translate]);
+  }, [recipe.id, translateOffer, busy.translate, triedInSnap]);
 
   const keptSummary = recipe.kitchen_adapted_summary?.trim() || null;
   const adaptation: Adaptation | null = session?.remix

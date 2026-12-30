@@ -1212,6 +1212,7 @@ export default {
     "stepReadingPdf": "Leyendo el PDF",
     "stepWriting": "Escribiendo la receta",
     "stepFinishing": "Dando los últimos toques",
+    "stepTranslating": "Traduciendo la receta",
     "etaSecondsLeft_one": "Queda alrededor de {{count}} segundo",
     "etaSecondsLeft_many": "Quedan unos {{count}} segundos",
     "etaSecondsLeft_other": "Quedan unos {{count}} segundos",

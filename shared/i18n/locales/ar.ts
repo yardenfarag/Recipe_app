@@ -1263,6 +1263,7 @@ export default {
     "stepReadingPdf": "نقرأ ملف PDF",
     "stepWriting": "نكتب الوصفة",
     "stepFinishing": "نضع اللمسات الأخيرة",
+    "stepTranslating": "نترجم الوصفة",
     "etaSecondsLeft_zero": "الوقت المتبقي: نحو {{count}} ثانية",
     "etaSecondsLeft_one": "الوقت المتبقي: نحو ثانية واحدة",
     "etaSecondsLeft_two": "الوقت المتبقي: نحو ثانيتين",

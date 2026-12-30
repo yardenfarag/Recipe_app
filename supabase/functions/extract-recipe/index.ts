@@ -131,9 +131,17 @@ import { formatMaxVideoDurationLabel, hasWatchableVideo, isVideoTooLong } from '
 import { fetchWebRecipeMeta } from '../_shared/extraction/webRecipe.ts';
 import { pageReadLogger, type PageReadEvent } from '../_shared/extraction/pageReader.ts';
 import { fetchYouTubeMeta } from '../_shared/extraction/sources/youtube.ts';
+import {
+  type ImportTranslation,
+  importTranslationAnswer,
+  importTranslationTarget,
+  supabaseImportTranslationDeps,
+  translateForImport,
+} from '../_shared/recipes/enrich/importTranslation.ts';
 import { labelExtractedRecipe } from '../_shared/recipes/enrich/recipeLabelsOnSave.ts';
 import { keepRecipeNotes, startRecipeCheck } from '../_shared/recipes/enrich/recipeNotes.ts';
 import { translateExtractedRecipe } from '../_shared/recipes/enrich/recipeTranslationsOnSave.ts';
+import { sameTranslationText } from '../_shared/recipes/translationTargets.ts';
 import {
   findRecipeCard,
   hubCardToExtractRecipe,
@@ -167,6 +175,8 @@ const MIN_APPLIANCES_MS = 8_000;
  * for it; the CDN URL is kept.
  */
 const THUMBNAIL_GIVE_UP_MS = 3_000;
+/** Kept free after the translation an app waits for (PIN-252), for the answer itself. */
+const AFTER_TRANSLATION_MS = 5_000;
 
 /**
  * Work the answer doesn't depend on (a log row): it finishes after the response has gone out. Where there is no
@@ -217,7 +227,7 @@ async function extractRecipe(
   const started = startedAt;
   const deadlineAt = started + RESPONSE_DEADLINE_MS;
   const ladderDeadlineAt = deadlineAt - AFTER_LADDER_MS;
-  const { pdf, recipeText, guestInstallId, requestId, forceExtract, appLanguage } = input;
+  const { pdf, recipeText, guestInstallId, requestId, forceExtract, appLanguage, waitForTranslation } = input;
   let { imageBase64, imageMime } = input;
   let url = input.url;
   /** Where the time went, for the import's usage row (stepTimings.ts). */
@@ -1009,6 +1019,13 @@ async function extractRecipe(
     report({ type: 'stage', stage: 'finishing' });
     const draft = isPartial ? null : draftEvent(llmRecipe);
     if (draft) report(draft);
+    // The app waits for the recipe in its own language (PIN-252): said now, so its wait can show one more step.
+    const sourceLanguage = normalizeLanguageCode(llmRecipe.source_language);
+    const translationTarget = isPartial ? null : importTranslationTarget(
+      { ...llmRecipe, source_language: sourceLanguage },
+      { userId, appLanguage, waits: waitForTranslation },
+    );
+    if (translationTarget) report({ type: 'translation', ...translationTarget });
 
     // A Snapped photo's cover: the photo, the dish cut out of it, or a drawing (photoCover.ts).
     // A drawing takes ~10 s, so it runs alongside the appliance call.
@@ -1096,6 +1113,32 @@ async function extractRecipe(
         metadata: { amounts_error: error instanceof Error ? error.message.slice(0, 200) : String(error) },
       };
     });
+    // The translation the app waits for starts as soon as the words are final, next to the checks that are still
+    // running. The headings can reorder the ingredient rows, so it waits for those; a guessed amount is kept beside its
+    // row and changes no word. Never throws.
+    let translationSettled = false;
+    const translating: Promise<{ made: ImportTranslation; text: ReturnType<typeof recipeWords> | null }> | null =
+      translationTarget && userId
+        ? workingOutParts
+          .then(async ({ ingredients }) => {
+            const text = recipeWords(llmRecipe, ingredients, sourceLanguage);
+            const made = await translateForImport(
+              text,
+              translationTarget.to,
+              deadlineAt - Date.now() - AFTER_TRANSLATION_MS,
+              supabaseImportTranslationDeps(admin, text, { userId, requestId, startedAt: started }),
+            );
+            return { made, text };
+          })
+          .catch((error) => {
+            console.error('[extract-recipe] translation before the answer failed', error);
+            const made: ImportTranslation = { status: 'failed', language: translationTarget.to, code: 'translation_failed' };
+            return { made, text: null };
+          })
+          .finally(() => {
+            translationSettled = true;
+          })
+        : null;
     // Does it make sense (PIN-231)? Runs next to the calls below, and nothing waits for it: notes found by the time the
     // answer goes out go with it, later ones are put on the saved recipe.
     const checking = isPartial ? null : startRecipeCheck(llmRecipe);
@@ -1287,6 +1330,15 @@ async function extractRecipe(
       }
     }
 
+    // Everything else is done: the answer now waits for the translation, if it isn't in yet. One made of other words
+    // than the answer's (the limits cut something) is left out, and the app translates as it did before.
+    let translation: ImportTranslation | null = null;
+    if (translating) {
+      if (!translationSettled) report({ type: 'stage', stage: 'translating' });
+      const { made, text } = await timer.time('translate_ms', () => translating);
+      if (made.status === 'failed' || (text && sameTranslationText(text, recipe))) translation = made;
+    }
+
     const checkNotes = checking?.found() ?? null;
     await afterResponse(closeWorkedImport(admin, failedLink));
 
@@ -1324,6 +1376,9 @@ async function extractRecipe(
         ...amounts.metadata,
         ...coverMetadata,
         ...readMetadata,
+        ...(translation
+          ? { translated_to: translation.language, ...(translation.status === 'failed' ? { translation_failed: translation.code } : {}) }
+          : {}),
         ...timer.metadata(),
       },
     }));
@@ -1351,7 +1406,16 @@ async function extractRecipe(
         // PIN-205). Side by side: neither needs the other, and both must finish within the background time limit.
         await Promise.all([
           labelExtractedRecipe(admin, decision, recipe, userId ?? null, status === 'full'),
-          translateExtractedRecipe(admin, decision, recipe, { userId: userId ?? null, appLanguage }, status === 'full', started),
+          translateExtractedRecipe(
+            admin,
+            decision,
+            recipe,
+            { userId: userId ?? null, appLanguage },
+            status === 'full',
+            started,
+            // Made before the answer (PIN-252): not made again.
+            translation?.status === 'ok' ? { [translation.language]: translation.content } : {},
+          ),
         ]);
       };
       const publishing = publishToHub().catch((error) =>
@@ -1375,6 +1439,8 @@ async function extractRecipe(
       status,
       platform,
       recipe: { ...recipe, ...(checkNotes ? { check_notes: checkNotes } : {}), ...(treatFor ? { treat_for: treatFor } : {}) },
+      // The recipe in the app's language, or that it couldn't be made; only for an app that waited for it (PIN-252).
+      ...(translation ? { translation: importTranslationAnswer(translation) } : {}),
       tokens_charged: userId && !isPartial ? 1 : 0,
       ...quotaFields(snapshot),
       guest_extracts_remaining: guestRemaining,
@@ -1908,6 +1974,17 @@ function canonicalOriginalUrl(
   if (platform === 'facebook') return resolvedUrl?.trim() || canonicalFacebookUrl(url);
   if (platform === 'pinterest' && contentId) return canonicalPinterestUrl(contentId);
   return url.trim();
+}
+
+/**
+ * The words of the recipe as the answer will have them (title, ingredients, steps, cut to the limits), for the
+ * translation made before the rest of the answer is ready (PIN-252).
+ */
+function recipeWords(llmRecipe: LlmRecipe, ingredients: LlmRecipe['ingredients'], sourceLanguage: string) {
+  return {
+    ...fitRecipeToLimits({ title: llmRecipe.title, ingredients, instructions: llmRecipe.instructions }),
+    source_language: sourceLanguage,
+  };
 }
 
 function normalizeLanguageCode(value: string | null | undefined): string {

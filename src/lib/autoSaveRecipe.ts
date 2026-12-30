@@ -29,15 +29,20 @@ export async function saveImportedRecipe(recipe: ExtractedRecipe): Promise<Recip
  * (already stored with setRecipeDraft) still has its Save button.
  */
 export async function autoSaveRecipe(recipe: ExtractedRecipe): Promise<string | null> {
+  return (await autoSaveImported(recipe))?.id ?? null;
+}
+
+/** The same, returning the saved row: a Snap keeps its translation with it (PIN-252). */
+export async function autoSaveImported(recipe: ExtractedRecipe): Promise<Recipe | null> {
   try {
-    const { id } = await saveImportedRecipe(recipe);
+    const saved = await saveImportedRecipe(recipe);
     try {
       // Also acknowledges the extraction's request id, as the preview's Save does.
       await clearRecipeDraft();
     } catch (error) {
       console.warn('[recipe-draft] cleanup failed', error);
     }
-    return id;
+    return saved;
   } catch (error) {
     console.warn('[auto-save] failed, falling back to the preview', error);
     return null;

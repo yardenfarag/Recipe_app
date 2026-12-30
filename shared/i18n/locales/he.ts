@@ -1212,6 +1212,7 @@ export default {
     "stepReadingPdf": "קוראים את קובץ ה־PDF",
     "stepWriting": "כותבים את המתכון",
     "stepFinishing": "מוסיפים נגיעות אחרונות",
+    "stepTranslating": "מתרגמים את המתכון",
     "etaSecondsLeft_one": "עוד כשנייה",
     "etaSecondsLeft_two": "עוד כשתי שניות",
     "etaSecondsLeft_other": "עוד כ־{{count}} שניות",

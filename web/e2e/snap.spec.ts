@@ -92,6 +92,123 @@ test("an import that reports its stages ends like any other, recipe or refusal",
   await expect(page.locator("#main h1:visible")).toHaveText("Leek Soup");
 });
 
+test.describe("a recipe in another language than the app's (PIN-252)", () => {
+  const hebrew = importedRecipe("מרק עדשים כתומות", {
+    platform: "web",
+    source_language: "he",
+    ingredients: [
+      { name: "עדשים כתומות", quantity: 1, unit: "כוס" },
+      { name: "בצל", quantity: 1, unit: "" },
+    ],
+    instructions: [
+      { step: 1, text: "מטגנים את הבצל עד שהוא מזהיב." },
+      { step: 2, text: "מוסיפים את העדשים ומבשלים עד שהן רכות." },
+    ],
+  });
+  const english = {
+    title: "Red Lentil Soup",
+    ingredients: [
+      { name: "red lentils", quantity: 1, unit: "cup" },
+      { name: "onion", quantity: 1, unit: "" },
+    ],
+    instructions: [
+      { step: 1, text: "Fry the onion until golden." },
+      { step: 2, text: "Add the lentils and cook until soft." },
+    ],
+  };
+  const events = [
+    { type: "stage", stage: "reading" },
+    { type: "stage", stage: "writing" },
+    { type: "stage", stage: "finishing" },
+    { type: "draft", title: hebrew.title, ingredients: ["עדשים כתומות", "בצל"] },
+    { type: "translation", from: "he", to: "en" },
+    { type: "stage", stage: "translating" },
+  ];
+  /** Every call to translate-recipe the page made: the recipe's own page used to make one, behind a second wait. */
+  const translateCalls = (page: Page) => {
+    const seen: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/functions/v1/translate-recipe")) seen.push(request.url());
+    });
+    return seen;
+  };
+  const snapIt = async (page: Page) => {
+    await openSnap(page);
+    await linkField(page).fill(SOURCE_LINKS[4].url);
+    await snapButton(page).click();
+  };
+
+  test("comes translated on the same wait, and opens in the app's language with no second wait", async ({ page }) => {
+    await resetLibrary([]);
+    const translated = translateCalls(page);
+    const calls = await stubImports(page, {
+      "extract-recipe": {
+        events,
+        body: { status: "full", platform: "web", recipe: hebrew, translation: { status: "ok", language: "en", translation_version: 2, recipe: english } },
+      },
+    });
+    await snapIt(page);
+    await expect(page).toHaveURL(JUST_SAVED);
+    await expect(page.locator("#main h1:visible")).toHaveText("Red Lentil Soup");
+    await expect(page.getByRole("region", { name: "Ingredients" })).toContainText("red lentils");
+    await expect(savedStrip(page)).toBeVisible();
+    expect(calls[0].body).toMatchObject({ app_language: "en", wait_for_translation: true });
+    expect(translated).toHaveLength(0);
+
+    // It is stored with the saved recipe: opening it again finds it, and translates nothing.
+    await page.reload();
+    await expect(page.locator("#main h1:visible")).toHaveText("Red Lentil Soup");
+    expect(translated).toHaveLength(0);
+  });
+
+  test("opens in its own words, and says so, when the translation didn't make it: no second wait", async ({ page }) => {
+    await resetLibrary([]);
+    const translated = translateCalls(page);
+    await stubImports(page, {
+      "extract-recipe": {
+        events,
+        body: { status: "full", platform: "web", recipe: hebrew, translation: { status: "failed", language: "en", code: "translation_timeout" } },
+      },
+    });
+    await snapIt(page);
+    await expect(page).toHaveURL(JUST_SAVED);
+    await expect(page.locator("#main h1:visible")).toHaveText(hebrew.title);
+    await expect(page.getByText("The translation took too long. Try again in a moment.")).toBeVisible();
+    await expect(savedStrip(page)).toBeVisible();
+    expect(translated).toHaveLength(0);
+  });
+
+  test("is translated by the app on the same wait when the import didn't do it", async ({ page }) => {
+    await resetLibrary([]);
+    await stubImports(page, {
+      // As a server from before this change answers, or after the cook's kitchen changed the words.
+      "extract-recipe": { events: events.slice(0, 4), body: { status: "full", platform: "web", recipe: hebrew } },
+    });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/functions/v1/translate-recipe", async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      await held;
+      await route.fulfill({
+        status: 200,
+        headers: { "Access-Control-Allow-Origin": "*" },
+        contentType: "application/json",
+        body: JSON.stringify({ status: "ok", target_language: "en", translation_version: 2, recipe: english }),
+      });
+    });
+    const asked = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/functions/v1/translate-recipe"));
+    await snapIt(page);
+    await asked;
+    // Still the Snap wait, on its last step, with the two languages.
+    await expect(page).toHaveURL(/\/app\/add$/);
+    await expect(page.locator('li[data-state="now"]')).toContainText("Translating the recipe");
+    await expect(page.getByTestId("snap-translation")).toHaveText("HebrewEnglish");
+    release();
+    await expect(page).toHaveURL(JUST_SAVED);
+    await expect(page.locator("#main h1:visible")).toHaveText("Red Lentil Soup");
+  });
+});
+
 test("a photo chosen from the computer imports and saves", async ({ page }) => {
   await resetLibrary([]);
   const calls = await stubImports(page, {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EMPTY_KITCHEN_PROFILE,
+  adaptsNewRecipes,
   addPantryStaple,
   hasSomethingToFit,
   kitchenInstruction,
@@ -119,5 +120,15 @@ describe('addPantryStaple', () => {
     const first = addPantryStaple(EMPTY_KITCHEN_PROFILE, 'salt');
     const second = addPantryStaple(first, 'olive oil');
     expect(second.pantryStaples).toEqual(['salt', 'olive oil']);
+  });
+});
+
+describe('adaptsNewRecipes', () => {
+  it('is true only with the switch on and something to adapt to', () => {
+    expect(adaptsNewRecipes(null)).toBe(false);
+    expect(adaptsNewRecipes(EMPTY_KITCHEN_PROFILE)).toBe(false);
+    expect(adaptsNewRecipes({ ...EMPTY_KITCHEN_PROFILE, autoApplyOnExtract: true })).toBe(false);
+    expect(adaptsNewRecipes({ ...EMPTY_KITCHEN_PROFILE, diets: ['vegan'] })).toBe(false);
+    expect(adaptsNewRecipes({ ...EMPTY_KITCHEN_PROFILE, diets: ['vegan'], autoApplyOnExtract: true })).toBe(true);
   });
 });

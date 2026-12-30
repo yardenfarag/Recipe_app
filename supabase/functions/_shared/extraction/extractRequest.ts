@@ -16,6 +16,11 @@ export interface ExtractRequest {
   forceExtract: boolean;
   /** The app's language (PIN-205); null from app builds that don't send it, or for one the apps aren't in. */
   appLanguage: AppLanguage | null;
+  /**
+   * The app holds its wait open for the recipe in `appLanguage` (PIN-252): the answer waits for that translation and
+   * carries it. Never without an app language. Builds that don't ask keep getting their answer first.
+   */
+  waitForTranslation: boolean;
 }
 
 const invalidJson = HttpError.legacy(400, 'Invalid JSON body');
@@ -35,6 +40,7 @@ export function parseExtractRequest(raw: unknown): ExtractRequest {
   let requestId: string = crypto.randomUUID();
   let forceExtract = false;
   let appLanguage: AppLanguage | null = null;
+  let waitForTranslation = false;
   try {
     const body = raw as any;
     url = String(body.url ?? '').trim();
@@ -77,6 +83,7 @@ export function parseExtractRequest(raw: unknown): ExtractRequest {
     }
     forceExtract = body.force_extract === true || body.forceExtract === true;
     if (typeof body.app_language === 'string' && isAppLanguage(body.app_language)) appLanguage = body.app_language;
+    waitForTranslation = appLanguage !== null && body.wait_for_translation === true;
   } catch (err) {
     if (err instanceof HttpError) throw err;
     throw invalidJson;
@@ -86,7 +93,18 @@ export function parseExtractRequest(raw: unknown): ExtractRequest {
     throw HttpError.legacy(400, 'Missing "url", "image_base64", "pdf_base64" or "text" in request body');
   }
 
-  return { url, imageBase64, imageMime, pdf, recipeText, guestInstallId, requestId, forceExtract, appLanguage };
+  return {
+    url,
+    imageBase64,
+    imageMime,
+    pdf,
+    recipeText,
+    guestInstallId,
+    requestId,
+    forceExtract,
+    appLanguage,
+    waitForTranslation,
+  };
 }
 
 /** A PDF turned away before any model call (too big, too many pages, won't open). Nothing was charged. */

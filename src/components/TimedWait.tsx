@@ -20,17 +20,18 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import {
   countdownSeconds,
+  importEtaAt,
   NO_STAGE,
   nextStageMark,
   PROGRESS_AT_COUNTDOWN_END,
   PROGRESS_CEILING,
   SNAP_TIMINGS,
-  snapEtaAt,
   snapEtaText,
   snapProgressAt,
   snapStatusKeyAt,
   stageProgressAt,
   stageTarget,
+  withTranslation,
   type ImportStage,
   type ImportStep,
   type SnapStatusLine,
@@ -40,6 +41,7 @@ import {
 import { CookieMark } from '@/components/CookieMark';
 import { Text } from '@/components/ui/Text';
 import { Tile } from '@/components/ui/Tile';
+import { KitIcon, Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 
@@ -63,9 +65,9 @@ type TimedWaitProps = {
   lines: SnapStatusLine[];
   /**
    * The stage the job reports and its steps, shown instead of the lines (PIN-200). Left out, the wait follows the
-   * estimate.
+   * estimate. `translation`: the recipe is being translated as well, between these two languages (PIN-252).
    */
-  steps?: { stage: ImportStage | null; list: ImportStep[] };
+  steps?: { stage: ImportStage | null; list: ImportStep[]; translation?: { from: string; to: string } };
   /**
    * When the wait began (ms since the epoch). Leave it out to start when this mounts, as a Snap does; a remix the
    * cook left and came back to passes its own start, so the ring carries on where it was (PIN-204).
@@ -92,12 +94,14 @@ export function TimedWait({ kind, lines, steps, startedAt, style, children }: Ti
 
   const [mark, setMark] = useState(NO_STAGE);
   const stage = steps?.stage;
-  if (stage && stage !== mark.stage) setMark(nextStageMark(kind, mark, stage, elapsed));
+  let marked = steps?.translation ? withTranslation(kind, mark, elapsed) : mark;
+  if (stage && stage !== marked.stage) marked = nextStageMark(kind, marked, stage, elapsed);
+  if (marked !== mark) setMark(marked);
 
   const progress = stageProgressAt(kind, mark, elapsed);
   const lineKey = steps?.list.find((step) => step.state === 'now')?.key ?? snapStatusKeyAt(lines, progress);
   const currentLine = t(lineKey);
-  const eta = snapEtaText(stage === 'finishing' ? { kind: 'fewSecondsLeft' } : snapEtaAt(kind, elapsed), t);
+  const eta = snapEtaText(importEtaAt(kind, mark, elapsed), t);
 
   const fill = useSharedValue(progress);
   const breath = useSharedValue(0);
@@ -124,7 +128,7 @@ export function TimedWait({ kind, lines, steps, startedAt, style, children }: Ti
   useEffect(() => {
     if (mark.stage !== null) {
       // On to this stage's part of the ring, then easing towards its end and waiting there.
-      const { to, seconds } = stageTarget(kind, mark.stage);
+      const { to, seconds } = stageTarget(kind, { ...mark, stage: mark.stage });
       fill.value = withSequence(
         withTiming(mark.from, { duration: 250 }),
         withTiming(Math.max(mark.from, to), { duration: seconds * 4000, easing: Easing.out(Easing.exp) }),
@@ -210,7 +214,7 @@ export function TimedWait({ kind, lines, steps, startedAt, style, children }: Ti
 
       <View style={{ alignSelf: 'stretch', gap: 6 }}>
         {steps ? (
-          <StepList steps={steps.list} />
+          <StepList steps={steps.list} translation={steps.translation} />
         ) : (
           <Animated.View
             key={lineKey}
@@ -288,14 +292,49 @@ function StepTick() {
   );
 }
 
-/** The steps of an import: done ones ticked, the one under way in bold. The tile's label says it to screen readers. */
-function StepList({ steps }: { steps: ImportStep[] }) {
+/** The two languages of a translation, by name: "English → Hebrew". Nothing for a language the app has no name for. */
+function TranslationLanguages({ from, to }: { from: string; to: string }) {
+  const { t } = useTranslation();
+  const { colors } = useThemePreference();
+  const source = t(`languages.${from}`, { defaultValue: '' });
+  const target = t(`languages.${to}`, { defaultValue: '' });
+  if (!source || !target) return null;
+  return (
+    <View
+      testID="snap-translation"
+      style={{
+        alignSelf: 'flex-start',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        borderRadius: Radii.inner,
+        backgroundColor: colors.backgroundElement,
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+      }}
+    >
+      <Text variant="caption" weight="medium" tone="muted">
+        {source}
+      </Text>
+      <KitIcon icon="arrow-forward" size={12} color={colors.textSecondary} directional />
+      <Text variant="caption" weight="medium">
+        {target}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The steps of an import: done ones ticked, the one under way in bold. The tile's label says it to screen readers. The
+ * translating step says which languages.
+ */
+function StepList({ steps, translation }: { steps: ImportStep[]; translation?: { from: string; to: string } }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   return (
     <View style={{ alignSelf: 'center', maxWidth: '100%', gap: 12, marginBottom: 8 }}>
       {steps.map(({ key, state }) => (
-        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Animated.View key={key} entering={FadeIn.duration(160)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {state === 'done' ? (
             <StepTick />
           ) : (
@@ -315,15 +354,17 @@ function StepList({ steps }: { steps: ImportStep[] }) {
               ) : null}
             </View>
           )}
-          <Text
-            variant="body"
-            weight={state === 'now' ? 'semibold' : undefined}
-            tone={state === 'now' ? undefined : 'muted'}
-            style={{ flexShrink: 1 }}
-          >
-            {t(key)}
-          </Text>
-        </View>
+          <View style={{ flexShrink: 1, gap: 4 }}>
+            <Text
+              variant="body"
+              weight={state === 'now' ? 'semibold' : undefined}
+              tone={state === 'now' ? undefined : 'muted'}
+            >
+              {t(key)}
+            </Text>
+            {translation && key === 'snap.stepTranslating' ? <TranslationLanguages {...translation} /> : null}
+          </View>
+        </Animated.View>
       ))}
     </View>
   );

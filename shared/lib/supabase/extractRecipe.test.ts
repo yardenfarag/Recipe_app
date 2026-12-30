@@ -45,6 +45,20 @@ describe('import calls without a guest install id', () => {
     });
   });
 
+  it('asks the import to wait for the translation only when told to (PIN-252)', async () => {
+    await extractRecipe(webContext, 'https://example.com/soup', { waitForTranslation: true });
+    expect(mocks.invoke).toHaveBeenLastCalledWith('extract-recipe', {
+      body: { url: 'https://example.com/soup', request_id: 'request-1', app_language: 'he', wait_for_translation: true },
+    });
+    await extractRecipeFromImage(webContext, 'abc123', 'image/jpeg', { waitForTranslation: true });
+    expect(mocks.invoke.mock.lastCall?.[1].body).toMatchObject({ app_language: 'he', wait_for_translation: true });
+    await extractRecipeFromPdf(webContext, 'JVBERi0xLjcKcdf', { waitForTranslation: true });
+    expect(mocks.invoke.mock.lastCall?.[1].body).toMatchObject({ app_language: 'he', wait_for_translation: true });
+    // No language to translate into: nothing to wait for.
+    await extractRecipe({ ...webContext, getAppLanguage: () => undefined }, 'https://example.com/stew', { waitForTranslation: true });
+    expect(mocks.invoke.mock.lastCall?.[1].body).toEqual({ url: 'https://example.com/stew', request_id: 'request-1' });
+  });
+
   it('keys a photo by its size and start, and a guess apart from a Snap', async () => {
     await extractRecipeFromImage(webContext, 'abc123', 'image/jpeg', { forceExtract: true });
     await inventRecipe(webContext, 'https://example.com/soup', 'he');
