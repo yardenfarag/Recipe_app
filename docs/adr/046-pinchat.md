@@ -168,9 +168,13 @@ Added 21 December 2026. Yarden found the browser's voice ("the Google default") 
 
 ### The switch
 
-- Its own switch: **off, admins only, or everyone.** It starts with admins only.
+- Its own switch: **off, admins only, web only, or everyone.** It starts with admins only.
 - It is one row in the database (`recipe_chat_settings`), changed on the admin page, and read by the function and by both apps. Ask Pinch's switch is a server secret plus a build variable in each app; flipping the phone's needs an update. One click is also the fastest way to turn an AI feature off (decided in the build).
-- Yarden opens it after he and Harel have cooked at least 3 real recipes with it, on an iPhone, an Android phone and the web, at least one in Hebrew.
+- **Web only** (added 29 December 2026) is every cook in the web app and admins only in the phone apps. Yarden had used Pinchat on the web for a week, while the phone side had never been seen on a device and its notice under Apple's guideline 5.1.2(i) was unchecked. The one switch could only open both at once.
+  - The web app says it is the web: `p_app: 'web'` when it asks whether Pinchat is on, and `app: 'web'` on every call to the function (`shared/lib/clientApp.ts`, set when the web app creates its Supabase client). **A caller that doesn't say is a phone.** The builds already on phones say nothing and can't be changed, so silence has to mean the app that stays closed.
+  - This keeps a button back; it is not a lock. Someone who changed a phone's request to say "web" would get what they get by opening the website.
+  - An app older than this value can't misread it: the apps never see the value, only yes or no.
+- Yarden opens it after he and Harel have cooked at least 3 real recipes with it, on an iPhone, an Android phone and the web, at least one in Hebrew. Web only needs the web ones; the phones wait for a look on both devices.
 
 ### Models
 

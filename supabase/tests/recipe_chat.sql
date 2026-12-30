@@ -1,9 +1,10 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(40);
 
 -- PIN-245 (migration 20261220235917_recipe_chat): Pinchat's switch, its tables, its daily caps and its 90-day rule.
+-- The switch's 'web' place (the web app for everyone, the phone apps for admins) is 20261229100000_recipe_chat_web_only.
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -54,6 +55,13 @@ select ok(
   and not has_function_privilege('anon', 'public.admin_recipe_chat_overview(integer)', 'execute')
   and not has_function_privilege('anon', 'public.admin_delete_recipe_chat_report(uuid)', 'execute'),
   'a guest cannot call the admin functions');
+select ok(
+  has_function_privilege('anon', 'public.recipe_chat_enabled(text)', 'execute')
+  and has_function_privilege('authenticated', 'public.recipe_chat_enabled(text)', 'execute'),
+  'both apps can ask whether Pinchat is on, signed in or not');
+select is(
+  (select count(*)::int from pg_proc where proname = 'recipe_chat_enabled' and pronamespace = 'public'::regnamespace), 1,
+  'there is one recipe_chat_enabled, so a call without arguments has one place to go');
 
 -- ── Daily caps ──
 select is(public.reserve_daily_ai_usage('10000000-0000-4000-8000-0000000c4a01', 'chat_question', current_date, 2), 1,
@@ -102,6 +110,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"role":"authenticated","sub":"10000000-0000-4000-8000-0000000c4a01"}';
 
 select is(public.recipe_chat_enabled(), false, 'with the switch on admins, Pinchat is off for other cooks');
+select is(public.recipe_chat_enabled('web'), false, 'in the web app too');
 select throws_ok($$ select public.admin_set_recipe_chat_access('everyone') $$, '42501', null, 'a cook cannot turn the switch');
 select throws_ok($$ select public.admin_recipe_chat_reports() $$, '42501', null, 'a cook cannot read reports');
 select throws_ok(
@@ -114,11 +123,31 @@ set local request.jwt.claims = '{"role":"authenticated","sub":"10000000-0000-400
 
 select is(public.recipe_chat_enabled(), true, 'and on for admins');
 select is(jsonb_array_length(public.admin_recipe_chat_reports()), 1, 'an admin reads the reports');
-select throws_ok($$ select public.admin_set_recipe_chat_access('some') $$, '22023', null, 'the switch takes only its three values');
+select throws_ok($$ select public.admin_set_recipe_chat_access('some') $$, '22023', null, 'the switch takes only its four values');
+
+-- ── Web only: every cook in the web app, admins in the phone apps ──
+select is(public.admin_set_recipe_chat_access('web'), 'web', 'an admin opens the web app alone');
+select is(public.recipe_chat_enabled(), true, 'on web only, an admin still has it on a phone');
+select is(public.recipe_chat_enabled('web'), true, 'and in the web app');
+
+set local request.jwt.claims = '{"role":"authenticated","sub":"10000000-0000-4000-8000-0000000c4a01"}';
+select is(public.recipe_chat_enabled('web'), true, 'on web only, a cook has it in the web app');
+select is(public.recipe_chat_enabled(), false, 'and not on a phone, which says nothing about itself');
+select is(public.recipe_chat_enabled('phone'), false, 'whatever a phone would call itself');
+select is(public.recipe_chat_enabled('WEB'), false, 'and only the exact word counts as the web');
+
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select is(public.recipe_chat_enabled('web'), true, 'on web only, a guest in the web app sees the button and is asked to sign in');
+select is(public.recipe_chat_enabled(), false, 'and a guest on a phone sees nothing');
+
+set local role authenticated;
+set local request.jwt.claims = '{"role":"authenticated","sub":"10000000-0000-4000-8000-0000000c4a02"}';
 select is(public.admin_set_recipe_chat_access('everyone'), 'everyone', 'an admin turns the switch');
 
 set local request.jwt.claims = '{"role":"authenticated","sub":"10000000-0000-4000-8000-0000000c4a01"}';
-select is(public.recipe_chat_enabled(), true, 'on for everyone, it is on for every cook');
+select is(public.recipe_chat_enabled(), true, 'on for everyone, it is on for every cook on a phone');
+select is(public.recipe_chat_enabled('web'), true, 'and in the web app');
 
 select * from finish();
 rollback;

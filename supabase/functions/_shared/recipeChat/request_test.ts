@@ -142,7 +142,7 @@ Deno.test('only the last ten earlier turns are kept, cleaned and capped', () => 
 
 Deno.test('a vote and a report need a ticket', () => {
   const ticket = `${'a'.repeat(16)}.${'b'.repeat(200)}`;
-  assertEquals(parseChatRequest({ action: 'vote', ticket, vote: 'up' }), { action: 'vote', ticket, vote: 'up' });
+  assertEquals(parseChatRequest({ action: 'vote', ticket, vote: 'up' }), { action: 'vote', ticket, vote: 'up', app: 'phone' });
   assertThrows(() => parseChatRequest({ action: 'vote', ticket, vote: 'sideways' }), HttpError);
   assertThrows(() => parseChatRequest({ action: 'vote', ticket: 'x', vote: 'up' }), HttpError);
   const report = parseChatRequest({ action: 'report', ticket, recipe: LIBRARY, question: 'q', answer: ' It is fine.\n\nReally. ', note: 'wrong' });
@@ -150,4 +150,14 @@ Deno.test('a vote and a report need a ticket', () => {
   assertThrows(() => parseChatRequest({ action: 'report', ticket, recipe: LIBRARY, question: 'q', answer: '' }), HttpError);
   assertThrows(() => parseChatRequest({ action: 'delete_everything' }), HttpError);
   assertThrows(() => parseChatRequest('ask'), HttpError);
+});
+
+Deno.test('the web app says it is the web, and anything else is a phone', () => {
+  const open = (app?: unknown) => parseChatRequest({ action: 'open', recipe: LIBRARY, ...(app === undefined ? {} : { app }) }).app;
+  assertEquals(open('web'), 'web');
+  // The builds already on phones send nothing.
+  assertEquals(open(), 'phone');
+  for (const other of ['phone', 'WEB', ' web', '', 1, true, null, ['web'], { web: true }]) assertEquals(open(other), 'phone');
+  const ticket = `${'a'.repeat(16)}.${'b'.repeat(200)}`;
+  assertEquals(parseChatRequest({ action: 'speak', ticket, answer: 'Stir it.', language: 'en', app: 'web' }).app, 'web');
 });

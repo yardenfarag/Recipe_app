@@ -48,6 +48,7 @@ export function getSupabase(): PinchSupabaseClient {
       storage: browserStorage,
       // Pages that receive a session in the URL (auth-callback, reset-password) read it themselves.
       detectSessionInUrl: false,
+      app: "web",
     });
   }
   return client;

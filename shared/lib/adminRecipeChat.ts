@@ -1,7 +1,7 @@
 import { humanize, num } from './adminDashboard';
 
 /** Who Pinchat is on for (PIN-245): the launch switch. */
-export const CHAT_ACCESS = ['off', 'admins', 'everyone'] as const;
+export const CHAT_ACCESS = ['off', 'admins', 'web', 'everyone'] as const;
 export type ChatAccess = (typeof CHAT_ACCESS)[number];
 
 export const CHAT_OVERVIEW_RANGES = [7, 30, 90] as const;
@@ -45,14 +45,21 @@ export type ChatReport = {
   text_verified: boolean;
 };
 
-export const CHAT_ACCESS_NAMES: Record<ChatAccess, string> = { off: 'Off', admins: 'Admins only', everyone: 'Everyone' };
+export const CHAT_ACCESS_NAMES: Record<ChatAccess, string> = { off: 'Off', admins: 'Admins only', web: 'Web only', everyone: 'Everyone' };
+
+/** The places that put Pinchat in front of cooks who are not admins. The confirmation marks these as the risky ones. */
+export function opensChatToCooks(access: ChatAccess): boolean {
+  return access === 'web' || access === 'everyone';
+}
 
 /** What changing the switch does, in the words of the confirmation. */
 export const CHAT_ACCESS_EFFECTS: Record<ChatAccess, string> = {
   off: 'Nobody sees the button, admins included. Conversations already on a device stay there until they expire.',
   admins: 'Only admin accounts see the button and can ask. Everyone else sees nothing.',
+  web:
+    'In the web app, every signed-in cook can ask, and guests see the button and are asked to sign in. In the phone apps, only admin accounts see it. Do this only after the privacy policy says what Pinchat sends to AI services.',
   everyone:
-    'Every signed-in cook can ask, and guests see the button and are asked to sign in. Do this only after the privacy policy and the store privacy answers say what Pinchat sends to AI services.',
+    'In the web app and the phone apps, every signed-in cook can ask, and guests see the button and are asked to sign in. Do this only after the privacy policy and the store privacy answers say what Pinchat sends to AI services.',
 };
 
 const STATUS_NAMES: Record<string, string> = {

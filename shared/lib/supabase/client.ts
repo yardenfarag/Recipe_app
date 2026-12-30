@@ -8,6 +8,7 @@
 import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js';
 
 import type { Database } from '../../../supabase/functions/_shared/core/database.types';
+import { type ClientApp, setClientApp } from '../clientApp';
 
 export type PinchSupabaseClient = SupabaseClient<Database>;
 
@@ -22,6 +23,8 @@ export interface SupabaseClientConfig {
   detectSessionInUrl?: boolean;
   /** Replaces `fetch`, for example to route calls to preview Edge Functions in a dev build. */
   fetch?: typeof fetch;
+  /** Which app this is (`../clientApp.ts`). The web app says `'web'`; the phone app says nothing. */
+  app?: ClientApp;
 }
 
 /** Project root only. createClient appends /auth/v1 and /rest/v1 itself. */
@@ -57,6 +60,7 @@ let currentEndpoint: { url: string; key: string } | null = null;
 export function initSupabaseClient(config: SupabaseClientConfig): PinchSupabaseClient {
   current = createSupabaseClient(config);
   currentEndpoint = { url: normalizeSupabaseUrl(config.url)!, key: config.key! };
+  setClientApp(config.app ?? 'phone');
   return current;
 }
 

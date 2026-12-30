@@ -9,8 +9,12 @@
  *
  * Everything from the app is checked here and nothing else is read from the body. The app names a recipe; it never
  * sends the recipe's text (recipe.ts loads it and checks the cook may open it).
+ *
+ * Every action may carry `app: 'web'`: the web app says so, for the launch switch (access.ts). Anything else, or
+ * nothing, is a phone.
  */
 import { HttpError } from '../core/httpError.ts';
+import type { ChatApp } from './access.ts';
 import { type ChatLanguage, isChatLanguage } from './safetyWords.ts';
 import { type ChatPhoto, parseChatPhoto } from './photo.ts';
 import { MAX_SPOKEN_CHARS } from './speak.ts';
@@ -75,7 +79,10 @@ export type ReportRequest = {
 /** The answer to read, with the ticket that proves Pinchat wrote it. `language` picks the voice. */
 export type SpeakRequest = { action: 'speak'; ticket: string; answer: string; language: ChatLanguage };
 
-export type ChatRequest = OpenRequest | AskRequest | VoteRequest | ReportRequest | SpeakRequest;
+export type ChatAction = OpenRequest | AskRequest | VoteRequest | ReportRequest | SpeakRequest;
+
+/** One action, and the app it was sent from. */
+export type ChatRequest = ChatAction & { app: ChatApp };
 
 const invalid = (message: string) => new HttpError(400, 'invalid_request', message);
 
@@ -150,6 +157,10 @@ function parseTicket(raw: unknown): string {
 
 export function parseChatRequest(raw: unknown): ChatRequest {
   const body = record(raw);
+  return { ...parseAction(body), app: body.app === 'web' ? 'web' : 'phone' };
+}
+
+function parseAction(body: Record<string, unknown>): ChatAction {
   switch (body.action) {
     case 'open':
       return { action: 'open', ...parseOnRecipe(body) };

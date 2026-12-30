@@ -6,6 +6,7 @@
  * the cook's session. Each app passes its own `fetch`: the browser's on the web, `expo/fetch` on the phone.
  */
 import { createEventReader } from '../eventStream';
+import { clientApp } from '../clientApp';
 import { supabase, supabaseEndpoint } from '../supabase/client';
 import { type ChatEvent, type ChatLanguage, type ChatLeft, readChatEvent, readChatLeft, type RecipeRef } from './types';
 
@@ -69,12 +70,23 @@ async function failureOf(response: ChatFetchResponse): Promise<Failure> {
   return { ok: false, code };
 }
 
+/**
+ * What the web app adds to every call, so the launch switch can open Pinchat there before the phones (ADR 046, "The
+ * switch"). A phone adds nothing, like the builds already out, and the server takes that for a phone.
+ */
+const fromThisApp = (): { app?: 'web' } => (clientApp() === 'web' ? { app: 'web' } : {});
+
 async function post(fetchImpl: ChatFetch, body: Record<string, unknown>, accept: string, signal?: AbortSignal): Promise<ChatFetchResponse | Failure> {
   const endpoint = supabaseEndpoint();
   const base = await headers();
   if (!endpoint || !base) return { ok: false, code: 'auth_required' };
   try {
-    return await fetchImpl(`${endpoint.url}/functions/v1/recipe-chat`, { method: 'POST', headers: { ...base, accept }, body: JSON.stringify(body), signal });
+    return await fetchImpl(`${endpoint.url}/functions/v1/recipe-chat`, {
+      method: 'POST',
+      headers: { ...base, accept },
+      body: JSON.stringify({ ...body, ...fromThisApp() }),
+      signal,
+    });
   } catch {
     return { ok: false, code: 'offline' };
   }
@@ -82,10 +94,12 @@ async function post(fetchImpl: ChatFetch, body: Record<string, unknown>, accept:
 
 const isFailure = (value: ChatFetchResponse | Failure): value is Failure => value.ok === false && 'code' in value;
 
-/** Whether this cook sees Pinchat at all (the launch switch). A guest gets true only when it is on for everyone. */
+/**
+ * Whether this cook sees Pinchat in this app (the launch switch). A guest gets true only where it is on for everyone.
+ */
 export async function fetchChatEnabled(): Promise<boolean> {
   try {
-    const { data, error } = await supabase.rpc('recipe_chat_enabled');
+    const { data, error } = clientApp() === 'web' ? await supabase.rpc('recipe_chat_enabled', { p_app: 'web' }) : await supabase.rpc('recipe_chat_enabled');
     return !error && data === true;
   } catch {
     return false;
