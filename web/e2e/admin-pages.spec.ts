@@ -304,6 +304,8 @@ test.describe("an admin", () => {
     await seedMemberAsks(users.member);
     await signIn(page, users.admin);
     await page.goto("/app/admin/ask");
+    // Admins are left out unless asked for: what is counted below is the member's.
+    await expect(main(page).getByRole("checkbox", { name: "Include admin accounts" })).not.toBeChecked();
     await main(page).getByRole("button", { name: "7 days" }).click();
     const card = (name: string) => main(page).locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
     await expect(card("Most asked dishes").getByRole("listitem").filter({ hasText: "shakshuka" })).toContainText(/\d given again/);
