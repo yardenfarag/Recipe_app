@@ -1,8 +1,9 @@
 // npx deno test -A --no-lock supabase/functions/_shared/recipeEstimates_test.ts
 
-import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
+import { assertEquals, assertRejects, assertStringIncludes } from 'jsr:@std/assert@1';
 
-import { estimateRecipeFields, estimateRecipeNutrition } from './recipeEstimates.ts';
+import { TAG_LANGUAGE_RULE, TAG_RULES } from '../extraction/recipeExtraction.ts';
+import { estimateRecipeFields, estimateRecipeNutrition, systemPromptFor } from './recipeEstimates.ts';
 
 const brownies = {
   title: 'Brown Butter Brownie',
@@ -151,4 +152,52 @@ Deno.test('the macros backfill keeps a split that fits the stored calories', asy
   await withModel({ protein_g: 300, carbs_g: 220, fat_g: 110 }, async () => {
     assertEquals((await estimateRecipeNutrition(input)).nutrition, null);
   });
+});
+
+// Luna wrote English tags on 19 of 21 Russian, Arabic and Spanish recipes, and sometimes the other fields into the tags
+// ("calories: 2850"), while its instructions held every field's rules and one English example (30 Dec 2026).
+Deno.test('a call for tags alone gets the tag rule, with its language, and no other field\'s rules', () => {
+  const prompt = systemPromptFor(new Set(['tags']), false);
+  assertStringIncludes(prompt, TAG_RULES);
+  assertStringIncludes(prompt, TAG_LANGUAGE_RULE);
+  for (const other of ['calories', 'estimated_time_minutes', 'effort_level', 'cost_estimate', 'ingredient_amounts']) {
+    assertEquals(prompt.includes(other), false, other);
+  }
+});
+
+Deno.test('each field asked for brings its own rules', () => {
+  const prompt = systemPromptFor(new Set(['calories', 'estimated_time_minutes', 'effort_level', 'cost_estimate', 'ingredient_amounts']), true);
+  for (const rule of ['- calories', '- estimated_time_minutes', '- effort_level', '- cost_estimate', '- ingredient_amounts']) {
+    assertStringIncludes(prompt, rule);
+  }
+  assertEquals(prompt.includes('- tags'), false);
+  // No rows to convert, no rules for them.
+  assertEquals(systemPromptFor(new Set(['ingredient_amounts']), false).includes('- ingredient_amounts'), false);
+});
+
+Deno.test('asked for tags, the message names the title\'s language next to the recipe', async () => {
+  const sent: string[] = [];
+  const original = globalThis.fetch;
+  const key = Deno.env.get('OPENROUTER_API_KEY');
+  Deno.env.set('OPENROUTER_API_KEY', 'test-key');
+  globalThis.fetch = ((_url: unknown, init?: RequestInit) => {
+    sent.push(String(init?.body ?? ''));
+    return Promise.resolve(Response.json({
+      model: 'openai/gpt-6-luna',
+      choices: [{ message: { content: JSON.stringify({ tags: ['Суп', ' борщ '], effort_level: 'Easy' }) }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120, cost: 0.00001 },
+    }));
+  }) as typeof fetch;
+  try {
+    const borscht = { ...brownies, title: 'Борщ с говядиной' };
+    const { values } = await estimateRecipeFields({ ...borscht, fields: ['tags'] });
+    assertEquals(values.tags, ['суп', 'борщ']);
+    assertStringIncludes(sent[0], 'tags: write them in the language of the title above.');
+    await estimateRecipeFields({ ...borscht, fields: ['effort_level'] });
+    assertEquals(sent[1].includes('language of the title'), false);
+  } finally {
+    globalThis.fetch = original;
+    if (key === undefined) Deno.env.delete('OPENROUTER_API_KEY');
+    else Deno.env.set('OPENROUTER_API_KEY', key);
+  }
 });

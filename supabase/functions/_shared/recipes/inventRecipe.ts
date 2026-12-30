@@ -2,6 +2,7 @@ import { MEASUREMENT_RULES } from './ingredientAmounts.ts';
 import { NUTRITION_RULES } from './nutrition.ts';
 import {
   RECIPE_SCHEMA,
+  TAG_LANGUAGE_RULE,
   llmFoundRecipe,
   commentLines,
   isFullLlmRecipe,
@@ -38,7 +39,7 @@ ${NUTRITION_RULES}`;
 const TIME_RULES = `- time_reasoning: one short phrase (prep + cook/bake + waits).
 - estimated_time_minutes: TOTAL wall-clock minutes until ready.`;
 
-const TAG_RULES = `- tags: 3–6 short lowercase labels (cuisine, meal, dish type, method, traits). No hashtags.`;
+const TAG_RULES = `- tags: 3–6 short lowercase labels (cuisine, meal, dish type, method, traits). ${TAG_LANGUAGE_RULE} No hashtags.`;
 
 const INVENT_RULES = `You invent a plausible home-cook recipe for a dish you can identify. This is a best-effort guess, not an extraction.
 
