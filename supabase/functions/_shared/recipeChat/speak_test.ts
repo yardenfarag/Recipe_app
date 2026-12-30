@@ -60,6 +60,7 @@ Deno.test('speak: the ticket, the answer and the language of the voice', () => {
     ticket: TICKET,
     answer: ANSWER,
     language: 'he',
+    app: 'phone',
   });
   // An unknown language gets the English voice: the model reads any of the five in any voice.
   assertEquals(parseChatRequest({ action: 'speak', ticket: TICKET, answer: ANSWER, language: 'xx' }).action, 'speak');

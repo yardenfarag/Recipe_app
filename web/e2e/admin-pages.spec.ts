@@ -346,6 +346,22 @@ test.describe("an admin", () => {
     await expect(switchGroup.getByRole("button", { name: "Admins only" })).toHaveAttribute("aria-pressed", "true");
     expect((await rpcAs(token, "recipe_chat_enabled", {})).body).toBe(true);
     expect((await rpcAs(await accessToken(users.member), "recipe_chat_enabled", {})).body).toBe(false);
+
+    // Web only: a cook has it in the web app and not on a phone, which sends no app name. An admin has it on both.
+    const memberToken = await accessToken(users.member);
+    await switchGroup.getByRole("button", { name: "Web only" }).click();
+    await expect(dialog).toContainText("In the phone apps, only admin accounts see it");
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/admin-pinchat-web-only.png` });
+    await dialog.getByRole("button", { name: "Set to Web only" }).click();
+    await expect(switchGroup.getByRole("button", { name: "Web only" })).toHaveAttribute("aria-pressed", "true");
+    expect((await rpcAs(memberToken, "recipe_chat_enabled", { p_app: "web" })).body).toBe(true);
+    expect((await rpcAs(memberToken, "recipe_chat_enabled", {})).body).toBe(false);
+    expect((await rpcAs(token, "recipe_chat_enabled", {})).body).toBe(true);
+
+    await switchGroup.getByRole("button", { name: "Admins only" }).click();
+    await dialog.getByRole("button", { name: "Set to Admins only" }).click();
+    await expect(switchGroup.getByRole("button", { name: "Admins only" })).toHaveAttribute("aria-pressed", "true");
+    expect((await rpcAs(memberToken, "recipe_chat_enabled", { p_app: "web" })).body).toBe(false);
     await expectNoSidewaysScroll(page);
     if (process.env.SCREENSHOTS) {
       await page.screenshot({ path: `${process.env.SCREENSHOTS}/admin-pinchat.png`, fullPage: true });

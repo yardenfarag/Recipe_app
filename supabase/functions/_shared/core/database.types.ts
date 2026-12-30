@@ -3726,7 +3726,7 @@ export type Database = {
         Args: { p_id: string; p_title: string }
         Returns: string
       }
-      recipe_chat_enabled: { Args: never; Returns: boolean }
+      recipe_chat_enabled: { Args: { p_app?: string }; Returns: boolean }
       recipe_content_key: {
         Args: { p_ingredients: Json; p_instructions: Json; p_title: string }
         Returns: string

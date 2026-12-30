@@ -70,4 +70,15 @@ describe('shared Supabase client', () => {
     expect(from('recipes')).toBe('real:recipes');
     expect(supabase.auth).toBe(real.auth);
   });
+
+  it('says which app it was made for, and a phone when the app does not say', async () => {
+    mocks.createClient.mockReturnValue({});
+    const { initSupabaseClient } = await load();
+    const { clientApp } = await import('../clientApp');
+
+    initSupabaseClient({ url: 'https://x.supabase.co', key: 'k', storage, app: 'web' });
+    expect(clientApp()).toBe('web');
+    initSupabaseClient({ url: 'https://x.supabase.co', key: 'k', storage });
+    expect(clientApp()).toBe('phone');
+  });
 });

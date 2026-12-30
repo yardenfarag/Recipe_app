@@ -73,6 +73,18 @@ describe("the Pinchat admin page", () => {
     await waitFor(() => expect(group.getByRole("button", { name: "Everyone" }).getAttribute("aria-pressed")).toBe("true"));
   });
 
+  it("can open the web app alone, and says the phones stay with admins", async () => {
+    const calls = api();
+    page(calls);
+    const group = within(await screen.findByRole("group", { name: "Who has Pinchat" }));
+    expect(group.getAllByRole("button").map((button) => button.textContent)).toEqual(["Off", "Admins only", "Web only", "Everyone"]);
+    fireEvent.click(group.getByRole("button", { name: "Web only" }));
+    expect(await screen.findByText(/In the phone apps, only admin accounts see it/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Set to Web only" }));
+    await waitFor(() => expect(calls.setAccess).toHaveBeenCalledWith("web"));
+    await waitFor(() => expect(group.getByRole("button", { name: "Web only" }).getAttribute("aria-pressed")).toBe("true"));
+  });
+
   it("loads a report's photo only when asked, and deletes a report after a confirmation", async () => {
     const calls = api();
     page(calls);

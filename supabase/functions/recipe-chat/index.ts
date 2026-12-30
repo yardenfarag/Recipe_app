@@ -30,12 +30,15 @@ import { loadSuggestions, saveSuggestions, suggestionsKey, writeSuggestions } fr
  *       → or 400 (not an answer Pinchat wrote, or too long), 429 { code: 'daily_limit' }, 503: the app then
  *         reads with the device's own voice
  *
+ * The web app adds `app: 'web'` to every action; a phone adds nothing.
+ *
  * `recipe` is `{ kind: 'library', id }`, `{ kind: 'hub', id }` or `{ kind: 'share', token }`. The recipe's text is
  * loaded here, never taken from the app.
  *
  * Nothing a cook asks, nothing Pinchat answers, no photo and no sound is stored or logged, except a report the cook
  * sends.
- * Off for everyone but admins until the switch on the admin page says `everyone`, so merging deploys it dark.
+ * Off for everyone but admins until the switch on the admin page says `everyone`, or `web` for the web app alone, so
+ * merging deploys it dark.
  */
 const notEnabled = new HttpError(404, 'not_enabled', 'Pinchat is not on yet.');
 const tryAgain = new HttpError(503, 'try_again', "Couldn't answer. Try again.");
@@ -85,7 +88,7 @@ handler(
   { name: 'recipe-chat', auth: 'user', maxBodyBytes: MAX_CHAT_BODY_BYTES, input: parseChatRequest },
   async ({ input, user, admin, authed, log, req }) => {
     // An anonymous session is not a cook with an account: each new one would get a full day's questions.
-    if (user.is_anonymous === true || !(await mayUseChat(admin, user.id))) throw notEnabled;
+    if (user.is_anonymous === true || !(await mayUseChat(admin, user.id, input.app))) throw notEnabled;
 
     const usageDate = currentUtcDate();
     const counter: ChatCounter = {

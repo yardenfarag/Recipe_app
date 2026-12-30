@@ -14,6 +14,7 @@ import {
   chatSeconds,
   chatStatusName,
   chatStatusRows,
+  opensChatToCooks,
   type ChatAccess,
   type ChatOverview,
   type ChatOverviewRange,
@@ -163,7 +164,7 @@ function AccessCard({ access, changedAt, onChange }: { access: ChatAccess; chang
         title={asking ? `Set ${ASSISTANT_NAME} to “${CHAT_ACCESS_NAMES[asking]}”?` : ""}
         description={asking ? CHAT_ACCESS_EFFECTS[asking] : undefined}
         confirmLabel={asking ? `Set to ${CHAT_ACCESS_NAMES[asking]}` : ""}
-        confirmVariant={asking === "everyone" ? "danger" : "primary"}
+        confirmVariant={asking && opensChatToCooks(asking) ? "danger" : "primary"}
         trackId="admin.pinchat.access_change"
         onConfirm={async () => {
           if (!asking) return;
