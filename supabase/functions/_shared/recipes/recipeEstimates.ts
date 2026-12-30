@@ -68,17 +68,28 @@ export interface EstimateValues {
   ingredient_amounts?: Map<number, { metric?: IngredientAmount; spoons?: IngredientAmount }>;
 }
 
-const SYSTEM_PROMPT = `You are a master chef. Estimate only the fields the schema asks for, for this recipe as written. Do not change the recipe. Always give a real estimate for every field asked: when amounts are missing or vague, assume typical amounts for this dish.
+const INTRO = `You are a master chef. Estimate only the fields the schema asks for, for this recipe as written. Do not change the recipe. Always give a real estimate for every field asked: when amounts are missing or vague, assume typical amounts for this dish.`;
 
-Rules:
-${CALORIE_RULES}
-${TIME_RULES}
-- effort_level: Easy, Medium or Hard for a home cook.
-- cost_estimate: "$", "$$" or "$$$" for the whole recipe's ingredients.
-${TAG_RULES}
-- ingredient_amounts: one entry per listed row number, with metric and spoons for that ingredient's quantity and unit.
-${MEASUREMENT_RULES}
-- Return ONLY data matching the schema.`;
+/**
+ * Only the rules of the fields asked for. With every rule in it, a call for tags alone sometimes came back with the other
+ * fields written into the tags ("calories: 2850", "servings: 4"): 3 of 51 answers on 30 Dec 2026.
+ */
+export function systemPromptFor(fields: Set<EstimateRequestField>, hasRows: boolean): string {
+  const rules: string[] = [];
+  if (fields.has('calories')) rules.push(CALORIE_RULES);
+  if (fields.has('estimated_time_minutes')) rules.push(TIME_RULES);
+  if (fields.has('effort_level')) rules.push('- effort_level: Easy, Medium or Hard for a home cook.');
+  if (fields.has('cost_estimate')) rules.push(`- cost_estimate: "$", "$$" or "$$$" for the whole recipe's ingredients.`);
+  if (fields.has('tags')) rules.push(TAG_RULES);
+  if (fields.has('ingredient_amounts') && hasRows) {
+    rules.push(
+      "- ingredient_amounts: one entry per listed row number, with metric and spoons for that ingredient's quantity and unit.",
+      MEASUREMENT_RULES,
+    );
+  }
+  rules.push('- Return ONLY data matching the schema.');
+  return `${INTRO}\n\nRules:\n${rules.join('\n')}`;
+}
 
 function schemaFor(fields: Set<EstimateRequestField>, hasRows: boolean): Record<string, unknown> {
   const properties: Record<string, unknown> = {};
@@ -129,6 +140,9 @@ function userText(input: EstimateInput, rows: number[]): string {
     ...input.instructions.map((step, i) => `${i + 1}. ${step.text}`),
   ];
   if (rows.length) lines.push('', `ingredient_amounts rows: ${rows.map((r) => r + 1).join(', ')}`);
+  // Said here too, next to the recipe: the rule in the system prompt alone left one answer in six in English or as
+  // placeholder words on Arabic recipes (30 Dec 2026).
+  if (input.fields.includes('tags')) lines.push('', 'tags: write them in the language of the title above.');
   return lines.join('\n');
 }
 
@@ -162,7 +176,7 @@ export async function estimateRecipeFields(
   if ([...fields].every((f) => f === 'ingredient_amounts') && rows.length === 0) return { values, usage: null };
 
   const { data, usage } = await generateLlmJson<Raw>({
-    systemPrompt: SYSTEM_PROMPT,
+    systemPrompt: systemPromptFor(fields, rows.length > 0),
     parts: [{ text: userText(input, rows) }],
     responseSchema: schemaFor(fields, rows.length > 0),
     timeoutMs: input.timeoutMs ?? 30_000,

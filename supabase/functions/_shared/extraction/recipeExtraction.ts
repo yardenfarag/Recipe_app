@@ -71,7 +71,14 @@ ${NUTRITION_RULES}`;
 export const TIME_RULES = `- time_reasoning: one short phrase (prep + cook/bake + waits).
 - estimated_time_minutes: TOTAL wall-clock minutes until ready — include oven and mandatory waits, not just hands-on time. Example: mix 15 + chill 30 + bake 12 + cool 5 → 62.`;
 
-export const TAG_RULES = `- tags: 3–6 short lowercase labels (cuisine, meal, dish type, method, traits). Example: ["dessert","cookies","baked","american"]. No hashtags or invented diet claims.`;
+/**
+ * Tags are words in the recipe's own language, never translated (collections.ts on the share page reads them in each
+ * language). Without this the estimates filler wrote English tags on 19 of 21 Russian, Arabic and Spanish recipes
+ * (30 Dec 2026): the only example was English.
+ */
+export const TAG_LANGUAGE_RULE =
+  "Write them in the language of the recipe's title and ingredients, never in English unless the recipe is in English.";
+export const TAG_RULES = `- tags: 3–6 short lowercase labels that say the recipe's cuisine, meal, dish type, method or traits. ${TAG_LANGUAGE_RULE} For a recipe in English: ["dessert","cookies","baked","american"]; in Russian: ["десерт","печенье","выпечка","американская кухня"]; in Arabic: ["حلى","كوكيز","مخبوز","أمريكي"]; in Hebrew: ["קינוח","עוגיות","אפייה","אמריקאי"]. No hashtags or invented diet claims.`;
 export const LANGUAGE_RULE =
   '- source_language: the lowercase ISO 639-1 language code used by the extracted title, ingredients, and instructions (for example en, es, he, ru, ar, de, or fr).';
 
@@ -194,7 +201,7 @@ export const RECIPE_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
       description:
-        '3–6 short lowercase labels: cuisine, meal, dish type, method, traits. Stable for trends.',
+        "3–6 short lowercase labels in the recipe's own language: cuisine, meal, dish type, method, traits. Stable for trends.",
     },
   },
   required: [
