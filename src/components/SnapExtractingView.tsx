@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
@@ -84,35 +84,54 @@ export function SnapExtractingView({ intent, url, pdf = false, progress }: SnapE
   );
 }
 
-/** The recipe's title and ingredients, shown while the last checks run. */
+/**
+ * The recipe's title and ingredients, shown while the last checks run. The tile is as tall as the screen and no taller,
+ * so this block takes the room that is left under the steps: the ingredients' rows are cut off where it ends, and an
+ * ingredient that would be cut through is hidden whole.
+ */
 function DraftPreview({ draft }: { draft: NonNullable<ImportProgress['draft']> }) {
   const { colors } = useThemePreference();
   const reduceMotion = useReducedMotion();
+  /** The height the ingredients got, and where each one ends inside it. */
+  const [room, setRoom] = useState<number | null>(null);
+  const [ends, setEnds] = useState<number[]>([]);
   const appearing = (index: number) => FadeIn.duration(reduceMotion ? 0 : 250).delay(reduceMotion ? 0 : Math.min(index * 60, 700));
+  const cutOff = (index: number) => room !== null && ends[index] !== undefined && ends[index] > room + 0.5;
   return (
-    <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 12 }}>
+    <View style={{ alignSelf: 'stretch', flexShrink: 1, alignItems: 'center', gap: 12 }}>
       <Animated.View entering={appearing(0)}>
-        <Text variant="h3" align="center" numberOfLines={3}>
+        <Text variant="h3" align="center" numberOfLines={2}>
           {draft.title}
         </Text>
       </Animated.View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+      <View
+        testID="draft-ingredients"
+        onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
+        style={{ flexShrink: 1, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}
+      >
         {draft.ingredients.slice(0, DRAFT_SHOWN).map((name, index) => (
-          <Animated.View
+          <View
             key={`${index}-${name}`}
-            entering={appearing(index)}
-            style={{
-              maxWidth: '100%',
-              borderRadius: Radii.inner,
-              backgroundColor: colors.backgroundElement,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
+            onLayout={(event) => {
+              const end = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
+              setEnds((now) => (now[index] === end ? now : Object.assign([...now], { [index]: end })));
             }}
+            style={{ maxWidth: '100%', opacity: cutOff(index) ? 0 : 1 }}
           >
-            <Text variant="bodySmall" numberOfLines={1}>
-              {name}
-            </Text>
-          </Animated.View>
+            <Animated.View
+              entering={appearing(index)}
+              style={{
+                borderRadius: Radii.inner,
+                backgroundColor: colors.backgroundElement,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+              }}
+            >
+              <Text variant="bodySmall" numberOfLines={1}>
+                {name}
+              </Text>
+            </Animated.View>
+          </View>
         ))}
       </View>
     </View>

@@ -608,9 +608,16 @@ test("snap, waiting for an import", async ({ browser }) => {
 
 test("snap, the stages an import reports", async ({ browser }) => {
   test.setTimeout(120_000);
+  // Long names and more of them than fit, as a real recipe has: the tile must not grow much (two rows on a phone, three wider).
   const DRAFTS = {
-    en: { title: "One-pot lemon chicken and rice", ingredients: ["chicken thighs", "basmati rice", "lemon", "garlic", "chicken stock", "olive oil", "dried oregano", "parsley"] },
-    he: { title: "עוף ואורז בלימון בסיר אחד", ingredients: ["פרגיות", "אורז בסמטי", "לימון", "שום", "ציר עוף", "שמן זית", "אורגנו", "פטרוזיליה"] },
+    en: {
+      title: "One-pot creamy lemon chicken and rice with spinach and feta",
+      ingredients: ["boneless skinless chicken thighs", "basmati rice", "lemon", "garlic cloves", "low-sodium chicken stock", "extra virgin olive oil", "dried oregano", "fresh flat-leaf parsley", "baby spinach", "crumbled feta cheese", "unsalted butter", "freshly ground black pepper", "sea salt", "yellow onion"],
+    },
+    he: {
+      title: "עוף ואורז בלימון בסיר אחד עם תרד וגבינת פטה",
+      ingredients: ["פרגיות ללא עור ועצמות", "אורז בסמטי", "לימון", "שיני שום", "ציר עוף דל נתרן", "שמן זית כתית מעולה", "אורגנו מיובש", "פטרוזיליה טרייה", "עלי תרד צעירים", "גבינת פטה מפוררת", "חמאה ללא מלח", "פלפל שחור גרוס טרי", "מלח ים", "בצל צהוב"],
+    },
   };
   for (const viewport of ["phone", "desktop"] as const) {
     for (const [language, scheme] of [["en", "light"], ["he", "light"], ["en", "dark"], ["he", "dark"]] as const) {

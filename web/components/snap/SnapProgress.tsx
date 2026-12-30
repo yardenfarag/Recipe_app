@@ -32,7 +32,7 @@ export const TICK_MS = 250;
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** The most ingredients shown before the recipe opens, so the tile doesn't jump. */
+/** The most ingredients put on the page before the recipe opens. How many rows of them show is set in DraftPreview. */
 const DRAFT_SHOWN = 12;
 
 /** What is being read (the link, the PDF's name): a block inside the tile. */
@@ -98,14 +98,18 @@ export function SnapProgress({ job, finished = false, progress }: { job: SnapJob
   );
 }
 
-/** The recipe's title and ingredients, shown while the last checks run. In the recipe's own language and direction. */
+/**
+ * The recipe's title and ingredients, shown while the last checks run. In the recipe's own language and direction.
+ * The ingredients keep to two rows on a phone and three on a wider screen, and the rest are cut off, so the tile stays
+ * about as tall as it was. A row is 2rem and the space between two is 0.5rem, which is what the heights add up to.
+ */
 function DraftPreview({ draft }: { draft: NonNullable<ImportProgress["draft"]> }) {
   return (
     <div className="grid w-full max-w-md justify-items-center gap-3">
-      <p dir="auto" className="animate-fade-in font-display text-lg font-bold text-balance text-text">
+      <p dir="auto" className="line-clamp-2 animate-fade-in font-display text-lg font-bold text-balance text-text">
         {draft.title}
       </p>
-      <ul className="flex flex-wrap justify-center gap-2">
+      <ul className="flex max-h-[4.5rem] flex-wrap justify-center gap-2 overflow-hidden sm:max-h-28">
         {draft.ingredients.slice(0, DRAFT_SHOWN).map((name, index) => (
           <li
             key={`${index}-${name}`}
