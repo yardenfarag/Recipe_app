@@ -1,12 +1,21 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
-import type { ExtractedRecipe, Recipe } from '../../types/recipe';
+import type { ExtractedRecipe, Recipe, RecipeTranslationContent } from '../../types/recipe';
 import { readImportEvent, sendImportStream, type ImportProgress, type StreamFetch } from './importStream';
 import { supabase } from './client';
 
 export type { ExtractedRecipe, ImportProgress };
 
 export type ExtractStatus = 'full' | 'partial' | 'failed' | 'coming_soon';
+
+/**
+ * The recipe in the app's language, made by the import before it answered (PIN-252), or why there is none: the import
+ * still succeeded then, and the recipe opens in its own language. `recipe` is the translation of the text exactly as it
+ * came, so it doesn't fit a recipe changed since (adapted to the cook's kitchen).
+ */
+export type ImportTranslation =
+  | { status: 'ok'; language: string; translation_version?: number | null; recipe: RecipeTranslationContent }
+  | { status: 'failed'; language: string; code?: string };
 
 export interface ExtractResult {
   status: ExtractStatus;
@@ -67,6 +76,8 @@ export interface ExtractResult {
   kitchen_place?: string;
   /** Food-gate dish name when extract should hand off to invent. */
   dish_guess?: string;
+  /** Only when the app asked the import to wait for a translation (`waitForTranslation`) and the recipe needed one. */
+  translation?: ImportTranslation;
 }
 
 /**
@@ -87,6 +98,12 @@ export type ExtractOptions = {
   forceExtract?: boolean;
   /** Called as the import moves on (PIN-200). It may never be called: the wait then follows an estimate. */
   onProgress?: (progress: ImportProgress) => void;
+  /**
+   * The cook is watching the wait and the recipe opens as it comes: a recipe in another language is translated into
+   * the app's before the answer, on the same wait (PIN-252). Leave it out when the text is about to change (the cook's
+   * kitchen is applied to new recipes) or nobody waits (a batch).
+   */
+  waitForTranslation?: boolean;
 };
 
 /** The request-id key for a photo Snap. A photo has no URL, so its size and first characters stand in. */
@@ -213,14 +230,19 @@ export async function importRequestIds(
   };
 }
 
-/** An extraction's request ids, and the app's language for the translation made after it. */
+/** An extraction's request ids, the app's language for its translation, and whether the answer waits for that. */
 async function extractRequestFields(
   context: ExtractionRequestContext,
   key: string,
-): Promise<{ requestId: string; ids: Record<string, string> }> {
+  opts?: Pick<ExtractOptions, 'waitForTranslation'>,
+): Promise<{ requestId: string; ids: Record<string, string | boolean> }> {
   const { requestId, ids } = await importRequestIds(context, key);
   const appLanguage = context.getAppLanguage();
-  return { requestId, ids: appLanguage ? { ...ids, app_language: appLanguage } : ids };
+  if (!appLanguage) return { requestId, ids };
+  return {
+    requestId,
+    ids: { ...ids, app_language: appLanguage, ...(opts?.waitForTranslation ? { wait_for_translation: true } : {}) },
+  };
 }
 
 /**
@@ -233,7 +255,7 @@ export async function extractRecipe(
   url: string,
   opts?: ExtractOptions,
 ): Promise<ExtractResult> {
-  const { requestId, ids } = await extractRequestFields(context, url);
+  const { requestId, ids } = await extractRequestFields(context, url, opts);
   return invokeImport('extract-recipe', requestId, {
     url,
     ...ids,
@@ -250,7 +272,7 @@ export async function extractRecipeFromImage(
   mimeType = 'image/jpeg',
   opts?: ExtractOptions,
 ): Promise<ExtractResult> {
-  const { requestId, ids } = await extractRequestFields(context, photoRequestKey(imageBase64));
+  const { requestId, ids } = await extractRequestFields(context, photoRequestKey(imageBase64), opts);
   return invokeImport('extract-recipe', requestId, {
     image_base64: imageBase64,
     image_mime: mimeType,
@@ -266,9 +288,9 @@ export async function extractRecipeFromImage(
 export async function extractRecipeFromPdf(
   context: ExtractionRequestContext,
   pdfBase64: string,
-  opts?: Pick<ExtractOptions, 'onProgress'>,
+  opts?: Pick<ExtractOptions, 'onProgress' | 'waitForTranslation'>,
 ): Promise<ExtractResult> {
-  const { requestId, ids } = await extractRequestFields(context, pdfRequestKey(pdfBase64));
+  const { requestId, ids } = await extractRequestFields(context, pdfRequestKey(pdfBase64), opts);
   return invokeImport('extract-recipe', requestId, { pdf_base64: pdfBase64, ...ids }, progressOf(context, opts));
 }
 

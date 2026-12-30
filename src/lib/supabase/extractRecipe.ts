@@ -50,6 +50,9 @@ export function extractRecipeFromImage(
 }
 
 /** Sends a recipe PDF (base64) to `extract-recipe` (PIN-72). One credit, like a photo. */
-export function extractRecipeFromPdf(pdfBase64: string, opts?: Pick<ExtractOptions, 'onProgress'>): Promise<ExtractResult> {
+export function extractRecipeFromPdf(
+  pdfBase64: string,
+  opts?: Pick<ExtractOptions, 'onProgress' | 'waitForTranslation'>,
+): Promise<ExtractResult> {
   return extractRecipeFromPdfShared(mobileExtractionContext, pdfBase64, opts);
 }

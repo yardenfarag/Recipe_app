@@ -5,6 +5,8 @@
  * One JSON object per `data:` line:
  *   { type: 'stage', stage }                  the import moved on. Stages come in order, and some may be left out.
  *   { type: 'draft', title, ingredients }     a whole recipe was read; the last checks are still running.
+ *   { type: 'translation', from, to }         the recipe is also being translated, from its language into the app's,
+ *                                             before the answer (PIN-252). Sent once, when that is known.
  *   { type: 'result', http_status, body }     always last: exactly the status and body the JSON answer would have had.
  *
  * Nothing about the import itself changes: the same code runs, reserves and settles the credit, whoever is listening.
@@ -15,11 +17,13 @@ import { finishesLater } from '../core/observe.ts';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
-export type ImportStage = 'reading' | 'checking' | 'writing' | 'finishing';
+/** `translating`: everything else is done, and the answer waits for the recipe in the app's language (PIN-252). */
+export type ImportStage = 'reading' | 'checking' | 'writing' | 'finishing' | 'translating';
 
 export type ImportEvent =
   | { type: 'stage'; stage: ImportStage }
   | { type: 'draft'; title: string; ingredients: string[] }
+  | { type: 'translation'; from: string; to: string }
   | { type: 'result'; http_status: number; body: unknown };
 
 export type ReportProgress = (event: Exclude<ImportEvent, { type: 'result' }>) => void;

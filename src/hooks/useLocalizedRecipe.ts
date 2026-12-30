@@ -54,11 +54,15 @@ function readKept(
  *
  * With `kept`, a translation kept on this phone is shown at once, then checked against the server's quietly: no
  * "Translating recipe…", and no error when there is no connection.
+ *
+ * `leftUntranslated`: the Snap that opened this recipe couldn't translate it during its own wait, and said so
+ * (PIN-252). It opens in its own words, with no second wait; a change to its text is translated as usual.
  */
 export function useLocalizedRecipe(
   recipe: ExtractedRecipe | null | undefined,
   recipeId?: string,
   kept?: KeptTranslations,
+  { leftUntranslated = false }: { leftUntranslated?: boolean } = {},
 ) {
   const { t } = useTranslation();
   const { language: preferredLanguage, ready } = useLanguagePreference();
@@ -78,6 +82,8 @@ export function useLocalizedRecipe(
 
   const keptRef = useRef(kept);
   keptRef.current = kept;
+  /** Still to be used: the first time this recipe would be translated, it is shown as it is instead. */
+  const skipFirst = useRef(leftUntranslated);
 
   // Read while rendering, so a kept translation is there from the first frame.
   const keptDisplay = useMemo(
@@ -131,6 +137,19 @@ export function useLocalizedRecipe(
     };
 
     if (preferredLanguage === source) {
+      setState({
+        display: canonical,
+        activeLanguage: null,
+        translating: false,
+        error: null,
+        openedFor,
+        firstTranslation: false,
+      });
+      return;
+    }
+
+    if (skipFirst.current) {
+      skipFirst.current = false;
       setState({
         display: canonical,
         activeLanguage: null,
@@ -285,6 +304,7 @@ export function useLocalizedRecipe(
     ready &&
     resolveRecipeSourceLanguage(recipe) !== preferredLanguage &&
     !keptDisplay &&
+    !skipFirst.current &&
     (state == null || state.openedFor !== openedFor || state.firstTranslation);
 
   // Memoised: RecipeView re-syncs whenever this object changes identity.

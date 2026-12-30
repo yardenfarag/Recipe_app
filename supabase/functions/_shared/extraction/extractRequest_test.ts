@@ -34,6 +34,7 @@ Deno.test('a link is trimmed, with the defaults for everything else', () => {
     requestId: '',
     forceExtract: false,
     appLanguage: null,
+    waitForTranslation: false,
   });
 });
 
@@ -43,6 +44,15 @@ Deno.test('the app language is kept only when the apps are in it', () => {
   assertEquals(language('fr'), null);
   assertEquals(language('he-IL'), null);
   assertEquals(language(7), null);
+});
+
+Deno.test('the answer waits for a translation only when asked, and only with an app language (PIN-252)', () => {
+  const waits = (body: Record<string, unknown>) => parseExtractRequest({ url: 'https://example.com/x', ...body }).waitForTranslation;
+  assertEquals(waits({ app_language: 'he', wait_for_translation: true }), true);
+  assertEquals(waits({ app_language: 'he' }), false);
+  assertEquals(waits({ app_language: 'he', wait_for_translation: 'true' }), false);
+  assertEquals(waits({ wait_for_translation: true }), false);
+  assertEquals(waits({ app_language: 'fr', wait_for_translation: true }), false);
 });
 
 Deno.test('ids are trimmed and capped, short ones ignored, camelCase accepted', () => {

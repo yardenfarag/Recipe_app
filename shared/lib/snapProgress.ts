@@ -126,9 +126,16 @@ export function snapEtaText(eta: SnapEta, t: Translate): string {
   }
 }
 
-/** Where an import says it is (supabase/functions/_shared/extraction/importStream.ts). In this order. */
-export const IMPORT_STAGES = ['reading', 'checking', 'writing', 'finishing'] as const;
+/**
+ * Where an import says it is (supabase/functions/_shared/extraction/importStream.ts). In this order. `translating` is
+ * only for a recipe written in another language than the app's (PIN-252), and is the app's own last step when the
+ * server didn't translate it.
+ */
+export const IMPORT_STAGES = ['reading', 'checking', 'writing', 'finishing', 'translating'] as const;
 export type ImportStage = (typeof IMPORT_STAGES)[number];
+
+/** Where the ring is when only the translation is left. The finishing touches stop here when one is coming. */
+const TRANSLATING_FROM = 0.9;
 
 /** The part of the ring each stage has, and about how many seconds it takes to fill most of that part. */
 const STAGE_RING: Record<ImportStage, { from: number; to: number; seconds: (kind: SnapTimingKind) => number }> = {
@@ -136,17 +143,27 @@ const STAGE_RING: Record<ImportStage, { from: number; to: number; seconds: (kind
   checking: { from: 0.2, to: 0.35, seconds: () => 2 },
   writing: { from: 0.35, to: 0.85, seconds: (kind) => SNAP_TIMINGS[kind].usual / 2 },
   finishing: { from: 0.85, to: PROGRESS_CEILING, seconds: () => 3 },
+  translating: { from: TRANSLATING_FROM, to: PROGRESS_CEILING, seconds: () => SNAP_TIMINGS.translate.usual / 2 },
 };
 
-/** The stage an import is in, when it got there and how full the ring was then. `stage` null: nothing heard yet. */
-export type StageMark = { stage: ImportStage | null; at: number; from: number };
+/**
+ * The stage an import is in, when it got there and how full the ring was then. `stage` null: nothing heard yet.
+ * `translationAt`: when the import said the recipe is being translated as well (PIN-252), in seconds like `at`.
+ */
+export type StageMark = { stage: ImportStage | null; at: number; from: number; translationAt?: number };
 
 export const NO_STAGE: StageMark = { stage: null, at: 0, from: 0 };
+
+/** Where the ring is heading in the mark's stage. With a translation to come, the finishing touches leave room for it. */
+function ringOf(stage: ImportStage, translates: boolean) {
+  const ring = STAGE_RING[stage];
+  return stage === 'finishing' && translates ? { ...ring, to: TRANSLATING_FROM } : ring;
+}
 
 /** How full the ring is. Within a stage it eases towards that stage's end and waits there, however long it takes. */
 export function stageProgressAt(kind: SnapTimingKind, mark: StageMark, elapsedSeconds: number): number {
   if (mark.stage === null) return snapProgressAt(kind, elapsedSeconds);
-  const { to, seconds } = STAGE_RING[mark.stage];
+  const { to, seconds } = ringOf(mark.stage, mark.translationAt !== undefined);
   if (mark.from >= to) return mark.from;
   const t = Math.max(0, elapsedSeconds - mark.at);
   return mark.from + (to - mark.from) * (1 - Math.exp(-t / seconds(kind)));
@@ -155,25 +172,53 @@ export function stageProgressAt(kind: SnapTimingKind, mark: StageMark, elapsedSe
 /** The import moved on to `stage`: the ring goes to where that stage starts, and never back. */
 export function nextStageMark(kind: SnapTimingKind, mark: StageMark, stage: ImportStage, elapsedSeconds: number): StageMark {
   const now = stageProgressAt(kind, mark, elapsedSeconds);
-  return { stage, at: elapsedSeconds, from: Math.min(PROGRESS_CEILING, Math.max(now, STAGE_RING[stage].from)) };
+  return {
+    ...(mark.translationAt !== undefined ? { translationAt: mark.translationAt } : {}),
+    stage,
+    at: elapsedSeconds,
+    from: Math.min(PROGRESS_CEILING, Math.max(now, STAGE_RING[stage].from)),
+  };
+}
+
+/**
+ * The import said a translation is on its way: the ring carries on from where it is, and the countdown starts again
+ * for the translation. The same mark comes back when that was said before.
+ */
+export function withTranslation(kind: SnapTimingKind, mark: StageMark, elapsedSeconds: number): StageMark {
+  if (mark.translationAt !== undefined) return mark;
+  return { stage: mark.stage, at: elapsedSeconds, from: stageProgressAt(kind, mark, elapsedSeconds), translationAt: elapsedSeconds };
 }
 
 /** Where the ring is heading in this stage, and the seconds that takes, for a ring that animates by itself. */
-export function stageTarget(kind: SnapTimingKind, stage: ImportStage): { to: number; seconds: number } {
-  return { to: STAGE_RING[stage].to, seconds: STAGE_RING[stage].seconds(kind) };
+export function stageTarget(kind: SnapTimingKind, mark: StageMark & { stage: ImportStage }): { to: number; seconds: number } {
+  const { to, seconds } = ringOf(mark.stage, mark.translationAt !== undefined);
+  return { to, seconds: seconds(kind) };
+}
+
+/**
+ * The time left on an import that says where it is. The finishing touches are always a few seconds; a translation has
+ * its own countdown, from when the import said it was coming.
+ */
+export function importEtaAt(kind: SnapTimingKind, mark: StageMark, elapsedSeconds: number): SnapEta {
+  const lastSteps = mark.stage === 'finishing' || mark.stage === 'translating';
+  if (lastSteps && mark.translationAt !== undefined) return snapEtaAt('translate', elapsedSeconds - mark.translationAt);
+  if (lastSteps) return { kind: 'fewSecondsLeft' };
+  return snapEtaAt(kind, elapsedSeconds);
 }
 
 export type ImportStep = { key: string; state: 'done' | 'now' | 'next' };
 
 /**
  * The import as the cook sees it: three steps, ticked off as they are done. Checking that it is a recipe is part of the
- * first one: it is our worry, and saying it sounds like doubt. `null` is before the import said anything.
+ * first one: it is our worry, and saying it sounds like doubt. `null` is before the import said anything. With
+ * `translates` there is a fourth, for a recipe written in another language than the app's (PIN-252).
  */
 export function importSteps(
   stage: ImportStage | null | undefined,
   url: string | null | undefined,
   pdf = false,
   finished = false,
+  translates = false,
 ): ImportStep[] {
   const reading = pdf
     ? 'snap.stepReadingPdf'
@@ -182,8 +227,17 @@ export function importSteps(
       : detectPlatform(url) === 'web'
         ? 'snap.stepReadingPage'
         : 'snap.stepReadingPost';
-  const now = finished ? 3 : stage === 'finishing' ? 2 : stage === 'writing' ? 1 : 0;
-  return [reading, 'snap.stepWriting', 'snap.stepFinishing'].map((key, index) => ({
+  const keys = [reading, 'snap.stepWriting', 'snap.stepFinishing', ...(translates ? ['snap.stepTranslating'] : [])];
+  const now = finished
+    ? keys.length
+    : stage === 'translating'
+      ? keys.length - 1
+      : stage === 'finishing'
+        ? 2
+        : stage === 'writing'
+          ? 1
+          : 0;
+  return keys.map((key, index) => ({
     key,
     state: index < now ? 'done' : index === now ? 'now' : 'next',
   }));

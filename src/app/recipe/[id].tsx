@@ -58,9 +58,11 @@ import { Recipe } from '@shared/types/recipe';
 
 export default function RecipeDetailScreen() {
   const { t } = useTranslation();
-  const { id, justSaved, fromShare, cook, video } = useLocalSearchParams<{
+  const { id, justSaved, untranslated, fromShare, cook, video } = useLocalSearchParams<{
     id: string;
     justSaved?: string;
+    /** '1': the Snap couldn't translate it during its wait, and said so (PIN-252). */
+    untranslated?: string;
     /** '1': saved from a friend's link a moment ago (PIN-238). */
     fromShare?: string;
     cook?: string;
@@ -172,7 +174,7 @@ export default function RecipeDetailScreen() {
     showManualTranslation,
     persistTranslation,
     loadCached,
-  } = useLocalizedRecipe(recipe ?? null, recipe?.id, keptTranslations);
+  } = useLocalizedRecipe(recipe ?? null, recipe?.id, keptTranslations, { leftUntranslated: untranslated === '1' });
 
   useEffect(() => {
     const title = displayContent?.title ?? recipe?.title;

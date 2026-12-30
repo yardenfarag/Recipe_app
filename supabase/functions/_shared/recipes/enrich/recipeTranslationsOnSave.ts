@@ -15,6 +15,10 @@
  * - A recipe adapted to the cook's kitchen before it is saved (PIN-218) has new text, which the translation made after
  *   the extraction doesn't match: transform-recipe translates the adapted text the same way (translateAdaptedRecipe).
  *
+ * - The cook's app language may have been made already, before the answer, because the app waited for it (PIN-252,
+ *   importTranslation.ts). It is handed in as `made` and used wherever the recipe's own text is translated, so that
+ *   language costs no second call.
+ *
  * Languages are translated in parallel. Full extractions only: a partial one goes to the editor.
  */
 import type { Db } from '../../core/supabaseAdmin.ts';
@@ -68,6 +72,8 @@ export type TranslationsOutcome = {
   reusedFromCard: AppLanguage[];
   /** The card's text is the recipe's, so one translation serves both. */
   sharedWithCard: boolean;
+  /** Taken from the translation made before the answer (PIN-252), with no model call here. */
+  madeBefore: AppLanguage[];
   calls: number;
   failed: string[];
   usages: LlmUsageSnapshot[];
@@ -75,17 +81,31 @@ export type TranslationsOutcome = {
   remembered: number | null;
 };
 
-type Job = { language: AppLanguage; source: NonNullable<ReturnType<typeof translationSourceFrom>>; forCard: boolean; forCook: boolean };
+type Job = {
+  language: AppLanguage;
+  source: NonNullable<ReturnType<typeof translationSourceFrom>>;
+  forCard: boolean;
+  forCook: boolean;
+  /** The text is the recipe's own (not a card with other words), so a translation of the recipe is one of it. */
+  ofRecipe: boolean;
+};
+
+/** Translations of the recipe's own text that exist already, by language. */
+export type MadeTranslations = Partial<Record<AppLanguage, TranslationContent>>;
 
 /** Who the recipe is for: the cook (null for a guest) and the language their app is in (null when it didn't say). */
 export type ExtractingCook = { userId: string | null; appLanguage: AppLanguage | null };
 
-/** What to translate after an extraction, and where it goes (`decision` null: no card). Throws only when the card can't be read. */
+/**
+ * What to translate after an extraction, and where it goes (`decision` null: no card). `made`: translations of the
+ * recipe that were made before the answer. Throws only when the card can't be read.
+ */
 export async function translationsAfterExtract(
   decision: HubPublishDecision | null,
   recipe: StoredRecipeText,
   { userId, appLanguage }: ExtractingCook,
   deps: TranslationsOnSaveDeps,
+  made: MadeTranslations = {},
 ): Promise<TranslationsOutcome> {
   const cardId = decision === null || decision.status === 'skipped' ? null : decision.cardId;
   const outcome: TranslationsOutcome = {
@@ -94,6 +114,7 @@ export async function translationsAfterExtract(
     cookLanguages: [],
     reusedFromCard: [],
     sharedWithCard: false,
+    madeBefore: [],
     calls: 0,
     failed: [],
     usages: [],
@@ -111,7 +132,7 @@ export async function translationsAfterExtract(
     if (cardSource) {
       const have = Object.keys(card.translations);
       for (const language of languagesToTranslate(sourceLanguageOf(card.text, cardSource), have)) {
-        jobs.push({ language, source: cardSource, forCard: true, forCook });
+        jobs.push({ language, source: cardSource, forCard: true, forCook, ofRecipe: outcome.sharedWithCard });
       }
     }
     if (forCook) {
@@ -126,19 +147,21 @@ export async function translationsAfterExtract(
   if (userId && recipeSource && !outcome.sharedWithCard) {
     for (const language of languagesToTranslate(sourceLanguageOf(recipe, recipeSource), [])) {
       if (appLanguage && language !== appLanguage) continue;
-      jobs.push({ language, source: recipeSource, forCard: false, forCook: true });
+      jobs.push({ language, source: recipeSource, forCard: false, forCook: true, ofRecipe: true });
     }
   }
 
   await Promise.all(jobs.map(async (job) => {
     const where = job.forCard ? 'card' : 'cook';
+    const ready = job.ofRecipe ? made[job.language] : undefined;
     let translated: TranslatedRecipe;
     try {
-      translated = await translateOrKeep(job.source, job.language, deps.translate);
+      translated = ready ? { ...ready, usage: null } : await translateOrKeep(job.source, job.language, deps.translate);
     } catch (error) {
       outcome.failed.push(`${where}/${job.language}: ${message(error)}`);
       return;
     }
+    if (ready) outcome.madeBefore.push(job.language);
     if (translated.usage) {
       outcome.calls += 1;
       outcome.usages.push(translated.usage);
@@ -166,6 +189,7 @@ export async function translationsAfterExtract(
   if (userId && Object.keys(cook).length > 0) outcome.remembered = await deps.remember(cook);
   outcome.cardLanguages.sort();
   outcome.cookLanguages.sort();
+  outcome.madeBefore.sort();
   return outcome;
 }
 
@@ -253,9 +277,10 @@ export async function translateExtractedRecipe(
   cook: ExtractingCook,
   full: boolean,
   startedAt: number,
+  made: MadeTranslations = {},
 ): Promise<void> {
   if (!full) return;
-  await translateAndLog(admin, decision, recipe, cook, startedAt);
+  await translateAndLog(admin, decision, recipe, cook, startedAt, made);
 }
 
 /**
@@ -279,18 +304,19 @@ async function translateAndLog(
   recipe: StoredRecipeText,
   cook: ExtractingCook,
   startedAt: number,
+  made: MadeTranslations = {},
 ): Promise<void> {
   const { userId } = cook;
   const started = Date.now();
   try {
     const deps = supabaseTranslationsOnSaveDeps(admin, recipe, userId, startedAt);
-    const outcome = await translationsAfterExtract(decision, recipe, cook, deps);
+    const outcome = await translationsAfterExtract(decision, recipe, cook, deps, made);
     if (outcome.cardLanguages.length === 0 && outcome.cookLanguages.length === 0 && outcome.failed.length === 0) return;
-    const made = outcome.cardLanguages.length + outcome.cookLanguages.length;
+    const written = outcome.cardLanguages.length + outcome.cookLanguages.length;
     await logUsageEvent(admin, {
       userId,
       action: 'recipe_translations',
-      status: outcome.failed.length === 0 ? 'ok' : made > 0 ? 'partial' : 'failed',
+      status: outcome.failed.length === 0 ? 'ok' : written > 0 ? 'partial' : 'failed',
       usages: outcome.usages,
       tokensCharged: 0,
       durationMs: Date.now() - started,
@@ -304,6 +330,7 @@ async function translateAndLog(
         cook_languages: outcome.cookLanguages,
         reused_from_card: outcome.reusedFromCard,
         shared_with_card: outcome.sharedWithCard,
+        ...(outcome.madeBefore.length > 0 ? { made_before_answer: outcome.madeBefore } : {}),
         calls: outcome.calls,
         remembered: outcome.remembered,
         failed: outcome.failed.slice(0, 10),

@@ -1,19 +1,20 @@
 "use client";
 
-import { FileText, Link2 } from "lucide-react";
+import { ArrowRight, FileText, Link2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   guessStatusLines,
+  importEtaAt,
   importSteps,
   NO_STAGE,
   nextStageMark,
-  snapEtaAt,
   snapEtaText,
   snapStatusKeyAt,
   snapTimingKind,
   stageProgressAt,
+  withTranslation,
   type ImportStage,
   type ImportStep,
   type SnapStatusLine,
@@ -56,7 +57,8 @@ function useElapsedSeconds(startedAt?: number): number {
  * While Pinch reads the link or photo: a ring filling around the cookie, its steps ticked off one by one, the time
  * left, and what it is reading. The ring and the steps follow `progress`, the stages the import reports (PIN-200).
  * Guess the recipe reports none: it has one line at a time, which follows how long a guess usually takes, as the
- * countdown always does (shared/lib/snapProgress.ts). `finished` fills the ring while the result opens.
+ * countdown always does (shared/lib/snapProgress.ts). `finished` fills the ring while the result opens. A recipe in
+ * another language than the app's is translated on this same wait, as a fourth step (PIN-252).
  */
 export function SnapProgress({ job, finished = false, progress }: { job: SnapJob; finished?: boolean; progress?: ImportProgress | null }) {
   const url = job.source.type === "url" ? job.source.url : null;
@@ -64,13 +66,14 @@ export function SnapProgress({ job, finished = false, progress }: { job: SnapJob
   const kind = snapTimingKind(job.intent, url, pdf);
   const lines = useMemo(() => guessStatusLines(url), [url]);
   const stage = progress?.stage ?? null;
+  const translation = progress?.translation;
 
   return (
     <ProgressWait
       kind={kind}
       lines={lines}
       finished={finished}
-      steps={job.intent === "extract" ? { stage, list: importSteps(stage, url, pdf, finished) } : undefined}
+      steps={job.intent === "extract" ? { stage, list: importSteps(stage, url, pdf, finished, Boolean(translation)), translation } : undefined}
     >
       {progress?.draft ? (
         <DraftPreview draft={progress.draft} />
@@ -139,13 +142,31 @@ function StepTick() {
   );
 }
 
-/** The steps of an import: done ones ticked, the one under way in bold. Read out through the status line instead. */
-function StepList({ steps }: { steps: ImportStep[] }) {
+/** The two languages of a translation, by name: "English → Hebrew". Nothing for a language the app has no name for. */
+function TranslationLanguages({ from, to }: { from: string; to: string }) {
+  const { t } = useTranslation();
+  const source = t(`languages.${from}`, { defaultValue: "" });
+  const target = t(`languages.${to}`, { defaultValue: "" });
+  if (!source || !target) return null;
+  return (
+    <span data-testid="snap-translation" className="ms-2 inline-flex items-center gap-1.5 rounded-full bg-element px-2.5 py-0.5 align-middle text-xs font-medium text-muted">
+      <span>{source}</span>
+      <ArrowRight aria-hidden className="h-3 w-3 shrink-0 rtl:rotate-180" />
+      <span className="text-text">{target}</span>
+    </span>
+  );
+}
+
+/**
+ * The steps of an import: done ones ticked, the one under way in bold. Read out through the status line instead. The
+ * translating step says which languages.
+ */
+function StepList({ steps, translation }: { steps: ImportStep[]; translation?: { from: string; to: string } }) {
   const { t } = useTranslation();
   return (
     <ol aria-hidden className="mx-auto mb-2 grid gap-3 text-start">
       {steps.map(({ key, state }) => (
-        <li key={key} data-state={state} className="flex items-center gap-3">
+        <li key={key} data-state={state} className="flex animate-fade-in items-center gap-3">
           {state === "done" ? (
             <StepTick />
           ) : (
@@ -158,7 +179,10 @@ function StepList({ steps }: { steps: ImportStep[] }) {
               {state === "now" ? <span className="h-2 w-2 rounded-full bg-primary motion-safe:animate-pulse" /> : null}
             </span>
           )}
-          <span className={cn("text-base", state === "now" ? "font-semibold text-text" : "text-muted")}>{t(key)}</span>
+          <span className={cn("text-base", state === "now" ? "font-semibold text-text" : "text-muted")}>
+            {t(key)}
+            {translation && key === "snap.stepTranslating" ? <TranslationLanguages {...translation} /> : null}
+          </span>
         </li>
       ))}
     </ol>
@@ -183,8 +207,11 @@ export function ProgressWait({
   lines: SnapStatusLine[];
   startedAt?: number;
   finished?: boolean;
-  /** The stage the job reports and its steps, shown instead of the lines. Left out, the wait follows the estimate. */
-  steps?: { stage: ImportStage | null; list: ImportStep[] };
+  /**
+   * The stage the job reports and its steps, shown instead of the lines. Left out, the wait follows the estimate.
+   * `translation`: the recipe is being translated as well, between these two languages.
+   */
+  steps?: { stage: ImportStage | null; list: ImportStep[]; translation?: { from: string; to: string } };
   children?: ReactNode;
   className?: string;
 }) {
@@ -193,13 +220,13 @@ export function ProgressWait({
 
   const [mark, setMark] = useState(NO_STAGE);
   const stage = steps?.stage;
-  if (stage && stage !== mark.stage) setMark(nextStageMark(kind, mark, stage, elapsed));
+  let marked = steps?.translation ? withTranslation(kind, mark, elapsed) : mark;
+  if (stage && stage !== marked.stage) marked = nextStageMark(kind, marked, stage, elapsed);
+  if (marked !== mark) setMark(marked);
 
   const progress = finished ? 1 : stageProgressAt(kind, mark, elapsed);
   const line = t(steps ? (steps.list.find((step) => step.state === "now") ?? steps.list[steps.list.length - 1]).key : snapStatusKeyAt(lines, progress));
-  const eta = finished
-    ? ""
-    : snapEtaText(stage === "finishing" ? { kind: "fewSecondsLeft" } : snapEtaAt(kind, elapsed), t);
+  const eta = finished ? "" : snapEtaText(importEtaAt(kind, mark, elapsed), t);
 
   return (
     <Tile
@@ -236,7 +263,7 @@ export function ProgressWait({
       </div>
 
       <div className="grid gap-1.5">
-        {steps ? <StepList steps={steps.list} /> : null}
+        {steps ? <StepList steps={steps.list} translation={steps.translation} /> : null}
         {/* The lines go in order and never loop, so each one is read out once. With steps, only screen readers need it. */}
         <p
           role="status"

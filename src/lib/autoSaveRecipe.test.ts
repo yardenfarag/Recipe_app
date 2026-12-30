@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { autoSaveRecipe } from './autoSaveRecipe';
+import { autoSaveImported, autoSaveRecipe } from './autoSaveRecipe';
 
 // vi.mock calls are hoisted above the imports.
 const mocks = vi.hoisted(() => ({
@@ -48,6 +48,15 @@ describe('autoSaveRecipe', () => {
     mocks.saveRecipeDraft.mockRejectedValue(new Error('offline'));
 
     await expect(autoSaveRecipe(recipe)).resolves.toBeNull();
+    await expect(autoSaveImported(recipe)).resolves.toBeNull();
     expect(mocks.clearRecipeDraft).not.toHaveBeenCalled();
+  });
+
+  it('hands back the saved row to a Snap that keeps its translation with it (PIN-252)', async () => {
+    const saved = { ...recipe, id: 'r-1' };
+    mocks.saveRecipeDraft.mockResolvedValue({ recipe: saved, recoveredDuplicate: false });
+
+    await expect(autoSaveImported(recipe)).resolves.toBe(saved);
+    expect(mocks.clearRecipeDraft).toHaveBeenCalled();
   });
 });

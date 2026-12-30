@@ -37,13 +37,19 @@ export function SnapExtractingView({ intent, url, pdf = false, progress }: SnapE
   const lines = useMemo(() => guessStatusLines(url), [url]);
   const stage = progress?.stage ?? null;
   const draft = progress?.draft;
+  // In another language than the app's, the recipe is translated on this same wait, as a fourth step (PIN-252).
+  const translation = progress?.translation;
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 }}>
       <TimedWait
         kind={kind}
         lines={lines}
-        steps={intent === 'extract' ? { stage, list: importSteps(stage, url, pdf) } : undefined}
+        steps={
+          intent === 'extract'
+            ? { stage, list: importSteps(stage, url, pdf, false, Boolean(translation)), translation }
+            : undefined
+        }
         style={{ flex: 1 }}
       >
         {draft ? (

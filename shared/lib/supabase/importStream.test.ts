@@ -87,6 +87,25 @@ describe('an import that reports its stages', () => {
     expect(seen).toEqual([{ stage: 'writing', draft: null }]);
   });
 
+  it('says when the recipe is being translated as well, and when only that is left (PIN-252)', async () => {
+    const translated = { ...full, translation: { status: 'ok', language: 'he', translation_version: 2, recipe: { title: 'מרק', ingredients: [], instructions: [] } } };
+    const { answer, seen } = await importWith(
+      answering([
+        event({ type: 'stage', stage: 'finishing' }),
+        event({ type: 'translation', from: 'en', to: 'he' }),
+        event({ type: 'translation', from: 'en' }),
+        event({ type: 'stage', stage: 'translating' }),
+        event({ type: 'result', http_status: 200, body: translated }),
+      ]),
+    );
+    expect(seen).toEqual([
+      { stage: 'finishing', draft: null },
+      { stage: 'finishing', draft: null, translation: { from: 'en', to: 'he' } },
+      { stage: 'translating', draft: null, translation: { from: 'en', to: 'he' } },
+    ]);
+    expect(answer.translation).toEqual(translated.translation);
+  });
+
   it('keeps a refusal’s code and credits', async () => {
     const { answer } = await importWith(
       answering([event({ type: 'result', http_status: 402, body: { status: 'failed', code: 'insufficient_credits', message: 'No credits', total_credits: 0 } })]),

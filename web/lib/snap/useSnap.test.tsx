@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EMPTY_KITCHEN_PROFILE } from "@shared/lib/kitchenProfile";
+
 import i18n from "@/lib/i18n";
 import { clearSnapDraft, getSnapDraft } from "@/lib/snap/draft";
+import { forgetLeftUntranslated, wasLeftUntranslated } from "@/lib/snap/leftUntranslated";
 import { useSnap } from "@/lib/snap/useSnap";
 
 const mocks = vi.hoisted(() => ({
@@ -19,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   saveDraft: vi.fn(),
   needsCredits: vi.fn(),
   refused: vi.fn(),
+  translateImported: vi.fn(),
+  kitchenProfile: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
@@ -35,6 +40,8 @@ vi.mock("@shared/lib/supabase/kitchenAutoApply", () => ({ applyKitchenOnExtract:
 vi.mock("@shared/lib/toast", () => ({ showToast: mocks.toast }));
 vi.mock("@shared/lib/supabase/saveRecipeDraft", () => ({ saveRecipeDraft: mocks.saveDraft }));
 vi.mock("@shared/lib/supabase/importCredits", () => ({ importNeedsCredits: mocks.needsCredits }));
+vi.mock("@shared/lib/translateImported", () => ({ translateImported: mocks.translateImported }));
+vi.mock("@/lib/recipe/useKitchenProfile", () => ({ useKitchenProfile: () => ({ profile: mocks.kitchenProfile(), known: true }) }));
 vi.mock("@/lib/credits/balance", () => ({ useCreditBalance: () => ({ quota: { totalCredits: 0 } }) }));
 vi.mock("@/lib/analytics", () => ({ captureImportOutOfCredits: mocks.refused, captureRecipeExtracted: vi.fn(), captureRecipeSaved: vi.fn() }));
 
@@ -58,6 +65,81 @@ describe("useSnap", () => {
     mocks.applyKitchen.mockImplementation(async (_user: string, input: typeof recipe) => ({ recipe: input, failed: false }));
     // Unless a test says otherwise the save for the cook fails, so the preview takes over (as before auto-save).
     mocks.saveDraft.mockRejectedValue(new Error("offline"));
+    // And the recipe is in the app's language already.
+    mocks.translateImported.mockResolvedValue({ status: "source" });
+    mocks.kitchenProfile.mockReturnValue(null);
+    forgetLeftUntranslated();
+  });
+
+  describe("a recipe in another language than the app's (PIN-252)", () => {
+    const hebrew = { title: "שקשוקה", ingredients: [{ name: "ביצים", quantity: 4, unit: "" }], instructions: [{ step: 1, text: "מבשלים." }] };
+    const made = { status: "ok" as const, language: "he", translation_version: 2, recipe: hebrew };
+    const snap = async () => {
+      const hook = renderHook(() => useSnap(), { wrapper });
+      await act(() => hook.result.current.run({ intent: "extract", source: url }));
+      return hook.result;
+    };
+
+    beforeEach(() => {
+      mocks.extractRecipe.mockResolvedValue({ status: "full", platform: "youtube", recipe, request_id: "req-1", translation: made });
+      mocks.saveDraft.mockResolvedValue({ recipe: { ...recipe, id: "r-9" }, recoveredDuplicate: false });
+      mocks.translateImported.mockResolvedValue({ status: "ok", language: "he", content: hebrew });
+    });
+
+    it("asks the import to translate on the same wait, and opens the page with the translation in place", async () => {
+      const result = await snap();
+
+      expect(mocks.extractRecipe.mock.calls[0][2]).toMatchObject({ waitForTranslation: true });
+      expect(mocks.translateImported).toHaveBeenCalledWith(expect.objectContaining({ recipe, language: "he", recipeId: "r-9", made }));
+      expect(mocks.push).toHaveBeenCalledWith("/recipe/r-9?justSaved=1");
+      expect(mocks.toast).not.toHaveBeenCalled();
+      expect(wasLeftUntranslated("r-9", "he")).toBe(false);
+      expect(result.current.finished).toBe(true);
+    });
+
+    it("leaves the translating to after the kitchen is applied, when it changes new recipes", async () => {
+      mocks.kitchenProfile.mockReturnValue({ ...EMPTY_KITCHEN_PROFILE, diets: ["vegan"], autoApplyOnExtract: true });
+      const adapted = { ...recipe, title: "Vegan shakshuka" };
+      mocks.applyKitchen.mockResolvedValue({ recipe: adapted, failed: false });
+      mocks.translateImported.mockImplementation(async ({ onTranslating }: { onTranslating: (from: string, to: string) => void }) => {
+        onTranslating("en", "he");
+        return { status: "ok", language: "he", content: hebrew };
+      });
+      const result = await snap();
+
+      expect(mocks.extractRecipe.mock.calls[0][2]).toMatchObject({ waitForTranslation: false });
+      // The import's translation is of other words than the adapted recipe's.
+      expect(mocks.translateImported).toHaveBeenCalledWith(expect.objectContaining({ recipe: adapted, recipeId: "r-9", made: null }));
+      // The wait showed its own last step while the app translated.
+      expect(result.current.progress).toEqual({ draft: null, stage: "translating", translation: { from: "en", to: "he" } });
+      expect(mocks.push).toHaveBeenCalledWith("/recipe/r-9?justSaved=1");
+    });
+
+    it("says when it couldn't translate, and opens the recipe in its own words without a second wait", async () => {
+      mocks.translateImported.mockResolvedValue({ status: "failed", code: "translation_timeout" });
+      await snap();
+
+      expect(mocks.toast).toHaveBeenCalledWith(i18n.t("serverErrors.translateTimedOut"), "error");
+      expect(wasLeftUntranslated("r-9", "he")).toBe(true);
+      expect(mocks.push).toHaveBeenCalledWith("/recipe/r-9?justSaved=1");
+    });
+
+    it("keeps the translation with the draft when the save failed, for the preview", async () => {
+      mocks.saveDraft.mockRejectedValue(new Error("offline"));
+      await snap();
+
+      expect(mocks.translateImported).toHaveBeenCalledWith(expect.objectContaining({ recipeId: undefined, made }));
+      expect(getSnapDraft()?.recipe.translations?.he?.title).toBe("שקשוקה");
+      expect(mocks.push).toHaveBeenCalledWith("/recipe/preview");
+    });
+
+    it("has nothing to translate for a recipe in the app's language", async () => {
+      mocks.extractRecipe.mockResolvedValue({ status: "full", platform: "youtube", recipe: { ...recipe, ...hebrew, source_language: "he" }, request_id: "req-1" });
+      await snap();
+
+      expect(mocks.translateImported).not.toHaveBeenCalled();
+      expect(mocks.push).toHaveBeenCalledWith("/recipe/r-9?justSaved=1");
+    });
   });
 
   it("saves a whole recipe for the cook and opens it, with nothing left waiting in the preview", async () => {
@@ -115,7 +197,11 @@ describe("useSnap", () => {
 
     await act(() => result.current.run({ intent: "extract", source: url }));
 
-    expect(mocks.extractRecipe).toHaveBeenCalledWith(expect.anything(), url.url, { forceExtract: undefined, onProgress: expect.any(Function) });
+    expect(mocks.extractRecipe).toHaveBeenCalledWith(expect.anything(), url.url, {
+      forceExtract: undefined,
+      onProgress: expect.any(Function),
+      waitForTranslation: true,
+    });
     expect(getSnapDraft()?.recipe.title).toBe("Shakshuka");
     expect(mocks.push).toHaveBeenCalledWith("/recipe/preview");
     expect(onSettled).toHaveBeenCalled();
@@ -221,7 +307,7 @@ describe("useSnap", () => {
 
     await act(() => result.current.run({ intent: "extract", source: { type: "pdf", base64: "JVBERi0x", name: "cake.pdf" } }));
 
-    expect(mocks.extractRecipeFromPdf).toHaveBeenCalledWith(expect.anything(), "JVBERi0x", { onProgress: expect.any(Function) });
+    expect(mocks.extractRecipeFromPdf).toHaveBeenCalledWith(expect.anything(), "JVBERi0x", { onProgress: expect.any(Function), waitForTranslation: true });
     expect(mocks.extractRecipeFromImage).not.toHaveBeenCalled();
     expect(mocks.push).toHaveBeenCalledWith("/recipe/preview");
   });

@@ -8,6 +8,7 @@ import {
   SNAP_TIMINGS,
   countdownSeconds,
   guessStatusLines,
+  importEtaAt,
   importSteps,
   nextStageMark,
   snapEtaAt,
@@ -16,6 +17,8 @@ import {
   snapStatusKeyAt,
   snapTimingKind,
   stageProgressAt,
+  stageTarget,
+  withTranslation,
   type SnapTimingKind,
 } from './snapProgress';
 
@@ -161,6 +164,42 @@ describe('the ring when the import reports its stages', () => {
   });
 });
 
+describe('a translation on the same wait (PIN-252)', () => {
+  const finishing = nextStageMark('web', nextStageMark('web', NO_STAGE, 'writing', 2), 'finishing', 8);
+
+  it('leaves room on the ring: the finishing touches stop short, and the translation takes the rest', () => {
+    const announced = withTranslation('web', finishing, 8.1);
+    expect(stageProgressAt('web', announced, 60)).toBeCloseTo(0.9, 5);
+    expect(stageTarget('web', { ...announced, stage: 'finishing' }).to).toBe(0.9);
+    const translating = nextStageMark('web', announced, 'translating', 10);
+    expect(translating.translationAt).toBe(8.1);
+    expect(stageProgressAt('web', translating, 10)).toBeGreaterThanOrEqual(stageProgressAt('web', announced, 10));
+    expect(stageProgressAt('web', translating, 60)).toBeGreaterThan(0.9);
+    expect(stageProgressAt('web', translating, 600)).toBeLessThanOrEqual(PROGRESS_CEILING);
+  });
+
+  it('never moves the ring back, even when it is said late', () => {
+    // The app found out by itself, after the finishing touches had nearly filled their part.
+    const before = stageProgressAt('web', finishing, 30);
+    const announced = withTranslation('web', finishing, 30);
+    expect(stageProgressAt('web', announced, 30)).toBe(before);
+    const translating = nextStageMark('web', announced, 'translating', 30);
+    expect(stageProgressAt('web', translating, 30)).toBeGreaterThanOrEqual(before);
+    expect(stageProgressAt('web', translating, 40)).toBeGreaterThanOrEqual(before);
+    expect(withTranslation('web', announced, 45)).toBe(announced);
+  });
+
+  it('counts down for the translation from when it was said', () => {
+    expect(importEtaAt('web', finishing, 9)).toEqual({ kind: 'fewSecondsLeft' });
+    expect(importEtaAt('web', nextStageMark('web', NO_STAGE, 'writing', 2), 4)).toEqual(snapEtaAt('web', 4));
+    const announced = withTranslation('web', finishing, 8);
+    expect(importEtaAt('web', announced, 8)).toEqual({ kind: 'secondsLeft', seconds: 15 });
+    const translating = nextStageMark('web', announced, 'translating', 10);
+    expect(importEtaAt('web', translating, 16)).toEqual(snapEtaAt('translate', 8));
+    expect(importEtaAt('web', translating, 60)).toEqual({ kind: 'longerThanUsual' });
+  });
+});
+
 describe('importSteps', () => {
   const states = (...args: Parameters<typeof importSteps>) => importSteps(...args).map((step) => step.state);
 
@@ -180,5 +219,15 @@ describe('importSteps', () => {
     expect(states('writing', null)).toEqual(['done', 'now', 'next']);
     expect(states('finishing', null)).toEqual(['done', 'done', 'now']);
     expect(states('finishing', null, false, true)).toEqual(['done', 'done', 'done']);
+  });
+
+  it('has a fourth step for a recipe that is translated on the same wait (PIN-252)', () => {
+    const steps = importSteps('finishing', null, false, false, true);
+    expect(steps.map((step) => step.key).at(-1)).toBe('snap.stepTranslating');
+    expect(steps.map((step) => step.state)).toEqual(['done', 'done', 'now', 'next']);
+    expect(states('translating', null, false, false, true)).toEqual(['done', 'done', 'done', 'now']);
+    expect(states('translating', null, false, true, true)).toEqual(['done', 'done', 'done', 'done']);
+    // An import that never said a translation was coming keeps its three steps.
+    expect(states('translating', null)).toEqual(['done', 'done', 'now']);
   });
 });

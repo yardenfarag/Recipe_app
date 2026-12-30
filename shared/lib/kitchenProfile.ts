@@ -178,6 +178,14 @@ export function kitchenInstruction(profile: KitchenProfile): string | null {
   return fitInstruction(parts);
 }
 
+/**
+ * True when a recipe that comes in is rewritten for this kitchen straight away ("Adapt new recipes automatically", with
+ * something to adapt it to). Its words then change after the import, so a translation made in the import is wasted.
+ */
+export function adaptsNewRecipes(profile: KitchenProfile | null | undefined): boolean {
+  return Boolean(profile?.autoApplyOnExtract && kitchenInstruction(profile));
+}
+
 export const MAX_KITCHEN_JSON_BYTES = 8192;
 
 export function assertKitchenProfileSize(profile: KitchenProfile): void {
