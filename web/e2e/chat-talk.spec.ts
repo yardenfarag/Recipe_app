@@ -149,7 +149,7 @@ test("an answer is read in Pinchat's own voice, fetched once; a text of ours is 
   await readButton(page).click();
   await expect.poll(() => clips(page)).toBe(1);
   // The server is asked with the ticket that proves it wrote the answer, and the voice follows the answer's language.
-  expect(chat.speaks()).toEqual([{ action: "speak", ticket: TICKET, answer: "Sí, puedes usar leche de avena. Usa la misma cantidad.", language: "es" }]);
+  expect(chat.speaks()).toEqual([{ action: "speak", ticket: TICKET, answer: "Sí, puedes usar leche de avena. Usa la misma cantidad.", language: "es", app: "web" }]);
   // The device's own voice stays quiet.
   expect(await spoken(page)).toEqual([]);
   await expect(stopButton(page)).toBeVisible();
@@ -229,7 +229,7 @@ test("in conversation mode each sentence is fetched with its own pass and read i
   await expect.poll(() => clips(page)).toBe(1);
   // One request per sentence, each with the pass that came with it. Never the whole answer on its ticket.
   await expect.poll(() => chat.speaks().length).toBe(3);
-  expect(chat.speaks()).toEqual(sentences.map((text, index) => ({ action: "speak", ticket: pass(index), answer: text, language: "en" })));
+  expect(chat.speaks()).toEqual(sentences.map((text, index) => ({ action: "speak", ticket: pass(index), answer: text, language: "en", app: "web" })));
   expect((await ears(page)).filter((ear) => ear.state === "listening")).toHaveLength(0);
 
   // They are read one after another; it listens again only after the last.
@@ -274,7 +274,7 @@ test("the first sentence is read while the rest of the answer is still being wri
   await live.send([sentence("Yes, oat milk works here.", 0)]);
   await expect(bar(page)).toHaveAttribute("data-phase", "speaking");
   await expect.poll(() => clips(page)).toBe(1);
-  expect(chat.speaks()).toEqual([{ action: "speak", ticket: pass(0), answer: "Yes, oat milk works here.", language: "en" }]);
+  expect(chat.speaks()).toEqual([{ action: "speak", ticket: pass(0), answer: "Yes, oat milk works here.", language: "en", app: "web" }]);
 
   // The next sentence's sound is fetched while the first is read, and waits its turn.
   await live.send([sentence("Use the same amount.", 1)]);

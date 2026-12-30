@@ -242,7 +242,8 @@ test("thumbs and a report: only what the cook was told is sent", async ({ page }
 
   await turn.getByRole("button", { name: "Bad answer" }).click();
   await expect(turn.getByRole("button", { name: "Bad answer" })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => chat.calls.find((call) => call.action === "vote")).toEqual({ action: "vote", ticket: TICKET, vote: "down" });
+  // The vote and its ticket, and which app this is (for the launch switch). Nothing about the cook or the answer.
+  await expect.poll(() => chat.calls.find((call) => call.action === "vote")).toEqual({ action: "vote", ticket: TICKET, vote: "down", app: "web" });
 
   await turn.getByRole("button", { name: "Report this answer" }).click();
   const dialog = page.getByRole("dialog", { name: "Report this answer" });
