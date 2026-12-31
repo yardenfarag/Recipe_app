@@ -113,6 +113,7 @@ import {
   estimateMissing,
   missingEstimates,
   patchedFields,
+  withoutOtherLanguageTags,
   withoutPlaceholderCalories,
 } from '../_shared/recipes/enrich/missingEstimates.ts';
 import { needsParts, withParts, workOutParts } from '../_shared/recipes/enrich/workOutParts.ts';
@@ -903,7 +904,7 @@ async function extractRecipe(
       });
     }
 
-    llmRecipe = withoutPlaceholderCalories(llmRecipe);
+    llmRecipe = withoutOtherLanguageTags(withoutPlaceholderCalories(llmRecipe));
     const { status, missingFields } = classify(llmRecipe);
 
     if (status === 'failed') {

@@ -20,7 +20,9 @@ import { MIN_ESTIMATED_TOTAL_CALORIES, SINGLE_PORTION_MAX_CALORIES } from '../ca
 import type { RecipeNutrition } from '../nutrition.ts';
 import type { CostEstimate, EffortLevel, Ingredient, Instruction } from '../recipeEditTypes.ts';
 import type { EstimateInput, EstimateValues } from '../recipeEstimates.ts';
+import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage.ts';
 import { normalizeRecipeTags } from '../tags.ts';
+import { APP_LANGUAGES } from '../translationTargets.ts';
 
 export const ESTIMATE_FIELDS = [
   'calories',
@@ -91,6 +93,21 @@ export function servingsLookUnstated(recipe: EstimatedRecipe, caloriesMissing: b
 export function withoutPlaceholderCalories<T extends object>(recipe: T): T {
   if (!isPlaceholderCalories((recipe as { calories?: unknown }).calories)) return recipe;
   return { ...recipe, calories: undefined, protein_g: undefined, carbs_g: undefined, fat_g: undefined } as T;
+}
+
+/**
+ * A recipe in a language the app isn't in (Turkish, French, Korean…) gets English tags (TAG_LANGUAGE_RULE in
+ * recipeExtraction.ts). The import models write them in the recipe's language whatever the rule says: 0 of 20 in
+ * English on Turkish, French, German and Korean posts, where the estimates filler wrote English 20 of 20 (30 Dec
+ * 2026). So such a recipe's own tags are dropped here, missingEstimates then lists tags, and the filler writes them.
+ * The language is read from the text, not the label (resolveRecipeSourceLanguage).
+ */
+export function withoutOtherLanguageTags<T extends Parameters<typeof resolveRecipeSourceLanguage>[0] & { tags?: string[] | null }>(
+  recipe: T,
+): T {
+  if (!recipe.tags?.length) return recipe;
+  const language = resolveRecipeSourceLanguage(recipe);
+  return (APP_LANGUAGES as readonly string[]).includes(language) ? recipe : { ...recipe, tags: [] };
 }
 
 /** Columns to write. Only fields the model settled with a value; reasoning and macros ride with theirs. */

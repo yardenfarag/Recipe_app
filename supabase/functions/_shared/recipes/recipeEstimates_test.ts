@@ -3,7 +3,7 @@
 import { assertEquals, assertRejects, assertStringIncludes } from 'jsr:@std/assert@1';
 
 import { TAG_LANGUAGE_RULE, TAG_RULES } from '../extraction/recipeExtraction.ts';
-import { estimateRecipeFields, estimateRecipeNutrition, systemPromptFor } from './recipeEstimates.ts';
+import { estimateRecipeFields, estimateRecipeNutrition, systemPromptFor, TAGS_REMINDER } from './recipeEstimates.ts';
 
 const brownies = {
   title: 'Brown Butter Brownie',
@@ -192,12 +192,21 @@ Deno.test('asked for tags, the message names the title\'s language next to the r
     const borscht = { ...brownies, title: 'Борщ с говядиной' };
     const { values } = await estimateRecipeFields({ ...borscht, fields: ['tags'] });
     assertEquals(values.tags, ['суп', 'борщ']);
-    assertStringIncludes(sent[0], 'tags: write them in the language of the title above.');
+    assertStringIncludes(sent[0], TAGS_REMINDER);
     await estimateRecipeFields({ ...borscht, fields: ['effort_level'] });
-    assertEquals(sent[1].includes('language of the title'), false);
+    assertEquals(sent[1].includes('tags:'), false);
   } finally {
     globalThis.fetch = original;
     if (key === undefined) Deno.env.delete('OPENROUTER_API_KEY');
     else Deno.env.set('OPENROUTER_API_KEY', key);
+  }
+});
+
+// Yarden, 30 Dec 2026: a Turkish or French recipe keeps English tags. The app isn't in those languages, so its readers,
+// the meal plan and the lists on pinch-app.io/recipes know none of their words.
+Deno.test('the tag rule keeps English for recipes in languages the app is not in', () => {
+  for (const text of [TAG_LANGUAGE_RULE, TAGS_REMINDER]) {
+    assertStringIncludes(text, 'English, Hebrew, Spanish, Russian or Arabic');
+    assertStringIncludes(text.toLowerCase(), 'any other language');
   }
 });
