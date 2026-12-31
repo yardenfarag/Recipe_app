@@ -22,7 +22,7 @@ import type { CostEstimate, EffortLevel, Ingredient, Instruction } from '../reci
 import type { EstimateInput, EstimateValues } from '../recipeEstimates.ts';
 import { resolveRecipeSourceLanguage } from '../recipeSourceLanguage.ts';
 import { normalizeRecipeTags } from '../tags.ts';
-import { APP_LANGUAGES } from '../translationTargets.ts';
+import { type AppLanguage, isAppLanguage } from '../translationTargets.ts';
 
 export const ESTIMATE_FIELDS = [
   'calories',
@@ -95,19 +95,46 @@ export function withoutPlaceholderCalories<T extends object>(recipe: T): T {
   return { ...recipe, calories: undefined, protein_g: undefined, carbs_g: undefined, fat_g: undefined } as T;
 }
 
+type RecipeText = Parameters<typeof resolveRecipeSourceLanguage>[0];
+
 /**
- * A recipe in a language the app isn't in (Turkish, French, Korean…) gets English tags (TAG_LANGUAGE_RULE in
- * recipeExtraction.ts). The import models write them in the recipe's language whatever the rule says: 0 of 20 in
- * English on Turkish, French, German and Korean posts, where the estimates filler wrote English 20 of 20 (30 Dec
- * 2026). So such a recipe's own tags are dropped here, missingEstimates then lists tags, and the filler writes them.
- * The language is read from the text, not the label (resolveRecipeSourceLanguage).
+ * Languages written in the letters of one of the app's. resolveRecipeSourceLanguage goes by the letters, so Ukrainian
+ * text reads as Russian; under one of these labels the text is that language, not the app's.
  */
-export function withoutOtherLanguageTags<T extends Parameters<typeof resolveRecipeSourceLanguage>[0] & { tags?: string[] | null }>(
-  recipe: T,
-): T {
-  if (!recipe.tags?.length) return recipe;
+const SAME_LETTERS: Record<string, readonly string[]> = {
+  ru: ['uk', 'be', 'bg', 'sr', 'mk', 'kk'],
+  ar: ['fa', 'ur', 'ps'],
+  he: ['yi'],
+};
+
+/** The language a recipe is written in: read from its text, and from its label where the letters can't tell. */
+function writtenIn(recipe: RecipeText): string {
   const language = resolveRecipeSourceLanguage(recipe);
-  return (APP_LANGUAGES as readonly string[]).includes(language) ? recipe : { ...recipe, tags: [] };
+  const label = recipe.source_language?.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return SAME_LETTERS[language]?.includes(label) ? label : language;
+}
+
+/**
+ * The language a recipe's tags are written in: its own when that is Hebrew, Spanish, Russian or Arabic, English when it
+ * is a language the app isn't in (Yarden, 30 Dec 2026; TAG_LANGUAGE_RULE in recipeExtraction.ts). Null for a recipe
+ * that reads as English: that is also what an unlabelled Spanish or Italian one reads as, so the filler goes by the
+ * tag rule there, as before.
+ *
+ * Decided here, in code, and told to the filler outright. Asked to pick the language itself it left 6 of 31 saved
+ * recipes in German, Dutch, Ukrainian and Chinese with tags in those languages (31 Dec 2026).
+ */
+export function tagLanguage(recipe: RecipeText): AppLanguage | null {
+  const language = writtenIn(recipe);
+  if (language === 'en') return null;
+  return isAppLanguage(language) ? language : 'en';
+}
+
+/**
+ * The import's own tags on a recipe in a language the app isn't in are dropped: the import models write them in that
+ * language whatever the prompt says (20 of 20). missingEstimates then lists tags, and the filler writes English ones.
+ */
+export function withoutOtherLanguageTags<T extends RecipeText & { tags?: string[] | null }>(recipe: T): T {
+  return recipe.tags?.length && !isAppLanguage(writtenIn(recipe)) ? { ...recipe, tags: [] } : recipe;
 }
 
 /** Columns to write. Only fields the model settled with a value; reasoning and macros ride with theirs. */
@@ -152,11 +179,36 @@ export interface EstimateSource {
   servings: number;
   ingredients: unknown;
   instructions: unknown;
+  /** The label the recipe was saved with. Decides the language of its tags, with the text (tagLanguage). */
+  source_language?: string | null;
 }
 
 export type EstimateFn = (input: EstimateInput) => Promise<{ values: EstimateValues; usage: LlmUsageSnapshot | null }>;
 
-/** Asks the model for `fields` only. Throws when the call fails. */
+/** Too little time left for a second answer. */
+const ASK_AGAIN_MIN_MS = 4_000;
+
+const inLatinLetters = (tags: string[]) => !/(?!\p{Script=Latin})\p{L}/u.test(tags.join(' '));
+
+function addUsage(first: LlmUsageSnapshot | null, second: LlmUsageSnapshot | null): LlmUsageSnapshot | null {
+  if (!first || !second) return first ?? second;
+  return {
+    ...first,
+    promptTokenCount: first.promptTokenCount + second.promptTokenCount,
+    candidatesTokenCount: first.candidatesTokenCount + second.candidatesTokenCount,
+    thoughtsTokenCount: first.thoughtsTokenCount + second.thoughtsTokenCount,
+    totalTokenCount: first.totalTokenCount + second.totalTokenCount,
+    costUsd: first.costUsd === undefined || second.costUsd === undefined ? undefined : first.costUsd + second.costUsd,
+  };
+}
+
+/**
+ * Asks the model for `fields` only. Throws when the call fails.
+ *
+ * English tags that come back in other letters are asked for once more, alone, within the same time, and left out if
+ * they come back so again (the sweep's row then stays without tags). Told to write English, the model still answered
+ * in Ukrainian for a Ukrainian recipe 2 times in 30 (31 Dec 2026); German, Dutch and Chinese it got right 30 of 30.
+ */
 export async function estimateMissing(
   source: EstimateSource,
   fields: MissingEstimateField[],
@@ -164,14 +216,30 @@ export async function estimateMissing(
   timeoutMs?: number,
 ): Promise<{ patch: EstimatePatch; usage: LlmUsageSnapshot | null }> {
   if (fields.length === 0) return { patch: {}, usage: null };
-  const { values, usage } = await estimate({
+  const ingredients = Array.isArray(source.ingredients) ? (source.ingredients as Ingredient[]) : [];
+  const instructions = Array.isArray(source.instructions) ? (source.instructions as Instruction[]) : [];
+  const started = Date.now();
+  const input: EstimateInput = {
     title: source.title,
     servings: Number(source.servings) > 0 ? Number(source.servings) : 1,
-    ingredients: Array.isArray(source.ingredients) ? (source.ingredients as Ingredient[]) : [],
-    instructions: Array.isArray(source.instructions) ? (source.instructions as Instruction[]) : [],
+    ingredients,
+    instructions,
     fields,
     amountRows: [],
+    tagsLanguage: fields.includes('tags')
+      ? tagLanguage({ title: source.title, ingredients, instructions, source_language: source.source_language })
+      : null,
     timeoutMs,
-  });
+  };
+  let { values, usage } = await estimate(input);
+  if (input.tagsLanguage === 'en' && values.tags && !inLatinLetters(values.tags)) {
+    const left = timeoutMs === undefined ? undefined : timeoutMs - (Date.now() - started);
+    const again = left === undefined || left >= ASK_AGAIN_MIN_MS
+      ? await estimate({ ...input, fields: ['tags'], timeoutMs: left }).catch(() => null)
+      : null;
+    const tags = again?.values.tags;
+    values = { ...values, tags: tags && inLatinLetters(tags) ? tags : undefined };
+    usage = addUsage(usage, again?.usage ?? null);
+  }
   return { patch: estimatePatch(values), usage };
 }
