@@ -41,7 +41,7 @@ function sweepDb(admin: Db, table: EstimatesSweepTable): EstimatesSweepDb {
   // The columns read and written exist on both tables; typed as recipes so one set of filters serves both.
   const from = () => admin.from(table as 'recipes');
   const isRecipes = table === 'recipes';
-  const columns = 'id, title, servings, ingredients, instructions, calories, estimated_time_minutes, cost_estimate, effort_level, tags, treat_for' +
+  const columns = 'id, title, source_language, servings, ingredients, instructions, calories, estimated_time_minutes, cost_estimate, effort_level, tags, treat_for' +
     (isRecipes ? ', locked_fields, missing_fields, inspired_by' : '');
   return {
     async fetchPending(limit) {

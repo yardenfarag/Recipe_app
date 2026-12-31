@@ -46,6 +46,11 @@ export interface EstimateInput {
   fields: EstimateRequestField[];
   /** 0-based rows that need metric/spoons, when `ingredient_amounts` is asked for. */
   amountRows: number[];
+  /**
+   * The language to write the tags in, when the caller knows it (tagLanguage in missingEstimates.ts): 'en' for a recipe
+   * in a language the app isn't in, the recipe's own otherwise. Left out, the model picks by the tag rule.
+   */
+  tagsLanguage?: string | null;
   /** Default 30 s. Extraction passes what's left before its deadline. */
   timeoutMs?: number;
 }
@@ -130,9 +135,23 @@ function schemaFor(fields: Set<EstimateRequestField>, hasRows: boolean): Record<
   return { type: 'object', properties, required };
 }
 
-/** The tag rule's language, said again next to the recipe (TAG_LANGUAGE_RULE). */
+/** The tag rule's language, said again next to the recipe (TAG_LANGUAGE_RULE), for a caller that doesn't know it. */
 export const TAGS_REMINDER =
   'tags: if the title above is in English, Hebrew, Spanish, Russian or Arabic, write them in that language. If it is in any other language (Turkish, French, German, Korean…), write them in English.';
+
+const TAG_LANGUAGE_NAMES: Record<string, string> = { he: 'Hebrew', es: 'Spanish', ru: 'Russian', ar: 'Arabic' };
+
+/**
+ * The language said outright when the caller knows it. Picking it was where the model went wrong: with TAGS_REMINDER
+ * it wrote German, Dutch, Ukrainian and Chinese tags on 6 of 31 such recipes (31 Dec 2026).
+ */
+export function tagsReminder(language?: string | null): string {
+  if (language === 'en') {
+    return 'tags: write them in English (English words, Latin letters), although the recipe above is in another language.';
+  }
+  const name = language ? TAG_LANGUAGE_NAMES[language] : undefined;
+  return name ? `tags: write them in ${name}, the language of the recipe above.` : TAGS_REMINDER;
+}
 
 function userText(input: EstimateInput, rows: number[]): string {
   const lines = [
@@ -146,7 +165,7 @@ function userText(input: EstimateInput, rows: number[]): string {
   if (rows.length) lines.push('', `ingredient_amounts rows: ${rows.map((r) => r + 1).join(', ')}`);
   // Said here too, next to the recipe: the rule in the system prompt alone left one answer in six in English or as
   // placeholder words on Arabic recipes (30 Dec 2026).
-  if (input.fields.includes('tags')) lines.push('', TAGS_REMINDER);
+  if (input.fields.includes('tags')) lines.push('', tagsReminder(input.tagsLanguage));
   return lines.join('\n');
 }
 

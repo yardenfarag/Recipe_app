@@ -3,7 +3,7 @@
 import { assertEquals, assertRejects, assertStringIncludes } from 'jsr:@std/assert@1';
 
 import { TAG_LANGUAGE_RULE, TAG_RULES } from '../extraction/recipeExtraction.ts';
-import { estimateRecipeFields, estimateRecipeNutrition, systemPromptFor, TAGS_REMINDER } from './recipeEstimates.ts';
+import { estimateRecipeFields, estimateRecipeNutrition, systemPromptFor, TAGS_REMINDER, tagsReminder } from './recipeEstimates.ts';
 
 const brownies = {
   title: 'Brown Butter Brownie',
@@ -195,6 +195,14 @@ Deno.test('asked for tags, the message names the title\'s language next to the r
     assertStringIncludes(sent[0], TAGS_REMINDER);
     await estimateRecipeFields({ ...borscht, fields: ['effort_level'] });
     assertEquals(sent[1].includes('tags:'), false);
+    // A caller that knows the language says it outright, in place of the rule to pick by.
+    await estimateRecipeFields({ ...borscht, title: 'Griechische Bohnen', fields: ['tags'], tagsLanguage: 'en' });
+    assertStringIncludes(sent[2], 'tags: write them in English');
+    assertEquals(sent[2].includes(TAGS_REMINDER), false);
+    await estimateRecipeFields({ ...borscht, fields: ['tags'], tagsLanguage: 'ru' });
+    assertStringIncludes(sent[3], 'tags: write them in Russian');
+    await estimateRecipeFields({ ...borscht, fields: ['effort_level'], tagsLanguage: 'ru' });
+    assertEquals(sent[4].includes('tags:'), false);
   } finally {
     globalThis.fetch = original;
     if (key === undefined) Deno.env.delete('OPENROUTER_API_KEY');
@@ -209,4 +217,12 @@ Deno.test('the tag rule keeps English for recipes in languages the app is not in
     assertStringIncludes(text, 'English, Hebrew, Spanish, Russian or Arabic');
     assertStringIncludes(text.toLowerCase(), 'any other language');
   }
+});
+
+Deno.test('tagsReminder names a known language, and falls back to the rule', () => {
+  assertStringIncludes(tagsReminder('en'), 'in English');
+  assertStringIncludes(tagsReminder('he'), 'in Hebrew');
+  assertStringIncludes(tagsReminder('es'), 'in Spanish');
+  assertStringIncludes(tagsReminder('ar'), 'in Arabic');
+  for (const unknown of [undefined, null, '', 'tr']) assertEquals(tagsReminder(unknown), TAGS_REMINDER);
 });
