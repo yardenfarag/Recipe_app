@@ -15,7 +15,13 @@ import { estimateScrapeCredits, type LlmUsageSnapshot } from '../llm/pricing.ts'
 import { blankAmountRows } from '../recipes/amountGuess.ts';
 import { normalizeStoredCalories } from '../recipes/calories.ts';
 import { guessAmounts, withGuesses } from '../recipes/enrich/guessAmounts.ts';
-import { estimateMissing, missingEstimates, patchedFields, withoutPlaceholderCalories } from '../recipes/enrich/missingEstimates.ts';
+import {
+  estimateMissing,
+  missingEstimates,
+  patchedFields,
+  withoutOtherLanguageTags,
+  withoutPlaceholderCalories,
+} from '../recipes/enrich/missingEstimates.ts';
 import { appliancesForRecipe } from '../recipes/enrich/recipeAppliances.ts';
 import { normalizeStoredNutrition } from '../recipes/nutrition.ts';
 import { petsNamedInTreat } from '../recipes/petTreats.ts';
@@ -76,7 +82,7 @@ export const readLink: ReadLink = async (url, spend, deadlineAt) => {
     }, { deadlineAt: deadlineAt - AFTER_LADDER_MS });
     spend.usages.push(...ladder.usages);
 
-    const found = withoutPlaceholderCalories(ladder.recipe);
+    const found = withoutOtherLanguageTags(withoutPlaceholderCalories(ladder.recipe));
     if (classifyLlmRecipe(found).status !== 'full') return { ok: false, code: 'incomplete' };
 
     const timeoutMs = Math.max(5_000, Math.min(15_000, deadlineAt - Date.now() - 3_000));

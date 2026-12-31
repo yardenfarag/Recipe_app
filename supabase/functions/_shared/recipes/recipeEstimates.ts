@@ -130,6 +130,10 @@ function schemaFor(fields: Set<EstimateRequestField>, hasRows: boolean): Record<
   return { type: 'object', properties, required };
 }
 
+/** The tag rule's language, said again next to the recipe (TAG_LANGUAGE_RULE). */
+export const TAGS_REMINDER =
+  'tags: if the title above is in English, Hebrew, Spanish, Russian or Arabic, write them in that language. If it is in any other language (Turkish, French, German, Korean…), write them in English.';
+
 function userText(input: EstimateInput, rows: number[]): string {
   const lines = [
     `Title: ${input.title}`,
@@ -142,7 +146,7 @@ function userText(input: EstimateInput, rows: number[]): string {
   if (rows.length) lines.push('', `ingredient_amounts rows: ${rows.map((r) => r + 1).join(', ')}`);
   // Said here too, next to the recipe: the rule in the system prompt alone left one answer in six in English or as
   // placeholder words on Arabic recipes (30 Dec 2026).
-  if (input.fields.includes('tags')) lines.push('', 'tags: write them in the language of the title above.');
+  if (input.fields.includes('tags')) lines.push('', TAGS_REMINDER);
   return lines.join('\n');
 }
 

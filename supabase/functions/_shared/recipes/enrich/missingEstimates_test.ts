@@ -9,6 +9,7 @@ import {
   missingEstimates,
   patchedFields,
   servingsLookUnstated,
+  withoutOtherLanguageTags,
   withoutPlaceholderCalories,
 } from './missingEstimates.ts';
 
@@ -127,4 +128,35 @@ Deno.test('nothing missing, no call', async () => {
     throw new Error('should not be called');
   });
   assertEquals(result, { patch: {}, usage: null });
+});
+
+// Yarden, 30 Dec 2026: tags stay English on recipes in languages the app isn't in. The import models write Turkish
+// tags on a Turkish recipe whatever the prompt says, so those are dropped and the filler writes English ones.
+Deno.test('withoutOtherLanguageTags drops the tags of a recipe in a language the app is not in', () => {
+  const recipe = (title: string, step: string, source_language: string) => ({
+    title,
+    source_language,
+    ingredients: [{ name: 'x', quantity: 1, unit: '' }],
+    instructions: [{ step: 1, text: step }],
+    tags: ['one', 'two'],
+  });
+  const turkish = recipe('Fırında sütlaç', 'Pirinci haşlayın, sütü ekleyin ve 10 dakika karıştırın.', 'tr');
+  assertEquals(withoutOtherLanguageTags(turkish).tags, []);
+  assertEquals(missingEstimates({ ...withoutOtherLanguageTags(turkish), calories: 1_200, estimated_time_minutes: 40, cost_estimate: '$', effort_level: 'Easy', servings: 4 }), ['tags']);
+  assertEquals(withoutOtherLanguageTags(recipe('김치볶음밥', '팬에 김치를 볶습니다.', 'ko')).tags, []);
+
+  // The app's five keep theirs, also under a wrong label: the language is read from the text.
+  for (const kept of [
+    recipe('Lemon chicken', 'Roast for 45 minutes.', 'en'),
+    recipe('עוגת שוקולד', 'אופים 40 דקות.', 'he'),
+    recipe('עוגת שוקולד', 'אופים 40 דקות.', 'tr'),
+    recipe('Сырники', 'Обжаривайте по 3 минуты.', 'ru'),
+    recipe('شوربة عدس', 'نطبخها 25 دقيقة.', 'ar'),
+    recipe('Lentejas', 'Cuece 40 minutos a fuego lento.', 'es'),
+  ]) {
+    assertEquals(withoutOtherLanguageTags(kept), kept);
+  }
+  // Nothing to drop.
+  const none = { ...turkish, tags: [] };
+  assertEquals(withoutOtherLanguageTags(none), none);
 });
