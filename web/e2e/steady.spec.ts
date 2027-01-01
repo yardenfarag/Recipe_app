@@ -46,7 +46,8 @@ test.describe("a search field keeps its width when you type", () => {
         await page.goto(path);
         const input = page.locator(INPUT).filter({ visible: true }).first();
         await expect(input).toBeVisible();
-        const clear = page.getByRole("button", { name: "Clear search" });
+        // The one in the field: with no results, the page offers its own "Clear search" too.
+        const clear = input.locator("..").getByRole("button", { name: "Clear search" });
         await expect(clear).toHaveCount(0);
         const empty = await widthOf(page, INPUT);
         await input.fill("a");
