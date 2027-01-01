@@ -1,6 +1,7 @@
 "use client";
 
 import { Coins } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatResetDate, nextFreeReset } from "@shared/lib/freeCreditsReset";
@@ -14,6 +15,7 @@ import { formatCount } from "@/lib/credits/format";
 /**
  * The balance at a glance: the total, then where it comes from. Free credits are a monthly allowance with a reset
  * date; bought ones never expire. Free ones are spent first, which is worth knowing before buying.
+ * While it loads, the card is already whole, with grey shapes where the numbers go, so nothing under it moves (PIN-255).
  */
 export function BalanceCard() {
   const { t, i18n } = useTranslation();
@@ -50,13 +52,13 @@ export function BalanceCard() {
         </span>
       </div>
 
-      {quota ? (
+      {quota || loading ? (
         <dl className="mt-6 grid gap-2.5 sm:grid-cols-2">
           <div className="rounded-2xl bg-element p-4">
             <dt className="text-sm font-semibold text-muted">{t("web.credits.freeThisMonth")}</dt>
             <dd className="mt-1.5 text-sm text-muted">
               <span className="font-display text-[22px] leading-tight font-bold text-text tabular-nums">
-                {t("web.credits.freeLeft", { left: formatCount(freeLeft, language), limit: formatCount(limit, language) })}
+                <Amount known={quota != null}>{t("web.credits.freeLeft", { left: formatCount(freeLeft, language), limit: formatCount(limit, language) })}</Amount>
               </span>
               <span aria-hidden className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-surface">
                 <span
@@ -72,14 +74,26 @@ export function BalanceCard() {
           <div className="rounded-2xl bg-element p-4">
             <dt className="text-sm font-semibold text-muted">{t("web.credits.purchased")}</dt>
             <dd className="mt-1.5 text-sm text-muted">
-              <span className="font-display text-[22px] leading-tight font-bold text-text tabular-nums">{formatCount(quota.purchasedCredits, language)}</span>
+              <span className="font-display text-[22px] leading-tight font-bold text-text tabular-nums">
+                <Amount known={quota != null}>{formatCount(quota?.purchasedCredits ?? 0, language)}</Amount>
+              </span>
               <span className="mt-2.5 block">{t("credits.neverExpire")}</span>
             </dd>
           </div>
         </dl>
       ) : null}
 
-      {quota ? <p className="mt-4 text-[13px] leading-relaxed text-muted">{t("web.credits.spendOrder")}</p> : null}
+      {quota || loading ? <p className="mt-4 text-[13px] leading-relaxed text-muted">{t("web.credits.spendOrder")}</p> : null}
     </Tile>
+  );
+}
+
+/** A number, or a grey shape as large as it until it is known. */
+function Amount({ known, children }: { known: boolean; children: ReactNode }) {
+  if (known) return children;
+  return (
+    <span aria-hidden className="rounded-lg bg-surface text-transparent select-none motion-safe:animate-pulse">
+      {children}
+    </span>
   );
 }

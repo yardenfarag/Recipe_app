@@ -13,6 +13,7 @@ import type { Household } from "@shared/types/household";
 import { AvatarStack, HouseholdAvatar } from "@/components/household/HouseholdAvatar";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Tile } from "@/components/ui/Tile";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/cn";
@@ -50,6 +51,22 @@ export function HouseholdStrip({ household }: { household: Household }) {
         <AvatarStack people={others} size="sm" max={4} className="shrink-0 max-[380px]:hidden" />
       </Link>
       <GoingShopping household={household} />
+    </Tile>
+  );
+}
+
+/** The strip's place while the household loads, so the list under it doesn't move when it arrives. */
+export function HouseholdStripSkeleton() {
+  return (
+    <Tile aria-hidden className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3 sm:p-4">
+      <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+        <Skeleton className="h-11 w-11 shrink-0" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-4 w-2/5 rounded-lg" />
+          <Skeleton className="h-3.5 w-3/5 rounded-lg" />
+        </div>
+      </div>
+      <Skeleton className="h-10 w-44 rounded-btn max-sm:w-full" />
     </Tile>
   );
 }
