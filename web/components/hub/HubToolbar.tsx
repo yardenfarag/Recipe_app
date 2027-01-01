@@ -14,6 +14,7 @@ import { FilterChoice, FilterToggle, ShowAs } from "@/components/library/HomeFil
 import { chipRow, FilterTags } from "@/components/library/LibraryToolbar";
 import { Chip, chipClasses } from "@/components/ui/Chip";
 import { treatsHref } from "@/lib/hub/hubAddress";
+import { cn } from "@/lib/cn";
 import type { LibraryLayout } from "@/lib/library/useLibraryLayout";
 
 /** Searching the Hub, in its place on the home page ("/" focuses it from anywhere). */
@@ -43,17 +44,16 @@ export function HubSearch({ inputRef, value, onChange }: { inputRef: Ref<HTMLInp
         enterKeyHint="search"
         className="h-11 min-w-0 flex-1 bg-transparent text-base font-medium text-text placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
       />
-      {value ? (
-        <button
-          type="button"
-          data-track="hub.search.clear"
-          aria-label={t("library.clearSearch")}
-          onClick={() => onChange("")}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-element hover:text-text"
-        >
-          <X aria-hidden className="h-4 w-4" />
-        </button>
-      ) : null}
+      {/* Its place is kept while there is nothing to clear, so the text box doesn't shrink at the first letter. */}
+      <button
+        type="button"
+        data-track="hub.search.clear"
+        aria-label={t("library.clearSearch")}
+        onClick={() => onChange("")}
+        className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-element hover:text-text", !value && "invisible")}
+      >
+        <X aria-hidden className="h-4 w-4" />
+      </button>
     </div>
   );
 }

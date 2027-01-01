@@ -4,11 +4,12 @@ import { Trash2 } from "lucide-react";
 import type { ClipboardEvent, KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { IngredientRow, IngredientRowErrors, StepRow } from "@shared/lib/recipeEditor";
+import type { EditorMessage, IngredientRow, IngredientRowErrors, StepRow } from "@shared/lib/recipeEditor";
 import { RECIPE_LIMITS } from "@shared/lib/recipeLimits";
 
 import { CharCount, inputClasses, useEditorMessage } from "@/components/editor/parts";
 import { IconButton } from "@/components/ui/IconButton";
+import { cn } from "@/lib/cn";
 import { ingredientFieldId, stepFieldId, type IngredientPart } from "@/lib/editor/fieldIds";
 
 /** Enter with no modifier, and not while an input method is composing a character. */
@@ -48,6 +49,7 @@ export function IngredientRowEditor({
   const { t } = useTranslation();
   const format = useEditorMessage();
   const message = format(errors?.row) ?? format(errors?.name) ?? format(errors?.quantity);
+  const ownLines = Boolean(errors?.row);
   const messageId = `${ingredientFieldId(row.id, "name")}-error`;
   const blank = !row.name.trim() && !row.quantity.trim() && !row.unit.trim();
   const rowLabel = row.name.trim() || t("web.editor.ingredientN", { n: index + 1 });
@@ -79,9 +81,9 @@ export function IngredientRowEditor({
   });
 
   return (
-    <div className="border-b border-border/60 pb-2.5 sm:border-0 [li:last-child>&]:border-0 sm:py-0.5">
+    <div className="border-b border-border/60 pb-4.5 sm:border-0 sm:pt-1 sm:pb-1.5 [li:last-child>&]:border-0">
       {/* Phones: amount and unit on top, the ingredient under them, so its name has room. Wider: one line. */}
-      <div className="grid grid-cols-[2rem_4.5rem_minmax(0,1fr)_2.75rem] items-start gap-1.5 sm:flex sm:gap-2">
+      <div className="relative grid grid-cols-[2rem_4.5rem_minmax(0,1fr)_2.75rem] items-start gap-1.5 sm:flex sm:gap-2">
         <span className="row-span-2 sm:row-span-1">{handle}</span>
         <input
           {...field("quantity", Boolean(errors?.quantity))}
@@ -122,12 +124,9 @@ export function IngredientRowEditor({
           onClick={onRemove}
           className="col-start-4 row-start-1 hover:bg-danger-soft hover:text-danger"
         />
+        {ownLines ? null : <RowMessage id={messageId} message={message} own={false} spoken={isTyped(errors?.name ?? errors?.quantity)} />}
       </div>
-      {message ? (
-        <p id={messageId} className="mt-1 ms-10 text-sm font-medium text-danger">
-          {message}
-        </p>
-      ) : null}
+      {ownLines ? <RowMessage id={messageId} message={message} own spoken={false} /> : null}
     </div>
   );
 }
@@ -135,6 +134,28 @@ export function IngredientRowEditor({
 type HeadingRowEditorProps = Pick<IngredientRowEditorProps, "row" | "handle" | "errors" | "onRemove" | "onEnter" | "onRemoveBlank"> & {
   onChange: (name: string) => void;
 };
+
+/**
+ * What is wrong with an ingredient's row. A mistake made while typing (too long, not a number) or left behind when saving
+ * shows in the gap that is always under the row, so no row moves as it comes and goes. Said aloud when it appears under
+ * the cook's fingers; after Save the focus goes to the first field to fix, which reads it out. `own`: the reason the
+ * server turned a row down can be long, and only comes after Save, so it gets lines of its own.
+ */
+function RowMessage({ id, message, own, spoken }: { id: string; message: string | null; own: boolean; spoken: boolean }) {
+  if (!message) return null;
+  return (
+    <p
+      id={id}
+      role={spoken ? "alert" : undefined}
+      className={cn("font-medium text-danger", own ? "mt-1 ms-10 text-sm" : "absolute start-[2.375rem] end-0 top-full mt-0.5 text-[13px] leading-4 sm:start-10")}
+    >
+      {message}
+    </p>
+  );
+}
+
+/** An "it's empty" message only comes with Save; the others come while typing. */
+const isTyped = (message: EditorMessage | undefined | null) => Boolean(message) && message?.key !== "recipeEditor.errors.required";
 
 /** Grip · the heading ("For the sauce") · delete. It goes over the ingredients under it; Enter adds one there. */
 export function HeadingRowEditor({ row, handle, errors, onChange, onRemove, onEnter, onRemoveBlank }: HeadingRowEditorProps) {
@@ -145,8 +166,8 @@ export function HeadingRowEditor({ row, handle, errors, onChange, onRemove, onEn
   const messageId = `${id}-error`;
 
   return (
-    <div className="pt-3 pb-1">
-      <div className="flex items-start gap-1.5 sm:gap-2">
+    <div className="pt-3 pb-2.5 sm:pb-1.5">
+      <div className="relative flex items-start gap-1.5 sm:gap-2">
         {handle}
         <input
           id={id}
@@ -176,12 +197,8 @@ export function HeadingRowEditor({ row, handle, errors, onChange, onRemove, onEn
           onClick={onRemove}
           className="hover:bg-danger-soft hover:text-danger"
         />
+        <RowMessage id={messageId} message={message} own={false} spoken={isTyped(errors?.name)} />
       </div>
-      {message ? (
-        <p id={messageId} className="mt-1 ms-10 text-sm font-medium text-danger">
-          {message}
-        </p>
-      ) : null}
     </div>
   );
 }
