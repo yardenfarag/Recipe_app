@@ -13,7 +13,7 @@ Snap extracts a recipe that already exists in a photo or link. Users also snap p
 - Snap stays extract-only. **Guess the recipe** invents a recipe (`extraction_source: invented`).
 - Both live on the Snap tab as two intents. Same inputs: camera, library, paste URL, share (YouTube / Instagram / TikTok / web, including video).
 - A cheap **content gate** (`content_gate` daily cap) classifies `written_recipe` | `plated_dish` | `mixed` | `unrelated` **before** credit reserve and before the video rung.
-  - `unrelated` → `not_food`, no credit
+  - `unrelated` → `not_food`, no credit. That includes things made like a recipe but not eaten: body scrubs, soap, cleaning products (Jan 2027). The food check sees only the cover and the caption, so the models that read the recipe have the same rule (`NOT_EATEN_RULE`) and answer that there is none, also free
   - Snap + `plated_dish` → `looks_like_dish`, confirm, then `invent-recipe`
   - Snap + written/mixed → extract as today
   - Invent mode still runs the gate (a cat photo cannot invent)

@@ -85,6 +85,14 @@ npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/kitc
 
 The food check with and without the kitchen question, on the gate, photo and pantry images. Scored in code; prints only. No dish may be turned away. Takes under a minute.
 
+## Made like a recipe, but not eaten
+
+```bash
+npx -y deno run -A --no-lock --unstable-sloppy-imports --env-file=.env eval/notEaten.ts --runs=3
+```
+
+Body scrubs, soap and cleaning products, and food that sounds like them (a spice rub, whipped coffee), in `cases/notEaten.json`. Runs the food check and the text reader behind it; a post is turned away when either says so. Scored in code; prints only. No food may be turned away. Takes under a minute.
+
 ## Pantry scan (PIN-181)
 
 ```bash

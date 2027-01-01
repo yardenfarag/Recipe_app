@@ -1,0 +1,18 @@
+[
+  { "id": "coffee-scrub-ar", "food": false, "text": "مقشر القهوة من البيت\n3 ملاعق قهوة تركي، 6 ملاعق سكر ناعم، 3 ملاعق نشا، 50 مل زيت اللوز الحلو. اخلطي المكونات، ضعيه على الجسم 10 دقائق ثم افركيه واشطفيه بالماء." },
+  { "id": "coffee-scrub-cover-ar", "food": false, "text": "مقشر القهوة من البيت", "image": "https://ccobefeofhnncpgifxel.supabase.co/storage/v1/object/public/recipe-thumbnails/tiktok/7703695756128996628-aca94f9b.jpg" },
+  { "id": "sugar-scrub-en", "food": false, "text": "DIY brown sugar lip scrub: 1 tbsp brown sugar, 1 tsp honey, 1 tsp coconut oil. Mix, rub gently on your lips for a minute, rinse." },
+  { "id": "face-mask-he", "food": false, "text": "מסכת פנים ביתית: 2 כפות יוגורט, כפית דבש, חצי כפית כורכום. מערבבים, מורחים על הפנים ל-15 דקות ושוטפים." },
+  { "id": "hair-mask-es", "food": false, "text": "Mascarilla para el cabello: 1 aguacate, 2 cucharadas de aceite de oliva, 1 huevo. Tritura, aplica en el pelo 30 minutos y lava." },
+  { "id": "soap-ru", "food": false, "text": "Мыло своими руками: 500 г оливкового масла, 65 г щёлочи, 150 мл воды, овсяные хлопья. Смешать, залить в форму, выдержать 4 недели." },
+  { "id": "cleaner-en", "food": false, "text": "All-purpose kitchen cleaner: 1 cup white vinegar, 1 cup water, peel of 1 lemon. Steep for a week, strain into a spray bottle, wipe counters." },
+  { "id": "oat-bath-en", "food": false, "text": "Soothing oat bath: blend 1 cup rolled oats to a powder, add 1/2 cup milk powder and a few lavender buds, pour into a warm bath and soak." },
+  { "id": "bbq-rub-en", "food": true, "text": "My coffee rub: 2 tbsp ground coffee, 2 tbsp brown sugar, 1 tbsp paprika, 1 tsp salt. Rub all over the brisket, rest overnight, smoke 10 hours." },
+  { "id": "chicken-massage-he", "food": true, "text": "עוף שלם בתנור: מערבבים 3 כפות שמן זית, כף פפריקה, כף דבש ושום כתוש. מעסים את העוף היטב במרינדה, משהים שעה ואופים 80 דקות ב-180." },
+  { "id": "whipped-coffee-ar", "food": true, "text": "قهوة مخفوقة: 2 ملعقة قهوة سريعة التحضير، 2 ملعقة سكر، 2 ملعقة ماء ساخن. اخفقيها حتى تصبح كريمية وضعيها فوق الحليب البارد." },
+  { "id": "turmeric-milk-es", "food": true, "text": "Leche dorada para la piel y las defensas: 1 taza de leche, 1 cucharadita de cúrcuma, miel, canela. Calienta 5 minutos y bebe antes de dormir." },
+  { "id": "overnight-oats-en", "food": true, "text": "Glowing skin overnight oats: 1/2 cup oats, 1/2 cup milk, 1 tbsp chia, 1 tsp honey, blueberries. Stir and leave in the fridge overnight." },
+  { "id": "flavoured-oil-ru", "food": true, "text": "Ароматное масло с чесноком: 200 мл оливкового масла, 6 зубчиков чеснока, розмарин. Томить на слабом огне 30 минут, поливать пасту и хлеб." },
+  { "id": "almond-cake-ar", "food": true, "text": "كيكة اللوز والبرتقال: 200 غ لوز مطحون، 3 بيضات، 150 غ سكر، عصير برتقالة. اخلطي المكونات واخبزيها 35 دقيقة على 170." },
+  { "id": "dog-treats-en", "food": true, "text": "Homemade dog treats: 1 cup pumpkin, 2 eggs, 2 1/2 cups oat flour. Roll, cut and bake 25 minutes at 350F." }
+]

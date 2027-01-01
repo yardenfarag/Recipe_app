@@ -94,6 +94,12 @@ export const INSTRUCTION_RULES = `- Write clear, followable home-cook steps with
 - Never invent a quantity, ingredient, technique, time, temperature, equipment, or missing action. If a detail is absent, leave it unstated rather than filling it in.
 - Use short, simple sentences and direct verbs. Avoid vague wording such as "mix everything" when the source identifies the ingredients.`;
 
+/**
+ * The food check turns these away first, but it sees only the cover and a short caption: on 1 Jan 2027 a coffee body scrub
+ * got past it and was saved with calories and diet labels. Whoever reads the whole post can tell, before it is charged.
+ */
+export const NOT_EATEN_RULE = `- Something made to be put on the body or used in the home instead of eaten or drunk (a body scrub, a face or hair mask, soap, a cleaning product) is not a recipe, even with food in it: set found_recipe to false and leave other fields empty. A spice rub or a marinade is food, and so are treats for pets.`;
+
 const TEXT_SYSTEM_PROMPT = `You are a master chef. Analyze the provided text from a social media post or recipe webpage and extract a precise recipe.
 
 Rules:
@@ -110,6 +116,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the text genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -142,6 +149,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the content genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -795,6 +803,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the image genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - The image may become the recipe's cover picture. Say whether it has a photo of the finished dish in it:
   - dish_photo "whole": the image is that photo (the food, nothing else worth cutting away).
@@ -1105,6 +1114,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the slides genuinely contain no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present: return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 

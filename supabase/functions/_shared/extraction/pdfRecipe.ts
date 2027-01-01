@@ -20,6 +20,7 @@ import {
   isLlmTimeout,
   LANGUAGE_RULE,
   normalizeLlmRecipe,
+  NOT_EATEN_RULE,
   RECIPE_SCHEMA,
   recipeCompleteness,
   TAG_RULES,
@@ -226,6 +227,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the text genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -245,6 +247,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the document genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 

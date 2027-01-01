@@ -100,6 +100,8 @@ Allow only food, meals, drinks, desserts, snacks, cookable ingredients, written 
 
 Reject people with no food, pets and other animals with no recipe (playing, posing, eating, or next to shop-bought pet food), landscapes, memes, products, documents, UI screenshots, NSFW, DIY, vehicles, and random objects. A person holding a plate of food is allow. A pet in the picture doesn't change the answer: a readable recipe is still a recipe, and a pet alone is still unrelated.
 
+Reject anything made to be put on the body or used in the home instead of eaten or drunk, even when it has ingredients, amounts and steps and is made of food (coffee, sugar, oil, honey, oats): body scrubs, face and hair masks, creams, soap, shampoo, perfume, candles, slime, cleaning products. Go by what it is for: a spice rub for meat, a marinade or a cooking oil is food.
+
 kind:
 - written_recipe: readable recipe text (ingredients/steps), for people or for pets, is the main content
 - plated_dish: a dish, drink, or dessert with no readable recipe
