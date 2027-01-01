@@ -10,7 +10,7 @@ import { fakeActions } from "@/components/recipe/actions/fakeActions";
 import { RecipeActionsContext, type RecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { addRecipeActionStrings } from "@/components/recipe/actions/testStrings";
 import { RecipeHeader } from "@/components/recipe/RecipeHeader";
-import { RecipeNotices } from "@/components/recipe/RecipeNotices";
+import { AllergyWarning, RecipeNotices } from "@/components/recipe/RecipeNotices";
 import type { RecipeDisplay } from "@/components/recipe/types";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import i18n from "@/lib/i18n";
@@ -124,6 +124,48 @@ describe("RecipeHeader", () => {
   });
 });
 
+describe("the allergy warning in the header (PIN-259)", () => {
+  const peanuts: AvoidMatches = { allergies: [{ item: "peanuts", allergen: "peanuts", ingredients: ["peanut butter"] }], dislikes: [], byIngredient: [] };
+  const cook = {
+    video: { platform: "youtube", label: "YouTube", embedUrl: "https://example.com/embed", pageUrl: "https://example.com", shape: "landscape" } as never,
+    playerOpen: false,
+    playerId: "player",
+    onTogglePlayer: vi.fn(),
+    onCookMode: vi.fn(),
+    hasStepTimes: false,
+  };
+  const withPhoto = displayOf({ image_url: "https://example.com/soup.jpg" });
+
+  it("comes right after the title, before every button that starts cooking, the video's too", () => {
+    wrap(<RecipeHeader display={withPhoto} servings={2} avoid={peanuts} cook={cook} />);
+    const warning = screen.getByTestId("allergy-warning");
+    expect(screen.getByRole("heading", { level: 1 }).nextElementSibling?.contains(warning)).toBe(true);
+    const buttons = [screen.getByRole("button", { name: /Start cooking/ }), screen.getByRole("button", { name: /Cook along/ })];
+    for (const button of buttons) expect(warning.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is said by a screen reader when the cook's answers arrive after the page; the video stays on the photo until then", () => {
+    const page = (avoid: AvoidMatches | null) => (
+      <I18nextProvider i18n={i18n}>
+        <TooltipProvider>
+          <RecipeHeader display={withPhoto} servings={2} avoid={avoid} cook={cook} />
+        </TooltipProvider>
+      </I18nextProvider>
+    );
+    const { container, rerender } = render(page(null));
+    const region = container.querySelector("h1 + [aria-live=polite]")!;
+    expect(region.childNodes).toHaveLength(0);
+    const photo = container.querySelector("[data-recipe-cover]")!;
+    expect(within(photo as HTMLElement).getByRole("button", { name: /Cook along/ })).toBeDefined();
+
+    rerender(page(peanuts));
+    // The same element, so the change in it is announced.
+    expect(container.querySelector("h1 + [aria-live=polite]")).toBe(region);
+    expect(region.contains(screen.getByTestId("allergy-warning"))).toBe(true);
+    expect(within(photo as HTMLElement).queryByRole("button", { name: /Cook along/ })).toBeNull();
+  });
+});
+
 const noMatches: AvoidMatches = { allergies: [], dislikes: [], byIngredient: [] };
 
 describe("RecipeNotices", () => {
@@ -131,7 +173,12 @@ describe("RecipeNotices", () => {
 
   it("says what is bad for the cook's pets after their allergies, and that it can miss something (PIN-241)", () => {
     const avoid: AvoidMatches = { allergies: [{ item: "peanuts", allergen: "peanuts", ingredients: ["peanut butter"] }], dislikes: [], byIngredient: [] };
-    wrap(<RecipeNotices display={displayOf()} avoid={avoid} pets={onion} />);
+    wrap(
+      <>
+        <AllergyWarning display={displayOf()} avoid={avoid} />
+        <RecipeNotices display={displayOf()} avoid={avoid} pets={onion} />
+      </>,
+    );
     const warning = screen.getByTestId("pet-warning");
     const lines = Array.from(warning.querySelectorAll("p")).map((line) => line.textContent?.replace(/[\u2068\u2069]/g, ""));
     expect(lines).toEqual([
@@ -178,13 +225,21 @@ describe("RecipeNotices", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("lists allergy and dislike matches with the ingredients that matched", () => {
+  it("lists allergies in the warning and dislikes in the notices, each once, with the ingredients that matched", () => {
     const avoid: AvoidMatches = {
       allergies: [{ item: "peanuts", allergen: "peanuts", ingredients: ["peanut butter"] }],
       dislikes: [{ item: "cilantro", ingredients: ["fresh cilantro"] }],
       byIngredient: [],
     };
-    wrap(<RecipeNotices display={displayOf()} avoid={avoid} />);
+    const { unmount } = wrap(<RecipeNotices display={displayOf()} avoid={avoid} />);
+    expect(screen.queryByText(i18n.t("avoid.bannerAllergyTitle"))).toBeNull();
+    unmount();
+    wrap(
+      <>
+        <AllergyWarning display={displayOf()} avoid={avoid} />
+        <RecipeNotices display={displayOf()} avoid={avoid} />
+      </>,
+    );
     expect(screen.getByText(i18n.t("avoid.bannerAllergyTitle"))).toBeDefined();
     expect(screen.getByText("peanut butter")).toBeDefined();
     expect(screen.getByText(i18n.t("avoid.bannerDislikeTitle"))).toBeDefined();
@@ -410,6 +465,7 @@ describe("RecipeNotices with recipe actions", () => {
   const inContext = (display: RecipeDisplay, actions: RecipeActions, avoid: AvoidMatches | null = null) =>
     wrap(
       <RecipeActionsContext.Provider value={actions}>
+        <AllergyWarning display={display} avoid={avoid} />
         <RecipeNotices display={display} avoid={avoid} />
       </RecipeActionsContext.Provider>,
     );
@@ -425,6 +481,15 @@ describe("RecipeNotices with recipe actions", () => {
     const buttons = screen.getAllByRole("button", { name: "Make it without these" });
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]);
+    expect(actions.open).toHaveBeenCalledWith({ kind: "fix" });
+  });
+
+  it("offers it on the foods they don't like when there is no allergy", () => {
+    const display = displayOf();
+    const actions = fakeActions(display, { canFix: true });
+    inContext(display, actions, { allergies: [], dislikes: [{ item: "cilantro", ingredients: ["cilantro"] }], byIngredient: [] });
+    expect(screen.queryByTestId("allergy-warning")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make it without these" }));
     expect(actions.open).toHaveBeenCalledWith({ kind: "fix" });
   });
 

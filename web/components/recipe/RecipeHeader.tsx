@@ -25,10 +25,11 @@ import { CookAlongButton, StartCookingButton } from "@/components/cook/CookBar";
 import { isUpdating, useRecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
 import { RecipeMoreMenu } from "@/components/recipe/actions/RecipeMoreMenu";
 import { AiLabelTag } from "@/components/recipe/AiLabelTag";
+import { AllergyWarning } from "@/components/recipe/RecipeNotices";
 import { CookHistory } from "@/components/recipe/CookHistory";
 import { NutritionPanel } from "@/components/recipe/NutritionPanel";
 import { useRevealAttributes, useRevealing } from "@/components/recipe/SnapReveal";
-import type { RecipeDisplay } from "@/components/recipe/types";
+import type { AvoidMatches, RecipeDisplay } from "@/components/recipe/types";
 import { YourPhoto } from "@/components/recipe/YourPhoto";
 import { AskChatButton } from "@/components/chat/AskChatButton";
 import { Button } from "@/components/ui/Button";
@@ -44,7 +45,16 @@ import { useOpenedPhoto } from "@/lib/recipe/openedPhoto";
 
 const factBox = "flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-element px-2.5 py-2.5 md:rounded-2xl md:px-3.5 md:py-3";
 const factValue = "font-display text-[17px] leading-tight font-bold text-balance text-text md:text-[22px]";
-const factLabel = "text-[11px] leading-snug font-semibold text-muted md:text-xs";
+// On the smallest phones 11 px: at 12, words like "Porciones" and "Недорого" break in the middle.
+const factLabel = "text-xs leading-snug font-semibold text-muted max-[359px]:text-[11px]";
+
+/**
+ * A tag or a collection for a finger: the pill stays 24 high, and the pseudo-element makes its tap area 44. The rows are
+ * as far apart as two of those areas need (`touchPillRows`), so a tap never lands on the row above or below.
+ */
+const touchPill =
+  "relative pointer-coarse:min-w-11 pointer-coarse:justify-center pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-2.5";
+const touchPillRows = "pointer-coarse:gap-y-5";
 
 /**
  * One fact as a small tile: the value big, what it is small under it. `spoken` is what a screen reader hears
@@ -105,7 +115,8 @@ export type HeaderCook = {
 
 /**
  * The top of a recipe (PIN-162): a bar with the way back, the heart, Share and "more"; the photo, with "Cook along
- * with the video" on it; and a tile with where it was saved from, the title, what makes it this cook's ("Made yours",
+ * with the video" on it; and a tile with where it was saved from, the title, a warning when it has something from the
+ * cook's allergies (PIN-259; then "Cook along" moves under it, to the other buttons), what makes it this cook's ("Made yours",
  * and their history with it), the facts (time, servings, cost as a tier, never an amount), a per-serving tile with
  * calories, protein, carbs and fat (just calories as a fact when there are no macros), its tags and collections, and the
  * buttons that start cooking. A treat for a pet (PIN-243) says for which, and has no calories or macros.
@@ -116,6 +127,7 @@ export type HeaderCook = {
 export function RecipeHeader({
   display,
   servings,
+  avoid = null,
   onToggleFavorite,
   back,
   cook,
@@ -127,6 +139,8 @@ export function RecipeHeader({
 }: {
   display: RecipeDisplay;
   servings: number;
+  /** What in it the cook can't or won't eat; null while that loads, and for a guest. */
+  avoid?: AvoidMatches | null;
   /** The heart. Leave out for a recipe that isn't saved (a Snap preview, a Hub recipe). */
   onToggleFavorite?: () => void;
   /** Where the back link goes. Defaults to the Library; null hides it. */
@@ -180,6 +194,8 @@ export function RecipeHeader({
   const drawingPicture = !hasPicture && isUpdating(actions, "image");
   // The phone layout with the photo at the very top and the buttons on it.
   const overPhoto = immersive && hasPicture;
+  // No button that starts cooking comes before the allergy warning, and the photo does.
+  const videoOnPhoto = hasPicture && !avoid?.allergies.length;
 
   const source = recipeSource(recipe);
   const origin = recipeOriginChip(recipe);
@@ -298,7 +314,7 @@ export function RecipeHeader({
                   ) : null}
                 </div>
               ) : null}
-              {cook?.video ? (
+              {cook?.video && videoOnPhoto ? (
                 <div className={cn("absolute inset-x-4 bottom-4 flex md:inset-x-5 md:bottom-5", overPhoto && "max-md:bottom-[60px]")}>
                   <CookAlongButton
                     video={cook.video}
@@ -339,12 +355,12 @@ export function RecipeHeader({
           {badge || aiLabelledBy || treatLabel ? (
             <div {...reveal(SNAP_REVEAL.title)} className="flex flex-wrap items-center gap-2">
               {treatLabel ? (
-                <TileBadge className="bg-accent-soft text-[11px] text-accent-text md:text-xs">
+                <TileBadge className="bg-accent-soft text-accent-text">
                   <PawPrint aria-hidden className="h-3.5 w-3.5" />
                   {treatLabel}
                 </TileBadge>
               ) : null}
-              {badge ? <TileBadge className="text-[11px] md:text-xs">{badge}</TileBadge> : null}
+              {badge ? <TileBadge>{badge}</TileBadge> : null}
               {aiLabelledBy ? <AiLabelTag platform={aiLabelledBy} /> : null}
             </div>
           ) : null}
@@ -358,6 +374,7 @@ export function RecipeHeader({
             {title}
           </h1>
 
+          <AllergyWarning {...reveal(SNAP_REVEAL.title)} display={display} avoid={avoid} />
           {madeYours}
           {actions && cooked ? <CookHistory recipe={recipe} photoUrl={actions.cookPhoto.url} onEditNote={() => actions.open({ kind: "note" })} /> : null}
 
@@ -390,7 +407,7 @@ export function RecipeHeader({
           {nutritionPanel}
 
           {tags.length > 0 || actions || recipe.effort_level || isUpdating(actions, "effort_level") ? (
-            <ul aria-label={t("library.tags")} className="flex flex-wrap items-center gap-1.5">
+            <ul aria-label={t("library.tags")} className={cn("flex flex-wrap items-center gap-1.5", touchPillRows)}>
               {isUpdating(actions, "effort_level") ? (
                 <li data-testid="updating-fact" className="px-1 text-xs font-medium text-muted motion-safe:animate-pulse">
                   <span className="sr-only">{t("recipeEditor.fields.effort")}: </span>
@@ -407,7 +424,7 @@ export function RecipeHeader({
                   <Link
                     href={`/?tag=${encodeURIComponent(tag)}`}
                     data-track="recipe.tag.open"
-                    className="inline-flex items-center rounded-full bg-element px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:bg-selected hover:text-text pointer-coarse:min-h-11 pointer-coarse:px-3.5"
+                    className={cn(touchPill, "inline-flex items-center rounded-full bg-element px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:bg-selected hover:text-text")}
                   >
                     {translateRecipeTag(tag, t)}
                   </Link>
@@ -426,7 +443,7 @@ export function RecipeHeader({
                     aria-haspopup="dialog"
                     data-track="recipe.tags.edit"
                     onClick={() => actions.open({ kind: "tags" })}
-                    className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary-text transition-[filter] hover:brightness-95 pointer-coarse:min-h-11 pointer-coarse:px-3.5"
+                    className={cn(touchPill, "inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary-text transition-[filter] hover:brightness-95")}
                   >
                     {tags.length > 0 ? null : <Plus aria-hidden className="h-3.5 w-3.5" />}
                     {tags.length > 0 ? t("tags.editTitle") : t("tags.addTags")}
@@ -454,7 +471,7 @@ export function RecipeHeader({
 
           {actions && cooked ? <YourPhoto photo={actions.cookPhoto} /> : null}
 
-          {cook?.onCookMode || extraActions || actions || onAskChat || (cook?.video && !hasPicture) ? (
+          {cook?.onCookMode || extraActions || actions || onAskChat || (cook?.video && !videoOnPhoto) ? (
             // Start cooking, I cooked this, Ask: one row beside the picture. The row measures itself (`@container`):
             // while it is narrow the buttons lose padding and "Ask Pinchat" is "Ask". Where they still don't fit (a
             // small laptop, Russian), "Start cooking" keeps the first row and the other two share the second: they
@@ -472,8 +489,16 @@ export function RecipeHeader({
                   )}
                 />
               ) : null}
-              {cook?.video && !hasPicture ? (
-                <CookAlongButton video={cook.video} playerOpen={cook.playerOpen} playerId={cook.playerId} onTogglePlayer={cook.onTogglePlayer} variant="inline" />
+              {cook?.video && !videoOnPhoto ? (
+                <CookAlongButton
+                  video={cook.video}
+                  playerOpen={cook.playerOpen}
+                  playerId={cook.playerId}
+                  onTogglePlayer={cook.onTogglePlayer}
+                  variant="inline"
+                  // A long name ("Готовим по видео · YouTube") takes two lines on a small phone.
+                  className="h-auto min-h-14 min-w-0 flex-auto py-2 text-[15px] whitespace-normal @max-md:px-3 @max-xl:gap-2 @max-xl:px-3.5"
+                />
               ) : null}
               {actions || onAskChat ? (
                 <div className={cn("flex flex-auto gap-2 @xl:gap-2.5", immersive && !actions && "max-md:hidden")}>
@@ -513,14 +538,14 @@ function CollectionChips({ recipeId, collections }: { recipeId: string; collecti
   const inCollections = collections.filter((collection) => collection.recipeIds.includes(recipeId));
   if (inCollections.length === 0) return null;
   return (
-    <ul aria-label={t("library.collections")} className="-mt-1.5 flex flex-wrap gap-1.5">
+    <ul aria-label={t("library.collections")} className={cn("-mt-1.5 flex flex-wrap gap-1.5 pointer-coarse:mt-1.5", touchPillRows)}>
       {inCollections.map((collection) => (
         <li key={collection.id}>
           <Link
             href={`/?collection=${encodeURIComponent(collection.id)}`}
             data-track="recipe.collection.open"
             aria-label={t("a11y.openCollection", { name: collection.name })}
-            className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-text transition-[filter] hover:brightness-95 pointer-coarse:min-h-11 pointer-coarse:px-3.5"
+            className={cn(touchPill, "inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-text transition-[filter] hover:brightness-95")}
           >
             <Folder aria-hidden className="h-3.5 w-3.5" />
             {collection.name}
