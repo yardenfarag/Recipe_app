@@ -16,6 +16,9 @@ type TestUser = { id: string; created_at?: string; user_metadata?: Record<string
 const auth = vi.hoisted(() => ({ state: { user: null as null | TestUser, loading: true, session: null } }));
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => auth.state }));
 
+const lang = vi.hoisted(() => ({ ready: true }));
+vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "he", ready: lang.ready }) }));
+
 import { RequireAuth } from "./RequireAuth";
 
 const justNow = () => new Date(Date.now() - 60_000).toISOString();
@@ -34,6 +37,16 @@ describe("RequireAuth", () => {
     expect(nav.replace).not.toHaveBeenCalled();
     expect(screen.queryByText("secret")).toBeNull();
     expect(screen.getByRole("status")).toBeDefined();
+  });
+
+  it("waits for the reader's language, so the page never starts in English", () => {
+    auth.state = { user: { id: "u1" }, loading: false, session: null };
+    lang.ready = false;
+    const view = render(<RequireAuth>secret</RequireAuth>);
+    expect(screen.queryByText("secret")).toBeNull();
+    lang.ready = true;
+    view.rerender(<RequireAuth>secret</RequireAuth>);
+    expect(screen.getByText("secret")).toBeDefined();
   });
 
   it("sends a signed-out visitor to sign-in, remembering the page", () => {

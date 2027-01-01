@@ -7,7 +7,6 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/components/AuthProvider";
-import { useLanguage } from "@/components/LanguageProvider";
 import { PinchLogo } from "@/components/CookieMark";
 import { LanguagePills } from "@/components/onboarding/LanguageChoice";
 import { WelcomeIllustration } from "@/components/onboarding/WelcomeIllustration";
@@ -45,15 +44,13 @@ function useNextFromAddress(): string | null {
  * The front door for someone new (PIN-140): what Pinch saves them, the language picked on the way in, and two clear
  * ways on: create an account (then the first-run questions) or sign in. Signed-in visitors go straight to the app.
  *
- * The server draws it in English, so it paints at once for a first-time visitor (PIN-174). When the head script
- * expects otherwise (a stored session, or another language) it sets WELCOME_WAIT_ATTRIBUTE and the page stays hidden
- * until the session and the language are known.
+ * The server draws it in English, so it paints at once for a first-time visitor (PIN-174). When the head script finds a
+ * stored session it sets WELCOME_WAIT_ATTRIBUTE and the page stays hidden until the session has been read.
  */
 export function WelcomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { user, loading } = useAuth();
-  const { ready: languageReady } = useLanguage();
   const next = useNextFromAddress();
   usePageTitle(t("web.welcome.tabTitle"));
 
@@ -61,8 +58,8 @@ export function WelcomeScreen() {
     if (!loading && user) router.replace(afterOnboardingPath(next));
   }, [loading, user, next, router]);
 
-  // Signed out, in the right language: show it. Leaving the page lets go too, so nothing else is ever held hidden.
-  const settled = !loading && !user && languageReady;
+  // Signed out: show it. Leaving the page lets go too, so nothing else is ever held hidden.
+  const settled = !loading && !user;
   useEffect(() => {
     const root = document.documentElement;
     if (settled) root.removeAttribute(WELCOME_WAIT_ATTRIBUTE);

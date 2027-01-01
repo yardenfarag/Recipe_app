@@ -7,6 +7,7 @@ import { ActivityTracker } from "@/components/activity/ActivityTracker";
 import { AuthProvider } from "@/components/AuthProvider";
 import { InAppMessageHost } from "@/components/inAppMessages/InAppMessageHost";
 import { LanguageProvider, useLanguage } from "@/components/LanguageProvider";
+import { ScrollbarRoom } from "@/components/ScrollbarRoom";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastHost } from "@/components/ui/Toast";
 import { TooltipProvider } from "@/components/ui/Tooltip";
@@ -31,6 +32,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <Direction>
             <TooltipProvider>
               <HouseholdProvider>{children}</HouseholdProvider>
+              <ScrollbarRoom />
               <ToastHost />
               <ActivityTracker />
               <InAppMessageHost />

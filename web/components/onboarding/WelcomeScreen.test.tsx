@@ -11,8 +11,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: nav.replace }) 
 const auth = vi.hoisted(() => ({ state: { user: null as null | { id: string }, loading: false as boolean, session: null } }));
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => auth.state }));
 
-const lang = vi.hoisted(() => ({ setLanguage: vi.fn(), ready: true }));
-vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "en", setLanguage: lang.setLanguage, ready: lang.ready }) }));
+const lang = vi.hoisted(() => ({ setLanguage: vi.fn() }));
+vi.mock("@/components/LanguageProvider", () => ({ useLanguage: () => ({ language: "en", setLanguage: lang.setLanguage, ready: true }) }));
 
 import { WelcomeScreen } from "./WelcomeScreen";
 
@@ -32,7 +32,6 @@ describe("WelcomeScreen", () => {
     vi.clearAllMocks();
     window.localStorage.clear();
     auth.state = { user: null, loading: false, session: null };
-    lang.ready = true;
     document.documentElement.removeAttribute("data-welcome-wait");
   });
 
@@ -86,7 +85,7 @@ describe("WelcomeScreen", () => {
     expect(nav.replace).not.toHaveBeenCalled();
   });
 
-  it("shows itself once the visitor is known to be signed out and their language is in", () => {
+  it("shows itself once the visitor is known to be signed out", () => {
     const root = document.documentElement;
     root.setAttribute("data-welcome-wait", "");
     auth.state = { user: null, loading: true, session: null };
@@ -94,15 +93,6 @@ describe("WelcomeScreen", () => {
     expect(root.hasAttribute("data-welcome-wait")).toBe(true);
 
     auth.state = { user: null, loading: false, session: null };
-    lang.ready = false;
-    view.rerender(
-      <I18nextProvider i18n={i18n}>
-        <WelcomeScreen />
-      </I18nextProvider>,
-    );
-    expect(root.hasAttribute("data-welcome-wait")).toBe(true);
-
-    lang.ready = true;
     view.rerender(
       <I18nextProvider i18n={i18n}>
         <WelcomeScreen />

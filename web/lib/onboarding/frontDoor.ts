@@ -9,16 +9,13 @@
  * signed-in person can't see the welcome page by mistake. When storage can't be read, the script does nothing and
  * RequireAuth decides, as before.
  *
- * It also tells the welcome page, which the server draws in English, to stay hidden while the app works out that
- * it shouldn't show it as is: a stored session (the page then forwards to the app) or another language (the page
- * repaints in that language first). See `WELCOME_WAIT_ATTRIBUTE`.
+ * It also tells the welcome page to stay hidden for a stored session, as the page then forwards to the app. See
+ * `WELCOME_WAIT_ATTRIBUTE`. (A page whose words are still in the wrong language is held by bootScript, lib/theme.ts.)
  *
  * Kept small and dependency-free; it is inlined as a string in app/layout.tsx, next to the theme's boot script.
  */
-import { APP_LANGUAGES } from "@shared/lib/appLanguages";
 import { ONBOARDING_COMPLETE_KEY } from "@shared/lib/onboardingStorage";
 
-import { LANGUAGE_STORAGE_KEY } from "@/lib/theme";
 import { WELCOME_PATH } from "@/lib/onboarding/paths";
 
 /** The app's base path (next.config.ts). */
@@ -31,7 +28,6 @@ export const WELCOME_WAIT_ATTRIBUTE = "data-welcome-wait";
 const SESSION_KEY_PATTERN = /^sb-.+-auth-token$/;
 
 export function frontDoorScript(): string {
-  const codes = JSON.stringify(APP_LANGUAGES.map((language) => language.code));
   return `(function(){try{
 var s=localStorage,d=document.documentElement,b=${JSON.stringify(BASE_PATH)};
 var signedIn=false;for(var i=0;i<s.length;i++){var k=s.key(i);if(k&&${SESSION_KEY_PATTERN.toString()}.test(k)){signedIn=true;break;}}
@@ -42,9 +38,6 @@ var to=s.getItem(${JSON.stringify(ONBOARDING_COMPLETE_KEY)})==="true"
 ?b+"/auth?mode=signin"+(q?"&next="+encodeURIComponent("/"+q):"")
 :b+${JSON.stringify(WELCOME_PATH)};
 d.style.visibility="hidden";if(window.stop)window.stop();location.replace(to);return;}
-if(p===b+${JSON.stringify(WELCOME_PATH)}){
-var l=s.getItem(${JSON.stringify(LANGUAGE_STORAGE_KEY)});
-if(${codes}.indexOf(l)<0){l=(navigator.language||"").toLowerCase().split("-")[0];if(${codes}.indexOf(l)<0)l="en";}
-if(signedIn||l!=="en")d.setAttribute(${JSON.stringify(WELCOME_WAIT_ATTRIBUTE)},"");}
+if(signedIn&&p===b+${JSON.stringify(WELCOME_PATH)})d.setAttribute(${JSON.stringify(WELCOME_WAIT_ATTRIBUTE)},"");
 }catch(e){}})();`;
 }
