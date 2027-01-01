@@ -29,7 +29,8 @@ export function LibraryTabs({ current, recipeCount }: { current: "library" | "hu
     );
   const words = (title: string, line: string | null, on: boolean) => (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-display text-lg leading-tight font-bold max-[359px]:text-base md:text-xl">{title}</span>
+      {/* On the smallest phones a long name takes two lines: Russian is drawn in the phone's own font, which can be wide. */}
+      <span className="block truncate font-display text-lg leading-tight font-bold max-[359px]:text-base max-[359px]:whitespace-normal md:text-xl">{title}</span>
       {/* A space holds the line while the number is on its way, so the words don't jump. */}
       <span className={cn("mt-0.5 block truncate text-[13px] font-medium tabular-nums", !on && "text-muted")}>{line ?? "\u00a0"}</span>
     </span>
