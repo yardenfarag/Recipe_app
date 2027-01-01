@@ -36,6 +36,7 @@ export type SnapMessageKey =
   | 'snap.gateDailyLimit'
   | 'snap.notFood'
   | 'snap.notFoodLink'
+  | 'snap.notEaten'
   | 'snap.comingSoon'
   | 'snap.notFound'
   | 'snap.genericError'
@@ -45,6 +46,14 @@ export type SnapMessageKey =
 export function kitchenPhotoPlace(result: Pick<ExtractResult, 'code' | 'platform' | 'kitchen_place'>): PantryPlace | null {
   if (!isFoodGateReject(result.code) || result.platform !== 'photo') return null;
   return PANTRY_PLACES.find((place) => place === result.kitchen_place) ?? null;
+}
+
+/** What to say when the food check turned it away: something for the body or the home, or not food at all. */
+export function notFoodMessageKey(
+  result: Pick<ExtractResult, 'platform' | 'not_eaten'>,
+): 'snap.notEaten' | 'snap.notFood' | 'snap.notFoodLink' {
+  if (result.not_eaten === true) return 'snap.notEaten';
+  return result.platform === 'photo' ? 'snap.notFood' : 'snap.notFoodLink';
 }
 
 /**
@@ -73,7 +82,7 @@ export function snapOutcome(result: ExtractResult, canOfferInvent: boolean): Sna
   const place = kitchenPhotoPlace(result);
   if (place) return { kind: 'kitchen_photo', place };
   if (isFoodGateReject(code)) {
-    return { kind: 'message', tone: 'error', messageKey: result.platform === 'photo' ? 'snap.notFood' : 'snap.notFoodLink' };
+    return { kind: 'message', tone: 'error', messageKey: notFoodMessageKey(result) };
   }
   // Guess the recipe needs a link or a photo, so a written text (ADR 032) with no recipe just says so.
   if (shouldOfferInvent(code) && canOfferInvent && result.platform !== 'text') {

@@ -21,7 +21,7 @@ import {
   LANGUAGE_RULE,
   normalizeLlmRecipe,
   NOT_EATEN_RULE,
-  RECIPE_SCHEMA,
+  READ_RECIPE_SCHEMA,
   recipeCompleteness,
   TAG_RULES,
   TEXT_MAX_OUTPUT_TOKENS,
@@ -257,7 +257,7 @@ async function readTextWithModel(text: PdfText, timeoutMs: number): Promise<Mode
   const { data, usage, durationMs } = await generateLlmJson<LlmRecipe>({
     systemPrompt: PDF_TEXT_SYSTEM_PROMPT,
     parts: [{ text: `Text of a ${text.pageCount}-page PDF:\n\n${pdfTextForModel(text)}` }],
-    responseSchema: RECIPE_SCHEMA,
+    responseSchema: READ_RECIPE_SCHEMA,
     timeoutMs,
     maxOutputTokens: TEXT_MAX_OUTPUT_TOKENS,
     kind: 'text',
@@ -271,7 +271,7 @@ async function readFileWithModel(pdfBase64: string, timeoutMs: number): Promise<
   const { data, usage, durationMs } = await generateLlmJson<LlmRecipe>({
     systemPrompt: PDF_FILE_SYSTEM_PROMPT,
     parts: [{ pdfBase64 }, { text: 'Extract the recipe from this PDF.' }],
-    responseSchema: RECIPE_SCHEMA,
+    responseSchema: READ_RECIPE_SCHEMA,
     timeoutMs,
     maxOutputTokens: TEXT_MAX_OUTPUT_TOKENS,
     kind: 'photo',

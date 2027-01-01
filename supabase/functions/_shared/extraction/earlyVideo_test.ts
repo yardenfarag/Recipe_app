@@ -320,6 +320,22 @@ Deno.test('a text recipe whose steps stop early is kept when there is no time fo
   });
 });
 
+Deno.test('a body scrub: whichever reader says it is not for eating, the answer carries it', async () => {
+  const NOTHING = { ...FULL, found_recipe: false, title: '', ingredients: [], instructions: [] };
+  for (const [text, video, expected] of [[true, false, true], [false, true, true], [false, false, undefined]]) {
+    await withStubs(async ({ calls }) => {
+      const ladder = extractRecipeWithLadder(POST, { pendingVideo: beginVideoDownload(POST) });
+      await until(() => calls.length === 1, 'the text call was sent');
+      calls[0].answer({ ...NOTHING, not_for_eating: text });
+      await until(() => calls.length === 2, 'the video call was sent');
+      calls[1].answer({ ...NOTHING, not_for_eating: video });
+      const { recipe } = await ladder;
+      assertEquals(recipe.found_recipe, false);
+      assertEquals(recipe.not_for_eating, expected);
+    });
+  }
+});
+
 Deno.test('with nothing to watch, the text call is not asked about its steps', async () => {
   await withStubs(async ({ calls }) => {
     for (const input of [{ ...POST, videoUrl: undefined }, { ...POST, durationSeconds: 3_600 }]) {

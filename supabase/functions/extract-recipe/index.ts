@@ -154,6 +154,9 @@ import {
 } from '../_shared/recipes/recipeCards.ts';
 import { petsNamedInTreat } from '../_shared/recipes/petTreats.ts';
 
+/** The apps show their own words for `not_eaten` (snap.notEaten); this is what an app without them may show. */
+const NOT_EATEN_MESSAGE = "This is something to use, not to eat. Pinch only saves food and drink, so we didn't import it.";
+
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
 // Response contract consumed by the app (mirrors ExtractionResult in ADR 004).
@@ -582,6 +585,8 @@ async function extractRecipe(
     let gateKind: import('../_shared/extraction/contentGate.ts').ContentKind = 'mixed';
     let dishGuess = '';
     let kitchenPlace: import('../_shared/extraction/contentGate.ts').KitchenPlace | undefined;
+    /** Something made for the body or the home, like a body scrub: the food check or the recipe reader said so. */
+    let notEaten = false;
 
     if (pdf) {
       const slot = await reserveDailyAiUsage(admin, userId, 'content_gate', CONTENT_GATE_DAILY_LIMIT);
@@ -671,6 +676,7 @@ async function extractRecipe(
         gateKind = gate.kind;
         dishGuess = gate.dishGuess;
         kitchenPlace = gate.kitchenPlace;
+        notEaten = gate.notEaten === true;
 
         // The import goes on while this row is written (afterResponse).
         await afterResponse(logUsageEvent(admin, {
@@ -682,12 +688,13 @@ async function extractRecipe(
           usages: gate.usages,
           tokensCharged: 0,
           durationMs: Date.now() - started,
-          errorMessage: gate.kind === 'unrelated' ? gateRejectionReason(platform, url, gate.secondOpinion, kitchenPlace) : null,
+          errorMessage: gate.kind === 'unrelated' ? gateRejectionReason(platform, url, gate.secondOpinion, kitchenPlace, notEaten) : null,
           metadata: {
             kind: gate.kind,
             dish_guess: gate.dishGuess,
             job: 'extract',
             ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
+            ...(notEaten ? { not_eaten: true } : {}),
             ...secondOpinionMetadata(gate.secondOpinion),
             ...textMetadata(recipeText),
           },
@@ -726,7 +733,10 @@ async function extractRecipe(
         platform,
         code: textGate,
         ...(textGate === 'no_recipe' && dishGuess ? { dish_guess: dishGuess } : {}),
-        message: textGate === 'not_food'
+        ...(notEaten ? { not_eaten: true } : {}),
+        message: notEaten
+          ? NOT_EATEN_MESSAGE
+          : textGate === 'not_food'
           ? "That doesn't look like a recipe. Try a message with the ingredients and steps."
           : "Couldn't find a recipe in this message. Try one with the ingredients and steps.",
         tokens_charged: 0,
@@ -740,7 +750,10 @@ async function extractRecipe(
         platform,
         code: 'not_food',
         ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
-        message: imageBase64
+        ...(notEaten ? { not_eaten: true } : {}),
+        message: notEaten
+          ? NOT_EATEN_MESSAGE
+          : imageBase64
           ? 'We can only Snap food, drinks, and recipes. Try a photo of the dish or a recipe card.'
           : "That doesn't look like food or a recipe. Try a cooking video, a food photo, or a recipe page.",
         tokens_charged: 0,
@@ -908,8 +921,10 @@ async function extractRecipe(
     const { status, missingFields } = classify(llmRecipe);
 
     if (status === 'failed') {
-      const rejectedAsTooLong = videoSkippedReason === 'too_long';
-      const ranOutOfTime = videoSkippedReason === 'out_of_time';
+      // Said before "too long" or "out of time": another try can't help.
+      notEaten = llmRecipe.not_for_eating === true;
+      const rejectedAsTooLong = !notEaten && videoSkippedReason === 'too_long';
+      const ranOutOfTime = !notEaten && videoSkippedReason === 'out_of_time';
       if (userId && creditReservation) {
         const refunded = await compensateSignedInExtract(
           admin,
@@ -951,6 +966,8 @@ async function extractRecipe(
           ? `duration_seconds=${durationSeconds ?? 'unknown'}`
           : ranOutOfTime
           ? `out_of_time duration_seconds=${durationSeconds ?? 'unknown'}`
+          : notEaten
+          ? 'not food (for the body or the home)'
           : 'No recipe found',
         metadata: {
           ...compensationMetadata(creditReservation, guestReservation, compensationPending),
@@ -960,6 +977,7 @@ async function extractRecipe(
           ...pdfMetadata(pdf, pdfText, pdfRoute),
           ...textMetadata(recipeText),
           ...readMetadata,
+          ...(notEaten ? { not_eaten: true } : {}),
           ...timer.metadata(),
         },
       });
@@ -971,14 +989,20 @@ async function extractRecipe(
         status,
         platform,
         // A PDF gets its own code: `no_recipe` makes the apps offer Guess the recipe, which a PDF can't do.
-        code: rejectedAsTooLong
+        // `not_food`, so apps from before `not_eaten` say it isn't food and don't offer Guess the recipe.
+        code: notEaten
+          ? 'not_food'
+          : rejectedAsTooLong
           ? 'video_too_long'
           : ranOutOfTime
           ? (pdf ? 'pdf_timed_out' : 'extraction_timeout')
           : pdf
           ? 'pdf_no_recipe'
           : 'no_recipe',
-        message: rejectedAsTooLong
+        ...(notEaten ? { not_eaten: true } : {}),
+        message: notEaten
+          ? NOT_EATEN_MESSAGE
+          : rejectedAsTooLong
           ? `This video is longer than ${formatMaxVideoDurationLabel()}. Try a shorter clip, or a post with the recipe written in the caption.`
           : ranOutOfTime && pdf
           ? 'This PDF took too long to read. Your credit was not used. Try again in a moment.'

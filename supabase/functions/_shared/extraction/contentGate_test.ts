@@ -80,7 +80,7 @@ Deno.test('without clarify, the request and result are unchanged', async () => {
 
     assertEquals(sent.length, 1);
     assertEquals(sent[0].max_tokens, 256 + 1024);
-    assertEquals(sent[0].response_format.json_schema.schema.required, ['kind', 'dish_guess']);
+    assertEquals(sent[0].response_format.json_schema.schema.required, ['kind', 'dish_guess', 'not_eaten']);
     assertFalse(systemPrompt(sent[0]).includes('confidence'));
   });
 });
@@ -98,6 +98,7 @@ Deno.test('with clarify, it asks for confidence, candidates and questions in the
     assertEquals(sent[0].response_format.json_schema.schema.required, [
       'kind',
       'dish_guess',
+      'not_eaten',
       'confidence',
       'candidates',
       'questions',
@@ -255,7 +256,7 @@ Deno.test('inventGateLogStatus: an "unrelated" overridden to a charged recipe is
 const MISTRAL = 'mistralai/mistral-small-2603';
 const INKLING = 'thinkingmachines/inkling-2-mini';
 
-type FakeAnswer = { kind: ContentKind; dishGuess?: string; model: string } | Error;
+type FakeAnswer = { kind: ContentKind; dishGuess?: string; model: string; notEaten?: boolean } | Error;
 
 /** A classifier that gives `answers` in turn and records which model each call asked for. */
 function fakeClassify(answers: FakeAnswer[]) {
@@ -268,6 +269,7 @@ function fakeClassify(answers: FakeAnswer[]) {
       kind: answer.kind,
       dishGuess: answer.dishGuess ?? '',
       model: answer.model,
+      ...(answer.notEaten ? { notEaten: true } : {}),
       usage: { model: answer.model, kind: 'content_gate', promptTokenCount: 1, candidatesTokenCount: 1, thoughtsTokenCount: 0, totalTokenCount: 2 },
     });
   };
@@ -322,6 +324,18 @@ Deno.test('second opinion: a failed second call keeps the first answer', async (
   assertEquals(result.kind, 'unrelated');
   assertEquals(result.usages.length, 1);
   assertEquals(result.secondOpinion, { firstModel: MISTRAL, model: INKLING, kind: null });
+});
+
+Deno.test('second opinion: a body scrub is reported as not eaten when either model saw it, and only when turned away', async () => {
+  const ask = (first: FakeAnswer, second: FakeAnswer) =>
+    classifyWithSecondOpinion(TEXT_POST, {}, fakeClassify([first, second]).classify);
+  const scrub = { kind: 'unrelated', notEaten: true } as const;
+  const no = { kind: 'unrelated' } as const;
+  assertEquals((await ask({ ...scrub, model: MISTRAL }, { ...no, model: INKLING })).notEaten, true);
+  assertEquals((await ask({ ...no, model: MISTRAL }, { ...scrub, model: INKLING })).notEaten, true);
+  assertEquals((await ask({ ...scrub, model: MISTRAL }, new Error('timed out'))).notEaten, true);
+  assertEquals((await ask({ ...no, model: MISTRAL }, { ...no, model: INKLING })).notEaten, undefined);
+  assertEquals((await ask({ ...scrub, model: MISTRAL }, { kind: 'mixed', model: INKLING })).notEaten, undefined);
 });
 
 const HEARD = { description: 'a recitation '.repeat(30), thumbnailUrl: 'https://example.com/cake.jpg' };
@@ -454,6 +468,7 @@ Deno.test('a stalled gate model hands over to its fallback within the 20 s', asy
 Deno.test('the admin Logs say why a post was turned away, without saying whose page it was', () => {
   const opinion = { firstModel: 'a', model: 'b', kind: 'unrelated' as const };
   assertEquals(gateRejectionReason('photo', '', opinion), 'not food');
+  assertEquals(gateRejectionReason('tiktok', '', opinion, undefined, true), 'not food (for the body or the home)');
   assertEquals(gateRejectionReason('web', 'https://example.com/dana/cats?id=1', opinion), 'not food: example.com/…/…');
   assertEquals(
     gateRejectionReason('tiktok', 'https://www.tiktok.com/@x/video/1', { ...opinion, kind: null }),

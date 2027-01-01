@@ -85,6 +85,7 @@ export async function runInventGate(opts: {
   let dishGuess = echoedDishGuess;
   let clarification: DishClarification | undefined;
   let kitchenPlace: KitchenPlace | undefined;
+  let notEaten = false;
 
   if (gatePlan.runGate) {
     const gateInput = buildContentGateInput({
@@ -183,6 +184,7 @@ export async function runInventGate(opts: {
       dishGuess = gate.dishGuess || dishGuess;
       clarification = gate.clarification;
       kitchenPlace = gate.kitchenPlace;
+      notEaten = gate.notEaten === true;
       const ask = shouldAskClarifyingQuestions(clarification);
       if (!ask) keepPhoto();
 
@@ -196,13 +198,14 @@ export async function runInventGate(opts: {
         tokensCharged: 0,
         durationMs: Date.now() - started,
         errorMessage: inventGateLogStatus(gatePlan, gate.kind) === 'rejected'
-          ? gateRejectionReason(platform, url, gate.secondOpinion, kitchenPlace)
+          ? gateRejectionReason(platform, url, gate.secondOpinion, kitchenPlace, notEaten)
           : null,
         metadata: {
           kind: gate.kind,
           dish_guess: gate.dishGuess,
           job: 'invent',
           ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
+          ...(notEaten ? { not_eaten: true } : {}),
           ...secondOpinionMetadata(gate.secondOpinion),
           ...(clarifyRan
             ? {
@@ -224,6 +227,7 @@ export async function runInventGate(opts: {
       platform,
       code: 'not_food',
       ...(kitchenPlace ? { kitchen_place: kitchenPlace } : {}),
+      ...(notEaten ? { not_eaten: true } : {}),
       message: imageBase64
         ? 'We can only invent recipes from food, drinks, or recipe photos.'
         : "That doesn't look like food or a recipe.",

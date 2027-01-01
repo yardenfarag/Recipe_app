@@ -14,5 +14,7 @@
   { "id": "overnight-oats-en", "food": true, "text": "Glowing skin overnight oats: 1/2 cup oats, 1/2 cup milk, 1 tbsp chia, 1 tsp honey, blueberries. Stir and leave in the fridge overnight." },
   { "id": "flavoured-oil-ru", "food": true, "text": "Ароматное масло с чесноком: 200 мл оливкового масла, 6 зубчиков чеснока, розмарин. Томить на слабом огне 30 минут, поливать пасту и хлеб." },
   { "id": "almond-cake-ar", "food": true, "text": "كيكة اللوز والبرتقال: 200 غ لوز مطحون، 3 بيضات، 150 غ سكر، عصير برتقالة. اخلطي المكونات واخبزيها 35 دقيقة على 170." },
-  { "id": "dog-treats-en", "food": true, "text": "Homemade dog treats: 1 cup pumpkin, 2 eggs, 2 1/2 cups oat flour. Roll, cut and bake 25 minutes at 350F." }
+  { "id": "dog-treats-en", "food": true, "text": "Homemade dog treats: 1 cup pumpkin, 2 eggs, 2 1/2 cups oat flour. Roll, cut and bake 25 minutes at 350F." },
+  { "id": "cat-treats-he", "food": true, "text": "חטיפי טונה לחתולים: קופסת טונה במים, ביצה, חצי כוס קמח שיבולת שועל. מערבבים, יוצרים כדורים קטנים ואופים 15 דקות ב-175." },
+  { "id": "dog-food-es", "food": true, "text": "Comida casera para perros: 500 g de pollo, 1 taza de arroz, 1 zanahoria, 1/2 taza de guisantes. Cuece todo 25 minutos, deja enfriar y sirve." }
 ]

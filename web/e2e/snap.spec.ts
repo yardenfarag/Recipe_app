@@ -332,6 +332,17 @@ test("a dish without a written recipe offers Guess the recipe", async ({ page })
   expect(calls[1]).toMatchObject({ fn: "invent-recipe", body: { already_gated: true } });
 });
 
+test("a body scrub: says it is not for eating, with no guess offered", async ({ page }) => {
+  await resetLibrary([]);
+  await stubImports(page, { "extract-recipe": { body: { status: "failed", platform: "tiktok", code: "not_food", not_eaten: true, message: "Server words." } } });
+  await openSnap(page);
+  await linkField(page).fill(SOURCE_LINKS[2].url);
+  await snapButton(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This is something to use, not to eat." })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("alert").getByRole("button", { name: "Guess the recipe" })).toHaveCount(0);
+});
+
 test("failures say what the mobile app says, and nothing opens", async ({ page }) => {
   await resetLibrary([]);
   await stubImports(page, {

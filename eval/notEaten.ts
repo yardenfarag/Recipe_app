@@ -16,19 +16,19 @@ const cases = await readJson<Case[]>(`${ROOT}cases/notEaten.json`);
 
 const rows = await pool(Array.from({ length: runs }, () => cases).flat(), 8, async (c) => {
   try {
-    const [{ kind }, recipe] = await Promise.all([
+    const [{ kind, notEaten }, recipe] = await Promise.all([
       classifyForGate({ description: c.text, thumbnailUrl: c.image ?? null }),
       extractRecipeWithLlm({ platform: 'web', sourceUrl: '', description: c.text, topComments: [] }),
     ]);
     const check = kind !== 'unrelated';
     const read = llmFoundRecipe(recipe);
-    return { c, said: `${check ? 'pass' : 'stop'}/${read ? 'recipe' : 'none'}`, check, read, ok: (check && read) === c.food };
+    return { c, said: `${check ? 'pass' : 'stop'}/${read ? 'recipe' : 'none'}${notEaten || recipe.not_for_eating ? '!' : ''}`, told: Boolean(notEaten || recipe.not_for_eating), check, read, ok: (check && read) === c.food };
   } catch (err) {
-    return { c, said: `error ${String(err).slice(0, 160)}`, check: !c.food, read: !c.food, ok: false };
+    return { c, said: `error ${String(err).slice(0, 160)}`, told: c.food, check: !c.food, read: !c.food, ok: false };
   }
 });
 
-console.log('food check/reader, one per run');
+console.log('food check/reader, one per run (! = the cook is told it is not for eating)');
 for (const c of cases) {
   const own = rows.filter((r) => r.c === c);
   console.log(`${own.every((r) => r.ok) ? ' ' : 'X'} ${c.food ? 'food     ' : 'not eaten'} ${c.id.padEnd(24)} ${own.map((r) => r.said).join(', ')}`);
@@ -37,3 +37,5 @@ for (const food of [false, true]) {
   const set = rows.filter((r) => r.c.food === food);
   console.log(`${food ? 'food let through' : 'not eaten, turned away'}: ${set.filter((r) => r.ok).length}/${set.length} (food check ${set.filter((r) => r.check === food).length}, reader ${set.filter((r) => r.read === food).length})`);
 }
+const nonFood = rows.filter((r) => !r.c.food);
+console.log(`told it is not for eating: ${nonFood.filter((r) => r.told).length}/${nonFood.length}; said of food: ${rows.filter((r) => r.c.food && r.told).length}`);

@@ -8,7 +8,7 @@ import {
   beginTextExtraction,
   extractRecipeFromImage,
   normalizeLlmRecipe,
-  RECIPE_SCHEMA,
+  READ_RECIPE_SCHEMA,
   VIDEO_SYSTEM_PROMPT,
   type LlmRecipe,
 } from '../supabase/functions/_shared/extraction/recipeExtraction.ts';
@@ -184,7 +184,7 @@ async function buildCases(task: Task, model: string): Promise<Case[]> {
               { imageBase64: await fileBase64(videoPath(p.id)), mimeType: 'video/mp4' },
               { text: 'Extract the recipe from this video. There is no text context.' },
             ],
-            responseSchema: RECIPE_SCHEMA,
+            responseSchema: READ_RECIPE_SCHEMA,
             timeoutMs: 180_000,
             maxOutputTokens: 6_144,
             kind: 'video',

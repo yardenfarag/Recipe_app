@@ -74,6 +74,8 @@ export interface ExtractResult {
   request_id?: string;
   /** With `not_food` on a photo: it shows the inside of a fridge, freezer or cupboard, so offer the pantry scan. */
   kitchen_place?: string;
+  /** With `not_food`: it is something made for the body or the home (a body scrub, soap), so say that. */
+  not_eaten?: boolean;
   /** Food-gate dish name when extract should hand off to invent. */
   dish_guess?: string;
   /** Only when the app asked the import to wait for a translation (`waitForTranslation`) and the recipe needed one. */
