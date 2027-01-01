@@ -73,7 +73,7 @@ import { autoSaveImported } from "@/lib/autoSaveRecipe";
 import { clearRecipeDraft, setRecipeDraft } from "@/lib/recipeDraft";
 import { resolveShareIntentAction } from "@/lib/shareIntentGate";
 import { whatsAppExportInShare } from "@/lib/whatsappImport/shareRouting";
-import { kitchenPhotoPlace } from "@shared/lib/snapOutcome";
+import { kitchenPhotoPlace, notFoodMessageKey } from "@shared/lib/snapOutcome";
 import type { PantryPlace } from "@shared/types/pantry";
 import { recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { importErrorText, serverErrorText, TRANSLATE_ERROR_KEYS } from "@shared/lib/serverErrors";
@@ -437,10 +437,7 @@ export default function AddRecipeScreen() {
     if (isFoodGateReject(result.code)) {
       setBanner({
         kind: "error",
-        message:
-          result.platform === "photo"
-            ? t("snap.notFood")
-            : t("snap.notFoodLink"),
+        message: t(notFoodMessageKey(result)),
       });
       return false;
     }

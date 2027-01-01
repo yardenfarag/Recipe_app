@@ -237,6 +237,7 @@ test("snap: guess the recipe, out of credits, a failure", async ({ browser }) =>
           { body: { status: "failed", platform: "tiktok", code: "looks_like_dish", dish_guess: "pad thai" } },
           { status: 402, body: { status: "failed", platform: "web", code: "insufficient_credits", message: "No credits" } },
           { body: { status: "failed", platform: "web", code: "not_food" } },
+          { body: { status: "failed", platform: "tiktok", code: "not_food", not_eaten: true } },
         ],
         "invent-recipe": { body: { status: "full", platform: "tiktok", recipe: importedRecipe("Pad Thai", { extraction_source: "invented" }) } },
       }),
@@ -260,6 +261,11 @@ test("snap: guess the recipe, out of credits, a failure", async ({ browser }) =>
     await page.getByRole("alert").first().waitFor();
     await page.waitForTimeout(300);
     await page.screenshot({ path: name("snap-failed", viewport, prefs) });
+
+    await snap(page);
+    await page.waitForTimeout(700);
+    await page.getByRole("alert").first().waitFor();
+    await page.screenshot({ path: name("snap-not-eaten", viewport, prefs) });
     await context.close();
   }
 });

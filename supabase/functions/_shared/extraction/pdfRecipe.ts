@@ -20,7 +20,8 @@ import {
   isLlmTimeout,
   LANGUAGE_RULE,
   normalizeLlmRecipe,
-  RECIPE_SCHEMA,
+  NOT_EATEN_RULE,
+  READ_RECIPE_SCHEMA,
   recipeCompleteness,
   TAG_RULES,
   TEXT_MAX_OUTPUT_TOKENS,
@@ -226,6 +227,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the text genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -245,6 +247,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the document genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -254,7 +257,7 @@ async function readTextWithModel(text: PdfText, timeoutMs: number): Promise<Mode
   const { data, usage, durationMs } = await generateLlmJson<LlmRecipe>({
     systemPrompt: PDF_TEXT_SYSTEM_PROMPT,
     parts: [{ text: `Text of a ${text.pageCount}-page PDF:\n\n${pdfTextForModel(text)}` }],
-    responseSchema: RECIPE_SCHEMA,
+    responseSchema: READ_RECIPE_SCHEMA,
     timeoutMs,
     maxOutputTokens: TEXT_MAX_OUTPUT_TOKENS,
     kind: 'text',
@@ -268,7 +271,7 @@ async function readFileWithModel(pdfBase64: string, timeoutMs: number): Promise<
   const { data, usage, durationMs } = await generateLlmJson<LlmRecipe>({
     systemPrompt: PDF_FILE_SYSTEM_PROMPT,
     parts: [{ pdfBase64 }, { text: 'Extract the recipe from this PDF.' }],
-    responseSchema: RECIPE_SCHEMA,
+    responseSchema: READ_RECIPE_SCHEMA,
     timeoutMs,
     maxOutputTokens: TEXT_MAX_OUTPUT_TOKENS,
     kind: 'photo',

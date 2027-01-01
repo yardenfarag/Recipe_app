@@ -1234,6 +1234,7 @@ export default {
     "inventPhotoHint": "Un plato, una bebida, un postre o un mostrador de pastelería — no un selfie cualquiera.",
     "notFood": "Solo podemos sacar comida, bebidas y recetas. Prueba con el plato o una ficha de receta.",
     "notFoodLink": "Eso no parece comida ni una receta. Prueba un video de cocina, una foto del plato o una web de recetas.",
+    "notEaten": "Esto es para usar, no para comer. Pinch solo guarda comida y bebida, así que no lo importamos. No se usó tu crédito.",
     "kitchenPhoto": "Parece la comida que tienes en la cocina, no un plato. Escanea la foto y Pinch apunta lo que tienes, así ves qué puedes cocinar.",
     "kitchenPhotoScan": "Escanear esta foto",
     "gateDailyLimit": "Llegaste al límite de hoy. Vuelve a intentarlo mañana.",

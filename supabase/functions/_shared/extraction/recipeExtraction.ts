@@ -94,6 +94,12 @@ export const INSTRUCTION_RULES = `- Write clear, followable home-cook steps with
 - Never invent a quantity, ingredient, technique, time, temperature, equipment, or missing action. If a detail is absent, leave it unstated rather than filling it in.
 - Use short, simple sentences and direct verbs. Avoid vague wording such as "mix everything" when the source identifies the ingredients.`;
 
+/**
+ * The food check turns these away first, but it sees only the cover and a short caption: on 1 Jan 2027 a coffee body scrub
+ * got past it and was saved with calories and diet labels. Whoever reads the whole post can tell, before it is charged.
+ */
+export const NOT_EATEN_RULE = `- not_for_eating: true only for something made to be put on the body or used in the home (a body scrub, a face or hair mask, soap, a cleaning product), even with food in it. That is not a recipe: also set found_recipe to false and leave other fields empty. Anything eaten or drunk, by people or by pets, is false and is read as usual: dog and cat treats, a spice rub, a marinade. False too when there is simply no recipe.`;
+
 const TEXT_SYSTEM_PROMPT = `You are a master chef. Analyze the provided text from a social media post or recipe webpage and extract a precise recipe.
 
 Rules:
@@ -110,6 +116,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the text genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -142,6 +149,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the content genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -219,17 +227,24 @@ export const RECIPE_SCHEMA = {
   ],
 };
 
-/** RECIPE_SCHEMA with the model's own verdict on its steps, asked right after it wrote them (STEPS_FINISH_RULES). */
-const TEXT_WITH_VERDICT_SCHEMA = {
+/** What a reader of someone's post, page, photo or PDF answers: RECIPE_SCHEMA, and whether it is for eating (NOT_EATEN_RULE). */
+export const READ_RECIPE_SCHEMA = {
   ...RECIPE_SCHEMA,
+  properties: { not_for_eating: { type: 'boolean' }, ...RECIPE_SCHEMA.properties },
+  required: ['not_for_eating', ...RECIPE_SCHEMA.required],
+};
+
+/** READ_RECIPE_SCHEMA with the model's own verdict on its steps, asked right after it wrote them (STEPS_FINISH_RULES). */
+const TEXT_WITH_VERDICT_SCHEMA = {
+  ...READ_RECIPE_SCHEMA,
   properties: Object.fromEntries(
-    Object.entries(RECIPE_SCHEMA.properties).flatMap(([key, value]): [string, unknown][] =>
+    Object.entries(READ_RECIPE_SCHEMA.properties).flatMap(([key, value]): [string, unknown][] =>
       key === 'instructions'
         ? [[key, value], ['missing_from_steps', { type: 'string' }], ['steps_finish_the_dish', { type: 'boolean' }]]
         : [[key, value]]
     ),
   ),
-  required: [...RECIPE_SCHEMA.required, 'missing_from_steps', 'steps_finish_the_dish'],
+  required: [...READ_RECIPE_SCHEMA.required, 'missing_from_steps', 'steps_finish_the_dish'],
 };
 
 export type ExtractionSource =
@@ -242,6 +257,8 @@ export type ExtractionSource =
 
 export interface LlmRecipe {
   found_recipe: boolean;
+  /** True with no recipe found: it is something for the body or the home, like a body scrub. Not saved. */
+  not_for_eating?: boolean;
   source_language: string;
   title: string;
   /** Only there to get the servings right; not saved. */
@@ -514,6 +531,9 @@ async function runLadder(
   timings: LadderTimings,
   video: { step: ReturnType<typeof startVideoStep> | null },
 ): Promise<LadderResult> {
+  /** A reader said it is something for the body or the home (NOT_EATEN_RULE): kept when a later step finds nothing. */
+  let notForEating = false;
+  const noRecipe = (): LlmRecipe => (notForEating ? { ...EMPTY_RECIPE, not_for_eating: true } : EMPTY_RECIPE);
   const deadlineAt = options?.deadlineAt;
   const hasDescription = Boolean(input.description?.trim());
   const hasComments = input.topComments.length > 0;
@@ -596,6 +616,7 @@ async function runLadder(
         instructions: fromText.recipe.instructions?.length ?? 0,
         usage: fromText.usage,
       });
+      notForEating = fromText.recipe.not_for_eating === true;
       if (llmFoundRecipe(fromText.recipe)) {
         const source = textExtractionSource(input, hasCaptions, hasComments);
         const recipe = normalizeLlmRecipe(fromText.recipe);
@@ -627,7 +648,7 @@ async function runLadder(
     console.log('[extract] web platform — skipping multimodal video step');
     return textCandidate
       ? { recipe: textCandidate.recipe, source: textCandidate.source, usages, timings }
-      : { recipe: EMPTY_RECIPE, source: 'web', usages, timings };
+      : { recipe: noRecipe(), source: 'web', usages, timings };
   }
 
   if (!input.videoUrl?.trim() && !input.slideUrls?.length && textCandidate) {
@@ -645,7 +666,7 @@ async function runLadder(
       return { recipe: textCandidate.recipe, source: textCandidate.source, usages, timings };
     }
     return {
-      recipe: EMPTY_RECIPE,
+      recipe: noRecipe(),
       source: 'video',
       usages,
       timings,
@@ -668,7 +689,7 @@ async function runLadder(
         ...(unfinished ? { unfinishedText: 'text' as const } : {}),
       };
     }
-    return { recipe: EMPTY_RECIPE, source: 'video', usages, timings, videoSkippedReason: 'out_of_time' };
+    return { recipe: noRecipe(), source: 'video', usages, timings, videoSkippedReason: 'out_of_time' };
   }
 
   /** The answer of a ladder that went on to the video step. */
@@ -687,7 +708,7 @@ async function runLadder(
     const fromVideo = settled.value;
     if (fromVideo.outOfTime && !textCandidate) {
       return afterVideo({
-        recipe: EMPTY_RECIPE,
+        recipe: noRecipe(),
         source: 'video',
         usedInstagramVideoDownload: fromVideo.usedInstagramVideoDownload === true,
         videoSkippedReason: 'out_of_time',
@@ -711,7 +732,8 @@ async function runLadder(
     if (textCandidate) {
       return afterVideo({ recipe: textCandidate.recipe, source: textCandidate.source });
     }
-    return afterVideo({ recipe: videoRecipe, source: 'video', usedInstagramVideoDownload });
+    if (videoRecipe.not_for_eating) notForEating = true;
+    return afterVideo({ recipe: noRecipe(), source: 'video', usedInstagramVideoDownload });
   } catch (err) {
     console.error('[extract] video step failed', {
       error: err instanceof Error ? err.message : String(err),
@@ -721,7 +743,7 @@ async function runLadder(
     }
     if (isLlmTimeout(err)) {
       return afterVideo({
-        recipe: EMPTY_RECIPE,
+        recipe: noRecipe(),
         source: 'video',
         usedInstagramVideoDownload,
         // Cut short by the caller's deadline: the video may well hold a recipe.
@@ -795,6 +817,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the image genuinely contains no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present — return what you found and leave instructions empty instead.
 - The image may become the recipe's cover picture. Say whether it has a photo of the finished dish in it:
   - dish_photo "whole": the image is that photo (the food, nothing else worth cutting away).
@@ -804,9 +827,9 @@ ${LANGUAGE_RULE}
 
 /** The recipe schema plus where the dish's photo is in the image, for the cover (photoCover.ts). */
 const IMAGE_RECIPE_SCHEMA = {
-  ...RECIPE_SCHEMA,
+  ...READ_RECIPE_SCHEMA,
   properties: {
-    ...RECIPE_SCHEMA.properties,
+    ...READ_RECIPE_SCHEMA.properties,
     dish_photo: { type: 'string', enum: ['whole', 'part', 'none'] },
     dish_photo_box: {
       type: 'array',
@@ -1105,6 +1128,7 @@ ${CALORIE_RULES}
 ${TAG_RULES}
 ${LANGUAGE_RULE}
 - If the slides genuinely contain no recipe, set found_recipe to false and leave other fields empty.
+${NOT_EATEN_RULE}
 - Do NOT invent instructions if none are present: return what you found and leave instructions empty instead.
 - Return ONLY data matching the schema.`;
 
@@ -1137,7 +1161,7 @@ async function extractRecipeFromSlides(
   const { data, usage, durationMs, model } = await generateLlmJson<LlmRecipe>({
     systemPrompt: SLIDES_SYSTEM_PROMPT,
     parts: [...slides, { text: textContext }],
-    responseSchema: RECIPE_SCHEMA,
+    responseSchema: READ_RECIPE_SCHEMA,
     timeoutMs,
     maxOutputTokens: TEXT_MAX_OUTPUT_TOKENS,
     kind: 'photo',
@@ -1180,7 +1204,7 @@ async function callExtractionModel(
   timeoutMs: number,
   kind: 'text' | 'video',
   signal?: AbortSignal,
-  responseSchema: Record<string, unknown> = RECIPE_SCHEMA,
+  responseSchema: Record<string, unknown> = READ_RECIPE_SCHEMA,
 ): Promise<{ recipe: LlmRecipe; usage: LlmUsageSnapshot | null }> {
   const { data: recipe, usage, durationMs, model } = await generateLlmJson<LlmRecipe>({
     systemPrompt,

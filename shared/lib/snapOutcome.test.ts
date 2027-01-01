@@ -30,6 +30,9 @@ describe('snapOutcome', () => {
   it('tells a photo from a link when it is not food', () => {
     expect(snapOutcome(result({ code: 'not_food', platform: 'photo' }), true)).toMatchObject({ messageKey: 'snap.notFood' });
     expect(snapOutcome(result({ code: 'not_food' }), true)).toMatchObject({ messageKey: 'snap.notFoodLink' });
+    // A body scrub: made like a recipe, not eaten. Never an offer to guess it.
+    expect(snapOutcome(result({ code: 'not_food', not_eaten: true }), true)).toMatchObject({ kind: 'message', messageKey: 'snap.notEaten' });
+    expect(snapOutcome(result({ code: 'not_food', not_eaten: true, platform: 'photo' }), true)).toMatchObject({ messageKey: 'snap.notEaten' });
   });
 
   it('a photo of a fridge offers the pantry scan; a place it does not know, or a link, is just not food', () => {

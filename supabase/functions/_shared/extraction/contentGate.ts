@@ -75,6 +75,8 @@ export type ContentGateOk = {
   clarification?: DishClarification;
   /** Only with `spotKitchen`: the photo shows where food is kept, so it is turned away (`unrelated`). */
   kitchenPlace?: KitchenPlace;
+  /** Turned away (`unrelated`) as something made for the body or the home, like a body scrub: the apps say so. */
+  notEaten?: boolean;
   /** Set when the first model said "unrelated" and another model was asked (see runContentGate). */
   secondOpinion?: SecondOpinion;
 };
@@ -100,6 +102,8 @@ Allow only food, meals, drinks, desserts, snacks, cookable ingredients, written 
 
 Reject people with no food, pets and other animals with no recipe (playing, posing, eating, or next to shop-bought pet food), landscapes, memes, products, documents, UI screenshots, NSFW, DIY, vehicles, and random objects. A person holding a plate of food is allow. A pet in the picture doesn't change the answer: a readable recipe is still a recipe, and a pet alone is still unrelated.
 
+Reject anything made to be put on the body or used in the home instead of eaten or drunk, even when it has ingredients, amounts and steps and is made of food (coffee, sugar, oil, honey, oats): body scrubs, face and hair masks, creams, soap, shampoo, perfume, candles, slime, cleaning products. Go by what it is for: a spice rub for meat, a marinade or a cooking oil is food.
+
 kind:
 - written_recipe: readable recipe text (ingredients/steps), for people or for pets, is the main content
 - plated_dish: a dish, drink, or dessert with no readable recipe
@@ -107,6 +111,7 @@ kind:
 - unrelated: not something we can make a recipe from
 
 dish_guess: short name of the dish or drink when kind is not unrelated, else empty.
+not_eaten: true only when kind is unrelated because it is something to make for the body or the home (a scrub, soap, a cleaner), else false. A person, a pet, a meme or an advert is false.
 Return ONLY data matching the schema.`;
 
 const SCHEMA = {
@@ -117,8 +122,9 @@ const SCHEMA = {
       enum: KINDS,
     },
     dish_guess: { type: 'string' },
+    not_eaten: { type: 'boolean' },
   },
-  required: ['kind', 'dish_guess'],
+  required: ['kind', 'dish_guess', 'not_eaten'],
 };
 
 function clarifyPrompt(language: string): string {
@@ -349,6 +355,7 @@ export type ClassifiedContent = {
   /** The model that answered (a fallback when the first one failed). */
   model: string;
   clarification?: DishClarification;
+  notEaten?: boolean;
 };
 
 export async function classifyContent(
@@ -401,7 +408,8 @@ export async function classifyContent(
         ? data.dish_guess.trim().slice(0, 80)
         : '';
 
-  if (!clarify || kind === 'unrelated') return { kind, dishGuess, usage, model };
+  if (kind === 'unrelated') return { kind, dishGuess, usage, model, ...(data.not_eaten === true ? { notEaten: true } : {}) };
+  if (!clarify) return { kind, dishGuess, usage, model };
   return { kind, dishGuess, usage, model, clarification: parseDishClarification(data) };
 }
 
@@ -422,10 +430,11 @@ export function gateRejectionReason(
   url: string,
   opinion: SecondOpinion | undefined,
   kitchenPlace?: KitchenPlace,
+  notEaten = false,
 ): string {
   if (kitchenPlace) return `not a dish: ${kitchenPlace} photo`;
   const where = platform === 'web' ? `: ${linkShape(url)}` : '';
-  return `not food${where}${opinion && opinion.kind === null ? ' (the second check gave no answer)' : ''}`;
+  return `not food${notEaten ? ' (for the body or the home)' : ''}${where}${opinion && opinion.kind === null ? ' (the second check gave no answer)' : ''}`;
 }
 
 /** The second opinion is a short call; it must not double how long a rejection takes. */
@@ -478,6 +487,7 @@ export async function classifyWithSecondOpinion(
     dishGuess: first.dishGuess,
     usages,
     ...(first.clarification ? { clarification: first.clarification } : {}),
+    ...(first.notEaten ? { notEaten: true } : {}),
   };
   if (first.kind !== 'unrelated') return firstResult;
 
@@ -497,7 +507,8 @@ export async function classifyWithSecondOpinion(
   if (second.usage) usages.push(second.usage);
   const secondOpinion = { firstModel: first.model, model: second.model, kind: second.kind };
   console.log('[content-gate] second opinion', secondOpinion);
-  if (second.kind === 'unrelated') return { ...firstResult, secondOpinion };
+  // Either model may be the one that saw what it is for.
+  if (second.kind === 'unrelated') return { ...firstResult, ...(second.notEaten ? { notEaten: true } : {}), secondOpinion };
   return {
     kind: second.kind,
     dishGuess: second.dishGuess,
