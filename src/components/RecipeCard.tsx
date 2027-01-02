@@ -102,18 +102,19 @@ export const RecipeCard = memo(function RecipeCard({
 
   const cover = recipeCover(recipe);
   // Remembered by address, so a changed photo waits for its own load.
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
-  const shade = usePhotoShade(card ? cover.url : undefined, loadedUrl === cover.url) ?? photo.scrim;
+  const [loaded, setLoaded] = useState<{ url: string; source: string } | null>(null);
+  const shade = usePhotoShade(card ? cover.url : undefined, loaded && loaded.url === cover.url ? loaded.source : null) ?? photo.scrim;
   const picture = cover.url ? (
     <RecipeImage
       uri={cover.url}
       whole={cover.own}
       variant={card ? 'compact' : 'thumb'}
+      size={card ? 'card' : 'row'}
       ratio={card ? CARD.ratio / CARD.photo : 1}
       markCorner={card ? 'top-start' : undefined}
       aiGenerated={cover.generated}
       borderRadius={card ? 0 : 16}
-      onLoad={card ? () => setLoadedUrl(cover.url ?? null) : undefined}
+      onLoad={card ? (source) => cover.url && setLoaded({ url: cover.url, source }) : undefined}
       style={card ? styles.photo : { width: ROW.photo, height: ROW.photo }}
     />
   ) : (

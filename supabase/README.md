@@ -225,6 +225,20 @@ $0.04 for 1,000 recipes.
 `search-library` (PIN-118, ADR 053) searches a cook's own Library with them. How often it is used is in `ai_usage_daily`
 (`library_search`); only failures get a row in `ai_usage_events`.
 
+## Small copies of photos
+
+A recipe photo in `recipe-thumbnails` has three small copies beside it, for cards, rows and small circles (PIN-258, ADR
+058): `web/abc.jpg` has `web/abc.jpg.card.jpg`, `.row.jpg` and `.dot.jpg`. A trigger puts each new photo in
+`cover_copy_queue`, and `make-cover-copies` empties it, every minute. The apps show the full photo until then, and where
+there is no copy: WebP and AVIF photos, ones over 5 megapixels, and ones stored on their side.
+
+Photos from before PIN-258 get theirs from the admin-only `backfill-cover-copies` function, one large photo
+in each call or several small ones. It calls no model and no paid service.
+
+1. `POST /functions/v1/backfill-cover-copies {"dry_run": true}` → `{"pending": N}`.
+2. `POST {}`, then again with `{"after": "<next_cursor>"}` until `next_cursor` is `null`. `left` in each answer lists the
+   photos that keep only their full size, and why. Starting over is safe: photos that have copies are skipped.
+
 ## Limits on free writes
 
 Migration `20261122101000`. Limits for visitors count per address (a keyed hash of it, kept one

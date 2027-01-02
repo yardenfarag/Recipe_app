@@ -373,6 +373,24 @@ export type Database = {
           },
         ]
       }
+      cover_copy_queue: {
+        Row: {
+          attempts: number
+          next_try_at: string
+          path: string
+        }
+        Insert: {
+          attempts?: number
+          next_try_at?: string
+          path: string
+        }
+        Update: {
+          attempts?: number
+          next_try_at?: string
+          path?: string
+        }
+        Relationships: []
+      }
       credit_reservations: {
         Row: {
           amount: number
@@ -3166,6 +3184,7 @@ export type Database = {
       }
       can_moderate_recipe_cards: { Args: never; Returns: boolean }
       cancel_subscription: { Args: { p_user_id?: string }; Returns: string }
+      claim_cover_copy: { Args: never; Returns: string }
       claim_embedding_queue: {
         Args: { p_limit: number }
         Returns: {
@@ -3209,6 +3228,14 @@ export type Database = {
         Returns: {
           language_code: string
           recipe_id: string
+        }[]
+      }
+      cover_copy_path: { Args: { p_url: string }; Returns: string }
+      cover_needs_copies: { Args: { p_path: string }; Returns: boolean }
+      covers_without_copies: {
+        Args: { p_after?: string; p_limit?: number }
+        Returns: {
+          path: string
         }[]
       }
       email_cron_secret_matches: {

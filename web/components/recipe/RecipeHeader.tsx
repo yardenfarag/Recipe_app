@@ -264,7 +264,7 @@ export function RecipeHeader({
               data-recipe-cover=""
               src={cover.url}
               priority
-              shown={opened?.src === cover.url}
+              shownFrom={opened?.src === cover.url ? opened?.loadedFrom : null}
               fade="none"
               onPhotoError={() => setFailedPicture(cover.url ?? null)}
               className={cn(

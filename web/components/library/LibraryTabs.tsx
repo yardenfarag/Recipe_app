@@ -7,6 +7,7 @@ import { roundedHubCount } from "@shared/lib/hubFilters";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
+import { CoverImg } from "@/components/ui/CoverImg";
 import { cn } from "@/lib/cn";
 import { useHomeCounts } from "@/lib/library/useHomeCounts";
 
@@ -45,8 +46,7 @@ export function LibraryTabs({ current, recipeCount }: { current: "library" | "hu
         {hub && hub.photos.length > 0 ? (
           <span aria-hidden className="flex shrink-0 -space-x-3.5 max-[359px]:hidden">
             {hub.photos.map((url) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={url} src={url} alt="" className="h-[30px] w-[30px] rounded-full border-2 border-surface bg-element object-cover" />
+              <CoverImg key={url} src={url} size="dot" className="h-[30px] w-[30px] rounded-full border-2 border-surface bg-element object-cover" />
             ))}
           </span>
         ) : null}

@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ThemePacks } from "@shared/constants/themes";
+import { forgetMissingCopies } from "@shared/lib/coverSizes";
 import type { Recipe } from "@shared/types/recipe";
 
 import { RecipeCard, SHADE } from "@/components/recipes/RecipeCard";
@@ -119,6 +120,42 @@ describe("RecipeCard", () => {
     wrap(<RecipeCard recipe={{ ...recipe, display_title: "Pasta al limone" }} />);
     expect(screen.getByRole("link", { name: "Pasta al limone" })).toBeDefined();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("the photo (PIN-258)", () => {
+  const PHOTO = "https://p.supabase.co/storage/v1/object/public/recipe-thumbnails/web/abc.jpg";
+  const pictured = { ...recipe, image_url: PHOTO };
+  const photos = (container: HTMLElement) => [...container.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+  afterEach(forgetMissingCopies);
+
+  it("is a copy the size of the card, or of the row", () => {
+    const { container, unmount } = wrap(<RecipeCard recipe={pictured} />);
+    expect(photos(container)).toEqual([`${PHOTO}.card.jpg`]);
+    // The blurred shade comes from the same file, so it costs no second download.
+    fireEvent.load(container.querySelector("img")!);
+    expect(photos(container)).toEqual([`${PHOTO}.card.jpg`, `${PHOTO}.card.jpg`]);
+    unmount();
+    expect(photos(wrap(<RecipeCard recipe={pictured} variant="list" />).container)).toEqual([`${PHOTO}.row.jpg`]);
+  });
+
+  it("is the full one where there is no copy, asked for once, and the cookie when that fails too", () => {
+    const { container, unmount } = wrap(<RecipeCard recipe={pictured} />);
+    fireEvent.error(container.querySelector("img")!);
+    expect(photos(container)).toEqual([PHOTO]);
+    unmount();
+    const again = wrap(<RecipeCard recipe={pictured} />).container;
+    expect(photos(again)).toEqual([PHOTO]);
+    fireEvent.error(again.querySelector("img")!);
+    expect(photos(again)).toEqual([]);
+  });
+
+  it("loads first on the first cards, and when it comes near the screen on the others", () => {
+    const { container, unmount } = wrap(<RecipeCard recipe={pictured} priority />);
+    expect(container.querySelector("img")!.getAttribute("loading")).toBe("eager");
+    expect(container.querySelector("img")!.getAttribute("fetchpriority")).toBe("high");
+    unmount();
+    expect(wrap(<RecipeCard recipe={pictured} />).container.querySelector("img")!.getAttribute("loading")).toBe("lazy");
   });
 });
 

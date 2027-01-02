@@ -44,6 +44,10 @@ verify_jwt = false
 [functions.embed-recipes]
 verify_jwt = false
 
+# Small copies of new recipe photos. The cron job sends its own secret (x-email-cron-secret), not a JWT.
+[functions.make-cover-copies]
+verify_jwt = false
+
 # The recovery agent for failed imports. The cron job sends its own secret (x-email-cron-secret), not a JWT.
 [functions.recover-imports]
 verify_jwt = false

@@ -15,6 +15,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { usePhotoLoaded } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { openPhoto } from "@/lib/recipe/openedPhoto";
+import { useCoverSource } from "@/lib/useCoverSource";
 
 const menuItemClass =
   "relative flex h-10 cursor-pointer select-none items-center gap-3 rounded-xl px-3 text-[15px] text-text outline-none pointer-coarse:h-11 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-element";
@@ -46,7 +47,8 @@ export function MealCard(props: MealCardProps) {
   const { entry, recipe, meal, layout } = props;
   const mealName = t(`plan.meals.${meal}`);
   const cover = recipe ? recipeCover(recipe).url : undefined;
-  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(cover);
+  const { source, onError: onPhotoError } = useCoverSource(cover, "card");
+  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(source);
 
   if (!entry && props.readOnly) {
     // A day that has passed with nothing planned: a quiet gap, not a call to action.
@@ -85,7 +87,7 @@ export function MealCard(props: MealCardProps) {
   const editable = !props.readOnly && !cooked;
 
   const card = `plan.meal ${entry.id} ${layout}`;
-  const open = () => openPhoto({ card, id: entry.recipeId, src: photoLoaded ? (cover ?? null) : null });
+  const open = () => openPhoto({ card, id: entry.recipeId, src: photoLoaded ? (cover ?? null) : null, loadedFrom: source });
   const photo = (
     <CardPhoto card={card}>
       <span
@@ -95,9 +97,9 @@ export function MealCard(props: MealCardProps) {
           (cooked || leftover) && "opacity-55",
         )}
       >
-        {cover ? (
+        {source ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img ref={photoRef} src={cover} alt="" onLoad={onPhotoLoad} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <img ref={photoRef} src={source} alt="" onLoad={onPhotoLoad} onError={onPhotoError} loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
           <span className="grid h-full w-full place-items-center text-primary-text">
             <CookieMark size={22} />
