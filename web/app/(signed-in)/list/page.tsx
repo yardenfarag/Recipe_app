@@ -7,19 +7,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from "react-i18next";
 
 import { resolveCulinaryLanguage } from "@shared/lib/culinaryUnits";
-import { isShared, memberWhoAdded } from "@shared/lib/household";
+import { listText } from "@shared/lib/events/eventView";
+import { isShared, memberWhoAddedAll } from "@shared/lib/household";
 import { placeForAisle } from "@shared/lib/pantry";
-import { shoppingAisleForName } from "@shared/lib/shoppingAisles";
-import { getDuplicateNameCounts, normalizeShoppingName } from "@shared/lib/shoppingListMerge";
+import { idsOf, linesForName, namesToKeep, shoppingLines, withAlike, type LineFields, type LineOptions, type ShoppingLine } from "@shared/lib/shopping/lines";
 import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
-import type { ShoppingListItem } from "@shared/types/shoppingList";
 
 import { useAuth } from "@/components/AuthProvider";
 import { HouseholdStrip, HouseholdStripSkeleton, ShopTogetherCard } from "@/components/household/HouseholdStrip";
 import { useLanguage } from "@/components/LanguageProvider";
 import { AddFromRecipesDialog } from "@/components/list/AddFromRecipesDialog";
 import { AddItemForm } from "@/components/list/AddItemForm";
+import { OriginalsDialog } from "@/components/list/OriginalsDialog";
 import { ShoppingItemRow, type MoveTarget } from "@/components/list/ShoppingItemRow";
 import { ShoppingListSkeleton } from "@/components/PageSkeletons";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -33,25 +33,26 @@ import { useHousehold } from "@/lib/household/HouseholdProvider";
 import { HOUSEHOLD_SHARED_KEY, useLastKnown } from "@/lib/household/localFlags";
 import { displayOrder, groupShoppingList, neighbourId } from "@/lib/list/shoppingListView";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
-import { useShoppingList, type ItemPatch } from "@/lib/list/useShoppingList";
+import { useListNames } from "@/lib/list/useListNames";
+import { useShoppingList } from "@/lib/list/useShoppingList";
 import { pantryFor } from "@/lib/pantry/usePantry";
 
 type Notice = { message: string; action?: { label: string; trackId: string; run: () => Promise<void> } };
-type Confirm = { kind: "checked" } | { kind: "all" } | { kind: "combine"; name: string; count: number } | null;
+type Confirm = { kind: "checked" } | { kind: "all" } | { kind: "combine"; lines: ShoppingLine[] } | null;
 
 const menuItemClass =
   "relative flex h-10 cursor-pointer select-none items-center gap-3 rounded-xl px-3 text-[15px] text-text outline-none pointer-coarse:h-11 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-element";
 
 /**
  * The shopping list: what to buy, grouped the way a shop is laid out (aisles in columns on a wide screen), with
- * everything checked at the end. Type to add, click or Space to check off, arrows to move. The same list as the
+ * everything checked at the end. One line for each thing to buy, whatever the recipes call it (ADR 057). Type to add, click or Space to check off, arrows to move. The same list as the
  * mobile app.
  */
 export default function ListPage() {
   const { t } = useTranslation();
   const { language } = useLanguage();
   const unitLanguage = resolveCulinaryLanguage(language);
-  const { items, loading, error, refresh, add, merge, combineDuplicates, toggleChecked, updateItem, removeItem, restoreItem, clearChecked, clearAll } =
+  const { items, loading: loadingItems, error, refresh, add, merge, combine, keepSeparate, toggleChecked, updateLine, removeItems, restoreItems, clearChecked, clearAll } =
     useShoppingList();
   const { keepStaple, dropStaple, isStaple } = usePantryStaples();
   const { user } = useAuth();
@@ -65,9 +66,13 @@ export default function ListPage() {
   const checkboxes = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocus = useRef<string | null>(null);
 
-  const { groups, checked } = useMemo(() => groupShoppingList(items), [items]);
-  const order = useMemo(() => displayOrder(items), [items]);
-  const duplicateCounts = useMemo(() => getDuplicateNameCounts(items), [items]);
+  const { names, ready } = useListNames(user?.id, items, !loadingItems, language);
+  const loading = loadingItems || !ready;
+  const options = useMemo((): LineOptions => ({ language, names }), [language, names]);
+  const lines = useMemo(() => shoppingLines(items, options), [items, options]);
+  const { groups, checked } = useMemo(() => groupShoppingList(lines), [lines]);
+  const order = useMemo(() => displayOrder(lines), [lines]);
+  const [originals, setOriginals] = useState<ShoppingLine | null>(null);
   const checkedCount = checked.length;
 
   // "/" jumps to the add field from anywhere on the page, unless you are already typing somewhere.
@@ -90,13 +95,13 @@ export default function ListPage() {
     if (!id) return;
     pendingFocus.current = null;
     checkboxes.current.get(id)?.focus();
-  }, [items]);
+  }, [lines]);
 
   /** When an item leaves its place, the one after it takes the focus, if the item had it. */
   const passFocusOn = useCallback(
-    (item: ShoppingListItem, fallbackToSelf: boolean) => {
-      if (document.activeElement !== checkboxes.current.get(item.id)) return;
-      pendingFocus.current = neighbourId(order, item.id) ?? (fallbackToSelf ? item.id : null);
+    (line: ShoppingLine, fallbackToSelf: boolean) => {
+      if (document.activeElement !== checkboxes.current.get(line.id)) return;
+      pendingFocus.current = neighbourId(order, line.id) ?? (fallbackToSelf ? line.id : null);
       if (!pendingFocus.current) nameRef.current?.focus();
     },
     [order],
@@ -111,21 +116,21 @@ export default function ListPage() {
   const takeBack = useCallback((offer: Notice | null) => setNotice((current) => (current === offer ? null : current)), []);
 
   const toggle = useCallback(
-    (item: ShoppingListItem) => {
-      passFocusOn(item, true);
-      const saved = toggleChecked(item.id);
+    (line: ShoppingLine) => {
+      passFocusOn(line, true);
+      const saved = toggleChecked(idsOf(line));
       // Just bought, and not at home yet: offer to put it in the pantry (PIN-181). One tap, never automatic.
       let offer: Notice | null = null;
-      if (!item.checked && user && !isStaple(item.name)) {
-        const aisle = shoppingAisleForName(item.name);
+      if (!line.checked && user && !isStaple(line.name)) {
+        const { aisle } = line;
         offer = {
-          message: t("pantry.bought.prompt", { name: item.name }),
+          message: t("pantry.bought.prompt", { name: line.name }),
           action: {
             label: t("pantry.bought.add"),
             trackId: "shopping_list.notice.add_to_pantry",
             run: async () => {
-              showToast(t("pantry.bought.added", { name: item.name }));
-              await pantryFor(user.id).add([{ name: item.name, place: placeForAisle(aisle), aisle, source: "shopping_list" }]);
+              showToast(t("pantry.bought.added", { name: line.name }));
+              await pantryFor(user.id).add([{ name: line.name, place: placeForAisle(aisle), aisle, source: "shopping_list" }]);
             },
           },
         };
@@ -140,63 +145,72 @@ export default function ListPage() {
   );
 
   const save = useCallback(
-    (item: ShoppingListItem, patch: ItemPatch) => {
-      updateItem(item.id, patch).catch(failed("list.updateFailed"));
+    (line: ShoppingLine, patch: Partial<LineFields>) => {
+      updateLine(line, patch).catch(failed("list.updateFailed"));
     },
-    [failed, updateItem],
+    [failed, updateLine],
   );
 
   const remove = useCallback(
-    (item: ShoppingListItem) => {
-      passFocusOn(item, false);
+    (line: ShoppingLine) => {
+      passFocusOn(line, false);
       const offer: Notice = {
-        message: t("web.list.removed", { name: item.name }),
-        action: { label: t("web.list.undo"), trackId: "shopping_list.notice.undo_remove", run: () => restoreItem(item) },
+        message: t("web.list.removed", { name: line.name }),
+        action: { label: t("web.list.undo"), trackId: "shopping_list.notice.undo_remove", run: () => restoreItems(line.items) },
       };
-      const saved = removeItem(item.id);
+      const saved = removeItems(idsOf(line));
       setNotice(offer);
       saved.catch((caught) => {
         takeBack(offer);
         failed("list.removeFailed")(caught);
       });
     },
-    [failed, passFocusOn, removeItem, restoreItem, t, takeBack],
+    [failed, passFocusOn, removeItems, restoreItems, t, takeBack],
   );
 
   const keepAtHome = useCallback(
-    (item: ShoppingListItem) => {
-      passFocusOn(item, false);
-      keepStaple(item.name).catch(() => showToast(t("settings.kitchenSaveFailed"), "error"));
+    (line: ShoppingLine) => {
+      passFocusOn(line, false);
+      const kept = namesToKeep(line);
+      Promise.all(kept.map(keepStaple)).catch(() => showToast(t("settings.kitchenSaveFailed"), "error"));
       const offer: Notice = {
-        message: t("list.pantrySaved", { name: item.name }),
+        message: t("list.pantrySaved", { name: line.name }),
         action: {
           label: t("web.list.undo"),
           trackId: "shopping_list.notice.undo_keep_in_pantry",
           run: async () => {
-            await Promise.all([dropStaple(item.name), restoreItem(item)]);
+            await Promise.all([...kept.map(dropStaple), restoreItems(line.items)]);
           },
         },
       };
-      const saved = removeItem(item.id);
+      const saved = removeItems(idsOf(line));
       setNotice(offer);
       saved.catch((caught) => {
         takeBack(offer);
         failed("list.removeFailed")(caught);
       });
     },
-    [dropStaple, failed, keepStaple, passFocusOn, removeItem, restoreItem, t, takeBack],
+    [dropStaple, failed, keepStaple, passFocusOn, removeItems, restoreItems, t, takeBack],
   );
+
+  const linesFor = useCallback((name: string) => linesForName(name, items, lines, options), [items, lines, options]);
 
   const addManual = useCallback(
     async (name: string, quantity: number | null, unit: string | null) => {
-      const { alreadyOnList, saved } = add([{ name, quantity, unit }]);
-      const already = alreadyOnList[0];
-      const offer: Notice | null = already
-        ? {
-            message: t("list.alreadyListed", { name: already }),
-            action: { label: t("list.combineOneLine"), trackId: "shopping_list.notice.combine", run: () => combineDuplicates(already) },
-          }
-        : null;
+      const { added, joined, separate, saved } = add([{ name, quantity, unit }], options);
+      let offer: Notice | null = null;
+      if (joined.length > 0) {
+        offer = {
+          message: t("list.joinedNamed", { name: joined[0].name }),
+          action: {
+            label: t("list.keepSeparate"),
+            trackId: "shopping_list.notice.keep_separate",
+            run: () => keepSeparate(added, joined[0].rest),
+          },
+        };
+      } else if (separate.length > 0) {
+        offer = { message: t("list.alreadyListed", { name: separate[0] }) };
+      }
       setNotice(offer);
       try {
         await saved;
@@ -206,33 +220,31 @@ export default function ListPage() {
         throw caught;
       }
     },
-    [add, combineDuplicates, failed, t, takeBack],
+    [add, failed, keepSeparate, options, t, takeBack],
   );
 
   // Moves by the rows on screen, from the one that has focus.
-  const move = useCallback((_item: ShoppingListItem, to: MoveTarget) => {
+  const move = useCallback((_line: ShoppingLine, to: MoveTarget) => {
     const rows = Array.from(document.querySelectorAll<HTMLButtonElement>("#main button[role=checkbox][data-list-item]"));
     const index = rows.findIndex((row) => row === document.activeElement);
     const target = to === "first" ? rows[0] : to === "last" ? rows[rows.length - 1] : rows[index + (to === "next" ? 1 : -1)];
     target?.focus();
   }, []);
 
-  const rowProps = (item: ShoppingListItem) => ({
-    item,
+  const rowProps = (line: ShoppingLine) => ({
+    line,
     language: unitLanguage,
-    duplicateCount: duplicateCounts.get(normalizeShoppingName(item.name)) ?? 0,
     onToggle: toggle,
     onSave: save,
     onRemove: remove,
     onKeepAtHome: keepAtHome,
-    onCombine: (target: ShoppingListItem) =>
-      setConfirm({ kind: "combine", name: target.name, count: duplicateCounts.get(normalizeShoppingName(target.name)) ?? 0 }),
+    onCombine: (target: ShoppingLine) => setConfirm({ kind: "combine", lines: withAlike(target, lines) }),
+    onOriginals: setOriginals,
     onMove: move,
-    // Read defensively: the column arrives with the households migration (ADR 034).
-    addedBy: shared ? memberWhoAdded(household, (item as ShoppingListItem & { addedBy?: string | null }).addedBy) : null,
+    addedBy: shared ? memberWhoAddedAll(household, line.items) : null,
     checkboxRef: (element: HTMLButtonElement | null) => {
       // A row that moves group is a new element; the newest one wins. Removed ids are left (a few bytes).
-      if (element) checkboxes.current.set(item.id, element);
+      if (element) checkboxes.current.set(line.id, element);
     },
   });
 
@@ -245,7 +257,7 @@ export default function ListPage() {
       <PageHeader
         title={t("list.title")}
         changingSubtitle
-        subtitle={items.length > 0 ? t("list.progress", { left: items.length - checkedCount, checked: checkedCount }) : t("list.subtitle")}
+        subtitle={lines.length > 0 ? t("list.progress", { left: lines.length - checkedCount, checked: checkedCount }) : t("list.subtitle")}
         actions={
           <>
             {/* On an empty list the same button is the page's main one, below. */}
@@ -262,7 +274,7 @@ export default function ListPage() {
                   label={t("a11y.moreOptions")}
                   trackId="shopping_list.more"
                   icon={<MoreHorizontal className="h-5 w-5" />}
-                  disabled={items.length === 0}
+                  disabled={lines.length === 0}
                 />
               </Menu.Trigger>
               <Menu.Portal>
@@ -294,7 +306,7 @@ export default function ListPage() {
         <div className={cn("flex w-full max-w-2xl flex-col gap-4", wide && "xl:max-w-5xl")}>
           <div className="flex max-w-2xl flex-col gap-3">
             {household && shared ? <HouseholdStrip household={household} /> : householdLoading && likelyShared ? <HouseholdStripSkeleton /> : null}
-            <AddItemForm ref={nameRef} items={items} onAdd={addManual} />
+            <AddItemForm ref={nameRef} linesFor={linesFor} onAdd={addManual} />
 
             {error && items.length > 0 ? (
               <div role="alert" className="flex items-center gap-3 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
@@ -334,9 +346,9 @@ export default function ListPage() {
               {groups.length > 0 ? (
                 <div className={cn(wide && "xl:columns-2 xl:gap-4")}>
                   {groups.map((group) => (
-                    <Group key={group.aisle} title={t(`list.aisles.${group.aisle}`)} count={group.items.length}>
-                      {group.items.map((item) => (
-                        <ShoppingItemRow key={item.id} {...rowProps(item)} />
+                    <Group key={group.aisle} title={t(`list.aisles.${group.aisle}`)} count={group.lines.length}>
+                      {group.lines.map((line) => (
+                        <ShoppingItemRow key={line.id} {...rowProps(line)} />
                       ))}
                     </Group>
                   ))}
@@ -355,8 +367,8 @@ export default function ListPage() {
                     </Button>
                   }
                 >
-                  {checked.map((item) => (
-                    <ShoppingItemRow key={item.id} {...rowProps(item)} />
+                  {checked.map((line) => (
+                    <ShoppingItemRow key={line.id} {...rowProps(line)} />
                   ))}
                 </Group>
               ) : null}
@@ -369,7 +381,16 @@ export default function ListPage() {
         </div>
       )}
 
-      <AddFromRecipesDialog open={fromRecipesOpen} onOpenChange={setFromRecipesOpen} onAdd={merge} />
+      <AddFromRecipesDialog open={fromRecipesOpen} onOpenChange={setFromRecipesOpen} onAdd={(added) => merge(added, options)} />
+
+      <OriginalsDialog
+        line={originals}
+        names={names}
+        household={household}
+        language={unitLanguage}
+        onClose={() => setOriginals(null)}
+        onKeepSeparate={(line) => void keepSeparate(idsOf(line)).catch(failed("list.updateFailed"))}
+      />
 
       <ConfirmDialog
         open={confirm?.kind === "checked"}
@@ -384,7 +405,7 @@ export default function ListPage() {
         open={confirm?.kind === "all"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={t("list.deleteAllTitle")}
-        description={t("list.deleteAllBody", { count: items.length })}
+        description={t("list.deleteAllBody", { count: lines.length })}
         confirmLabel={t("list.deleteAll")}
         trackId="shopping_list.clear_all_dialog"
         onConfirm={() => void clearAll().catch(failed("list.deleteFailed"))}
@@ -393,13 +414,13 @@ export default function ListPage() {
         open={confirm?.kind === "combine"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={t("list.duplicateTitle")}
-        description={confirm?.kind === "combine" ? t("list.duplicateBody", { name: confirm.name, count: confirm.count }) : undefined}
+        description={confirm?.kind === "combine" ? t("list.combineBody", { names: listText(confirm.lines.map((line) => line.name), language) }) : undefined}
         confirmLabel={t("list.combine")}
         trackId="shopping_list.combine_dialog"
         confirmVariant="primary"
         onConfirm={() => {
           if (confirm?.kind !== "combine") return;
-          void combineDuplicates(confirm.name).catch(failed("list.combineFailed"));
+          void combine(confirm.lines.flatMap(idsOf)).catch(failed("list.combineFailed"));
         }}
       />
     </>

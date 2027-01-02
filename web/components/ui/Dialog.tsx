@@ -28,7 +28,7 @@ export function DialogContent({
   title: string;
   description?: string;
   children?: ReactNode;
-  /** Buttons, laid out at the end (bottom on phones). */
+  /** Buttons, laid out at the end (bottom on phones). Where they don't fit side by side they go on to a second row. */
   footer?: ReactNode;
   className?: string;
 }) {
@@ -61,7 +61,12 @@ export function DialogContent({
           </RadixDialog.Close>
         </div>
         {children ? <div className="mt-5">{children}</div> : null}
-        {footer ? <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div> : null}
+        {footer ? (
+          // On a phone each button has the full width, and a name too long for it wraps.
+          <div className="mt-6 flex flex-col-reverse gap-2 max-sm:*:h-auto max-sm:*:min-h-12 max-sm:*:whitespace-normal sm:flex-row sm:flex-wrap sm:justify-end">
+            {footer}
+          </div>
+        ) : null}
       </RadixDialog.Content>
     </RadixDialog.Portal>
   );

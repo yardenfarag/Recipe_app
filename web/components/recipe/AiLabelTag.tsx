@@ -22,7 +22,7 @@ export function AiLabelTag({ platform }: { platform: string }) {
           // The tag is about 24 high: the pseudo-element makes the tap area 44 without moving anything.
           className="relative inline-flex max-w-full rounded-lg transition-opacity before:absolute before:-inset-y-2.5 before:inset-x-0 hover:opacity-80"
         >
-          <TileBadge className="text-[11px] md:text-xs">
+          <TileBadge>
             {t("recipe.aiLabelTag")}
             <Info aria-hidden className="-my-0.5 h-3.5 w-3.5 shrink-0" />
           </TileBadge>

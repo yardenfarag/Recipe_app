@@ -7,8 +7,8 @@ import { TEST_USER } from "./testUser";
  * Writing a row here is what the mobile app does, so it also stands in for "changed on the phone".
  */
 
-export type SeedItem = { name: string; quantity?: number | null; unit?: string | null; checked?: boolean };
-export type ListRow = { id: string; name: string; quantity: number | null; unit: string | null; checked: boolean };
+export type SeedItem = { name: string; quantity?: number | null; unit?: string | null; checked?: boolean; source_recipe_ids?: string[] };
+export type ListRow = { id: string; name: string; quantity: number | null; unit: string | null; checked: boolean; line_group: string | null };
 
 async function ok(response: Response, what: string) {
   if (!response.ok) throw new Error(`${what} failed (${response.status}): ${await response.text()}`);
@@ -42,6 +42,7 @@ export async function addListItems(items: SeedItem[]): Promise<void> {
       quantity: item.quantity ?? null,
       unit: item.unit ?? null,
       checked: item.checked ?? false,
+      source_recipe_ids: item.source_recipe_ids ?? null,
       created_at: at,
       updated_at: at,
     };
@@ -66,7 +67,7 @@ export async function resetShoppingList(items: SeedItem[] = []): Promise<void> {
 export async function readShoppingList(): Promise<ListRow[]> {
   const { url, headers } = await asTestUser();
   const response = await ok(
-    await fetch(`${url}/rest/v1/shopping_list_items?select=id,name,quantity,unit,checked&order=created_at.asc`, { headers }),
+    await fetch(`${url}/rest/v1/shopping_list_items?select=id,name,quantity,unit,checked,line_group&order=created_at.asc`, { headers }),
     "Reading the shopping list",
   );
   return ((await response.json()) as ListRow[]).map((row) => ({ ...row, quantity: row.quantity == null ? null : Number(row.quantity) }));

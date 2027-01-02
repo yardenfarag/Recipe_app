@@ -22,6 +22,7 @@ import { ErrorState } from "@/components/ui/States";
 import { Tile } from "@/components/ui/Tile";
 import { captureCollectionSaveTapped } from "@/lib/analytics";
 import { buildRecipeDisplay } from "@/lib/recipe/recipeDisplay";
+import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useSharedLink } from "@/lib/share/useSharedLink";
 import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
 
@@ -37,6 +38,8 @@ export default function SharedCollectionRecipePage() {
   const signInHere = useSignInHere();
   const { token = "", recipeId = "" } = useParams<{ token: string; recipeId: string }>();
   const state = useSharedLink(useCallback(() => fetchSharedCollectionRecipe(token, recipeId), [token, recipeId]));
+  // Read while the recipe loads, so a warning about the cook's allergies is there when the page is drawn.
+  useKitchenProfile();
   const shared = state.status === "ready" ? state.data : null;
   const [saving, setSaving] = useState(false);
   const display = useMemo(

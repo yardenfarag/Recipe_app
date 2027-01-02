@@ -235,7 +235,7 @@ function RowText({ label, value }: { label: string; value?: string }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block text-[15px] font-semibold text-text">{label}</span>
-      {value ? <span className="mt-0.5 block truncate text-sm text-muted">{value}</span> : null}
+      {value ? <span className="mt-0.5 block text-sm leading-snug text-pretty text-muted">{value}</span> : null}
     </span>
   );
 }

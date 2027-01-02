@@ -26,7 +26,7 @@ import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
 
 /**
  * "From recipes": pick saved recipes (search and collections help find them), then tick which of their ingredients
- * to buy, with what is kept at home unticked. Matching name and unit stack into one line, as on mobile.
+ * to buy, with what is kept at home unticked. Matching ingredients share one line, as on mobile.
  */
 export function AddFromRecipesDialog({
   open,

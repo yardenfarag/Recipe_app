@@ -68,7 +68,10 @@ async function signIn(page: Page, recipes: SeedRecipe[] = LIBRARY): Promise<stri
 /** How far the page can be scrolled sideways. Zero or less means nothing sticks out. */
 const sidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/** The controls smaller than 44 px in either direction, by their name, among what `selector` finds. */
+/**
+ * The controls smaller than 44 px in either direction, by their name, among what `selector` finds. One that looks smaller
+ * may have a larger tap area, drawn by an absolute ::before that reaches past its edges (the recipe's tags, PIN-259).
+ */
 const smallTargets = (page: Page, selector: string) =>
   page.evaluate((query) => {
     const small: string[] = [];
@@ -76,8 +79,11 @@ const smallTargets = (page: Page, selector: string) =>
       const box = element.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       if (getComputedStyle(element).visibility === "hidden") continue;
-      if (Math.min(box.width, box.height) < 43.5) {
-        small.push(`${element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40)} (${Math.round(box.width)}×${Math.round(box.height)})`);
+      const area = getComputedStyle(element, "::before");
+      const reach = area.content !== "none" && area.position === "absolute" ? Math.max(0, -parseFloat(area.top)) + Math.max(0, -parseFloat(area.bottom)) : 0;
+      const height = box.height + reach;
+      if (Math.min(box.width, height) < 43.5) {
+        small.push(`${element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40)} (${Math.round(box.width)}×${Math.round(height)})`);
       }
     }
     return small;

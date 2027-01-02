@@ -1,32 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ShoppingListItem } from '../../types/shoppingList';
-import { syncMergedShoppingList } from './shoppingList';
+import { deleteShoppingListItems, insertShoppingListItems, updateShoppingListFields } from './shoppingList';
 
 const mocks = vi.hoisted(() => {
-  const calls: { op: string; id?: string; names?: string; row?: Record<string, unknown> }[] = [];
+  const calls: { op: string; ids?: string[]; rows?: Record<string, unknown>[] }[] = [];
   const gone = new Set<string>();
   const from = vi.fn(() => ({
     insert: (rows: Record<string, unknown>[]) => ({
       select: async () => {
-        calls.push({ op: 'insert', names: rows.map((row) => row.name).join(',') });
-        return { data: rows.map((row) => ({ ...row, id: `new-${String(row.name)}`, created_at: 'c' })), error: null };
+        calls.push({ op: 'insert', rows });
+        return { data: rows, error: null };
       },
     }),
     update: (row: Record<string, unknown>) => ({
-      eq: (_column: string, id: string) => ({
-        select: () => ({
-          single: async () => {
-            calls.push({ op: 'update', id, row });
-            if (gone.has(id)) return { data: null, error: { code: 'PGRST116', message: 'no rows' } };
-            return { data: { id, ...row, created_at: 'c' }, error: null };
-          },
-        }),
+      in: (_column: string, ids: string[]) => ({
+        select: async () => {
+          calls.push({ op: 'update', ids, rows: [row] });
+          return { data: ids.filter((id) => !gone.has(id)).map((id) => ({ id, name: id, ...row })), error: null };
+        },
       }),
     }),
     delete: () => ({
-      eq: async (_column: string, id: string) => {
-        calls.push({ op: 'delete', id });
+      in: async (_column: string, ids: string[]) => {
+        calls.push({ op: 'delete', ids });
         return { error: null };
       },
     }),
@@ -36,50 +33,51 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('./client', () => ({ supabase: { from: mocks.from } }));
 
-function line(id: string, overrides: Partial<ShoppingListItem> = {}): ShoppingListItem {
-  return {
-    id,
-    name: id,
-    quantity: 1,
-    unit: null,
-    checked: false,
-    created_at: '2026-11-26T00:00:00.000Z',
-    updated_at: '2026-11-26T00:00:00.000Z',
-    ...overrides,
-  };
-}
+const row = (name: string, more: Partial<ShoppingListItem> = {}): ShoppingListItem => ({
+  id: name,
+  name,
+  quantity: 1,
+  unit: null,
+  checked: false,
+  created_at: '2026-11-26T00:00:00.000Z',
+  updated_at: '2026-11-26T00:00:00.000Z',
+  ...more,
+});
 
 beforeEach(() => {
   mocks.calls.length = 0;
   mocks.gone.clear();
 });
 
-describe('syncMergedShoppingList', () => {
-  it('writes only the lines the merge changed, so other members\' ticks are not overwritten', async () => {
-    const previous = [line('a'), line('b'), line('c')];
-    const next = [line('a'), line('b', { quantity: 3, updated_at: '2026-11-26T01:00:00.000Z' }), line('list-1', { name: 'eggs' }), line('list-2', { name: 'oil' })];
-    const saved = await syncMergedShoppingList('me', previous, next);
-    expect(mocks.calls.map((c) => `${c.op}:${c.id ?? c.names}`)).toEqual(['delete:c', 'update:b', 'insert:eggs,oil']);
-    expect(saved.map((item) => item.id)).toEqual(['a', 'b', 'new-eggs', 'new-oil']);
-  });
-
-  it('adds a changed line again when someone deleted it meanwhile, and carries on', async () => {
+describe('the rows of a line', () => {
+  it('change in one request that says only what changed', async () => {
     mocks.gone.add('b');
-    const previous = [line('b'), line('d')];
-    const next = [line('b', { quantity: 2 }), line('d', { checked: true })];
-    const saved = await syncMergedShoppingList('me', previous, next);
-    expect(mocks.calls.map((c) => `${c.op}:${c.id ?? c.names}`)).toEqual(['update:b', 'update:d', 'insert:b']);
-    expect(saved.map((item) => item.id)).toEqual(['new-b', 'd']);
+    const saved = await updateShoppingListFields(['a', 'b', 'c'], { checked: true });
+    expect(mocks.calls).toEqual([{ op: 'update', ids: ['a', 'b', 'c'], rows: [{ checked: true }] }]);
+    // Someone else removed b meanwhile.
+    expect(saved.map((item) => item.id)).toEqual(['a', 'c']);
   });
 
-  it('still fails on any other error', async () => {
-    mocks.from.mockImplementationOnce(() => ({
-      update: () => ({
-        eq: () => ({ select: () => ({ single: async () => ({ data: null, error: { code: '42501', message: 'denied' } }) }) }),
-      }),
-    }) as never);
-    await expect(syncMergedShoppingList('me', [line('a')], [line('a', { checked: true })])).rejects.toMatchObject({
-      code: '42501',
-    });
+  it('keep the choice of line, and can give it up', async () => {
+    const [kept] = await updateShoppingListFields(['a'], { lineGroup: 'separate' });
+    expect(kept.lineGroup).toBe('separate');
+    const [back] = await updateShoppingListFields(['a'], { name: 'salt', lineGroup: null });
+    expect(mocks.calls[1].rows).toEqual([{ name: 'salt', line_group: null }]);
+    expect(back).not.toHaveProperty('lineGroup');
+  });
+
+  it('are removed in one request', async () => {
+    await deleteShoppingListItems(['a', 'b']);
+    expect(mocks.calls).toEqual([{ op: 'delete', ids: ['a', 'b'] }]);
+  });
+});
+
+describe('insertShoppingListItems', () => {
+  it('sends the choice of line for every row or for none', async () => {
+    await insertShoppingListItems('me', [row('a'), row('b')]);
+    await insertShoppingListItems('me', [row('a'), row('b', { lineGroup: 'separate' })]);
+    const [without, withChoice] = mocks.calls.map((call) => call.rows!);
+    expect(without.some((one) => 'line_group' in one)).toBe(false);
+    expect(withChoice.map((one) => one.line_group)).toEqual([null, 'separate']);
   });
 });
