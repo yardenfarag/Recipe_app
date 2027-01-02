@@ -1747,6 +1747,36 @@ export function RecipeView({
       ? { width: '100%' as const, maxWidth: splitRecipeBody ? 1040 : RecipeReadingWidth, alignSelf: 'center' as const }
       : null;
 
+  // Shown on the page and, to look at only, in cook mode.
+  const ingredientRows = scaledIngredients.map((ing, index) => ({
+    key: `${ing.name}-${index}`,
+    name: ing.name,
+    amount:
+      displayIngredientAmount(ing, { system: measurementSystem, language: unitLanguage, units }) ||
+      // A repeat without an amount adds nothing to the row above it.
+      (repeats[index].repeatOf === null ? t('recipe.amountUnknown') : ''),
+    isPinch: displayedAmountIsPinch(ing, { system: measurementSystem }),
+    avoid: avoidMatches.byIngredient[index] ?? null,
+    updating: isUpdating('ingredient_amounts') && !ing.metric && !ing.spoons,
+    heading: partHeadings[index],
+    alsoIn: partsAlsoIn[index],
+    ...repeats[index],
+  }));
+  const amountHints = (
+    <>
+      {recipeHasGuessedAmounts(scaledIngredients) ? (
+        <Text variant="caption" tone="muted">
+          {t('recipe.amountsGuessedHint')}
+        </Text>
+      ) : null}
+      {hasUnknownAmounts && recipeHasSource(recipe) ? (
+        <Text variant="caption" tone="muted">
+          {t('recipe.amountsUnknownHint')}
+        </Text>
+      ) : null}
+    </>
+  );
+
   const ingredientsSection = showIngredients ? (
     <RevealBox progress={revealProgress} at={INGREDIENTS_HEAD} style={{ gap: 12, minWidth: 0, flex: splitRecipeBody ? 1 : undefined }}>
       {!useTabs ? (
@@ -1807,36 +1837,14 @@ export function RecipeView({
         <UpdatingText label={updatingLabel} field={t('recipeEditor.fields.quantity')} />
       ) : null}
       <RecipeIngredientList
-        rows={scaledIngredients.map((ing, index) => ({
-          key: `${ing.name}-${index}`,
-          name: ing.name,
-          amount:
-            displayIngredientAmount(ing, { system: measurementSystem, language: unitLanguage, units }) ||
-            // A repeat without an amount adds nothing to the row above it.
-            (repeats[index].repeatOf === null ? t('recipe.amountUnknown') : ''),
-          isPinch: displayedAmountIsPinch(ing, { system: measurementSystem }),
-          avoid: avoidMatches.byIngredient[index] ?? null,
-          updating: isUpdating('ingredient_amounts') && !ing.metric && !ing.spoons,
-          heading: partHeadings[index],
-          alsoIn: partsAlsoIn[index],
-          ...repeats[index],
-        }))}
+        rows={ingredientRows}
         direction={textDirection}
         rowDirection={recipeRowDirection}
         onSwap={canRemix ? (index) => setSwapIndex(index) : undefined}
         updatingLabel={updatingLabel}
         reveal={revealProgress}
       />
-      {recipeHasGuessedAmounts(scaledIngredients) ? (
-        <Text variant="caption" tone="muted">
-          {t('recipe.amountsGuessedHint')}
-        </Text>
-      ) : null}
-      {hasUnknownAmounts && recipeHasSource(recipe) ? (
-        <Text variant="caption" tone="muted">
-          {t('recipe.amountsUnknownHint')}
-        </Text>
-      ) : null}
+      {amountHints}
       {!immersive ? (
         <Button
           variant="outline"
@@ -2789,6 +2797,25 @@ export function RecipeView({
           visible={cookModeOpen}
           title={title}
           instructions={displayInstructions}
+          ingredients={
+            hasIngredients
+              ? {
+                  makes: pieces ?? t('cookbook.servings', { count: servings }),
+                  list: (
+                    <>
+                      <RecipeIngredientList
+                        large
+                        rows={ingredientRows}
+                        direction={textDirection}
+                        rowDirection={recipeRowDirection}
+                        updatingLabel={updatingLabel}
+                      />
+                      {amountHints}
+                    </>
+                  ),
+                }
+              : undefined
+          }
           textDirection={textDirection}
           contentLanguage={contentLanguage}
           onClose={() => setCookModeOpen(false)}

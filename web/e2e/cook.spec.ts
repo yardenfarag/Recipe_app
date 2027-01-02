@@ -187,6 +187,53 @@ test("cook mode shows one step at a time, moves with keys and buttons, and finis
   await expect(step).toHaveText("Rest the batter for 10 minutes.");
 });
 
+test("the ingredients open over a step at the servings on the page, and closing keeps the step", async ({ page }) => {
+  const [id] = await resetLibrary([
+    {
+      ...PANCAKES,
+      ingredients: [
+        { name: "flour", quantity: 1, unit: "cup" },
+        ...Array.from({ length: 20 }, (_, index) => ({ name: `spice ${index + 1}`, quantity: 1, unit: "tsp" })),
+      ],
+    },
+  ]);
+  await signIn(page);
+  await page.goto(`/app/recipe/${id}`);
+  await page.getByRole("button", { name: "Increase servings" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Increase servings" }).filter({ visible: true }).click();
+  const shown = page.getByRole("region", { name: "Ingredients" }).getByRole("listitem").first();
+  await expect(shown).toContainText("2 cups");
+
+  await page.getByTestId("cook-bar").getByRole("button", { name: "Start cooking" }).click();
+  const step = page.getByTestId("cook-mode-step");
+  await page.keyboard.press("ArrowRight");
+  const button = page.getByTestId("cook-mode").getByRole("button", { name: "Ingredients" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("dialog", { name: "Ingredients" });
+  await expect(list).toContainText("4 servings");
+  await expect(list.getByRole("listitem").first()).toContainText("2 cups");
+  await expect(list.getByRole("checkbox")).toHaveCount(0);
+
+  // With the keyboard: to the list (past the close button), down to its end, and out again to the button.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("End");
+  await expect(list.getByText("spice 20")).toBeInViewport();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await expect(step).toHaveText("Rest the batter for 10 minutes.");
+
+  // A tap beside it closes only the list.
+  await button.click();
+  await expect(list).toBeVisible();
+  await page.mouse.click(300, 400);
+  await expect(list).toHaveCount(0);
+  await expect(step).toHaveText("Rest the batter for 10 minutes.");
+});
+
 test("cook mode reads the step shown aloud, and stops when it closes", async ({ page }) => {
   // The browser's speech is replaced by a recorder: no sound in tests, and we can see what would be said.
   await page.addInitScript(() => {
