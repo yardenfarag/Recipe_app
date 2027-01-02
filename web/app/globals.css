@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A window too short for the full side menu: a phone held sideways, a squat desktop window. */
+@custom-variant short (@media (max-height: 33rem));
+
 /*
  * Colours come from the theme packs in shared/constants/themes.ts. lib/theme.ts turns each pack, in light and
  * dark, into the --c-* variables (rendered in <head> by app/layout.tsx); <html data-pack data-scheme> picks one.
@@ -308,6 +311,8 @@
     background-color: var(--c-background);
     color: var(--c-text);
     font-family: var(--font-sans);
+    /* A word longer than its line breaks instead of pushing the page sideways. */
+    overflow-wrap: break-word;
   }
 
   /* Tailwind 4 leaves buttons with the arrow. Anything that can be pressed gets the hand; a disabled one doesn't. */
@@ -375,6 +380,15 @@
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A column that scrolls up and down in a space too short for it, without a scrollbar (the side menus). */
+@utility scroll-col {
+  overflow-y: auto;
+  scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
   }

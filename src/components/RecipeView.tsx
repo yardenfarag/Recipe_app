@@ -150,6 +150,7 @@ import { translateRecipeTag } from '@shared/lib/recipeTags';
 import { petOfVariant, RecipeVariantKey } from '@shared/lib/recipeVariants';
 import { remixJobHasTakes, remixJobKey } from '@shared/lib/remixJobs';
 import { recipeSourceShareUrl, shareRecipe } from '@/lib/shareRecipe';
+import { setToastClearance } from '@/lib/toastClearance';
 import { isApplianceKey, recipeAppliancesOf } from '@shared/lib/appliances';
 import { applianceNameKey } from '@shared/lib/applianceDisplay';
 import {
@@ -573,7 +574,6 @@ export function RecipeView({
     [baseIngredients, kitchen.pets],
   );
   const hasAllergyMatches = avoidMatches.allergies.length > 0;
-  const hasAvoidMatches = hasAllergyMatches || avoidMatches.dislikes.length > 0;
   const cookHasAllergies = hasAllergies(kitchen);
   /** Set while the remix sheet is open for "Make it without these". */
   const [avoidInstruction, setAvoidInstruction] = useState<string | null>(null);
@@ -1521,6 +1521,9 @@ export function RecipeView({
         }
       : null;
 
+  // Without a photo to sit on, or with an allergy warning, which comes before every button that starts cooking (PIN-259).
+  const videoInTile = heroCookAlong != null && (!hasPicture || hasAllergyMatches);
+
   const source = recipeSource(recipe);
   const originalUrl = originalLink(source, recipe.original_url);
   const origin = recipeOriginChip(recipe);
@@ -1657,7 +1660,7 @@ export function RecipeView({
       topInset={insets.top}
       onBack={immersive ? goBack : undefined}
       actions={topActions}
-      cookAlong={heroCookAlong}
+      cookAlong={videoInTile ? null : heroCookAlong}
       floatingTopRow={floatTopRow}
     />
   );
@@ -1718,8 +1721,26 @@ export function RecipeView({
     );
   }
 
+  // On the allergy warning, or on the foods they don't like when there is no allergy.
+  const makeWithoutButton = canRemix ? (
+    <Button
+      variant={hasAllergyMatches ? 'primary' : 'secondary'}
+      size="sm"
+      trackId="recipe.avoid.make_without"
+      onPress={openMakeWithout}
+    >
+      {t('avoid.makeWithout')}
+    </Button>
+  ) : undefined;
   const startCooking = () => setCookModeOpen(true);
   const showBar = immersive && (hasSteps || hasIngredients || primaryAction != null || askChat != null);
+  const toastClearance = showBar ? barHeight : 0;
+  useFocusEffect(
+    useCallback(() => {
+      setToastClearance(toastClearance);
+      return () => setToastClearance(0);
+    }, [toastClearance]),
+  );
   const barIconStyle = { width: 56, height: 56, borderRadius: 16 };
   const contentWidth =
     isMediumUp && !sideCookAlong
@@ -1933,6 +1954,30 @@ export function RecipeView({
                   <Text variant="h1" style={titleStyle}>
                     {title}
                   </Text>
+                  {/* Before every button that starts cooking, to the eye and to a screen reader (PIN-259). The cook's
+                      answers can arrive after the recipe: then TalkBack says it. */}
+                  {hasAllergyMatches ? (
+                    <RecipeNotice
+                      testID="allergy-warning"
+                      tone="warning"
+                      icon="alert-circle"
+                      title={t('avoid.bannerAllergyTitle')}
+                      actions={makeWithoutButton}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {avoidMatches.allergies.map((hit) => (
+                        <Text key={hit.item} variant="bodySmall">
+                          <Text variant="bodySmall" weight="semibold">
+                            {hit.allergen ? t(`avoid.allergens.${hit.allergen}`) : hit.item}:{' '}
+                          </Text>
+                          {hit.ingredients.join(', ')}
+                        </Text>
+                      ))}
+                      <Text variant="caption" tone="muted">
+                        {t('avoid.checkLabels')}
+                      </Text>
+                    </RecipeNotice>
+                  ) : null}
                 </RevealGroup>
                 <RevealGroup progress={revealProgress} at={SNAP_REVEAL.rest} style={{ gap: 14 }}>
                 {isTreat ? (
@@ -2095,7 +2140,7 @@ export function RecipeView({
                   </View>
                 ) : null}
 
-                {(hasVideo && !hasPicture && !sideCookAlong) || (!immersive && (hasSteps || askChat != null)) ? (
+                {videoInTile || (!immersive && (hasSteps || askChat != null)) ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {!immersive && hasSteps ? (
                       <Button
@@ -2112,7 +2157,7 @@ export function RecipeView({
                     {!immersive && askChat ? (
                       <AskChatButton onPress={askChat} style={{ flexGrow: 1 }} />
                     ) : null}
-                    {hasVideo && !hasPicture && !sideCookAlong ? (
+                    {videoInTile ? (
                       <Button
                         variant="secondary"
                         icon="play"
@@ -2177,37 +2222,14 @@ export function RecipeView({
                 </RecipeNotice>
               ) : null}
 
-              {hasAvoidMatches ? (
+              {/* Their allergies are under the title. */}
+              {avoidMatches.dislikes.length > 0 ? (
                 <RecipeNotice
-                  tone={hasAllergyMatches ? 'warning' : 'surface'}
-                  icon={hasAllergyMatches ? 'alert-circle' : 'remove-circle-outline'}
-                  title={hasAllergyMatches ? t('avoid.bannerAllergyTitle') : t('avoid.bannerDislikeTitle')}
-                  actions={
-                    canRemix ? (
-                      <Button
-                        variant={hasAllergyMatches ? 'primary' : 'secondary'}
-                        size="sm"
-                        trackId="recipe.avoid.make_without"
-                        onPress={openMakeWithout}
-                      >
-                        {t('avoid.makeWithout')}
-                      </Button>
-                    ) : undefined
-                  }
+                  testID="dislike-note"
+                  icon="remove-circle-outline"
+                  title={t('avoid.bannerDislikeTitle')}
+                  actions={hasAllergyMatches ? undefined : makeWithoutButton}
                 >
-                  {avoidMatches.allergies.map((hit) => (
-                    <Text key={hit.item} variant="bodySmall">
-                      <Text variant="bodySmall" weight="semibold">
-                        {hit.allergen ? t(`avoid.allergens.${hit.allergen}`) : hit.item}:{' '}
-                      </Text>
-                      {hit.ingredients.join(', ')}
-                    </Text>
-                  ))}
-                  {hasAllergyMatches && avoidMatches.dislikes.length > 0 ? (
-                    <Text variant="bodySmall" weight="semibold" accessibilityRole="header" style={{ marginTop: 4 }}>
-                      {t('avoid.bannerDislikeTitle')}
-                    </Text>
-                  ) : null}
                   {avoidMatches.dislikes.map((hit) => (
                     <Text key={hit.item} variant="bodySmall" tone="muted">
                       <Text variant="bodySmall" weight="semibold" tone="muted">
@@ -2216,11 +2238,6 @@ export function RecipeView({
                       {hit.ingredients.join(', ')}
                     </Text>
                   ))}
-                  {hasAllergyMatches ? (
-                    <Text variant="caption" tone="muted">
-                      {t('avoid.checkLabels')}
-                    </Text>
-                  ) : null}
                 </RecipeNotice>
               ) : null}
 

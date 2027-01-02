@@ -29,6 +29,8 @@ export function InventOfferDialog({
         <DialogContent
           title={t("snap.inventConfirmTitle")}
           description={dish ? t("snap.inventConfirmBody", { dish }) : t("snap.inventConfirmBodyGeneric")}
+          // Wide enough for three buttons in a row.
+          className={offer.allowExtract ? "max-w-xl" : undefined}
           footer={
             <>
               <DialogClose asChild>
