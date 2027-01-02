@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
 
 import { usePhotoColors, withAlpha } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
@@ -15,6 +16,8 @@ type RecipeImageProps = {
   variant?: 'thumb' | 'compact' | 'hero';
   style?: StyleProp<ViewStyle>;
   borderRadius?: number;
+  /** Shown when the photo can't be loaded. Default: a fork and knife. */
+  failedContent?: ReactNode;
   /** Pass to expose the photo to screen readers; decorative (hidden) by default. */
   accessibilityLabel?: string;
   /** A picture Pinch drew (recipe.image_generated): shown whole, with a small sparkle mark in a corner. */
@@ -41,6 +44,7 @@ export function RecipeImage({
   variant = 'thumb',
   style,
   borderRadius = VARIANT_DEFAULT_RADIUS[variant],
+  failedContent,
   accessibilityLabel,
   aiGenerated = false,
   whole = false,
@@ -83,7 +87,7 @@ export function RecipeImage({
         ]}
       >
         <View style={styles.placeholder}>
-          <Ionicons name="restaurant" size={variant === 'hero' ? 40 : 28} color={colors.primaryText} />
+          {failedContent ?? <Ionicons name="restaurant" size={variant === 'hero' ? 40 : 28} color={colors.primaryText} />}
         </View>
       </View>
     );
