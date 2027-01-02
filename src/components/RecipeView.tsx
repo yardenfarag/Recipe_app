@@ -539,7 +539,7 @@ export function RecipeView({
 
   // The avoid list (PIN-105). Matched against the ingredients on screen, so a swap, a remix or a
   // translation is always reflected.
-  const { profile: kitchen, known: kitchenKnown, persist: saveKitchen, reload: reloadKitchen } = useKitchenProfile();
+  const { profile: kitchen, known: kitchenKnown, failed: kitchenFailed, persist: saveKitchen, reload: reloadKitchen } = useKitchenProfile();
   const kitchenLoadedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -575,6 +575,15 @@ export function RecipeView({
   );
   const hasAllergyMatches = avoidMatches.allergies.length > 0;
   const cookHasAllergies = hasAllergies(kitchen);
+  /** Their allergies couldn't be read, so nothing was checked: said where the warning would be (PIN-266). */
+  const notChecked = Boolean(kitchenFailed) && !isTreat && baseIngredients.length > 0;
+  const [checkingAgain, setCheckingAgain] = useState(false);
+  async function checkAgain() {
+    setCheckingAgain(true);
+    const read = await reloadKitchen();
+    setCheckingAgain(false);
+    if (!read) showToast(t('avoid.uncheckedTitle'), 'error');
+  }
   /** Set while the remix sheet is open for "Make it without these". */
   const [avoidInstruction, setAvoidInstruction] = useState<string | null>(null);
 
@@ -1522,7 +1531,7 @@ export function RecipeView({
       : null;
 
   // Without a photo to sit on, or with an allergy warning, which comes before every button that starts cooking (PIN-259).
-  const videoInTile = heroCookAlong != null && (!hasPicture || hasAllergyMatches);
+  const videoInTile = heroCookAlong != null && (!hasPicture || hasAllergyMatches || notChecked);
 
   const source = recipeSource(recipe);
   const originalUrl = originalLink(source, recipe.original_url);
@@ -1984,6 +1993,21 @@ export function RecipeView({
                       <Text variant="caption" tone="muted">
                         {t('avoid.checkLabels')}
                       </Text>
+                    </RecipeNotice>
+                  ) : notChecked ? (
+                    <RecipeNotice
+                      testID="allergy-unchecked"
+                      tone="warning"
+                      icon="alert-circle"
+                      title={t('avoid.uncheckedTitle')}
+                      actions={
+                        <Button variant="secondary" size="sm" busy={checkingAgain} trackId="recipe.avoid.check_again" onPress={() => void checkAgain()}>
+                          {t('common.tryAgainAction')}
+                        </Button>
+                      }
+                      accessibilityLiveRegion="polite"
+                    >
+                      <Text variant="bodySmall">{t('avoid.uncheckedBody')}</Text>
                     </RecipeNotice>
                   ) : null}
                 </RevealGroup>

@@ -964,6 +964,8 @@ export default {
     "noticeBody": "Pinch helps you spot ingredients, but it can miss some. Recipes are read and adapted by AI. Always check the ingredients and product labels yourself. Pinch does not give medical advice.",
     "noticeConfirm": "I understand",
     "bannerAllergyTitle": "Has ingredients from your allergies",
+    "uncheckedTitle": "Couldn’t check this recipe for your allergies",
+    "uncheckedBody": "Your settings didn’t load. Try again, or check the ingredients yourself before you cook.",
     "bannerDislikeTitle": "Has foods you don’t like",
     "makeWithout": "Make it without these",
     "ingredientAllergy": "from your allergies",

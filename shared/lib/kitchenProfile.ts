@@ -50,6 +50,12 @@ export type KitchenProfile = {
   allergyNoticeAcceptedAt?: string;
 };
 
+/**
+ * How long a recipe waits for the cook's answers before it says it wasn't checked for their allergies (PIN-266). A read
+ * that fails is tried again for several seconds, and the recipe must not look clear meanwhile.
+ */
+export const KITCHEN_WAIT_MS = 3000;
+
 export const EMPTY_KITCHEN_PROFILE: KitchenProfile = {
   diets: [],
   alwaysSwap: [],

@@ -26,16 +26,38 @@ describe("useKitchenProfile", () => {
   it("loads once, then is there at once for the next page", async () => {
     const first = renderHook(() => useKitchenProfile());
     renderHook(() => useKitchenProfile());
-    expect(first.result.current).toEqual({ profile: null, known: false });
-    await waitFor(() => expect(first.result.current).toEqual({ profile: forTwo, known: true }));
+    expect(first.result.current).toMatchObject({ profile: null, known: false, failed: false });
+    await waitFor(() => expect(first.result.current).toMatchObject({ profile: forTwo, known: true, failed: false }));
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
-    expect(renderHook(() => useKitchenProfile()).result.current).toEqual({ profile: forTwo, known: true });
+    expect(renderHook(() => useKitchenProfile()).result.current).toMatchObject({ profile: forTwo, known: true, failed: false });
   });
 
   it("is empty but not known when it can't be read", async () => {
     mocks.fetch.mockRejectedValue(new Error("offline"));
     const { result } = renderHook(() => useKitchenProfile());
-    await waitFor(() => expect(result.current).toEqual({ profile: EMPTY_KITCHEN_PROFILE, known: false }));
+    await waitFor(() => expect(result.current).toMatchObject({ profile: EMPTY_KITCHEN_PROFILE, known: false, failed: true }));
+  });
+
+  it("tells a failed read from one still under way, and can try again", async () => {
+    mocks.fetch.mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(() => useKitchenProfile());
+    expect(result.current.failed).toBe(false);
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    await act(async () => expect(await result.current.retry()).toBe(false));
+    expect(result.current.failed).toBe(true);
+    mocks.fetch.mockResolvedValue(forTwo);
+    await act(async () => expect(await result.current.retry()).toBe(true));
+    expect(result.current).toMatchObject({ profile: forTwo, known: true, failed: false });
+  });
+
+  it("says it wasn't read when there is no answer after three seconds, until one comes", async () => {
+    let answer: (profile: KitchenProfile) => void = () => undefined;
+    mocks.fetch.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const { result } = renderHook(() => useKitchenProfile());
+    expect(result.current.failed).toBe(false);
+    await waitFor(() => expect(result.current.failed).toBe(true), { timeout: 4000 });
+    await act(async () => answer(forTwo));
+    expect(result.current).toMatchObject({ profile: forTwo, known: true, failed: false });
   });
 
   it("never shows one account's answers to another", async () => {
@@ -44,10 +66,10 @@ describe("useKitchenProfile", () => {
     mocks.fetch.mockImplementation(() => new Promise(() => undefined));
     mocks.user = { id: "u2" };
     rerender();
-    expect(result.current).toEqual({ profile: null, known: false });
+    expect(result.current).toMatchObject({ profile: null, known: false, failed: false });
     mocks.user = null;
     rerender();
-    expect(result.current).toEqual({ profile: null, known: false });
+    expect(result.current).toMatchObject({ profile: null, known: false, failed: false });
   });
 
   it("a save made while it was being read wins", async () => {

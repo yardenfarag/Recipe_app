@@ -16,6 +16,7 @@ import { migrateGuestDataToSupabase } from '@/lib/migrateGuestData';
 import { clearPurchasesUser, configurePurchases } from '@/lib/purchases';
 import { subscribeOffline, isOffline } from '@/lib/network';
 import { forgetSavedRecipes, retryFailedReads } from '@/lib/recipeCache';
+import { forgetKitchenCopy } from '@/lib/savedKitchen';
 import { forgetPantryCopy } from '@/lib/savedPantry';
 import { readSavedSession, renewSessionNow } from '@/lib/savedSession';
 import { setSignedIn } from '@/lib/signedInFlag';
@@ -112,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setMigrationStatus('idle');
           // Nobody is signed in here any more: nor should their recipes be.
           void forgetSavedRecipes().catch(() => undefined);
+          void forgetKitchenCopy().catch(() => undefined);
           // Nor their Pinchat conversations (PIN-245): the session may have ended while the app was closed.
           forgetChats();
           return;
@@ -158,6 +160,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setMigrationError(null);
         // The copy of the pantry the Library's filter reads (PIN-195) doesn't outlast the session on this phone.
         void forgetPantryCopy().catch(() => undefined);
+        // Nor the copy of their allergies and other answers (PIN-266).
+        void forgetKitchenCopy().catch(() => undefined);
         // Nor does the saved copy of their Library (PIN-198).
         void forgetSavedRecipes().catch(() => undefined);
         // Nor what the screens keep of their list, pantry, collections and plan (PIN-199).

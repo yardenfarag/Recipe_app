@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   getSession: vi.fn(),
   emit: (() => undefined) as (event: string, session: unknown) => void,
   forget: vi.fn(async () => undefined),
+  forgetKitchen: vi.fn(async () => undefined),
   migrate: vi.fn(async () => undefined),
   forgetChats: vi.fn(),
   sweepOldChats: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('@/lib/purchases', () => ({ clearPurchasesUser: async () => undefined, c
 vi.mock('@/lib/network', () => ({ subscribeOffline: () => () => undefined, isOffline: () => true }));
 vi.mock('@/lib/recipeCache', () => ({ forgetSavedRecipes: h.forget, retryFailedReads: vi.fn() }));
 vi.mock('@/lib/savedPantry', () => ({ forgetPantryCopy: async () => undefined }));
+vi.mock('@/lib/savedKitchen', () => ({ forgetKitchenCopy: h.forgetKitchen }));
 vi.mock('@/lib/savedSession', () => ({ readSavedSession: async () => h.saved, renewSessionNow: async () => undefined }));
 vi.mock('@/lib/supabase/client', () => ({
   supabase: {
@@ -89,6 +91,7 @@ describe('opening the app', () => {
     await act(async () => h.emit('SIGNED_OUT', null));
     expect(result.current.user).toBeNull();
     expect(h.forget).toHaveBeenCalledOnce();
+    expect(h.forgetKitchen).toHaveBeenCalledOnce();
   });
 
   it('removes the Pinchat conversations kept on this phone on sign-out (PIN-245)', async () => {
