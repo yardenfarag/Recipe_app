@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  AccessibilityInfo,
   Alert,
   FlatList,
   KeyboardAvoidingView,
@@ -14,16 +15,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { MemberAvatar } from '@/components/household/HouseholdAvatar';
 import { HouseholdStrip, ShopTogetherPromo } from '@/components/household/ListHousehold';
+import { ShoppingItemRow } from '@/components/list/ShoppingItemRow';
 import { ShoppingListSkeleton } from '@/components/PageSkeletons';
+import { RecipeMoreMenu, type RecipeMenuItem } from '@/components/recipe/RecipeMoreMenu';
 import { FieldInput } from '@/components/text-input';
 import { Screen } from '@/components/Screen';
 import { SelectRecipesForShoppingListModal } from '@/components/SelectRecipesForShoppingListModal';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Pressable } from '@/components/ui/Pressable';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import { Tile, TileBadge, TileLabel } from '@/components/ui/Tile';
@@ -44,15 +45,15 @@ import { useRtl } from '@/hooks/useRtl';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useStaples } from '@/hooks/useStaples';
 import { useThemePreference } from '@/hooks/useThemePreference';
-import { announce, CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
+import { announce } from '@/lib/a11y';
 import { pickIngredientAmount } from '@shared/lib/ingredientAmounts';
 import { toastSaveFailed } from '@/lib/failureText';
 import { makeAtHome, splitAtHome } from '@/lib/pantryHelpers';
 import { memberWhoAdded } from '@shared/lib/household';
 import { pantryHomeNames, placeForAisle } from '@shared/lib/pantry';
+import { showToast } from '@shared/lib/toast';
 import { translateAppError } from '@shared/lib/translateAppError';
 import { formatQuantity } from '@shared/lib/formatQuantity';
-import { haptics } from '@/lib/haptics';
 import { logTap } from '@/lib/interactionLog';
 import {
   getDuplicateNameCounts,
@@ -67,7 +68,7 @@ type ListGroup = { id: string; title: string; checked: boolean; items: ShoppingL
 /**
  * The shopping list (Night Market, PIN-177): what to buy, grouped the way a shop is laid out, each aisle a tile with
  * hairlines between its items, and everything checked on an outlined tile at the end. Tap an item to check it off;
- * long-press for edit, combine and remove.
+ * its "more" button (or a long press) has the rest, and a removed item can be put back (PIN-256).
  */
 export default function ShoppingListScreen() {
   const {
@@ -81,11 +82,12 @@ export default function ShoppingListScreen() {
     toggleChecked,
     updateItem,
     removeItem,
+    restoreItem,
     clearChecked,
     clearAll,
   } = useShoppingList();
   // "Always have" is the household's (docs/adr/034-households.md); a guest's stays on the device.
-  const { staples: pantryStaples, keepStaple } = useStaples();
+  const { staples: pantryStaples, keepStaple, dropStaple, stapleSaved } = useStaples();
   const { user } = useAuth();
   const { household, refresh: refreshHousehold } = useHousehold();
   // What's at home stays off the list like a staple (PIN-181). Read quietly: without it, the staples still count.
@@ -116,6 +118,13 @@ export default function ShoppingListScreen() {
   const [quantityText, setQuantityText] = useState('');
   const [unit, setUnit] = useState('');
   const [fromRecipesOpen, setFromRecipesOpen] = useState(false);
+  // Kept while the menu fades out, so its rows don't vanish first.
+  const [menuItem, setMenuItem] = useState<ShoppingListItem | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openMenu = useCallback((item: ShoppingListItem) => {
+    setMenuItem(item);
+    setMenuOpen(true);
+  }, []);
   const [editingItem, setEditingItem] = useState<ShoppingListItem | null>(null);
   const [editName, setEditName] = useState('');
   const [editQuantity, setEditQuantity] = useState('');
@@ -132,6 +141,8 @@ export default function ShoppingListScreen() {
     combineName?: string;
     /** Just ticked as bought: offer to put it in the pantry. */
     bought?: ShoppingListItem;
+    /** Just taken off the list, with a screen reader on: puts it back. */
+    undo?: () => void;
   } | null>(null);
 
   const showRefreshError = Boolean(error) && items.length > 0;
@@ -293,11 +304,50 @@ export default function ShoppingListScreen() {
     [addToPantry, t, user],
   );
 
-  const handleRemove = useCallback(
-    (item: ShoppingListItem) => {
-      removeItem(item.id).catch((err) => sayFailed(err, 'list.removeFailed'));
+  /** Takes a line off the list, with Undo, which also works before the server has answered. */
+  const takeOff = useCallback(
+    (item: ShoppingListItem, message: string, alsoUndo?: () => void) => {
+      let undone = false;
+      const undo = () => {
+        undone = true;
+        alsoUndo?.();
+        restoreItem(item).catch((err) => sayFailed(err, 'list.updateFailed'));
+      };
+      // A failed one is put back by the store.
+      const failure = removeItem(item.id).then(
+        () => null,
+        (err: unknown) => ({ err }),
+      );
+      // A toast is gone before a screen reader gets to its button, so there the offer stays above the list instead.
+      void AccessibilityInfo.isScreenReaderEnabled()
+        .catch(() => false)
+        .then((reading) => {
+          if (reading) setNotice({ message, undo });
+          else showToast(message, 'success', { action: { label: t('web.list.undo'), onPress: undo } });
+          return failure;
+        })
+        .then((failed) => {
+          if (!failed) return;
+          setNotice((current) => (current?.undo === undo ? null : current));
+          // Nothing to say if back on the list is what was asked for.
+          if (!undone) sayFailed(failed.err, 'list.removeFailed');
+        });
     },
-    [removeItem, sayFailed],
+    [removeItem, restoreItem, sayFailed, t],
+  );
+
+  const handleRemove = useCallback(
+    (item: ShoppingListItem) => takeOff(item, t('web.list.removed', { name: item.name })),
+    [t, takeOff],
+  );
+
+  const handleKeepAtHome = useCallback(
+    (item: ShoppingListItem) => {
+      const already = stapleSaved(item.name);
+      keepStaple(item.name);
+      takeOff(item, t('list.pantrySaved', { name: item.name }), already ? undefined : () => dropStaple(item.name));
+    },
+    [dropStaple, keepStaple, stapleSaved, t, takeOff],
   );
 
   const openEdit = useCallback((item: ShoppingListItem) => {
@@ -334,35 +384,59 @@ export default function ShoppingListScreen() {
     setEditingItem(null);
   }, [editGone, editName, editQuantity, editUnit, editingItem, sayFailed, t, updateItem]);
 
-  const handleLongPress = useCallback(
+  /** Asks first: matching amounts become one line. */
+  const askToCombine = useCallback(
     (item: ShoppingListItem) => {
-      const dupCount = duplicateCounts.get(normalizeShoppingName(item.name)) ?? 0;
-      const buttons: {
-        text: string;
-        style?: 'cancel' | 'destructive';
-        onPress?: () => void;
-      }[] = [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('common.edit'), onPress: () => openEdit(item) },
-      ];
-
-      if (dupCount > 1) {
-        buttons.push({
-          text: t('list.combineDuplicates'),
-          onPress: () => handleCombine(item.name),
-        });
-      }
-
-      buttons.push({
-        text: t('common.remove'),
-        style: 'destructive',
-        onPress: () => handleRemove(item),
-      });
-
-      Alert.alert(item.name, undefined, buttons);
+      const count = duplicateCounts.get(normalizeShoppingName(item.name)) ?? 0;
+      Alert.alert(t('list.duplicateTitle'), t('list.duplicateBody', { name: item.name, count }), [
+        { text: t('list.keepSeparate'), style: 'cancel' },
+        { text: t('list.combine'), onPress: () => handleCombine(item.name) },
+      ]);
     },
-    [duplicateCounts, handleCombine, handleRemove, openEdit, t],
+    [duplicateCounts, handleCombine, t],
   );
+
+  /** What the row's "more" button offers. The menu closes before it runs one (an iOS stall, PIN-207). */
+  const menuItems = useMemo((): RecipeMenuItem[] => {
+    if (!menuItem) return [];
+    const item = menuItem;
+    const duplicate = (duplicateCounts.get(normalizeShoppingName(item.name)) ?? 0) > 1;
+    return [
+      ...(item.checked
+        ? []
+        : [
+            {
+              key: 'keep',
+              icon: 'home-outline' as const,
+              label: t('list.keepThis'),
+              hint: t('list.keepThisHint'),
+              trackId: 'shopping_list.item.keep_in_pantry',
+              onPress: () => handleKeepAtHome(item),
+            },
+          ]),
+      { key: 'edit', icon: 'pencil-outline', label: t('common.edit'), trackId: 'shopping_list.item.edit', onPress: () => openEdit(item) },
+      ...(duplicate
+        ? [
+            {
+              key: 'combine',
+              icon: 'git-merge-outline' as const,
+              label: t('list.combineDuplicates'),
+              trackId: 'shopping_list.item.combine',
+              onPress: () => handleCombine(item.name),
+            },
+          ]
+        : []),
+      {
+        key: 'remove',
+        icon: 'trash-outline',
+        label: t('common.remove'),
+        danger: true,
+        groupStart: true,
+        trackId: 'shopping_list.item.remove',
+        onPress: () => handleRemove(item),
+      },
+    ];
+  }, [duplicateCounts, handleCombine, handleKeepAtHome, handleRemove, menuItem, openEdit, t]);
 
   const handleClearChecked = useCallback(() => {
     if (checkedCount === 0) return;
@@ -394,174 +468,19 @@ export default function ShoppingListScreen() {
           : item.unit
             ? item.unit
             : null;
-      const dupCount = duplicateCounts.get(normalizeShoppingName(item.name)) ?? 0;
-      const isDuplicate = dupCount > 1;
-      // Someone else in the household put it on the list: their picture, small, next to the name.
-      const adder = memberWhoAdded(household, item.addedBy);
-      const addedByLabel = adder ? t('household.addedBy', { name: adder.displayName }) : null;
-      const showDuplicatePrompt = () => {
-        Alert.alert(
-          t('list.duplicateTitle'),
-          t('list.duplicateBody', { name: item.name, count: dupCount }),
-          [
-            { text: t('list.keepSeparate'), style: 'cancel' },
-            {
-              text: t('list.combine'),
-              onPress: () => handleCombine(item.name),
-            },
-          ],
-        );
-      };
-      const itemA11yLabel = [
-        item.name,
-        amount,
-        addedByLabel,
-        isDuplicate ? t('list.alsoListed', { count: dupCount }) : null,
-      ]
-        .filter(Boolean)
-        .join(', ');
-
       return (
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56 }}>
-          <Pressable
-            trackId="shopping_list.item.toggle"
-            onPress={() => {
-              haptics.tick();
-              handleToggle(item);
-            }}
-            onLongPress={() => handleLongPress(item)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: item.checked }}
-            accessibilityLabel={itemA11yLabel}
-            accessibilityActions={[
-              { name: 'longpress', label: t('a11y.moreOptions') },
-              ...(isDuplicate ? [{ name: 'combine', label: t('list.combineDuplicates') }] : []),
-            ]}
-            onAccessibilityAction={(event) => {
-              if (event.nativeEvent.actionName === 'longpress') handleLongPress(item);
-              else if (event.nativeEvent.actionName === 'combine') showDuplicatePrompt();
-            }}
-            style={({ pressed }) => ({
-              flex: 1,
-              minWidth: 0,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-              alignSelf: 'stretch',
-              paddingVertical: 10,
-              paddingHorizontal: 8,
-              borderRadius: 16,
-              backgroundColor: pressed ? colors.backgroundElement : 'transparent',
-            })}
-          >
-            {/* A round check, filled with the brand colour once ticked off. */}
-            <View
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 12,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderWidth: item.checked ? 0 : 2,
-                borderColor: colors.textSecondary,
-                backgroundColor: item.checked ? colors.primary : 'transparent',
-              }}
-            >
-              {item.checked ? <Ionicons name="checkmark" size={15} color={colors.onPrimary} /> : null}
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text
-                  variant="bodySmall"
-                  weight="semibold"
-                  tone={item.checked ? 'muted' : 'default'}
-                  numberOfLines={2}
-                  style={[{ flexShrink: 1 }, item.checked ? { textDecorationLine: 'line-through' } : null]}
-                >
-                  {item.name}
-                </Text>
-                {adder && addedByLabel ? (
-                  <View accessibilityLabel={addedByLabel} accessibilityRole="image">
-                    <MemberAvatar member={adder} size={18} />
-                  </View>
-                ) : null}
-              </View>
-              {amount ? (
-                <Text variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
-                  {amount}
-                </Text>
-              ) : null}
-              {isDuplicate ? (
-                <Pressable
-                  trackId="shopping_list.item.duplicate_badge"
-                  onPress={showDuplicatePrompt}
-                  hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-                  accessibilityRole="button"
-                  style={{
-                    alignSelf: 'flex-start',
-                    marginTop: 4,
-                    borderRadius: 8,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    backgroundColor: colors.warningSoft,
-                  }}
-                >
-                  <Text
-                    variant="caption"
-                    weight="bold"
-                    color={colors.warning}
-                    maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
-                    style={{ fontSize: 12, lineHeight: 16 }}
-                  >
-                    {t('list.alsoListed', { count: dupCount })}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </Pressable>
-          {!item.checked ? (
-            <IconButton
-              trackId="shopping_list.item.keep_in_pantry"
-              icon="home-outline"
-              iconSize={19}
-              label={t('list.keepThisLabel', { name: item.name })}
-              onPress={() => {
-                keepStaple(item.name);
-                void handleRemove(item);
-                setNotice({ message: t('list.pantrySaved', { name: item.name }) });
-              }}
-            />
-          ) : null}
-          <IconButton
-            trackId="shopping_list.item.edit"
-            icon="pencil-outline"
-            iconSize={19}
-            label={t('list.editItemLabel', { name: item.name })}
-            onPress={() => openEdit(item)}
-          />
-          <IconButton
-            trackId="shopping_list.item.remove"
-            icon="trash-outline"
-            iconSize={19}
-            label={t('list.removeItemLabel', { name: item.name })}
-            onPress={() => void handleRemove(item)}
-          />
-        </View>
+        <ShoppingItemRow
+          item={item}
+          amount={amount}
+          duplicateCount={duplicateCounts.get(normalizeShoppingName(item.name)) ?? 0}
+          addedBy={memberWhoAdded(household, item.addedBy)}
+          onToggle={() => handleToggle(item)}
+          onMore={() => openMenu(item)}
+          onCombine={() => askToCombine(item)}
+        />
       );
     },
-    [
-      appLanguage,
-      colors,
-      duplicateCounts,
-      household,
-      handleCombine,
-      handleLongPress,
-      handleRemove,
-      handleToggle,
-      keepStaple,
-      openEdit,
-      t,
-    ],
+    [appLanguage, askToCombine, duplicateCounts, handleToggle, household, openMenu],
   );
 
   const renderGroup = useCallback(
@@ -811,6 +730,18 @@ export default function ShoppingListScreen() {
                 {t('list.combineOneLine')}
               </Button>
             ) : null}
+            {notice.undo ? (
+              <Button
+                trackId="shopping_list.notice.undo"
+                variant="link"
+                onPress={() => {
+                  setNotice(null);
+                  notice.undo?.();
+                }}
+              >
+                {t('web.list.undo')}
+              </Button>
+            ) : null}
             {notice.bought ? (
               <Button
                 trackId="shopping_list.notice.add_to_pantry"
@@ -957,6 +888,14 @@ export default function ShoppingListScreen() {
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
+
+      <RecipeMoreMenu
+        visible={menuOpen}
+        title={menuItem?.name ?? ''}
+        items={menuItems}
+        onClose={() => setMenuOpen(false)}
+        trackId="shopping_list.item.more"
+      />
 
       <SelectRecipesForShoppingListModal
         visible={fromRecipesOpen}

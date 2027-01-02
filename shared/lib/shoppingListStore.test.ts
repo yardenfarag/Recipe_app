@@ -51,6 +51,7 @@ vi.mock('./supabase/shoppingList', () => {
 });
 
 import { createShoppingListStore } from './shoppingListStore';
+import { deleteShoppingListItem } from './supabase/shoppingList';
 
 const line = (id: string, name: string, more: Partial<ShoppingListItem> = {}): ShoppingListItem => ({
   id,
@@ -182,7 +183,68 @@ describe('the shopping list on the server', () => {
   });
 });
 
+describe('Undo after removing a line', () => {
+  it('offline, before the removal has failed: the line is back and nothing else is reported', async () => {
+    const list = await openList();
+    server.fail = offline;
+    const [apples] = list.get();
+    const removed = list.removeItem(apples.id);
+    const back = list.restoreItem(apples);
+    expect(names(list.get())).toEqual(['apples', 'bread']);
+    await expect(removed).rejects.toBe(offline);
+    await back;
+    expect(names(list.get())).toEqual(['apples', 'bread']);
+    expect(names(server.rows)).toEqual(['apples', 'bread']);
+  });
+
+  it('a removal that only half the connection took does not leave the line twice', async () => {
+    const list = await openList();
+    const [apples] = list.get();
+    vi.mocked(deleteShoppingListItem).mockRejectedValueOnce(offline);
+    const removed = list.removeItem(apples.id);
+    const back = list.restoreItem(apples);
+    await expect(removed).rejects.toBe(offline);
+    await back;
+    expect(names(server.rows)).toEqual(['apples', 'bread']);
+    // And it can still be removed and put back afterwards.
+    await list.removeItem(apples.id);
+    expect(names(server.rows)).toEqual(['bread']);
+    await list.restoreItem(apples);
+    expect(names(server.rows)).toEqual(['apples', 'bread']);
+  });
+
+  it("keeps what someone else in the household changed in between", async () => {
+    const list = await openList();
+    const [apples] = list.get();
+    await list.removeItem(apples.id);
+    server.rows = [line('b', 'rye bread', { checked: true }), line('c', 'cheese')];
+    await list.refresh();
+    await list.restoreItem(apples);
+    expect(names(list.get())).toEqual(['apples', 'cheese', 'rye bread*']);
+    expect(names(server.rows)).toEqual(['apples', 'cheese', 'rye bread*']);
+  });
+});
+
 describe("a guest's list on the phone", () => {
+  it('a removed line comes back from Undo, with no connection involved', async () => {
+    let kept = [line('a', 'apples'), line('b', 'bread')];
+    const list = createShoppingListStore({
+      device: {
+        read: async () => kept,
+        write: async (items) => {
+          kept = items;
+        },
+      },
+    });
+    await list.refresh();
+    const [apples] = list.get();
+    await list.removeItem(apples.id);
+    expect(names(kept)).toEqual(['bread']);
+    await list.restoreItem(apples);
+    expect(names(kept)).toEqual(['apples', 'bread']);
+    expect(list.get().map((item) => item.id)).toEqual(['a', 'b']);
+  });
+
   it('writes every change to the device, on top of the one before', async () => {
     let kept = [line('a', 'apples')];
     const write = vi.fn(async (items: ShoppingListItem[]) => {

@@ -213,6 +213,62 @@ test("an empty list says so; a list that fails to load offers to try again", asy
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
+  const LONG = "chickpeas, drained, rinsed and patted very dry with kitchen paper";
+
+  test("a long name gets the width: three lines at most, and no word broken on the smallest phone", async ({ page }) => {
+    await openList(page, [{ name: LONG, quantity: 400, unit: "g" }, { name: "onion" }, { name: "onion", quantity: 2 }]);
+    // How many lines the name takes, and which of its words are split over two.
+    const layout = (name: string) =>
+      item(page, new RegExp(`^${name}`))
+        .first()
+        .getByText(name, { exact: true })
+        .evaluate((element) => {
+          const text = element.firstChild as Text;
+          const lines = (from: number, to: number) => {
+            const range = document.createRange();
+            range.setStart(text, from);
+            range.setEnd(text, to);
+            return new Set([...range.getClientRects()].map((rect) => rect.top)).size;
+          };
+          const words = [...text.data.matchAll(/\S+/g)];
+          return { lines: lines(0, text.length), split: words.filter((word) => lines(word.index, word.index + word[0].length) > 1).map((word) => word[0]) };
+        });
+    const long = await layout(LONG);
+    expect(long.lines).toBeLessThanOrEqual(3);
+    expect(long.split).toEqual([]);
+    await page.setViewportSize({ width: 320, height: 700 });
+    expect((await layout(LONG)).split).toEqual([]);
+    // With the "also listed" badge too.
+    expect(await layout("onion")).toEqual({ lines: 1, split: [] });
+  });
+
+  test("the row's actions are in its menu: edit, remove with Undo, have at home", async ({ page }) => {
+    await openList(page);
+    const menu = async (name: string, action: RegExp) => {
+      await page.getByRole("button", { name: `More for ${name}` }).tap();
+      await page.getByRole("menuitem", { name: action }).tap();
+    };
+    await expect(page.getByRole("button", { name: "Remove onion" })).toBeHidden();
+    await menu("onion", /^Edit$/);
+    const name = page.getByRole("textbox", { name: "Item name" }).nth(1);
+    await expect(name).toBeFocused();
+    await name.fill("red onion");
+    await page.keyboard.press("Enter");
+    await expect(item(page, "red onion")).toBeVisible();
+
+    await menu("red onion", /^Remove$/);
+    await expect(item(page, "red onion")).toHaveCount(0);
+    // Not lost: a screen reader carries on at the next item.
+    await expect(item(page, "milk")).toBeFocused();
+    await page.getByRole("status").getByRole("button", { name: "Undo" }).tap();
+    await expect(item(page, "red onion")).toBeVisible();
+    await expect.poll(async () => (await readShoppingList()).map((row) => row.name)).toContain("red onion");
+
+    await menu("salt", /^I keep this/);
+    await expect(item(page, "salt")).toHaveCount(0);
+    await expect.poll(readPantryStaples).toContain("salt");
+  });
+
   test("reads right to left in Hebrew, with nothing off the side", async ({ page }) => {
     await openList(page);
     await writeAccountPrefs({ locale: "he" });
