@@ -90,7 +90,8 @@ export const FieldInput = forwardRef<RNTextInput, FieldInputProps>(function Fiel
           minHeight: multiline ? 96 : FIELD_HEIGHT[size],
           paddingHorizontal: size === 'sm' ? 12 : 16,
           borderRadius: Radii.inner,
-          borderWidth: focused && !invalid ? 1.5 : HAIRLINE,
+          // The same width focused or not: a thicker one would nudge the text (PIN-255). The colour says it.
+          borderWidth: HAIRLINE,
           borderColor,
           backgroundColor: colors.surface,
           opacity: editable === false ? 0.6 : 1,

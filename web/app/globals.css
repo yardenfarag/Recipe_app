@@ -360,18 +360,68 @@
     accent-color: var(--c-primary);
   }
 
-  /* The welcome page waits, unseen, while it is about to forward a signed-in visitor or switch language
-     (lib/onboarding/frontDoor.ts). */
+  /* The welcome page waits, unseen, while it is about to forward a signed-in visitor (lib/onboarding/frontDoor.ts). */
   html[data-welcome-wait] [data-welcome] {
     visibility: hidden;
     /* Never for good: if the app's scripts don't arrive to settle it, show the page anyway after 3 s. */
-    animation: welcome-reveal 0s 3s forwards;
+    animation: wait-reveal 0s 3s forwards;
+  }
+
+  /* A page the server drew in English waits for the words of someone who reads another language (bootScript,
+     lib/theme.ts; components/LanguageProvider.tsx). Meanwhile, the kit's spinner. Never for good: if the words take longer
+     than 8 s, the English page shows. */
+  html[data-language-wait] body {
+    visibility: hidden;
+    animation: wait-reveal 0s 8s forwards;
+  }
+  html[data-language-wait]::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    border: 2.5px solid var(--c-primary-soft);
+    border-top-color: var(--c-primary);
+    animation:
+      wait-spin 1s linear infinite,
+      wait-over 0s 8s forwards;
+  }
+
+  /* The place of the scrollbar is kept on pages that don't scroll, so a page doesn't slide sideways on the way to the next
+     (PIN-255). Not in a narrow window: a phone's scrollbars lie over the page, and the width is worth more there. */
+  @supports (scrollbar-gutter: stable) {
+    @media (width >= 48rem) {
+      html {
+        scrollbar-gutter: stable;
+      }
+      /* Under an open dialog or menu Radix hides the scrollbar. Its place goes too, so the dialog's shade reaches the edge
+         of the window, and a margin as wide (components/ScrollbarRoom.tsx) keeps the page where it is. Radix's own margin
+         is nothing on a page that doesn't scroll. */
+      html:has(> body[data-scroll-locked]) {
+        scrollbar-gutter: auto;
+      }
+      html > body[data-scroll-locked] {
+        margin-right: var(--scrollbar-room, 0px) !important;
+      }
+    }
   }
 }
 
-@keyframes welcome-reveal {
+@keyframes wait-reveal {
   to {
     visibility: visible;
+  }
+}
+@keyframes wait-over {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes wait-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -465,5 +515,8 @@
   .typing-dot {
     animation: none !important;
     transform: none;
+  }
+  html[data-language-wait]::after {
+    animation: wait-over 0s 8s forwards;
   }
 }

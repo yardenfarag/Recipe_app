@@ -8,6 +8,7 @@ import { getPasswordStrength, validatePassword } from "@shared/lib/authValidatio
 import { consumePasswordRecoveryUrl, hasSession, updatePassword } from "@shared/lib/supabase/auth";
 
 import { AuthCard, PinchMark } from "@/components/AuthCard";
+import { useLanguage } from "@/components/LanguageProvider";
 import { ErrorAlert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -32,6 +33,7 @@ function passwordProblemKey(password: string): string | null {
  */
 export default function ResetPasswordPage() {
   const { t } = useTranslation();
+  const { ready: languageReady } = useLanguage();
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("checking");
   const [password, setPassword] = useState("");
@@ -43,7 +45,8 @@ export default function ResetPasswordPage() {
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current) return;
+    // What goes wrong is worded here, once, so the language has to be known.
+    if (started.current || !languageReady) return;
     started.current = true;
     getSupabase();
     const url = window.location.href;
@@ -65,7 +68,7 @@ export default function ResetPasswordPage() {
         setStage("invalid");
         setError(authErrorText(err, t, "resetPassword.invalidLink"));
       });
-  }, [t]);
+  }, [languageReady, t]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();

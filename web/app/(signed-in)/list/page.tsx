@@ -15,7 +15,7 @@ import { showToast } from "@shared/lib/toast";
 import { joinErrorSentences, translateAppError } from "@shared/lib/translateAppError";
 
 import { useAuth } from "@/components/AuthProvider";
-import { HouseholdStrip, ShopTogetherCard } from "@/components/household/HouseholdStrip";
+import { HouseholdStrip, HouseholdStripSkeleton, ShopTogetherCard } from "@/components/household/HouseholdStrip";
 import { useLanguage } from "@/components/LanguageProvider";
 import { AddFromRecipesDialog } from "@/components/list/AddFromRecipesDialog";
 import { AddItemForm } from "@/components/list/AddItemForm";
@@ -30,6 +30,7 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Tile, TileBadge, TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { useHousehold } from "@/lib/household/HouseholdProvider";
+import { HOUSEHOLD_SHARED_KEY, useLastKnown } from "@/lib/household/localFlags";
 import { displayOrder, groupShoppingList, neighbourId } from "@/lib/list/shoppingListView";
 import { usePantryStaples } from "@/lib/list/usePantryStaples";
 import { useListNames } from "@/lib/list/useListNames";
@@ -55,8 +56,9 @@ export default function ListPage() {
     useShoppingList();
   const { keepStaple, dropStaple, isStaple } = usePantryStaples();
   const { user } = useAuth();
-  const { household } = useHousehold();
+  const { household, loading: householdLoading } = useHousehold();
   const shared = isShared(household);
+  const likelyShared = useLastKnown(HOUSEHOLD_SHARED_KEY, household ? shared : null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [fromRecipesOpen, setFromRecipesOpen] = useState(false);
@@ -254,6 +256,7 @@ export default function ListPage() {
     <>
       <PageHeader
         title={t("list.title")}
+        changingSubtitle
         subtitle={lines.length > 0 ? t("list.progress", { left: lines.length - checkedCount, checked: checkedCount }) : t("list.subtitle")}
         actions={
           <>
@@ -302,7 +305,7 @@ export default function ListPage() {
       ) : (
         <div className={cn("flex w-full max-w-2xl flex-col gap-4", wide && "xl:max-w-5xl")}>
           <div className="flex max-w-2xl flex-col gap-3">
-            {household && shared ? <HouseholdStrip household={household} /> : null}
+            {household && shared ? <HouseholdStrip household={household} /> : householdLoading && likelyShared ? <HouseholdStripSkeleton /> : null}
             <AddItemForm ref={nameRef} linesFor={linesFor} onAdd={addManual} />
 
             {error && items.length > 0 ? (

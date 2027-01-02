@@ -25,13 +25,20 @@ const loaders: Record<Exclude<AppLanguageCode, "en">, () => Promise<{ default: o
 
 let requested: AppLanguageCode = "en";
 
+/** The language's strings are here, so switching to it is instant. */
+export const hasLanguage = (language: AppLanguageCode): boolean => i18n.hasResourceBundle(language, "translation");
+
+/** Loads a language's strings without switching to it. */
+export async function loadLanguage(language: AppLanguageCode): Promise<void> {
+  if (language === "en" || hasLanguage(language)) return;
+  const { default: strings } = await loaders[language]();
+  i18n.addResourceBundle(language, "translation", strings);
+}
+
 /** Loads a language if needed and switches to it. A later call wins when two overlap. */
 export async function changeLanguage(language: AppLanguageCode): Promise<void> {
   requested = language;
-  if (language !== "en" && !i18n.hasResourceBundle(language, "translation")) {
-    const { default: strings } = await loaders[language]();
-    i18n.addResourceBundle(language, "translation", strings);
-  }
+  await loadLanguage(language);
   if (requested !== language) return;
   await i18n.changeLanguage(language);
 }

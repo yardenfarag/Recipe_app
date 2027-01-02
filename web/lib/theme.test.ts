@@ -4,7 +4,7 @@ import { THEME_PACK_ORDER, ThemePacks } from "@shared/constants/themes";
 
 import { activeSection } from "@/components/shell/nav";
 
-import { bootScript, parsePack, parsePreference, themeCss } from "./theme";
+import { bootScript, LANGUAGE_WAIT_ATTRIBUTE, parsePack, parsePreference, themeCss } from "./theme";
 
 describe("themeCss", () => {
   const css = themeCss();
@@ -31,10 +31,11 @@ describe("bootScript", () => {
   afterEach(() => {
     localStorage.clear();
     const root = document.documentElement;
-    for (const name of ["data-pack", "data-scheme", "lang", "dir"]) root.removeAttribute(name);
+    for (const name of ["data-pack", "data-scheme", "lang", "dir", LANGUAGE_WAIT_ATTRIBUTE]) root.removeAttribute(name);
   });
 
-  const run = () => new Function(bootScript())();
+  const run = (browserLanguage = "en-US") => new Function("navigator", bootScript())({ language: browserLanguage });
+  const waitsFor = () => document.documentElement.getAttribute(LANGUAGE_WAIT_ATTRIBUTE);
 
   it("applies the saved theme and language before the page paints", () => {
     localStorage.setItem("pinch.themePreference", "dark");
@@ -55,7 +56,48 @@ describe("bootScript", () => {
     run();
     expect(document.documentElement.getAttribute("data-pack")).toBe("wizard");
     expect(document.documentElement.getAttribute("data-scheme")).toBe("light");
-    expect(document.documentElement.getAttribute("lang")).toBeNull();
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("leaves an English reader's page alone", () => {
+    run();
+    expect(waitsFor()).toBeNull();
+    expect(document.documentElement.dir).toBe("ltr");
+    // A language the app doesn't speak gets English too, and a saved pick wins over the browser's language.
+    run("de-DE");
+    expect(waitsFor()).toBeNull();
+    localStorage.setItem("pinch:appLanguage", "en");
+    run("he-IL");
+    expect(waitsFor()).toBeNull();
+  });
+
+  it("holds the page for another language, saved or the browser's, in its own direction", () => {
+    run("he-IL");
+    expect(waitsFor()).toBe("he");
+    expect(document.documentElement.lang).toBe("he");
+    expect(document.documentElement.dir).toBe("rtl");
+    localStorage.setItem("pinch:appLanguage", "es");
+    run("he-IL");
+    expect(waitsFor()).toBe("es");
+    expect(document.documentElement.dir).toBe("ltr");
+  });
+
+  it("lets go at once when one of the app's scripts can't be loaded, but not for anyone else's", () => {
+    run("he-IL");
+    const fail = (src: string) => {
+      const script = document.createElement("script");
+      script.type = "text/plain";
+      script.src = src;
+      document.body.append(script);
+      script.dispatchEvent(new Event("error"));
+      script.remove();
+    };
+    fail("https://example.com/analytics.js");
+    expect(waitsFor()).toBe("he");
+    fail("http://localhost/app/_next/static/chunks/he.js");
+    expect(waitsFor()).toBeNull();
+    expect(document.documentElement.lang).toBe("en");
+    expect(document.documentElement.dir).toBe("ltr");
   });
 });
 

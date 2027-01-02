@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 import { shouldOfferOnboarding } from "@shared/lib/onboardingAccount";
 
 import { useAuth } from "@/components/AuthProvider";
+import { useLanguage } from "@/components/LanguageProvider";
 import { LoadingState } from "@/components/ui/States";
 import { clearOnboardingPending, isOnboardingPendingFor, isReturningBrowser, rememberReturningBrowser } from "@/lib/onboarding/device";
 import { onboardingPathFor, WELCOME_PATH } from "@/lib/onboarding/paths";
@@ -26,6 +27,7 @@ function unfinishedOnboarding(user: Pick<User, "id" | "created_at" | "user_metad
  */
 export function RequireAuth({ children, resumeOnboarding = true }: { children: ReactNode; resumeOnboarding?: boolean }) {
   const { user, loading } = useAuth();
+  const { ready: languageReady } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -46,6 +48,7 @@ export function RequireAuth({ children, resumeOnboarding = true }: { children: R
     else if (onboarding.pending) clearOnboardingPending();
   }, [loading, user, pathname, here, router, onboarding.resume, onboarding.pending]);
 
-  if (!user || onboarding.resume) return <LoadingState className="min-h-dvh" />;
+  // The language too: a page that starts in a hidden window (LanguageProvider) can't put the cursor in its first field.
+  if (!user || !languageReady || onboarding.resume) return <LoadingState className="min-h-dvh" />;
   return <>{children}</>;
 }

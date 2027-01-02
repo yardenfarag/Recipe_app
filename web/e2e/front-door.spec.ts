@@ -61,7 +61,7 @@ test("the welcome page is drawn by the server, so it shows before the app's scri
 });
 
 test("a welcome page held for another language still shows if the app's scripts never arrive", async ({ page }) => {
-  // Held hidden so a Hebrew reader doesn't see English first; with no scripts to settle it, it shows after 3 s anyway.
+  // Held hidden so a Hebrew reader doesn't see English first; when a script can't be loaded, it shows as it is.
   await page.addInitScript(() => localStorage.setItem("pinch:appLanguage", "he"));
   // Scripts only: the stylesheet that holds the page hidden still loads.
   await page.route("**/_next/static/**", (route) => (route.request().resourceType() === "script" ? route.abort() : route.fallback()));

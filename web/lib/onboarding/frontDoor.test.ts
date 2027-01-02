@@ -81,15 +81,6 @@ describe("the front door's head script", () => {
       expect(waiting(visit({ path: "/app/welcome", storage: { [SESSION_KEY]: "{}" } }))).toBe(true);
     });
 
-    it("holds it until it can be shown in the visitor's language", () => {
-      expect(waiting(visit({ path: "/app/welcome", browserLanguage: "he-IL" }))).toBe(true);
-      expect(waiting(visit({ path: "/app/welcome", storage: { "pinch:appLanguage": "es" } }))).toBe(true);
-      // A language picked here wins over the browser's.
-      expect(waiting(visit({ path: "/app/welcome", browserLanguage: "he-IL", storage: { "pinch:appLanguage": "en" } }))).toBe(false);
-      // One the app doesn't speak gets English.
-      expect(waiting(visit({ path: "/app/welcome", browserLanguage: "de-DE" }))).toBe(false);
-    });
-
     it("isn't held on any other page", () => {
       expect(waiting(visit({ path: "/app/hub", browserLanguage: "he-IL", storage: { [SESSION_KEY]: "{}" } }))).toBe(false);
     });

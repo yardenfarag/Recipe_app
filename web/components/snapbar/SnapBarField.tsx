@@ -177,40 +177,46 @@ export function SnapBarField({
           lg || quiet ? "text-base" : "text-[15px]",
         )}
       />
-      {text ? (
+      {/* What the end of the field holds empty and with text in it lies in one place, the unused one unseen, so the
+          text box keeps its width from the first letter on (PIN-255). */}
+      <div className="grid shrink-0 items-center justify-items-end">
+        {lg && !quiet ? (
+          // The compact bar (a phone) keeps its width for the words: the shortcut hint and the photo button are left
+          // out there, and its Snap button leads to the Snap page, which takes photos.
+          <div className={cn("col-start-1 row-start-1 flex items-center gap-3", text && "invisible")}>
+            {keys ? (
+              <kbd
+                aria-hidden
+                className="hidden shrink-0 rounded-lg border border-border px-2 py-1 font-sans text-[13px] font-medium text-muted [@media(hover:hover)]:block"
+              >
+                {keys}
+              </kbd>
+            ) : null}
+            <button
+              type="button"
+              aria-label={t("web.snapBar.addPhoto")}
+              title={t("web.snapBar.addPhoto")}
+              data-track="snap_bar.add_photo"
+              onClick={() => fileInput.current?.click()}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"
+            >
+              <ImagePlus aria-hidden className="h-5 w-5" />
+            </button>
+          </div>
+        ) : null}
         <button
           type="button"
           aria-label={t("library.clearSearch")}
           data-track="snap_bar.clear"
           onClick={() => setText("")}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"
+          className={cn(
+            "col-start-1 row-start-1 grid h-9 w-9 place-items-center rounded-xl text-muted hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11",
+            !text && "invisible",
+          )}
         >
           <X aria-hidden className="h-4 w-4" />
         </button>
-      ) : lg && !quiet ? (
-        // The compact bar (a phone) keeps its width for the words: the shortcut hint and the photo button are left
-        // out there, and its Snap button leads to the Snap page, which takes photos.
-        <>
-          {keys ? (
-            <kbd
-              aria-hidden
-              className="hidden shrink-0 rounded-lg border border-border px-2 py-1 font-sans text-[13px] font-medium text-muted [@media(hover:hover)]:block"
-            >
-              {keys}
-            </kbd>
-          ) : null}
-          <button
-            type="button"
-            aria-label={t("web.snapBar.addPhoto")}
-            title={t("web.snapBar.addPhoto")}
-            data-track="snap_bar.add_photo"
-            onClick={() => fileInput.current?.click()}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted hover:bg-element hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"
-          >
-            <ImagePlus aria-hidden className="h-5 w-5" />
-          </button>
-        </>
-      ) : null}
+      </div>
       <input
         ref={fileInput}
         type="file"
