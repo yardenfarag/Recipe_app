@@ -20,7 +20,7 @@ vi.mock("@shared/lib/toast", () => toast);
 
 describe("AddToShoppingListDialog", () => {
   it("adds the ticked ingredients, in the chosen measuring system, and says what happened", async () => {
-    const onAdd = vi.fn().mockResolvedValue({ items: [], alreadyOnList: ["flour"], addedCount: 1, mergedCount: 0 });
+    const onAdd = vi.fn().mockResolvedValue({ joined: [{ name: "flour", rest: ["a"] }], separate: [], addedCount: 0, mergedCount: 1 });
     const onOpenChange = vi.fn();
     render(
       <I18nextProvider i18n={i18n}>
@@ -48,6 +48,6 @@ describe("AddToShoppingListDialog", () => {
 
     await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(onAdd).toHaveBeenCalledWith([{ name: "flour", quantity: 240, unit: "g", sourceRecipeId: "r1" }]);
-    expect(toast.showToast).toHaveBeenCalledWith("1 item added. flour was already on your list — kept as a separate line.");
+    expect(toast.showToast).toHaveBeenCalledWith("1 item added. flour was already on your list, so it’s on the same line.");
   });
 });

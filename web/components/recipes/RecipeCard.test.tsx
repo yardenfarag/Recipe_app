@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ThemePacks } from "@shared/constants/themes";
+import { forgetMissingCopies } from "@shared/lib/coverSizes";
 import type { Recipe } from "@shared/types/recipe";
 
 import { RecipeCard, SHADE } from "@/components/recipes/RecipeCard";
@@ -122,6 +123,42 @@ describe("RecipeCard", () => {
   });
 });
 
+describe("the photo (PIN-258)", () => {
+  const PHOTO = "https://p.supabase.co/storage/v1/object/public/recipe-thumbnails/web/abc.jpg";
+  const pictured = { ...recipe, image_url: PHOTO };
+  const photos = (container: HTMLElement) => [...container.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+  afterEach(forgetMissingCopies);
+
+  it("is a copy the size of the card, or of the row", () => {
+    const { container, unmount } = wrap(<RecipeCard recipe={pictured} />);
+    expect(photos(container)).toEqual([`${PHOTO}.card.jpg`]);
+    // The blurred shade comes from the same file, so it costs no second download.
+    fireEvent.load(container.querySelector("img")!);
+    expect(photos(container)).toEqual([`${PHOTO}.card.jpg`, `${PHOTO}.card.jpg`]);
+    unmount();
+    expect(photos(wrap(<RecipeCard recipe={pictured} variant="list" />).container)).toEqual([`${PHOTO}.row.jpg`]);
+  });
+
+  it("is the full one where there is no copy, asked for once, and the cookie when that fails too", () => {
+    const { container, unmount } = wrap(<RecipeCard recipe={pictured} />);
+    fireEvent.error(container.querySelector("img")!);
+    expect(photos(container)).toEqual([PHOTO]);
+    unmount();
+    const again = wrap(<RecipeCard recipe={pictured} />).container;
+    expect(photos(again)).toEqual([PHOTO]);
+    fireEvent.error(again.querySelector("img")!);
+    expect(photos(again)).toEqual([]);
+  });
+
+  it("loads first on the first cards, and when it comes near the screen on the others", () => {
+    const { container, unmount } = wrap(<RecipeCard recipe={pictured} priority />);
+    expect(container.querySelector("img")!.getAttribute("loading")).toBe("eager");
+    expect(container.querySelector("img")!.getAttribute("fetchpriority")).toBe("high");
+    unmount();
+    expect(wrap(<RecipeCard recipe={pictured} />).container.querySelector("img")!.getAttribute("loading")).toBe("lazy");
+  });
+});
+
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mix = (over: number[], under: number[], alpha: number) => over.map((v, i) => v * alpha + under[i] * (1 - alpha));
 
@@ -130,7 +167,37 @@ function luminance(rgb: number[]) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-const contrast = (words: number[], under: number[]) => (luminance(words) + 0.05) / (luminance(under) + 0.05);
+const contrast = (words: number[], under: number[]) => {
+  const [dark, light] = [luminance(words), luminance(under)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+describe("a card without a photo (PIN-262)", () => {
+  const colours = () => screen.getByRole("article").className;
+
+  it("is in the theme's own colours, and so is one whose photo can't be loaded", () => {
+    const { unmount } = wrap(<RecipeCard recipe={recipe} />);
+    const plain = colours();
+    expect(plain).toContain("[--c-scrim:var(--c-primary-soft)]");
+    expect(plain).toContain("[--c-on-scrim:var(--c-text)]");
+    unmount();
+
+    const { container } = wrap(<RecipeCard recipe={{ ...recipe, image_url: "https://example.com/gone.jpg" }} />);
+    expect(colours()).not.toContain("--c-primary-soft");
+    fireEvent.error(container.querySelector("img")!);
+    expect(colours()).toBe(plain);
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it.each(Object.values(ThemePacks).flatMap((pack) => (["light", "dark"] as const).map((mode) => [`${pack.id} ${mode}`, pack[mode]] as const)))(
+    "%s: the words, the cookie and the marks read at AA",
+    (_id, colors) => {
+      const soft = channels(colors.primarySoft);
+      for (const words of [colors.text, colors.textSecondary, colors.primaryText]) expect(contrast(channels(words), soft)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(channels(colors.text), channels(colors.surface))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
 
 // A white photo is the worst one for pale words.
 describe("words on the card", () => {

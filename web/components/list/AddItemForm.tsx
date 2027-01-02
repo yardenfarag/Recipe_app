@@ -4,8 +4,8 @@ import { Plus } from "lucide-react";
 import { forwardRef, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { normalizeShoppingName } from "@shared/lib/shoppingListMerge";
-import type { ShoppingListItem } from "@shared/types/shoppingList";
+import { listText } from "@shared/lib/events/eventView";
+import type { ShoppingLine } from "@shared/lib/shopping/lines";
 
 import { Button } from "@/components/ui/Button";
 import { Tile } from "@/components/ui/Tile";
@@ -18,22 +18,20 @@ const fieldClass =
 
 /**
  * Always ready to type into: name, then optionally amount and unit, Enter adds. The fields empty at once and focus
- * stays in the name, so a whole list can be typed in one go. Warns while typing a name that is already listed.
+ * stays in the name, so a whole list can be typed in one go. Says so while typing a name that is already listed.
  */
 export const AddItemForm = forwardRef<
   HTMLInputElement,
-  { items: ShoppingListItem[]; onAdd: (name: string, quantity: number | null, unit: string | null) => Promise<void> }
->(function AddItemForm({ items, onAdd }, nameRef) {
-  const { t } = useTranslation();
+  { linesFor: (name: string) => ShoppingLine[]; onAdd: (name: string, quantity: number | null, unit: string | null) => Promise<void> }
+>(function AddItemForm({ linesFor, onAdd }, nameRef) {
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState("");
   const [quantityText, setQuantityText] = useState("");
   const [unit, setUnit] = useState("");
   const [error, setError] = useState<{ field: "name" | "quantity"; message: string } | null>(null);
 
-  const typingDuplicates = useMemo(() => {
-    const key = normalizeShoppingName(name);
-    return key ? items.filter((item) => normalizeShoppingName(item.name) === key).length : 0;
-  }, [items, name]);
+  /** What it is called on the list, when it's there already. */
+  const listed = useMemo(() => linesFor(name).map((line) => line.name), [linesFor, name]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -62,7 +60,7 @@ export const AddItemForm = forwardRef<
     }
   }
 
-  const describedBy = error ? "add-item-error" : typingDuplicates > 0 ? "add-item-duplicate" : undefined;
+  const describedBy = error ? "add-item-error" : listed.length > 0 ? "add-item-duplicate" : undefined;
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label={t("list.addItemToggle")}>
@@ -129,9 +127,9 @@ export const AddItemForm = forwardRef<
         <p id="add-item-error" role="alert" className="mt-2 px-4 text-sm font-medium text-danger">
           {error.message}
         </p>
-      ) : typingDuplicates > 0 ? (
+      ) : listed.length > 0 ? (
         <p id="add-item-duplicate" aria-live="polite" className="mt-2 px-4 text-sm font-medium text-warning">
-          {t("list.typingDuplicate", { count: typingDuplicates })}
+          {t("list.typingDuplicate", { names: listText(listed, i18n.language) })}
         </p>
       ) : null}
     </form>

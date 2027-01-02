@@ -9,6 +9,7 @@ import { MIN_TOUCH, Radii } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { announce } from '@/lib/a11y';
 import { haptics } from '@/lib/haptics';
+import { useToastClearance } from '@/lib/toastClearance';
 import { hideToast, subscribeToast, type ToastMessage } from '@shared/lib/toast';
 
 /**
@@ -20,6 +21,7 @@ import { hideToast, subscribeToast, type ToastMessage } from '@shared/lib/toast'
 export function ToastHost() {
   const { colors } = useThemePreference();
   const insets = useSafeAreaInsets();
+  const clearance = useToastClearance();
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const progress = useRef(new Animated.Value(0)).current;
 
@@ -58,7 +60,8 @@ export function ToastHost() {
         position: 'absolute',
         start: 16,
         end: 16,
-        bottom: insets.bottom + 32,
+        // Above the recipe page's fixed bar, which reports its height; its top is a fade, so the two don't touch.
+        bottom: Math.max(insets.bottom + 32, clearance),
         alignItems: 'center',
         zIndex: 1000,
       }}

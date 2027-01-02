@@ -16,6 +16,7 @@ type ShoppingListRow = {
   unit: string | null;
   checked: boolean;
   source_recipe_ids: string[] | null;
+  line_group?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -38,6 +39,7 @@ function rowToItem(row: ShoppingListRow): ShoppingListItem {
       row.source_recipe_ids && row.source_recipe_ids.length > 0
         ? row.source_recipe_ids
         : undefined,
+    ...(row.line_group ? { lineGroup: row.line_group } : {}),
     ...(row.user_id ? { addedBy: row.user_id } : {}),
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -72,11 +74,14 @@ export async function fetchShoppingList(): Promise<ShoppingListItem[]> {
  */
 export async function insertShoppingListItems(userId: string, items: ShoppingListItem[]): Promise<ShoppingListItem[]> {
   if (items.length === 0) return [];
+  // The same columns in every row, and this one only when it says something.
+  const grouped = items.some((item) => item.lineGroup);
   const { data, error } = await supabase
     .from('shopping_list_items')
     .insert(
       items.map((item) => ({
         ...itemToRow(item, userId),
+        ...(grouped ? { line_group: item.lineGroup ?? null } : {}),
         id: isUuid(item.id) ? item.id : newId(),
         created_at: item.created_at,
       })),
@@ -87,50 +92,30 @@ export async function insertShoppingListItems(userId: string, items: ShoppingLis
   return ((data as ShoppingListRow[] | null) ?? []).map(rowToItem);
 }
 
-/**
- * Saves an edit. Never sends user_id (who added the line stays as it was), and never sends updated_at: the database
- * stamps its own time, so a phone whose clock is off can't make the edit look stale on a shared list (ADR 034).
- */
-export async function updateShoppingListItem(
-  item: ShoppingListItem,
-): Promise<ShoppingListItem> {
-  const { data, error } = await supabase
-    .from('shopping_list_items')
-    .update({
-      name: item.name,
-      quantity: item.quantity,
-      unit: item.unit,
-      checked: item.checked,
-      source_recipe_ids: item.sourceRecipeIds ?? null,
-    })
-    .eq('id', item.id)
-    .select('*')
-    .single();
-
-  if (error) throw error;
-  return rowToItem(data as ShoppingListRow);
-}
-
-export type ShoppingListFields = Partial<Pick<ShoppingListItem, 'name' | 'quantity' | 'unit' | 'checked'>>;
+export type ShoppingListFields = Partial<Pick<ShoppingListItem, 'name' | 'quantity' | 'unit' | 'checked'>> & {
+  /** Null: back to what the app decides (ADR 057). */
+  lineGroup?: string | null;
+};
 
 /**
- * Saves only the fields that changed, so ticking a line can't write over a name someone else in the household just
- * corrected. Null when the line is gone (another member removed it).
+ * Saves the same fields on every row of a line, in one request, so a line changes whole or not at all. Only the fields
+ * that changed are sent, so ticking can't write over a name someone else in the household just corrected, and never
+ * updated_at: the database stamps its own time, so a phone whose clock is off can't make the edit look stale (ADR
+ * 034). Returns the rows that are still there (another member may have removed some).
  */
-export async function updateShoppingListFields(id: string, fields: ShoppingListFields): Promise<ShoppingListItem | null> {
+export async function updateShoppingListFields(ids: string[], { lineGroup, ...fields }: ShoppingListFields): Promise<ShoppingListItem[]> {
   const { data, error } = await supabase
     .from('shopping_list_items')
-    .update(fields)
-    .eq('id', id)
-    .select('*')
-    .maybeSingle();
+    .update({ ...fields, ...(lineGroup !== undefined ? { line_group: lineGroup } : {}) })
+    .in('id', ids)
+    .select('*');
 
   if (error) throw error;
-  return data ? rowToItem(data as ShoppingListRow) : null;
+  return ((data as ShoppingListRow[] | null) ?? []).map(rowToItem);
 }
 
-export async function deleteShoppingListItem(id: string): Promise<void> {
-  const { error } = await supabase.from('shopping_list_items').delete().eq('id', id);
+export async function deleteShoppingListItems(ids: string[]): Promise<void> {
+  const { error } = await supabase.from('shopping_list_items').delete().in('id', ids);
   if (error) throw error;
 }
 
@@ -157,61 +142,4 @@ export async function clearShoppingList(): Promise<void> {
     .delete()
     .not('id', 'is', null);
   if (error) throw error;
-}
-
-/** True when the merge changed what a line says (not just carried it over). */
-function lineChanged(before: ShoppingListItem, after: ShoppingListItem): boolean {
-  return (
-    before.name !== after.name ||
-    before.quantity !== after.quantity ||
-    before.unit !== after.unit ||
-    before.checked !== after.checked ||
-    (before.sourceRecipeIds ?? []).join('\u0000') !== (after.sourceRecipeIds ?? []).join('\u0000')
-  );
-}
-
-/** PostgREST's answer to `.single()` when the row isn't there (another member deleted it). */
-function isGone(error: unknown): boolean {
-  return (error as { code?: string } | null)?.code === 'PGRST116';
-}
-
-/**
- * Persist a merged list after local merge: update the rows the merge changed, insert the new ones in one request,
- * delete removed rows. Lines the merge only carried over are not written, so a tick another member made meanwhile
- * stays. A changed line someone deleted meanwhile is added again (it holds what was just added).
- */
-export async function syncMergedShoppingList(
-  userId: string,
-  previous: ShoppingListItem[],
-  next: ShoppingListItem[],
-): Promise<ShoppingListItem[]> {
-  const prevById = new Map(previous.map((item) => [item.id, item]));
-  const nextIds = new Set(next.map((item) => item.id));
-
-  for (const prev of previous) {
-    if (!nextIds.has(prev.id)) {
-      await deleteShoppingListItem(prev.id);
-    }
-  }
-
-  const saved = new Map<string, ShoppingListItem>();
-  const toInsert: ShoppingListItem[] = [];
-  for (const item of next) {
-    const before = prevById.get(item.id);
-    if (!before) {
-      toInsert.push(item);
-    } else if (!lineChanged(before, item)) {
-      saved.set(item.id, before);
-    } else {
-      try {
-        saved.set(item.id, await updateShoppingListItem(item));
-      } catch (error) {
-        if (!isGone(error)) throw error;
-        toInsert.push(item);
-      }
-    }
-  }
-  const inserted = await insertShoppingListItems(userId, toInsert);
-  toInsert.forEach((item, index) => saved.set(item.id, inserted[index]));
-  return next.map((item) => saved.get(item.id) ?? item);
 }

@@ -167,7 +167,13 @@ export default function CookingHubScreen() {
         <HomeSearch value={search} onChange={setSearch} placeholder={t('hub.searchPlaceholder')} trackPrefix="hub" />
         <FilterButton count={filterCount} trackId="hub.filter.toggle" onPress={() => setFiltersOpen(true)} />
       </View>
-      <HubChips sort={sort} quick={quick} onPick={pickChip}>
+      <HubChips
+        sort={sort}
+        quick={quick}
+        narrowed={selectedTags.length > 0 || platform !== 'all'}
+        onClearFilters={clearFilters}
+        onPick={pickChip}
+      >
         {treats ? (
           // Not a filter (PIN-243): the treats are in none of the Hub's lists, so it opens their own page.
           <Chip icon="paw-outline" trackId="hub.treats.open" onPress={() => router.push('/hub/treats')}>

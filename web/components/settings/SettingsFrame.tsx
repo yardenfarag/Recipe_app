@@ -1,15 +1,16 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SettingsList, SettingsRail } from "@/components/settings/SettingsMenu";
 import { SettingsProfileProvider } from "@/components/settings/SettingsProfile";
 import { buttonClasses } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { cn } from "@/lib/cn";
 import { settingsSectionFor } from "@/lib/settings/sections";
 import { useWideLayout } from "@/lib/settings/useWideLayout";
 
@@ -34,11 +35,9 @@ function Frame({ children }: { children: ReactNode }) {
   if (wide) {
     return (
       <div className="grid grid-cols-[16rem_minmax(0,1fr)] gap-8 xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-12">
-        {/* Stays in view while the page scrolls. In a window too short for it, it scrolls on its own, without a
-            scrollbar of its own. The small padding keeps a row's focus outline from being cut off. */}
-        <aside className="sticky top-7 -mx-1 max-h-[calc(100dvh-3.5rem)] self-start overflow-y-auto overscroll-contain px-1 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <MenuColumn>
           <SettingsRail current={section?.id ?? "account"} />
-        </aside>
+        </MenuColumn>
         {/* A container, so the page lays itself out by its own width, not the window's. */}
         <div className="@container min-w-0">{children}</div>
       </div>
@@ -66,5 +65,42 @@ function Frame({ children }: { children: ReactNode }) {
       </Link>
       {children}
     </div>
+  );
+}
+
+/**
+ * The menu's column. It stays in view while the page scrolls. In a window too short for it, it scrolls on its own,
+ * without a scrollbar: a fade with an arrow at the bottom says there is more, until the end is reached.
+ */
+function MenuColumn({ children }: { children: ReactNode }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+
+  useEffect(() => {
+    if (!end.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setMore(!entry.isIntersecting), { root: scroller.current });
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <aside className="sticky top-7 -mx-1 flex max-h-[calc(100dvh-3.5rem)] flex-col self-start">
+      {/* The small padding keeps a row's focus outline from being cut off. */}
+      <div ref={scroller} className="scroll-col overscroll-contain px-1 pb-4">
+        {children}
+        <div ref={end} aria-hidden className="h-px" />
+      </div>
+      <div
+        aria-hidden
+        data-testid="settings-menu-more"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 flex h-20 items-end justify-center bg-linear-to-b from-bg/0 to-bg to-70% transition-opacity",
+          !more && "opacity-0",
+        )}
+      >
+        <ChevronDown className="h-5 w-5 text-muted" />
+      </div>
+    </aside>
   );
 }

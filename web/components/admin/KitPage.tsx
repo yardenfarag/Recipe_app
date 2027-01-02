@@ -12,6 +12,7 @@ import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { SnapBarField } from "@/components/snapbar/SnapBarField";
 import { Button } from "@/components/ui/Button";
+import { Checkbox, CheckMark } from "@/components/ui/Checkbox";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -20,6 +21,7 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Stepper } from "@/components/ui/Stepper";
 import { TextField } from "@/components/ui/TextField";
 import { FactTile, PhotoTile, StatTile, Tile, TileBadge, TileLabel } from "@/components/ui/Tile";
+import { cn } from "@/lib/cn";
 
 /** A flat picture standing in for a recipe photo, so the photo tile can be judged without one. */
 const PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -63,6 +65,7 @@ export function KitPage() {
   const [system, setSystem] = useState<"original" | "metric">("original");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [servings, setServings] = useState(4);
+  const [ticked, setTicked] = useState(true);
 
   return (
     <div dir={i18n.dir()} lang={i18n.language} className="flex flex-col gap-8">
@@ -197,13 +200,13 @@ export function KitPage() {
           <Tile className="flex flex-col gap-2.5 p-5">
             <TileLabel>{t("tabs.list")}</TileLabel>
             <label className="flex items-center gap-2.5 text-[15px]">
-              <input type="checkbox" defaultChecked className="h-[18px] w-[18px]" />
-              <span className="text-muted line-through">{t("recipe.ingredients")}</span>
+              <Checkbox checked={ticked} onChange={(event) => setTicked(event.target.checked)} />
+              <span className={cn(ticked && "text-muted line-through")}>{t("recipe.ingredients")}</span>
             </label>
-            <label className="flex items-center gap-2.5 text-[15px]">
-              <input type="checkbox" className="h-[18px] w-[18px]" />
+            <span className="group flex items-center gap-2.5 text-[15px]">
+              <CheckMark checked={false} />
               {t("recipe.instructions")}
-            </label>
+            </span>
           </Tile>
         </div>
         <Tile className="grid grid-cols-2 gap-2.5 p-6 sm:grid-cols-4">

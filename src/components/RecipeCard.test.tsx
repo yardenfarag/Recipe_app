@@ -3,6 +3,7 @@
  * Library v14: render is async.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RecipeCard, SCRIM_UNDER_MARK, SHADE_UNDER_WORDS } from '@/components/RecipeCard';
@@ -40,7 +41,7 @@ vi.mock('expo-linear-gradient', async () => {
 });
 vi.mock('expo-image', async () => {
   const { View } = await import('react-native');
-  const Image = ({ onLoad }: { onLoad?: () => void }) => <View testID="photo" onLayout={onLoad} />;
+  const Image = ({ onLoad, onError }: { onLoad?: () => void; onError?: () => void }) => <View testID="photo" onLayout={onLoad} onTouchEnd={onError} />;
   return { Image: Object.assign(Image, { loadAsync: native.loadAsync, generateThumbhashAsync: native.generateThumbhashAsync }) };
 });
 
@@ -130,6 +131,29 @@ describe('the fade', () => {
     await photoLoads();
     await waitFor(() => expect(native.release).toHaveBeenCalled());
     expect(colours()).toContain(ThemePacks.mist.dark.background);
+  });
+});
+
+describe('a card without a photo (PIN-262)', () => {
+  const soup = { id: 'r3', title: 'Soup', estimated_time_minutes: 20, ingredients: [], instructions: [] } as unknown as Recipe;
+  const light = ThemePacks.mist.light;
+  const colourOf = (text: string) => StyleSheet.flatten(screen.getByText(text, { includeHiddenElements: true }).props.style).color;
+  const fades = () => screen.getAllByTestId('fade', { includeHiddenElements: true }).map((fade) => fade.props.accessibilityHint).join(' ');
+
+  it('is in the theme’s own colours', async () => {
+    await render(<RecipeCard recipe={soup} variant="card" onPress={vi.fn()} />);
+    expect(colourOf('Soup')).toBe(light.text);
+    expect(colourOf('20 min')).toBe(light.textSecondary);
+    expect(fades()).toContain(light.primarySoft);
+  });
+
+  it('is what a photo that can’t be loaded ends up as', async () => {
+    await render(<RecipeCard recipe={{ ...soup, image_url: 'https://example.com/gone.jpg' }} variant="card" onPress={vi.fn()} />);
+    expect(colourOf('Soup')).toBe(ThemePacks.mist.dark.text);
+    await fireEvent(screen.getByTestId('photo', { includeHiddenElements: true }), 'touchEnd');
+    expect(colourOf('Soup')).toBe(light.text);
+    expect(fades()).toContain(light.primarySoft);
+    expect(screen.queryByTestId('photo', { includeHiddenElements: true })).toBeNull();
   });
 });
 

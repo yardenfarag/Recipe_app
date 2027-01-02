@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Eye, Info, Languages, PawPrint, Sparkles, TriangleAlert, Undo2, WandSparkles, Wrench } from "lucide-react";
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AvoidHit } from "@shared/lib/avoidList";
@@ -44,6 +44,7 @@ function Notice({
   children,
   action,
   testId,
+  className,
 }: {
   tone: Tone;
   icon: ReactNode;
@@ -53,9 +54,10 @@ function Notice({
   /** A button that acts on what the notice says ("Make it without these", "Repair recipe"). */
   action?: ReactNode;
   testId?: string;
+  className?: string;
 }) {
   return (
-    <div data-testid={testId} className={cn("flex items-start gap-3 rounded-3xl px-5 py-4", tones[tone].box)}>
+    <div data-testid={testId} className={cn("flex items-start gap-3 rounded-3xl px-5 py-4", tones[tone].box, className)}>
       <span aria-hidden className={cn("mt-0.5 shrink-0 [&>svg]:h-5 [&>svg]:w-5", tones[tone].title)}>
         {icon}
       </span>
@@ -144,8 +146,50 @@ function PetNothingFound({ pets }: { pets: PetKey | "both" }) {
   );
 }
 
+/** "Make it without these", on the allergy warning, or on the foods they don't like when there is no allergy. */
+function makeWithoutButton(actions: RecipeActions | null, t: (key: string) => string, strong: boolean): ReactNode {
+  if (!actions?.canFix) return null;
+  return (
+    <NoticeButton icon={<WandSparkles />} strong={strong} haspopup trackId="recipe.avoid.make_without" onClick={() => actions.open({ kind: "fix" })}>
+      {t("avoid.makeWithout")}
+    </NoticeButton>
+  );
+}
+
 /**
- * What the reader should know before cooking: ingredients from their allergies or dislikes, something in the recipe that
+ * Ingredients from the cook's allergies, right under the title and before any button that starts cooking (PIN-259).
+ * The cook's answers can arrive after the page is drawn: the region around the warning is always there, so a screen
+ * reader says it when it comes in. Empty, it takes up no room (the margin cancels the details tile's gap).
+ */
+export function AllergyWarning({
+  display,
+  avoid,
+  ...region
+}: { display: RecipeDisplay; avoid: AvoidMatches | null } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "children">) {
+  const { t } = useTranslation();
+  const actions = useRecipeActions();
+  const allergies = avoid?.allergies ?? [];
+  return (
+    <div {...region} aria-live="polite" className="empty:-mt-3.5 md:empty:-mt-[18px]">
+      {allergies.length > 0 ? (
+        <Notice
+          testId="allergy-warning"
+          tone="danger"
+          icon={<CircleAlert />}
+          title={t("avoid.bannerAllergyTitle")}
+          action={makeWithoutButton(actions, t, true)}
+          className="rounded-2xl px-4 py-3.5"
+        >
+          <HitList hits={allergies} direction={display.direction} label={(hit) => (hit.allergen ? t(`avoid.allergens.${hit.allergen}`) : hit.item)} />
+          <p className="mt-2 text-xs text-muted">{t("avoid.checkLabels")}</p>
+        </Notice>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * What the reader should know before cooking: ingredients they don't like (their allergies are under the title: AllergyWarning), something in the recipe that
  * looks wrong (PIN-231; "Got it" puts it away on a saved recipe), an import that missed details or was guessed, a remix, and a translation. On a saved recipe each one offers its fix: "Make it without
  * these", Repair, "Revert to original", "Show original language", and "Translate" when the recipe is in another
  * language than the app's (PIN-135). A saved recipe adapted to the cook's kitchen says so under its title instead
@@ -177,19 +221,12 @@ export function RecipeNotices({
   const actions = useRecipeActions();
   const { recipe } = display;
   const checkNotes = recipeNotesIn(recipe, language);
-  const allergies = avoid?.allergies ?? [];
   const dislikes = avoid?.dislikes ?? [];
   const invented = recipeIsInvented(recipe);
   // An Ask Pinch recipe names the sites it was written from (PIN-65); null when it is not one.
   const askedFrom = askSources(recipe);
   const partial = recipe.extraction_status === "partial";
   const adaptedSummary = recipe.kitchen_adapted_summary?.trim();
-  const fixButton =
-    actions?.canFix && (allergies.length > 0 || dislikes.length > 0) ? (
-      <NoticeButton icon={<WandSparkles />} strong={allergies.length > 0} haspopup trackId="recipe.avoid.make_without" onClick={() => actions.open({ kind: "fix" })}>
-        {t("avoid.makeWithout")}
-      </NoticeButton>
-    ) : null;
 
   const notices: ReactNode[] = [];
 
@@ -204,14 +241,6 @@ export function RecipeNotices({
     }
   }
 
-  if (allergies.length > 0) {
-    notices.push(
-      <Notice key="allergies" tone="danger" icon={<CircleAlert />} title={t("avoid.bannerAllergyTitle")} action={fixButton}>
-        <HitList hits={allergies} direction={display.direction} label={(hit) => (hit.allergen ? t(`avoid.allergens.${hit.allergen}`) : hit.item)} />
-        <p className="mt-2 text-xs text-muted">{t("avoid.checkLabels")}</p>
-      </Notice>,
-    );
-  }
   if (dislikes.length > 0) {
     notices.push(
       <Notice
@@ -219,7 +248,7 @@ export function RecipeNotices({
         tone="warning"
         icon={<TriangleAlert />}
         title={t("avoid.bannerDislikeTitle")}
-        action={allergies.length > 0 ? null : fixButton}
+        action={avoid?.allergies.length ? null : makeWithoutButton(actions, t, false)}
       >
         <HitList hits={dislikes} direction={display.direction} label={(hit) => hit.item} />
       </Notice>,

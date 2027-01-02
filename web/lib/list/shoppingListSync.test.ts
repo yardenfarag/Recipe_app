@@ -5,7 +5,6 @@ import type { ShoppingListItem } from "@shared/types/shoppingList";
 const remote = vi.hoisted(() => ({
   fetchShoppingList: vi.fn(),
   insertShoppingListItems: vi.fn(async (_user: string, items: ShoppingListItem[]) => items),
-  syncMergedShoppingList: vi.fn(async (_user: string, _previous: ShoppingListItem[], next: ShoppingListItem[]) => next),
 }));
 vi.mock("@shared/lib/supabase/shoppingList", () => remote);
 
@@ -29,20 +28,14 @@ beforeEach(() => {
 });
 
 describe("addToShoppingList", () => {
-  it("append: keeps a repeated name as its own line and reports it", async () => {
-    remote.fetchShoppingList.mockResolvedValue([line("a", "Milk", 1, "l")]);
-    const result = await addToShoppingList("u1", [{ name: "milk", quantity: 1, unit: "l" }], "append");
-    expect(shoppingListFor("u1").get()).toHaveLength(2);
-    expect(result.alreadyOnList).toEqual(["Milk"]);
-    expect(result.addedCount).toBe(1);
-  });
-
-  it("merge: stacks the same name and unit onto one line, and sends only that line", async () => {
+  it("adds to the list as it is on the server now, sends only what is new, and says what it joined", async () => {
     remote.fetchShoppingList.mockResolvedValue([line("a", "milk", 1, "l"), line("b", "eggs")]);
-    const result = await addToShoppingList("u1", [{ name: "Milk", quantity: 0.5, unit: "l", sourceRecipeId: "r1" }], "merge");
-    expect(result).toMatchObject({ addedCount: 0, mergedCount: 1 });
-    const [, previous, changed] = remote.syncMergedShoppingList.mock.calls[0];
-    expect(previous.map((item) => item.id)).toEqual(["a"]);
-    expect(changed.map((item) => [item.id, item.quantity])).toEqual([["a", 1.5]]);
+    const result = await addToShoppingList("u1", [
+      { name: "Milk", quantity: 0.5, unit: "l", sourceRecipeId: "r1" },
+      { name: "flour", quantity: 200, unit: "g", sourceRecipeId: "r1" },
+    ]);
+    expect(result).toEqual({ joined: [{ name: "milk", rest: ["a"] }], separate: [], addedCount: 1, mergedCount: 1 });
+    expect(remote.insertShoppingListItems.mock.calls[0][1].map((item) => item.name)).toEqual(["Milk", "flour"]);
+    expect(shoppingListFor("u1").get()).toHaveLength(4);
   });
 });

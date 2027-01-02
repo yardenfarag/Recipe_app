@@ -22,6 +22,7 @@ import { Tile } from "@/components/ui/Tile";
 import { captureShareLinkOpened, captureShareSaveTapped } from "@/lib/analytics";
 import { ShareSaveError, useSharedRecipe } from "@/lib/share/useSharedRecipe";
 import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
+import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 
 /** Phones: the save button spans the width and wraps, so a long label (Russian, Arabic) never runs off the side. */
 const PHONE_FULL_WIDTH = "max-sm:h-auto max-sm:min-h-14 max-sm:w-full max-sm:whitespace-normal max-sm:py-2.5";
@@ -43,6 +44,8 @@ export default function SharedRecipePage() {
   const signInHere = useSignInHere();
   const { token } = useParams<{ token: string }>();
   const state = useSharedRecipe(token ?? "");
+  // Read while the recipe loads, so a warning about the cook's allergies is there when the page is drawn.
+  useKitchenProfile();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 

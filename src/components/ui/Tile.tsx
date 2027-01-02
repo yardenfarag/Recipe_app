@@ -5,9 +5,11 @@ import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from
 
 import { Pressable } from '@/components/ui/Pressable';
 import { BADGE_TRACKING_EM } from '@/constants/typography';
+import { useCoverSource } from '@/hooks/useCoverSource';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { recipeImageSource } from '@/lib/recipeImageSource';
+import { coverSource } from '@shared/lib/coverSizes';
 
 import { Text, type TextProps } from './Text';
 import { HAIRLINE, Radii, usePhotoColors, withAlpha } from './tokens';
@@ -221,23 +223,30 @@ export function PhotoTile({
   accessibilityLabel,
 }: PhotoTileProps) {
   const photo = usePhotoColors();
-  const [failedSrc, setFailedSrc] = useState<string | number | null>(null);
-  const showPhoto = src != null && src !== '' && failedSrc !== src;
+  const url = typeof src === 'string' ? src : null;
+  const { source, onError } = useCoverSource(url, 'full', onPhotoError);
+  const [failedFile, setFailedFile] = useState<number | null>(null);
+  const shown = typeof src === 'number' ? (failedFile === src ? null : src) : source;
+  // The card's small copy is on the phone already: it shows at once, and the full photo takes its place.
+  const copy = coverSource(url, 'card', []);
   const radius = TILE_RADIUS[size];
 
   const layers = (
     <>
-      {showPhoto ? (
+      {shown != null ? (
         <Image
-          source={typeof src === 'string' ? recipeImageSource(src) : src}
+          source={typeof shown === 'string' ? recipeImageSource(shown) : shown}
+          placeholder={copy && copy !== url ? { uri: copy } : undefined}
+          placeholderContentFit="cover"
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={300}
-          recyclingKey={typeof src === 'string' ? src : undefined}
+          recyclingKey={url ?? undefined}
           accessible={Boolean(alt)}
           accessibilityLabel={alt}
           onError={() => {
-            setFailedSrc(src);
+            if (typeof src !== 'number') return onError();
+            setFailedFile(src);
             onPhotoError?.();
           }}
         />

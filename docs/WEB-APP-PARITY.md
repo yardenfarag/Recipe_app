@@ -161,6 +161,7 @@ Expo: `src/app/(tabs)/list.tsx`, `useShoppingList`. PIN-134.
 | Check off, edit, remove | 🔄 | Edit in the row; Undo after remove. Keyboard: arrows, E, Delete. |
 | Have at home | ✅ | Adds Undo. |
 | Add by hand, duplicate warning, Combine | ✅ | Form always open. |
+| One line per food, its original lines, Keep separate | ✅ | ADR 057. A dialog, where the phone has a sheet. |
 | Add from recipes | 🔄 | Two steps: pick recipes, then tick ingredients. Staples start unticked instead of being skipped silently. |
 | Clear checked, clear list, with confirmation | 🔄 | In the "…" menu. |
 | Empty, failed to load, refresh failed | ✅ | The empty state opens "From recipes". |

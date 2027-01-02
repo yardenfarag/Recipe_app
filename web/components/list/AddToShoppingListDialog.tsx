@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
 import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
+import { alreadyListedNote } from "@shared/lib/shopping/lineText";
 import { showToast } from "@shared/lib/toast";
 import { translateAppError } from "@shared/lib/translateAppError";
 import type { Ingredient } from "@shared/types/recipe";
@@ -33,8 +34,7 @@ export type AddToShoppingListDialogProps = {
   system: MeasurementSystem;
   unitLanguage: CulinaryUnitLanguage;
   /**
-   * Saves the chosen lines. By default they go on the signed-in person's list as separate lines, as the mobile
-   * recipe page does; the list page passes its own so it updates at once.
+   * Saves the chosen lines. By default they go on the signed-in person's list, as on the mobile recipe page.
    */
   onAdd?: (items: ShoppingListIncomingItem[]) => Promise<AddToListResult>;
 };
@@ -103,9 +103,9 @@ function Picker({
       setError(t("addToList.pickOne"));
       return;
     }
-    const save = onAdd ?? ((items: ShoppingListIncomingItem[]) => (user ? addToShoppingList(user.id, items, "append") : Promise.reject(new Error("signed out"))));
+    const save = onAdd ?? ((items: ShoppingListIncomingItem[]) => (user ? addToShoppingList(user.id, items) : Promise.reject(new Error("signed out"))));
     save(picked).then(
-      (result) => showToast(addedMessage(t, picked.length, result.alreadyOnList)),
+      (result) => showToast(addedMessage(t, picked.length, result)),
       (caught) => showToast(translateAppError(caught, t, "addToList.failed"), "error"),
     );
     onDone();
@@ -143,12 +143,6 @@ function Picker({
 }
 
 /** "3 items added." and, if some were already listed, which. Mobile says the same after adding from a recipe. */
-export function addedMessage(t: TFunction, count: number, alreadyOnList: string[]): string {
-  const added = t("recipe.addedToListBody", { count });
-  if (alreadyOnList.length === 0) return added;
-  const note =
-    alreadyOnList.length === 1
-      ? t("recipe.alreadyOnListNamed", { name: alreadyOnList[0] })
-      : t("recipe.alreadyOnList", { count: alreadyOnList.length });
-  return `${added} ${note}`;
+export function addedMessage(t: TFunction, count: number, result: Pick<AddToListResult, "joined" | "separate">): string {
+  return [t("recipe.addedToListBody", { count }), alreadyListedNote(result, t)].filter(Boolean).join(" ");
 }

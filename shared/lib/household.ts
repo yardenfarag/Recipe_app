@@ -32,6 +32,12 @@ export function memberWhoAdded(
   return member && !member.isMe ? member : null;
 }
 
+/** The same for a line of several rows (ADR 057): only when one other member added all of them. */
+export function memberWhoAddedAll(household: Pick<Household, 'members'> | null | undefined, rows: { addedBy?: string }[]): HouseholdMember | null {
+  const [first] = rows;
+  return first && rows.every((row) => row.addedBy === first.addedBy) ? memberWhoAdded(household, first.addedBy) : null;
+}
+
 /**
  * A first guess at the name the household sees: the account's own name, else the start of the email
  * ("dana.cohen@…" → "Dana"). The person can change it before saving.

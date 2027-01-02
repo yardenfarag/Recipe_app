@@ -472,6 +472,8 @@ export default function HomeScreen() {
       </View>
       <LibraryChips
         favoritesOnly={favoritesOnly}
+        narrowed={quick.length + selectedTags.length > 0}
+        onClearFilters={clearSheet}
         onShowAll={handleShowAll}
         onShowFavorites={handleShowFavorites}
         collections={collections}

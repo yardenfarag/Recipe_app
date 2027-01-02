@@ -1,12 +1,13 @@
 /**
  * The "AI image" mark on a picture Pinch drew. React Native Testing Library v14: render is async.
  */
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { RecipeImage } from '@/components/RecipeImage';
 import { getThemePackColors } from '@shared/constants/themes';
+import { forgetMissingCopies } from '@shared/lib/coverSizes';
 import { initI18n } from '@/i18n/config';
 
 vi.mock('@/hooks/useThemePreference', () => ({
@@ -24,7 +25,10 @@ vi.mock('@expo/vector-icons/Ionicons', async () => {
 
 vi.mock('expo-image', async () => {
   const { View } = await import('react-native');
-  return { Image: (props: { style: unknown }) => <View testID="photo" style={props.style as never} /> };
+  type Props = { style: unknown; source: { uri: string }; onError: () => void };
+  // `onLayout` stands for the photo failing to load.
+  const Image = (props: Props) => <View testID="photo" style={props.style as never} accessibilityHint={props.source.uri} onLayout={props.onError} />;
+  return { Image };
 });
 
 beforeAll(async () => {
@@ -37,6 +41,38 @@ const scaleOf = () => {
   const style = StyleSheet.flatten(photo.props.style) as { transform?: Record<string, number>[] };
   return style.transform?.find((entry) => 'scaleX' in entry)?.scaleX;
 };
+
+describe('which photo it loads (PIN-258)', () => {
+  const PHOTO = 'https://p.supabase.co/storage/v1/object/public/recipe-thumbnails/web/abc.jpg';
+  const photo = () => screen.queryByTestId('photo', { includeHiddenElements: true });
+  const from = () => photo()?.props.accessibilityHint;
+  const fails = () => fireEvent(photo()!, 'layout');
+  afterEach(forgetMissingCopies);
+
+  it('a copy its own size, then the photo itself, then the placeholder', async () => {
+    await render(<RecipeImage uri={PHOTO} variant="compact" size="card" />);
+    expect(from()).toBe(`${PHOTO}.card.jpg`);
+    await fails();
+    expect(from()).toBe(PHOTO);
+    await fails();
+    expect(photo()).toBeNull();
+    expect(screen.getByTestId('icon-restaurant', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('the full photo on top of a page, and without a connection the copy the card left on the phone', async () => {
+    await render(<RecipeImage uri={PHOTO} variant="hero" />);
+    expect(from()).toBe(PHOTO);
+    await fails();
+    expect(from()).toBe(`${PHOTO}.card.jpg`);
+  });
+
+  it('a row copy in a row, and another site’s photo as it is', async () => {
+    const { rerender } = await render(<RecipeImage uri={PHOTO} />);
+    expect(from()).toBe(`${PHOTO}.row.jpg`);
+    await rerender(<RecipeImage uri="https://example.com/soup.jpg" />);
+    expect(from()).toBe('https://example.com/soup.jpg');
+  });
+});
 
 describe('RecipeImage', () => {
   it('marks a drawn picture, says so to screen readers, and shows it whole', async () => {
