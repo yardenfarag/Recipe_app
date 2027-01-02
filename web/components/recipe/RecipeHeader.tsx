@@ -231,10 +231,14 @@ export function RecipeHeader({
           <Link
             href={backHref}
             data-track="recipe.back"
-            className="inline-flex h-11 items-center gap-2 rounded-btn border border-border bg-surface ps-2.5 pe-4 text-[15px] font-semibold text-text transition-colors hover:bg-element"
+            className={cn(
+              "inline-flex h-11 items-center gap-2 rounded-btn border border-border bg-surface ps-2.5 pe-4 text-[15px] font-semibold text-text transition-colors hover:bg-element",
+              // Beside the heart, Share and "…" a phone has room for the arrow only, as on the photo.
+              actions && "max-sm:w-11 max-sm:justify-center max-sm:px-0",
+            )}
           >
             <ChevronLeft aria-hidden className="h-[18px] w-[18px] rtl:rotate-180" />
-            {backLabel}
+            <span className={cn(actions && "max-sm:sr-only")}>{backLabel}</span>
           </Link>
         )}
         <span className="flex-1" />
@@ -243,7 +247,7 @@ export function RecipeHeader({
           <>
             <Button variant="outline" size="sm" className="h-11 rounded-btn text-[15px]" trackId="recipe.share" busy={actions.busy.share} onClick={actions.share}>
               {actions.busy.share ? null : <Share aria-hidden className="h-[18px] w-[18px]" />}
-              {t("recipe.share")}
+              <span className="max-[359px]:sr-only">{t("recipe.share")}</span>
             </Button>
             <RecipeMoreMenu actions={actions} onDelete={onDelete} />
           </>

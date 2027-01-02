@@ -89,8 +89,8 @@ export function YourRecipesSettings() {
       <SettingsPageHeader id="recipes" />
       <div className="flex flex-col gap-4">
         <SettingsCard title={t("settings.cookbook")} hint={t("settings.cookbookHint")}>
-          <Link href="/cookbook" data-track="settings.cookbook" className={buttonClasses({ variant: "outline" })}>
-            <BookOpen aria-hidden className="h-4 w-4 text-primary-text" />
+          <Link href="/cookbook" data-track="settings.cookbook" className={buttonClasses({ variant: "outline", className: "h-auto min-h-12 max-w-full whitespace-normal" })}>
+            <BookOpen aria-hidden className="h-4 w-4 shrink-0 text-primary-text" />
             {t("library.makeCookbook")}
           </Link>
         </SettingsCard>
