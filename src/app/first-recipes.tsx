@@ -257,6 +257,7 @@ function PickTile({
           <RecipeImage
             uri={card.image_url}
             variant="compact"
+            size="card"
             borderRadius={0}
             style={{ width: '100%', height: 120 }}
             aiGenerated={card.image_generated === true}

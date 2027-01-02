@@ -22,6 +22,7 @@ import { usePageTitle } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { recipeChanges } from "@/lib/library/recipeChanges";
 import { useOpenedPhoto } from "@/lib/recipe/openedPhoto";
+import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useRecipe } from "@/lib/recipe/useRecipe";
 
 /**
@@ -33,6 +34,8 @@ export default function RecipePage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const state = useRecipe(id);
+  // Read while the recipe loads, so a warning about the cook's allergies is there when the page is drawn.
+  useKitchenProfile();
   const opened = useOpenedPhoto(id);
   const display = state.status === "ready" ? state.display : null;
 

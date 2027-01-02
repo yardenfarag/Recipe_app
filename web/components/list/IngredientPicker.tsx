@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, Home } from "lucide-react";
+import { Home } from "lucide-react";
 import { Fragment, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
+import { CheckMark } from "@/components/ui/Checkbox";
 import { Chip } from "@/components/ui/Chip";
 import { TileLabel } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
@@ -103,15 +104,7 @@ function Section({
                 onClick={() => onToggle(choice.key)}
                 className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-2 text-start transition-colors hover:bg-element"
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition-colors",
-                    on ? "border-primary bg-primary text-on-primary" : "border-muted/60",
-                  )}
-                >
-                  {on ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} /> : null}
-                </span>
+                <CheckMark checked={on} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-medium text-text [overflow-wrap:anywhere]">{choice.name}</span>
                   {staple ? <span className="block text-xs text-muted">{t("addToList.inPantry")}</span> : null}

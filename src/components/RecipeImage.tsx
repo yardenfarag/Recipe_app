@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { usePhotoColors, withAlpha } from '@/components/ui/tokens';
+import { useCoverSource } from '@/hooks/useCoverSource';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { recipeImageSource } from '@/lib/recipeImageSource';
+import type { CoverSize } from '@shared/lib/coverSizes';
 import { photoZoom } from '@shared/lib/photoZoom';
 
 type RecipeImageProps = {
@@ -28,8 +29,10 @@ type RecipeImageProps = {
   ratio?: number;
   /** Where the sparkle mark goes. Default: the bottom corner at the reading end. */
   markCorner?: 'bottom-end' | 'top-start';
-  /** The picture is on the screen. */
-  onLoad?: () => void;
+  /** Which copy of the photo to load (PIN-258). Default: a row's, or the full photo for a hero. */
+  size?: CoverSize;
+  /** The picture is on the screen, loaded from `source`: a small copy, or the photo itself. */
+  onLoad?: (source: string) => void;
 };
 
 const VARIANT_DEFAULT_RADIUS = {
@@ -50,12 +53,13 @@ export function RecipeImage({
   whole = false,
   ratio = variant === 'hero' ? 16 / 9 : 1,
   markCorner = 'bottom-end',
+  size = variant === 'hero' ? 'full' : 'row',
   onLoad,
 }: RecipeImageProps) {
   const { colors } = useThemePreference();
   const photo = usePhotoColors();
   const { t } = useTranslation();
-  const [failed, setFailed] = useState(false);
+  const { source, onError } = useCoverSource(uri, size);
   const scale = aiGenerated || whole ? 1 : photoZoom(uri, ratio);
   // The mark is the only thing that says the picture was drawn, so a screen reader hears it even
   // where the picture itself is decorative.
@@ -67,11 +71,7 @@ export function RecipeImage({
     : { accessible: false, importantForAccessibility: 'no-hide-descendants' as const };
   const small = variant !== 'hero';
 
-  useEffect(() => {
-    setFailed(false);
-  }, [uri]);
-
-  if (failed) {
+  if (!source) {
     return (
       <View
         {...a11yProps}
@@ -108,14 +108,14 @@ export function RecipeImage({
       ]}
     >
       <Image
-        source={recipeImageSource(uri)}
+        source={recipeImageSource(source)}
         style={[styles.image, { transform: [{ scaleX: scale }, { scaleY: scale }] }]}
         contentFit="cover"
         contentPosition="center"
         transition={200}
         recyclingKey={uri}
-        onLoad={onLoad}
-        onError={() => setFailed(true)}
+        onLoad={() => onLoad?.(source)}
+        onError={onError}
       />
       {aiGenerated ? (
         <View

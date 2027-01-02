@@ -159,7 +159,7 @@ export function RecipePicker({
           )}
         </div>
       ) : (
-        <ul className="-mx-2 grid gap-1 xl:grid-cols-2 xl:gap-x-3" aria-label={t("cookbook.pickStepTitle")}>
+        <ul className="-mx-2 grid grid-cols-1 gap-1 xl:grid-cols-2 xl:gap-x-3" aria-label={t("cookbook.pickStepTitle")}>
           {shown.map((recipe) => (
             <PickerRow
               key={recipe.id}
