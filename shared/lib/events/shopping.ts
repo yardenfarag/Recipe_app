@@ -126,14 +126,13 @@ export function eventShopping(
 
   const lines = [...drafts].map(([key, draft]): ShoppingLine => {
     const amounts = addUp(draft.rows, draft.own);
-    const [onlyRecipe] = draft.recipeIds.size === 1 ? draft.recipeIds : [null];
+    const recipeIds = [...draft.recipeIds].filter((id) => id !== null);
     const item = (amount: IngredientAmount | null): ShoppingListIncomingItem => ({
       name: draft.name,
       quantity: amount?.quantity ?? null,
       unit: amount?.unit.trim() || null,
-      ...(onlyRecipe ? { sourceRecipeId: onlyRecipe } : {}),
+      ...(recipeIds.length === 1 ? { sourceRecipeId: recipeIds[0] } : recipeIds.length > 1 ? { sourceRecipeIds: recipeIds } : {}),
     });
-    // The aisle words are English and singular.
     const aisles = [draft.own, sameFood(draft.own), draft.name].map(shoppingAisleForName);
     return {
       key,

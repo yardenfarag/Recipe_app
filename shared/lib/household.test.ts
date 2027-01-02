@@ -6,6 +6,7 @@ import {
   isShared,
   memberInitial,
   memberWhoAdded,
+  memberWhoAddedAll,
   otherMembers,
   suggestDisplayName,
 } from './household';
@@ -44,6 +45,12 @@ describe('memberWhoAdded', () => {
     expect(memberWhoAdded(h, 'me')).toBeNull();
     expect(memberWhoAdded(h, 'gone')).toBeNull();
     expect(memberWhoAdded(household([member('me', true)]), 'me')).toBeNull();
+  });
+
+  it('names someone for a line of several rows only when they added all of it', () => {
+    expect(memberWhoAddedAll(h, [{ addedBy: 'omer' }, { addedBy: 'omer' }])?.userId).toBe('omer');
+    expect(memberWhoAddedAll(h, [{ addedBy: 'omer' }, { addedBy: 'me' }])).toBeNull();
+    expect(memberWhoAddedAll(h, [])).toBeNull();
   });
 });
 

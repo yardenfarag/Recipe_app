@@ -2,13 +2,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 
+import { shoppingLines, type ShoppingLine } from "@shared/lib/shopping/lines";
 import type { ShoppingListItem } from "@shared/types/shoppingList";
 
 import { ShoppingItemRow, type ShoppingItemRowProps } from "@/components/list/ShoppingItemRow";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import i18n from "@/lib/i18n";
 
-const milk: ShoppingListItem = {
+const row: ShoppingListItem = {
   id: "m1",
   name: "milk",
   quantity: 2,
@@ -17,17 +18,19 @@ const milk: ShoppingListItem = {
   created_at: "2026-11-01T00:00:00.000Z",
   updated_at: "2026-11-01T00:00:00.000Z",
 };
+const lineOf = (...items: ShoppingListItem[]): ShoppingLine => shoppingLines(items, { language: "en" })[0];
+const milk = lineOf(row);
 
 function renderRow(overrides: Partial<ShoppingItemRowProps> = {}) {
   const props: ShoppingItemRowProps = {
-    item: milk,
+    line: milk,
     language: "en",
-    duplicateCount: 0,
     onToggle: vi.fn(),
     onSave: vi.fn(),
     onRemove: vi.fn(),
     onKeepAtHome: vi.fn(),
     onCombine: vi.fn(),
+    onOriginals: vi.fn(),
     onMove: vi.fn(),
     checkboxRef: vi.fn(),
     ...overrides,
@@ -105,12 +108,13 @@ describe("ShoppingItemRow", () => {
     expect(props.onSave).not.toHaveBeenCalled();
   });
 
-  it("offers to combine when the name is listed more than once, and to keep it at home", () => {
-    const props = renderRow({ duplicateCount: 2 });
+  it("offers to combine with a line that may be the same thing, and to keep it at home", () => {
+    const line = { ...milk, alike: ["m2"] };
+    const props = renderRow({ line });
     fireEvent.click(screen.getByRole("button", { name: "Also listed · 2" }));
-    expect(props.onCombine).toHaveBeenCalledWith(milk);
+    expect(props.onCombine).toHaveBeenCalledWith(line);
     fireEvent.click(screen.getByRole("button", { name: /Keep milk in the pantry/ }));
-    expect(props.onKeepAtHome).toHaveBeenCalledWith(milk);
+    expect(props.onKeepAtHome).toHaveBeenCalledWith(line);
   });
 
   it("has the same actions in the menu a phone shows instead of the buttons", async () => {
@@ -131,8 +135,26 @@ describe("ShoppingItemRow", () => {
   });
 
   it("a checked item is shown as checked and has no 'have at home' button", () => {
-    renderRow({ item: { ...milk, checked: true } });
+    renderRow({ line: lineOf({ ...row, checked: true }) });
     expect(screen.getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByRole("button", { name: /Keep milk in the pantry/ })).toBeNull();
+  });
+
+  it("says how many recipes a line came from, and opens them", () => {
+    const line = lineOf({ ...row, name: "milk, cold", sourceRecipeIds: ["r1"] }, { ...row, id: "m2", sourceRecipeIds: ["r2"] });
+    const props = renderRow({ line });
+    expect(screen.getByRole("checkbox").getAttribute("aria-label")).toBe("milk, 4 cups, From 2 recipes");
+    fireEvent.click(screen.getByRole("button", { name: "milk: From 2 recipes" }));
+    expect(props.onOriginals).toHaveBeenCalledWith(line);
+  });
+
+  it("shows the original name of a shortened one on request, and doesn't save the short one over it", async () => {
+    const line = lineOf({ ...row, name: "milk, cold", sourceRecipeIds: ["r1"] });
+    const props = renderRow({ line });
+    fireEvent.click(screen.getByRole("button", { name: "Original name" }));
+    expect(props.onOriginals).toHaveBeenCalledWith(line);
+    fireEvent.click(screen.getByRole("button", { name: "Edit milk" }));
+    fireEvent.submit(screen.getByRole("textbox", { name: "Item name" }).closest("form")!);
+    await vi.waitFor(() => expect(props.onSave).toHaveBeenCalledWith(line, {}));
   });
 });

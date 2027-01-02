@@ -161,6 +161,7 @@ import {
 import { ExtractedRecipe } from '@/lib/supabase/extractRecipe';
 import { createRecipeShare } from '@shared/lib/supabase/recipeShare';
 import { REPAIR_ERROR_KEYS, serverErrorText, SHARE_ERROR_KEYS } from '@shared/lib/serverErrors';
+import { alreadyListedNote } from '@shared/lib/shopping/lineText';
 import { showToast } from '@shared/lib/toast';
 import { repairRecipe, repairRequestKey, settleRepairRecipe } from '@/lib/supabase/repairRecipe';
 import type { RepairedRecipePayload } from '@/lib/supabase/repairRecipe';
@@ -2650,16 +2651,10 @@ export function RecipeView({
               unit: converted.unit,
             };
           });
-          const { alreadyOnList, saved } = addFromRecipe(normalized, recipeId);
-          const note =
-            alreadyOnList.length === 0
-              ? null
-              : alreadyOnList.length === 1
-                ? t('recipe.alreadyOnListNamed', { name: alreadyOnList[0] })
-                : t('recipe.alreadyOnList', { count: alreadyOnList.length });
-          const added = t('recipe.addedToListBody', { count: selected.length });
+          const { saved, ...listed } = addFromRecipe(normalized, recipeId);
+          const message = [t('recipe.addedToListBody', { count: selected.length }), alreadyListedNote(listed, t)].filter(Boolean).join(' ');
           saved.then(
-            () => showToast(note ? `${added} ${note}` : added),
+            () => showToast(message),
             (err) => toastSaveFailed(err, t, t('addToList.failed')),
           );
         }}

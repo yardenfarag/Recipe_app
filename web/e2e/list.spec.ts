@@ -92,20 +92,76 @@ test("keyboard: '/' jumps to the add field, Enter adds, Space checks off a run o
   await expect.poll(async () => (await readShoppingList()).filter((row) => row.checked).map((row) => row.name).sort()).toEqual(["garlic", "milk", "onion"]);
 });
 
-test("adding a name already listed warns, and can combine them into one line", async ({ page }) => {
+test("adding a food already listed makes one line; Keep separate takes it apart, and lasts", async ({ page }) => {
   await openList(page);
   await addField(page).fill("Milk");
-  await expect(page.getByText(/Already on your list · 1 line/)).toBeVisible();
+  await expect(page.getByText("Already on your list: milk")).toBeVisible();
   await page.getByRole("textbox", { name: "Quantity" }).fill("2");
   await page.getByRole("textbox", { name: "Unit (optional)" }).fill("l");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "already on your list" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Also listed · 2" })).toHaveCount(2);
+  await expect(page.getByRole("status").filter({ hasText: "already on your list, so it’s on the same line" })).toBeVisible();
+  await expect(item(page, /^milk, 3 L/i)).toHaveCount(1);
+  await expect(page.getByText("3 left · 0 checked")).toBeVisible();
 
-  await page.getByRole("button", { name: "Combine into one line" }).click();
-  await expect(item(page, /^milk|^Milk/)).toHaveCount(1);
-  await expect(item(page, /^milk|^Milk/)).toHaveAccessibleName("milk, 3 L");
-  await expect.poll(async () => (await readShoppingList()).filter((row) => row.name.toLowerCase() === "milk").map((row) => row.quantity)).toEqual([3]);
+  // One tick is for the whole line, and the next one is a fresh line.
+  await item(page, /^milk/i).click();
+  await expect.poll(async () => (await readShoppingList()).filter((row) => row.checked).map((row) => row.name).sort()).toEqual(["Milk", "milk"]);
+  await item(page, /^milk/i).click();
+
+  await page.getByRole("button", { name: /^milk: 2 lines in one/i }).click();
+  const originals = page.getByRole("dialog", { name: /^milk$/i });
+  await expect(originals.getByRole("listitem")).toHaveCount(2);
+  await originals.getByRole("button", { name: "Keep separate" }).click();
+  await expect(item(page, /^milk/i)).toHaveCount(2);
+  await expect.poll(async () => (await readShoppingList()).filter((row) => row.line_group === "separate")).toHaveLength(2);
+
+  // After opening the app again, and with the same food from somewhere else.
+  await addListItems([{ name: "milk", quantity: 5, unit: "l" }]);
+  await page.reload();
+  await expect(item(page, /^milk/i)).toHaveCount(3);
+
+  // "Combine" puts them together again.
+  await page.getByRole("button", { name: "Also listed · 3" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Combine" }).click();
+  await expect(item(page, /^milk, 8 L/i)).toHaveCount(1);
+});
+
+test("several recipes: one line a food, each kind and each food apart, in the app's language", async ({ page }) => {
+  const row = (name: string, quantity = 1, unit = "") => ({ name, quantity, unit });
+  const [soup, pasta] = await resetLibrary([
+    {
+      title: "Soup",
+      ingredients: [row("Salt, for taste", 1, "to taste"), row("onion, diced", 2), row("coconut milk", 400, "ml")],
+      translations: {
+        he: { title: "מרק", ingredients: [row("מלח, לפי הטעם", 1, "to taste"), row("בצל, קצוץ", 2), row("חלב קוקוס", 400, "ml")], instructions: [{ step: 1, text: "מבשלים." }] },
+      },
+    },
+    { title: "Pasta", ingredients: [row("fine sea salt", 1, "tsp"), row("onion", 200, "g"), row("red onion", 1), row("milk", 1, "l")] },
+  ]);
+  await openList(page, [
+    { name: "Salt, for taste", quantity: 1, unit: "to taste", source_recipe_ids: [soup] },
+    { name: "onion, diced", quantity: 2, source_recipe_ids: [soup] },
+    { name: "coconut milk", quantity: 400, unit: "ml", source_recipe_ids: [soup] },
+    { name: "fine sea salt", quantity: 1, unit: "tsp", source_recipe_ids: [pasta] },
+    { name: "onion", quantity: 200, unit: "g", source_recipe_ids: [pasta] },
+    { name: "red onion", quantity: 1, source_recipe_ids: [pasta] },
+    { name: "milk", quantity: 1, unit: "l", source_recipe_ids: [pasta] },
+  ]);
+  const labels = () => page.locator("#main [data-list-item]").evaluateAll((rows) => rows.map((element) => element.getAttribute("aria-label")));
+  await expect.poll(labels).toEqual([
+    "onion, 2 + 200 g, From 2 recipes, Also listed · 2",
+    "red onion, 1, Also listed · 2",
+    "milk, 1 L",
+    "coconut milk, 400 ml",
+    "fine sea salt, 1 tsp, From 2 recipes",
+  ]);
+
+  await writeAccountPrefs({ locale: "he" });
+  await page.reload();
+  await expect(item(page, /^חלב קוקוס/)).toBeVisible();
+  // No translation saved for this one yet.
+  await expect(item(page, /^milk/)).toBeVisible();
+  await writeAccountPrefs({ locale: "en" });
 });
 
 test("edit in place, delete, and undo the delete", async ({ page }) => {
@@ -161,9 +217,9 @@ test("from recipes: pick recipes, then their ingredients; kept-at-home ones star
 
   await expect(item(page, "flour")).toBeVisible();
   await expect(item(page, "salt")).toHaveCount(0);
-  // Milk stacked onto the line already there.
-  await expect(item(page, "milk")).toHaveAccessibleName("milk, 2 L");
-  await expect.poll(async () => (await readShoppingList()).map((row) => row.name).sort()).toEqual(["flour", "milk"]);
+  // Milk went on the line already there.
+  await expect(item(page, "milk")).toHaveAccessibleName("milk, 2 L, 2 lines in one");
+  await expect.poll(async () => (await readShoppingList()).map((row) => row.name).sort()).toEqual(["flour", "milk", "milk"]);
 });
 
 test("clear checked and clear the whole list, each after asking", async ({ page }) => {
@@ -216,7 +272,7 @@ test.describe("phone", () => {
   const LONG = "chickpeas, drained, rinsed and patted very dry with kitchen paper";
 
   test("a long name gets the width: three lines at most, and no word broken on the smallest phone", async ({ page }) => {
-    await openList(page, [{ name: LONG, quantity: 400, unit: "g" }, { name: "onion" }, { name: "onion", quantity: 2 }]);
+    await openList(page, [{ name: LONG, quantity: 400, unit: "g" }, { name: "onion" }, { name: "red onion", quantity: 2 }]);
     // How many lines the name takes, and which of its words are split over two.
     const layout = (name: string) =>
       item(page, new RegExp(`^${name}`))

@@ -67,7 +67,7 @@ const h = vi.hoisted(() => {
     user: { id: 'user-1' } as { id: string } | null,
     library: [] as unknown[],
     tag: vi.fn(async () => undefined),
-    addFromRecipe: vi.fn(() => ({ alreadyOnList: [] as string[], saved: Promise.resolve() })),
+    addFromRecipe: vi.fn(() => ({ added: [], joined: [] as { name: string; rest: string[] }[], separate: [] as string[], newLines: 1, saved: Promise.resolve() })),
     showToast: vi.fn(),
     hold: vi.fn(),
     remixReady: vi.fn(),
@@ -575,7 +575,7 @@ describe('RecipeView: adding to the shopping list', () => {
 
   it('says so when they could not be saved', async () => {
     await open({ translated: false });
-    h.addFromRecipe.mockReturnValueOnce({ alreadyOnList: [], saved: Promise.reject(new Error('no')) });
+    h.addFromRecipe.mockReturnValueOnce({ added: [], joined: [], separate: [], newLines: 1, saved: Promise.reject(new Error('no')) });
     await doing(() => h.seen.AddToShoppingListModal.onConfirm([{ name: 'salt', quantity: 1, unit: 'tsp' }]));
 
     expect(h.showToast).toHaveBeenCalledWith(expect.stringContaining('addToList.failed'), 'error');

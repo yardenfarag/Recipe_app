@@ -78,6 +78,7 @@ function sanitizeStoredItem(value: unknown): ShoppingListItem | null {
   const sourceRecipeIds = Array.isArray(value.sourceRecipeIds)
     ? value.sourceRecipeIds.filter((id): id is string => typeof id === 'string' && id.trim() !== '')
     : undefined;
+  const lineGroup = readString(value.lineGroup);
 
   return {
     id,
@@ -86,6 +87,7 @@ function sanitizeStoredItem(value: unknown): ShoppingListItem | null {
     unit,
     checked: value.checked === true,
     sourceRecipeIds: sourceRecipeIds && sourceRecipeIds.length > 0 ? sourceRecipeIds : undefined,
+    ...(lineGroup ? { lineGroup } : {}),
     created_at,
     updated_at,
   };

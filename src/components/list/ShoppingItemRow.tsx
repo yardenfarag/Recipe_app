@@ -11,36 +11,39 @@ import { useThemePreference } from '@/hooks/useThemePreference';
 import { CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
 import { haptics } from '@/lib/haptics';
 import type { memberWhoAdded } from '@shared/lib/household';
-import type { ShoppingListItem } from '@shared/types/shoppingList';
+import type { ShoppingLine } from '@shared/lib/shopping/lines';
+import { originsText } from '@shared/lib/shopping/lineText';
 
 /**
- * One line on the list (PIN-256). Tap it to tick it off. Everything else (have at home, edit, remove) is behind the
+ * One line on the list (PIN-256), which may stand for several rows (ADR 057). Tap it to tick it off. Everything else (have at home, edit, remove) is behind the
  * one "more" button, also on a long press, so the name gets the width and is never cut short. Small lines about the
- * item (the amount, "also listed") go under the name.
+ * item (the amount, "From 3 recipes", "also listed") go under the name.
  */
 export function ShoppingItemRow({
-  item,
+  line,
   amount,
-  duplicateCount,
   addedBy,
   onToggle,
   onMore,
   onCombine,
+  onOriginals,
 }: {
-  item: ShoppingListItem;
+  line: ShoppingLine;
   amount: string | null;
-  /** How many lines share this name. Above 1 shows the "also listed" badge, which offers to combine them. */
-  duplicateCount: number;
   /** Someone else in the household who put this on the list. */
   addedBy: ReturnType<typeof memberWhoAdded>;
   onToggle: () => void;
   onMore: () => void;
+  /** From the "also listed" badge, on a line that may be the same thing as another (line.alike). */
   onCombine: () => void;
+  /** Opens the lines this one is made of. */
+  onOriginals: () => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
   const [pressed, setPressed] = useState(false);
-  const duplicateText = duplicateCount > 1 ? t('list.alsoListed', { count: duplicateCount }) : null;
+  const duplicateText = line.alike.length > 0 ? t('list.alsoListed', { count: line.alike.length + 1 }) : null;
+  const origins = originsText(line, t);
   const addedByText = addedBy ? t('household.addedBy', { name: addedBy.displayName }) : null;
 
   return (
@@ -55,14 +58,16 @@ export function ShoppingItemRow({
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: item.checked }}
-        accessibilityLabel={[item.name, amount, addedByText, duplicateText].filter(Boolean).join(', ')}
+        accessibilityState={{ checked: line.checked }}
+        accessibilityLabel={[line.name, amount, origins, addedByText, duplicateText].filter(Boolean).join(', ')}
         accessibilityActions={[
           { name: 'longpress', label: t('a11y.moreOptions') },
-          ...(duplicateText ? [{ name: 'combine', label: t('list.combineDuplicates') }] : []),
+          ...(origins ? [{ name: 'originals', label: origins }] : []),
+          ...(duplicateText ? [{ name: 'combine', label: t('list.combineOneLine') }] : []),
         ]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === 'longpress') onMore();
+          else if (event.nativeEvent.actionName === 'originals') onOriginals();
           else if (event.nativeEvent.actionName === 'combine') onCombine();
         }}
         style={{
@@ -78,16 +83,16 @@ export function ShoppingItemRow({
           backgroundColor: pressed ? colors.backgroundElement : 'transparent',
         }}
       >
-        <CheckSquare checked={item.checked} />
+        <CheckSquare checked={line.checked} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text
               variant="bodySmall"
               weight="semibold"
-              tone={item.checked ? 'muted' : 'default'}
-              style={[{ flexShrink: 1 }, item.checked ? { textDecorationLine: 'line-through' } : null]}
+              tone={line.checked ? 'muted' : 'default'}
+              style={[{ flexShrink: 1 }, line.checked ? { textDecorationLine: 'line-through' } : null]}
             >
-              {item.name}
+              {line.name}
             </Text>
             {addedBy && addedByText ? (
               <View accessibilityLabel={addedByText} accessibilityRole="image">
@@ -99,6 +104,19 @@ export function ShoppingItemRow({
             <Text variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
               {amount}
             </Text>
+          ) : null}
+          {origins ? (
+            <Pressable
+              trackId="shopping_list.item.originals"
+              onPress={onOriginals}
+              hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+              accessibilityRole="button"
+              style={{ alignSelf: 'flex-start', marginTop: 2 }}
+            >
+              <Text variant="caption" weight="semibold" tone="muted" style={{ textDecorationLine: 'underline' }}>
+                {origins}
+              </Text>
+            </Pressable>
           ) : null}
           {duplicateText ? (
             <Pressable
@@ -132,7 +150,7 @@ export function ShoppingItemRow({
         trackId="shopping_list.item.more"
         icon="ellipsis-horizontal"
         iconSize={20}
-        label={t('list.itemMoreLabel', { name: item.name })}
+        label={t('list.itemMoreLabel', { name: line.name })}
         onPress={onMore}
       />
     </View>
