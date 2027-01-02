@@ -35,6 +35,8 @@ export function createShoppingListStore(place: ShoppingListPlace) {
   const userId = 'userId' in place ? place.userId : null;
   const device = 'device' in place ? place.device : null;
   let loaded = false;
+  /** Lines the server wouldn't let go of (offline, say): Undo has nothing to put back there. */
+  const notRemoved = new Set<string>();
 
   async function refresh(): Promise<void> {
     await store.read(async () => {
@@ -46,7 +48,7 @@ export function createShoppingListStore(place: ShoppingListPlace) {
 
   async function change<Saved>(
     edit: Edit,
-    onServer: { save: () => Promise<Saved>; settle?: (items: Items, saved: Saved) => Items; lane?: string },
+    onServer: { save: () => Promise<Saved>; settle?: (items: Items, saved: Saved, without: Items) => Items; lane?: string },
   ): Promise<void> {
     const apply: Edit = (items) => sortShoppingListItems(edit(items));
     if (device) {
@@ -60,7 +62,7 @@ export function createShoppingListStore(place: ShoppingListPlace) {
         apply,
         save: onServer.save,
         lane: onServer.lane,
-        settle: settle && ((items, saved) => sortShoppingListItems(settle(items, saved))),
+        settle: settle && ((items, saved, without) => sortShoppingListItems(settle(items, saved, without))),
       });
     } catch (err) {
       // It may have half happened. Without a connection there is nothing to ask.
@@ -153,12 +155,29 @@ export function createShoppingListStore(place: ShoppingListPlace) {
     },
 
     async removeItem(id: string): Promise<void> {
-      await change((items) => items.filter((item) => item.id !== id), { lane: id, save: () => deleteShoppingListItem(id) });
+      notRemoved.delete(id);
+      await change((items) => items.filter((item) => item.id !== id), {
+        lane: id,
+        save: () =>
+          deleteShoppingListItem(id).catch((err: unknown) => {
+            notRemoved.add(id);
+            throw err;
+          }),
+      });
     },
 
-    /** Puts a removed line back where it was (Undo). */
+    /**
+     * Puts a removed line back where it was (Undo). Waits for the removal. If that failed, the line never left the
+     * server, so there is nothing to send and nothing that can fail: Undo works offline too.
+     */
     async restoreItem(item: ShoppingListItem): Promise<void> {
-      await insert([{ ...item, updated_at: new Date().toISOString() }]);
+      const back = { ...item, updated_at: new Date().toISOString() };
+      const put = (items: Items, lines: Items) => [...items.filter((other) => other.id !== item.id), ...lines];
+      await change((items) => put(items, [back]), {
+        lane: item.id,
+        save: async () => (notRemoved.delete(item.id) ? null : insertShoppingListItems(userId!, [back])),
+        settle: (items, saved, without) => (saved ? put(items, saved) : without),
+      });
     },
 
     async clearChecked(): Promise<void> {

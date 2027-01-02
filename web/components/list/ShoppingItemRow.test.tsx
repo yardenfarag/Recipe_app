@@ -113,6 +113,23 @@ describe("ShoppingItemRow", () => {
     expect(props.onKeepAtHome).toHaveBeenCalledWith(milk);
   });
 
+  it("has the same actions in the menu a phone shows instead of the buttons", async () => {
+    const props = renderRow();
+    const open = async () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "More for milk" }), { key: "Enter" });
+      await screen.findByRole("menu");
+    };
+    await open();
+    fireEvent.click(screen.getByRole("menuitem", { name: /^I keep this/ }));
+    expect(props.onKeepAtHome).toHaveBeenCalledWith(milk);
+    await open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    expect(props.onRemove).toHaveBeenCalledWith(milk);
+    await open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(screen.getByRole("textbox", { name: "Item name" })).toBeDefined();
+  });
+
   it("a checked item is shown as checked and has no 'have at home' button", () => {
     renderRow({ item: { ...milk, checked: true } });
     expect(screen.getByRole("checkbox").getAttribute("aria-checked")).toBe("true");

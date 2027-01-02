@@ -27,19 +27,23 @@ export type RecipeMenuItem = {
 /**
  * The recipe's "more" menu (PIN-177): a sheet from the bottom of the screen with the actions that don't have a
  * button of their own on the page (edit, collections, tags, the cook note, repair, revert, the original language,
- * discard). Choosing one closes the sheet first, then runs it, so a dialog it opens can present on iOS.
+ * discard). Choosing one closes the sheet first, then runs it, so a dialog it opens can present on iOS. The shopping
+ * list's rows use it too (PIN-256).
  */
 export function RecipeMoreMenu({
   visible,
   title,
   items,
   onClose,
+  trackId = 'recipe.more',
 }: {
   visible: boolean;
-  /** The recipe's name, at the top of the sheet. */
+  /** What the actions are for (the recipe's name), at the top of the sheet. */
   title: string;
   items: RecipeMenuItem[];
   onClose: () => void;
+  /** Tap-log id prefix; logs `<trackId>.cancel`. */
+  trackId?: string;
 }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
@@ -55,7 +59,7 @@ export function RecipeMoreMenu({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable
-        trackId="recipe.more.backdrop"
+        trackId={`${trackId}.backdrop`}
         onPress={onClose}
         accessible={false}
         style={{
@@ -66,7 +70,7 @@ export function RecipeMoreMenu({
         }}
       >
         <Pressable
-          trackId="recipe.more.panel"
+          trackId={`${trackId}.panel`}
           onPress={(event) => event.stopPropagation?.()}
           accessible={false}
           accessibilityViewIsModal
@@ -128,7 +132,7 @@ export function RecipeMoreMenu({
           <Button
             variant="outline"
             fullWidth
-            trackId="recipe.more.cancel"
+            trackId={`${trackId}.cancel`}
             onPress={onClose}
             style={{ marginTop: 8 }}
           >
