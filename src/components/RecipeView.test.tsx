@@ -40,7 +40,7 @@ const h = vi.hoisted(() => {
     standIn,
     kitchen: {
       diets: [] as string[],
-      allergies: [],
+      allergies: [] as string[],
       otherAllergies: [],
       dislikes: [] as string[],
       alwaysSwap: [],
@@ -61,6 +61,9 @@ const h = vi.hoisted(() => {
     /** Notices by test id, and every line of text drawn so far. */
     notices: {} as Record<string, Record<string, any>>,
     texts: new Set<string>(),
+    /** Notices (by test id), buttons and the photo, in the order they were drawn: the order a screen reader takes. */
+    drawn: [] as string[],
+    video: { mode: 'none' } as Record<string, any>,
     user: { id: 'user-1' } as { id: string } | null,
     library: [] as unknown[],
     tag: vi.fn(async () => undefined),
@@ -141,7 +144,10 @@ vi.mock('@/components/recipe/RecipeMoreMenu', () => ({ RecipeMoreMenu: h.standIn
 // A notice's buttons are in `actions`: draw them, so "Make it without these" can be pressed.
 vi.mock('@/components/recipe/RecipeNotice', () => ({
   RecipeNotice: (props: Record<string, any>) => {
-    if (props.testID) h.notices[props.testID] = props;
+    if (props.testID) {
+      h.notices[props.testID] = props;
+      h.drawn.push(props.testID);
+    }
     return [props.actions ?? null, props.children ?? null];
   },
 }));
@@ -162,6 +168,7 @@ vi.mock('@/components/recipe/SnapReveal', async () => {
 vi.mock('@/components/ui/Button', () => ({
   Button: (props: Record<string, any>) => {
     h.buttons[props.trackId] = props.onPress;
+    h.drawn.push(props.trackId);
     return null;
   },
 }));
@@ -241,7 +248,7 @@ vi.mock('@/lib/recipeChanges', () => ({ recipeChangesFor: () => ({ tag: h.tag })
 vi.mock('@/lib/network', () => ({ isOffline: () => false }));
 vi.mock('@/lib/recipeVideo', () => ({
   getRecipePlatformLabel: () => '',
-  getRecipeVideoInfo: () => ({ mode: 'none' }),
+  getRecipeVideoInfo: () => h.video,
 }));
 vi.mock('expo-linking', () => ({ openURL: vi.fn() }));
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }));
@@ -377,7 +384,10 @@ beforeEach(() => {
   h.showToast.mockClear();
   h.remixReady.mockClear();
   saved = [];
+  h.kitchen.allergies = [];
   h.kitchen.dislikes = [];
+  h.drawn = [];
+  h.video = { mode: 'none' };
   h.kitchen.diets = [];
   h.kitchen.defaultServings = undefined;
   h.kitchen.pets = undefined;
@@ -1371,6 +1381,50 @@ describe('RecipeView: a treat for a pet (PIN-243)', () => {
     await openTreat(treat);
     await doing(() => h.seen.CookedNoteModal.onSave('less cream'));
     expect(h.askConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('RecipeView: the allergy warning (PIN-259)', () => {
+  const noodles = {
+    ...english,
+    image_url: 'https://x/noodles.jpg',
+    original_url: 'https://www.youtube.com/watch?v=1',
+    ingredients: [{ name: 'peanut butter', quantity: 100, unit: 'g' }, { name: 'cream', quantity: 100, unit: 'ml' }],
+  } as unknown as Recipe;
+  const openNoodles = async (recipe = noodles, props: Props = {}) => {
+    h.video = { mode: 'embed', platform: 'youtube' };
+    await render(<RecipeView recipe={recipe} recipeId="r1" onContentChange={vi.fn()} onCookedChange={vi.fn()} {...props} />);
+    await act(async () => {});
+  };
+  const before = (first: string, second: string) => {
+    expect(h.drawn).toContain(first);
+    expect(h.drawn).toContain(second);
+    expect(h.drawn.indexOf(first)).toBeLessThan(h.drawn.indexOf(second));
+  };
+
+  it.each([['with a photo', noodles], ['without one', { ...noodles, image_url: null } as unknown as Recipe]])(
+    'comes before every button that starts cooking, %s',
+    async (_name, recipe) => {
+      h.kitchen.allergies = ['peanuts'];
+      h.kitchen.dislikes = ['cream'];
+      await openNoodles(recipe);
+      expect(h.notices['allergy-warning']).toMatchObject({ title: 'avoid.bannerAllergyTitle', accessibilityLiveRegion: 'polite' });
+      // The video's button leaves the photo, which is above the warning.
+      expect(h.seen.RecipeHero.cookAlong).toBeNull();
+      for (const button of ['recipe.cook_mode.open', 'recipe.video.play', 'recipe.cooked.toggle']) before('allergy-warning', button);
+      // What they don't like stays further down, without a second "Make it without these".
+      before('recipe.cook_mode.open', 'dislike-note');
+      expect(h.notices['dislike-note'].actions).toBeUndefined();
+    },
+  );
+
+  it('leaves the video on the photo when there is nothing to warn about, and foods they do not like keep the fix', async () => {
+    h.kitchen.dislikes = ['cream'];
+    await openNoodles();
+    expect(h.notices['allergy-warning']).toBeUndefined();
+    expect(h.seen.RecipeHero.cookAlong).not.toBeNull();
+    expect(h.drawn).not.toContain('recipe.video.play');
+    expect(h.notices['dislike-note'].actions).toBeDefined();
   });
 });
 
