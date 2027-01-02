@@ -111,7 +111,7 @@ export function RecipeView({
   const recipeActions = useRecipeActions();
   const reveal = useRevealAttributes();
   const tabsId = useId();
-  const { profile, known } = useKitchenProfile();
+  const { profile, known, failed: kitchenFailed, retry: retryKitchen } = useKitchenProfile();
   // It opens at the cook's usual count. One they pick here is remembered per recipe; an unsaved recipe has its own id or
   // key, so this works for it too.
   const opensAt = startingServings(display.recipe, profile?.defaultServings);
@@ -122,6 +122,8 @@ export function RecipeView({
   const treat = isPetTreat(display.recipe);
   const names = useMemo(() => display.ingredients.map((ingredient) => ingredient.name), [display.ingredients]);
   const avoid = useMemo(() => (profile && !treat ? findAvoidMatches(names, profile) : null), [names, profile, treat]);
+  // Their allergies couldn't be read, so nothing was checked: say so where the warning would be (PIN-266).
+  const unchecked = kitchenFailed && !treat && names.length > 0;
   const pets = useMemo(() => petWarning(names, profile?.pets), [names, profile?.pets]);
   // Nothing bad for their pets was found. A treat for a pet has its own note.
   const petsClear = treat
@@ -248,6 +250,7 @@ export function RecipeView({
         display={display}
         servings={choices.servings}
         avoid={avoid}
+        onCheckAgain={unchecked ? retryKitchen : undefined}
         onToggleFavorite={onToggleFavorite}
         back={back}
         cook={{ video, playerOpen, playerId: PLAYER_ID, onTogglePlayer: cookAlong.toggle, onCookMode: openCookMode, hasStepTimes }}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -121,6 +121,28 @@ describe("RecipeHeader", () => {
     expect(heart.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(heart);
     expect(toggle).toHaveBeenCalledOnce();
+  });
+});
+
+describe("allergies that couldn't be read (PIN-266)", () => {
+  it("says the recipe wasn't checked, before the facts, and checks again", async () => {
+    let answer: (read: boolean) => void = () => undefined;
+    const again = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    wrap(<RecipeHeader display={displayOf()} servings={2} onCheckAgain={again} />);
+    const notice = screen.getByTestId("allergy-unchecked");
+    expect(notice.textContent).toContain("Couldn’t check this recipe for your allergies");
+    expect(notice.closest("[aria-live=polite]")?.previousElementSibling?.tagName).toBe("H1");
+    const button = within(notice).getByRole("button", { name: "Try again" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(again).toHaveBeenCalledOnce();
+    await act(async () => answer(false));
+    expect(screen.getByTestId("allergy-unchecked")).toBeDefined();
+  });
+
+  it("says nothing when they were read", () => {
+    wrap(<RecipeHeader display={displayOf()} servings={2} />);
+    expect(screen.queryByTestId("allergy-unchecked")).toBeNull();
   });
 });
 

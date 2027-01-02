@@ -118,6 +118,25 @@ test("answers that arrive after the recipe bring the warning in, in a region a s
   await expectWarningFirst(page, 4);
 });
 
+test("allergies that can't be read: the recipe says it wasn't checked, and Try again brings the warning", async ({ page }) => {
+  const [id] = await resetLibrary([{ ...NOODLES, image_url: picture }]);
+  await signIn(page);
+  let down = true;
+  await page.route("**/rest/v1/profiles*", (route) =>
+    down && route.request().method() === "GET" && route.request().url().includes("kitchen") ? route.abort() : route.fallback(),
+  );
+  await page.goto(`/app/recipe/${id}`);
+  const unchecked = page.getByTestId("allergy-unchecked");
+  await expect(unchecked).toBeVisible();
+  await expect(warning(page)).toHaveCount(0);
+  const notice = await box(unchecked);
+  for (const button of await cookingButtons(page).all()) expect((await box(button)).y).toBeGreaterThanOrEqual(notice.y + notice.height);
+  down = false;
+  await unchecked.getByRole("button", { name: "Try again" }).click();
+  await expect(unchecked).toHaveCount(0);
+  await expectWarningFirst(page, 4);
+});
+
 test.describe("a finger", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

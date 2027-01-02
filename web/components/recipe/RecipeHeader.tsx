@@ -128,6 +128,7 @@ export function RecipeHeader({
   display,
   servings,
   avoid = null,
+  onCheckAgain,
   onToggleFavorite,
   back,
   cook,
@@ -141,6 +142,8 @@ export function RecipeHeader({
   servings: number;
   /** What in it the cook can't or won't eat; null while that loads, and for a guest. */
   avoid?: AvoidMatches | null;
+  /** Given when their allergies couldn't be read, so the recipe wasn't checked: reads them again. */
+  onCheckAgain?: () => Promise<boolean>;
   /** The heart. Leave out for a recipe that isn't saved (a Snap preview, a Hub recipe). */
   onToggleFavorite?: () => void;
   /** Where the back link goes. Defaults to the Library; null hides it. */
@@ -195,7 +198,7 @@ export function RecipeHeader({
   // The phone layout with the photo at the very top and the buttons on it.
   const overPhoto = immersive && hasPicture;
   // No button that starts cooking comes before the allergy warning, and the photo does.
-  const videoOnPhoto = hasPicture && !avoid?.allergies.length;
+  const videoOnPhoto = hasPicture && !avoid?.allergies.length && !onCheckAgain;
 
   const source = recipeSource(recipe);
   const origin = recipeOriginChip(recipe);
@@ -374,7 +377,7 @@ export function RecipeHeader({
             {title}
           </h1>
 
-          <AllergyWarning {...reveal(SNAP_REVEAL.title)} display={display} avoid={avoid} />
+          <AllergyWarning {...reveal(SNAP_REVEAL.title)} display={display} avoid={avoid} onCheckAgain={onCheckAgain} />
           {madeYours}
           {actions && cooked ? <CookHistory recipe={recipe} photoUrl={actions.cookPhoto.url} onEditNote={() => actions.open({ kind: "note" })} /> : null}
 
