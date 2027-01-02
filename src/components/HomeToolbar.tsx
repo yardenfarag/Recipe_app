@@ -221,12 +221,27 @@ function CollectionChip({
   );
 }
 
+/** In the chip row while filters leave out recipes and no chip stands for them: one tap back to everything (PIN-262). */
+function ClearFiltersChip({ onPress, trackId }: { onPress: () => void; trackId: string }) {
+  const { t } = useTranslation();
+  const { colors } = useThemePreference();
+  return (
+    <Chip icon="close" trackId={trackId} onPress={onPress} style={{ borderColor: colors.primaryText }}>
+      {t('library.clearFilters')}
+    </Chip>
+  );
+}
+
 /**
  * The one row of chips over the Library (PIN-226): All, Favorites, then the cook's collections, where exactly one is
  * on, and a button to make a collection. The chosen collection is managed from the "…" beside it, or by holding it.
+ *
+ * `narrowed` says that filters or tags leave some recipes out: All isn't lit then, and a tap on it clears them.
  */
 export function LibraryChips({
   favoritesOnly,
+  narrowed,
+  onClearFilters,
   onShowAll,
   onShowFavorites,
   collections,
@@ -236,6 +251,8 @@ export function LibraryChips({
   onCreateCollection,
 }: {
   favoritesOnly: boolean;
+  narrowed: boolean;
+  onClearFilters: () => void;
   onShowAll: () => void;
   onShowFavorites: () => void;
   collections: { id: string; name: string }[];
@@ -249,9 +266,17 @@ export function LibraryChips({
   const selected = collections.find((collection) => collection.id === selectedCollectionId);
   return (
     <ChipRow label={t('home.chipsLibrary')}>
-      <Chip selected={!favoritesOnly && !selected} trackId="library.filter.all" onPress={onShowAll}>
+      <Chip
+        selected={!favoritesOnly && !selected && !narrowed}
+        trackId="library.filter.all"
+        onPress={() => {
+          onShowAll();
+          if (narrowed) onClearFilters();
+        }}
+      >
         {t('library.allCollections')}
       </Chip>
+      {narrowed ? <ClearFiltersChip trackId="library.chips.clear_filters" onPress={onClearFilters} /> : null}
       <Chip
         selected={favoritesOnly}
         trackId="library.favorites.toggle"
@@ -296,15 +321,22 @@ export function LibraryChips({
   );
 }
 
-/** The one row of chips over the Hub (PIN-226): Popular, New, Quick, Vegetarian. One tap sets the sort and filters. */
+/**
+ * The one row of chips over the Hub (PIN-226): Popular, New, Quick, Vegetarian. One tap sets the sort and filters.
+ * `narrowed` says that a tag or a source also leaves recipes out. No chip stands for those, so one to clear them shows.
+ */
 export function HubChips({
   sort,
   quick,
+  narrowed,
+  onClearFilters,
   onPick,
   children,
 }: {
   sort: HubSort;
   quick: HubQuickFilter[];
+  narrowed: boolean;
+  onClearFilters: () => void;
   onPick: (chip: HubChip) => void;
   /** After the filters: a chip that opens a page of its own. */
   children?: ReactNode;
@@ -313,6 +345,9 @@ export function HubChips({
   const current = hubChipOf({ sort, quick });
   return (
     <ChipRow label={t('home.chipsHub')}>
+      {narrowed || (quick.length > 0 && !current) ? (
+        <ClearFiltersChip trackId="hub.chips.clear_filters" onPress={onClearFilters} />
+      ) : null}
       {HUB_CHIPS.map((chip) => (
         <Chip key={chip} selected={chip === current} trackId={`hub.chip.${chip}`} onPress={() => onPick(chip)}>
           {t(`home.chip.${chip}`)}

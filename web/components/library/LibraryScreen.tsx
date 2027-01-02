@@ -399,6 +399,8 @@ export function LibraryScreen() {
         <div className="mt-3 md:mt-5">
           <LibraryChips
             favoritesOnly={favoritesOnly}
+            narrowed={quick.length + selectedTags.length > 0}
+            onClearFilters={clearPanel}
             onShowAll={() => {
               setFavoritesOnly(false);
               setSelectedCollectionId(null);

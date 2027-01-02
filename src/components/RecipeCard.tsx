@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -10,7 +10,7 @@ import { RecipeImage } from '@/components/RecipeImage';
 import { IconButton } from '@/components/ui/IconButton';
 import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
-import { HAIRLINE, KitIcon, MIN_TOUCH, usePhotoColors, withAlpha, type IconName } from '@/components/ui/tokens';
+import { HAIRLINE, KitIcon, MIN_TOUCH, usePhotoColors, withAlpha, type IconName, type PhotoColors } from '@/components/ui/tokens';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
 import { CHROME_MAX_FONT_SCALE } from '@/lib/a11y';
@@ -67,6 +67,8 @@ const FADE = 88;
  * pack's scrim. Small marks may sit at the top of the photo: the sparkle on a picture Pinch drew, so it is never taken
  * for a real one, and foods the cook avoids. A recipe the cook made their own says "Your version", in words only: the
  * sparkle means a picture Pinch drew. A treat for a pet says for which (PIN-243), so it is never taken for dinner.
+ *
+ * A card without a photo, or whose photo can't be loaded, is a soft tile in the theme's own colours instead (PIN-262).
  */
 export const RecipeCard = memo(function RecipeCard({
   recipe,
@@ -84,7 +86,7 @@ export const RecipeCard = memo(function RecipeCard({
 }: RecipeCardProps) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
-  const photo = usePhotoColors();
+  const overPhoto = usePhotoColors();
   const type = useTypography();
   const isFavorite = recipe.is_favorite === true;
   const card = variant === 'card';
@@ -100,7 +102,22 @@ export const RecipeCard = memo(function RecipeCard({
   const treat = petTreatLabel(recipe, t);
   const own = !treat && isOwnVersion(recipe) ? t('madeYours.yourVersion') : null;
 
-  const cover = recipeCover(recipe);
+  // A photo that can't be loaded is the same as none.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const found = recipeCover(recipe);
+  const cover = found.url && found.url === failedUrl ? { ...found, url: undefined, generated: false } : found;
+  const photo: PhotoColors = cover.url
+    ? overPhoto
+    : {
+        scrim: colors.primarySoft,
+        onScrim: colors.text,
+        onScrimMuted: colors.textSecondary,
+        scrimPrimary: colors.primaryText,
+        onScrimPrimary: colors.surface,
+      };
+  /** Behind a mark or a button at the top of the card. */
+  const markGround = cover.url ? withAlpha(photo.scrim, SCRIM_UNDER_MARK) : colors.surface;
+
   // Remembered by address, so a changed photo waits for its own load.
   const [loaded, setLoaded] = useState<{ url: string; source: string } | null>(null);
   const shade = usePhotoShade(card ? cover.url : undefined, loaded && loaded.url === cover.url ? loaded.source : null) ?? photo.scrim;
@@ -113,6 +130,7 @@ export const RecipeCard = memo(function RecipeCard({
       ratio={card ? CARD.ratio / CARD.photo : 1}
       markCorner={card ? 'top-start' : undefined}
       aiGenerated={cover.generated}
+      failedContent={<PhotoFailed onShown={() => setFailedUrl(cover.url ?? null)} />}
       borderRadius={card ? 0 : 16}
       onLoad={card ? (source) => cover.url && setLoaded({ url: cover.url, source }) : undefined}
       style={card ? styles.photo : { width: ROW.photo, height: ROW.photo }}
@@ -134,7 +152,7 @@ export const RecipeCard = memo(function RecipeCard({
   const name = (
     <Text
       numberOfLines={2}
-      tone={card ? 'onScrim' : undefined}
+      color={card ? photo.onScrim : undefined}
       // The card can't grow with its words.
       maxFontSizeMultiplier={card ? CHROME_MAX_FONT_SCALE : undefined}
       style={{
@@ -155,6 +173,7 @@ export const RecipeCard = memo(function RecipeCard({
         label={t(isFavorite ? 'a11y.removeRecipeFromFavorites' : 'a11y.addRecipeToFavorites', { name: title })}
         selected={isFavorite}
         bare
+        iconColor={photo.onScrim}
         trackId={`${trackId}.favorite`}
         onPress={onToggleFavorite}
       />
@@ -180,6 +199,8 @@ export const RecipeCard = memo(function RecipeCard({
       }
       filled={save.saved}
       big={!card}
+      iconColor={photo.onScrim}
+      ground={markGround}
       trackId={save.saved ? `${trackId}.open_saved` : `${trackId}.save`}
       onPress={!save.saved ? save.onSave : savedId && onOpenSaved ? () => onOpenSaved(savedId) : undefined}
     />
@@ -211,7 +232,11 @@ export const RecipeCard = memo(function RecipeCard({
   const entering = animateEnter ? FadeInDown.delay(Math.min(index * 60, 360)).springify() : undefined;
 
   if (card) {
-    const marks = treat ? <OwnMark label={treat} /> : flag ? <AvoidFlagChip flag={flag} /> : own ? <OwnMark label={own} /> : null;
+    const marks = flag && !treat ? (
+      <AvoidFlagChip flag={flag} />
+    ) : (treat ?? own) ? (
+      <OwnMark label={(treat ?? own)!} color={photo.onScrim} ground={markGround} />
+    ) : null;
     const corner = heart ?? saveButton;
     return (
       <Animated.View entering={entering} style={styles.card}>
@@ -244,7 +269,7 @@ export const RecipeCard = memo(function RecipeCard({
                       {time ? (
                         <Text
                           numberOfLines={1}
-                          tone="onScrimMuted"
+                          color={photo.onScrimMuted}
                           maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
                           style={{ ...type.font('body', 'medium'), fontSize: 13, lineHeight: 18 }}
                         >
@@ -308,6 +333,14 @@ export const SCRIM_UNDER_MARK = 0.66;
 
 type Stops = [string, string, ...string[]];
 
+/** In place of a photo that can't be loaded: tells the card, which then draws itself as one without a photo. */
+function PhotoFailed({ onShown }: { onShown: () => void }) {
+  // Before it is painted, so the card never shows half of each look.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(onShown, []);
+  return null;
+}
+
 /** Sinks a little while its content is pressed. Still when the phone asks for reduced motion. */
 function PressScale({ children }: { children: (pressProps: { onPressIn: () => void; onPressOut: () => void }) => ReactNode }) {
   const still = useReducedMotion();
@@ -320,8 +353,7 @@ function PressScale({ children }: { children: (pressProps: { onPressIn: () => vo
 }
 
 /** "Your version" on the photo: adapted, remixed or edited since it was saved. Or which pet a treat is for. The card's label reads it out. */
-function OwnMark({ label }: { label: string }) {
-  const photo = usePhotoColors();
+function OwnMark({ label, color, ground }: { label: string; color: string; ground: string }) {
   const type = useTypography();
   return (
     <View
@@ -333,10 +365,10 @@ function OwnMark({ label }: { label: string }) {
         borderRadius: 999,
         paddingHorizontal: 8,
         paddingVertical: 2,
-        backgroundColor: withAlpha(photo.scrim, SCRIM_UNDER_MARK),
+        backgroundColor: ground,
       }}
     >
-      <Text numberOfLines={1} tone="onScrim" style={{ ...type.font('body', 'semibold'), fontSize: 12, lineHeight: 16 }}>
+      <Text numberOfLines={1} color={color} style={{ ...type.font('body', 'semibold'), fontSize: 12, lineHeight: 16 }}>
         {label}
       </Text>
     </View>
@@ -353,6 +385,8 @@ function PhotoButton({
   filled = false,
   bare = false,
   big = false,
+  iconColor,
+  ground,
 }: {
   icon: IconName;
   label: string;
@@ -363,9 +397,11 @@ function PhotoButton({
   bare?: boolean;
   /** In a row, beside the words: the whole 44 pt is the button. */
   big?: boolean;
+  iconColor: string;
+  /** The circle behind the icon, when it isn't `filled`, `bare` or `big`. */
+  ground?: string;
 }) {
   const { colors } = useThemePreference();
-  const photo = usePhotoColors();
   const size = big ? MIN_TOUCH : 34;
   return (
     <Pressable
@@ -390,11 +426,11 @@ function PhotoButton({
                 ? colors.backgroundElement
                 : bare
                   ? undefined
-                  : withAlpha(photo.scrim, SCRIM_UNDER_MARK),
+                  : ground,
           },
         ]}
       >
-        <KitIcon icon={icon} size={bare ? 23 : 20} color={filled ? colors.onPrimary : big ? colors.primaryText : photo.onScrim} />
+        <KitIcon icon={icon} size={bare ? 23 : 20} color={filled ? colors.onPrimary : big ? colors.primaryText : iconColor} />
       </View>
     </Pressable>
   );

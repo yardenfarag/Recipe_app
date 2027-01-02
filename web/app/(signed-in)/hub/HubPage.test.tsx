@@ -113,7 +113,8 @@ describe("Hub page", () => {
   it("with filters that fit nothing, offers to clear them", () => {
     hub = { ...base(), platform: "tiktok" };
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    // The first is in the chips, which keep the search; this one clears that too.
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!);
     expect(hub.clearFilters).toHaveBeenCalled();
   });
 

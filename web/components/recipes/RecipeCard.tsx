@@ -62,6 +62,13 @@ const CARD = { ratio: 0.7, photo: 0.88 } as const;
  */
 export const SHADE = { tint: 0.84, underWords: 0.86 } as const;
 
+/**
+ * A card without a photo is a soft tile in the theme's own colours (PIN-262). Everything on a card is drawn in the
+ * on-photo colours, so this points those at the theme's: the words, the buttons and the shade follow together, also at
+ * the moment a photo turns out not to load. themes.test.ts checks these pairs on `primarySoft`.
+ */
+const NO_PHOTO = "[--c-scrim:var(--c-primary-soft)] [--c-on-scrim:var(--c-text)] [--c-on-scrim-muted:var(--c-text-secondary)] [--c-scrim-primary:var(--c-primary-text)]";
+
 /** In pixels from the top of the fade, which is 88 px, so the words read however many lines they take. */
 const FADE = `linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.1) 26px, rgb(0 0 0 / 0.36) 49px, rgb(0 0 0 / 0.66) 70px, rgb(0 0 0 / ${SHADE.underWords}) 88px, #000 112px)`;
 
@@ -91,6 +98,8 @@ function PhotoShade({ url }: { url: string | null }) {
  * image", so a drawn picture is never taken for a real one; foods the cook avoids (the Hub); and "Your version", on a
  * saved recipe that was adapted, remixed or edited. A treat for a pet (PIN-243) says for which instead, so it is never
  * taken for dinner.
+ *
+ * Without a photo, or when it can't be loaded, the card takes the theme's own colours (NO_PHOTO).
  */
 function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, save, href, trackId = "library.recipe", flag, priority = false }: RecipeCardProps) {
   const { t } = useTranslation();
@@ -159,7 +168,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
       <span
         className={cn(
           list ? "grid h-11 w-11 place-items-center rounded-btn" : round,
-          saved ? "bg-primary text-on-primary" : list ? "bg-element text-primary-text" : "bg-scrim/70",
+          saved ? "bg-primary text-on-primary" : list ? "bg-element text-primary-text" : hasPicture ? "bg-scrim/70" : "bg-surface",
         )}
       >
         <Icon aria-hidden className="h-5 w-5" strokeWidth={saved ? 2.8 : 2.4} />
@@ -240,7 +249,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
       data-testid={treat ? "pet-treat" : "own-version"}
       className={cn(
         "w-fit max-w-full truncate text-xs leading-tight font-semibold",
-        list ? "text-primary-text" : "rounded-full bg-scrim/70 px-2 py-1 text-on-scrim",
+        list ? "text-primary-text" : cn("rounded-full px-2 py-1 text-on-scrim", hasPicture ? "bg-scrim/70" : "bg-surface"),
       )}
     >
       {treat ?? t("madeYours.yourVersion")}
@@ -288,6 +297,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
         style={{ aspectRatio: CARD.ratio }}
         className={cn(
           "group relative isolate flex flex-col justify-end overflow-hidden rounded-[26px] bg-scrim text-on-scrim",
+          hasPicture ? undefined : NO_PHOTO,
           "outline-primary has-[h3_a:focus-visible]:outline-3 has-[h3_a:focus-visible]:outline-offset-2",
           isOpened ? undefined : "[content-visibility:auto] [contain-intrinsic-size:auto_260px]",
         )}

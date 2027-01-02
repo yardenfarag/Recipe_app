@@ -126,22 +126,24 @@ export function ShoppingListSkeleton() {
 }
 
 /** The meal plan: the whole week in columns (`week`, wide screens), or day by day. */
-export function PlanSkeleton({ view }: { view: "week" | "days" }) {
+export function PlanSkeleton({ view, columns }: { view: "week" | "days"; columns: string }) {
   if (view === "week") {
     return (
-      <SkeletonGroup className="grid grid-cols-[5.5rem_repeat(7,minmax(0,1fr))] gap-2.5">
-        {times(4 * 8).map((index) => {
-          const firstColumn = index % 8 === 0;
-          if (index === 0) return <div key={index} />;
-          if (index < 8) return <Skeleton key={index} className="h-12" />;
-          return firstColumn ? (
-            <div key={index} className="flex items-center">
-              <Skeleton className="h-4 w-16 rounded-lg" />
-            </div>
-          ) : (
-            <Skeleton key={index} className="h-44 rounded-card" />
-          );
-        })}
+      <SkeletonGroup>
+        <div className="grid gap-2.5" style={{ gridTemplateColumns: columns }}>
+          {times(4 * 8).map((index) => {
+            const firstColumn = index % 8 === 0;
+            if (index === 0) return <div key={index} />;
+            if (index < 8) return <Skeleton key={index} className="h-12" />;
+            return firstColumn ? (
+              <div key={index} className="flex items-center">
+                <Skeleton className="h-4 w-16 rounded-lg" />
+              </div>
+            ) : (
+              <Skeleton key={index} className="h-44 rounded-card" />
+            );
+          })}
+        </div>
       </SkeletonGroup>
     );
   }

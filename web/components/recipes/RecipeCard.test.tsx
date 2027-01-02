@@ -167,7 +167,37 @@ function luminance(rgb: number[]) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-const contrast = (words: number[], under: number[]) => (luminance(words) + 0.05) / (luminance(under) + 0.05);
+const contrast = (words: number[], under: number[]) => {
+  const [dark, light] = [luminance(words), luminance(under)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+describe("a card without a photo (PIN-262)", () => {
+  const colours = () => screen.getByRole("article").className;
+
+  it("is in the theme's own colours, and so is one whose photo can't be loaded", () => {
+    const { unmount } = wrap(<RecipeCard recipe={recipe} />);
+    const plain = colours();
+    expect(plain).toContain("[--c-scrim:var(--c-primary-soft)]");
+    expect(plain).toContain("[--c-on-scrim:var(--c-text)]");
+    unmount();
+
+    const { container } = wrap(<RecipeCard recipe={{ ...recipe, image_url: "https://example.com/gone.jpg" }} />);
+    expect(colours()).not.toContain("--c-primary-soft");
+    fireEvent.error(container.querySelector("img")!);
+    expect(colours()).toBe(plain);
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it.each(Object.values(ThemePacks).flatMap((pack) => (["light", "dark"] as const).map((mode) => [`${pack.id} ${mode}`, pack[mode]] as const)))(
+    "%s: the words, the cookie and the marks read at AA",
+    (_id, colors) => {
+      const soft = channels(colors.primarySoft);
+      for (const words of [colors.text, colors.textSecondary, colors.primaryText]) expect(contrast(channels(words), soft)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(channels(colors.text), channels(colors.surface))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
 
 // A white photo is the worst one for pale words.
 describe("words on the card", () => {
