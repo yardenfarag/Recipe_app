@@ -150,7 +150,15 @@ function HubScreen() {
       </HomeTop>
 
       <div className="mt-3 md:mt-5">
-        <HubChips sort={sort} quick={quick} onPick={hub.pickChip}>{treats ? <TreatsLink /> : null}</HubChips>
+        <HubChips
+          sort={sort}
+          quick={quick}
+          narrowed={selectedTags.length > 0 || platform !== "all"}
+          onClearFilters={hub.clearPanel}
+          onPick={hub.pickChip}
+        >
+          {treats ? <TreatsLink /> : null}
+        </HubChips>
       </div>
 
       <div className="mt-4 flex items-start gap-6 md:mt-5">

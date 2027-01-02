@@ -12,7 +12,7 @@ const wrap = (ui: React.ReactNode) => render(<I18nextProvider i18n={i18n}>{ui}</
 
 function Chips() {
   const [state, setState] = useState<HubChipState>({ sort: "popular", quick: [] });
-  return <HubChips {...state} onPick={(chip) => setState(hubChipState(chip))} />;
+  return <HubChips {...state} narrowed={false} onClearFilters={vi.fn()} onPick={(chip) => setState(hubChipState(chip))} />;
 }
 
 function Search() {
@@ -33,12 +33,34 @@ describe("HubChips", () => {
 
   it("can end with the way to the treats, a link and not one more filter (PIN-243)", () => {
     wrap(
-      <HubChips sort="popular" quick={[]} onPick={vi.fn()}>
+      <HubChips sort="popular" quick={[]} narrowed={false} onClearFilters={vi.fn()} onPick={vi.fn()}>
         <TreatsLink />
       </HubChips>,
     );
     expect(screen.getByRole("link", { name: "Treats for dogs and cats" }).getAttribute("href")).toBe("/hub/treats");
     expect(screen.getAllByRole("button")).toHaveLength(4);
+  });
+});
+
+describe("HubChips, when filters no chip stands for are on (PIN-262)", () => {
+  const chips = (props: Partial<React.ComponentProps<typeof HubChips>>) =>
+    wrap(<HubChips sort="popular" quick={[]} narrowed={false} onClearFilters={vi.fn()} onPick={vi.fn()} {...props} />);
+  const clear = () => screen.queryByRole("button", { name: "Clear filters" });
+
+  it("offers to clear a tag, a source or a mix, and leaves the keyboard in the row", () => {
+    const onClearFilters = vi.fn();
+    const { unmount } = chips({ narrowed: true, onClearFilters });
+    fireEvent.click(clear()!);
+    expect(onClearFilters).toHaveBeenCalledOnce();
+    expect(document.activeElement?.textContent).toBe("Popular");
+    unmount();
+    chips({ quick: ["under30", "veggie"] });
+    expect(clear()).not.toBeNull();
+  });
+
+  it("offers nothing when the lit chip says it all", () => {
+    chips({ quick: ["under30"] });
+    expect(clear()).toBeNull();
   });
 });
 
