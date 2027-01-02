@@ -13,6 +13,8 @@ type IngredientAmountTextProps = {
   hideFromAccessibility?: boolean;
   /** Alignment within the row's end column. */
   textAlign?: TextStyle['textAlign'];
+  /** Cook mode's size, to read from across the counter. */
+  large?: boolean;
 };
 
 /** Amount label that eases into the word pinch when scaling makes it one. Inter, tabular figures (PIN-177). */
@@ -24,6 +26,7 @@ export function IngredientAmountText({
   writingDirection,
   hideFromAccessibility = false,
   textAlign,
+  large = false,
 }: IngredientAmountTextProps) {
   const reduceMotion = useReducedMotion();
   const type = useTypography();
@@ -36,8 +39,8 @@ export function IngredientAmountText({
       importantForAccessibility={hideFromAccessibility ? 'no' : 'auto'}
       style={{
         ...type.font('body', isPinch ? 'semibold' : 'medium'),
-        fontSize: 15,
-        lineHeight: 20,
+        fontSize: large ? 19 : 15,
+        lineHeight: large ? 26 : 20,
         fontVariant: ['tabular-nums'],
         color: isPinch ? pinchColor : color,
         writingDirection,

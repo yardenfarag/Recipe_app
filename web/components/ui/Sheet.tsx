@@ -32,6 +32,7 @@ export function SheetContent({
   bodyClassName,
   footerClassName,
   testId,
+  overlayClassName,
 }: {
   title: string;
   description?: string;
@@ -48,12 +49,14 @@ export function SheetContent({
   /** Replaces the footer's own row of buttons. */
   footerClassName?: string;
   testId?: string;
+  /** Over a view that is itself above the page (cook mode), to lift the shade over it too. */
+  overlayClassName?: string;
 }) {
   const { t } = useTranslation();
   const returnFocus = useDialogFocus();
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="fixed inset-0 z-40 animate-fade-in bg-overlay backdrop-blur-[2px]" />
+      <RadixDialog.Overlay className={cn("fixed inset-0 z-40 animate-fade-in bg-overlay backdrop-blur-[2px]", overlayClassName)} />
       <RadixDialog.Content
         {...returnFocus}
         data-testid={testId}

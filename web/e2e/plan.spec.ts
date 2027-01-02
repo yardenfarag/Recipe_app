@@ -96,6 +96,48 @@ test("fills the week, with leftovers, and shows every planned meal", async ({ pa
   await expect(breakfasts.first()).toBeVisible();
 });
 
+test("past days are folded up: what was planned shows, and a day opens and closes with the keyboard (PIN-262)", async ({ page }) => {
+  const [soup, tacos] = await resetLibrary([{ title: "Lentil soup" }, { title: "Black bean tacos" }]);
+  // A Friday that has passed: a clock ahead of the server's would end the session.
+  const friday = new Date();
+  friday.setHours(12, 0, 0, 0);
+  friday.setDate(friday.getDate() - ((friday.getDay() + 2) % 7 || 7));
+  const date = (offset: number) => {
+    const day = new Date(friday);
+    day.setDate(day.getDate() + offset);
+    return day;
+  };
+  const planDate = (day: Date) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  await addPlanMeals([
+    { plan_date: planDate(date(-4)), meal: "dinner", recipe_id: soup, cooked_at: date(-4).toISOString() },
+    { plan_date: planDate(friday), meal: "dinner", recipe_id: tacos },
+  ]);
+  await page.clock.setFixedTime(friday);
+  await openPlan(page);
+  await page.locator('[data-track="plan.week.this"]').click();
+
+  // Monday to Thursday are folded; Monday's dinner is still told.
+  await expect(page.locator('[data-track="plan.day.open"]')).toHaveCount(4);
+  await expect(page.getByText("Dinner: Lentil soup, Cooked")).toBeAttached();
+  await expect(meals(page)).toHaveCount(1);
+
+  const monday = page.getByRole("button", { name: new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(date(-4)) });
+  const today = page.getByRole("article", { name: "Dinner: Black bean tacos" });
+  const narrow = (await monday.boundingBox())!.width;
+  expect((await today.boundingBox())!.width).toBeGreaterThan(narrow * 2);
+  await expect(monday).toHaveAttribute("aria-expanded", "false");
+  await monday.press("Enter");
+  await expect(monday).toHaveAttribute("aria-expanded", "true");
+  await expect(monday).toBeFocused();
+  await expect(page.getByRole("link", { name: "Lentil soup" })).toBeVisible();
+  await monday.press("Enter");
+  await expect(meals(page)).toHaveCount(1);
+
+  // Next week has no past days, so nothing is folded.
+  await page.locator('[data-track="plan.week.next"]').click();
+  await expect(page.locator('[data-track="plan.day.open"]')).toHaveCount(0);
+});
+
 test("locks a meal, swaps another for a different recipe, and keeps the plan after a reload", async ({ page }) => {
   await openPlan(page);
   await page.locator('[data-track="plan.empty.plan"]').click();

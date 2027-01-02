@@ -3,6 +3,7 @@
 import { THUMBNAIL_BUCKET } from '../account/userPhotos.ts';
 import { HttpError } from '../core/httpError.ts';
 import type { Db } from '../core/supabaseAdmin.ts';
+import { coverCopyPaths } from '../extraction/coverCopies.ts';
 import { persistUploadedPhoto } from '../extraction/persistThumbnail.ts';
 import { parsePhoto, type PhotoMime } from '../pantry/photoInput.ts';
 
@@ -46,7 +47,7 @@ export function ownPhotoPath(url: string | null, userId: string): string | null 
 async function removeFile(admin: Db, url: string | null, userId: string): Promise<void> {
   const path = ownPhotoPath(url, userId);
   if (!path) return;
-  const { error } = await admin.storage.from(THUMBNAIL_BUCKET).remove([path]);
+  const { error } = await admin.storage.from(THUMBNAIL_BUCKET).remove([path, ...coverCopyPaths(path)]);
   if (error) console.error('[cook-photo] old file not removed', error.message);
 }
 

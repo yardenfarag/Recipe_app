@@ -11,7 +11,7 @@ import { HUB_SORT_OPTIONS, type HubSort } from "@shared/lib/supabase/cookingHub"
 import type { HubPlatform } from "@shared/types/recipeCard";
 
 import { FilterChoice, FilterToggle, ShowAs } from "@/components/library/HomeFilter";
-import { chipRow, FilterTags } from "@/components/library/LibraryToolbar";
+import { chipRow, ClearFiltersChip, FilterTags } from "@/components/library/LibraryToolbar";
 import { Chip, chipClasses } from "@/components/ui/Chip";
 import { treatsHref } from "@/lib/hub/hubAddress";
 import { cn } from "@/lib/cn";
@@ -58,12 +58,31 @@ export function HubSearch({ inputRef, value, onChange }: { inputRef: Ref<HTMLInp
   );
 }
 
-/** The one row of chips over the Hub (PIN-226): Popular, New, Quick, Vegetarian. One tap sets the sort and filters. `children`: after them, in the row. */
-export function HubChips({ sort, quick, onPick, children }: { sort: HubSort; quick: HubQuickFilter[]; onPick: (chip: HubChip) => void; children?: ReactNode }) {
+/**
+ * The one row of chips over the Hub (PIN-226): Popular, New, Quick, Vegetarian. One tap sets the sort and filters.
+ * `narrowed` says that a tag or a source also leaves recipes out. No chip stands for those, so one to clear them shows.
+ * `children`: after them, in the row.
+ */
+export function HubChips({
+  sort,
+  quick,
+  narrowed,
+  onClearFilters,
+  onPick,
+  children,
+}: {
+  sort: HubSort;
+  quick: HubQuickFilter[];
+  narrowed: boolean;
+  onClearFilters: () => void;
+  onPick: (chip: HubChip) => void;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   const current = hubChipOf({ sort, quick });
   return (
     <div role="group" aria-label={t("home.chipsHub")} className={chipRow}>
+      {narrowed || (quick.length > 0 && !current) ? <ClearFiltersChip onClear={onClearFilters} trackId="hub.chips.clear_filters" /> : null}
       {HUB_CHIPS.map((chip) => (
         <Chip key={chip} selected={chip === current} trackId={`hub.chip.${chip}`} onClick={() => onPick(chip)}>
           {t(`home.chip.${chip}`)}

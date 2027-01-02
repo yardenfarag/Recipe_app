@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { View, type ImageStyle } from 'react-native';
 
 import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { HAIRLINE } from '@/components/ui/tokens';
 import { useAuth } from '@/hooks/useAuth';
+import { useCoverSource } from '@/hooks/useCoverSource';
 import { useHomeCounts } from '@/hooks/useHomeCounts';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { useTypography } from '@/hooks/useTypography';
@@ -109,15 +110,10 @@ export function LibraryTabs({ current, recipeCount }: { current: 'library' | 'hu
                 style={{ flexDirection: 'row', flexShrink: 0 }}
               >
                 {side.photos.map((url, index) => (
-                  <Image
+                  <HubPhoto
                     key={url}
-                    source={recipeImageSource(url)}
-                    contentFit="cover"
+                    url={url}
                     style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      borderWidth: 2,
                       borderColor: on ? colors.primary : colors.surface,
                       backgroundColor: colors.backgroundElement,
                       marginStart: index > 0 ? -14 : 0,
@@ -130,5 +126,18 @@ export function LibraryTabs({ current, recipeCount }: { current: 'library' | 'hu
         );
       })}
     </View>
+  );
+}
+
+/** One of the Hub's two small round photos. */
+function HubPhoto({ url, style }: { url: string; style: ImageStyle }) {
+  const { source, onError } = useCoverSource(url, 'dot');
+  return (
+    <Image
+      source={source ? recipeImageSource(source) : null}
+      contentFit="cover"
+      onError={onError}
+      style={[{ width: 30, height: 30, borderRadius: 15, borderWidth: 2 }, style]}
+    />
   );
 }

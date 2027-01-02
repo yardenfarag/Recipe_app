@@ -330,7 +330,7 @@ function SwapButton({ name, onClick }: { name: string; onClick: () => void }) {
 }
 
 /** On an ingredient a later part uses too ("also for the chicken"), so the cook gets enough of it out. */
-function AlsoIn({ parts }: { parts: string[] }) {
+export function AlsoIn({ parts }: { parts: string[] }) {
   const { t, i18n } = useTranslation();
   return (
     <span data-testid="also-in" dir={i18n.dir()} className="mt-1 flex w-fit items-center gap-1 rounded-full bg-element px-2 py-0.5 text-xs font-semibold text-muted">
@@ -341,7 +341,7 @@ function AlsoIn({ parts }: { parts: string[] }) {
 }
 
 /** The words are in the app's language, which can read the other way from the list. */
-function AvoidFlag({ kind }: { kind: "allergy" | "dislike" }) {
+export function AvoidFlag({ kind }: { kind: "allergy" | "dislike" }) {
   const { t, i18n } = useTranslation();
   const allergy = kind === "allergy";
   const Icon = allergy ? CircleAlert : CircleMinus;

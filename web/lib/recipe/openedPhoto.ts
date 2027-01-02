@@ -12,6 +12,8 @@ export type OpenedPhoto = {
   id: string;
   /** Null when the photo hadn't loaded yet, or there is none: the page fades in instead. */
   src: string | null;
+  /** Where the card loaded it from: `src`, or a small copy of it, which the page shows until the full one is in (PIN-258). */
+  loadedFrom?: string | null;
 };
 
 /** The name both ends of the animation share. The styles are in globals.css. */

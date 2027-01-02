@@ -11,7 +11,7 @@ import { recipeCardToListRecipe } from "@shared/lib/recipeCardMap";
 import { showToast } from "@shared/lib/toast";
 
 import { useLanguage } from "@/components/LanguageProvider";
-import { RecipeCard } from "@/components/recipes/RecipeCard";
+import { FIRST_CARDS, RecipeCard } from "@/components/recipes/RecipeCard";
 import { HubChips, HubFilterFields, HubSearch, TreatsLink } from "@/components/hub/HubToolbar";
 import { FilterButton, FilterPanel } from "@/components/library/HomeFilter";
 import { CARDS, HomeTop, ROWS } from "@/components/library/HomeTop";
@@ -150,7 +150,15 @@ function HubScreen() {
       </HomeTop>
 
       <div className="mt-3 md:mt-5">
-        <HubChips sort={sort} quick={quick} onPick={hub.pickChip}>{treats ? <TreatsLink /> : null}</HubChips>
+        <HubChips
+          sort={sort}
+          quick={quick}
+          narrowed={selectedTags.length > 0 || platform !== "all"}
+          onClearFilters={hub.clearPanel}
+          onPick={hub.pickChip}
+        >
+          {treats ? <TreatsLink /> : null}
+        </HubChips>
       </div>
 
       <div className="mt-4 flex items-start gap-6 md:mt-5">
@@ -203,13 +211,14 @@ function HubScreen() {
                 )
               ) : (
                 <ul aria-busy={querying || undefined} className={cn("grid list-none transition-opacity", layout === "grid" ? CARDS : ROWS, querying && "opacity-60")}>
-                  {cards.map((card) => (
+                  {cards.map((card, index) => (
                     <li key={card.id} className="min-w-0">
                       <RecipeCard
                         recipe={recipeCardToListRecipe(card)}
                         href={`/hub/${card.id}`}
                         trackId="hub.recipe"
                         variant={layout}
+                        priority={index < FIRST_CARDS}
                         save={saveOf(card.id)}
                         flag={flags.get(card.id)}
                       />

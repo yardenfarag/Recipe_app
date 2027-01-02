@@ -36,7 +36,7 @@ const translated = site.languages.filter((lang) => lang.code !== 'en');
 // Links a built page may use: same-page anchors, a home page and its sections, guide pages (in
 // any language), recipe lists, the app, legal pages and site files, or other sites.
 const LOCAL_LINK =
-  /^(\/((es|he|ru|ar)\/)?(#[a-z-]+)?|\/app\/|\/((es|he|ru|ar)\/)?recipes\/([a-z0-9-]+\/)?|\/((es|he|ru|ar)\/)?guides\/[a-z0-9-]+\/|\/[a-z-]+\.(html|png|css|json))$/;
+  /^(\/((es|he|ru|ar)\/)?(#[a-z-]+)?|\/app\/(auth\?mode=signin)?|\/((es|he|ru|ar)\/)?recipes\/([a-z0-9-]+\/)?|\/((es|he|ru|ar)\/)?guides\/[a-z0-9-]+\/|\/[a-z-]+\.(html|png|css|json))$/;
 
 // A copy of the site where `lang` has no translation of the guide `slug`.
 function withoutGuide(lang, slug) {
@@ -372,6 +372,15 @@ describe('languages', () => {
         expect(`https://pinch-app.io${href}`).toBe(versions[code] ?? `https://pinch-app.io${homePath(code)}`);
         expect(Boolean(current)).toBe(href === page.path);
       }
+    }
+  });
+
+  it('has one way to sign in in every header of the home page, in the app’s words', () => {
+    for (const { code } of site.languages) {
+      const app = readFileSync(join(root, `shared/i18n/locales/${code}.ts`), 'utf8');
+      const home = buildLanding(landingSource, site, code);
+      const [, words] = home.match(/<a class="signin-link" data-track="sign_in" href="\/app\/auth\?mode=signin">([^<]+)<\/a>/);
+      expect(app).toContain(`"signIn": "${words}"`);
     }
   });
 

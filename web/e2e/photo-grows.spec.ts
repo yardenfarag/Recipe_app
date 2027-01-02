@@ -181,6 +181,33 @@ test("a photo that hasn't loaded never grows as an empty box", async ({ page }) 
   expect(await photoMoves(page)).toEqual([]);
 });
 
+test("a card loads its small copy, which grows into the page, and the full photo takes its place (PIN-258)", async ({ page }) => {
+  const stored = (name: string) => `https://pictures.example/storage/v1/object/public/recipe-thumbnails/web/e2e-photo-${name}.jpg`;
+  await resetLibrary([
+    { title: "E2E Copied", image_url: stored("copied") },
+    { title: "E2E No copy", image_url: stored("new") },
+  ]);
+  const asked: string[] = [];
+  page.on("request", (request) => void (request.url().includes("/e2e-photo-") && asked.push(request.url())));
+  await openLibrary(page);
+  // Registered last, so it answers first: this photo has no copies yet.
+  await page.route("**/e2e-photo-new.jpg.*", (route) => route.fulfill({ status: 400, json: { error: "not_found" } }));
+  await page.reload();
+  await loaded(page, "E2E Copied");
+  await loaded(page, "E2E No copy");
+  expect(asked).toContain(`${stored("copied")}.card.jpg`);
+  expect(asked).not.toContain(stored("copied"));
+  expect(asked).toContain(stored("new"));
+
+  await page.getByRole("link", { name: "E2E Copied", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E Copied" })).toBeVisible();
+  expect((await photoMoves(page)).length).toBe(1);
+  const photo = page.locator("[data-recipe-cover] img").last();
+  await expect(photo).toHaveAttribute("src", stored("copied"));
+  await expect(photo).toHaveCSS("opacity", "1");
+  await resetLibrary(RECIPES);
+});
+
 test("with reduced motion nothing moves", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openLibrary(page);

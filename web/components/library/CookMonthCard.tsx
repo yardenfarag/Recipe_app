@@ -24,6 +24,7 @@ import type { Recipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
 import { RowsSkeleton } from "@/components/PageSkeletons";
+import { CoverImg } from "@/components/ui/CoverImg";
 import { IconButton } from "@/components/ui/IconButton";
 import { Sheet, SheetContent } from "@/components/ui/Sheet";
 import { ErrorState } from "@/components/ui/States";
@@ -190,8 +191,7 @@ function DishRow({ dish, loaded }: { dish: MonthDish<MonthRecipe>; loaded?: Reci
   const row = (
     <>
       {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-2xl bg-element object-cover" />
+        <CoverImg src={photo} size="row" className="h-14 w-14 shrink-0 rounded-2xl bg-element object-cover" />
       ) : (
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-element text-muted">
           <CookingPot aria-hidden className="h-6 w-6" />

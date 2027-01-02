@@ -1,12 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
 
 import { usePhotoColors, withAlpha } from '@/components/ui/tokens';
+import { useCoverSource } from '@/hooks/useCoverSource';
 import { useThemePreference } from '@/hooks/useThemePreference';
 import { recipeImageSource } from '@/lib/recipeImageSource';
+import type { CoverSize } from '@shared/lib/coverSizes';
 import { photoZoom } from '@shared/lib/photoZoom';
 
 type RecipeImageProps = {
@@ -15,6 +17,8 @@ type RecipeImageProps = {
   variant?: 'thumb' | 'compact' | 'hero';
   style?: StyleProp<ViewStyle>;
   borderRadius?: number;
+  /** Shown when the photo can't be loaded. Default: a fork and knife. */
+  failedContent?: ReactNode;
   /** Pass to expose the photo to screen readers; decorative (hidden) by default. */
   accessibilityLabel?: string;
   /** A picture Pinch drew (recipe.image_generated): shown whole, with a small sparkle mark in a corner. */
@@ -25,8 +29,10 @@ type RecipeImageProps = {
   ratio?: number;
   /** Where the sparkle mark goes. Default: the bottom corner at the reading end. */
   markCorner?: 'bottom-end' | 'top-start';
-  /** The picture is on the screen. */
-  onLoad?: () => void;
+  /** Which copy of the photo to load (PIN-258). Default: a row's, or the full photo for a hero. */
+  size?: CoverSize;
+  /** The picture is on the screen, loaded from `source`: a small copy, or the photo itself. */
+  onLoad?: (source: string) => void;
 };
 
 const VARIANT_DEFAULT_RADIUS = {
@@ -41,17 +47,19 @@ export function RecipeImage({
   variant = 'thumb',
   style,
   borderRadius = VARIANT_DEFAULT_RADIUS[variant],
+  failedContent,
   accessibilityLabel,
   aiGenerated = false,
   whole = false,
   ratio = variant === 'hero' ? 16 / 9 : 1,
   markCorner = 'bottom-end',
+  size = variant === 'hero' ? 'full' : 'row',
   onLoad,
 }: RecipeImageProps) {
   const { colors } = useThemePreference();
   const photo = usePhotoColors();
   const { t } = useTranslation();
-  const [failed, setFailed] = useState(false);
+  const { source, onError } = useCoverSource(uri, size);
   const scale = aiGenerated || whole ? 1 : photoZoom(uri, ratio);
   // The mark is the only thing that says the picture was drawn, so a screen reader hears it even
   // where the picture itself is decorative.
@@ -63,11 +71,7 @@ export function RecipeImage({
     : { accessible: false, importantForAccessibility: 'no-hide-descendants' as const };
   const small = variant !== 'hero';
 
-  useEffect(() => {
-    setFailed(false);
-  }, [uri]);
-
-  if (failed) {
+  if (!source) {
     return (
       <View
         {...a11yProps}
@@ -83,7 +87,7 @@ export function RecipeImage({
         ]}
       >
         <View style={styles.placeholder}>
-          <Ionicons name="restaurant" size={variant === 'hero' ? 40 : 28} color={colors.primaryText} />
+          {failedContent ?? <Ionicons name="restaurant" size={variant === 'hero' ? 40 : 28} color={colors.primaryText} />}
         </View>
       </View>
     );
@@ -104,14 +108,14 @@ export function RecipeImage({
       ]}
     >
       <Image
-        source={recipeImageSource(uri)}
+        source={recipeImageSource(source)}
         style={[styles.image, { transform: [{ scaleX: scale }, { scaleY: scale }] }]}
         contentFit="cover"
         contentPosition="center"
         transition={200}
         recyclingKey={uri}
-        onLoad={onLoad}
-        onError={() => setFailed(true)}
+        onLoad={() => onLoad?.(source)}
+        onError={onError}
       />
       {aiGenerated ? (
         <View

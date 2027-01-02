@@ -59,7 +59,7 @@ vi.mock('@expo/vector-icons/Ionicons', async () => {
 });
 vi.mock('react-native-safe-area-context', async () => {
   const { View } = await import('react-native');
-  return { SafeAreaView: View };
+  return { SafeAreaView: View, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
 });
 
 const steps: Instruction[] = [
@@ -197,6 +197,78 @@ describe('CookMode haptics', () => {
       await fireEvent.press(screen.getByRole('button', { name: /timer/i }));
       await act(async () => {
         vi.advanceTimersByTime(61_000);
+      });
+      expect(mocks.haptics.timerDone).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('CookMode: the ingredients (PIN-260)', () => {
+  const ingredients = { makes: '4 servings', list: <Text>2 cups flour</Text> };
+  const open = () => fireEvent.press(screen.getByRole('button', { name: 'Ingredients' }));
+  const list = () => screen.queryByText('2 cups flour');
+  const hidden = { includeHiddenElements: true };
+  /** What Android's back button and a screen reader's "escape" do on cook mode's own view. */
+  function back() {
+    let node: ReturnType<typeof screen.getByText> | null = screen.getByText('Bread', hidden);
+    while (node && typeof node.props.onAccessibilityEscape !== 'function') node = node.parent;
+    return act(async () => node?.props.onAccessibilityEscape());
+  }
+  /** The list slides away before it goes. */
+  const gone = () => vi.waitFor(() => expect(screen.queryByTestId('cook-ingredients', hidden)).toBeNull());
+
+  it('has no button where the recipe lists none', async () => {
+    await renderCookMode();
+    expect(screen.queryByRole('button', { name: 'Ingredients' })).toBeNull();
+  });
+
+  it('opens over the step, and closing comes back to the same step', async () => {
+    await renderCookMode({ ingredients });
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    expect(list()).toBeNull();
+    await open();
+    expect(list()).toBeTruthy();
+    expect(screen.getByText('4 servings')).toBeTruthy();
+    // Under it, a screen reader doesn't find cook mode's own buttons.
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await act(gone);
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+  });
+
+  it('back closes the list first, and cook mode only after it', async () => {
+    const onClose = vi.fn();
+    await renderCookMode({ ingredients, onClose });
+    await open();
+    await back();
+    await act(gone);
+    expect(onClose).not.toHaveBeenCalled();
+    await back();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('goes on reading aloud and timing while it is open', async () => {
+    mocks.storage.set('pinch:cookReadAloud', 'on');
+    await renderCookMode({ ingredients, instructions: [{ step: 1, text: 'Rest for 1 minute.' }] });
+    const spoken = mocks.spoken.length;
+    mocks.stop.mockClear();
+    vi.useFakeTimers();
+    try {
+      await fireEvent.press(screen.getByRole('button', { name: /timer/i }));
+      await open();
+      await act(async () => {
+        vi.advanceTimersByTime(20_000);
+      });
+      // Once in the panel, once on the step underneath.
+      expect(screen.getAllByText('0:40', hidden)).toHaveLength(2);
+      expect(mocks.stop).not.toHaveBeenCalled();
+      expect(mocks.spoken).toHaveLength(spoken);
+      await act(async () => {
+        vi.advanceTimersByTime(41_000);
       });
       expect(mocks.haptics.timerDone).toHaveBeenCalledTimes(1);
     } finally {
