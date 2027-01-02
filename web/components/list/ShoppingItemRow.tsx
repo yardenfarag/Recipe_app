@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Home, Pencil, Trash2, X } from "lucide-react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Check, Home, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +9,7 @@ import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
 import type { ShoppingListItem } from "@shared/types/shoppingList";
 
 import { MemberAvatar } from "@/components/household/HouseholdAvatar";
+import { CheckMark } from "@/components/ui/Checkbox";
 import { IconButton } from "@/components/ui/IconButton";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/cn";
@@ -36,9 +38,13 @@ export type ShoppingItemRowProps = {
 
 const MOVE_KEYS: Record<string, MoveTarget> = { ArrowDown: "next", ArrowUp: "previous", Home: "first", End: "last" };
 
+const menuItemClass =
+  "relative flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-xl px-3 py-1.5 text-[15px] text-text outline-none data-[highlighted]:bg-element";
+
 /**
  * One line on the list. Click or Space checks it off. With the keyboard: arrows move, E edits in place, Delete
- * removes. The row's own buttons (have at home, edit, remove) show on hover or focus with a mouse, always on touch.
+ * removes. The row's own buttons (have at home, edit, remove) show on hover or focus with a mouse, always on touch;
+ * on a phone's width they are in a menu behind one button.
  */
 export function ShoppingItemRow(props: ShoppingItemRowProps) {
   const [editing, setEditing] = useState(false);
@@ -66,6 +72,7 @@ export function ShoppingItemRow(props: ShoppingItemRowProps) {
         props.checkboxRef(element);
       }}
       onEdit={() => setEditing(true)}
+      focusRow={() => ownCheckbox.current?.focus({ preventScroll: true })}
     />
   );
 }
@@ -81,12 +88,19 @@ function ViewRow({
   onMove,
   checkboxRef,
   onEdit,
+  focusRow,
   addedBy,
-}: ShoppingItemRowProps & { onEdit: () => void }) {
+}: ShoppingItemRowProps & { onEdit: () => void; focusRow: () => void }) {
   const { t } = useTranslation();
   const amount = shoppingAmount(item, language);
   const duplicate = duplicateCount > 1;
   const addedByText = addedBy ? t("household.addedBy", { name: addedBy.displayName }) : null;
+
+  /** From the menu: the row takes the focus first, so the page hands it on to the next item instead of losing it. */
+  function withRowFocus(action: (item: ShoppingListItem) => void) {
+    focusRow();
+    action(item);
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -104,7 +118,7 @@ function ViewRow({
   }
 
   return (
-    <li className="group flex items-center gap-1 rounded-2xl pe-1 transition-colors hover:bg-element">
+    <li className="group flex items-center gap-1 max-sm:flex-wrap rounded-2xl pe-1 transition-colors hover:bg-element">
       <button
         ref={checkboxRef}
         type="button"
@@ -116,54 +130,54 @@ function ViewRow({
         data-list-item
         onClick={() => onToggle(item)}
         onKeyDown={onKeyDown}
-        className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 text-start"
+        // On a phone the row wraps: this and the "more" button, then the badge on a line of its own.
+        className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 text-start max-sm:basis-[calc(100%-3.25rem)]"
       >
-        <span
-          aria-hidden
-          className={cn(
-            "grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition-colors",
-            item.checked ? "border-primary bg-primary text-on-primary" : "border-muted/60 group-hover:border-primary",
-          )}
-        >
-          {item.checked ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} /> : null}
-        </span>
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span
-            className={cn(
-              "min-w-0 text-[15px] font-semibold [overflow-wrap:anywhere]",
-              item.checked ? "text-muted line-through decoration-muted/70" : "text-text",
-            )}
-          >
-            {item.name}
+        <CheckMark checked={item.checked} />
+        {/* On a phone anything small about the item goes under its name, which gets the width (PIN-256). */}
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+          <span className="flex max-w-full min-w-0 items-center gap-2 sm:flex-1">
+            <span
+              className={cn(
+                "min-w-0 text-[15px] font-semibold [overflow-wrap:anywhere]",
+                item.checked ? "text-muted line-through decoration-muted/70" : "text-text",
+              )}
+            >
+              {item.name}
+            </span>
+            {addedBy && addedByText ? (
+              // Right after the name, so it reads as "olive oil, added by Avi" and never floats in the space the
+              // hover actions keep. Screen readers get it from the row's label above; the name shows on hover.
+              <Tooltip label={addedByText}>
+                <span data-testid="added-by" aria-hidden className={cn("shrink-0", item.checked && "opacity-60")}>
+                  <MemberAvatar name={addedBy.displayName} avatarUrl={addedBy.avatarUrl} className="h-6 w-6 text-[24px] ring-1 ring-border" />
+                </span>
+              </Tooltip>
+            ) : null}
           </span>
-          {addedBy && addedByText ? (
-            // Right after the name, so it reads as "olive oil, added by Avi" and never floats in the space the
-            // hover actions keep. Screen readers get it from the row's label above; the name shows on hover.
-            <Tooltip label={addedByText}>
-              <span data-testid="added-by" aria-hidden className={cn("shrink-0", item.checked && "opacity-60")}>
-                <MemberAvatar name={addedBy.displayName} avatarUrl={addedBy.avatarUrl} className="h-6 w-6 text-[24px] ring-1 ring-border" />
-              </span>
-            </Tooltip>
+          {amount ? (
+            <span dir="auto" className={cn("text-sm tabular-nums sm:max-w-[40%] sm:shrink-0 sm:text-end", item.checked ? "text-muted/70" : "text-muted")}>
+              {amount}
+            </span>
           ) : null}
         </span>
-        {amount ? (
-          <span dir="auto" className={cn("max-w-[40%] shrink-0 text-end text-sm tabular-nums", item.checked ? "text-muted/70" : "text-muted")}>
-            {amount}
-          </span>
-        ) : null}
       </button>
       {duplicate ? (
-        <button
-          type="button"
-          data-track="shopping_list.item.duplicate_badge"
-          onClick={() => onCombine(item)}
-          // The ::after makes the small badge 44 px tall to a finger without making it look bigger.
-          className="relative shrink-0 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-bold whitespace-nowrap text-warning after:absolute after:inset-x-0 after:-inset-y-2.5 hover:brightness-95"
-        >
-          {t("list.alsoListed", { count: duplicateCount })}
-        </button>
+        // Under the name on a phone (44 px in: the row's padding, the tick box and the gap).
+        <div className="flex max-sm:order-last max-sm:basis-full max-sm:ps-11 max-sm:pb-2.5">
+          <button
+            type="button"
+            data-track="shopping_list.item.duplicate_badge"
+            onClick={() => onCombine(item)}
+            // The ::after makes the small badge 44 px tall to a finger without making it look bigger.
+            className="relative shrink-0 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-bold whitespace-nowrap text-warning after:absolute after:inset-x-0 after:-inset-y-2.5 hover:brightness-95"
+          >
+            {t("list.alsoListed", { count: duplicateCount })}
+          </button>
+        </div>
       ) : null}
-      <div className="flex shrink-0 items-center transition-opacity pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100">
+      <RowMenu item={item} onEdit={onEdit} onKeepAtHome={() => withRowFocus(onKeepAtHome)} onRemove={() => withRowFocus(onRemove)} />
+      <div className="hidden shrink-0 items-center transition-opacity sm:flex pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100">
         {!item.checked ? (
           <IconButton
             label={t("list.keepThisLabel", { name: item.name })}
@@ -182,6 +196,52 @@ function ViewRow({
         />
       </div>
     </li>
+  );
+}
+
+/** On a phone the row's actions sit behind this one button, so the name gets the width (PIN-256). */
+function RowMenu({ item, onEdit, onKeepAtHome, onRemove }: { item: ShoppingListItem; onEdit: () => void; onKeepAtHome: () => void; onRemove: () => void }) {
+  const { t } = useTranslation();
+  return (
+    // Not modal: an action moves the focus (to the edit field, or to the next item) while the menu is still closing.
+    <Menu.Root modal={false}>
+      <Menu.Trigger asChild>
+        <IconButton
+          label={t("list.itemMoreLabel", { name: item.name })}
+          trackId="shopping_list.item.more"
+          icon={<MoreHorizontal className="h-5 w-5" />}
+          tooltip={false}
+          className="sm:hidden"
+        />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          align="end"
+          sideOffset={4}
+          collisionPadding={12}
+          className="z-50 min-w-52 animate-pop-in rounded-2xl border border-border bg-surface p-1.5 shadow-lift sm:hidden"
+        >
+          {!item.checked ? (
+            <Menu.Item className={menuItemClass} data-track="shopping_list.item.keep_in_pantry" onSelect={onKeepAtHome}>
+              <Home aria-hidden className="h-[18px] w-[18px] shrink-0 text-muted" />
+              <span>
+                {t("list.keepThis")}
+                <span className="block text-xs text-muted">{t("list.keepThisHint")}</span>
+              </span>
+            </Menu.Item>
+          ) : null}
+          <Menu.Item className={menuItemClass} data-track="shopping_list.item.edit" onSelect={onEdit}>
+            <Pencil aria-hidden className="h-[18px] w-[18px] shrink-0 text-muted" />
+            {t("common.edit")}
+          </Menu.Item>
+          <Menu.Separator className="my-1.5 h-px bg-border" />
+          <Menu.Item className={cn(menuItemClass, "text-danger")} data-track="shopping_list.item.remove" onSelect={onRemove}>
+            <Trash2 aria-hidden className="h-[18px] w-[18px] shrink-0" />
+            {t("common.remove")}
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 

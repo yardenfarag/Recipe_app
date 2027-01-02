@@ -83,6 +83,7 @@ export function useShoppingList() {
     toggleChecked: list.toggleChecked,
     updateItem: list.updateItem,
     removeItem: list.removeItem,
+    restoreItem: list.restoreItem,
     clearChecked: list.clearChecked,
     clearAll: list.clearAll,
   };
