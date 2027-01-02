@@ -7,10 +7,12 @@ import type { ShoppingListIncomingItem } from '../../types/shoppingList';
 import { keepMixedNumbers } from '../bidi';
 import type { MeasurementSystem } from '../convertMeasurement';
 import { canonicalUnitKey, isCountUnit, type CulinaryUnitLanguage } from '../culinaryUnits';
+import { readDietWords } from '../dietWords';
 import { displayIngredientAmount } from '../displayIngredientAmount';
 import { guessedAmount, isValidIngredientAmount, pickIngredientAmount } from '../ingredientAmounts';
 import { roundForKitchen } from '../kitchenRounding';
 import { foodWords, homeCovers } from '../pantry';
+import { readFoodName } from '../shopping/foodName';
 import { SHOPPING_AISLE_ORDER, shoppingAisleForName, type ShoppingAisle } from '../shoppingAisles';
 import type { UnitSystem } from '../unitSystem';
 
@@ -48,11 +50,23 @@ const PREP = new Set([
 ]);
 const WATER = new Set(['water', 'warm water', 'hot water', 'cold water', 'boiling water', 'ice', 'ice cube', 'agua', 'מים', 'вода', 'ماء']);
 
-/** "Garlic cloves, minced" and "garlic" are one thing to buy. */
-function sameFood(name: string): string {
-  const words = foodWords(name.replace(/\([^)]*\)/g, ' ').split(',')[0]);
+function withoutPrep(words: string[]): string {
   const plain = words.filter((word) => !PREP.has(word));
   return (plain.length > 0 ? plain : words).join(' ');
+}
+
+/** The food itself, without what follows a comma or stands in brackets: for the aisle, and to leave water out. */
+const mainFood = (name: string) => withoutPrep(foodWords(name.replace(/\([^)]*\)/g, ' ').split(',')[0]));
+
+/**
+ * Names with the same key are one thing to buy: "Garlic cloves, minced" and "garlic". After a comma or in brackets
+ * only preparation is left out, as on the shopping list (ADR 057), and what either of its names says it is made
+ * without always counts, however it is written: "flour, gluten-free" and "gluten-free flour", never "flour" (PIN-267).
+ */
+function buyKey(name: string, own: string, amount: IngredientAmount): string {
+  const { rest, marks } = readDietWords(foodWords(readFoodName(name, amount).name));
+  const without = new Set([...marks, ...readDietWords(foodWords(own)).marks]);
+  return [withoutPrep(rest), ...[...without].sort()].filter(Boolean).join(' -');
 }
 
 const TO_GRAMS: Record<string, number> = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 };
@@ -105,8 +119,9 @@ export function eventShopping(
       const name = ingredient.name?.trim();
       if (!name) return;
       const own = dish.ownNames[index]?.trim() || name;
-      const key = sameFood(name);
-      if (!key || WATER.has(key) || WATER.has(sameFood(own))) return;
+      const food = mainFood(name);
+      if (!food || WATER.has(food) || WATER.has(mainFood(own))) return;
+      const key = buyKey(name, own, ingredient);
       const draft = drafts.get(key) ?? { name, own, rows: [], dishes: [], recipeIds: new Set(), names: new Set() };
       const amount = pickIngredientAmount(ingredient, options.system, options.units);
       const metric = guessedAmount(ingredient)?.metric ?? ingredient.metric;
@@ -133,7 +148,7 @@ export function eventShopping(
       unit: amount?.unit.trim() || null,
       ...(recipeIds.length === 1 ? { sourceRecipeId: recipeIds[0] } : recipeIds.length > 1 ? { sourceRecipeIds: recipeIds } : {}),
     });
-    const aisles = [draft.own, sameFood(draft.own), draft.name].map(shoppingAisleForName);
+    const aisles = [draft.own, mainFood(draft.own), draft.name].map(shoppingAisleForName);
     return {
       key,
       name: draft.name,
