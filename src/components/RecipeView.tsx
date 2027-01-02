@@ -270,7 +270,8 @@ interface RecipeViewProps {
   onDiscard?: () => void;
   /**
    * Open cook mode ('cook', if the recipe has steps) or the cook-along video ('video', if it has one) as soon as it
-   * shows, once: for links with ?cook=1 or ?video=1.
+   * shows, once: for links with ?cook=1 or ?video=1. Not when it has something from the cook's allergies, or couldn't
+   * be checked for them: then the page stays, with the warning at its top (PIN-265).
    */
   autoStart?: 'cook' | 'video' | null;
   /** Called once the auto start has been handled, so the screen can forget it. */
@@ -539,7 +540,7 @@ export function RecipeView({
 
   // The avoid list (PIN-105). Matched against the ingredients on screen, so a swap, a remix or a
   // translation is always reflected.
-  const { profile: kitchen, known: kitchenKnown, failed: kitchenFailed, persist: saveKitchen, reload: reloadKitchen } = useKitchenProfile();
+  const { profile: kitchen, known: kitchenKnown, failed: kitchenFailed, ready: kitchenReady, persist: saveKitchen, reload: reloadKitchen } = useKitchenProfile();
   const kitchenLoadedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -577,6 +578,13 @@ export function RecipeView({
   const cookHasAllergies = hasAllergies(kitchen);
   /** Their allergies couldn't be read, so nothing was checked: said where the warning would be (PIN-266). */
   const notChecked = Boolean(kitchenFailed) && !isTreat && baseIngredients.length > 0;
+  /** It was checked for their allergies, or couldn't be. */
+  const allergiesSettled = isTreat || Boolean(kitchenReady) || Boolean(kitchenFailed);
+  /** Cook mode or the video was opened by hand before that. */
+  const startedEarly = useRef(false);
+  /** What `autoStart` asked for is done, or the cook started by hand before it was. */
+  const autoStarted = useRef(false);
+  const pageRef = useRef<ScrollView>(null);
   const [checkingAgain, setCheckingAgain] = useState(false);
   async function checkAgain() {
     setCheckingAgain(true);
@@ -642,6 +650,8 @@ export function RecipeView({
   }
 
   function openCookAlong(startSeconds = 0) {
+    startedEarly.current = !allergiesSettled;
+    autoStarted.current = true;
     setCookAlongStartSeconds(Math.max(0, Math.round(startSeconds)));
     setCookAlongOpen(true);
   }
@@ -1475,20 +1485,35 @@ export function RecipeView({
 
   // Sent here to start at once (the Library's "Start cooking" and play buttons): open it once, never again on a
   // re-render after the cook closes it. The screen forgets the request through onAutoStarted.
-  const autoStarted = useRef(false);
   const canAutoCook = baseInstructions.length > 0;
   const canAutoPlay = sourceVideo.mode !== 'none' && Boolean(recipe.original_url);
   useEffect(() => {
-    if (!autoStart || autoStarted.current) return;
+    if (!autoStart) return;
+    // Until then the page shows; starting by hand meanwhile counts too.
+    if (!allergiesSettled && !autoStarted.current) return;
+    const already = autoStarted.current;
     autoStarted.current = true;
-    if (autoStart === 'cook' && canAutoCook) {
+    if (already || hasAllergyMatches || notChecked) {
+      // Their own tap, or the warning, is what they see.
+    } else if (autoStart === 'cook' && canAutoCook) {
       setCookModeOpen(true);
     } else if (autoStart === 'video' && canAutoPlay) {
       setCookAlongStartSeconds(0);
       setCookAlongOpen(true);
     }
     onAutoStarted?.();
-  }, [autoStart, canAutoCook, canAutoPlay, onAutoStarted]);
+  }, [allergiesSettled, autoStart, canAutoCook, canAutoPlay, hasAllergyMatches, notChecked, onAutoStarted]);
+
+  // Started by hand before their allergies had loaded, and it has one: back to the page, where the warning is.
+  useEffect(() => {
+    if (!startedEarly.current || !kitchenReady) return;
+    startedEarly.current = false;
+    if (!hasAllergyMatches) return;
+    setCookModeOpen(false);
+    setCookAlongOpen(false);
+    setCookAlongSheetHeight(0);
+    pageRef.current?.scrollTo({ y: 0, animated: false });
+  }, [hasAllergyMatches, kitchenReady]);
 
   function changeServings(next: number) {
     const clamped = Math.max(1, next);
@@ -1741,7 +1766,11 @@ export function RecipeView({
       {t('avoid.makeWithout')}
     </Button>
   ) : undefined;
-  const startCooking = () => setCookModeOpen(true);
+  const startCooking = () => {
+    startedEarly.current = !allergiesSettled;
+    autoStarted.current = true;
+    setCookModeOpen(true);
+  };
   const showBar = immersive && (hasSteps || hasIngredients || primaryAction != null || askChat != null);
   const toastClearance = showBar ? barHeight : 0;
   useFocusEffect(
@@ -1912,6 +1941,7 @@ export function RecipeView({
         }
       >
         <ScrollView
+          ref={pageRef}
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={32}

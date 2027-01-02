@@ -64,7 +64,8 @@ type Tab = "ingredients" | "steps";
  * Cook along: the source video plays in a panel stuck to the top of the screen on phones and tablets, and in a
  * column at the end side from `xl`, where the ingredients and steps stack to make room. Cook mode opens over the
  * page. Neither changes the recipe, so both work on recipes that aren't saved. Arriving with `?cook=1` or
- * `?video=1` (start cooking, cook along) opens it straight away.
+ * `?video=1` (start cooking, cook along) opens it straight away, unless the recipe has something from the cook's
+ * allergies, or couldn't be checked for them: then the page stays, with the warning at its top (PIN-265).
  *
  * Pinchat (PIN-245): with `chat`, "Ask Pinchat" is on the page and in cook mode, and opens one panel over either.
  * A guest who presses it signs in and comes back with `?chat=1`, which opens it.
@@ -107,7 +108,7 @@ export function RecipeView({
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const recipeActions = useRecipeActions();
   const reveal = useRevealAttributes();
   const tabsId = useId();
@@ -124,6 +125,9 @@ export function RecipeView({
   const avoid = useMemo(() => (profile && !treat ? findAvoidMatches(names, profile) : null), [names, profile, treat]);
   // Their allergies couldn't be read, so nothing was checked: say so where the warning would be (PIN-266).
   const unchecked = kitchenFailed && !treat && names.length > 0;
+  const warned = unchecked || (avoid?.allergies.length ?? 0) > 0;
+  /** It was checked for their allergies, couldn't be, or there is nobody to check it for. */
+  const settled = treat || known || kitchenFailed || (!authLoading && !user);
   const pets = useMemo(() => petWarning(names, profile?.pets), [names, profile?.pets]);
   // Nothing bad for their pets was found. A treat for a pet has its own note.
   const petsClear = treat
@@ -195,11 +199,17 @@ export function RecipeView({
       if (!cookModeOpenRef.current) showToast(t("web.cook.timerDone", { label: timer.label }), "info");
     },
   });
+  /** What the address asked to open, until the recipe was checked for the cook's allergies (PIN-265). */
+  const [pending, setPending] = useState<"cook" | "video" | null>(null);
+  /** Opened by hand before that check was done. */
+  const [early, setEarly] = useState(false);
   const openCookMode =
     cookSteps.length > 0
       ? () => {
           // Back where you left off, unless you had finished.
           if (cookIndex >= cookSteps.length) setCookIndex(0);
+          setEarly(!settled);
+          setPending(null);
           setCookModeOpen(true);
         }
       : null;
@@ -209,7 +219,7 @@ export function RecipeView({
   const started = useRef(false);
   const canCook = cookSteps.length > 0;
   const canPlay = playable != null;
-  const { playAt } = cookAlong;
+  const { playAt, close: closePlayer } = cookAlong;
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -225,11 +235,38 @@ export function RecipeView({
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
     // Opening what the address asked for is the point of this effect; it runs once.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (cook && canCook) setCookModeOpen(true);
-    else if (play && canPlay) playAt(0);
+    if (cook && canCook) setPending("cook");
+    else if (play && canPlay) setPending("video");
     // Shown once the server has said this cook has Pinchat.
     if (ask) setChatOpen(true);
-  }, [canCook, canPlay, playAt]);
+  }, [canCook, canPlay]);
+
+  useEffect(() => {
+    if (!pending || !settled) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPending(null);
+    if (warned) return;
+    if (pending === "cook") setCookModeOpen(true);
+    else playAt(0);
+  }, [pending, settled, warned, playAt]);
+
+  // Started by hand before their allergies had loaded, and it has one: back to the page, where the warning is.
+  const hasAllergy = (avoid?.allergies.length ?? 0) > 0;
+  useEffect(() => {
+    if (!early || !known) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEarly(false);
+    if (!hasAllergy) return;
+    setCookModeOpen(false);
+    closePlayer();
+    window.scrollTo(0, 0);
+  }, [early, known, hasAllergy, closePlayer]);
+
+  function togglePlayer() {
+    if (!playerOpen) setEarly(!settled);
+    setPending(null);
+    cookAlong.toggle();
+  }
 
   const portrait = playable?.shape === "portrait";
   const canChange = !readOnly && recipeActions != null && recipeActions.display.recipe.id === display.recipe.id;
@@ -253,7 +290,7 @@ export function RecipeView({
         onCheckAgain={unchecked ? retryKitchen : undefined}
         onToggleFavorite={onToggleFavorite}
         back={back}
-        cook={{ video, playerOpen, playerId: PLAYER_ID, onTogglePlayer: cookAlong.toggle, onCookMode: openCookMode, hasStepTimes }}
+        cook={{ video, playerOpen, playerId: PLAYER_ID, onTogglePlayer: togglePlayer, onCookMode: openCookMode, hasStepTimes }}
         madeYours={<MadeYours display={display} choices={choices} profile={profile} known={known} opensAt={opensAt} justSaved={justSaved} />}
         extraActions={actions}
         onDelete={onDelete}
