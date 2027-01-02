@@ -25,6 +25,7 @@ const guestItems = [
     unit: 'cup',
     checked: true,
     sourceRecipeIds: ['guest-recipe-1'],
+    lineGroup: 'separate',
     created_at: '2026-08-01T10:00:00.000Z',
     updated_at: '2026-08-01T11:00:00.000Z',
   },
@@ -53,6 +54,7 @@ describe('migrateGuestShoppingListToSupabase', () => {
           name: 'Milk',
           checked: true,
           source_recipe_ids: ['cloud-recipe-1'],
+          line_group: 'separate',
         }),
       ],
     });

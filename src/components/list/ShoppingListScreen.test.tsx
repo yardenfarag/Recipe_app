@@ -1,5 +1,6 @@
 /**
- * Taking an item off the phone's shopping list and putting it back (PIN-256, src/app/(tabs)/list.tsx). Tests can't live
+ * The phone's shopping list (src/app/(tabs)/list.tsx): taking an item off and putting it back (PIN-256), and lines made
+ * of several rows (PIN-257). Tests can't live
  * in src/app, where files are routes. React Native Testing Library v14: render and fireEvent are async.
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -18,6 +19,7 @@ const h = vi.hoisted(() => ({
   fail: false,
   keepStaple: vi.fn(),
   dropStaple: vi.fn(),
+  library: { recipes: [] as unknown[] },
 }));
 
 vi.mock('expo-router', () => ({ router: { push: vi.fn(), navigate: vi.fn() } }));
@@ -47,7 +49,7 @@ vi.mock('@/hooks/useStaples', () => ({
   useStaples: () => ({ staples: [], keepStaple: h.keepStaple, dropStaple: h.dropStaple, stapleSaved: () => false }),
 }));
 vi.mock('@/hooks/usePantry', () => ({ usePantry: () => ({ items: [], reload: vi.fn(), add: vi.fn() }) }));
-vi.mock('@/hooks/useRecipes', () => ({ useRecipes: () => ({ recipes: [] }) }));
+vi.mock('@/hooks/useRecipes', () => ({ useRecipes: () => h.library }));
 vi.mock('@/hooks/useCollections', () => ({ useCollections: () => ({ collections: [] }) }));
 vi.mock('@/hooks/useMeasurementPreference', () => ({ useMeasurementPreference: () => ({ system: 'original' }) }));
 vi.mock('@/hooks/useUnitSystemPreference', () => ({ useUnitSystemPreference: () => ({ units: 'metric' }) }));
@@ -93,6 +95,7 @@ beforeEach(() => {
   hideToast();
   h.kept = [line('1', 'milk'), line('2', 'bread')];
   h.fail = false;
+  h.library = { recipes: [] };
   vi.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
 });
 
@@ -143,4 +146,72 @@ it('a removal that could not be saved is put back and says so, without an Undo',
   await waitFor(() => expect(toast).toMatchObject({ icon: 'error' }));
   expect(toast?.action).toBeUndefined();
   expect(row('milk')).toBeTruthy();
+});
+
+const boxes = () => screen.getAllByRole('checkbox').map((box) => box.props.accessibilityLabel);
+
+it('one line for salt from three recipes: ticked whole, and taken apart for good', async () => {
+  h.library = { recipes: [{ id: 'r1', title: 'Soup', source_language: 'en', ingredients: [{ name: 'Salt, for taste', quantity: 0, unit: 'to taste' }] }] };
+  h.kept = [
+    { ...line('1', 'Salt, for taste'), quantity: 2, unit: 'to taste', sourceRecipeIds: ['r1'] },
+    { ...line('2', 'finely ground sea salt'), quantity: 1, unit: 'tsp', sourceRecipeIds: ['r2'] },
+    { ...line('3', 'Fine sea salt'), quantity: 2, unit: 'tsp', sourceRecipeIds: ['r3'] },
+  ];
+  const { unmount } = await render(<ShoppingListScreen />);
+  await waitFor(() => expect(boxes()).toEqual(['Fine sea salt, 3 tsp, From 3 recipes']));
+  expect(screen.getByText('1 left · 0 checked')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('checkbox'));
+  await waitFor(() => expect(h.kept.every((item) => item.checked)).toBe(true));
+  await fireEvent.press(screen.getByRole('checkbox'));
+  await waitFor(() => expect(h.kept.some((item) => item.checked)).toBe(false));
+
+  await fireEvent.press(screen.getByText('From 3 recipes'));
+  expect(screen.getByLabelText('Salt, for taste, to taste, Soup')).toBeTruthy();
+  expect(screen.getByLabelText('Fine sea salt, 2 tsp, A recipe')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Keep separate'));
+  // On iOS the list changes once the sheet has gone.
+  await waitFor(() => expect(h.kept.map((item) => item.lineGroup)).toEqual(['separate', 'separate', 'separate']), { timeout: 3000 });
+  expect(boxes()).toHaveLength(3);
+
+  // The app opened again.
+  await unmount();
+  await render(<ShoppingListScreen />);
+  await waitFor(() => expect(boxes()).toHaveLength(3));
+});
+
+it('typing something already listed joins its line, and the notice can take it apart', async () => {
+  h.kept = [{ ...line('1', 'fine sea salt'), quantity: 1, unit: 'tsp' }, line('2', 'bread')];
+  await render(<ShoppingListScreen />);
+  await screen.findByRole('checkbox', { name: 'bread' });
+  await fireEvent.changeText(screen.getByLabelText('Item name'), 'Salt');
+  expect(screen.getByText('Already on your list: fine sea salt')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add item' }));
+  expect(boxes()).toEqual(['bread', 'fine sea salt, 1 tsp, 2 lines in one']);
+  await fireEvent.press(screen.getByText('Keep separate'));
+  await waitFor(() => expect(boxes()).toHaveLength(3));
+});
+
+it('shows a recipe’s items in the app’s language, and removes a line with everything in it', async () => {
+  h.library = {
+    recipes: [
+      {
+        id: 'r1',
+        title: 'מרק',
+        source_language: 'he',
+        ingredients: [{ name: 'גזר לבן, קצוץ', quantity: 2, unit: '' }],
+        translations: { en: { title: 'Soup', ingredients: [{ name: 'parsnip, chopped', quantity: 2, unit: '' }] } },
+      },
+    ],
+  };
+  h.kept = [
+    { ...line('1', 'גזר לבן, קצוץ'), quantity: 2, sourceRecipeIds: ['r1'] },
+    { ...line('2', 'parsnip, chopped'), quantity: 2, sourceRecipeIds: ['r1'] },
+  ];
+  await render(<ShoppingListScreen />);
+  await waitFor(() => expect(boxes()).toEqual(['parsnip, 4, 2 lines in one']));
+  await choose('parsnip', 'Remove');
+  await waitFor(() => expect(h.kept).toEqual([]));
+  await act(async () => toast!.action!.onPress());
+  await waitFor(() => expect(h.kept).toHaveLength(2));
 });

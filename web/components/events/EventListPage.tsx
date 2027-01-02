@@ -104,7 +104,7 @@ export function EventListPage({ id }: { id: string }) {
     const going = new Set(buying.map((dish) => dish.id));
     const times = Object.fromEntries(view.dishes.flatMap((dish) => (going.has(dish.id) ? [[dish.id, dish.amount.times]] : [])));
     try {
-      await addToShoppingList(user.id, items, "merge");
+      await addToShoppingList(user.id, items);
     } catch {
       showToast(t("events.list.failed"), "error");
       return;

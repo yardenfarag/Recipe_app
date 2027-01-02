@@ -106,7 +106,6 @@ function Body({
       await addToShoppingList(
         user.id,
         allChoices.filter((choice) => selected.has(choice.key)).map((choice) => choice.item),
-        "merge",
       );
       showToast(t("plan.send.done"));
       onDone();

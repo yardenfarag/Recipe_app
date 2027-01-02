@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useHouseholdChange } from '@/hooks/useHousehold';
 import { getGuestShoppingList, setGuestShoppingList } from '@/lib/guestShoppingList';
 import { perUser } from '@shared/lib/perUser';
+import type { LineOptions } from '@shared/lib/shopping/lines';
 import { createShoppingListStore } from '@shared/lib/shoppingListStore';
 import type { ShoppingListIncomingItem } from '@shared/types/shoppingList';
 
@@ -31,7 +32,8 @@ function linesOf(ingredients: RecipeIngredient[], recipeId?: string): ShoppingLi
 /**
  * The shopping list of a guest (on this phone) or a signed-in person (their household's, docs/adr/034-households.md).
  * Every change shows at once and is put back if saving fails (shared/lib/shoppingListStore.ts, PIN-199); the promise
- * then rejects, for the screen to say so. Adds always append (duplicates allowed); combining is opt-in. Read again
+ * then rejects, for the screen to say so. Adds are always new
+ * rows; the list screen shows the same food on one line (docs/adr/057-shopping-list-lines.md). Read again
  * when the screen comes to the front and when someone else in the household changes the list.
  */
 export function useShoppingList() {
@@ -72,18 +74,20 @@ export function useShoppingList() {
     error,
     refresh,
     /** Adds one line. It is on the list when this returns; `saved` settles once it is saved. */
-    addManual: (name: string, quantity: number | null, unit: string | null) => list.add([{ name, quantity, unit }]),
+    addManual: (name: string, quantity: number | null, unit: string | null, options?: LineOptions) =>
+      list.add([{ name, quantity, unit }], options),
     addFromRecipe: (ingredients: RecipeIngredient[], recipeId?: string) => list.add(linesOf(ingredients, recipeId)),
-    /** Several recipes: lines with the same name and unit are stacked onto the list's (unlike addFromRecipe). */
-    addFromRecipes: (recipes: { id: string; ingredients: RecipeIngredient[] }[]) =>
-      list.merge(recipes.flatMap((recipe) => linesOf(recipe.ingredients, recipe.id))),
-    /** Lines worked out already (an event's list), stacked the same way. */
+    /** Several recipes, added to the list as it is on the server now. Resolves once they are saved. */
+    addFromRecipes: (recipes: { id: string; ingredients: RecipeIngredient[] }[], options?: LineOptions) =>
+      list.merge(recipes.flatMap((recipe) => linesOf(recipe.ingredients, recipe.id)), options),
+    /** Lines worked out already (an event's list), the same way. */
     addLines: (lines: ShoppingListIncomingItem[]) => list.merge(lines),
-    combineDuplicates: list.combineDuplicates,
+    combine: list.combine,
+    keepSeparate: list.keepSeparate,
     toggleChecked: list.toggleChecked,
-    updateItem: list.updateItem,
-    removeItem: list.removeItem,
-    restoreItem: list.restoreItem,
+    updateLine: list.updateLine,
+    removeItems: list.removeItems,
+    restoreItems: list.restoreItems,
     clearChecked: list.clearChecked,
     clearAll: list.clearAll,
   };
