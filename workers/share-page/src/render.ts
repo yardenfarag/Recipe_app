@@ -107,10 +107,10 @@ export function formatQuantity(quantity: number): string {
 }
 
 interface IngredientParts {
-  /** "1½", or empty when the recipe gives no amount. */
+  /** "1½ cups", or empty when the recipe gives no amount. */
   amount: string;
-  /** "cups flour", or "salt (to taste)". */
-  rest: string;
+  /** "flour", or "salt (to taste)". */
+  name: string;
   /** The source gave no amount, so this one is Pinch's guess (ADR 047). */
   guessed?: boolean;
 }
@@ -133,25 +133,25 @@ function ingredientParts(raw: unknown): IngredientParts | null {
   const unitText = typeof unit === 'string' ? unit.trim() : '';
   if (!(typeof quantity === 'number' && quantity > 0)) {
     // "to taste", "a pinch": no amount, so the note reads after the name.
-    return { amount: '', rest: unitText ? `${name.trim()} (${unitText})` : name.trim() };
+    return { amount: '', name: unitText ? `${name.trim()} (${unitText})` : name.trim() };
   }
-  return { amount: formatQuantity(quantity), rest: [unitText, name.trim()].filter(Boolean).join(' ') };
+  return { amount: [formatQuantity(quantity), unitText].filter(Boolean).join(' '), name: name.trim() };
 }
 
 export function formatIngredient(raw: unknown): string | null {
   const parts = ingredientParts(raw);
-  return parts ? [parts.amount, parts.rest].filter(Boolean).join(' ') : null;
+  return parts ? [parts.amount, parts.name].filter(Boolean).join(' ') : null;
 }
 
-/** An ingredient without an amount, with Pinch's guess in it: "≈ 180", "ml milk". Null when there is none to show. */
-function guessedParts(raw: unknown, recipe: SharedRecipe): (IngredientParts & { unit: string }) | null {
+/** An ingredient without an amount, with Pinch's guess in it: "≈ 180 ml", "milk". Null when there is none to show. */
+function guessedParts(raw: unknown, recipe: SharedRecipe): IngredientParts | null {
   const row = raw as Ingredient;
   const guess = guessedAmount({ ...row, unit: typeof row.unit === 'string' ? row.unit : '' });
   if (!guess) return null;
   const { quantity, unit } = guess.metric;
   const language = resolveCulinaryLanguage(recipe.source_language);
   const unitText = localizeCulinaryUnit(unit, language, quantity);
-  return { amount: `≈ ${formatQuantity(quantity)}`, rest: [unitText, row.name.trim()].filter(Boolean).join(' '), unit: unitText, guessed: true };
+  return { amount: [`≈ ${formatQuantity(quantity)}`, unitText].filter(Boolean).join(' '), name: row.name.trim(), guessed: true };
 }
 
 /** `guesses` shows Pinch's guesses; the page's data for search engines keeps to what the source said. */
@@ -160,11 +160,10 @@ export function ingredientList(recipe: SharedRecipe, guesses = true): Ingredient
   const rows = recipe.ingredients.flatMap((raw) => {
     const stated = ingredientParts(raw);
     if (!stated) return [];
-    const guess = guesses ? guessedParts(raw, recipe) : null;
-    const parts = guess ?? stated;
+    const parts = (guesses ? guessedParts(raw, recipe) : null) ?? stated;
     const { name, unit, part } = raw as { name: string; unit?: unknown; part?: unknown };
-    const unitText = guess ? guess.unit : typeof unit === 'string' ? unit.trim() : '';
-    const amount = [parts.amount, unitText].filter(Boolean).join(' ');
+    // Under another row the name isn't repeated, so "to taste" stands alone.
+    const amount = parts.amount || (typeof unit === 'string' ? unit.trim() : '');
     return [{ parts, amount, name, part: typeof part === 'string' ? part : undefined }];
   });
   const headings = ingredientHeadings(rows);
@@ -184,19 +183,20 @@ export function ingredientList(recipe: SharedRecipe, guesses = true): Ingredient
 }
 
 function ingredientLines(recipe: SharedRecipe): string[] {
-  return ingredientList(recipe, false).map((parts) => [parts.amount, parts.rest].filter(Boolean).join(' '));
+  return ingredientList(recipe, false).map((parts) => [parts.amount, parts.name].filter(Boolean).join(' '));
 }
 
 /**
- * One ingredient row, as on the web app: tick box, amount, the rest. The amount is isolated left to right, so "1½"
- * stays "1½" inside a Hebrew or Arabic line. The first row of each part has its heading above it.
+ * One ingredient row, as on the web app: tick box, amount with its unit, name. The amount is isolated: one with words
+ * ("1½ כפות") reads in their direction, and a bare "1½" stays "1½" inside a Hebrew or Arabic line. The first row of
+ * each part has its heading above it.
  */
 export function ingredientHtml(parts: IngredientRow, s: PageStrings): string {
   if (parts.listedAbove) return '';
   const heading = parts.heading ? `<li class="part" dir="auto">${escapeHtml(parts.heading)}</li>` : '';
   const label = alsoUsedInLabel((key, { part }) => fill(key === 'recipe.alsoForPart' ? s.alsoForPart : s.alsoInPart, { part }), parts.alsoIn);
-  const name = `<span class="name" dir="auto">${escapeHtml(parts.rest)}</span>`;
-  const amount = parts.amount ? `<bdi dir="ltr">${escapeHtml(parts.amount)}</bdi>` : '';
+  const name = `<span class="name" dir="auto">${escapeHtml(parts.name)}</span>`;
+  const amount = parts.amount ? `<bdi dir="${/\p{L}/u.test(parts.amount) ? 'auto' : 'ltr'}">${escapeHtml(parts.amount)}</bdi>` : '';
   const under = [
     ...(label ? [`<span class="also">${escapeHtml(label)}</span>`] : []),
     ...parts.more.map((more) => `<span class="more" dir="auto">${escapeHtml(more)}</span>`),
@@ -556,6 +556,8 @@ footer a:hover{color:var(--text)}
 @media (max-width:479px){header.top .top-actions{gap:2px}header.top .btn-sm{padding:0 12px;font-size:13px;white-space:nowrap}}
 /* The longest "Get the app" doesn't fit next to the two buttons here; recipe pages have it at the bottom too. */
 @media (max-width:379px){header.top .btn-sm{display:none}}
+/* The smallest phones: a long amount takes two lines, so the name beside it isn't broken inside a word. */
+@media (max-width:359px){.ingredients ul{grid-template-columns:auto fit-content(5.5rem) minmax(0,1fr)}}
 @media (min-width:640px){.wrap{padding:0 24px}.top-link{display:inline-flex}}
 @media (min-width:768px){
   .hero{flex-direction:row;flex-wrap:wrap}

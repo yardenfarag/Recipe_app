@@ -56,11 +56,13 @@
       </span>
       <div class="top-end">
         <a class="recipes-link" href="{{RECIPES}}">{{t:footer.recipes}}</a>
+        <a class="signin-link" data-track="sign_in" href="/app/auth?mode=signin">{{t:nav.signIn}}</a>
         {{LANG_MENU}}
       </div>
     </header>
 
-    <!-- The page's sections. Stays in view, and marks the section on screen (script at the end). -->
+    <!-- The page's sections. Marks the section on screen, and steps aside while you scroll down and at the end of the
+         page, where it would cover what you read (script at the end). -->
     <nav class="sections" aria-label="{{t:nav.label}}">
       <span class="sections-mark" aria-hidden="true"></span>
       <a href="#try">{{t:nav.try}}</a>
@@ -435,28 +437,76 @@
       (function () {
         document.getElementById('year').textContent = String(new Date().getFullYear());
 
-        // Fade sections in as they scroll into view, a few at a time for grids.
-        var reveals = document.querySelectorAll('.reveal');
+        // Fade sections in as they scroll into view, a few at a time for grids. The fade starts before a section is on
+        // screen. In a fast scroll it starts further ahead, and what would reach the screen mid-fade is simply there:
+        // no scroll shows an empty screen.
+        var waiting = [].slice.call(document.querySelectorAll('.reveal'));
+        function show(el, delay) {
+          if (delay === null) el.style.transition = 'none';
+          else el.style.transitionDelay = delay + 'ms';
+          el.classList.add('is-visible');
+        }
+        // Shows everything above `bottom` (px from the top of the screen), without the fade above `noFade`.
+        function showDownTo(bottom, noFade) {
+          var tops = waiting.map(function (el) {
+            return el.getBoundingClientRect().top;
+          });
+          waiting = waiting.filter(function (el, index) {
+            if (el.classList.contains('is-visible')) return false;
+            if (tops[index] > bottom) return true;
+            show(el, tops[index] > noFade ? 0 : null);
+            observer.unobserve(el);
+            return false;
+          });
+        }
+        var observer;
         if ('IntersectionObserver' in window) {
-          var observer = new IntersectionObserver(
+          observer = new IntersectionObserver(
             function (entries) {
               var shown = 0;
               entries.forEach(function (entry) {
-                if (!entry.isIntersecting) return;
-                entry.target.style.transitionDelay = Math.min(shown, 4) * 90 + 'ms';
-                entry.target.classList.add('is-visible');
+                if (entry.isIntersecting) show(entry.target, Math.min(shown++, 4) * 90);
+                // The page opened below it (a link to a section).
+                else if (entry.boundingClientRect.top < 0) show(entry.target, null);
+                else return;
                 observer.unobserve(entry.target);
-                shown++;
               });
             },
-            { rootMargin: '0px 0px -8% 0px', threshold: 0.1 },
+            { rootMargin: '0px 0px 35% 0px' },
           );
-          reveals.forEach(function (el) {
+          waiting.forEach(function (el) {
             observer.observe(el);
           });
+          var lastY = window.scrollY;
+          var lastTime = 0;
+          var speed = 0;
+          window.addEventListener(
+            'scroll',
+            function (event) {
+              var y = window.scrollY;
+              // Pixels per ms. A pause before the move doesn't make a jump slow.
+              var time = Math.min(Math.max(event.timeStamp - lastTime, 4), 100);
+              speed = Math.max((y - lastY) / time, speed * 0.8, 0);
+              lastY = y;
+              lastTime = event.timeStamp;
+              var screen = window.innerHeight;
+              if (speed >= 2) showDownTo(screen + Math.min(speed * 600, screen * 4), screen + Math.min(speed * 250, screen * 3));
+            },
+            { passive: true },
+          );
+          // A link to a section and the End key go too fast to follow: what they pass is there before they start.
+          document.addEventListener('click', function (event) {
+            var link = event.target.closest && event.target.closest('a[href^="#"]');
+            var target = link && document.getElementById(link.hash.slice(1));
+            var bottom = target ? target.getBoundingClientRect().top + window.innerHeight : 0;
+            if (bottom) showDownTo(bottom, bottom);
+          });
+          document.addEventListener('keydown', function (event) {
+            if (event.key === 'End') showDownTo(Infinity, Infinity);
+          });
         } else {
-          reveals.forEach(function (el) {
-            el.classList.add('is-visible');
+          waiting.forEach(function (el) {
+            show(el, null);
           });
         }
 
@@ -472,6 +522,10 @@
           var goingTo = null;
           var waiting = false;
           var timer;
+          var header = document.querySelector('header.top');
+          var end = document.querySelector('.cta');
+          var turnedAt = window.scrollY;
+          var away = false;
 
           function place(link) {
             if (!link) return nav.classList.remove('has-mark');
@@ -490,9 +544,22 @@
               nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, behavior: 'smooth' });
             }
           }
+          // Out of the way on the way down, back on the way up. Never while it still sits under the header, and not back
+          // over the buttons at the end of the page.
+          function stepAside() {
+            var y = window.scrollY;
+            if (Math.abs(y - turnedAt) > 8) {
+              away = y > turnedAt;
+              turnedAt = y;
+            }
+            var floating = header.getBoundingClientRect().bottom < 0;
+            var atEnd = end.getBoundingClientRect().top < nav.offsetHeight + 20;
+            nav.classList.toggle('is-away', !goingTo && floating && (away || atEnd));
+          }
           // The last section whose heading passed the upper part of the screen.
           function update() {
             waiting = false;
+            stepAside();
             if (goingTo) return;
             var found = null;
             targets.forEach(function (target, index) {
@@ -503,6 +570,9 @@
           function arrived() {
             clearTimeout(timer);
             goingTo = null;
+            // They picked from the menu, so it stays until they scroll on.
+            away = false;
+            turnedAt = window.scrollY;
             update();
           }
           links.forEach(function (link) {
