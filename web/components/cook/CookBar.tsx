@@ -37,7 +37,7 @@ const photoSquare = "grid h-[30px] w-[30px] shrink-0 place-items-center rounded-
 /**
  * "Cook along with the video": shows or hides the source video beside the recipe. A video that can't be embedded
  * (a short link with no id) opens on its own site instead. `variant="photo"` sits on the recipe's photo; `"inline"`
- * is an ordinary button, for a recipe without a photo. Shows nothing for a recipe without a video.
+ * is an ordinary button, for a recipe without a photo or with an allergy warning. Shows nothing for a recipe without a video.
  */
 export function CookAlongButton({
   video,

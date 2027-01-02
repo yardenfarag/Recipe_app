@@ -20,7 +20,7 @@ function Macro({ label, value, share }: { label: string; value: string; share?: 
       <span aria-hidden className="font-display text-[22px] leading-none font-bold whitespace-nowrap text-text tabular-nums md:text-[28px]">
         {value}
       </span>
-      <span aria-hidden className="min-w-0 text-[11px] leading-snug font-semibold break-words text-muted md:text-xs">
+      <span aria-hidden className="min-w-0 text-xs leading-snug font-semibold break-words text-muted max-[359px]:text-[11px]">
         {label}
       </span>
       {share != null ? (
@@ -48,7 +48,7 @@ export function NutritionPanel({ calories, nutrition }: { calories: number; nutr
       aria-labelledby={headingId}
       className="flex flex-col gap-3 rounded-[14px] bg-element px-3.5 py-3 md:rounded-2xl md:px-4 md:py-3.5"
     >
-      <TileLabel id={headingId} className="text-[11px] md:text-xs">
+      <TileLabel id={headingId} className="text-xs">
         {t("recipe.perServing")}
       </TileLabel>
       <ul className="grid grid-cols-4 items-start gap-2 md:gap-3">

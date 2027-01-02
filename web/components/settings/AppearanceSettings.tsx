@@ -32,21 +32,22 @@ export function AppearanceSettings() {
       <SettingsPageHeader id="appearance" />
       <div className="flex flex-col gap-7">
         <SettingsCard title={t("settings.lightDark")}>
-          {/* Not the kit's SegmentedControl: three names with icons don't fit a phone in Spanish or Russian. */}
+          {/* Not the kit's SegmentedControl: three names with icons don't fit a phone in Spanish or Russian, so there the
+              icon sits over the name. */}
           <ChoiceGroup
             label={t("settings.lightDark")}
             trackId="settings.theme"
             value={preference}
             onChange={setPreference}
             className={cn(segmentedGroupClass, "max-w-md grid-cols-3")}
-            optionClassName={cn(segmentedOptionClass, "px-2")}
+            optionClassName={cn(segmentedOptionClass, "px-2 @max-md:flex-col @max-md:gap-1 @max-md:px-1 @max-md:py-2")}
             options={modes.map(({ value, label, Icon }) => ({
               value,
               label,
               content: (
                 <>
                   <Icon aria-hidden className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{label}</span>
+                  <span className="min-w-0 max-w-full leading-tight">{label}</span>
                 </>
               ),
             }))}

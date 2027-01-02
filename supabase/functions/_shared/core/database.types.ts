@@ -2841,6 +2841,7 @@ export type Database = {
           created_at: string
           household_id: string
           id: string
+          line_group: string | null
           name: string
           quantity: number | null
           source_recipe_ids: string[] | null
@@ -2853,6 +2854,7 @@ export type Database = {
           created_at?: string
           household_id?: string
           id?: string
+          line_group?: string | null
           name: string
           quantity?: number | null
           source_recipe_ids?: string[] | null
@@ -2865,6 +2867,7 @@ export type Database = {
           created_at?: string
           household_id?: string
           id?: string
+          line_group?: string | null
           name?: string
           quantity?: number | null
           source_recipe_ids?: string[] | null

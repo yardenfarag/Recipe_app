@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { CheckSquare } from '@/components/ui/CheckSquare';
 import { Pressable } from '@/components/ui/Pressable';
 import { useTranslation } from 'react-i18next';
 
@@ -217,15 +217,7 @@ export function AddToShoppingListModal({
                       .filter(Boolean)
                       .join(', ')}
                   >
-                    <View
-                      className="h-6 w-6 items-center justify-center rounded-md border-2"
-                      style={{
-                        borderColor: isOn ? colors.primary : colors.textSecondary,
-                        backgroundColor: isOn ? colors.primary : 'transparent',
-                      }}
-                    >
-                      {isOn ? <Ionicons name="checkmark" size={14} color={colors.onPrimary} /> : null}
-                    </View>
+                    <CheckSquare checked={isOn} />
                     <View className="min-w-0 flex-1">
                       <Text
                         className="text-base font-medium"

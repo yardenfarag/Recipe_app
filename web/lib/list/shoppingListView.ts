@@ -1,46 +1,39 @@
 import type { UnitSystem } from "@shared/lib/unitSystem";
 import type { MeasurementSystem } from "@shared/lib/convertMeasurement";
-import type { CulinaryUnitLanguage } from "@shared/lib/culinaryUnits";
 import { ingredientAmountIsUnknown } from "@shared/lib/displayIngredientAmount";
-import { formatQuantity } from "@shared/lib/formatQuantity";
 import { pickIngredientAmount } from "@shared/lib/ingredientAmounts";
-import { SHOPPING_AISLE_ORDER, shoppingAisleForName, type ShoppingAisle } from "@shared/lib/shoppingAisles";
-import type { ShoppingListIncomingItem, ShoppingListItem } from "@shared/types/shoppingList";
+import type { ShoppingLine } from "@shared/lib/shopping/lines";
+import { SHOPPING_AISLE_ORDER, type ShoppingAisle } from "@shared/lib/shoppingAisles";
+import type { ShoppingListIncomingItem } from "@shared/types/shoppingList";
 import type { Ingredient } from "@shared/types/recipe";
 
-export type AisleGroup = { aisle: ShoppingAisle; items: ShoppingListItem[] };
+export type AisleGroup = { aisle: ShoppingAisle; lines: ShoppingLine[] };
 
 /**
- * The list as the shop is laid out, the way the mobile list screen (src/app/(tabs)/list.tsx) builds it: items still
+ * The list as the shop is laid out, the way the mobile list screen (src/app/(tabs)/list.tsx) builds it: lines still
  * to buy in aisle order (empty aisles left out), then everything checked in one group at the end. Within a group
- * the list's own order is kept (sortShoppingListItems: same names together, oldest first).
+ * the lines keep their order (shoppingLines: A to Z).
  */
-export function groupShoppingList(items: ShoppingListItem[]): { groups: AisleGroup[]; checked: ShoppingListItem[] } {
-  const unchecked = items.filter((item) => !item.checked);
+export function groupShoppingList(lines: ShoppingLine[]): { groups: AisleGroup[]; checked: ShoppingLine[] } {
+  const unchecked = lines.filter((line) => !line.checked);
   const groups = SHOPPING_AISLE_ORDER.map((aisle) => ({
     aisle,
-    items: unchecked.filter((item) => shoppingAisleForName(item.name) === aisle),
-  })).filter((group) => group.items.length > 0);
-  return { groups, checked: items.filter((item) => item.checked) };
+    lines: unchecked.filter((line) => line.aisle === aisle),
+  })).filter((group) => group.lines.length > 0);
+  return { groups, checked: lines.filter((line) => line.checked) };
 }
 
-/** Every item in the order it is shown: the aisle groups, then the checked ones. Keyboard moves follow this. */
-export function displayOrder(items: ShoppingListItem[]): ShoppingListItem[] {
-  const { groups, checked } = groupShoppingList(items);
-  return [...groups.flatMap((group) => group.items), ...checked];
+/** Every line in the order it is shown: the aisle groups, then the checked ones. Keyboard moves follow this. */
+export function displayOrder(lines: ShoppingLine[]): ShoppingLine[] {
+  const { groups, checked } = groupShoppingList(lines);
+  return [...groups.flatMap((group) => group.lines), ...checked];
 }
 
 /** Where focus goes when an item leaves its place: the one after it, else the one before, else nowhere. */
-export function neighbourId(order: ShoppingListItem[], id: string): string | null {
+export function neighbourId(order: ShoppingLine[], id: string): string | null {
   const index = order.findIndex((item) => item.id === id);
   if (index === -1) return null;
   return order[index + 1]?.id ?? order[index - 1]?.id ?? null;
-}
-
-/** "2 cups", "200 g", or just the unit when there is no number, as the mobile list shows it. Null for neither. */
-export function shoppingAmount(item: Pick<ShoppingListItem, "quantity" | "unit">, language: CulinaryUnitLanguage): string | null {
-  if (item.quantity != null) return formatQuantity(item.quantity, item.unit ?? "", language) || null;
-  return item.unit?.trim() ? item.unit.trim() : null;
 }
 
 /**

@@ -24,6 +24,7 @@ export async function migrateGuestShoppingListToSupabase(
         item.sourceRecipeIds
           ?.map((id) => recipeIdMap[id] ?? (id.startsWith('guest-') ? null : id))
           .filter((id): id is string => Boolean(id)) ?? null,
+      line_group: item.lineGroup ?? null,
       created_at: item.created_at,
       updated_at: item.updated_at,
     })),
