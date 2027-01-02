@@ -2,8 +2,8 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useDirection } from "@radix-ui/react-direction";
-import { ArrowLeft, ArrowRight, Check, Maximize, Minimize, RotateCcw, Sun, Timer, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { ArrowLeft, ArrowRight, Check, ListChecks, Maximize, Minimize, RotateCcw, Sun, Timer, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { stepSpeech, voiceAvailability } from "@shared/lib/readAloud";
@@ -12,6 +12,7 @@ import { formatCountdown, parseStepTimers } from "@shared/lib/stepTimers";
 import { AskChatButton } from "@/components/chat/AskChatButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { Sheet, SheetContent } from "@/components/ui/Sheet";
 import { cn } from "@/lib/cn";
 import { cookModeMove, swipeMove } from "@/lib/cook/cookModeKeys";
 import { secondsLeft, type CookTimer } from "@/lib/cook/useCookTimers";
@@ -26,6 +27,13 @@ export type CookModeTimers = {
   now: number;
   start: (label: string, seconds: number, step: number) => void;
   stop: (id: string) => void;
+};
+
+export type CookModeIngredients = {
+  /** The ingredients as the page shows them (CookIngredients). */
+  list: ReactNode;
+  /** How much they make: "4 servings". */
+  makes: string;
 };
 
 /**
@@ -43,12 +51,16 @@ export type CookModeTimers = {
  *
  * "Ask Pinchat" (PIN-245) opens the assistant's panel over this view. Nothing here changes while it is open: the
  * step stays, the timers run. Only the reading aloud waits (`quiet`), so two voices never talk at once.
+ *
+ * "Ingredients" (PIN-260) opens the list over the step, and leaves everything else as it is: the step, the timers and
+ * the reading aloud.
  */
 export function CookMode({
   open,
   onOpenChange,
   title,
   steps,
+  ingredients,
   direction,
   contentLanguage,
   index,
@@ -63,6 +75,8 @@ export function CookMode({
   title: string;
   /** The steps as shown on the page (amounts in the chosen system). */
   steps: CookModeStep[];
+  /** Left out where the recipe lists none. */
+  ingredients?: CookModeIngredients;
   /** The recipe text's direction and language, which can differ from the app's. */
   direction: "ltr" | "rtl";
   contentLanguage?: string | null;
@@ -83,6 +97,7 @@ export function CookMode({
   const fullscreen = useFullscreen();
   const swipe = useRef<{ x: number; y: number; pointer: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const [listOpen, setListOpen] = useState(false);
 
   const total = steps.length;
   const position = Math.min(Math.max(0, index), total);
@@ -278,6 +293,15 @@ export function CookMode({
             </nav>
           ) : null}
 
+          {ingredients && !done ? (
+            <div className="mx-auto mt-2 w-full max-w-5xl px-5 sm:px-8">
+              <Button variant="outline" aria-haspopup="dialog" trackId="cook_mode.ingredients.open" onClick={() => setListOpen(true)}>
+                <ListChecks aria-hidden className="h-5 w-5" />
+                {t("recipe.ingredients")}
+              </Button>
+            </div>
+          ) : null}
+
           <div
             className="min-h-0 flex-1 touch-pan-y overflow-y-auto"
             onPointerDown={onPointerDown}
@@ -365,43 +389,7 @@ export function CookMode({
             {doneTimers.map((timer) => t("web.cook.timerDone", { label: timer.label })).join(". ")}
           </p>
 
-          {timers.timers.length > 0 ? (
-            <section aria-label={t("web.cook.timers")} className="mx-auto w-full max-w-5xl px-5 sm:px-8">
-              <ul className="flex flex-wrap justify-center gap-2 pb-3">
-                {timers.timers.map((timer) => {
-                  const left = secondsLeft(timer, timers.now);
-                  const finished = left === 0;
-                  return (
-                    <li
-                      key={timer.id}
-                      data-testid="cook-timer"
-                      className={cn(
-                        "inline-flex items-center gap-3 rounded-2xl py-2 ps-4 pe-2 text-sm font-semibold",
-                        finished ? "bg-primary text-on-primary motion-safe:animate-pulse" : "bg-element text-text",
-                      )}
-                    >
-                      <Timer aria-hidden className="h-5 w-5" />
-                      <span role="timer" className="font-display text-[26px] leading-none font-bold tabular-nums" dir="ltr">
-                        {finished ? t("recipe.cookModeTimerDone") : formatCountdown(left)}
-                      </span>
-                      <span className={cn("text-xs font-medium", finished ? "text-on-primary" : "text-muted")}>
-                        <span dir={direction}>{timer.label}</span> · {t("web.cook.timerStep", { step: timer.step })}
-                      </span>
-                      <button
-                        type="button"
-                        data-track="cook_mode.timer.stop"
-                        onClick={() => timers.stop(timer.id)}
-                        aria-label={t("web.cook.stopTimer", { label: timer.label })}
-                        className="grid h-10 w-10 place-items-center rounded-xl hover:bg-surface/40"
-                      >
-                        <X aria-hidden className="h-4 w-4" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
+          <RunningTimers timers={timers} direction={direction} className="mx-auto w-full max-w-5xl px-5 pb-3 sm:px-8" />
 
           <footer className="border-t border-border bg-surface px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)] sm:px-6">
             <p className="mb-3 hidden text-center text-xs text-muted pointer-fine:block">{t("web.cook.keysHint")}</p>
@@ -432,6 +420,70 @@ export function CookMode({
           </footer>
         </RadixDialog.Content>
       </RadixDialog.Portal>
+
+      {/* Beside cook mode's own view, not inside it: a key press or a swipe in the list would otherwise reach the
+          handlers there and change the step underneath. */}
+      {ingredients ? (
+        <Sheet open={open && listOpen} onOpenChange={setListOpen}>
+          <SheetContent
+            title={t("recipe.ingredients")}
+            description={ingredients.makes}
+            testId="cook-ingredients"
+            overlayClassName="z-50"
+            bodyClassName="flex flex-col p-0"
+            footer={timers.timers.length > 0 ? <RunningTimers timers={timers} direction={direction} /> : undefined}
+            footerClassName="border-t border-border px-4 py-3"
+          >
+            {/* It has nothing to tab to, so the part that scrolls takes focus itself and the arrow keys move it. */}
+            <div tabIndex={0} role="group" aria-label={t("recipe.ingredients")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 -outline-offset-2">
+              {ingredients.list}
+            </div>
+          </SheetContent>
+        </Sheet>
+      ) : null}
     </RadixDialog.Root>
+  );
+}
+
+/** The timers that are running or just finished, each with its stop button. Nothing when there are none. */
+function RunningTimers({ timers, direction, className }: { timers: CookModeTimers; direction: "ltr" | "rtl"; className?: string }) {
+  const { t } = useTranslation();
+  if (timers.timers.length === 0) return null;
+  return (
+    <section aria-label={t("web.cook.timers")} className={className}>
+      <ul className="flex flex-wrap justify-center gap-2">
+        {timers.timers.map((timer) => {
+          const left = secondsLeft(timer, timers.now);
+          const finished = left === 0;
+          return (
+            <li
+              key={timer.id}
+              data-testid="cook-timer"
+              className={cn(
+                "inline-flex items-center gap-3 rounded-2xl py-2 ps-4 pe-2 text-sm font-semibold",
+                finished ? "bg-primary text-on-primary motion-safe:animate-pulse" : "bg-element text-text",
+              )}
+            >
+              <Timer aria-hidden className="h-5 w-5" />
+              <span role="timer" className="font-display text-[26px] leading-none font-bold tabular-nums" dir="ltr">
+                {finished ? t("recipe.cookModeTimerDone") : formatCountdown(left)}
+              </span>
+              <span className={cn("text-xs font-medium", finished ? "text-on-primary" : "text-muted")}>
+                <span dir={direction}>{timer.label}</span> · {t("web.cook.timerStep", { step: timer.step })}
+              </span>
+              <button
+                type="button"
+                data-track="cook_mode.timer.stop"
+                onClick={() => timers.stop(timer.id)}
+                aria-label={t("web.cook.stopTimer", { label: timer.label })}
+                className="grid h-10 w-10 place-items-center rounded-xl hover:bg-surface/40"
+              >
+                <X aria-hidden className="h-4 w-4" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

@@ -10,6 +10,7 @@ import { displayStepText } from "@shared/lib/displayStepText";
 import { petsNothingFoundFor, petWarning } from "@shared/lib/pets";
 import { isChatLanguage, type RecipeRef } from "@shared/lib/recipeChat/types";
 import { isPetTreat } from "@shared/lib/petTreats";
+import { piecesLine } from "@shared/lib/pieces";
 import { SNAP_REVEAL } from "@shared/lib/snapReveal";
 import { startingServings } from "@shared/lib/startingServings";
 import { showToast } from "@shared/lib/toast";
@@ -17,6 +18,7 @@ import { showToast } from "@shared/lib/toast";
 import { useAuth } from "@/components/AuthProvider";
 import { AskChatButton } from "@/components/chat/AskChatButton";
 import { RecipeChatPanel } from "@/components/chat/RecipeChatPanel";
+import { CookIngredients } from "@/components/cook/CookIngredients";
 import { CookAlongPlayer } from "@/components/cook/CookAlongPlayer";
 import { StartCookingButton } from "@/components/cook/CookBar";
 import { CookMode } from "@/components/cook/CookMode";
@@ -40,6 +42,7 @@ import { useCookAlong } from "@/lib/cook/useCookAlong";
 import { useCookTimers } from "@/lib/cook/useCookTimers";
 import { useHoldHubFit } from "@/lib/hub/useHubFit";
 import { signInPathFor } from "@/lib/nextPath";
+import { servingsText } from "@/lib/recipe/servingsText";
 import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useMeasurementSystem } from "@/lib/recipe/useMeasurementSystem";
 import { useUnitSystem } from "@/lib/recipe/useUnitSystem";
@@ -101,7 +104,7 @@ export function RecipeView({
   /** Where the server finds this recipe, for Pinchat. Leave out for a recipe that isn't saved anywhere (a Snap preview). */
   chat?: RecipeRef;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
@@ -339,6 +342,14 @@ export function RecipeView({
           onOpenChange={setCookModeOpen}
           title={display.title}
           steps={cookSteps}
+          ingredients={
+            display.ingredients.length > 0
+              ? {
+                  list: <CookIngredients display={display} choices={choices} avoid={avoid} />,
+                  makes: piecesLine(display.recipe, choices.servings, i18n.language, servingsText(t, choices.servings)) ?? servingsText(t, choices.servings),
+                }
+              : undefined
+          }
           direction={display.direction}
           contentLanguage={display.contentLanguage}
           index={cookIndex}

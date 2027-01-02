@@ -29,6 +29,8 @@ export type IngredientRowData = Repeat & {
   alsoIn: string[];
 };
 
+const LARGE = { fontSize: 20, lineHeight: 28 } as const;
+
 /**
  * The ingredients in one tile (PIN-177): a row each, the name at the start and the amount at the end in muted
  * figures, hairline dividers between them. A row the cook's avoid list flags gets a small icon; on a saved recipe
@@ -42,6 +44,7 @@ export function RecipeIngredientList({
   onSwap,
   updatingLabel,
   reveal = null,
+  large = false,
 }: {
   rows: IngredientRowData[];
   direction: 'ltr' | 'rtl';
@@ -52,6 +55,8 @@ export function RecipeIngredientList({
   updatingLabel: string;
   /** The Snap reveal's progress (PIN-192): the rows then appear one after another. */
   reveal?: SharedValue<number> | null;
+  /** Bigger type, for cook mode (PIN-260). */
+  large?: boolean;
 }) {
   const { t } = useTranslation();
   const { colors } = useThemePreference();
@@ -95,7 +100,7 @@ export function RecipeIngredientList({
                   variant="body"
                   weight="medium"
                   accessibilityLabel={spoken}
-                  style={{ writingDirection: direction, textAlign: start }}
+                  style={{ ...(large ? LARGE : null), writingDirection: direction, textAlign: start }}
                 >
                   {row.name}
                 </Text>
@@ -131,6 +136,7 @@ export function RecipeIngredientList({
                   pinchColor={colors.primaryText}
                   writingDirection={direction}
                   textAlign={end}
+                  large={large}
                 />
                 {row.updating ? (
                   <Text
@@ -157,7 +163,7 @@ export function RecipeIngredientList({
             {repeats.map(({ repeat, at }) => (
               <View key={repeat.key} style={{ ...rowStyle, minHeight: onSwap ? 44 : 28, paddingTop: 0 }}>
                 <Text
-                  variant="caption"
+                  variant={large ? 'body' : 'caption'}
                   tone="muted"
                   accessibilityLabel={[repeat.name, repeat.amount].filter(Boolean).join(', ')}
                   style={{ flex: 1, minWidth: 0, writingDirection: direction, textAlign: start }}
@@ -173,6 +179,7 @@ export function RecipeIngredientList({
                     pinchColor={colors.primaryText}
                     writingDirection={direction}
                     textAlign={end}
+                    large={large}
                   />
                 </View>
                 {onSwap ? (
@@ -194,7 +201,7 @@ export function RecipeIngredientList({
             variant="body"
             weight="bold"
             accessibilityRole="header"
-            style={{ ...type.font('display', 'bold'), writingDirection: direction, textAlign: start }}
+            style={{ ...type.font('display', 'bold'), ...(large ? LARGE : null), writingDirection: direction, textAlign: start }}
           >
             {row.heading}
           </Text>

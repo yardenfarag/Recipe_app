@@ -304,6 +304,7 @@ const TAPS: Record<string, string> = {
   'cook_mode.mark_cooked': 'Marked it cooked',
   'cook_mode.close': 'Left cook mode',
   'cook_mode.timer.start': 'Started a timer',
+  'cook_mode.ingredients.open': 'Looked at the ingredients',
   'cook_mode.read_aloud.toggle': 'Toggled read aloud',
   'cooked_note.save': 'Wrote a cooked note',
   'cooked_note.skip': 'Skipped the cooked note',

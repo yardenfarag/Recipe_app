@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, PanResponder, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CookIngredientsPanel } from '@/components/CookIngredientsPanel';
 import { AskChatButton } from '@/components/chat/AskChat';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -26,6 +27,8 @@ type CookModeProps = {
   visible: boolean;
   title: string;
   instructions: Instruction[];
+  /** Left out where the recipe lists none. */
+  ingredients?: CookModeIngredients;
   onClose: () => void;
   onCooked?: () => void;
   textDirection?: 'ltr' | 'rtl';
@@ -33,6 +36,13 @@ type CookModeProps = {
   contentLanguage?: string | null;
   /** Pinchat (PIN-245). Left out where this visitor doesn't have it. */
   chat?: CookModeChat;
+};
+
+export type CookModeIngredients = {
+  /** The ingredients as the page shows them. */
+  list: ReactNode;
+  /** How much they make: "4 servings". */
+  makes: string;
 };
 
 export type CookModeChat = {
@@ -55,11 +65,15 @@ export type CookModeChat = {
  *
  * "Ask" (PIN-245) opens Pinchat over this view. Nothing here changes while it is open: the step stays, the timer
  * runs. Only the reading aloud waits, so two voices never talk at once.
+ *
+ * "Ingredients" (PIN-260) opens the list over the step, and leaves everything else as it is: the step, the timer and the
+ * reading aloud.
  */
 export function CookMode({
   visible,
   title,
   instructions,
+  ingredients,
   onClose,
   onCooked,
   textDirection = 'ltr',
@@ -73,6 +87,7 @@ export function CookMode({
   const [index, setIndex] = useState(0);
   const [timerLeft, setTimerLeft] = useState<number | null>(null);
   const [timerDone, setTimerDone] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const timerActive = timerLeft != null && timerLeft > 0;
 
   useKeepAwake();
@@ -88,6 +103,7 @@ export function CookMode({
     setIndex(0);
     setTimerLeft(null);
     setTimerDone(false);
+    setListOpen(false);
   }, [visible]);
 
   useEffect(() => {
@@ -252,6 +268,26 @@ export function CookMode({
   const finished = done || steps.length === 0;
   const isLast = index >= lastIndex;
   const startAlign = textDirection === 'rtl' ? ('right' as const) : ('left' as const);
+  // What is drawn over cook mode, if anything: back closes that first, and a screen reader stays in it.
+  const covered = chatOpen || listOpen;
+  const closeTop = chatOpen ? chat?.onClose : listOpen ? () => setListOpen(false) : onClose;
+  const timerTile =
+    timerLeft != null ? (
+      <Tile
+        tone={timerDone ? 'primary' : 'element'}
+        size="md"
+        style={{ marginBottom: 12, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16 }}
+      >
+        <Text
+          variant="number"
+          tone={timerDone ? 'onPrimary' : 'default'}
+          accessibilityRole="timer"
+          style={{ fontSize: 36, lineHeight: 42 }}
+        >
+          {timerDone ? t('recipe.cookModeTimerDone') : formatCountdown(timerLeft)}
+        </Text>
+      </Tile>
+    ) : null;
 
   return (
     <Modal
@@ -259,18 +295,18 @@ export function CookMode({
       animationType="fade"
       presentationStyle="fullScreen"
       // Android's back button closes what is on top.
-      onRequestClose={chatOpen ? chat?.onClose : onClose}
+      onRequestClose={closeTop}
     >
       <View style={{ flex: 1, backgroundColor: colors.background }}>
       <SafeAreaView
         style={{ flex: 1, backgroundColor: colors.background }}
-        accessibilityViewIsModal={!chatOpen}
-        onAccessibilityEscape={chatOpen ? chat?.onClose : onClose}
+        accessibilityViewIsModal={!covered}
+        onAccessibilityEscape={closeTop}
       >
         <View
-          // Under the Pinchat panel, a screen reader doesn't wander into cook mode.
-          accessibilityElementsHidden={chatOpen}
-          importantForAccessibility={chatOpen ? 'no-hide-descendants' : 'auto'}
+          // Under the ingredients or the Pinchat panel, a screen reader doesn't wander into cook mode.
+          accessibilityElementsHidden={covered}
+          importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
           style={{ flex: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -400,9 +436,21 @@ export function CookMode({
               </View>
 
               <View
-                style={{ marginTop: 16, minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+                style={{ marginTop: 16, minHeight: MIN_TOUCH, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}
               >
-                <TileLabel style={{ flex: 1, minWidth: 0 }}>{stepLabel}</TileLabel>
+                <TileLabel style={{ flexGrow: 1, flexShrink: 1 }}>{stepLabel}</TileLabel>
+                {/* Before "Read again", so it stays put when that comes and goes; where the row is short, that one wraps. */}
+                {ingredients ? (
+                  <Button
+                    variant="outline"
+                    icon="list-outline"
+                    trackId="cook_mode.ingredients.open"
+                    accessibilityLabel={t('recipe.ingredients')}
+                    onPress={() => setListOpen(true)}
+                  >
+                    {t('recipe.ingredients')}
+                  </Button>
+                ) : null}
                 {reading ? (
                   <Button
                     variant="secondary"
@@ -471,22 +519,7 @@ export function CookMode({
                 </View>
               ) : null}
 
-              {timerLeft != null ? (
-                <Tile
-                  tone={timerDone ? 'primary' : 'element'}
-                  size="md"
-                  style={{ marginBottom: 12, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16 }}
-                >
-                  <Text
-                    variant="number"
-                    tone={timerDone ? 'onPrimary' : 'default'}
-                    accessibilityRole="timer"
-                    style={{ fontSize: 36, lineHeight: 42 }}
-                  >
-                    {timerDone ? t('recipe.cookModeTimerDone') : formatCountdown(timerLeft)}
-                  </Text>
-                </Tile>
-              ) : null}
+              {timerTile}
 
               {noVoiceHint && voiceMissing ? (
                 <Text variant="caption" weight="semibold" align="center" accessibilityLiveRegion="polite" style={{ marginBottom: 8 }}>
@@ -530,6 +563,11 @@ export function CookMode({
           )}
         </View>
       </SafeAreaView>
+      {ingredients ? (
+        <CookIngredientsPanel open={listOpen} onClose={() => setListOpen(false)} makes={ingredients.makes} timer={timerTile}>
+          {ingredients.list}
+        </CookIngredientsPanel>
+      ) : null}
       {chat ? chat.render(finished ? null : { current: index + 1, total: steps.length }) : null}
       </View>
     </Modal>

@@ -1453,3 +1453,19 @@ describe('RecipeView: Pinchat (PIN-245)', () => {
     expect(h.seen.RecipeChatSheet.open).toBe(true);
   });
 });
+
+describe('RecipeView: the ingredients in cook mode (PIN-260)', () => {
+  it('hands cook mode the rows and the servings on the page, without Swap', async () => {
+    await render(<RecipeView recipe={english} recipeId="r1" />);
+    await act(async () => {});
+    await doing(() => h.seen.Stepper.onChange(6));
+    const shown = h.seen.RecipeIngredientList.rows;
+    await doing(() => h.buttons['recipe.cook_mode.open']());
+    const { makes, list } = h.seen.CookMode.ingredients;
+    expect(makes).toBe('cookbook.servings'); // The key: this file loads no language.
+    const given = list.props.children[0].props;
+    expect(given.rows).toEqual(shown);
+    expect(given.large).toBe(true);
+    expect(given.onSwap).toBeUndefined();
+  });
+});

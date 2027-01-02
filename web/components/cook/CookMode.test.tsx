@@ -1,10 +1,10 @@
 import { DirectionProvider } from "@radix-ui/react-direction";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CookMode, type CookModeTimers } from "@/components/cook/CookMode";
+import { CookMode, type CookModeIngredients, type CookModeTimers } from "@/components/cook/CookMode";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import i18n from "@/lib/i18n";
 
@@ -24,12 +24,14 @@ function Harness({
   timers = noTimers(),
   onClose = vi.fn(),
   contentLanguage = "en",
+  ingredients,
 }: {
   dir?: "ltr" | "rtl";
   onCooked?: () => void;
   timers?: CookModeTimers;
   onClose?: () => void;
   contentLanguage?: string;
+  ingredients?: CookModeIngredients;
 }) {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(true);
@@ -45,6 +47,7 @@ function Harness({
             }}
             title="Fluffy Pancakes"
             steps={steps}
+            ingredients={ingredients}
             direction="ltr"
             contentLanguage={contentLanguage}
             index={index}
@@ -194,6 +197,50 @@ describe("CookMode", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Close cook mode" }));
     expect(release).toHaveBeenCalled();
+  });
+});
+
+describe("CookMode ingredients (PIN-260)", () => {
+  const ingredients = { makes: "4 servings", list: <p>2 cups flour</p> };
+  const openList = () => fireEvent.click(screen.getByRole("button", { name: "Ingredients" }));
+  const list = () => screen.queryByRole("dialog", { name: "Ingredients" });
+
+  it("has no button where the recipe lists none", () => {
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: "Ingredients" })).toBeNull();
+  });
+
+  it("opens over the step, and no key in it moves the step", () => {
+    render(<Harness ingredients={ingredients} />);
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    openList();
+    expect(list()?.textContent).toContain("2 cups flour");
+    expect(list()?.textContent).toContain("4 servings");
+    for (const key of ["ArrowRight", "ArrowLeft", " ", "PageDown", "End"]) fireEvent.keyDown(screen.getByText("2 cups flour"), { key });
+    expect(stepText()).toBe("Rest the batter for 10 minutes.");
+  });
+
+  it("Escape closes the list and leaves cook mode open", () => {
+    const onClose = vi.fn();
+    render(<Harness ingredients={ingredients} onClose={onClose} />);
+    openList();
+    fireEvent.keyDown(list()!, { key: "Escape" });
+    expect(list()).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog()).toBeDefined();
+  });
+
+  it("goes on reading aloud, and keeps the running timer in view", () => {
+    const speech = stubSpeech([{ voiceURI: "samantha", lang: "en-US" }]);
+    const timers = noTimers({ timers: [{ id: "a", label: "10 minutes", step: 2, seconds: 600, endsAt: 125_000 }] });
+    render(<Harness ingredients={ingredients} timers={timers} />);
+    fireEvent.click(speaker());
+    speech.synth.cancel.mockClear();
+    openList();
+    expect(speech.synth.cancel).not.toHaveBeenCalled();
+    act(() => speech.spoken[0]?.onend?.());
+    expect(speech.texts()).toEqual(["Step 1 of 3.", "Whisk the flour and milk."]);
+    expect(within(list()!).getByRole("timer").textContent).toBe("2:05");
   });
 });
 
