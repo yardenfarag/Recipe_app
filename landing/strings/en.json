@@ -25,6 +25,7 @@
   },
   "nav": {
     "label": "On this page",
+    "signIn": "Sign in",
     "try": "Try it"
   },
   "hero": {
