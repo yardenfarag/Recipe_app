@@ -979,6 +979,8 @@ export default {
     "noticeBody": "Pinch te ayuda a detectar ingredientes, pero puede pasar alguno por alto. Las recetas las lee y adapta una IA. Revisa siempre tú los ingredientes y las etiquetas de los productos. Pinch no da consejo médico.",
     "noticeConfirm": "Entendido",
     "bannerAllergyTitle": "Tiene ingredientes de tus alergias",
+    "uncheckedTitle": "No se pudo revisar esta receta con tus alergias",
+    "uncheckedBody": "Tus ajustes no se cargaron. Inténtalo de nuevo o revisa tú los ingredientes antes de cocinar.",
     "bannerDislikeTitle": "Tiene alimentos que no te gustan",
     "makeWithout": "Hazla sin estos",
     "ingredientAllergy": "de tus alergias",

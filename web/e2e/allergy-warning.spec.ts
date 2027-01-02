@@ -118,6 +118,69 @@ test("answers that arrive after the recipe bring the warning in, in a region a s
   await expectWarningFirst(page, 4);
 });
 
+test("allergies that can't be read: the recipe says it wasn't checked, and Try again brings the warning", async ({ page }) => {
+  const [id] = await resetLibrary([{ ...NOODLES, image_url: picture }]);
+  await signIn(page);
+  let down = true;
+  await page.route("**/rest/v1/profiles*", (route) =>
+    down && route.request().method() === "GET" && route.request().url().includes("kitchen") ? route.abort() : route.fallback(),
+  );
+  await page.goto(`/app/recipe/${id}`);
+  const unchecked = page.getByTestId("allergy-unchecked");
+  await expect(unchecked).toBeVisible();
+  await expect(warning(page)).toHaveCount(0);
+  const notice = await box(unchecked);
+  for (const button of await cookingButtons(page).all()) expect((await box(button)).y).toBeGreaterThanOrEqual(notice.y + notice.height);
+  down = false;
+  await unchecked.getByRole("button", { name: "Try again" }).click();
+  await expect(unchecked).toHaveCount(0);
+  await expectWarningFirst(page, 4);
+});
+
+test.describe("sent here to start cooking (PIN-265)", () => {
+  const cookMode = (page: Page) => page.getByRole("dialog").filter({ hasText: "Boil the noodles." });
+  const player = (page: Page) => page.locator("iframe[src*=youtube]");
+  const PLAIN: SeedRecipe = { ...NOODLES, title: "Plain noodles", original_url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", ingredients: [{ name: "rice noodles", quantity: 200, unit: "g" }] };
+
+  test("a recipe with something from their allergies stays on its warning; another opens at once", async ({ page }) => {
+    const [peanut, plain] = await resetLibrary([{ ...NOODLES, image_url: picture }, { ...PLAIN, image_url: picture }]);
+    await signIn(page);
+    for (const query of ["cook=1", "video=1"]) {
+      await page.goto(`/app/recipe/${peanut}?${query}`);
+      await expect(warning(page)).toBeInViewport();
+      await page.waitForTimeout(500);
+      await expect(cookMode(page)).toHaveCount(0);
+      await expect(player(page)).toHaveCount(0);
+      // A reload doesn't ask again.
+      expect(new URL(page.url()).search).toBe("");
+      await page.goto(`/app/recipe/${plain}?${query}`);
+      await expect(query === "cook=1" ? cookMode(page) : player(page)).toBeVisible();
+    }
+    // The cook who read it can start.
+    await page.goto(`/app/recipe/${peanut}?cook=1`);
+    await expect(warning(page)).toBeVisible();
+    await cookingButtons(page).first().click();
+    await expect(cookMode(page)).toBeVisible();
+  });
+
+  test("started by hand before their allergies load: a match brings them back to the warning", async ({ page }) => {
+    const [id] = await resetLibrary([{ ...NOODLES, image_url: picture }]);
+    await signIn(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/rest/v1/profiles*", async (route) => {
+      if (route.request().method() === "GET" && route.request().url().includes("kitchen")) await held;
+      await route.fallback();
+    });
+    await page.goto(`/app/recipe/${id}`);
+    await page.getByRole("button", { name: "Start cooking" }).filter({ visible: true }).first().click();
+    await expect(cookMode(page)).toBeVisible();
+    release();
+    await expect(cookMode(page)).toHaveCount(0);
+    await expect(warning(page)).toBeInViewport();
+  });
+});
+
 test.describe("a finger", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

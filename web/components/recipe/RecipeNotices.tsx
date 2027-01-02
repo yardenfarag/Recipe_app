@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, CircleAlert, Eye, Info, Languages, PawPrint, Sparkles, TriangleAlert, Undo2, WandSparkles, Wrench } from "lucide-react";
-import type { HTMLAttributes, ReactNode } from "react";
+import { Check, CircleAlert, Eye, Info, Languages, PawPrint, RotateCw, Sparkles, TriangleAlert, Undo2, WandSparkles, Wrench } from "lucide-react";
+import { useState, type HTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AvoidHit } from "@shared/lib/avoidList";
@@ -12,6 +12,7 @@ import { askSources } from "@shared/lib/askPinch";
 import { recipeNotesIn } from "@shared/lib/recipeNotes";
 import { recipeHasSource, recipeIsInvented } from "@shared/lib/recipeOrigin";
 import { resolveRecipeSourceLanguage } from "@shared/lib/recipeSourceLanguage";
+import { showToast } from "@shared/lib/toast";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import { useRecipeActions, type RecipeActions } from "@/components/recipe/actions/RecipeActionsContext";
@@ -160,12 +161,16 @@ function makeWithoutButton(actions: RecipeActions | null, t: (key: string) => st
  * Ingredients from the cook's allergies, right under the title and before any button that starts cooking (PIN-259).
  * The cook's answers can arrive after the page is drawn: the region around the warning is always there, so a screen
  * reader says it when it comes in. Empty, it takes up no room (the margin cancels the details tile's gap).
+ *
+ * When their allergies couldn't be read (`onCheckAgain`), it says the recipe wasn't checked, so that never looks like
+ * "nothing found" (PIN-266).
  */
 export function AllergyWarning({
   display,
   avoid,
+  onCheckAgain,
   ...region
-}: { display: RecipeDisplay; avoid: AvoidMatches | null } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "children">) {
+}: { display: RecipeDisplay; avoid: AvoidMatches | null; onCheckAgain?: () => Promise<boolean> } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "children">) {
   const { t } = useTranslation();
   const actions = useRecipeActions();
   const allergies = avoid?.allergies ?? [];
@@ -183,8 +188,37 @@ export function AllergyWarning({
           <HitList hits={allergies} direction={display.direction} label={(hit) => (hit.allergen ? t(`avoid.allergens.${hit.allergen}`) : hit.item)} />
           <p className="mt-2 text-xs text-muted">{t("avoid.checkLabels")}</p>
         </Notice>
+      ) : onCheckAgain ? (
+        <NotChecked onCheckAgain={onCheckAgain} />
       ) : null}
     </div>
+  );
+}
+
+function NotChecked({ onCheckAgain }: { onCheckAgain: () => Promise<boolean> }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  async function checkAgain() {
+    setBusy(true);
+    const read = await onCheckAgain();
+    setBusy(false);
+    if (!read) showToast(t("avoid.uncheckedTitle"), "error");
+  }
+  return (
+    <Notice
+      testId="allergy-unchecked"
+      tone="warning"
+      icon={<TriangleAlert />}
+      title={t("avoid.uncheckedTitle")}
+      action={
+        <NoticeButton icon={<RotateCw />} busy={busy} trackId="recipe.avoid.check_again" onClick={() => void checkAgain()}>
+          {t("common.tryAgainAction")}
+        </NoticeButton>
+      }
+      className="rounded-2xl px-4 py-3.5"
+    >
+      <p className="text-text">{t("avoid.uncheckedBody")}</p>
+    </Notice>
   );
 }
 

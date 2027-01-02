@@ -4,7 +4,7 @@
  * `onSwap`, `onApply` and the menu's Revert the way the real pieces do. The harness saves like the recipe screen.
  * React Native Testing Library v14: render is async, always await it.
  */
-import { act, render } from '@testing-library/react-native';
+import { act, cleanup, render } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,8 +56,10 @@ const h = vi.hoisted(() => {
     declineNote: vi.fn(async (_userId: string, _key: string) => undefined),
     petsAnswered: [] as string[],
     answerPetOffer: vi.fn(async (_userId: string, _pet: string) => undefined),
-    reloadKitchen: vi.fn(async () => undefined),
+    reloadKitchen: vi.fn(async () => true),
     kitchenKnown: true,
+    kitchenFailed: false,
+    kitchenReady: true,
     /** Notices by test id, and every line of text drawn so far. */
     notices: {} as Record<string, Record<string, any>>,
     texts: new Set<string>(),
@@ -202,7 +204,7 @@ vi.mock('@/hooks/useCollections', () => ({
 vi.mock('@/hooks/useHubFit', () => ({ useHoldHubFit: (id: string, on: boolean) => h.hold(id, on) }));
 vi.mock('@/hooks/useHomeNames', () => ({ useHomeNames: () => ({ names: null, failed: false, retry: vi.fn() }) }));
 vi.mock('@/hooks/useKitchenProfile', () => ({
-  useKitchenProfile: () => ({ profile: h.kitchen, known: h.kitchenKnown, persist: h.saveKitchen, reload: h.reloadKitchen }),
+  useKitchenProfile: () => ({ profile: h.kitchen, known: h.kitchenKnown, failed: h.kitchenFailed, ready: h.kitchenReady && !h.kitchenFailed, persist: h.saveKitchen, reload: h.reloadKitchen }),
 }));
 vi.mock('@/lib/madeYoursMemory', () => ({
   closeInvite: vi.fn(async () => undefined),
@@ -395,6 +397,8 @@ beforeEach(() => {
   h.petsAnswered = [];
   h.answerPetOffer.mockClear();
   h.reloadKitchen.mockClear();
+  h.kitchenFailed = false;
+  h.kitchenReady = true;
   h.texts.clear();
   for (const key of Object.keys(h.notices)) delete h.notices[key];
   h.library = [];
@@ -1417,6 +1421,80 @@ describe('RecipeView: the allergy warning (PIN-259)', () => {
       expect(h.notices['dislike-note'].actions).toBeUndefined();
     },
   );
+
+  it('says it was not checked when their allergies could not be read, before every button that starts cooking, and tries again', async () => {
+    h.kitchenFailed = true;
+    await openNoodles();
+    expect(h.notices['allergy-warning']).toBeUndefined();
+    expect(h.notices['allergy-unchecked']).toMatchObject({ title: 'avoid.uncheckedTitle', accessibilityLiveRegion: 'polite' });
+    expect(h.seen.RecipeHero.cookAlong).toBeNull();
+    for (const button of ['recipe.cook_mode.open', 'recipe.video.play', 'recipe.cooked.toggle']) before('allergy-unchecked', button);
+    h.reloadKitchen.mockResolvedValueOnce(false);
+    await doing(() => h.buttons['recipe.avoid.check_again']());
+    expect(h.showToast).toHaveBeenCalledWith('avoid.uncheckedTitle', 'error');
+  });
+
+  it('says nothing about it on a treat for a pet, or when they were read', async () => {
+    h.kitchenFailed = true;
+    await openNoodles({ ...noodles, treat_for: ['dog'] } as unknown as Recipe);
+    expect(h.notices['allergy-unchecked']).toBeUndefined();
+  });
+
+  describe('sent here to start cooking (PIN-265)', () => {
+    const open = async (autoStart: 'cook' | 'video') => {
+      const started = vi.fn();
+      h.seen.CookMode = undefined as never;
+      h.seen.CookAlongVideoModal = undefined as never;
+      await openNoodles(noodles, { autoStart, onAutoStarted: started });
+      return started;
+    };
+    const opened = () => Boolean(h.seen.CookMode || h.seen.CookAlongVideoModal);
+
+    it.each(['cook', 'video'] as const)('opens %s at once without a match, and stays on the warning with one', async (what) => {
+      const clear = await open(what);
+      expect(opened()).toBe(true);
+      expect(clear).toHaveBeenCalled();
+      await cleanup();
+      h.kitchen.allergies = ['peanuts'];
+      const warned = await open(what);
+      expect(opened()).toBe(false);
+      expect(h.notices['allergy-warning']).toBeDefined();
+      // Asked once: taking the allergen out later doesn't open it by itself.
+      expect(warned).toHaveBeenCalled();
+    });
+
+    it('stays when it could not be checked, and waits while their allergies load', async () => {
+      h.kitchenFailed = true;
+      await open('cook');
+      expect(opened()).toBe(false);
+      await cleanup();
+      h.kitchenFailed = false;
+      h.kitchenReady = false;
+      const started = await open('cook');
+      expect(opened()).toBe(false);
+      expect(started).not.toHaveBeenCalled();
+      // Their own tap isn't held back.
+      await doing(() => h.buttons['recipe.cook_mode.open']());
+      expect(h.seen.CookMode).toBeDefined();
+    });
+
+    it('goes back to the warning when a match arrives after they started by hand', async () => {
+      h.kitchenReady = false;
+      h.video = { mode: 'embed', platform: 'youtube' };
+      const view = () => <RecipeView recipe={noodles} recipeId="r1" onContentChange={vi.fn()} onCookedChange={vi.fn()} />;
+      const screen = await render(view());
+      await doing(() => h.buttons['recipe.cook_mode.open']());
+      h.kitchenReady = true;
+      h.kitchen = { ...h.kitchen, allergies: ['peanuts'] };
+      h.seen.CookMode = undefined as never;
+      await screen.rerender(view());
+      await act(async () => {});
+      h.seen.CookMode = undefined as never;
+      await screen.rerender(view());
+      expect(h.seen.CookMode).toBeUndefined();
+      expect(h.notices['allergy-warning']).toBeDefined();
+    });
+  });
 
   it('leaves the video on the photo when there is nothing to warn about, and foods they do not like keep the fix', async () => {
     h.kitchen.dislikes = ['cream'];
