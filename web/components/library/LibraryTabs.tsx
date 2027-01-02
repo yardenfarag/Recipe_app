@@ -7,6 +7,7 @@ import { roundedHubCount } from "@shared/lib/hubFilters";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
+import { CoverImg } from "@/components/ui/CoverImg";
 import { cn } from "@/lib/cn";
 import { useHomeCounts } from "@/lib/library/useHomeCounts";
 
@@ -29,7 +30,8 @@ export function LibraryTabs({ current, recipeCount }: { current: "library" | "hu
     );
   const words = (title: string, line: string | null, on: boolean) => (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-display text-lg leading-tight font-bold md:text-xl">{title}</span>
+      {/* On the smallest phones a long name takes two lines: Russian is drawn in the phone's own font, which can be wide. */}
+      <span className="block truncate font-display text-lg leading-tight font-bold max-[359px]:text-base max-[359px]:whitespace-normal md:text-xl">{title}</span>
       {/* A space holds the line while the number is on its way, so the words don't jump. */}
       <span className={cn("mt-0.5 block truncate text-[13px] font-medium tabular-nums", !on && "text-muted")}>{line ?? "\u00a0"}</span>
     </span>
@@ -45,8 +47,7 @@ export function LibraryTabs({ current, recipeCount }: { current: "library" | "hu
         {hub && hub.photos.length > 0 ? (
           <span aria-hidden className="flex shrink-0 -space-x-3.5 max-[359px]:hidden">
             {hub.photos.map((url) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={url} src={url} alt="" className="h-[30px] w-[30px] rounded-full border-2 border-surface bg-element object-cover" />
+              <CoverImg key={url} src={url} size="dot" className="h-[30px] w-[30px] rounded-full border-2 border-surface bg-element object-cover" />
             ))}
           </span>
         ) : null}

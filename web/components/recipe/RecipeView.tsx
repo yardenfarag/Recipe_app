@@ -242,10 +242,12 @@ export function RecipeView({
   };
 
   return (
-    <article className="flex flex-col gap-5 md:gap-6">
+    // On the saved recipe's page a phone gets room at the end for a message over the Start bar, so it hides nothing for good.
+    <article className={cn("flex flex-col gap-5 md:gap-6", immersive && "max-md:pb-12")}>
       <RecipeHeader
         display={display}
         servings={choices.servings}
+        avoid={avoid}
         onToggleFavorite={onToggleFavorite}
         back={back}
         cook={{ video, playerOpen, playerId: PLAYER_ID, onTogglePlayer: cookAlong.toggle, onCookMode: openCookMode, hasStepTimes }}
@@ -256,7 +258,7 @@ export function RecipeView({
         onAskChat={askChat ?? undefined}
       />
       <RevealHeadGroup>
-      {/* What the cook must know (allergies first) comes before the tools that change the recipe. */}
+      {/* What the cook should know comes before the tools that change the recipe. Allergies are under the title. */}
       <RecipeNotices display={display} avoid={avoid} pets={pets} petsClear={petsClear} languageToggle={languageToggle} />
       {readOnly ? null : <RecipeActionsSlot display={display} servings={choices.servings} />}
       <RecipeAppliancesSection display={display} system={system} servings={choices.servings} />
@@ -376,7 +378,7 @@ export function RecipeView({
       {/* Phones, on the saved recipe's page: the two things a cook does next, always within reach of a thumb. The
           shell's bottom padding keeps the last ingredient and step clear of it. */}
       {immersive && (openCookMode || canChange || askChat) ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2.5 bg-linear-to-b from-bg/0 to-bg to-35% px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] md:hidden">
+        <div data-fixed-bar="" className="fixed inset-x-0 bottom-0 z-30 flex gap-2.5 bg-linear-to-b from-bg/0 to-bg to-35% px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] md:hidden">
           {openCookMode ? <StartCookingButton onCookMode={openCookMode} className="h-[54px] min-w-0 flex-1" /> : null}
           {askChat ? (
             // Named, not only an icon: a new thing nobody would guess from a mark.

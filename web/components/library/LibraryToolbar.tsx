@@ -1,7 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { MoreHorizontal, Pencil, Plus, Printer, Share2, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Plus, Printer, Share2, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
@@ -21,12 +21,35 @@ export const chipRow = "-mx-4 flex items-center gap-2 px-4 py-0.5 scroll-row sm:
 
 const round = "grid h-10 w-10 shrink-0 place-items-center rounded-full border text-text transition-colors hover:bg-element pointer-coarse:h-11 pointer-coarse:w-11";
 
+/** In the chip row while filters leave out recipes and no chip stands for them: one tap back to everything (PIN-262). */
+export function ClearFiltersChip({ onClear, trackId }: { onClear: () => void; trackId: string }) {
+  const { t } = useTranslation();
+  return (
+    <Chip
+      trackId={trackId}
+      className="border-primary-text text-primary-text"
+      onClick={(event) => {
+        // This chip goes away, so the keyboard goes on from the row's first filter.
+        event.currentTarget.parentElement?.querySelector<HTMLElement>("[aria-pressed]")?.focus();
+        onClear();
+      }}
+    >
+      <X aria-hidden className="h-4 w-4" />
+      {t("library.clearFilters")}
+    </Chip>
+  );
+}
+
 /**
  * The one row of chips over the Library (PIN-226): All, Favorites, then the cook's collections, where exactly one is
  * on, and a button to make a collection. The chosen collection can be shared, printed, renamed or deleted from its "…".
+ *
+ * `narrowed` says that filters or tags leave some recipes out: All isn't lit then, and a tap on it clears them.
  */
 export function LibraryChips({
   favoritesOnly,
+  narrowed,
+  onClearFilters,
   onShowAll,
   onShowFavorites,
   collections,
@@ -38,6 +61,8 @@ export function LibraryChips({
   onDeleteCollection,
 }: {
   favoritesOnly: boolean;
+  narrowed: boolean;
+  onClearFilters: () => void;
   onShowAll: () => void;
   onShowFavorites: () => void;
   collections: { id: string; name: string }[];
@@ -52,9 +77,17 @@ export function LibraryChips({
   const selected = collections.find((collection) => collection.id === selectedCollectionId);
   return (
     <div role="group" aria-label={t("home.chipsLibrary")} className={chipRow}>
-      <Chip selected={!favoritesOnly && !selected} trackId="library.filter.all" onClick={onShowAll}>
+      <Chip
+        selected={!favoritesOnly && !selected && !narrowed}
+        trackId="library.filter.all"
+        onClick={() => {
+          onShowAll();
+          if (narrowed) onClearFilters();
+        }}
+      >
         {t("library.allCollections")}
       </Chip>
+      {narrowed ? <ClearFiltersChip onClear={onClearFilters} trackId="library.chips.clear_filters" /> : null}
       <Chip selected={favoritesOnly} trackId="library.favorites.toggle" onClick={favoritesOnly ? onShowAll : onShowFavorites}>
         {t("library.favorites")}
       </Chip>

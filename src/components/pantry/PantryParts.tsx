@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
+import { CheckSquare } from '@/components/ui/CheckSquare';
 import { Pressable } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { Tile } from '@/components/ui/Tile';
@@ -54,29 +55,6 @@ export function PantrySignInPrompt({ onBeforeNavigate }: { onBeforeNavigate?: ()
         {t('auth.signIn')}
       </Button>
     </Tile>
-  );
-}
-
-/** A square check, filled with the brand colour once ticked. Drawn only: the row around it is the checkbox. */
-export function CheckSquare({ checked }: { checked: boolean }) {
-  const { colors } = useThemePreference();
-  return (
-    <View
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        width: 24,
-        height: 24,
-        borderRadius: 7,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: checked ? 0 : 2,
-        borderColor: colors.textSecondary,
-        backgroundColor: checked ? colors.primary : 'transparent',
-      }}
-    >
-      {checked ? <KitIcon icon="checkmark" size={16} color={colors.onPrimary} /> : null}
-    </View>
   );
 }
 

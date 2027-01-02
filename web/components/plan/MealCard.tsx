@@ -15,6 +15,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { usePhotoLoaded } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { openPhoto } from "@/lib/recipe/openedPhoto";
+import { useCoverSource } from "@/lib/useCoverSource";
 
 const menuItemClass =
   "relative flex h-10 cursor-pointer select-none items-center gap-3 rounded-xl px-3 text-[15px] text-text outline-none pointer-coarse:h-11 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-element";
@@ -31,8 +32,11 @@ export type MealCardProps = {
   /** Earlier days of this week and past weeks: look, don't change. */
   readOnly?: boolean;
   busy?: boolean;
-  /** "week": a tile with the photo on top; "row": photo at the start, for the day-by-day list. */
-  layout: "week" | "row";
+  /**
+   * "week": a tile with the photo on top; "row": photo at the start, for the day-by-day list; "narrow": only the photo,
+   * for a past day that is folded up. The day is one button there, so the meal itself is only read.
+   */
+  layout: "week" | "row" | "narrow";
   onLock: () => void;
   onShuffle: () => void;
   onCooked: () => void;
@@ -46,7 +50,8 @@ export function MealCard(props: MealCardProps) {
   const { entry, recipe, meal, layout } = props;
   const mealName = t(`plan.meals.${meal}`);
   const cover = recipe ? recipeCover(recipe).url : undefined;
-  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(cover);
+  const { source, onError: onPhotoError } = useCoverSource(cover, "card");
+  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(source);
 
   if (!entry && props.readOnly) {
     // A day that has passed with nothing planned: a quiet gap, not a call to action.
@@ -85,19 +90,19 @@ export function MealCard(props: MealCardProps) {
   const editable = !props.readOnly && !cooked;
 
   const card = `plan.meal ${entry.id} ${layout}`;
-  const open = () => openPhoto({ card, id: entry.recipeId, src: photoLoaded ? (cover ?? null) : null });
+  const open = () => openPhoto({ card, id: entry.recipeId, src: photoLoaded ? (cover ?? null) : null, loadedFrom: source });
   const photo = (
     <CardPhoto card={card}>
       <span
         className={cn(
           "relative block shrink-0 overflow-hidden bg-element",
-          layout === "week" ? "aspect-[16/10] w-full" : "h-20 w-20 rounded-2xl",
+          layout === "week" ? "aspect-[16/10] max-h-32 w-full" : layout === "narrow" ? "h-full w-full" : "h-20 w-20 rounded-2xl",
           (cooked || leftover) && "opacity-55",
         )}
       >
-        {cover ? (
+        {source ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img ref={photoRef} src={cover} alt="" onLoad={onPhotoLoad} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <img ref={photoRef} src={source} alt="" onLoad={onPhotoLoad} onError={onPhotoError} loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
           <span className="grid h-full w-full place-items-center text-primary-text">
             <CookieMark size={22} />
@@ -106,6 +111,21 @@ export function MealCard(props: MealCardProps) {
       </span>
     </CardPhoto>
   );
+
+  if (layout === "narrow") {
+    return (
+      <div className="relative h-full min-h-24">
+        {/* Out of the flow, so a tall photo doesn't make the row taller. */}
+        <div className="absolute inset-0 overflow-hidden rounded-card border border-border">{photo}</div>
+        {cooked ? (
+          <span className="absolute inset-x-0 bottom-1.5 mx-auto grid h-6 w-6 place-items-center rounded-full bg-surface text-success">
+            <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
+          </span>
+        ) : null}
+        <span className="sr-only">{[`${mealName}: ${title}`, cooked ? t("plan.cooked") : null].filter(Boolean).join(", ")}</span>
+      </div>
+    );
+  }
 
   return (
     <article

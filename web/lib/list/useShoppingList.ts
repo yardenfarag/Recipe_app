@@ -8,8 +8,6 @@ import { useAuth } from "@/components/AuthProvider";
 import { useHouseholdLive } from "@/lib/household/HouseholdProvider";
 import { shoppingListFor } from "@/lib/list/shoppingListSync";
 
-export type { ItemPatch } from "@shared/lib/shoppingListStore";
-
 /** Stands in until the session is known. Never read or changed. */
 const nobodys = createShoppingListStore({ userId: "" });
 

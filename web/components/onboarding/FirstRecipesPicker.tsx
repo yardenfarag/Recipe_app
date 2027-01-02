@@ -193,7 +193,7 @@ function PickTile({
         selected ? "border-primary" : "border-transparent hover:border-border",
       )}
     >
-      <RecipeThumb src={card.image_url} className="aspect-[4/3] w-full rounded-none" />
+      <RecipeThumb src={card.image_url} size="card" className="aspect-[4/3] w-full rounded-none" />
       <span
         aria-hidden
         className={cn(

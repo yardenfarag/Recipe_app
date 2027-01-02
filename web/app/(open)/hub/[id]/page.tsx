@@ -23,6 +23,7 @@ import { Tile } from "@/components/ui/Tile";
 import { lastHubHref, lastTreatsHref } from "@/lib/hub/hubAddress";
 import { useHubRecipe } from "@/lib/hub/useHubRecipe";
 import { useOpenedPhoto } from "@/lib/recipe/openedPhoto";
+import { useKitchenProfile } from "@/lib/recipe/useKitchenProfile";
 import { useSaveAfterSignIn } from "@/lib/useSaveAfterSignIn";
 
 /** On a phone the button takes the whole row and may wrap: "Добавить в библиотеку" is wider than a 360 px screen allows. */
@@ -44,6 +45,8 @@ export default function HubRecipePage() {
   const signInHere = useSignInHere();
   const { id } = useParams<{ id: string }>();
   const state = useHubRecipe(id ?? "");
+  // Read while the recipe loads, so a warning about the cook's allergies is there when the page is drawn.
+  useKitchenProfile();
   const opened = useOpenedPhoto(id);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);

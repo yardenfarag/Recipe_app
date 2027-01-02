@@ -323,12 +323,21 @@ describe('Night Market look (ADR 031)', () => {
     );
   });
 
-  it('puts each ingredient amount in its own column', () => {
+  it('puts each amount, with its unit, in its own column', () => {
     const html = renderSharePage(recipe, TOKEN);
     expect(html).toContain(
-      '<li><label><input type="checkbox" /><span class="amount"><bdi dir="ltr">⅓</bdi></span><span class="name" dir="auto">tbsp chili oil</span></label></li>',
+      '<li><label><input type="checkbox" /><span class="amount"><bdi dir="auto">⅓ tbsp</bdi></span><span class="name" dir="auto">chili oil</span></label></li>',
     );
     expect(html).toContain('<span class="amount"></span><span class="name" dir="auto">salt</span>');
+  });
+
+  it('keeps number and unit together in every language, and a bare number left to right', () => {
+    for (const unit of ['cdta', 'כפית', 'ч. л.', 'ملعقة صغيرة']) {
+      const html = renderSharePage({ ...recipe, ingredients: [{ name: 'X', quantity: 1.5, unit }, { name: 'Y', quantity: 1.5, unit: '' }] }, TOKEN);
+      expect(html).toContain(`<bdi dir="auto">1½ ${unit}</bdi></span><span class="name" dir="auto">X</span>`);
+      expect(html).toContain('<bdi dir="ltr">1½</bdi></span><span class="name" dir="auto">Y</span>');
+      expect(html).toContain(`"recipeIngredient":["1½ ${unit} X","1½ Y"]`);
+    }
   });
 
   it('puts a heading over each part, and says where else an ingredient is used', () => {
@@ -353,7 +362,7 @@ describe('Night Market look (ADR 031)', () => {
       { name: 'soy sauce (for <marinade>)', quantity: 0.5, unit: 'cup' },
     ];
     const html = renderSharePage({ ...recipe, ingredients: plain }, TOKEN);
-    expect(html).toContain('cup soy sauce, divided</span><span class="more" dir="auto">½ cup for &lt;marinade&gt;</span></span></label></li>');
+    expect(html).toContain('1 cup</bdi></span><span class="cell"><span class="name" dir="auto">soy sauce, divided</span><span class="more" dir="auto">½ cup for &lt;marinade&gt;</span></span></label></li>');
     expect(html.match(/<input type="checkbox"/g)).toHaveLength(2);
     expect(html).toContain('"recipeIngredient":["1 cup soy sauce, divided","500 g beef","½ cup soy sauce (for <marinade>)"]'.replace('<', '\\u003c'));
   });

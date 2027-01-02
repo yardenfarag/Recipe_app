@@ -3,6 +3,7 @@
 import { useCallback, useState, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
+import { useCoverSource } from "@/lib/useCoverSource";
 
 type Tone = "surface" | "primary" | "element" | "plain";
 
@@ -89,7 +90,7 @@ export function PhotoTile({
   fade = "bottom",
   onPhotoError,
   priority = false,
-  shown = false,
+  shownFrom = null,
   children,
   className,
   contentClassName,
@@ -100,8 +101,11 @@ export function PhotoTile({
   onPhotoError?: () => void;
   /** The page's main photo: fetched before the others. */
   priority?: boolean;
-  /** The photo was on screen a moment ago (the card that was tapped): no placeholder and no fade. */
-  shown?: boolean;
+  /**
+   * Where the card that was tapped loaded this photo from, often a small copy. It was on screen a moment ago, so it is
+   * here from the first frame, with no placeholder; the full photo fades in over it.
+   */
+  shownFrom?: string | null;
   src?: string | null;
   alt?: string;
   /** Shown behind the content when there is no photo. */
@@ -116,27 +120,29 @@ export function PhotoTile({
   contentClassName?: string;
   as?: ElementType;
 }) {
-  const [failed, setFailed] = useState(false);
-  const showPhoto = Boolean(src) && !failed;
-  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(src, shown);
+  const { source, onError } = useCoverSource(src, "full", onPhotoError);
+  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(source, shownFrom === source);
+  const copy = shownFrom !== source ? shownFrom : null;
   return (
     <Component {...props} className={cn("relative isolate overflow-hidden rounded-tile bg-scrim text-on-scrim", className)}>
-      {showPhoto ? (
+      {source ? (
         <>
-          {photoLoaded ? null : <div aria-hidden className="absolute inset-0 -z-20 bg-element motion-safe:animate-pulse" />}
-          {/* Our own copies, sized at import (PIN-176); resizing per screen would need a paid image service (ADR 027). */}
+          {copy ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={copy} alt="" decoding="sync" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+          ) : photoLoaded ? null : (
+            <div aria-hidden className="absolute inset-0 -z-20 bg-element motion-safe:animate-pulse" />
+          )}
+          {/* The full photo, sharp on any screen (PIN-176). */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             ref={photoRef}
-            src={src ?? undefined}
+            src={source}
             alt={alt}
             decoding="async"
             fetchPriority={priority ? "high" : undefined}
             onLoad={onPhotoLoad}
-            onError={() => {
-              setFailed(true);
-              onPhotoError?.();
-            }}
+            onError={onError}
             className={cn("absolute inset-0 -z-20 h-full w-full object-cover", photoFadeClasses(photoLoaded))}
           />
         </>

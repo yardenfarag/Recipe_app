@@ -110,7 +110,7 @@ footer .social + p {
   fill: currentColor;
 }
 
-/* End of the header: the recipes, and the language menu. */
+/* End of the header: the recipes, sign in, and the language menu. */
 .top-end {
   grid-column: 3;
   justify-self: end;
@@ -118,20 +118,32 @@ footer .social + p {
   align-items: center;
   gap: 8px;
 }
-.recipes-link {
+.recipes-link,
+.signin-link {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
-  padding: 0 16px;
   border-radius: 999px;
-  background: var(--pink-button);
   font-size: 14px;
+  font-weight: 600;
   letter-spacing: 0;
   white-space: nowrap;
   text-decoration: none;
 }
+.recipes-link {
+  padding: 0 8px;
+  color: var(--muted);
+}
 .recipes-link:hover {
-  filter: brightness(1.08);
+  color: var(--cream);
+}
+.signin-link {
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+}
+.signin-link:hover {
+  background: var(--well);
 }
 
 /* Language menu: real links in a <details>, so it works without JavaScript. */
@@ -252,6 +264,22 @@ footer .social + p {
   backdrop-filter: blur(14px);
   overflow-x: auto;
   scrollbar-width: none;
+}
+/* While you scroll down, and over the buttons at the end of the page. A keyboard brings it back. */
+.js .sections {
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.6, 0.2, 1),
+    opacity 0.25s;
+}
+.sections.is-away:not(:has(:focus-visible)) {
+  transform: translateY(-76px);
+  opacity: 0;
+  pointer-events: none;
+}
+/* Without the script nothing moves it aside, so it stays at the top of the page. */
+html:not(.js) .sections {
+  position: relative;
+  top: 0;
 }
 .sections::-webkit-scrollbar {
   display: none;
@@ -474,27 +502,48 @@ h2[id] {
     min-width: 0;
   }
 }
+/* Narrow screens: the language menu is its globe alone (its name stays in the label and the list). */
+@media (max-width: 760px) {
+  .lang-menu summary {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+  .lang-menu summary span {
+    display: none;
+  }
+}
+/* Where the three links don't fit beside the logo, the recipes are further down the page and in the footer. The words
+   for "sign in" are long in Spanish and Arabic. */
+@media (max-width: 349px) {
+  .recipes-link {
+    display: none;
+  }
+}
+@media (max-width: 389px) {
+  .recipes-link:is(:lang(es), :lang(ar)) {
+    display: none;
+  }
+}
 /* Phones: a shorter hero, so the screenshot starts above the fold. */
 @media (max-width: 560px) {
-  /* The recipes go where the logos are on a wide screen; the logos are still in the footer. */
+  /* The logo moves to the start, where the social icons are on a wide screen; those are still in the footer. */
   header .social {
     display: none;
   }
-  .top-end {
-    display: contents;
-  }
-  .recipes-link {
-    grid-column: 1;
-    grid-row: 1;
-    justify-self: start;
-  }
-  .lang-menu {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
-  }
   header.top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     padding-top: 24px;
+  }
+  .top-end {
+    gap: 4px;
+  }
+  .signin-link {
+    padding: 0 8px;
+    border-color: transparent;
+    background: none;
   }
   .tagline {
     margin-top: 22px;
@@ -1277,6 +1326,7 @@ footer button:hover {
   .made-yours,
   .made-yours svg,
   .mock-swaps b,
+  .js .sections,
   .sections-mark,
   .try-more,
   .chip span {

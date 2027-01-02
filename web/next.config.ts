@@ -7,7 +7,7 @@ import sharedPackages from "../shared/packages.json";
 const nextConfig: NextConfig = {
   // The app lives at pinch-app.io/app. ADR 027.
   basePath: "/app",
-  // Cloudflare Images would bill for resizing; recipe photos already come sized. ADR 027.
+  // Cloudflare Images would bill for resizing; the server makes small copies of recipe photos instead. ADR 027, ADR 058.
   images: { unoptimized: true },
   // For local runs and PR previews, where / has nothing on it. On pinch-app.io only /app reaches this Worker.
   async redirects() {

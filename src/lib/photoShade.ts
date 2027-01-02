@@ -82,7 +82,7 @@ async function workOut(uri: string): Promise<string | null> {
   }
 }
 
-async function shadeOf(uri: string): Promise<string | null> {
+async function shadeOf(uri: string, source: string): Promise<string | null> {
   await loadSaved();
   const key = keyOf(uri);
   const known = shades.get(key);
@@ -90,7 +90,7 @@ async function shadeOf(uri: string): Promise<string | null> {
   let work = working.get(key);
   if (!work) {
     // One at a time, so a page of new photos doesn't hold up scrolling.
-    work = queue.then(() => workOut(uri)).then((shade) => {
+    work = queue.then(() => workOut(source)).then((shade) => {
       working.delete(key);
       if (shade) {
         shades.set(key, shade);
@@ -106,21 +106,24 @@ async function shadeOf(uri: string): Promise<string | null> {
 
 void loadSaved();
 
-/** The photo's dark shade, or null until it is known. Pass `loaded` once the photo shows, so it is read from the phone. */
-export function usePhotoShade(uri: string | undefined, loaded: boolean): string | null {
+/**
+ * The photo's dark shade, or null until it is known. `loadedFrom`: the address the photo on screen came from (a small copy
+ * of it, PIN-258), so it is read from the phone. Null until the photo shows.
+ */
+export function usePhotoShade(uri: string | undefined, loadedFrom: string | null): string | null {
   const [found, setFound] = useState<{ uri: string; shade: string } | null>(null);
   const known = uri ? shades.get(keyOf(uri)) : undefined;
 
   useEffect(() => {
-    if (!uri || known || !loaded) return;
+    if (!uri || known || !loadedFrom) return;
     let cancelled = false;
-    void shadeOf(uri).then((shade) => {
+    void shadeOf(uri, loadedFrom).then((shade) => {
       if (!cancelled && shade) setFound({ uri, shade });
     });
     return () => {
       cancelled = true;
     };
-  }, [uri, known, loaded]);
+  }, [uri, known, loadedFrom]);
 
   return known ?? (found && found.uri === uri ? found.shade : null);
 }

@@ -363,14 +363,14 @@ describe('amounts Pinch guessed (ADR 047)', () => {
 
   it('shows them with ≈ and a note, and keeps them out of the data for search engines', () => {
     const html = renderHubPage({ ...guessed, translation: undefined }, 'en', true);
-    expect(html).toContain('<bdi dir="ltr">≈ 2</bdi></span><span class="name" dir="auto">g salt</span>');
+    expect(html).toContain('<bdi dir="auto">≈ 2 g</bdi></span><span class="name" dir="auto">salt</span>');
     expect(html).toContain('this is Pinch’s guess');
     expect(html).toContain('"recipeIngredient":["200 g cornmeal","⅓ cup honey","salt"]');
   });
 
   it('shows them on a translated page, in its units', () => {
     const html = renderHubPage(guessed, 'he', true);
-    expect(html).toMatch(/≈ 2<\/bdi><\/span><span class="name" dir="auto">[^<a-z]+מלח<\/span>/);
+    expect(html).toMatch(/≈ 2 [^<a-z]+<\/bdi><\/span><span class="name" dir="auto">מלח<\/span>/);
     expect(html).toContain('הניחוש של Pinch');
   });
 

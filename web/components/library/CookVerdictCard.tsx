@@ -9,6 +9,7 @@ import { fetchCookToAskAbout, saveCookVerdict, type CookToAskAbout, type CookVer
 import type { Recipe } from "@shared/types/recipe";
 
 import { useAuth } from "@/components/AuthProvider";
+import { CoverImg } from "@/components/ui/CoverImg";
 import { IconButton } from "@/components/ui/IconButton";
 import { Tile } from "@/components/ui/Tile";
 
@@ -67,8 +68,7 @@ export function CookVerdictCard({ recipes }: { recipes: Recipe[] }) {
   return (
     <Tile as="section" aria-labelledby="cook-verdict-title" data-testid="cook-verdict" className="mt-5 flex items-center gap-3 p-3 md:mt-7 md:gap-4 md:p-4">
       {cover ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cover} alt="" className="h-14 w-14 shrink-0 rounded-2xl bg-element object-cover" />
+        <CoverImg src={cover} size="row" className="h-14 w-14 shrink-0 rounded-2xl bg-element object-cover" />
       ) : null}
       <div className="min-w-0 flex-1">
         <h2 id="cook-verdict-title" className="text-base leading-snug font-bold text-text md:text-lg">

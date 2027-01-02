@@ -121,6 +121,33 @@ describe("the Library's filter for your versions (PIN-239)", () => {
   });
 });
 
+describe("the chips tell when the list is filtered (PIN-262)", () => {
+  const all = () => screen.getByRole("button", { name: "All" });
+  const clear = () => screen.queryByRole("button", { name: "Clear filters" });
+
+  it.each(["All", "Clear filters"])("All isn't lit with two filters on, and a tap on %s shows everything again", (chip) => {
+    open("?quick=under30,ownVersion");
+    expect(cards()).toHaveLength(1);
+    expect(all().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: chip }));
+    expect(cards()).toHaveLength(4);
+    expect(all().getAttribute("aria-pressed")).toBe("true");
+    expect(clear()).toBeNull();
+    expect(window.location.search).toBe("");
+  });
+
+  it("a tag counts as a filter; an order doesn't, since every recipe is still there", () => {
+    recipes = [recipe("r1", "Lemon Pasta", { tags: ["pasta"] }), recipe("r2", "Cake")];
+    const tagged = open("?tag=pasta");
+    expect(all().getAttribute("aria-pressed")).toBe("false");
+    expect(clear()).not.toBeNull();
+    tagged.unmount();
+    open("?sort=title_asc");
+    expect(all().getAttribute("aria-pressed")).toBe("true");
+    expect(clear()).toBeNull();
+  });
+});
+
 it("what can be cooked with what's at home never includes a treat for a pet (PIN-243)", () => {
   homeNames = ["oats", "pumpkin", "eggs"];
   const ingredients = homeNames.map((name) => ({ name, quantity: 1, unit: "" }));

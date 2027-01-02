@@ -298,7 +298,10 @@ export function SaveStatusLine({ status }: { status: SaveStatus }) {
   );
 }
 
-/** A short text box and an Add button, for typing in an item (Enter adds it too). */
+/**
+ * A short text box and an Add button, for typing in an item (Enter adds it too). Where a long button name would leave
+ * too little of the box for its example, the button goes under it.
+ */
 export function AddItemField({
   label,
   value,
@@ -323,7 +326,7 @@ export function AddItemField({
   return (
     <form
       aria-label={label}
-      className="flex items-center gap-2"
+      className="flex flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (!empty) onAdd();
@@ -336,9 +339,9 @@ export function AddItemField({
         value={value}
         maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(inputClass, "flex-1")}
+        className={cn(inputClass, "flex-[999_1_12rem]")}
       />
-      <Button type="submit" variant="secondary" trackId={trackId} disabled={empty}>
+      <Button type="submit" variant="secondary" trackId={trackId} disabled={empty} className="grow">
         {addLabel ?? t("avoid.add")}
       </Button>
     </form>

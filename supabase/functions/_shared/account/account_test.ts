@@ -94,7 +94,9 @@ Deno.test("deleting an account never removes another account's photos", async ()
     listCalls: 0,
   };
   await removeUserPhotos(fakeAdmin(state), ME);
-  assertEquals(state.removed.sort(), [`photo/${ME}/mine-1.jpg`, `photo/${ME}/mine-2.jpg`, 'photo/old-mine.jpg']);
+  // Small copies sit in the same folder (PIN-258); an old upload's are named, since its folder is everybody's.
+  const old = ['photo/old-mine.jpg', 'photo/old-mine.jpg.card.jpg', 'photo/old-mine.jpg.dot.jpg', 'photo/old-mine.jpg.row.jpg'];
+  assertEquals(state.removed.sort(), [`photo/${ME}/mine-1.jpg`, `photo/${ME}/mine-2.jpg`, ...old]);
 });
 
 Deno.test('a folder with more than 1,000 photos is emptied', async () => {

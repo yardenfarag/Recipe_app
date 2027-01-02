@@ -18,6 +18,7 @@ import { DotSeparated } from "@/components/recipe/DotSeparated";
 import { useIngredientReveal } from "@/components/recipe/SnapReveal";
 import type { AvoidMatches, ReadingChoices, RecipeDisplay } from "@/components/recipe/types";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Stepper } from "@/components/ui/Stepper";
 import { Tile } from "@/components/ui/Tile";
@@ -259,13 +260,11 @@ function IngredientList({
                 <li key={row.key} {...reveal(index, rows.length)} className="col-span-full grid min-h-[46px] grid-cols-subgrid items-center border-b border-border py-2 last:border-b-0">
                   {/* The label gives the small box a 44 px target. */}
                   <label className="-my-2 grid h-11 w-7 cursor-pointer place-items-center">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={have}
-                      data-track="recipe.ingredient.have"
+                      trackId="recipe.ingredient.have"
                       aria-label={t("web.recipe.haveIt", { name: row.name })}
                       onChange={(event) => [index, ...repeats.map((repeat) => repeat.index)].forEach((at) => onTick(at, event.target.checked))}
-                      className="h-5 w-5"
                     />
                   </label>
                   <span
