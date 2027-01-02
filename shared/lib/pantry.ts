@@ -13,6 +13,7 @@ import {
   type ScanPhoto,
 } from '../types/pantry';
 import type { Recipe } from '../types/recipe';
+import { readDietWords } from './dietWords';
 import { foodWords } from './ingredientSwaps';
 import { isPetTreat } from './petTreats';
 
@@ -140,8 +141,17 @@ const OTHER_KIND = new Set([
  *   ("שום" covers "שום כתוש", "עוף" doesn't cover "ציר עוף").
  * - What's at home is a kind of the ingredient: "brown sugar" covers "sugar", because sugar is what brown sugar is
  *   (the main word: last in English, first in Hebrew and Arabic). "pepper sauce" doesn't cover "pepper".
+ * - Never a plain food for one made without something: "flour" doesn't cover "gluten-free flour" (PIN-267).
  */
 export function homeCovers(home: string[], ingredient: string[]): boolean {
+  if (!sameOrKind(home, ingredient)) return false;
+  const { marks } = readDietWords(ingredient);
+  if (marks.length === 0) return true;
+  const atHome = readDietWords(home).marks;
+  return marks.every((mark) => atHome.includes(mark));
+}
+
+function sameOrKind(home: string[], ingredient: string[]): boolean {
   if (home.length === 0 || ingredient.length === 0) return false;
   const rtl = RTL_SCRIPT.test(home.join('') + ingredient.join(''));
   if (containsRun(ingredient, home)) {
@@ -162,7 +172,7 @@ export function homeCovers(home: string[], ingredient: string[]): boolean {
 export function isFormOf(food: string, ingredient: string): boolean {
   const name = foodWords(food);
   const words = foodWords(ingredient);
-  return containsRun(words, name) && homeCovers(name, words);
+  return containsRun(words, name) && sameOrKind(name, words);
 }
 
 /** Where `needle` first appears as a run of words in `haystack`, or -1. */

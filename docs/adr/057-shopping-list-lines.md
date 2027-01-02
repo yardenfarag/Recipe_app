@@ -45,4 +45,4 @@ Only words on the lists are left out of a name. "Gluten-free", "vegan", "ground"
 - A food that isn't on the lists stays on two lines when two recipes write it differently. To fix one, add it to `foods.ts` with a test.
 - "Keep separate" lasts as long as a row of that food is on the list. Once they are all cleared, the food starts afresh.
 - Someone else's recipes can't be read, so their rows in a shared list show the name they were saved with.
-- The event list (ADR 038) still adds up its own lines, with its own rules. What it sends is then combined here.
+- The event list (ADR 038) still adds up its own lines, with its own rules, and leaves the same words out of a name (PIN-267). What it sends is then combined here.
