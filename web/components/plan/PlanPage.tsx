@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarDays, ShoppingCart, Sparkles } from "lucide-react";
+import { CalendarDays, ChevronsLeftRight, ChevronsRightLeft, ShoppingCart, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { translatedIngredientNames } from "@shared/lib/cachedTranslation";
@@ -33,6 +33,9 @@ function subscribeWide(listener: () => void) {
   return () => query.removeEventListener("change", listener);
 }
 
+/** The whole week's columns, in rem: a past day is folded up until it is opened (PIN-262). */
+const COLUMN = { meal: 5.5, past: 4, day: 8, gap: 0.625 } as const;
+
 /** A plan day ("2026-11-27") as a Date at local noon, for formatting. */
 function asDate(day: string): Date {
   const [y, m, d] = day.split("-").map(Number);
@@ -42,7 +45,8 @@ function asDate(day: string): Date {
 /**
  * The meal plan (PIN-77): this week or next, every day's meals, filled by "Plan my week" from the cook's recipes
  * and the Hub. A meal can be locked, swapped for another recipe, marked cooked or removed; "Send to list" puts what
- * the week still needs on the shopping list. Wide screens show the whole week at once; narrower ones go day by day.
+ * the week still needs on the shopping list. Wide screens show the whole week at once, with past days folded up into
+ * narrow columns that open with a click; narrower screens go day by day.
  */
 export function PlanPage() {
   const { t } = useTranslation();
@@ -63,6 +67,8 @@ export function PlanPage() {
   const [view, setView] = useState<View>("week");
   const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
   const showWeek = wide && view === "week";
+  /** Past days the cook opened in the whole week. */
+  const [openedDays, setOpenedDays] = useState<ReadonlySet<string>>(new Set());
   const [fillOpen, setFillOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   /** Meals still being picked. */
@@ -93,6 +99,10 @@ export function PlanPage() {
 
   const entries = useMemo(() => plan.entries ?? [], [plan.entries]);
   const byKey = useMemo(() => new Map(entries.map((entry) => [slotKey(entry.date, entry.meal), entry])), [entries]);
+  const isFolded = (day: string) => day < today && !openedDays.has(day);
+  // A day never grows much wider than its photo looks good at, also when it is the only one left.
+  const weekColumns = [`${COLUMN.meal}rem`, ...week.days.map((day) => (isFolded(day) ? `${COLUMN.past}rem` : "minmax(0, 20rem)"))].join(" ");
+  const weekMinWidth = week.days.reduce<number>((width, day) => width + COLUMN.gap + (isFolded(day) ? COLUMN.past : COLUMN.day), COLUMN.meal);
   const editable = isPlannableWeek(week.start, today, weekStart);
   const openDays = editable ? plannableDays(week, today) : [];
 
@@ -127,7 +137,11 @@ export function PlanPage() {
     save(run(shown).finally(shown));
   }
 
-  function card(day: string, meal: PlanMeal, layout: "week" | "row") {
+  function toggleDay(day: string) {
+    setOpenedDays((opened) => (opened.has(day) ? new Set([...opened].filter((other) => other !== day)) : new Set(opened).add(day)));
+  }
+
+  function card(day: string, meal: PlanMeal, layout: "week" | "row" | "narrow") {
     const entry = byKey.get(slotKey(day, meal)) ?? null;
     const recipe = entry ? plan.recipeFor(entry) : null;
     const key = slotKey(day, meal);
@@ -208,7 +222,7 @@ export function PlanPage() {
     return (
       <>
         {header}
-        <PlanSkeleton view={showWeek ? "week" : "days"} />
+        <PlanSkeleton view={showWeek ? "week" : "days"} columns={weekColumns} />
       </>
     );
   }
@@ -260,31 +274,32 @@ export function PlanPage() {
       {/* Whole week: wide screens only. */}
       {showWeek ? (
         <div className="overflow-x-auto pb-2">
-          <div className="grid min-w-[1060px] gap-2.5" style={{ gridTemplateColumns: `5.5rem repeat(7, minmax(0, 1fr))` }}>
-            <div />
-            {week.days.map((day) => (
-              <div
+          {/* Every cell has its place, because a folded day's button lies over its whole column. */}
+          <div className="grid gap-2.5" style={{ gridTemplateColumns: weekColumns, minWidth: `${weekMinWidth}rem` }}>
+            {week.days.map((day, index) => (
+              <DayHeading
                 key={day}
-                className={cn(
-                  "flex h-12 items-center justify-between rounded-2xl px-3",
-                  day === today ? "bg-primary text-on-primary" : day < today ? "text-muted" : "bg-element text-text",
-                )}
-              >
-                <span className="flex items-baseline gap-1.5">
-                  <span className="text-[13px] font-semibold">{weekdayFormat.format(asDate(day))}</span>
-                  <span className="font-display text-lg font-bold">{asDate(day).getDate()}</span>
-                </span>
-                {day === today ? <span className="text-[11px] font-semibold">{t("plan.today")}</span> : null}
-              </div>
+                when={day < today ? "past" : day === today ? "today" : "ahead"}
+                weekday={weekdayFormat.format(asDate(day))}
+                date={asDate(day).getDate()}
+                fullName={longDayFormat.format(asDate(day))}
+                open={!isFolded(day)}
+                onToggle={() => toggleDay(day)}
+                column={index + 2}
+                rows={shownMeals.length + 1}
+              />
             ))}
-            {shownMeals.map((meal) => (
-              <MealRow key={meal} label={t(`plan.meals.${meal}`)}>
-                {week.days.map((day) => (
-                  <div key={day} className="min-w-0">
-                    {card(day, meal, "week")}
+            {shownMeals.map((meal, row) => (
+              <Fragment key={meal}>
+                <div className="flex items-center text-[15px] font-semibold text-text font-display" style={{ gridColumn: 1, gridRow: row + 2 }}>
+                  {t(`plan.meals.${meal}`)}
+                </div>
+                {week.days.map((day, index) => (
+                  <div key={day} className="min-w-0" style={{ gridColumn: index + 2, gridRow: row + 2 }}>
+                    {card(day, meal, isFolded(day) ? "narrow" : "week")}
                   </div>
                 ))}
-              </MealRow>
+              </Fragment>
             ))}
           </div>
         </div>
@@ -326,12 +341,67 @@ export function PlanPage() {
   );
 }
 
-/** A row of the whole-week grid: the meal's name, then its seven days. */
-function MealRow({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * The top of a day's column in the whole week. A past day's is a button that folds the day up or opens it; folded, it
+ * lies over the whole narrow column, so a click anywhere on the day opens it and it is one stop for the keyboard.
+ */
+function DayHeading({
+  when,
+  weekday,
+  date,
+  fullName,
+  open,
+  onToggle,
+  column,
+  rows,
+}: {
+  when: "past" | "today" | "ahead";
+  weekday: string;
+  date: number;
+  fullName: string;
+  open: boolean;
+  onToggle: () => void;
+  column: number;
+  /** How many rows the week has, this one included. */
+  rows: number;
+}) {
+  const { t } = useTranslation();
+  if (when === "past") {
+    const Icon = open ? ChevronsRightLeft : ChevronsLeftRight;
+    return (
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={fullName}
+        title={fullName}
+        data-track={open ? "plan.day.close" : "plan.day.open"}
+        onClick={onToggle}
+        style={{ gridColumn: column, gridRow: open ? 1 : `1 / span ${rows}` }}
+        className={cn("z-10 flex min-w-0 flex-col rounded-card text-muted transition-colors hover:text-text", open ? "hover:bg-element" : "hover:bg-text/10")}
+      >
+        <span className={cn("flex h-12 w-full min-w-0 shrink-0 items-center", open ? "justify-between px-3" : "flex-col justify-center px-1")}>
+          <span className={cn("flex max-w-full min-w-0", open ? "items-baseline gap-1.5" : "flex-col items-center")}>
+            <span className={cn("max-w-full truncate font-semibold", open ? "text-[13px]" : "text-[11px] leading-4")}>{weekday}</span>
+            <span className="flex items-center gap-1">
+              <span className="font-display text-lg leading-6 font-bold">{date}</span>
+              {open ? null : <Icon aria-hidden className="h-3.5 w-3.5" />}
+            </span>
+          </span>
+          {open ? <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" /> : null}
+        </span>
+      </button>
+    );
+  }
   return (
-    <>
-      <div className="flex items-center text-[15px] font-semibold text-text font-display">{label}</div>
-      {children}
-    </>
+    <div
+      style={{ gridColumn: column, gridRow: 1 }}
+      className={cn("flex h-12 items-center justify-between rounded-2xl px-3", when === "today" ? "bg-primary text-on-primary" : "bg-element text-text")}
+    >
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-[13px] font-semibold">{weekday}</span>
+        <span className="font-display text-lg font-bold">{date}</span>
+      </span>
+      {when === "today" ? <span className="text-[11px] font-semibold">{t("plan.today")}</span> : null}
+    </div>
   );
 }

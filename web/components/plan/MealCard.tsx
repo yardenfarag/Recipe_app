@@ -31,8 +31,11 @@ export type MealCardProps = {
   /** Earlier days of this week and past weeks: look, don't change. */
   readOnly?: boolean;
   busy?: boolean;
-  /** "week": a tile with the photo on top; "row": photo at the start, for the day-by-day list. */
-  layout: "week" | "row";
+  /**
+   * "week": a tile with the photo on top; "row": photo at the start, for the day-by-day list; "narrow": only the photo,
+   * for a past day that is folded up. The day is one button there, so the meal itself is only read.
+   */
+  layout: "week" | "row" | "narrow";
   onLock: () => void;
   onShuffle: () => void;
   onCooked: () => void;
@@ -91,7 +94,7 @@ export function MealCard(props: MealCardProps) {
       <span
         className={cn(
           "relative block shrink-0 overflow-hidden bg-element",
-          layout === "week" ? "aspect-[16/10] w-full" : "h-20 w-20 rounded-2xl",
+          layout === "week" ? "aspect-[16/10] max-h-32 w-full" : layout === "narrow" ? "h-full w-full" : "h-20 w-20 rounded-2xl",
           (cooked || leftover) && "opacity-55",
         )}
       >
@@ -106,6 +109,21 @@ export function MealCard(props: MealCardProps) {
       </span>
     </CardPhoto>
   );
+
+  if (layout === "narrow") {
+    return (
+      <div className="relative h-full min-h-24">
+        {/* Out of the flow, so a tall photo doesn't make the row taller. */}
+        <div className="absolute inset-0 overflow-hidden rounded-card border border-border">{photo}</div>
+        {cooked ? (
+          <span className="absolute inset-x-0 bottom-1.5 mx-auto grid h-6 w-6 place-items-center rounded-full bg-surface text-success">
+            <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
+          </span>
+        ) : null}
+        <span className="sr-only">{[`${mealName}: ${title}`, cooked ? t("plan.cooked") : null].filter(Boolean).join(", ")}</span>
+      </div>
+    );
+  }
 
   return (
     <article
