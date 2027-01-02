@@ -2,7 +2,7 @@
 
 import { Check, CircleAlert, Heart, MoreVertical, Plus, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { memo, useState } from "react";
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatRecipeDuration } from "@shared/lib/formatRecipeDuration";
@@ -20,6 +20,7 @@ import { RecipeActionsMenu, type RecipeActions } from "@/components/recipes/Reci
 import { usePhotoLoaded } from "@/components/ui/Tile";
 import { cn } from "@/lib/cn";
 import { openPhoto, useIsOpenedCard } from "@/lib/recipe/openedPhoto";
+import { useCoverSource } from "@/lib/useCoverSource";
 
 export type RecipeCardProps = {
   recipe: Recipe;
@@ -33,6 +34,8 @@ export type RecipeCardProps = {
   save?: CardSave;
   /** Where the card leads. Defaults to the saved recipe's page; the Hub passes its own. */
   href?: string;
+  /** One of the first cards on the page: its photo loads before the others (FIRST_CARDS). */
+  priority?: boolean;
   /** Activity-log prefix, as on mobile: the card logs `<trackId>.open`, `.favorite`, `.more` and `.save`. */
   trackId?: string;
   /**
@@ -41,6 +44,9 @@ export type RecipeCardProps = {
    */
   flag?: { kind: "allergy" | "dislike"; text: string; label: string };
 };
+
+/** How many cards load their photo first: the first row on a wide screen, two to three on a phone. */
+export const FIRST_CARDS = 5;
 
 // A 44 px target at the top end of the photo: around the bare heart, or a 34 px dark circle (the Hub's save button).
 const onPhoto = "group/round absolute end-0.5 top-0.5 z-10 grid h-11 w-11 place-items-center rounded-full text-on-scrim";
@@ -86,10 +92,10 @@ function PhotoShade({ url }: { url: string | null }) {
  * saved recipe that was adapted, remixed or edited. A treat for a pet (PIN-243) says for which instead, so it is never
  * taken for dinner.
  */
-function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, save, href, trackId = "library.recipe", flag }: RecipeCardProps) {
+function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, save, href, trackId = "library.recipe", flag, priority = false }: RecipeCardProps) {
   const { t } = useTranslation();
   const cover = recipeCover(recipe);
-  const [failedPicture, setFailedPicture] = useState<string | null>(null);
+  const { source, onError: onPhotoError } = useCoverSource(cover.url, variant === "list" ? "row" : "card");
   const title = recipe.display_title ?? recipe.title;
   const isFavorite = recipe.is_favorite === true;
   const list = variant === "list";
@@ -99,23 +105,24 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
       ? formatRecipeDuration(recipe.estimated_time_minutes, { minutes: t("recipe.durationMin"), hours: t("recipe.durationHr") })
       : null;
 
-  const hasPicture = Boolean(cover.url) && cover.url !== failedPicture;
-  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(hasPicture ? cover.url : null);
+  const hasPicture = source != null;
+  const { loaded: photoLoaded, ref: photoRef, onLoad: onPhotoLoad } = usePhotoLoaded(source);
   const aiMark = hasPicture && cover.generated ? <AiImageMark size={list ? "sm" : "md"} className={list ? undefined : "start-2.5 top-2.5 bottom-auto md:start-2.5 md:bottom-auto"} /> : null;
   const zoom = hasPicture && cover.url && !cover.own && !cover.generated ? photoZoom(cover.url, list ? 1 : CARD.ratio / CARD.photo) : 1;
   const picture = hasPicture ? (
     <span className="block h-full w-full" style={zoom === 1 ? undefined : { transform: `scale(${zoom})` }}>
       {photoLoaded ? null : <span aria-hidden className="absolute inset-0 bg-element motion-safe:animate-pulse" />}
-      {/* Our own copies, sized at import (PIN-176); resizing per screen would need a paid image service (ADR 027). */}
+      {/* A copy of the photo the size of the card (PIN-258, ADR 058). */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         ref={photoRef}
-        src={cover.url}
+        src={source}
         alt=""
-        loading="lazy"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         decoding="async"
         onLoad={onPhotoLoad}
-        onError={() => setFailedPicture(cover.url ?? null)}
+        onError={onPhotoError}
         className={cn(
           "relative h-full w-full object-cover transition-[transform,opacity] duration-300 motion-safe:group-hover:scale-[1.03]",
           photoLoaded ? "opacity-100" : "opacity-0",
@@ -199,7 +206,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
   const link = (
     <Link
       href={page}
-      onClick={() => openPhoto({ card, id: recipe.id, src: hasPicture && photoLoaded ? (cover.url ?? null) : null })}
+      onClick={() => openPhoto({ card, id: recipe.id, src: photoLoaded ? (cover.url ?? null) : null, loadedFrom: source })}
       data-track={`${trackId}.open`}
       className={cn(
         "rounded-md outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']",
@@ -300,7 +307,7 @@ function RecipeCardBase({ recipe, variant = "grid", onToggleFavorite, actions, s
           stretches to its nearest positioned parent, which has to be the card, or the photo stops being clickable.
         */}
         <div className="grid">
-          <PhotoShade url={hasPicture && photoLoaded ? (cover.url ?? null) : null} />
+          <PhotoShade url={photoLoaded ? source : null} />
           <div className="col-start-1 row-start-1 min-w-0 px-3.5 pt-22 pb-1">
             <h3 title={title} className="line-clamp-2 text-base leading-5 font-semibold [overflow-wrap:anywhere] rtl:leading-[22px] md:text-[17px] md:leading-[22px]">
               {link}

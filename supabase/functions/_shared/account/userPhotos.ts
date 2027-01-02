@@ -5,6 +5,7 @@
 // copies the sharer's photo URL into the claimer's recipe. Deleting "every photo my recipes point
 // at" therefore let one account delete another's photos (PIN-153).
 import type { Db } from '../core/supabaseAdmin.ts';
+import { coverCopyPaths } from '../extraction/coverCopies.ts';
 
 export const THUMBNAIL_BUCKET = 'recipe-thumbnails';
 const PAGE_SIZE = 1000;
@@ -82,7 +83,7 @@ async function legacyPaths(admin: Db, userId: string): Promise<string[]> {
       console.error('Photo owner check failed:', othersError);
       continue;
     }
-    if ((others ?? []).length === 0) mine.push(path);
+    if ((others ?? []).length === 0) mine.push(path, ...coverCopyPaths(path));
   }
   return mine;
 }

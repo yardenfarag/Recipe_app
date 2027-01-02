@@ -46,7 +46,7 @@ export function DishPhoto({ uri, size, radius = 16 }: { uri?: string | null; siz
       }}
     >
       {uri ? (
-        <RecipeImage uri={uri} variant="thumb" borderRadius={radius} style={{ width: size, height: size }} />
+        <RecipeImage uri={uri} variant="thumb" size={size > 80 ? 'card' : 'row'} borderRadius={radius} style={{ width: size, height: size }} />
       ) : (
         <CookieMark size={Math.round(size / 3)} color={colors.primaryText} />
       )}

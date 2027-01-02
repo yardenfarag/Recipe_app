@@ -40,7 +40,7 @@ import { LibraryChips, LibraryFilters } from "@/components/library/LibraryToolba
 import { NameDialog } from "@/components/library/NameDialog";
 import { FirstRecipeGuide } from "@/components/onboarding/FirstRecipeGuide";
 import { RecipeCardsSkeleton } from "@/components/PageSkeletons";
-import { RecipeCard } from "@/components/recipes/RecipeCard";
+import { FIRST_CARDS, RecipeCard } from "@/components/recipes/RecipeCard";
 import { SnapBarField } from "@/components/snapbar/SnapBarField";
 import { useSnapBar } from "@/components/snapbar/SnapBarProvider";
 import { Notice } from "@/components/ui/Alert";
@@ -497,9 +497,9 @@ export function LibraryScreen() {
                 />
               ) : (
                 <ul className={cn("grid list-none", layout === "grid" ? CARDS : ROWS)}>
-                  {displayed.map((recipe) => (
+                  {displayed.map((recipe, index) => (
                     <li key={recipe.id} className="min-w-0">
-                      <RecipeCard recipe={recipe} variant={layout} onToggleFavorite={handleFavorite} actions={recipeActions} />
+                      <RecipeCard recipe={recipe} variant={layout} priority={index < FIRST_CARDS} onToggleFavorite={handleFavorite} actions={recipeActions} />
                     </li>
                   ))}
                 </ul>
